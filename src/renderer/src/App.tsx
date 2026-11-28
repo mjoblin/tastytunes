@@ -701,11 +701,11 @@ function StandbyGate({ busy }: { busy: boolean }): React.JSX.Element {
       <button
         onClick={() => void tt.command({ type: "power", power: "ON" })}
         className={cx(
-          "h-24 w-24 rounded-full ring-2 ring-accent/50 text-accent flex items-center justify-center",
+          "tip-bottom h-24 w-24 rounded-full ring-2 ring-accent/50 text-accent flex items-center justify-center",
           "hover:bg-accentdim hover:shadow-[0_0_40px_rgb(var(--accent-rgb)_/_0.35)] transition-all",
           busy && "motion-safe:animate-pulse bg-accentdim",
         )}
-        title="Power on"
+        data-tip="Power on"
       >
         <Power size={36} strokeWidth={1.8} />
       </button>

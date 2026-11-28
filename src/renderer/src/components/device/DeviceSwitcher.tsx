@@ -72,10 +72,10 @@ export function StreamerList({ onPick }: { onPick(): void }): React.JSX.Element 
       <div className="flex items-center justify-between px-2 pt-1.5 pb-2">
         <span className="microlabel">streamers</span>
         <button
-          title="Find devices"
+          data-tip="Find devices"
           onClick={() => void tt.discover()}
           disabled={discovering}
-          className="p-1 text-faint hover:text-accent transition-colors disabled:opacity-50"
+          className="tip-top tip-end p-1 text-faint hover:text-accent transition-colors disabled:opacity-50"
         >
           {discovering ? <Loader2 size={13} className="spin" /> : <RefreshCw size={13} />}
         </button>

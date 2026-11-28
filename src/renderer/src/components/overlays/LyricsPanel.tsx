@@ -89,9 +89,9 @@ export function LyricsPanel({ className }: { className?: string }): React.JSX.El
                 key={`${line.t}-${i}`}
                 ref={i === currentIndex ? currentRef : undefined}
                 onClick={() => void tt.command({ type: "seek", positionSecs: line.t })}
-                title="Jump here"
+                data-tip="Jump here"
                 className={cx(
-                  "block w-full text-left text-[14px] leading-relaxed rounded px-1.5 py-0.5 transition-colors",
+                  "tip-top block w-full text-left text-[14px] leading-relaxed rounded px-1.5 py-0.5 transition-colors",
                   i === currentIndex
                     ? "text-gold font-medium"
                     : "text-dim hover:text-ink hover:bg-veil",

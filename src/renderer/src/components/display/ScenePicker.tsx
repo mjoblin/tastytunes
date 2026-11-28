@@ -74,6 +74,10 @@ export function ScenePicker({
 }): React.JSX.Element {
   const shuffle = current === "shuffle";
   const chosenDef = sceneDef(current);
+  // a tile under the pointer or the focus names itself in the footer line, in view (its description
+  // was a system tooltip); the chosen scene's line comes back as it leaves
+  const [hovered, setHovered] = useState<DisplayScene | null>(null);
+  const lineDef = hovered ? sceneDef(hovered) : chosenDef;
   const shownDef = sceneDef(shuffle ? shuffled : current);
   // HONEST TILES (2026-09-15): with nothing real to draw — a station, a cast, a track still
   // being analyzed — the abstract tiles stand still as their icons on the plain well, dimmed,
@@ -152,7 +156,10 @@ export function ScenePicker({
               data-display-scene={s.id}
               data-active={active ? "true" : undefined}
               onClick={() => onPick(s.id)}
-              title={s.blurb}
+              onPointerEnter={() => setHovered(s.id)}
+              onPointerLeave={() => setHovered(null)}
+              onFocus={() => setHovered(s.id)}
+              onBlur={() => setHovered(null)}
               data-display-scene-default={s.id === "sleeve" ? "" : undefined}
               className={cx(
                 "group flex flex-col items-center gap-1.5 rounded-xl p-1.5 transition-colors hover:bg-veil",
@@ -209,9 +216,9 @@ export function ScenePicker({
         className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-edge px-1.5 pt-2 text-[11.5px]"
       >
         <div className="min-w-0 flex-1 truncate">
-          <span className="text-ink">{chosenDef.label}</span>
+          <span className="text-ink">{lineDef.label}</span>
           <span className="text-faint">{" · "}</span>
-          <span className="text-dim">{chosenDef.blurb}</span>
+          <span className="text-dim">{lineDef.blurb}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {/* named by what they cover, not where they live ("Scene" beside
@@ -698,82 +705,82 @@ function ShuffleRow(): React.JSX.Element {
     void saveSettings({ displayShuffleExclude: next });
   };
   return (
-    <div
-      data-display-shuffle-settings
-      className="flex min-h-8 flex-wrap items-center justify-end gap-x-5 gap-y-1.5 text-[11.5px] text-dim"
-    >
-      <label
-        className="flex items-center gap-1.5"
-        title="Sequential steps through the scenes in the picker's order. Random picks any other scene."
-      >
-        Order
-        <Segmented
-          value={order}
-          options={[
-            { value: "sequential", label: "Sequential" },
-            { value: "random", label: "Random" },
-          ]}
-          onChange={(v) => void saveSettings({ displayShuffleOrder: v })}
-        />
-      </label>
-      <label
-        className="flex items-center gap-1.5"
-        title="How many tracks a scene stays for. Album changes the scene when the album changes."
-      >
-        Change every
-        <Segmented
-          value={every}
-          options={[
-            { value: 1, label: "Track" },
-            { value: 2, label: "2" },
-            { value: 3, label: "3" },
-            { value: "album", label: "Album" },
-          ]}
-          onChange={(v) => void saveSettings({ displayShuffleEvery: v })}
-        />
-      </label>
+    <div className="space-y-1.5">
       <div
-        className="flex items-center gap-1.5"
-        title="The scenes in the rotation. Click one to leave it out or bring it back."
+        data-display-shuffle-settings
+        className="flex min-h-8 flex-wrap items-center justify-end gap-x-5 gap-y-1.5 text-[11.5px] text-dim"
       >
-        Include
-        <div className="no-drag flex h-8 items-center gap-0.5 rounded-lg bg-panel/70 p-0.5 ring-1 ring-edge">
-          {SCENES_ORDERED.filter((sc) => sc.id !== "shuffle").map((sc) => {
-            const In = sc.icon;
-            const included = !exclude.includes(sc.id);
-            return (
-              <button
-                key={sc.id}
-                type="button"
-                data-tip={sc.label}
-                aria-label={sc.label}
-                aria-pressed={included}
-                onClick={() => toggle(sc.id as Shuffleable)}
-                className={cx(
-                  "tip-top flex h-7 w-7 items-center justify-center rounded-md transition-colors",
-                  included ? "text-accent hover:bg-veil" : "text-faint opacity-50 hover:opacity-80",
-                )}
-              >
-                <In size={13} />
-              </button>
-            );
-          })}
+        <label className="flex items-center gap-1.5">
+          Order
+          <Segmented
+            value={order}
+            options={[
+              { value: "sequential", label: "Sequential" },
+              { value: "random", label: "Random" },
+            ]}
+            onChange={(v) => void saveSettings({ displayShuffleOrder: v })}
+          />
+        </label>
+        <label className="flex items-center gap-1.5">
+          Change every
+          <Segmented
+            value={every}
+            options={[
+              { value: 1, label: "Track" },
+              { value: 2, label: "2" },
+              { value: 3, label: "3" },
+              { value: "album", label: "Album" },
+            ]}
+            onChange={(v) => void saveSettings({ displayShuffleEvery: v })}
+          />
+        </label>
+        <div className="flex items-center gap-1.5">
+          Include
+          <div className="no-drag flex h-8 items-center gap-0.5 rounded-lg bg-panel/70 p-0.5 ring-1 ring-edge">
+            {SCENES_ORDERED.filter((sc) => sc.id !== "shuffle").map((sc) => {
+              const In = sc.icon;
+              const included = !exclude.includes(sc.id);
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  data-tip={sc.label}
+                  aria-label={sc.label}
+                  aria-pressed={included}
+                  onClick={() => toggle(sc.id as Shuffleable)}
+                  className={cx(
+                    "tip-top flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                    included
+                      ? "text-accent hover:bg-veil"
+                      : "text-faint opacity-50 hover:opacity-80",
+                  )}
+                >
+                  <In size={13} />
+                </button>
+              );
+            })}
+          </div>
         </div>
+        <HeaderChip
+          type="button"
+          onClick={() =>
+            void saveSettings({
+              displayShuffleOrder: "random",
+              displayShuffleEvery: 1,
+              displayShuffleExclude: ["sleeve"],
+            })
+          }
+          disabled={!dirty}
+          className="px-2 py-0.5 text-[11.5px] motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge"
+        >
+          Reset
+        </HeaderChip>
       </div>
-      <HeaderChip
-        type="button"
-        onClick={() =>
-          void saveSettings({
-            displayShuffleOrder: "random",
-            displayShuffleEvery: 1,
-            displayShuffleExclude: ["sleeve"],
-          })
-        }
-        disabled={!dirty}
-        className="px-2 py-0.5 text-[11.5px] motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge"
-      >
-        Reset
-      </HeaderChip>
+      {/* what the three controls do, in view (they were system tooltips) */}
+      <p data-display-shuffle-hint className="text-right text-[11px] text-faint">
+        Sequential follows the picker's order and Random picks any other scene. Click a scene under
+        Include to leave it out or bring it back.
+      </p>
     </div>
   );
 }

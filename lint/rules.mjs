@@ -95,6 +95,23 @@ export const ONE_HOME = [
     },
   },
   {
+    // a system tooltip is slow, unstyled and missing in full-screen display mode's chrome; the app's
+    // own (data-tip) names a control, a hint in view explains one, and a system title is kept for
+    // the whole of a value that may be cut off (a folder, a status, a preset's name in a narrow tab),
+    // which is always computed: fixed text in a title is a name or an explanation
+    id: "system-title-values-only",
+    was: "S248",
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='title'] > :matches(Literal, JSXExpressionContainer > Literal, JSXExpressionContainer > TemplateLiteral)",
+    files: [`^${R}`],
+    message:
+      "A plain element's system title carries only a computed value that may be cut off: name a control with data-tip, and explain one with a hint in view",
+    bad: {
+      file: `${R}components/controls/SelectionBar.tsx`,
+      code: "const b = <button title='Esc'>Clear</button>;",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:

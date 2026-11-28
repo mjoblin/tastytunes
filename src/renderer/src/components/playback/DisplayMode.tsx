@@ -226,7 +226,9 @@ export function DisplayMode(): React.JSX.Element {
             onScene ? cx(SCENE_CHIP, "right-4") : cx("right-7", cursorIdle && "opacity-60"),
           )}
         >
-          <span title="The time of day">{clock}</span>
+          <span data-tip="The time of day" className="tip-top tip-end">
+            {clock}
+          </span>
         </div>
       )}
       {idleLine && (
@@ -272,9 +274,9 @@ export function DisplayMode(): React.JSX.Element {
         data-display-scene-button
         data-display-corner
         onClick={() => setScenesOpen((o) => !o)}
-        title="Scene (Tab steps through them)"
+        data-tip="Scene (Tab steps through them)"
         className={cx(
-          "absolute top-4 right-40 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+          "tip-bottom tip-end absolute top-4 right-40 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
           scenesOpen || stage ? "text-accent" : "text-dim hover:text-ink",
           cursorIdle && !scenesOpen ? "opacity-0" : "opacity-100",
         )}
@@ -307,9 +309,9 @@ export function DisplayMode(): React.JSX.Element {
         <button
           data-display-corner
           onClick={() => void saveSettings({ displayWaveform: !settings.displayWaveform })}
-          title={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
+          data-tip={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
           className={cx(
-            "absolute top-4 right-28 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+            "tip-bottom tip-end absolute top-4 right-28 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
             settings.displayWaveform ? "text-accent" : "text-dim hover:text-ink",
             cursorIdle ? "opacity-0" : "opacity-100",
           )}
@@ -321,9 +323,9 @@ export function DisplayMode(): React.JSX.Element {
         <button
           data-display-corner
           onClick={() => void toggleLyrics()}
-          title={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
+          data-tip={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
           className={cx(
-            "absolute top-4 right-16 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+            "tip-bottom tip-end absolute top-4 right-16 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
             settings.displayLyrics ? "text-accent" : "text-dim hover:text-ink",
             cursorIdle ? "opacity-0" : "opacity-100",
           )}
@@ -334,9 +336,9 @@ export function DisplayMode(): React.JSX.Element {
       <button
         data-display-corner
         onClick={() => setDisplayMode(false)}
-        title="Exit full-screen display mode (F)"
+        data-tip="Exit full-screen display mode (F)"
         className={cx(
-          "absolute top-4 right-4 z-20 p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
+          "tip-bottom tip-end absolute top-4 right-4 z-20 p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
           cursorIdle ? "opacity-0" : "opacity-100",
         )}
       >
