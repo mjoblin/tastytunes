@@ -413,14 +413,21 @@ export function storedNow(contentKey: string): void {
 // one ask a moment for a file, however many surfaces are waiting on it
 const askedAt = new Lru<string, number>(50);
 
+// What each file's analysis last came to (an analysis, or null for none), by location: a surface
+// mounted later starts from it instead of passing through "loading" for a file already answered
+// (0.17.0: the scenes panel said "Analyzing the track…" and stood its tiles still on every open)
+const settled = new Lru<string, Analysis | null>(50);
+const settledAt = (key: string | null): Analysis | null | "loading" =>
+  key != null && settled.has(key) ? (settled.get(key) ?? null) : "loading";
+
 export function usePeaks(
   serverUdn: string | null,
   objectId: string | null,
   contentKey: string | null = null,
 ): Analysis | null | "loading" {
-  const [state, setState] = useState<Analysis | null | "loading">("loading");
-  // while the file is measured in pieces, what is measured so far (0.14.0)
   const key = serverUdn && objectId ? `${serverUdn}|${objectId}` : null;
+  const [state, setState] = useState<Analysis | null | "loading">(() => settledAt(key));
+  // while the file is measured in pieces, what is measured so far (0.14.0)
   const partial = useLivePartial(state === "loading" ? key : null);
   const attempt = useSyncExternalStore(subscribeLive, () => (key ? (retries.get(key) ?? 0) : 0));
   useEffect(() => {
@@ -429,8 +436,9 @@ export function usePeaks(
       return;
     }
     let stale = false;
-    setState("loading");
+    setState(settledAt(`${serverUdn}|${objectId}`));
     void analyzeTrack(serverUdn, objectId, contentKey).then((a) => {
+      settled.set(`${serverUdn}|${objectId}`, a);
       if (!stale) setState(a);
     });
     return () => {
@@ -465,20 +473,20 @@ export function usePeaks(
 
 /** The playing track's library identity, resolved by content — for surfaces
  *  (display mode) that don't already hold the Stream tab's enriched node. */
-export function usePlayingFileRef(): {
-  serverUdn: string;
-  objectId: string;
-  contentKey: string;
-} | null {
+type PlayingFile = { serverUdn: string; objectId: string; contentKey: string };
+// the playing file last found, by track: a hook mounted later (the scenes panel opening) starts
+// from it rather than from nothing, then asking again
+let lastFile: { trackKey: string; file: PlayingFile } | null = null;
+
+export function usePlayingFileRef(): PlayingFile | null {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
-  const [ref, setRef] = useState<{
-    serverUdn: string;
-    objectId: string;
-    contentKey: string;
-  } | null>(null);
   const md = playState?.metadata;
   const trackKey = `${md?.title ?? ""}|${md?.artist ?? ""}|${md?.album ?? ""}`;
+  // a hook mounted later for the same track starts from the file already found (lastFile)
+  const [ref, setRef] = useState<PlayingFile | null>(() =>
+    lastFile?.trackKey === trackKey ? lastFile.file : null,
+  );
   const psRef = useRef(playState);
   psRef.current = playState;
   const npRef = useRef(nowPlaying);
@@ -487,7 +495,7 @@ export function usePlayingFileRef(): {
   // track): an index that is building answers no lookup, so a track that started then asks
   // again once the ready indexes change; a file already found for this track is kept
   const readySig = useReadyIndexSig();
-  const heldFor = useRef<string | null>(null);
+  const heldFor = useRef<string | null>(lastFile?.trackKey === trackKey ? trackKey : null);
   useEffect(() => {
     if (heldFor.current === trackKey) return;
     heldFor.current = null;
@@ -501,11 +509,13 @@ export function usePlayingFileRef(): {
       .then((found) => {
         if (stale || !found?.node.serverUdn || !found.node.id) return;
         heldFor.current = trackKey;
-        setRef({
+        const file = {
           serverUdn: found.node.serverUdn,
           objectId: found.node.id,
           contentKey: audioAnalysisKey(found.node),
-        });
+        };
+        lastFile = { trackKey, file };
+        setRef(file);
       })
       .catch(() => {});
     return () => {
