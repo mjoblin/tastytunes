@@ -140,12 +140,13 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
   ];
 }
 
+/** An album's: no Replace queue, since Play already replaces the queue and starts at the first
+ *  track (a newcomer couldn't tell the two apart; 0.17.0). A track keeps it, where it differs. */
 export function albumMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMenuItem[] {
   return [
     ...cap("Play", caps.playNow),
     ...cap("Play next", caps.playNext),
     ...cap("Add to end of queue", caps.append),
-    ...cap("Replace queue", caps.replaceQueue),
     ...(caps.extraQueueVerbs ?? []),
     ...cap("Open in Library", caps.openInLibrary),
     ...(caps.extraNavVerbs ?? []),

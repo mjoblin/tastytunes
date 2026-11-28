@@ -48,7 +48,6 @@ export const TIPS: readonly Tip[] = [
     id: "display-mode",
     group: "keys",
     pieces: ["Press ", { key: "F" }, " for full-screen display mode."],
-    listOnly: true,
   },
   {
     id: "second-screen",

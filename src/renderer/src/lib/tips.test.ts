@@ -10,10 +10,8 @@ describe("the tips", () => {
     expect(TIP_GROUPS.every((g) => TIPS.some((t) => t.group === g.id))).toBe(true);
   });
 
-  it("rotate through every line but the one Now Playing's own note says, opening with the shortcuts and the palette", () => {
-    expect(TIP_ROTATION.map((t) => t.id)).toEqual(
-      TIPS.filter((t) => t.id !== "display-mode").map((t) => t.id),
-    );
+  it("rotate through every line, full-screen display mode's too (Now Playing's own note needs an analyzed track), opening with the shortcuts and the palette", () => {
+    expect(TIP_ROTATION.map((t) => t.id)).toEqual(TIPS.map((t) => t.id));
     expect(TIP_ROTATION.slice(0, 2).map((t) => t.id)).toEqual(["shortcuts", "palette"]);
   });
 

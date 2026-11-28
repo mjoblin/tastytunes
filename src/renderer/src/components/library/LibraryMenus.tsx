@@ -87,10 +87,10 @@ export function ItemMenu({
       ? artistMenuItems(ref, { openArtistPage })
       : node.isContainer && !isAlbumClass(node.upnpClass)
         ? [
+            // as an album's: Play already replaces the queue, so no Replace queue beside it
             { label: "Play", run: () => onAction("PLAY") },
             { label: "Play next", run: () => onAction("PLAY_NEXT") },
             { label: "Add to end of queue", run: () => onAction("APPEND") },
-            { label: "Replace queue", run: () => onAction("REPLACE") },
             { label: "Save to preset…", run: onSavePreset },
             ...(onInfo ? [{ label: "Info…", run: onInfo }] : []),
           ]
