@@ -195,6 +195,8 @@ export function AlbumsLens({
       if (sort === "artist")
         return (
           nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
+          // within an artist, a shelf's order: earliest first, the undated after, then by title
+          (a.year ?? "￿").localeCompare(b.year ?? "￿") ||
           a.title.localeCompare(b.title)
         );
       if (sort === "added") return compareRecentlyAdded(a, b);
