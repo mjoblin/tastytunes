@@ -141,11 +141,6 @@ export function SleepTimer(): React.JSX.Element {
                   "mt-2 flex items-center justify-between gap-2 text-[11.5px] text-dim",
                   endOfTrack ? "opacity-40" : "cursor-pointer",
                 )}
-                title={
-                  endOfTrack
-                    ? "An end-of-track timer fires without warning, so there is nothing to fade ahead of."
-                    : undefined
-                }
               >
                 <span>Fade out at the end</span>
                 <Switch
@@ -155,6 +150,15 @@ export function SleepTimer(): React.JSX.Element {
                   onChange={(sleepFade) => void saveSettings({ sleepFade })}
                 />
               </label>
+            )}
+            {/* the fade explained in view, one line either way so the popover keeps its height (an
+                end-of-track timer fires without warning, so it can't fade; it was a system tooltip) */}
+            {preAmp && (
+              <p data-sleep-fade-hint className="mt-1 text-[11px] text-faint">
+                {endOfTrack
+                  ? "An end-of-track timer can't fade out."
+                  : "Fades the volume down over the last minute."}
+              </p>
             )}
 
             {/* Always present so the popover height never jumps between states. */}

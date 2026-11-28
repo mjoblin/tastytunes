@@ -148,12 +148,12 @@ export function DrBadge({
   const { tone, word } = drTone(dr);
   return (
     <span
-      title={
+      data-tip={
         titled
           ? `Dynamic range (the TT DR procedure, as in the DR database): ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`
           : undefined
       }
-      className={`rounded px-1 py-px ${className ?? "ml-2.5"}`}
+      className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom" : ""}`}
       style={{
         color: tone,
         backgroundColor: `color-mix(in srgb, ${tone} 12%, transparent)`,
@@ -647,9 +647,9 @@ export function InfoWaveform({
 export function LufsChip({ lufs }: { lufs: number }): React.JSX.Element {
   return (
     <span
-      className="badge"
+      className="badge tip-wide tip-bottom"
       data-lufs-chip
-      title="Integrated loudness (EBU R128 / ITU-R BS.1770), gated across the whole album"
+      data-tip="Integrated loudness (EBU R128 / ITU-R BS.1770), gated across the whole album"
     >
       {fmtLufs(lufs)}
     </span>
@@ -661,9 +661,9 @@ export function DrChip({ dr }: { dr: number }): React.JSX.Element | null {
   const { tone, word } = drTone(dr);
   return (
     <span
-      className="badge"
+      className="badge tip-wide tip-bottom"
       data-dr-chip
-      title={`Dynamic range (the TT DR procedure, as in the DR database): ${word}`}
+      data-tip={`Dynamic range (the TT DR procedure, as in the DR database): ${word}`}
       style={{
         color: tone,
         borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`,

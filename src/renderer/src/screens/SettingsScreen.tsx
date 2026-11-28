@@ -112,7 +112,7 @@ export function SettingsScreen(): React.JSX.Element {
               where the version row and the check-now button already live. */}
           <button
             onClick={() => selectTab("updates")}
-            title="Open Updates"
+            data-tip="Open Updates"
             className="w-full px-3 pt-6 text-left font-mono text-[11px] text-faint hover:text-dim"
           >
             v{version}

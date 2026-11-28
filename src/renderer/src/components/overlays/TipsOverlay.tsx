@@ -34,7 +34,7 @@ export function TipsOverlay(): React.JSX.Element | null {
               {TIPS.filter((t) => t.group === group.id).map((tip) => (
                 <li
                   key={tip.id}
-                  data-tip={tip.id}
+                  data-tips-item={tip.id}
                   className="text-[12.5px] leading-relaxed text-dim"
                 >
                   <TipText tip={tip} before={close} />
