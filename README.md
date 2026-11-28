@@ -265,6 +265,7 @@ must be integrated with the desktop for links to work).
 - Info: what the streamer reports about the current stream (codec, sample rate, bit depth, bitrate, queue position), for any source: local media, radio, AirPlay
 - The artist and album names link to the Library (local media only)
 - While the streamer is in standby, Now Playing offers to pick up where you left off: the same track from the same point, the same station or the same source
+- While nothing is playing, a tip at the foot of Now Playing, and every tip in a Tips window (Help › Tips or the command palette)
 
 ### Audio analysis
 
