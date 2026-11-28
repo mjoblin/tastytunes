@@ -524,4 +524,6 @@ For help (bugs, questions, requests) use
 TastyTunes is free software, released under the
 [GNU General Public License v3.0](LICENSE).
 
+TastyTunes is not affiliated with Cambridge Audio.
+
 © 2026 [Redacted Cat](https://redactedcat.com)
