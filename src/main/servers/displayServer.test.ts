@@ -317,14 +317,27 @@ describe("Display on other screens' server", () => {
     const cookies = first.headers["set-cookie"] as string[];
     const id = /tt_screen=([0-9a-f]{32}); Path=\/; HttpOnly; SameSite=Lax/.exec(cookies.join("\n"));
     expect(id).not.toBeNull();
+    // the id it has comes back the same, for another year
     const again = await get(`/?t=${TOKEN}`, { cookie: `tt_screen=${id![1]}` });
-    expect(String(again.headers["set-cookie"])).not.toContain("tt_screen");
+    expect(String(again.headers["set-cookie"])).toContain(
+      `tt_screen=${id![1]}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`,
+    );
     // a screen opened before screens had ids is given one with the page
     expect(String((await get("/", { cookie })).headers["set-cookie"])).toMatch(
       /tt_screen=[0-9a-f]{32}/,
     );
+  });
+
+  it("renews both cookies with the page, the same token and the same id, so a year on a screen is still itself", async () => {
+    const { get } = await rig();
+    const page = await get("/", { cookie: `${cookie}; tt_screen=${SCREEN}` });
+    expect(page.status).toBe(200);
+    const set = (page.headers["set-cookie"] as string[]).join("\n");
+    expect(set).toContain(`tt_display=${TOKEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+    expect(set).toContain(`tt_screen=${SCREEN}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000`);
+    // and nothing for a page without the token: the token stays the door
     expect(
-      (await get("/", { cookie: `${cookie}; tt_screen=${SCREEN}` })).headers["set-cookie"],
+      (await get("/", { cookie: `tt_screen=${SCREEN}` })).headers["set-cookie"],
     ).toBeUndefined();
   });
 

@@ -521,12 +521,12 @@ export class DisplayServer {
       // the first visit: the token from the address becomes a cookie, and the address loses it
       if (given != null) {
         if (!sameToken(given, token)) return this.refuse(res, 401, NO_ADDRESS);
-        // and the browser's own id, kept when it already has one
+        // and the browser's own id, kept when it already has one (and given another year)
         this.base(res, 303, {
           location: "/",
           "set-cookie": [
             cookieLine(COOKIE, token),
-            ...(screenOf(req) ? [] : [cookieLine(SCREEN_COOKIE, newScreenId())]),
+            cookieLine(SCREEN_COOKIE, screenOf(req) ?? newScreenId()),
           ],
         });
         return void res.end();
@@ -534,11 +534,18 @@ export class DisplayServer {
       if (!sameToken(cookieOf(req, COOKIE) ?? "", token)) return this.refuse(res, 401, NO_ADDRESS);
       admitted = true;
       const path = url.pathname;
+      // THE PAGE RENEWS BOTH COOKIES, the same token and the same id for another year: a cookie
+      // lasts a year, and a screen kept in a tab at the bare address, or a Home Screen app whose
+      // start presents the token but not its id, came back a year on as a new screen (its
+      // approval asked for again) or shut out. The token stays the door, so this lets in nothing
+      // new; a screen opened before screens had ids is given one now
       if (path === "/" || path === "/index.html")
         return this.file(res, "display.html", {
           "content-security-policy": PAGE_CSP,
-          // a screen opened before screens had ids is given one now
-          ...(screenOf(req) ? {} : { "set-cookie": cookieLine(SCREEN_COOKIE, newScreenId()) }),
+          "set-cookie": [
+            cookieLine(COOKIE, token),
+            cookieLine(SCREEN_COOKIE, screenOf(req) ?? newScreenId()),
+          ],
         });
       if (path === "/manifest.webmanifest") return this.manifest(res, token);
       if (path === "/api/snapshot")
@@ -870,7 +877,7 @@ export class DisplayServer {
   }
 
   /** A file from the built page, never outside it. */
-  private file(res: ServerResponse, rel: string, headers: Record<string, string>): void {
+  private file(res: ServerResponse, rel: string, headers: Record<string, string | string[]>): void {
     const root = normalize(this.deps.pageDir);
     const full = normalize(join(root, rel));
     if (!full.startsWith(root + sep) || !existsSync(full) || !statSync(full).isFile()) {
