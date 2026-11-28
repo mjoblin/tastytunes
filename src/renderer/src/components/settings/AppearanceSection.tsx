@@ -11,6 +11,7 @@ import {
 } from "@shared/model";
 import { DISPLAY_FONTS } from "@/hooks/useDisplayFont";
 import { cx } from "@/lib/format";
+import { IS_MAC } from "@/lib/screens";
 import { Segmented } from "@/components/controls/Segmented";
 import { SidebarSection } from "@/components/settings/SidebarSection";
 import {
@@ -161,6 +162,53 @@ export function AppearanceSection({ settings, save }: SectionProps): React.JSX.E
             checked={settings.radioCovers}
             onChange={(radioCovers) => void save({ radioCovers })}
           />
+
+          {/* THE CURRENT LYRIC LINE, wherever it's wanted (0.17.0): Now Playing's line as ever, and
+              beyond it the playback bar, the mini player and the menu bar panel, each its own
+              switch, off by default, so anyone who wants lyrics only on Now Playing sees no change.
+              A place switched on keeps its line's room, so nothing moves with the song. Choices of
+              what is shown, so here, beside the song covers; the lookup stays in Connections,
+              whose Lyrics switch dims them while it is off, as Missing album art does the covers */}
+          <div className="space-y-3">
+            {/* dimmed with its switches while lyrics are off (each switch dims itself) */}
+            <div className={cx(!settings.lyrics && "opacity-40")}>
+              <div className="text-[13.5px]">Current lyric line</div>
+              <div className="text-[11.5px] text-faint max-w-sm">
+                The live synced lyric, shown in the places switched on below. Needs Lyrics in
+                Settings › Connections.
+              </div>
+            </div>
+            <div className="pl-4 ml-1 border-l-2 border-edge/50 space-y-3">
+              <Toggle
+                label="On Now Playing"
+                hint="Under the track details (hidden while the full lyrics panel is open)."
+                disabled={!settings.lyrics}
+                checked={settings.lyricsLine}
+                onChange={(lyricsLine) => void save({ lyricsLine })}
+              />
+              <Toggle
+                label="In the playback bar"
+                hint="Under the title and artist at the bottom of the window, on every other screen."
+                disabled={!settings.lyrics}
+                checked={settings.lyricsLineBar}
+                onChange={(lyricsLineBar) => void save({ lyricsLineBar })}
+              />
+              <Toggle
+                label="In the mini player"
+                hint="Under the title and artist."
+                disabled={!settings.lyrics}
+                checked={settings.lyricsLineMini}
+                onChange={(lyricsLineMini) => void save({ lyricsLineMini })}
+              />
+              <Toggle
+                label={IS_MAC ? "In the menu bar panel" : "In the tray panel"}
+                hint="Under the track, across the panel."
+                disabled={!settings.lyrics}
+                checked={settings.lyricsLinePanel}
+                onChange={(lyricsLinePanel) => void save({ lyricsLinePanel })}
+              />
+            </div>
+          </div>
         </SettingsCard>
       </section>
 
