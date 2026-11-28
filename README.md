@@ -455,7 +455,7 @@ With Cambridge Audio's Evo CD transport (on an Evo streaming amplifier):
 - Undo for queue edits, favorites, playlist additions and schedule deletions, from the notice that follows each change
 - OS media keys, and on macOS Control Center and headphone controls too
 - `tastytunes://` links for programmable keypads, app launchers and automation apps: playback, volume, presets, sources, power and screens
-- A track-change notification with artwork when the window isn't focused
+- A track-change notification with artwork when the window isn't focused, off by default, in Settings › Behavior
 
 ### Appearance
 
