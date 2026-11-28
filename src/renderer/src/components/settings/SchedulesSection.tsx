@@ -318,7 +318,7 @@ function PresetChoice({
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left, y: r.bottom + 6 });
         }}
-        className="flex items-center gap-2.5 min-w-52 max-w-72 rounded-lg ring-1 ring-edge bg-bg pl-1.5 pr-2.5 py-1 text-left hover:ring-edge2"
+        className="flex w-72 shrink-0 items-center gap-2.5 rounded-lg ring-1 ring-edge bg-bg pl-1.5 pr-2.5 py-1 text-left hover:ring-edge2"
       >
         {presetId == null ? (
           <span className="flex-1 px-1 py-1.5 text-[12.5px] text-faint">None</span>

@@ -656,12 +656,20 @@ export function LufsChip({ lufs }: { lufs: number }): React.JSX.Element {
   );
 }
 
-export function DrChip({ dr }: { dr: number }): React.JSX.Element | null {
+export function DrChip({
+  dr,
+  tipEnd = false,
+}: {
+  dr: number;
+  /** The chip ends its row (Now Playing's format row): its wide tip grows leftward from the
+   *  chip's right edge, so it stays inside the screen however the row is aligned. */
+  tipEnd?: boolean;
+}): React.JSX.Element | null {
   if (dr <= 0) return null;
   const { tone, word } = drTone(dr);
   return (
     <span
-      className="badge tip-wide tip-bottom"
+      className={`badge tip-wide tip-bottom${tipEnd ? " tip-end" : ""}`}
       data-dr-chip
       data-tip={`Dynamic range (the TT DR procedure, as in the DR database): ${word}`}
       style={{
@@ -681,7 +689,7 @@ export function DrChip({ dr }: { dr: number }): React.JSX.Element | null {
  *  late arrival nudges only the lamp. */
 export function PlayingDrChip(): React.JSX.Element | null {
   const dr = usePlayingDr();
-  return dr == null ? null : <DrChip dr={dr} />;
+  return dr == null ? null : <DrChip dr={dr} tipEnd />;
 }
 
 /** The seek bar's waveform track — the marquee consumer, previewed. Returns
