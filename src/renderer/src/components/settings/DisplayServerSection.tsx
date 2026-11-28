@@ -8,6 +8,7 @@ import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { QrCode } from "@/components/settings/QrCode";
 import { maskedAddress } from "@/lib/displayAddress";
 import { fmtRelative } from "@/lib/format";
+import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 import {
   CopyRow,
   NumberField,
@@ -30,6 +31,14 @@ import {
  * up where it left off), each with a switch of its own and off by default, and the screens that
  * asked, each allowed or not, with Remove (main/servers/displayScreens).
  */
+/** A screen that can't open the address is most often this computer's firewall turning it away,
+ *  so the place to allow TastyTunes is named, as the connect screen does for the streamer (App). */
+const FIREWALL = IS_WINDOWS
+  ? "If a second screen can't open the address, Windows may be blocking it. Allow TastyTunes in Windows Security › Firewall & network protection › Allow an app through firewall."
+  : IS_MAC
+    ? "If a second screen can't open the address, the Mac's firewall may be blocking it. Allow TastyTunes in System Settings › Network › Firewall › Options."
+    : null;
+
 const setDisplayStatus = (displayStatus: DisplayStatus): void =>
   useStore.setState({ displayStatus });
 const setDisplayScreens = (displayScreens: DisplayScreens): void =>
@@ -88,8 +97,11 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
               hint="Copy the address"
             />
             <div className="flex items-center justify-between gap-4">
-              <div className="text-[11.5px] text-faint max-w-sm">
-                Open this address once on each screen. Anyone who has it can see what's playing.
+              <div className="text-[11.5px] text-faint max-w-sm space-y-1">
+                <p>
+                  Open this address once on each screen. Anyone who has it can see what's playing.
+                </p>
+                {FIREWALL && <p data-display-firewall>{FIREWALL}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <HeaderChip
