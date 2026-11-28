@@ -15,16 +15,21 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
       {/* everything here talks to a service outside the LAN — each row says
               exactly what leaves the machine, and off always means zero requests */}
       <SettingsCard>
+        {/* said once for the tab, where each row had ended on it */}
+        <p className="text-[11.5px] text-faint max-w-md">
+          These use services on the internet. Each one says what it sends, and nothing is sent while
+          it&apos;s off.
+        </p>
         <Toggle
           label="Lyrics"
-          hint="Adds a lyrics panel to the Now Playing screen, and the current lyric line wherever it's switched on in Settings › Appearance. Lyrics are looked up on lrclib.net when the panel opens, and as each track plays while a lyric line is shown. Sends the current track's title, artist, album and duration to LRCLIB. Off means no requests will be sent."
+          hint="Displays lyrics on Now Playing, and the current lyric line wherever it's switched on in Settings › Appearance. Sends the playing track's title, artist, album and length to lrclib.net."
           checked={settings.lyrics}
           onChange={(lyrics) => void save({ lyrics })}
         />
 
         <Toggle
           label="Liner notes"
-          hint="The panel on Now Playing with Artist, Album and Track tabs: Wikipedia summaries, release details and track credits matched via MusicBrainz, fetched when you open them. Also shows a CD's track names on the Queue screen and artists' photos in the Library. Sends the current artist, album and track names, an artist's name when you open their page, the names of the artists in your library to have their photos ready, an artist's name when you look for a picture of them on Wikimedia Commons, or a CD's MusicBrainz release. Off means no requests will be sent. The panel's Stream tab stays either way."
+          hint="Displays notes on the artist, album and track on Now Playing, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist in your library, for their photos) and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons."
           checked={settings.artistInfo}
           onChange={(artistInfo) => void save({ artistInfo })}
         />
@@ -33,14 +38,14 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="Missing album art"
-          hint="Fills in art the media server doesn't have: MusicBrainz identifies the album, the Cover Art Archive supplies the image. Server art always wins. Sends the album's artist and title. For internet radio, it also finds the song's cover, sending the song's artist and title. Off means no requests will be sent."
+          hint="Fills in album art your media server doesn't have. For internet radio, it also finds the song's cover. Sends the artist and the album or song title to MusicBrainz, and gets the picture from the Cover Art Archive."
           checked={settings.albumArtLookup}
           onChange={(albumArtLookup) => void save({ albumArtLookup })}
         />
 
         <Toggle
           label="Internet radio directory"
-          hint="Finds stations through radio-browser.info: the Radio screen's search and top lists, and the radio results in unified search. Sends what you type. Off means no requests will be sent. Favorited stations still play either way: a favorite keeps its own stream URL."
+          hint="Finds stations on the Radio screen and in Search. Sends what you type to radio-browser.info. Favorite stations play either way."
           checked={settings.radioDirectory}
           onChange={(radioDirectory) => void save({ radioDirectory })}
         />
