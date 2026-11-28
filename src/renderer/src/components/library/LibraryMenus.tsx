@@ -144,9 +144,9 @@ export function ItemMenu({
 /**
  * The one preset-save control, shared by every place that saves to a preset (the ⋯ menus, the
  * Radio screen, the Queue's Save queue as preset). Optional name field, "Save to preset N" for the
- * next free slot, then the slots as rows in slot order (the keys 1 to 9 recall by it, and someone
- * may want a particular number): an occupied slot shows its art, number and name, a free one its
- * number and "Free". A free slot saves at one click.
+ * next free slot, then every slot the streamer has as rows in slot order (the keys 1 to 9 recall
+ * by it, and someone may want a particular number): an occupied slot shows its art, number and
+ * name, a free one its number and "Free". A free slot saves at one click.
  *
  * AN OCCUPIED SLOT ASKS IN THE PANEL ITSELF (0.17.0): its click gives the panel's lower part to the
  * question and the app's own action row (Confirm's ConfirmActions: Cancel focused, the verb in
@@ -184,7 +184,6 @@ export function PresetSavePanel({
   const maxSlots = presets?.max_presets ?? 99;
   let nextFree = 1;
   while (occupied.has(nextFree) && nextFree < maxSlots) nextFree++;
-  const slotCount = Math.max(24, Math.min(maxSlots, (Math.max(0, ...occupied.keys()) || 0) + 6));
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   // the occupied slot being asked about; null shows the list. The list's place and the row asked
@@ -278,7 +277,7 @@ export function PresetSavePanel({
           data-preset-slots
           className="max-h-[248px] overflow-y-auto border-t border-edge pt-1.5 -mx-1 px-1 space-y-px"
         >
-          {Array.from({ length: slotCount }, (_, i) => i + 1).map((slot) => {
+          {Array.from({ length: maxSlots }, (_, i) => i + 1).map((slot) => {
             const occ = occupied.get(slot);
             return occ ? (
               <button
