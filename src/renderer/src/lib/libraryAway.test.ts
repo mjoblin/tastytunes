@@ -6,6 +6,7 @@ import {
   awayEmptyState,
   awayLine,
   awayNothingQueued,
+  awayWayOut,
 } from "./libraryAway";
 
 describe("the words for a library that is away", () => {
@@ -41,5 +42,10 @@ describe("the words for a library that is away", () => {
     expect(awayNothingQueued(["NAS", "Den"])).toBe(
       "NAS and Den are not on the network right now. Nothing was queued.",
     );
+  });
+
+  it("points a library gone for good at where its index is removed", () => {
+    expect(awayWayOut(["NAS"])).toBe("If it's gone for good, remove its index in ");
+    expect(awayWayOut(["NAS", "Den"])).toBe("If one is gone for good, remove its index in ");
   });
 });
