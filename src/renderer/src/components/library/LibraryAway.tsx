@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { WifiOff } from "lucide-react";
 import { useStore } from "@/store";
-import { awayLine, awayNothingQueued } from "@/lib/libraryAway";
+import { awayLine, awayNothingQueued, awayWayOut } from "@/lib/libraryAway";
+import { Path } from "@/components/chrome/KeyCaps";
 
 /** The names of the libraries the streamer doesn't list right now whose indexes are kept (the
  *  same `gone` Settings › Libraries reads), in the order the indexes are held. */
@@ -28,7 +29,8 @@ export function awayNotice(udns: readonly (string | null)[]): string | null {
  * its albums are listed from its kept index, so an album that can't play says why before it is
  * tried. One home, under the Library's header and trail, so it is seen from the root and from the
  * Albums, Artists and Tracks views (the Library opens where it was left), led by an off-the-network
- * glyph so it reads as a note. No marking on the albums themselves.
+ * glyph so it reads as a note, and ending in the way out for a library gone for good (the line
+ * would otherwise stay for good). No marking on the albums themselves.
  */
 export function LibraryAwayLine(): React.JSX.Element | null {
   const names = useAwayLibraries();
@@ -44,8 +46,22 @@ export function LibraryAwayLine(): React.JSX.Element | null {
       <WifiOff size={13} aria-hidden className="mt-[2px] shrink-0 text-dim" />
       <p className="min-w-0">
         <span className="text-dim">{words.state} </span>
-        <span className="text-faint">{words.detail}</span>
+        <span className="text-faint">
+          {words.detail} <AwayWayOut names={names} />
+        </span>
       </p>
     </div>
+  );
+}
+
+/** The way out for a library gone for good, the line's and the empty state's alike: its words,
+ *  then Settings › Libraries as the app's place link (chrome/KeyCaps' Path), where the away row's
+ *  Remove index is. */
+export function AwayWayOut({ names }: { names: readonly string[] }): React.JSX.Element {
+  return (
+    <span data-library-away-way-out>
+      {awayWayOut(names)}
+      <Path to={{ settings: "libraries" }} />.
+    </span>
   );
 }

@@ -57,7 +57,7 @@ import { LibraryPopovers } from "@/components/library/LibraryPopovers";
 import { LibraryRoot } from "@/components/library/LibraryRoot";
 import { EmptyCrate } from "@/components/library/DoorArt";
 import { useIndexDoors } from "@/components/library/useIndexDoors";
-import { LibraryAwayLine, useAwayLibraries } from "@/components/library/LibraryAway";
+import { AwayWayOut, LibraryAwayLine, useAwayLibraries } from "@/components/library/LibraryAway";
 import { awayEmptyState } from "@/lib/libraryAway";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
 import { useQueueMatch } from "@/components/library/useQueueMatch";
@@ -908,8 +908,13 @@ export function LibraryScreen(): React.JSX.Element {
         art={<EmptyCrate />}
         title={away?.title ?? "No media libraries found"}
         caption={
-          away?.caption ??
-          "UPnP servers on your network and USB storage attached to the streamer show up here."
+          away ? (
+            <>
+              {away.caption} <AwayWayOut names={awayNames} />
+            </>
+          ) : (
+            "UPnP servers on your network and USB storage attached to the streamer show up here."
+          )
         }
       >
         <button

@@ -41,6 +41,12 @@ export function awayLine(names: readonly string[]): { state: string; detail: str
   };
 }
 
+/** The way out for a library gone for good, up to the link to Settings › Libraries, where its
+ *  index is removed (LibraryAway's AwayWayOut draws the link and the full stop). */
+export function awayWayOut(names: readonly string[]): string {
+  return `If ${names.length === 1 ? "it's" : "one is"} gone for good, remove its index in `;
+}
+
 /** A Library play verb's answer for an album or track whose library is away: said at once, before
  *  any request goes to a server that isn't there. */
 export function awayNothingQueued(names: readonly string[]): string {
