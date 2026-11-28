@@ -12,12 +12,15 @@ export function Switch({
   onChange,
   size = "md",
   disabled = false,
+  label,
 }: {
   checked: boolean;
   onChange(next: boolean): void;
   /** "lg": a finger's size, for a page on a tablet (display/ScenePanel). */
   size?: "md" | "sm" | "lg";
   disabled?: boolean;
+  /** Its name for assistive technology, where no visible label wraps it. */
+  label?: string;
 }): React.JSX.Element {
   const sm = size === "sm";
   const lg = size === "lg";
@@ -25,6 +28,7 @@ export function Switch({
     <button
       role="switch"
       aria-checked={checked}
+      aria-label={label}
       disabled={disabled}
       onClick={(e) => {
         e.preventDefault();

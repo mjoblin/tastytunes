@@ -3,6 +3,8 @@ import { X } from "lucide-react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { PopoverCard } from "@/components/chrome/Overlay";
+import { ConfirmActions } from "@/components/chrome/Confirm";
+import { Switch } from "@/components/controls/Switch";
 import { cx } from "@/lib/format";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { audioCaps, EQ_GAIN_MAX, EQ_GAIN_MIN } from "@shared/smoip";
@@ -145,13 +147,38 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
     void tt.command({ type: "setEqBands", gains });
     if (eq && !eq.enabled) void tt.command({ type: "setUserEq", enabled: true });
   };
+  /**
+   * A new name is added; a name already saved (in any case) replaces that preset in its place, with
+   * an undo behind it, as a delete has: an EQ preset is a small local item, so the rollback is exact
+   * and a question would only slow the save.
+   */
   const saveNewPreset = async (name: string): Promise<void> => {
     if (!eq) return;
     const gains = eq.bands.slice(0, BAND_LABELS.length).map((b) => b.gain);
+    const index = eqPresets.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
+    const replaced = index >= 0 ? eqPresets[index] : null;
     await saveSettings({
-      eqPresets: [...eqPresets.filter((p) => p.name !== name), { name, gains }],
+      eqPresets: replaced
+        ? eqPresets.map((p, i) => (i === index ? { name, gains } : p))
+        : [...eqPresets, { name, gains }],
     });
     setSavePos(null);
+    if (replaced)
+      showToast({
+        kind: "success",
+        text: `Replaced “${replaced.name}”`,
+        action: { label: "Undo", undo: () => restoreReplaced(replaced, name) },
+      });
+  };
+
+  /** The replaced preset back where the new one is, if that one is still there. */
+  const restoreReplaced = (old: { name: string; gains: number[] }, name: string): void => {
+    const live = useStore.getState().settings.eqPresets;
+    const at = live.findIndex((p) => p.name === name);
+    if (at < 0) return;
+    const next = [...live];
+    next[at] = old;
+    void saveSettings({ eqPresets: next });
   };
   /**
    * Instant, with an undo behind it — the two-tap "sure?" that used to guard
@@ -203,7 +230,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
               >
                 Flat
               </HeaderChip>
-              <ToneSwitch
+              <Switch
                 checked={eq.enabled}
                 label="Equalizer on"
                 onChange={(enabled) => void tt.command({ type: "setUserEq", enabled })}
@@ -304,7 +331,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
         {caps.tilt && tilt && (
           <div className="flex items-center gap-3 border-t border-edge pt-3.5" data-tilt>
             <span className="text-[13px] w-20 shrink-0">Tone tilt</span>
-            <ToneSwitch
+            <Switch
               checked={tilt.enabled}
               label="Tone tilt on"
               onChange={(enabled) => void tt.command({ type: "setTiltEq", enabled })}
@@ -449,46 +476,17 @@ function SaveEqPresetPopover({
         placeholder="Preset name"
         className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
       />
-      <button
-        onClick={() => void onSave(trimmed)}
-        disabled={!canSave}
-        className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95 transition-all"
-        data-eq-save-commit
-      >
-        {replaces ? "Replace preset" : "Save preset"}
-      </button>
-    </PopoverCard>
-  );
-}
-
-/** SettingsScreen's MiniSwitch idiom, local to the tone panel. */
-function ToneSwitch({
-  checked,
-  label,
-  onChange,
-}: {
-  checked: boolean;
-  label: string;
-  onChange(next: boolean): void;
-}): React.JSX.Element {
-  return (
-    <button
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={() => onChange(!checked)}
-      className={cx(
-        "relative h-5 w-9 shrink-0 rounded-full transition-colors",
-        checked ? "bg-accent" : "bg-veil2 ring-1 ring-edge",
-      )}
-    >
-      <span
-        className={cx(
-          "absolute top-0.5 h-4 w-4 rounded-full bg-bg transition-all",
-          checked ? "left-[18px]" : "left-0.5",
-        )}
+      <ConfirmActions
+        verb={replaces ? "Replace" : "Save"}
+        tone="accent"
+        focusCancel={false}
+        busy={!canSave}
+        onCancel={onClose}
+        onConfirm={() => {
+          if (canSave) void onSave(trimmed);
+        }}
       />
-    </button>
+    </PopoverCard>
   );
 }
 
