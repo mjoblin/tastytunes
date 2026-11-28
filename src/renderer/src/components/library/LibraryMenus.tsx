@@ -12,6 +12,7 @@ import {
 } from "@/lib/mediaMenus";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { ConfirmActions } from "@/components/chrome/Confirm";
+import { PresetFace } from "@/components/presets/PresetFace";
 import { ArtImage } from "@/components/media/ArtImage";
 
 // ------------------------------------------------------------------- ⋯ menu
@@ -280,13 +281,7 @@ export function PresetSavePanel({
                 onClick={() => ask(slot)}
                 className="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-veil2 disabled:opacity-50"
               >
-                <span className="w-8 h-8 shrink-0 rounded overflow-hidden ring-1 ring-edge bg-panel">
-                  {occ.art && <ArtImage src={occ.art} lazy fallback={null} />}
-                </span>
-                <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-faint">
-                  {slot}
-                </span>
-                <span className="flex-1 min-w-0 truncate text-[12.5px] text-dim">{occ.name}</span>
+                <PresetFace slot={slot} name={occ.name} art={occ.art} />
               </button>
             ) : (
               <button
@@ -297,11 +292,7 @@ export function PresetSavePanel({
                 onClick={() => void commit(slot)}
                 className="w-full flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-left hover:bg-veil2 disabled:opacity-50"
               >
-                <span className="w-8 shrink-0" />
-                <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-faint">
-                  {slot}
-                </span>
-                <span className="flex-1 text-[12px] text-faint">Free</span>
+                <PresetFace slot={slot} name={null} />
               </button>
             );
           })}
