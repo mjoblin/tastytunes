@@ -35,6 +35,7 @@ import {
   Sparkles,
   Square,
   Sun,
+  Tablet,
   Terminal,
   Usb,
   UserRound,
@@ -718,6 +719,17 @@ export function buildCommands(ctx: CommandContext): Command[] {
     icon: Plug,
     keywords:
       "settings ai agents mcp tools model context protocol action links url scheme stream deck shortcuts",
+    run: () => jumpToSettingsTab("integrations"),
+  });
+  // the second screen by its own name: its switch is Integrations' second row, and someone looking
+  // for full-screen display mode on a tablet searches for the tablet, not the tab
+  cmds.push({
+    id: "settings:second-screen",
+    label: "Set up a second screen",
+    group: "View",
+    icon: Tablet,
+    keywords:
+      "settings second screen tablet ipad phone another computer browser web display mode other screens qr code address",
     run: () => jumpToSettingsTab("integrations"),
   }); // the other tabs, so a setting is findable by what it governs (the terminology
   // pass, 2026-09-17: "privacy", "tracking" and "lyrics" found nothing here)
