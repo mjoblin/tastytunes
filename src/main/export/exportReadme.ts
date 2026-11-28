@@ -92,7 +92,9 @@ export function exportReadme(kind: "track" | "album", opts: ExportOptions): stri
 This folder holds what TastyTunes knew about this ${kind} when it was exported: who made it, the
 file, the audio analysis, the lyrics, the credits and notes, how often it was played, and the
 pictures. It is format \`${EXPORT_FORMAT}\`, which each JSON file names in its \`format\`. Every
-file is plain JSON or text, with the unit in each field's name or beside it.
+file is plain JSON or text, with the unit in each field's name or beside it. Within a format,
+files and fields are only added, so a reader can ignore anything it doesn't recognize and should
+check \`format\` first.
 
 ## Files
 
