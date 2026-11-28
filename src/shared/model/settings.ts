@@ -280,9 +280,8 @@ export interface AppSettings {
    * queries. The five below joined under that rule; anything similar added
    * later belongs here too.
    */
-  /** Albums lens sort (the native album grid above keeps librarySort): by artist by default
-   *  (0.17.0), the order of a shelf, where title order scattered an artist's albums across the
-   *  grid. */
+  /** Albums lens sort (the native album grid above keeps librarySort), by title by default; by
+   *  artist, each artist's albums run earliest first. */
   lensAlbumsSort:
     | "title"
     | "artist"
@@ -648,7 +647,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   artistPageLayout: "cards",
   librarySort: "server",
   librarySortReversed: false,
-  lensAlbumsSort: "artist",
+  lensAlbumsSort: "title",
   lensAlbumsSortReversed: false,
   lensArtistsAlbumsOnly: false,
   lensArtistsSort: "name",
