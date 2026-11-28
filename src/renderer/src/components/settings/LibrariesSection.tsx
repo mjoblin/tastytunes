@@ -3,6 +3,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { type AppSettings, type MediaIndexStatus } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { AWAY_NOW, INDEX_KEPT } from "@/lib/libraryAway";
 import { fmtCount } from "@/lib/format";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { PickerPill } from "@/components/controls/PickerPill";
@@ -96,10 +97,8 @@ export function LibrariesSection({ settings, save }: SectionProps): React.JSX.El
                     data-library-away
                     className="block mt-1.5 whitespace-normal text-[12px] leading-snug"
                   >
-                    <span className="text-dim">Not on the network right now. </span>
-                    <span className="text-faint">
-                      Its index is kept and used again when it&apos;s back.
-                    </span>
+                    <span className="text-dim">{AWAY_NOW} </span>
+                    <span className="text-faint">{INDEX_KEPT}</span>
                     <button
                       type="button"
                       data-library-remove
