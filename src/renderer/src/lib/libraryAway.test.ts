@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { AWAY_NOW, INDEX_KEPT, andList, awayEmptyState, awayLine } from "./libraryAway";
+import {
+  AWAY_NOW,
+  INDEX_KEPT,
+  andList,
+  awayEmptyState,
+  awayLine,
+  awayNothingQueued,
+} from "./libraryAway";
 
 describe("the words for a library that is away", () => {
   it("names a short list without a serial comma", () => {
@@ -24,6 +31,15 @@ describe("the words for a library that is away", () => {
     expect(two.caption).toBe("Their indexes are kept and used again when they're back.");
     expect(awayLine(["NAS", "Mac mini"]).detail).toBe(
       "Their albums are listed from their kept indexes and won't play until they're back.",
+    );
+  });
+
+  it("says a play of an away library's album did nothing, and why", () => {
+    expect(awayNothingQueued(["NAS"])).toBe(
+      "NAS is not on the network right now. Nothing was queued.",
+    );
+    expect(awayNothingQueued(["NAS", "Den"])).toBe(
+      "NAS and Den are not on the network right now. Nothing was queued.",
     );
   });
 });

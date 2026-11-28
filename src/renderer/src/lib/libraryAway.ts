@@ -40,3 +40,9 @@ export function awayLine(names: readonly string[]): { state: string; detail: str
         : "Their albums are listed from their kept indexes and won't play until they're back.",
   };
 }
+
+/** A Library play verb's answer for an album or track whose library is away: said at once, before
+ *  any request goes to a server that isn't there. */
+export function awayNothingQueued(names: readonly string[]): string {
+  return `${subject(names)}. Nothing was queued.`;
+}

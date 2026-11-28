@@ -1,12 +1,25 @@
 import { useMemo } from "react";
 import { useStore } from "@/store";
-import { awayLine } from "@/lib/libraryAway";
+import { awayLine, awayNothingQueued } from "@/lib/libraryAway";
 
 /** The names of the libraries the streamer doesn't list right now whose indexes are kept (the
  *  same `gone` Settings › Libraries reads), in the order the indexes are held. */
 export function useAwayLibraries(): string[] {
   const statuses = useStore((s) => s.mediaIndex);
   return useMemo(() => statuses.filter((x) => x.gone).map((x) => x.serverName), [statuses]);
+}
+
+/** The Library's play verbs ask this before they write (useLibraryPlay, and the selection's
+ *  queueNodes): with any of the libraries away, the words to say at once, else null. Read at the
+ *  moment of the click from the statuses the line reads, so the two never disagree. Only the
+ *  Library's own verbs: a favorite or a saved track plays another server's copy while its own is
+ *  away (lib/favorites, lib/mediaActions), and must not be stopped here. */
+export function awayNotice(udns: readonly (string | null)[]): string | null {
+  const away = useStore
+    .getState()
+    .mediaIndex.filter((x) => x.gone && udns.includes(x.udn))
+    .map((x) => x.serverName);
+  return away.length > 0 ? awayNothingQueued(away) : null;
 }
 
 /**
