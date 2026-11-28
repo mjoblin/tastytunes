@@ -98,7 +98,7 @@ export function ListenBrainzSection({ settings, save }: SectionProps): React.JSX
         label="Scrobble to ListenBrainz"
         hint={
           hasToken
-            ? "Log what you listen to at listenbrainz.org: artist, title, and album are sent as tracks play. Queue and streamed tracks with real metadata only. Radio is never scrobbled."
+            ? "Logs what you play at listenbrainz.org, sending each track's artist, title and album. Radio is never scrobbled."
             : "Add your user token above first. The switch is enabled once a token is saved."
         }
         disabled={!hasToken}
