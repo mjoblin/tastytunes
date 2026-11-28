@@ -8,6 +8,7 @@ import {
 // the scenes' string hash: a fixed, title-made order for ties (the same library draws the same
 // doors every visit)
 import { hashStr } from "@/components/display/scenes/lib";
+import { ownPeakGain } from "@/lib/ownPeak";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -129,19 +130,19 @@ export function faceOrder<T extends { pic: string | null }>(
   return [...faces].sort((a, b) => photo(a) - photo(b));
 }
 
-/** A stored envelope (0..1000) as `n` bars of its loudest moments, each 0..1 of the track's own
- *  peak: the Tracks door's waveform, read from the analysis, never drawn from nothing. */
+/** A stored envelope (0..1000) as `n` bars of its loudest moments, drawn to the track's own peak
+ *  by the rule every waveform face keeps (lib/ownPeak): the Tracks door's waveform, read from the
+ *  analysis, never drawn from nothing. */
 export function waveBars(peakQ: ReadonlyArray<number>, n: number): number[] {
   if (peakQ.length === 0 || n <= 0) return [];
-  let max = 0;
-  for (const v of peakQ) if (v > max) max = v;
+  const gain = ownPeakGain(peakQ, 1000);
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
     const from = Math.floor((i * peakQ.length) / n);
     const to = Math.max(from + 1, Math.floor(((i + 1) * peakQ.length) / n));
     let m = 0;
     for (let j = from; j < to && j < peakQ.length; j++) if (peakQ[j] > m) m = peakQ[j];
-    out.push(max > 0 ? m / max : 0);
+    out.push((m * gain) / 1000);
   }
   return out;
 }
