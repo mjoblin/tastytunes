@@ -35,6 +35,9 @@ export function SourcesPanel(): React.JSX.Element {
   const selectable = (sources?.sources ?? [])
     .filter((s) => s.ui_selectable)
     .sort((a, b) => a.preferred_order - b.preferred_order);
+  // an input's id is the streamer's word for it, not the reader's: shown only to tell apart two
+  // inputs that share a name
+  const shared = new Set(selectable.map((s) => s.name).filter((n, i, all) => all.indexOf(n) !== i));
 
   return (
     <div className="space-y-1.5">
@@ -59,7 +62,7 @@ export function SourcesPanel(): React.JSX.Element {
               <div className={cx("text-[14px]", active ? "text-gold" : "text-ink")}>
                 {source.name}
               </div>
-              <div className="microlabel mt-0.5">{source.id}</div>
+              {shared.has(source.name) && <div className="microlabel mt-0.5">{source.id}</div>}
             </div>
             {active && <span className="led led-on" />}
           </button>
