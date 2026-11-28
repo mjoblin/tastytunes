@@ -58,6 +58,7 @@ export function DisplayMode(): React.JSX.Element {
   const saveSettings = useStore((s) => s.saveSettings);
   const nowPlaying = useStore((s) => s.nowPlaying);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
+  const jumpToSettingsTab = useStore((s) => s.jumpToSettingsTab);
   const settings = useStore((s) => s.settings);
   const { position, duration } = usePlayhead();
   const [cursorIdle, setCursorIdle] = useState(false);
@@ -287,6 +288,17 @@ export function DisplayMode(): React.JSX.Element {
           current={settings.displayScene}
           shuffled={shuffled}
           art={art}
+          otherScreens={
+            onPage()
+              ? undefined
+              : {
+                  on: settings.displayServer.enabled,
+                  open: () => {
+                    setDisplayMode(false);
+                    jumpToSettingsTab("integrations");
+                  },
+                }
+          }
           onPick={pickScene}
         />
       )}
