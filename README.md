@@ -58,9 +58,8 @@ chmod +x TastyTunes-x86_64.AppImage
 
 You'll need a Cambridge Audio network player built on the StreamMagic
 platform, on the same network as your computer. TastyTunes is developed and
-tested daily with an Evo 150, and is expected to work with the Evo 75,
-CXN100, CXN (V2), MXN10, AXN10, EXN100, Edge NQ and 851N. If you have one of
-those, an issue with the diagnostics log attached helps confirm it.
+tested daily with an Evo 150, and is expected to work with most recent
+StreamMagic streamers.
 
 ## Screenshots
 
