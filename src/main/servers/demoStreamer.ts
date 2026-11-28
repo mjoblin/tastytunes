@@ -372,7 +372,10 @@ function buildDemo(host: string): {
     const curPlayIdx = cur.findIndex((i) => i.id === queueList().play_id);
     const action = params.action;
 
-    if (action === "REPLACE") setQueue(newItems, null);
+    // REPLACE with music playing starts the new queue at its first track, as the streamer does;
+    // paused and stopped are unobserved there, so they only swap the queue
+    if (action === "REPLACE")
+      setQueue(newItems, DATA["/zone/play_state"].state === "play" ? newItems[0] : null);
     else if (action === "APPEND") setQueue([...cur, ...newItems], null);
     else if (action === "PLAY_NEXT") {
       const at = curPlayIdx >= 0 ? curPlayIdx + 1 : cur.length;
