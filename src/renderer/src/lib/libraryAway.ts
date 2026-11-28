@@ -36,8 +36,8 @@ export function awayLine(names: readonly string[]): { state: string; detail: str
     state: `${subject(names)}.`,
     detail:
       names.length === 1
-        ? "Its albums are listed from its kept index and won't play until it's back."
-        : "Their albums are listed from their kept indexes and won't play until they're back.",
+        ? "Its albums won't play until it's back."
+        : "Their albums won't play until they're back.",
   };
 }
 
