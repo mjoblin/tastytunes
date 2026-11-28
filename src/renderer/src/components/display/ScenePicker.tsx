@@ -375,7 +375,7 @@ export function SyncRow({
   const fill = useStore((s) => s.settings.displayCathodeFill ?? false);
   const saveSettings = useStore((s) => s.saveSettings);
   const cathode = finish === "cathode";
-  const flicker = useStore((s) => s.settings.displayCathodeFlicker ?? true);
+  const flicker = useStore((s) => s.settings.displayCathodeFlicker);
   const cornerTitle = useStore((s) => s.settings.displayCornerTitle ?? true);
   const cornerClock = useStore((s) => s.settings.displayCornerClock ?? true);
   const progress = useStore((s) => s.settings.displayProgress ?? true);

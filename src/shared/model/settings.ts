@@ -435,8 +435,10 @@ export interface AppSettings {
   displayProgress: boolean;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
-   *  sits in the band photosensitive people are warned about; its own switch, on by default,
-   *  off already under the system's reduced-motion setting. In-mode, in the Finish row. */
+   *  sits in the band photosensitive people are warned about; its own switch, off by default
+   *  (0.17.0: a second screen shows the finish all evening to people who chose nothing, so the
+   *  flicker is opted into), and off under the system's reduced-motion setting whatever it says.
+   *  In-mode, in the Finish row. */
   displayCathodeFlicker: boolean;
   /** Shuffle: the order it walks the scenes (sequential is the picker's alphabetical order,
    *  random, the default, never repeats the one before), how many tracks each scene stays for ("album"
@@ -695,7 +697,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCornerTitle: true,
   displayCornerClock: true,
   displayProgress: true,
-  displayCathodeFlicker: true,
+  displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,
   displayShuffleExclude: ["sleeve"],
