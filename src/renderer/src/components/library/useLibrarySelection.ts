@@ -7,6 +7,7 @@ import { useNavDrag } from "@/hooks/useNavDrag";
 import { flashNavTarget } from "@/lib/navDrop";
 import type { Lens } from "@/components/library/lensNavigation";
 import type { Crumb } from "@/components/library/libraryPlaces";
+import { awayNotice } from "@/components/library/LibraryAway";
 
 // The Library's SELECTION AND DRAG, lifted out of LibraryScreen (2026-09-13,
 // the third lift of the screen's hygiene round, after search mode and the
@@ -85,6 +86,12 @@ export function useLibrarySelection(d: {
     mode: "now" | "next" | "append" | "replace",
   ): Promise<boolean> => {
     if (chosen.length === 0) return false;
+    // a track from a library that is away: said at once, nothing written (LibraryAway)
+    const away = awayNotice(chosen.map(nodeUdn));
+    if (away) {
+      showNotice(away);
+      return false;
+    }
     // The undo identity: device-assigned queue ids snapshotted before the
     // writes — after the re-announce, the added entries are exactly the ids
     // that were not there. (Play now is deliberately not undoable: its

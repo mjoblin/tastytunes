@@ -1,7 +1,8 @@
 // THE LIBRARY'S PLAY VERBS, lifted out of LibraryScreen (0.15.0, the screen's split, its hooks
 // first): a queue write with its flash or its notice, Play on a container, Play album from here
 // (the album's own browse supplies both ids), and Save as preset with the artist recorded beside
-// it. The album shown is derived after the screen calls this; it arrives late-bound.
+// it. A play from a library that is away says so at once (LibraryAway's awayNotice) rather than
+// wait on a server that isn't there and blame the streamer. The album shown is derived after the screen calls this; it arrives late-bound.
 import {
   albumOfTrack,
   presetVolumeKey,
@@ -15,6 +16,7 @@ import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
 import { flashTarget } from "@/lib/scroll";
 import type { Crumb } from "@/components/library/libraryPlaces";
+import { awayNotice } from "@/components/library/LibraryAway";
 
 /** The queue actions that start the row playing: their acknowledgment is the playing ring. */
 const STARTS_PLAYING: ReadonlySet<MediaQueueAction> = new Set([
@@ -55,6 +57,8 @@ export function useLibraryPlay(d: {
   ): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
+    const away = awayNotice([udn]);
+    if (away) return showNotice(away);
     const outcome = await queueWrite(() => tt.mediaQueueAdd(udn, node.id, action, playFromId));
     if (outcome === "failed") showNotice(QUEUE_FAILED);
     // the wash acknowledges an add (Play next, Add to queue), whose row nothing else marks; a play
@@ -66,6 +70,8 @@ export function useLibraryPlay(d: {
   const playContainer = async (node: MediaNode, _el: HTMLElement | null): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
+    const away = awayNotice([udn]);
+    if (away) return showNotice(away);
     const outcome = await queueWrite(async () => {
       const children = await tt.mediaBrowse(udn, node.id, [
         ...path.map((c) => c.title),
@@ -88,6 +94,8 @@ export function useLibraryPlay(d: {
   const playAlbumFrom = async (track: MediaNode): Promise<void> => {
     const udn = nodeUdn(track);
     if (!udn) return;
+    const away = awayNotice([udn]);
+    if (away) return showNotice(away);
     const leaf = path[path.length - 1];
     if (leaf && track.parentId === leaf.id && nodes.some((n) => n.id === track.id)) {
       await act({ ...track, id: leaf.id }, "PLAY_FROM_HERE", null, track.id);
