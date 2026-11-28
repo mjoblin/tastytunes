@@ -31,7 +31,7 @@ describe("the words for a library that is away", () => {
     expect(two.title).toBe("NAS and Mac mini are not on the network right now");
     expect(two.caption).toBe("Their indexes are kept and used again when they're back.");
     expect(awayLine(["NAS", "Mac mini"]).detail).toBe(
-      "Their albums are listed from their kept indexes and won't play until they're back.",
+      "Their albums won't play until they're back.",
     );
   });
 
