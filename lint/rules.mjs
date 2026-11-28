@@ -112,6 +112,19 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "library-away-words",
+    was: "S249",
+    selector: strings("/on the network right now/"),
+    files: [`^${R}`],
+    allow: [`^${R}lib/libraryAway\\.ts$`, `^${R}lib/libraryAway\\.test\\.ts$`],
+    message:
+      "A library that is away is said in one set of words, lib/libraryAway's, so Settings › Libraries and the Library agree",
+    bad: {
+      file: `${R}components/settings/LibrariesSection.tsx`,
+      code: "const w = 'Not on the network right now.';",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:
