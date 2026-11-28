@@ -138,9 +138,8 @@ export function RepairChip({
             >
               <span className="microlabel text-dim block mb-2">preset didn't load</span>
               <span className="block text-[11px] text-faint leading-relaxed">
-                This preset points at something the media server no longer has. Its id changed, most
-                likely when the library was rescanned. The streamer accepts the recall and then does
-                nothing.
+                The media server no longer has what this preset points to, most likely since the
+                library was rescanned.
               </span>
               {found === undefined && (
                 <span className="block text-[11px] text-faint mt-2.5">Looking in the index…</span>
@@ -149,11 +148,11 @@ export function RepairChip({
                 <span className="block text-[11px] text-faint mt-2.5">
                   {found.by === "picture"
                     ? isAlbumPreset(preset)
-                      ? "No match in the library index for this preset's artwork or name, so there's nothing safe to save. Re-save it by hand from the Library."
-                      : "No match in the library index for this preset's artwork, so there's nothing safe to save. Re-save it by hand from the Library."
+                      ? "No album in the library matches it. Save it again from the Library."
+                      : "Nothing in the library matches it. Save it again from the Library."
                     : found.last != null
-                      ? `This preset last played “${found.last}”, which isn't in the library index. Re-save it by hand from the Library.`
-                      : "This preset has no picture to match by, and History has no plays of it. Re-save it by hand from the Library."}
+                      ? `It last played “${found.last}”, which isn't in the library. Save it again from the Library.`
+                      : "Nothing says what it held. Save it again from the Library."}
                 </span>
               )}
               {found != null && match != null && (
