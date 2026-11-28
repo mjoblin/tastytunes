@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { KEYBOARD_NAV_ATTR } from "@/lib/inputModality";
 import { createPortal } from "react-dom";
 import { cx } from "@/lib/format";
 import { raisePace } from "@/lib/volumePace";
@@ -204,9 +205,13 @@ export function Slider({
       // THE KEYBOARD MOVES IT (0.10.0, the accessibility floor): a Tab stop, arrows by a
       // step, Page Up and Page Down by five, Home and End to the ends, each committed at
       // once; the key goes no further, so the app's own arrow shortcuts (seek, volume)
-      // never act on it twice
+      // never act on it twice. Reached by Tab only: a clicked slider leaves the keys alone
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => {
+        // ONLY WHEN TAB BROUGHT IT HERE (0.17.0, a list's rule, hooks/useListKeys): a click leaves
+        // the slider focused, and the arrows then stay the app's (volume, next and previous) rather
+        // than moving a seek bar someone only clicked; lib/inputModality's mark tells the two apart
+        if (!document.documentElement.hasAttribute(KEYBOARD_NAV_ATTR)) return;
         const by: Record<string, number> = {
           ArrowRight: step,
           ArrowUp: step,
