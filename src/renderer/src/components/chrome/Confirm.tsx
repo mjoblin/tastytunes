@@ -25,6 +25,7 @@ export function ConfirmActions({
   start,
   busy = false,
   cancel = "Cancel",
+  focusCancel = true,
 }: {
   verb: string;
   /** The safe answer's word ("Not now", where the question is a request, not a command). */
@@ -35,13 +36,15 @@ export function ConfirmActions({
   tone?: "alert" | "accent";
   start?: React.ReactNode;
   busy?: boolean;
+  /** Cancel takes the focus as the row appears; false where a field above it has it (a name). */
+  focusCancel?: boolean;
 }): React.JSX.Element {
   return (
     <div className="mt-2.5 flex items-center gap-1.5" data-confirm-actions>
       {start}
       <span className="flex-1" />
       <button
-        autoFocus
+        autoFocus={focusCancel}
         onClick={onCancel}
         className={cx(
           "px-2.5 py-1 rounded-lg text-[12px] ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
