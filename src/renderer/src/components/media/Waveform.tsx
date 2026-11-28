@@ -153,7 +153,9 @@ export function DrBadge({
           ? `Dynamic range (the TT DR procedure, as in the DR database): ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`
           : undefined
       }
-      className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom" : ""}`}
+      // a titled badge always sits in a row's right-hand column (before the duration), so its
+      // wide tip grows leftward from the badge's right edge and stays inside the row
+      className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom tip-end" : ""}`}
       style={{
         color: tone,
         backgroundColor: `color-mix(in srgb, ${tone} 12%, transparent)`,
