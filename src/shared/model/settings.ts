@@ -160,6 +160,11 @@ export interface AppSettings {
    *  the Now Playing helper (main/app/nowPlaying). */
   mediaKeysExternal: boolean;
   volumeLimitPercent: number | null;
+  /** A system notification on each track change while no window is in front (main/device/
+   *  trackNotifier): off by default (0.17.0), since a controller sits behind other windows most of
+   *  the time and an album would be a dozen of them; Now Playing in Control Center, the menu bar
+   *  panel and the mini player say what is playing more quietly. The scheduler's missed-alarm
+   *  notice is not this switch's. */
   notifications: boolean;
   /**
    * A TastyTunes icon in the system tray / menu bar, with a context menu that
@@ -604,7 +609,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mediaKeys: true,
   mediaKeysExternal: false,
   volumeLimitPercent: null,
-  notifications: true,
+  notifications: false,
   // ON by default (once the panel feature-completed):
   // the panel is the app's reach-without-a-window face, and a default-off
   // switch buried mid-list meant most installs would never meet it. Existing
