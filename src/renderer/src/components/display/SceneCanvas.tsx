@@ -80,7 +80,7 @@ export function SceneCanvas({
   const finish = useStore((s) => s.settings.displayFinish ?? "cathode");
   const curve = useStore((s) => s.settings.displayCathodeCurve ?? "deep");
   const fill = useStore((s) => s.settings.displayCathodeFill ?? false);
-  const flicker = useStore((s) => s.settings.displayCathodeFlicker ?? true);
+  const flicker = useStore((s) => s.settings.displayCathodeFlicker);
   const finishRef = useRef({ finish, curve, fill, flicker });
   finishRef.current = { finish, curve, fill, flicker };
 
