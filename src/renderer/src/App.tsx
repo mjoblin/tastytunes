@@ -23,6 +23,7 @@ import { PlaybackBar } from "@/components/playback/PlaybackBar";
 import { ResumeCard } from "@/components/playback/ResumeCard";
 import { DiagnosticsDrawer } from "@/components/overlays/DiagnosticsDrawer";
 import { ShortcutsOverlay } from "@/components/overlays/ShortcutsOverlay";
+import { TipsOverlay } from "@/components/overlays/TipsOverlay";
 import { CommandPalette } from "@/components/overlays/CommandPalette";
 import { InfoModal } from "@/components/overlays/InfoModal";
 import { MediaInfoModal } from "@/components/overlays/MediaInfoModal";
@@ -73,6 +74,7 @@ export default function App(): React.JSX.Element {
   const pictureChooser = useStore((s) => s.pictureChooser);
   const paletteOpen = useStore((s) => s.paletteOpen);
   const shortcutsOpen = useStore((s) => s.shortcutsOpen);
+  const tipsOpen = useStore((s) => s.tipsOpen);
   const infoOpen = useStore((s) => s.infoOpen);
   const displayMode = useStore((s) => s.displayMode);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
@@ -217,6 +219,9 @@ export default function App(): React.JSX.Element {
             nothing and toasts; the next open tries again (resetKey). */}
         <SurfaceBoundary surface="shortcuts" shape="quiet" resetKey={shortcutsOpen}>
           <ShortcutsOverlay />
+        </SurfaceBoundary>
+        <SurfaceBoundary surface="tips" shape="quiet" resetKey={tipsOpen}>
+          <TipsOverlay />
         </SurfaceBoundary>
         {paletteOpen && (
           <SurfaceBoundary surface="the command palette" shape="quiet">

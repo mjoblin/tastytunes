@@ -324,6 +324,8 @@ interface TTState {
 
   diagnosticsOpen: boolean;
   shortcutsOpen: boolean;
+  /** The Tips window (overlays/TipsOverlay). */
+  tipsOpen: boolean;
   infoOpen: boolean;
   /** The media Info modal's subject; null = closed. */
   mediaInfo: MediaInfoTarget | null;
@@ -507,6 +509,7 @@ interface TTState {
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
   adoptFrames: (frames: FrameEntry[]) => void;
   setShortcutsOpen: (open: boolean) => void;
+  setTipsOpen: (open: boolean) => void;
   setInfoOpen: (open: boolean) => void;
   /** Opens (or closes, with null) the Info modal; a list makes it step (lib/infoSteps), and any
    *  open without one is a lone Info. */
@@ -671,6 +674,7 @@ export const useStore = create<TTState>((set, get) => ({
 
   diagnosticsOpen: false,
   shortcutsOpen: false,
+  tipsOpen: false,
   infoOpen: false,
   mediaInfo: null,
   mediaInfoList: null,
@@ -858,6 +862,7 @@ export const useStore = create<TTState>((set, get) => ({
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+  setTipsOpen: (tipsOpen) => set({ tipsOpen }),
   setInfoOpen: (infoOpen) => set({ infoOpen }),
   // replaces the page shown (a step, a lookup landing); closing empties the history
   setMediaInfo: (mediaInfo, list) =>
@@ -1208,6 +1213,9 @@ export const useStore = create<TTState>((set, get) => ({
         break;
       case "shortcuts":
         s.setShortcutsOpen(!s.shortcutsOpen);
+        break;
+      case "tips":
+        s.setTipsOpen(!s.tipsOpen);
         break;
       case "displayMode":
         s.setDisplayMode(!s.displayMode);

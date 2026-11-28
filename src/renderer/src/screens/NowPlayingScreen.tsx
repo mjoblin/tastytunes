@@ -29,6 +29,8 @@ import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { SignalLamp } from "@/components/device/SignalLamp";
+import { Key } from "@/components/chrome/KeyCaps";
+import { TipLine } from "@/components/playback/TipLine";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useBestArt } from "@/lib/bestArt";
 import { quietPlace, useRadioCover } from "@/lib/radioCover";
@@ -458,6 +460,10 @@ export function NowPlayingScreen(): React.JSX.Element {
             ]}
           />
         </EmptyState>
+        {/* a tip at the foot, apart from the face's own words (playback/TipLine) */}
+        <div data-tip-foot className="shrink-0 flex justify-center px-8 pb-6">
+          <TipLine />
+        </div>
       </div>
     );
   }
@@ -792,8 +798,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               >
                 {/* spaces between the pieces, which the flex row's gap lays out anyway, so the
                   note reads as one sentence aloud ("Press F for…", not "PressFfor…") */}
-                <span>Press</span> <kbd className="badge tracking-normal">F</kbd>{" "}
-                <span>for full-screen display mode</span>
+                <span>Press</span> <Key>F</Key> <span>for full-screen display mode</span>
                 <button
                   type="button"
                   aria-label="Dismiss"

@@ -1,0 +1,30 @@
+import {
+  AlarmClock,
+  ArrowUpCircle,
+  Globe,
+  History,
+  Library,
+  Palette,
+  Plug,
+  SlidersHorizontal,
+} from "lucide-react";
+
+/**
+ * THE SETTINGS TABS, one home: the Settings screen's rail, and every pointer to a tab elsewhere (a
+ * tip's path, display mode's line to Second screen), which names a tab by its id and draws its
+ * label and icon from the same entry, so a pointer can't name a tab that has moved. Kept apart from
+ * the screen so a pointer doesn't bring every section with it (a second screen's page draws display
+ * mode's line). Updates last, where an app's updates are looked for, right above the version line
+ * that opens it.
+ */
+export const SETTINGS_TABS = [
+  { id: "appearance", label: "Appearance", icon: Palette },
+  { id: "behavior", label: "Behavior", icon: SlidersHorizontal },
+  { id: "connections", label: "Connections", icon: Globe },
+  { id: "libraries", label: "Libraries", icon: Library },
+  { id: "history", label: "History", icon: History },
+  { id: "schedules", label: "Schedules", icon: AlarmClock },
+  { id: "integrations", label: "Integrations", icon: Plug },
+  { id: "updates", label: "Updates", icon: ArrowUpCircle },
+] as const;
+export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];
