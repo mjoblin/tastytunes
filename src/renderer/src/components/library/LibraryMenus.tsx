@@ -151,8 +151,9 @@ export function ItemMenu({
  * AN OCCUPIED SLOT ASKS IN THE PANEL ITSELF (0.17.0): its click gives the panel's lower part to the
  * question and the app's own action row (Confirm's ConfirmActions: Cancel focused, the verb in
  * red), since a preset slot is something with no undo (decision 0011). No second card is stacked
- * on the popover or the Queue's modal it already sits in; Cancel brings the list back where it
- * was, the asked row focused. This retired the in-place two-tap, which had been kept here alone.
+ * on the popover or the Queue's modal it already sits in, and the question keeps the list's
+ * height, so nothing around it jumps; Cancel brings the list back where it was, the asked row
+ * focused. This retired the in-place two-tap, which had been kept here alone.
  *
  * `onSave(slot, name)` does the entry-specific work and must throw on failure (the panel then
  * stays open, back on the list); on success it closes its own wrapper. No transition classes
@@ -189,6 +190,9 @@ export function PresetSavePanel({
   // the occupied slot being asked about; null shows the list. The list's place and the row asked
   // about are kept, so Cancel brings back what was there.
   const [asking, setAsking] = useState<number | null>(null);
+  // the list's height when a question replaced it: the question keeps it, so the panel (and the
+  // popover or modal around it) doesn't jump shorter and back
+  const [askHeight, setAskHeight] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const scrollAt = useRef(0);
   const returnTo = useRef<number | null>(null);
@@ -216,6 +220,7 @@ export function PresetSavePanel({
   };
   const ask = (slot: number): void => {
     scrollAt.current = listRef.current?.scrollTop ?? 0;
+    setAskHeight(listRef.current?.offsetHeight ?? 0);
     returnTo.current = slot;
     setAsking(slot);
   };
@@ -246,7 +251,11 @@ export function PresetSavePanel({
         Save to preset {nextFree}
       </button>
       {asking != null && asked ? (
-        <div data-preset-ask={asking} className="border-t border-edge pt-3">
+        <div
+          data-preset-ask={asking}
+          style={{ minHeight: askHeight }}
+          className="border-t border-edge pt-3"
+        >
           <div className="flex items-center gap-2.5">
             <span className="w-10 h-10 shrink-0 rounded-md overflow-hidden ring-1 ring-edge bg-panel">
               {asked.art && <ArtImage src={asked.art} lazy fallback={null} />}

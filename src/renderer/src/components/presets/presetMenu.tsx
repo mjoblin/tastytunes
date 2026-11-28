@@ -149,7 +149,7 @@ export function usePresetMenu(
       label: "Delete preset",
       run: () =>
         confirmDelete.askAt(here(), {
-          question: `Delete “${name}”?`,
+          question: `Delete preset “${name}”?`,
           onConfirm: () => {
             if (preset.id != null) void tt.command({ type: "presetDelete", presetId: preset.id });
           },
