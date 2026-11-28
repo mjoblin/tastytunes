@@ -6,6 +6,7 @@ import {
   albumTracksOf,
   albumVolume,
   type AppSettings,
+  DEFAULT_SETTINGS,
   type MediaIndexPools,
   type MediaNode,
   nameSortKey,
@@ -524,9 +525,10 @@ export function AlbumsLens({
               ("alone on the right" bars filters and facets, not sort's own
               established partner); Rows or Cards is inside it since 0.13.0-rc.4 */}
           <ViewOptions kind="albums" />
+          {/* unlit at the default sort, read from the defaults, not kept here a second time */}
           <SortChip
             sorts={albumSorts}
-            neutral="title"
+            neutral={DEFAULT_SETTINGS.lensAlbumsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) =>
