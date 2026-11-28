@@ -80,11 +80,11 @@ export function ConfirmActions({
  * Cancel takes initial focus so Enter is always the SAFE answer — the
  * destructive verb is a deliberate reach, exactly one click or Tab away.
  *
- * WHERE THE TWO-TAP SURVIVES: the preset-save slot grid (LibraryMenus) keeps
- * `useConfirmTap` — its cells are fixed squares, so the in-place arm shifts
- * nothing, and it lives inside a popover already, where stacking a second
- * card would fight the first. The rule that emerges: an in-place arm is fine
- * ONLY where the control's box cannot change; everywhere else, this popover.
+ * NO TWO-TAP REMAINS (0.17.0): its last place, the preset-save panel
+ * (LibraryMenus), already lives inside a popover or a modal, where stacking a
+ * second card would fight the first, so it asks in its own card instead: the
+ * panel's lower part gives way to the question and ConfirmActions, the same
+ * Cancel-focused pair and red verb as this popover.
  *
  * WHEN TO CONFIRM (the destructive-edit rule, restated after this comment had
  * drifted to "only what can't be undone" and the Recent list's Clear shipped

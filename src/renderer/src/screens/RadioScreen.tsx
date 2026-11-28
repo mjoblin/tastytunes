@@ -468,7 +468,7 @@ function SaveStationPopover({
   onSave(slot: number, name: string | null): Promise<void>;
 }): React.JSX.Element {
   return (
-    <PopoverCard at={{ x, y }} width="w-[272px]" onClose={onClose} className="p-3">
+    <PopoverCard at={{ x, y }} width="w-[300px]" onClose={onClose} className="p-3">
       <PresetSavePanel
         title={station.name}
         subtitle="Saves what's playing on the streamer"
