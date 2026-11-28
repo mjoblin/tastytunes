@@ -232,6 +232,11 @@ export function installAppMenu(deps: MenuDeps): void {
         click: () => deps.sendToMain({ id: "shortcuts" }),
       },
       {
+        id: "menu-tips",
+        label: "Tips",
+        click: () => deps.sendToMain({ id: "tips" }),
+      },
+      {
         id: "menu-agents-guide",
         label: "AI Agents Setup Guide",
         click: () => void shell.openExternal(AGENTS_GUIDE_URL),

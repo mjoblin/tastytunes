@@ -126,6 +126,7 @@ export type MenuCommand =
   | { id: "palette" }
   | { id: "info" }
   | { id: "shortcuts" }
+  | { id: "tips" }
   | { id: "displayMode" }
   | { id: "displayModeOn" }
   | { id: "displayModeOff" }

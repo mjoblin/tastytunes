@@ -188,6 +188,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** Where Now Playing's tip line is in its turn (playback/TipLine): the next showing's line, a
+   *  count the line reads modulo the rotation, so lines added later keep a place. */
+  tipNext: number;
   /** The held state (HeldState.at) whose offer on the standby face was dismissed: that
    *  standby's offer stays away across restarts, and the next standby brings a new one.
    *  Internal state, not a preference: there is no row for it. */
@@ -621,6 +624,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  tipNext: 0,
   resumeDismissedAt: null,
   theme: "dark",
   displayFont: "fraunces",

@@ -13,6 +13,7 @@ import {
   Info,
   Keyboard,
   Library,
+  Lightbulb,
   ListOrdered,
   Maximize2,
   MicVocal,
@@ -147,6 +148,7 @@ export type CommandContext = Pick<
   | "setScreen"
   | "setDiagnosticsOpen"
   | "setShortcutsOpen"
+  | "setTipsOpen"
   | "setInfoOpen"
   | "setDisplayMode"
   | "setLyricsOpen"
@@ -183,6 +185,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     setScreen,
     setDiagnosticsOpen,
     setShortcutsOpen,
+    setTipsOpen,
     setInfoOpen,
     setDisplayMode,
     setLyricsOpen,
@@ -636,6 +639,14 @@ export function buildCommands(ctx: CommandContext): Command[] {
     hint: "?",
     icon: Keyboard,
     run: () => setShortcutsOpen(true),
+  });
+  cmds.push({
+    id: "view:tips",
+    label: "Tips",
+    group: "View",
+    icon: Lightbulb,
+    keywords: "tips help hints did you know",
+    run: () => setTipsOpen(true),
   });
   cmds.push({
     id: "view:about",

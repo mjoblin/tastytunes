@@ -196,6 +196,7 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
           if (s.paletteOpen) s.setPaletteOpen(false);
           else if (s.mediaInfo) s.setMediaInfo(null);
           else if (s.shortcutsOpen) s.setShortcutsOpen(false);
+          else if (s.tipsOpen) s.setTipsOpen(false);
           else if (s.infoOpen) s.setInfoOpen(false);
           else if (s.lyricsOpen) s.setLyricsOpen(false);
           else if (s.artistOpen) s.setArtistOpen(false);

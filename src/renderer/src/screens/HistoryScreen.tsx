@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  BarChart3,
-  CalendarDays,
-  ChevronRight,
-  Compass,
-  Globe,
-  History,
-  ListMusic,
-  MoreHorizontal,
-  Play,
-  Trash2,
-} from "lucide-react";
+import { ChevronRight, History, MoreHorizontal, Play, Trash2 } from "lucide-react";
+import { HISTORY_VIEWS } from "@/components/history/historyViews";
 import {
   playKey,
   favoriteKey,
@@ -81,21 +71,8 @@ function buildBlocks(recents: RecentTrack[]): Block[] {
 const songText = (e: RecentTrack): string | null =>
   e.isRadio ? e.title : [e.title, e.artist].filter(Boolean).join(" — ") || null;
 
-/** The History screen's sections (0.8.0 round two), on the Settings rail
- *  pattern: Recent is the device log as it always was (the screen's first
- *  view); Timeline reads the listening record. Same slot, same R key, same
- *  screen id (recently-played), so saved nav orders survive the rename. */
-const VIEWS: Array<{
-  id: "recent" | "timeline" | "stats" | "rediscover" | "elsewhere";
-  label: string;
-  icon: typeof History;
-}> = [
-  { id: "recent", label: "Recent", icon: ListMusic },
-  { id: "timeline", label: "Timeline", icon: CalendarDays },
-  { id: "stats", label: "Stats", icon: BarChart3 },
-  { id: "rediscover", label: "Rediscover", icon: Compass },
-  { id: "elsewhere", label: "Elsewhere", icon: Globe },
-];
+// its sections, and every pointer to one, in components/history/historyViews
+const VIEWS = HISTORY_VIEWS;
 
 /** The streamer choice lives for the session, like the Stats period: All streamers on launch. */
 let historyMem: { streamer: string | null } = { streamer: null };

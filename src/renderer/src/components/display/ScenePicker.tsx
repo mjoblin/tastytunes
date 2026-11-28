@@ -22,6 +22,7 @@ import {
 } from "./scenes";
 import type { SceneSettingDef } from "./scenes/types";
 import { useSceneSettings } from "./useSceneSettings";
+import { Path } from "@/components/chrome/KeyCaps";
 
 type Section = "reading" | "scene" | "display";
 /** Where the picker is: display mode's stage, or the Now Playing tile, which draws no words,
@@ -296,7 +297,7 @@ export function ScenePicker({
 }
 
 /** Display on other screens, from where someone wanting it already is: one quiet line, its place
- *  in Settings a link that leaves display mode for it. */
+ *  in Settings a link (chrome/KeyCaps' Path) that leaves display mode for it. */
 function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JSX.Element {
   return (
     <p
@@ -306,14 +307,7 @@ function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JS
       {on
         ? "Second screen is on. Its address is in "
         : "To show this on a tablet or another computer, turn on Second screen in "}
-      <button
-        type="button"
-        onClick={open}
-        className="text-dim hover:text-ink hover:underline underline-offset-2"
-      >
-        Settings › Integrations
-      </button>
-      .
+      <Path to={{ settings: "integrations" }} go={open} />.
     </p>
   );
 }

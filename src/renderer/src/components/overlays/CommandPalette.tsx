@@ -20,6 +20,7 @@ export function CommandPalette(): React.JSX.Element {
   const setScreen = useStore((s) => s.setScreen);
   const setDiagnosticsOpen = useStore((s) => s.setDiagnosticsOpen);
   const setShortcutsOpen = useStore((s) => s.setShortcutsOpen);
+  const setTipsOpen = useStore((s) => s.setTipsOpen);
   const setInfoOpen = useStore((s) => s.setInfoOpen);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
@@ -63,6 +64,7 @@ export function CommandPalette(): React.JSX.Element {
         setScreen,
         setDiagnosticsOpen,
         setShortcutsOpen,
+        setTipsOpen,
         setInfoOpen,
         setDisplayMode,
         setLyricsOpen,
@@ -121,6 +123,7 @@ export function CommandPalette(): React.JSX.Element {
       setScreen,
       setDiagnosticsOpen,
       setShortcutsOpen,
+      setTipsOpen,
       setInfoOpen,
       setDisplayMode,
     ],
