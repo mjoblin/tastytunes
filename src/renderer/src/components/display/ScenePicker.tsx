@@ -54,6 +54,7 @@ export function ScenePicker({
   art,
   host = "display",
   className,
+  otherScreens,
   onPick,
 }: {
   feed: SceneFeed;
@@ -61,6 +62,10 @@ export function ScenePicker({
   shuffled: Shuffleable;
   art: string | null;
   host?: PickerHost;
+  /** The window's display mode alone (never a second screen's own page, nor the Now Playing
+   *  tile): a line under All scenes that leads to Settings › Integrations' Second screen, for
+   *  anyone in display mode who would like it on a tablet. */
+  otherScreens?: { on: boolean; open(): void };
   /** The host's presence classes (useFadePresence): the picker fades in and out at the
    *  modals' and panels' beat rather than popping. */
   className?: string;
@@ -253,6 +258,7 @@ export function ScenePicker({
               aria-hidden={section !== "display" || undefined}
             >
               <SyncRow host={host} />
+              {otherScreens && <OtherScreensLine {...otherScreens} />}
             </div>
             {section === "reading" && (
               <div className="grid [grid-area:1/1]">
@@ -286,6 +292,29 @@ export function ScenePicker({
         </div>
       )}
     </div>
+  );
+}
+
+/** Display on other screens, from where someone wanting it already is: one quiet line, its place
+ *  in Settings a link that leaves display mode for it. */
+function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JSX.Element {
+  return (
+    <p
+      data-display-other-screens
+      className="mt-2 border-t border-edge pt-2 text-[11.5px] text-faint"
+    >
+      {on
+        ? "Second screen is on. Its address is in "
+        : "To show this on a tablet or another computer, turn on Second screen in "}
+      <button
+        type="button"
+        onClick={open}
+        className="text-dim hover:text-ink hover:underline underline-offset-2"
+      >
+        Settings › Integrations
+      </button>
+      .
+    </p>
   );
 }
 
