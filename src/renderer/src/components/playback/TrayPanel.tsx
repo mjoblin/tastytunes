@@ -446,6 +446,7 @@ export function TrayPanel(): React.JSX.Element {
                       value={duration ? shownPosition / duration : 0}
                       disabled={!active || !t.canSeek}
                       ariaLabel="Playhead"
+                      keysAfterTab
                       scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}
                       {...slider}
                     />

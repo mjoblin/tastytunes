@@ -34,6 +34,11 @@ interface SliderProps {
   tall?: boolean;
   /** One arrow key's step, 0..1 (Page Up and Page Down take five). */
   step?: number;
+  /** THE TRANSPORT'S SLIDERS (the playheads, the volume) take their keys only when Tab brought
+   *  them there: a click leaves the arrows to the app's shortcuts (volume, next and previous)
+   *  rather than moving a seek bar someone only clicked. A value slider (a card size, a sync, a
+   *  preset's volume) leaves it off and keeps its arrows after a click. */
+  keysAfterTab?: boolean;
   /** A VOLUME'S GUARD: a press more than this far above the thumb nudges it up by this much and
    *  starts no drag, and End doesn't send it to the top. A stray click or tap lands anywhere, and a
    *  jump there could be far too loud before anyone reacts; a drag from the thumb still goes as far
@@ -107,6 +112,7 @@ export function Slider({
   tall,
   step = 0.02,
   raiseBy,
+  keysAfterTab = false,
 }: SliderProps): React.JSX.Element {
   const trackRef = useRef<HTMLDivElement>(null);
   const [pace] = useState(raisePace);
@@ -205,13 +211,12 @@ export function Slider({
       // THE KEYBOARD MOVES IT (0.10.0, the accessibility floor): a Tab stop, arrows by a
       // step, Page Up and Page Down by five, Home and End to the ends, each committed at
       // once; the key goes no further, so the app's own arrow shortcuts (seek, volume)
-      // never act on it twice. Reached by Tab only: a clicked slider leaves the keys alone
+      // never act on it twice. A transport slider's only when Tab reached it (keysAfterTab)
       tabIndex={disabled ? -1 : 0}
       onKeyDown={(e) => {
-        // ONLY WHEN TAB BROUGHT IT HERE (0.17.0, a list's rule, hooks/useListKeys): a click leaves
-        // the slider focused, and the arrows then stay the app's (volume, next and previous) rather
-        // than moving a seek bar someone only clicked; lib/inputModality's mark tells the two apart
-        if (!document.documentElement.hasAttribute(KEYBOARD_NAV_ATTR)) return;
+        // a transport slider's keys only when Tab brought it here (keysAfterTab, a list's rule,
+        // hooks/useListKeys); lib/inputModality's mark tells a Tab from a click
+        if (keysAfterTab && !document.documentElement.hasAttribute(KEYBOARD_NAV_ATTR)) return;
         const by: Record<string, number> = {
           ArrowRight: step,
           ArrowUp: step,

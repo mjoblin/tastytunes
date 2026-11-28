@@ -198,6 +198,7 @@ export function VolumeCluster(): React.JSX.Element | null {
           onCommit={vol.onCommit}
           raiseBy={vol.raiseBy}
           ariaLabel="Volume"
+          keysAfterTab
         />
       </div>
       <span

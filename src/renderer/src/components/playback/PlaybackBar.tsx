@@ -214,6 +214,7 @@ export function PlaybackBar(): React.JSX.Element {
               value={duration ? shownPosition / duration : 0}
               disabled={!active || !t.canSeek}
               ariaLabel="Playhead"
+              keysAfterTab
               scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}
               track={active && t.canSeek ? (seekWaveform ?? undefined) : undefined}
               tall={seekWaveformOn}
