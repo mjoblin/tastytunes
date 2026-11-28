@@ -231,24 +231,28 @@ export function PresetSavePanel({
         <div className="text-[13px] font-medium truncate">{title}</div>
         {subtitle && <div className="text-[11px] text-faint mt-0.5">{subtitle}</div>}
       </div>
-      <input
-        autoFocus={nameAutoFocus}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") void commit(nextFree);
-        }}
-        placeholder="Name (optional)"
-        className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
-      />
-      <button
-        onClick={() => void commit(nextFree)}
-        disabled={busy}
-        className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95"
-        data-preset-save-primary
-      >
-        Save to preset {nextFree}
-      </button>
+      {/* inert while the question shows: one answer at a time, so neither the button nor Enter in
+          the name field can save to the next free slot under a question about another */}
+      <div data-preset-save-head inert={asking != null} className="space-y-2.5">
+        <input
+          autoFocus={nameAutoFocus}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void commit(nextFree);
+          }}
+          placeholder="Name (optional)"
+          className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
+        />
+        <button
+          onClick={() => void commit(nextFree)}
+          disabled={busy || asking != null}
+          className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95"
+          data-preset-save-primary
+        >
+          Save to preset {nextFree}
+        </button>
+      </div>
       {asking != null && asked ? (
         <div
           data-preset-ask={asking}
