@@ -164,3 +164,22 @@ describe("an answer saved before the entry was read", () => {
     expect(fresh?.wikidataFacts?.kind).toBe("group");
   });
 });
+
+describe("MusicBrainz's own artist answer", () => {
+  it("gives the kind, the years, the place, the current members and a current link", async () => {
+    const { mbArtistFacts } = await import("./artistInfo");
+    const body = JSON.parse(
+      readFileSync(join(__dirname, "__fixtures__", "musicbrainz-artist-blur.json"), "utf8"),
+    ) as Parameters<typeof mbArtistFacts>[0];
+    expect(mbArtistFacts(body)).toEqual({
+      kind: "group",
+      begin: "1990",
+      end: null,
+      beginArea: "London",
+      members: ["Damon Albarn", "Graham Coxon", "Alex James", "Dave Rowntree"],
+      // the archived copy of an old site is never the link
+      website: "http://www.blur.co.uk/",
+      bandcamp: null,
+    });
+  });
+});

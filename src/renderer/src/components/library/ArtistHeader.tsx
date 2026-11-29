@@ -3,7 +3,12 @@ import { MoreHorizontal, UserRound } from "lucide-react";
 import type { MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { ArtistAbout, ArtistLinks, useArtistAbout } from "@/components/media/ArtistAbout";
+import {
+  ArtistAbout,
+  ArtistLinks,
+  ArtistPageFacts,
+  useArtistAbout,
+} from "@/components/media/ArtistAbout";
 import { ArtImage } from "@/components/media/ArtImage";
 import { HeaderArt } from "@/components/library/HeaderArt";
 import { RowMenu } from "@/components/media/RowMenu";
@@ -208,6 +213,7 @@ export function ArtistHeader({
               {factsLine}
             </div>
           )}
+          <ArtistPageFacts name={name} />
         </div>
         <ArtistAbout name={name} quiet header />
       </div>

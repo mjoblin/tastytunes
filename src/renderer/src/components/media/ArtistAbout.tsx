@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ExternalLink, RotateCw } from "lucide-react";
-import type { ArtistInfo } from "@shared/model";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ExternalLink, Globe, RotateCw } from "lucide-react";
+import { FACT_SEP, type ArtistInfo } from "@shared/model";
+import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome";
 import { cx } from "@/lib/format";
+import { artistFactLines } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
@@ -203,8 +205,77 @@ export function ArtistAbout({
             musicbrainz <ExternalLink size={10} />
           </HeaderChip>
         )}
+        <OwnLinkChips info={info} />
       </div>
     </div>
+  );
+}
+
+/**
+ * THE ARTIST'S FACTS (0.17.0-rc.5): two plain lines under the name, as the Liner notes Artist tab
+ * and the artist's page both show them, "Formed 1988 in London" and the members, or "Born 1968 in
+ * London"; each line only when it has something to say (lib/artistFacts).
+ */
+export function ArtistFactLines({
+  info,
+  className,
+}: {
+  info: ArtistInfo;
+  className?: string;
+}): React.JSX.Element | null {
+  const { life, members, named, rest } = artistFactLines(artistNotes(info));
+  if (!life && !members) return null;
+  return (
+    <div className={cx("text-[12.5px]", className)} data-artist-about-facts>
+      {life && <div data-artist-life>{life}</div>}
+      {/* each name kept whole: the line wraps between names, never inside one */}
+      {members && (
+        <div data-artist-members aria-label={members}>
+          {[...named, ...(rest ? [rest] : [])].map((part, i) => (
+            <Fragment key={part}>
+              {i > 0 && FACT_SEP}
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The artist's page's facts lines, from the page's own lookup (the same answer its summary
+ *  and links read). */
+export function ArtistPageFacts({ name }: { name: string }): React.JSX.Element | null {
+  const { status, info } = useArtistAbout(name, true);
+  if (status !== "ready" || !info) return null;
+  return <ArtistFactLines info={info} className="text-faint" />;
+}
+
+/** Their own links (the website and Bandcamp), each a chip as the summary's links out are. */
+export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element | null {
+  const { website, bandcamp } = artistNotes(info);
+  const chip = "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
+  return (
+    <>
+      {website && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(website)}
+          className={chip}
+          data-artist-own="website"
+        >
+          website <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+      {bandcamp && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(bandcamp)}
+          className={chip}
+          data-artist-own="bandcamp"
+        >
+          bandcamp <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+    </>
   );
 }
 
@@ -221,6 +292,7 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
   const [refreshing, setRefreshing] = useState(false);
   if (status === "off") return null;
   const round = "tip-bottom tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90";
+  const own = info ? artistNotes(info) : null;
   return (
     <div className={cx("flex items-center", GAP_BETWEEN)} data-artist-links>
       <div className={cx("flex items-center empty:hidden", GAP_WITHIN)}>
@@ -246,6 +318,30 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
             className={round}
           >
             <span className="font-mono text-[10px] font-bold leading-none tracking-tight">MB</span>
+          </HeaderChip>
+        )}
+        {own?.website && (
+          <HeaderChip
+            shape="full"
+            onClick={() => void tt.openExternal(own.website ?? "")}
+            aria-label="Open their website"
+            data-tip="Open their website"
+            data-artist-link="website"
+            className={round}
+          >
+            <Globe size={14} />
+          </HeaderChip>
+        )}
+        {own?.bandcamp && (
+          <HeaderChip
+            shape="full"
+            onClick={() => void tt.openExternal(own.bandcamp ?? "")}
+            aria-label="Open on Bandcamp"
+            data-tip="Open on Bandcamp"
+            data-artist-link="bandcamp"
+            className={round}
+          >
+            <span className="font-mono text-[10px] font-bold leading-none tracking-tight">BC</span>
           </HeaderChip>
         )}
       </div>

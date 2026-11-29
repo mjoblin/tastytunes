@@ -70,6 +70,24 @@ export interface SongFacts {
   album: WdRef | null;
 }
 
+/** What MusicBrainz's own artist answer says (0.17.0-rc.5): the facts line's second source, for
+ *  an artist Wikidata says less about, read from the request the lookup makes anyway. */
+export interface MbArtistFacts {
+  /** A group (Group, Orchestra, Choir) or a person, when MusicBrainz types it so. */
+  kind: "group" | "person" | null;
+  /** Its life-span's begin and end as MusicBrainz dates them ("1990", "1968-03-23"): a group's
+   *  start and end, a person's birth and death. */
+  begin: string | null;
+  end: string | null;
+  /** Where it began (begin-area): a group's city, a person's birthplace. */
+  beginArea: string | null;
+  /** A group's members, the current ones (all of them when none is current), in its order. */
+  members: string[];
+  /** Its links by kind: the official homepage and its Bandcamp page. */
+  website: string | null;
+  bandcamp: string | null;
+}
+
 // ------------------------------------------------------------- artist context
 
 export interface ArtistInfo {
@@ -88,6 +106,9 @@ export interface ArtistInfo {
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: ArtistFacts | null;
+  /** What MusicBrainz's artist answer says (0.17.0-rc.5): null with no match. Absent on an answer
+   *  saved before it was read: asked again when someone looks. */
+  musicbrainzFacts?: MbArtistFacts | null;
 }
 
 /**

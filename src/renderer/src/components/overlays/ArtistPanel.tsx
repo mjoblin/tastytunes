@@ -27,6 +27,8 @@ import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { firstRelease, songVideo, youtubeUrl } from "@shared/songNotes";
+import { artistNotes } from "@shared/artistNotes";
+import { ArtistFactLines, OwnLinkChips } from "@/components/media/ArtistAbout";
 import {
   InfoSections,
   Section,
@@ -301,6 +303,10 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
       ? songVideo(trackInfo.wikidataFacts.videos, duration ?? null)
       : null;
   const videoUrl = video ? youtubeUrl(video.id) : null;
+  const ownLinks =
+    tab === "artist" && artistInfo
+      ? (({ website, bandcamp }) => !!(website || bandcamp))(artistNotes(artistInfo))
+      : false;
   const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
     trackInfo == null
       ? []
@@ -380,9 +386,12 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
 
         {tab === "artist" && artistStatus === "ready" && artistInfo && (
-          <div className="space-y-3 py-1">
-            <div className="font-display font-bold text-[19px] tracking-tight">
-              {artistInfo.name}
+          <div className="space-y-3 py-1" data-artist-tab>
+            <div>
+              <div className="font-display font-bold text-[19px] tracking-tight">
+                {artistInfo.name}
+              </div>
+              <ArtistFactLines info={artistInfo} className="text-dim pt-1" />
             </div>
             {artistInfo.summary ? (
               <p className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap">
@@ -533,58 +542,60 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
       </div>
 
-      {status === "ready" && (wikipediaUrl || musicbrainzUrl || videoUrl || tab === "stream") && (
-        <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
-          {tab === "stream" && streamTarget && (
-            <HeaderChip
-              onClick={() => {
-                void navigator.clipboard
-                  .writeText(
-                    JSON.stringify(
-                      { node: streamTarget.node, stream: streamTarget.stream },
-                      null,
-                      2,
-                    ),
-                  )
-                  .then(() => {
-                    setStreamCopied(true);
-                    setTimeout(() => setStreamCopied(false), 1500);
-                  });
-              }}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-            >
-              {streamCopied ? <Check size={10} /> : <Copy size={10} />}
-              {streamCopied ? "copied" : "copy as json"}
-            </HeaderChip>
-          )}
-          {wikipediaUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(wikipediaUrl)}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-            >
-              wikipedia <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-          {musicbrainzUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(musicbrainzUrl)}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-            >
-              musicbrainz <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-          {/* the song's video, a link out: the app asks YouTube nothing, not even a picture */}
-          {videoUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(videoUrl)}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              data-track-video
-            >
-              video <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-        </div>
-      )}
+      {status === "ready" &&
+        (wikipediaUrl || musicbrainzUrl || videoUrl || tab === "stream" || ownLinks) && (
+          <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
+            {tab === "stream" && streamTarget && (
+              <HeaderChip
+                onClick={() => {
+                  void navigator.clipboard
+                    .writeText(
+                      JSON.stringify(
+                        { node: streamTarget.node, stream: streamTarget.stream },
+                        null,
+                        2,
+                      ),
+                    )
+                    .then(() => {
+                      setStreamCopied(true);
+                      setTimeout(() => setStreamCopied(false), 1500);
+                    });
+                }}
+                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              >
+                {streamCopied ? <Check size={10} /> : <Copy size={10} />}
+                {streamCopied ? "copied" : "copy as json"}
+              </HeaderChip>
+            )}
+            {wikipediaUrl && (
+              <HeaderChip
+                onClick={() => void tt.openExternal(wikipediaUrl)}
+                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              >
+                wikipedia <ExternalLink size={10} />
+              </HeaderChip>
+            )}
+            {musicbrainzUrl && (
+              <HeaderChip
+                onClick={() => void tt.openExternal(musicbrainzUrl)}
+                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              >
+                musicbrainz <ExternalLink size={10} />
+              </HeaderChip>
+            )}
+            {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
+            {/* the song's video, a link out: the app asks YouTube nothing, not even a picture */}
+            {videoUrl && (
+              <HeaderChip
+                onClick={() => void tt.openExternal(videoUrl)}
+                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+                data-track-video
+              >
+                video <ExternalLink size={10} />
+              </HeaderChip>
+            )}
+          </div>
+        )}
     </aside>
   );
 }
