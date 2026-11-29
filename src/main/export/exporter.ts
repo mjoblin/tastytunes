@@ -377,7 +377,7 @@ async function trackRecordOf(
     budget.look((fill) => env.credits(n, fill)),
     shared.possible(t.serverUdn),
   ]);
-  return buildTrackRecord({
+  const record = buildTrackRecord({
     node: n,
     serverUdn: t.serverUdn,
     serverName: t.serverName,
@@ -410,7 +410,19 @@ async function trackRecordOf(
     },
     localTime: env.localTime,
   });
+  // a lookup that didn't answer, to be asked again in the call's second pass
+  return { ...record, unsettled: lyrics.kind === "unreachable" || credits.kind === "unreachable" };
 }
+
+/**
+ * THE SECOND PASS (0.17.0): once a call's lookups have all been made, the ones that came back
+ * unanswered (MusicBrainz busy for a moment, a detail call that failed) are asked once more, in
+ * the same order, while the lookups' time lasts; a settled answer, a none included, is never
+ * asked again. One pass, not a loop: it rides on the gate's own pacing and adds no timer, and
+ * what is still unanswered after it goes under missing with "export again", as before.
+ */
+const unanswered = (...looked: Array<Looked<unknown> | null | undefined>): boolean =>
+  looked.some((l) => l?.kind === "unreachable");
 
 /** Writes that never stop an export: a file that can't be written (the cap, a disk error) is a
  *  line in left_out, and the export goes on to its record. */
@@ -925,19 +937,26 @@ export function exportTrack(
     try {
       const shared = await sharedFrom(env);
       rec = await trackRecordOf(env, t, opts, shared, budget, tried);
-      missing.push(...rec.missing);
       const albumArtist = t.node.albumArtist ?? t.node.artist;
       const artist = performerOf(t.node);
-      const notes = await notesOf(env, albumArtist, t.node.album, artist, "track", budget);
+      let notes = await notesOf(env, albumArtist, t.node.album, artist, "track", budget);
+      const pool = env.pools().find((p) => p.udn === t.serverUdn);
+      const albumTracks = album && pool ? albumTracksOf(album, pool).length || null : null;
+      let release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
+      // the second pass (unanswered above): what didn't answer, asked once more in order
+      if (budget.open && rec.unsettled)
+        rec = await trackRecordOf(env, t, opts, shared, budget, tried);
+      if (budget.open && unanswered(notes.albumNotes, notes.artistNotes))
+        notes = await notesOf(env, albumArtist, t.node.album, artist, "track", budget);
+      if (budget.open && unanswered(release))
+        release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
+      missing.push(...rec.missing);
       missing.push(
         ...[
           gapOf(notes.albumNotes, LOOKUPS.albumNotes),
           gapOf(notes.artistNotes, LOOKUPS.artistNotes),
         ].filter((m): m is Missing => m != null),
       );
-      const pool = env.pools().find((p) => p.udn === t.serverUdn);
-      const albumTracks = album && pool ? albumTracksOf(album, pool).length || null : null;
-      const release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
       missing.push(
         ...(await writePictures(
           env,
@@ -1028,16 +1047,6 @@ export function exportAlbum(
       // the tracks' files last, after the pictures, as a track's own export writes them: the
       // audio copies may then use all the room the pictures left, and can't crowd out the sleeve
       notes = await notesOf(env, a.node.artist, a.node.title, artist, "album", budget);
-      if (compilation)
-        missing.push({
-          what: "artist notes and pictures",
-          why: "A compilation has no one artist.",
-          remedy: "Export one of its tracks for its artist's.",
-        });
-      else {
-        const artistGap = gapOf(notes.artistNotes, LOOKUPS.artistNotes);
-        if (artistGap) missing.push(artistGap);
-      }
       for (const [i, n] of tracks.entries()) {
         const t = { node: n, serverUdn: a.serverUdn, serverName: a.serverName };
         const folder = `tracks/${String(i + 1).padStart(2, "0")} - ${safeName(n.title)}/`;
@@ -1051,8 +1060,33 @@ export function exportAlbum(
           notExported(folder, e);
         }
       }
+      let release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
+      // the second pass (unanswered above): the album's notes, then each track whose lookups
+      // didn't answer, in running order, then the release's scans, while the time lasts (a track
+      // the time no longer reaches says so as a late one does)
+      if (budget.open && unanswered(notes.albumNotes, notes.artistNotes))
+        notes = await notesOf(env, a.node.artist, a.node.title, artist, "album", budget);
+      for (const m of made) {
+        if (!m.record.unsettled || !budget.open) continue;
+        try {
+          m.record = await trackRecordOf(env, m.t, opts, shared, budget, tried);
+        } catch {
+          // the first pass's record stands
+        }
+      }
+      if (budget.open && unanswered(release))
+        release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
+      if (compilation)
+        missing.push({
+          what: "artist notes and pictures",
+          why: "A compilation has no one artist.",
+          remedy: "Export one of its tracks for its artist's.",
+        });
+      else {
+        const artistGap = gapOf(notes.artistNotes, LOOKUPS.artistNotes);
+        if (artistGap) missing.push(artistGap);
+      }
       tracksLate = budget.late > 0;
-      const release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
       missing.push(
         ...(await writePictures(
           env,
