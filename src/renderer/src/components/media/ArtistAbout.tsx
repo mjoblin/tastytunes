@@ -6,7 +6,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome";
 import { cx } from "@/lib/format";
-import { artistFactLines } from "@/lib/artistFacts";
+import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
@@ -251,7 +251,8 @@ export function ArtistPageFacts({ name }: { name: string }): React.JSX.Element |
   return <ArtistFactLines info={info} className="text-faint" />;
 }
 
-/** Their own links (the website and Bandcamp), each a chip as the summary's links out are. */
+/** Their own links (the website and Bandcamp), each a chip as the summary's links out are, each
+ *  named by where it goes: the website by its address, a long one cut short. */
 export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element | null {
   const { website, bandcamp } = artistNotes(info);
   const chip = "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
@@ -263,7 +264,8 @@ export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element 
           className={chip}
           data-artist-own="website"
         >
-          website <ExternalLink size={10} />
+          <span className="truncate max-w-[20ch]">{siteAddress(website)}</span>
+          <ExternalLink size={10} className="shrink-0" />
         </HeaderChip>
       )}
       {bandcamp && (
@@ -324,8 +326,8 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
           <HeaderChip
             shape="full"
             onClick={() => void tt.openExternal(own.website ?? "")}
-            aria-label="Open their website"
-            data-tip="Open their website"
+            aria-label={`Open ${siteAddress(own.website ?? "")}`}
+            data-tip={`Open ${siteAddress(own.website ?? "")}`}
             data-artist-link="website"
             className={round}
           >
