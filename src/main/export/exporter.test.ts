@@ -465,7 +465,7 @@ describe("a track's export, when things go wrong", () => {
     const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
     if (r.kind !== "exported") throw new Error(r.kind);
     expect(r.missing.find((m) => m.what === "credits")?.why).toBe(
-      "MusicBrainz has no credits for this recording.",
+      "MusicBrainz has no recording matching this track.",
     );
     expect(r.missing.find((m) => m.what === "artist notes")?.why).toBe(
       "MusicBrainz has no such artist.",

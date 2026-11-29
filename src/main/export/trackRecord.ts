@@ -80,7 +80,8 @@ export const LOOKUPS = {
     what: "credits",
     switchName: "Liner notes",
     service: "MusicBrainz",
-    none: "MusicBrainz has no credits for this recording.",
+    // a settled none is no recording matched (a match with no credits is an answer, its lists empty)
+    none: "MusicBrainz has no recording matching this track.",
   },
   albumNotes: {
     what: "album notes",
