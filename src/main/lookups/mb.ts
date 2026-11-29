@@ -183,6 +183,22 @@ export interface MbRelation {
   url?: { resource?: string };
 }
 
+/** The MusicBrainz id at the end of an artist's, a release group's or a recording's page address
+ *  (the musicbrainzUrl a held answer keeps), or null. */
+export function mbIdIn(
+  url: string | null | undefined,
+  kind: "artist" | "release-group" | "recording",
+): string | null {
+  const id = url?.split(`/${kind}/`)[1]?.split(/[?#/]/)[0] ?? "";
+  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+}
+
+/** The Wikidata entry's id a set of MusicBrainz relations links, or null. */
+export function wikidataIdIn(rels: readonly MbRelation[]): string | null {
+  const linked = rels.find((r) => r.type === "wikidata")?.url?.resource;
+  return /\/wiki\/(Q\d+)(?:[?#/]|$)/.exec(linked ?? "")?.[1] ?? null;
+}
+
 /**
  * Resolve a Wikipedia summary from MB url-rels: a direct wikipedia rel
  * (legacy) or wikidata -> enwiki sitelink -> REST summary. `definitive:
@@ -212,8 +228,7 @@ export async function wikipediaFromRels(
   let definitive = true;
   let title: string | null = null;
 
-  const linked = rels.find((r) => r.type === "wikidata")?.url?.resource;
-  const qid = /\/wiki\/(Q\d+)(?:[?#/]|$)/.exec(linked ?? "")?.[1] ?? null;
+  const qid = wikidataIdIn(rels);
   let entity: WdEntity | null | undefined = undefined;
 
   const wikipedia = rels.find((r) => r.type === "wikipedia")?.url?.resource;

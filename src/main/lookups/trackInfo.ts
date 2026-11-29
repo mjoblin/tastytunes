@@ -12,7 +12,17 @@
 // request burst against the same budget; one playing track is not.
 import type { TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
+import {
+  MB,
+  hitsWithoutVideos,
+  mbFetch,
+  mbIdIn,
+  wikidataEntity,
+  wikidataIdIn,
+  wikipediaFromRels,
+  type Fetched,
+  type MbRelation,
+} from "./mb";
 import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
@@ -166,6 +176,71 @@ export function cachedTrackInfo(query: TrackInfoQuery): TrackInfo | null | undef
   return key != null && cache.has(key) ? (cache.get(key) ?? null) : undefined;
 }
 
+/** How the recording performs its one song: the attributes MusicBrainz marks on its link to that
+ *  work ("cover", "live"); empty with no one song (none, or a medley of several). */
+function performanceOf(rels: MbArtistRel[], workIds: readonly string[]): string[] {
+  if (workIds.length !== 1) return [];
+  const link = rels.find((r) => r.work?.id === workIds[0]);
+  return (link?.attributes ?? []).map((a) => a.toLowerCase());
+}
+
+/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its dates,
+ *  its performance or its song's Wikidata entry were read. The one test the lookup and the
+ *  export share. */
+export function trackBehind(t: TrackInfo): boolean {
+  return t.wikidata === undefined || t.firstReleased === undefined || t.performance === undefined;
+}
+
+/**
+ * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by its recording's id, for what is new
+ * alone: the recording (its first release, its releases for the playing album's year, its link
+ * to its song), the song's links when it is one song, then the entry and the names. The credits,
+ * the summary and the article held are kept, and no search is made, so a track once found is
+ * never saved as nothing found. A request that fails keeps the held answer (asked again on the
+ * next look); an id MusicBrainz no longer knows marks the new facts as none.
+ */
+async function toppedUp(key: string, held: TrackInfo, album: string | null): Promise<TrackInfo> {
+  const id = mbIdIn(held.musicbrainzUrl, "recording");
+  const got = id
+    ? await ask(`${MB}/ws/2/recording/${id}?inc=work-rels+releases&fmt=json`)
+    : ({ kind: "missing" } as const);
+  if (got.kind === "error") return held;
+  let next: TrackInfo;
+  if (got.kind === "missing") {
+    next = {
+      ...held,
+      firstReleased: held.firstReleased ?? null,
+      albumYear: held.albumYear ?? null,
+      performance: [],
+      wikidata: null,
+      wikidataFacts: null,
+    };
+  } else {
+    const rec = got.body as MbRecording & { relations?: MbArtistRel[] };
+    const rels = rec.relations ?? [];
+    const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
+    let qid: string | null = null;
+    if (workIds.length === 1) {
+      const workGot = await ask(`${MB}/ws/2/work/${workIds[0]}?inc=url-rels&fmt=json`);
+      if (workGot.kind === "error") return held;
+      if (workGot.kind === "ok")
+        qid = wikidataIdIn((workGot.body as { relations?: MbRelation[] }).relations ?? []);
+    }
+    const entity = qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      firstReleased: rec["first-release-date"] || null,
+      albumYear: albumYearOf(rec, album),
+      performance: performanceOf(rels, workIds),
+      wikidata: qid,
+      wikidataFacts: factsOfEntry(qid, entity, readSongFacts),
+    };
+  }
+  next = await withFacts(next, readSongFacts);
+  cache.set(key, next);
+  return next;
+}
+
 export async function fetchTrackInfo(
   query: TrackInfoQuery,
   force = false,
@@ -175,15 +250,12 @@ export async function fetchTrackInfo(
   const album = query.album?.trim() || null;
   const key = trackKey(query);
   if (key == null) return null;
-  // a held answer has the song's Wikidata facts filled (0.17.0-rc.5); one saved before the
-  // song's entry was read is asked again, the held one kept if that can't finish
-  let held: TrackInfo | null = null;
+  // a held answer has the song's Wikidata facts filled (0.17.0-rc.5); one saved before they were
+  // read is topped up by its recording's id (toppedUp), never searched for again
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!hit) return null;
-    if (hit.wikidata !== undefined && hit.firstReleased !== undefined)
-      return lookedAt(cache, key, hit, readSongFacts);
-    held = hit;
+    return trackBehind(hit) ? toppedUp(key, hit, album) : lookedAt(cache, key, hit, readSongFacts);
   }
 
   let result: TrackInfo | null = null;
@@ -196,8 +268,8 @@ export async function fetchTrackInfo(
     `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=5`,
   );
   if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing new to show, nothing to remember
-    return held;
+    // couldn't even search — nothing to show, nothing to remember
+    return null;
   }
   // the videos out before the score is judged (mb's hitsWithoutVideos): a video of the song
   // topping the search had left the recording itself under the bar, saved as nothing found
@@ -219,6 +291,7 @@ export async function fetchTrackInfo(
       wikipediaUrl: null,
       wikidata: null,
       wikidataFacts: null,
+      performance: [],
       // the search's own answer dates the recording and the playing album (no request more)
       firstReleased: match["first-release-date"] || null,
       albumYear: albumYearOf(match, album),
@@ -243,6 +316,7 @@ export async function fetchTrackInfo(
       // first work is one part of it, so only a recording of ONE work gets one.
       const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
       const workId = workIds[0];
+      result.performance = performanceOf(rels, workIds);
       if (workId) {
         const workGot = await ask(`${MB}/ws/2/work/${workId}?inc=artist-rels+url-rels&fmt=json`);
         if (workGot.kind !== "ok") {
@@ -269,8 +343,6 @@ export async function fetchTrackInfo(
   }
   // no match / low score with an OK search: an answer — cache the null
 
-  // an ask again that couldn't finish keeps the answer held before it
-  if (!definitive && held) return held;
   if (result) result = await withFacts(result, readSongFacts);
   if (definitive) cache.set(key, result);
   return result;

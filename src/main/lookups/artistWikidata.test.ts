@@ -23,7 +23,7 @@ function answer(url: string): { status: number; body: unknown } {
     const name = JSON.parse(decodeURIComponent(search[1])) as string;
     return { status: 200, body: { artists: [{ id: `mbid-${name}`, name, score: 100 }] } };
   }
-  if (/\/ws\/2\/artist\/mbid-/.test(url))
+  if (/\/ws\/2\/artist\/(mbid-|[0-9a-f-]{36}\?)/.test(url))
     return {
       status: 200,
       body: {
@@ -140,15 +140,15 @@ describe("someone looking", () => {
 });
 
 describe("an answer saved before the entry was read", () => {
-  it("is kept by the pass, and asked again when someone looks", async () => {
+  it("is kept by the pass, and topped up by its id when someone looks, its photo and summary kept", async () => {
     const dir = join(app.getPath("userData"), "cache");
     mkdirSync(dir, { recursive: true });
     const old: ArtistInfo = {
       name: "Saved Band",
       summary: "A band, as saved.",
       wikipediaUrl: "https://en.wikipedia.org/wiki/Saved_Band",
-      musicbrainzUrl: "https://musicbrainz.org/artist/x",
-      image: null,
+      musicbrainzUrl: "https://musicbrainz.org/artist/ba853904-ae25-4ebb-89d6-c44cfbd71bd2",
+      image: "https://upload.wikimedia.org/saved-photo.jpg",
     };
     writeFileSync(
       join(dir, "artist.json"),
@@ -159,9 +159,23 @@ describe("an answer saved before the entry was read", () => {
     const kept = await look("Saved Band", "speculative");
     expect(asked).toEqual([]);
     expect(kept?.summary).toBe("A band, as saved.");
-    const fresh = await look("Saved Band");
-    expect(kinds()).toEqual(["search", "links", "entry", "summary", "names"]);
-    expect(fresh?.wikidataFacts?.kind).toBe("group");
+    const topped = await look("Saved Band");
+    // one MusicBrainz request by the id held, then the entry and the names: no search, no
+    // summary, so the same artist by construction and the photo held (decision 0013)
+    expect(kinds()).toEqual(["links", "entry", "names"]);
+    expect(asked[0]).toContain("/ws/2/artist/ba853904-ae25-4ebb-89d6-c44cfbd71bd2?");
+    expect(topped).toMatchObject({
+      name: "Saved Band",
+      summary: "A band, as saved.",
+      wikipediaUrl: "https://en.wikipedia.org/wiki/Saved_Band",
+      image: "https://upload.wikimedia.org/saved-photo.jpg",
+    });
+    expect(topped?.wikidataFacts?.kind).toBe("group");
+    expect(topped?.wikidataFacts?.formedIn?.name).toBe("London");
+    // and kept so: the next look asks nothing
+    asked = [];
+    expect((await look("Saved Band"))?.image).toBe("https://upload.wikimedia.org/saved-photo.jpg");
+    expect(asked).toEqual([]);
   });
 });
 
