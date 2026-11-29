@@ -16,6 +16,7 @@ import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from 
 import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
+import { albumCoreKey, yearOf } from "@shared/songNotes";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
@@ -34,7 +35,9 @@ interface MbRecording {
   /** Recording length in ms. */
   length?: number;
   video?: boolean;
-  releases?: Array<{ title?: string }>;
+  /** When the recording first came out ("1997-01-29", or a year alone). */
+  "first-release-date"?: string;
+  releases?: Array<{ title?: string; date?: string }>;
 }
 
 // Same-titled recordings tie on search score (studio take, live takes, edits,
@@ -65,6 +68,18 @@ function pickRecording(
       const rb = rank(b);
       return ra[0] - rb[0] || ra[1] - rb[1];
     })[0];
+}
+
+/** The year the playing album first came out, among the recording's releases of that title
+ *  (any edition: "Blur (Remastered)" is Blur), the earliest dated one; null with none. */
+function albumYearOf(r: MbRecording, album: string | null): number | null {
+  if (album == null) return null;
+  const want = albumCoreKey(album);
+  const years = (r.releases ?? [])
+    .filter((rel) => rel.title != null && albumCoreKey(rel.title) === want)
+    .map((rel) => yearOf(rel.date))
+    .filter((y): y is number => y != null);
+  return years.length ? Math.min(...years) : null;
 }
 
 interface MbArtistRel {
@@ -166,7 +181,8 @@ export async function fetchTrackInfo(
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!hit) return null;
-    if (hit.wikidata !== undefined) return lookedAt(cache, key, hit, readSongFacts);
+    if (hit.wikidata !== undefined && hit.firstReleased !== undefined)
+      return lookedAt(cache, key, hit, readSongFacts);
     held = hit;
   }
 
@@ -203,6 +219,9 @@ export async function fetchTrackInfo(
       wikipediaUrl: null,
       wikidata: null,
       wikidataFacts: null,
+      // the search's own answer dates the recording and the playing album (no request more)
+      firstReleased: match["first-release-date"] || null,
+      albumYear: albumYearOf(match, album),
     };
     const seen = new Set<string>();
 

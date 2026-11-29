@@ -26,6 +26,7 @@ import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
+import { firstRelease, songVideo, youtubeUrl } from "@shared/songNotes";
 import {
   InfoSections,
   Section,
@@ -294,6 +295,12 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         : tab === "track"
           ? trackInfo?.musicbrainzUrl
           : null;
+  const firstOut = tab === "track" && trackInfo ? firstRelease(trackInfo, album ?? null) : null;
+  const video =
+    tab === "track" && trackInfo?.wikidataFacts
+      ? songVideo(trackInfo.wikidataFacts.videos, duration ?? null)
+      : null;
+  const videoUrl = video ? youtubeUrl(video.id) : null;
   const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
     trackInfo == null
       ? []
@@ -481,8 +488,19 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
 
         {tab === "track" && trackStatus === "ready" && trackInfo && (
           <div className="space-y-3 py-1" data-track-tab>
-            <div className="font-display font-bold text-[19px] tracking-tight">
-              {trackInfo.title}
+            <div>
+              <div className="font-display font-bold text-[19px] tracking-tight">
+                {trackInfo.title}
+              </div>
+              {/* where the song first came out, under the title as the Album tab's facts sit, and
+                  only where it adds something to the album playing (a best-of, a reissue) */}
+              {firstOut && (
+                <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
+                  {firstOut.album
+                    ? `First released in ${firstOut.year}, on ${firstOut.album}.`
+                    : `First released in ${firstOut.year}.`}
+                </div>
+              )}
             </div>
             {/* the song's own page, above its credits as the Album tab's summary sits; with no
                 page linked, the credits alone and no line about the absence */}
@@ -515,7 +533,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
       </div>
 
-      {status === "ready" && (wikipediaUrl || musicbrainzUrl || tab === "stream") && (
+      {status === "ready" && (wikipediaUrl || musicbrainzUrl || videoUrl || tab === "stream") && (
         <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
           {tab === "stream" && streamTarget && (
             <HeaderChip
@@ -553,6 +571,16 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
               className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
             >
               musicbrainz <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {/* the song's video, a link out: the app asks YouTube nothing, not even a picture */}
+          {videoUrl && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(videoUrl)}
+              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              data-track-video
+            >
+              video <ExternalLink size={10} />
             </HeaderChip>
           )}
         </div>
