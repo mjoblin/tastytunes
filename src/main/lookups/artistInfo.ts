@@ -9,6 +9,8 @@
 import { creditNames, type ArtistInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, WIKI, getJson, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
@@ -35,18 +37,23 @@ export async function fetchArtistInfo(
   force = false,
   lane: "urgent" | "speculative" = "urgent",
 ): Promise<ArtistInfo | null> {
+  const urgent = lane === "urgent";
   const ask = (url: string): Promise<Fetched> => mbFetch(url, lane === "urgent");
   const key = nameKey(artist);
   if (!key) return null;
   // Refresh details asks the article's images again too, the next time the chooser opens
   if (force) mediaStale.add(key);
-  // an answer cached before photos were read (0.11.0) is asked again, once; if that ask cannot
-  // finish, the answer already held (its summary and links) is what the page shows, never none
-  // (the 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary)
+  // an answer cached before photos were read (0.11.0), or, for someone looking, before its
+  // Wikidata entry was (0.17.0-rc.5), is asked again, once; if that ask cannot finish, the
+  // answer already held (its summary and links) is what the page shows, never none (the
+  // 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary). The background
+  // pass never reaches a held answer (it skips the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
   if (!force && cache.has(key)) {
     const hit = cache.get(key);
-    if (hit == null || hit.image !== undefined) return hit ?? null;
+    if (hit == null) return null;
+    const behind = hit.image === undefined || (urgent && hit.wikidata === undefined);
+    if (!behind) return urgent ? lookedAt(cache, key, hit, readArtistFacts) : hit;
     stale = hit;
   }
 
@@ -65,23 +72,44 @@ export async function fetchArtistInfo(
 
   if (match && (match.score ?? 0) >= MIN_MATCH_SCORE) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;
-    result = { name: match.name, summary: null, wikipediaUrl: null, musicbrainzUrl, image: null };
+    result = {
+      name: match.name,
+      summary: null,
+      wikipediaUrl: null,
+      musicbrainzUrl,
+      image: null,
+      wikidata: null,
+      wikidataFacts: null,
+    };
 
     const lookupGot = await ask(`${MB}/ws/2/artist/${match.id}?inc=url-rels&fmt=json`);
     if (lookupGot.kind !== "ok") {
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
       const rels = (lookupGot.body as { relations?: MbRelation[] }).relations ?? [];
-      const wiki = await wikipediaFromRels(rels);
+      const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
       result.image = wiki.image;
+      result.wikidata = wiki.wikidata;
+      result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readArtistFacts);
       if (!wiki.definitive) definitive = false;
     }
   }
   // no match / low score with an OK search: an answer, cache the null (a held answer keeps its
   // words, marked as asked so it is not asked again)
-  const answer = result ?? (stale ? { ...stale, image: null } : null);
+  let answer =
+    result ??
+    (stale
+      ? {
+          ...stale,
+          image: stale.image ?? null,
+          wikidata: stale.wikidata ?? null,
+          wikidataFacts: stale.wikidataFacts ?? null,
+        }
+      : null);
+  // someone looking sees the facts' names (asked for once, then kept with the answer)
+  if (urgent && answer) answer = await withFacts(answer, readArtistFacts);
   if (definitive) cache.set(key, answer);
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;

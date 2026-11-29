@@ -1,0 +1,166 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ArtistInfo } from "@shared/model";
+
+// The artist lookup and Wikidata's entry (0.17.0-rc.5): the background pass asks nothing more
+// than before, someone looking reads the entry and names what it points at (once), and an answer
+// saved before the entry was read is asked again only when someone looks. A fake fetch shaped
+// like the services' answers; Blur's saved entry and names stand in for Wikidata's.
+type Lane = "urgent" | "speculative";
+let fetchArtistInfo: (artist: string, force?: boolean, lane?: Lane) => Promise<ArtistInfo | null>;
+let asked: string[] = [];
+/** Which links MusicBrainz gives each artist. */
+let links: "both" | "wikidata" = "wikidata";
+
+const FIX = join(__dirname, "__fixtures__", "wikidata");
+const fixture = (name: string): unknown => JSON.parse(readFileSync(join(FIX, name), "utf8"));
+
+function answer(url: string): { status: number; body: unknown } {
+  const search = /\/ws\/2\/artist\?query=artist:([^&]+)/.exec(url);
+  if (search) {
+    const name = JSON.parse(decodeURIComponent(search[1])) as string;
+    return { status: 200, body: { artists: [{ id: `mbid-${name}`, name, score: 100 }] } };
+  }
+  if (/\/ws\/2\/artist\/mbid-/.test(url))
+    return {
+      status: 200,
+      body: {
+        relations: [
+          { type: "wikidata", url: { resource: "https://www.wikidata.org/wiki/Q485820" } },
+          ...(links === "both"
+            ? [
+                {
+                  type: "wikipedia",
+                  url: { resource: "https://en.wikipedia.org/wiki/Blur_(band)" },
+                },
+              ]
+            : []),
+        ],
+      },
+    };
+  if (url.includes("/Special:EntityData/Q485820.json"))
+    return { status: 200, body: fixture("Q485820.json") };
+  if (url.includes("action=wbgetentities")) return { status: 200, body: fixture("labels.json") };
+  if (url.includes("/page/summary/"))
+    return { status: 200, body: { extract: "An English rock band.", content_urls: {} } };
+  return { status: 404, body: {} };
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  // each test from nothing known (the caches live on disk across a file's tests)
+  for (const f of ["artist.json", "wikidataNames.json"])
+    rmSync(join(app.getPath("userData"), "cache", f), { force: true });
+  asked = [];
+  links = "wikidata";
+  vi.stubGlobal("fetch", (url: string | URL) => {
+    asked.push(String(url));
+    const { status, body } = answer(String(url));
+    return Promise.resolve(
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+    );
+  });
+  vi.resetModules();
+  ({ fetchArtistInfo } = await import("./artistInfo"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+async function look(artist: string, lane: Lane = "urgent"): Promise<ArtistInfo | null> {
+  const got = fetchArtistInfo(artist, false, lane);
+  await vi.runAllTimersAsync();
+  return got;
+}
+const kinds = (): string[] =>
+  asked.map((u) =>
+    u.includes("/ws/2/artist?")
+      ? "search"
+      : u.includes("/ws/2/artist/")
+        ? "links"
+        : u.includes("EntityData")
+          ? "entry"
+          : u.includes("wbgetentities")
+            ? "names"
+            : u.includes("/summary/")
+              ? "summary"
+              : u,
+  );
+
+describe("the background artist pass", () => {
+  it("asks what it asked before: the entry only when it finds the article through it", async () => {
+    links = "wikidata";
+    const a = await look("Pass One", "speculative");
+    expect(kinds()).toEqual(["search", "links", "entry", "summary"]);
+    // the entry it downloaded anyway gives its facts, unnamed (names are for someone looking)
+    expect(a?.wikidata).toBe("Q485820");
+    expect(a?.wikidataFacts?.formed?.year).toBe(1988);
+    expect(a?.wikidataFacts?.formedIn).toEqual({ id: "Q84", name: null });
+    asked = [];
+    links = "both";
+    const b = await look("Pass Two", "speculative");
+    expect(kinds()).toEqual(["search", "links", "summary"]);
+    expect(b?.wikidata).toBe("Q485820");
+    expect(b?.wikidataFacts).toBeUndefined();
+  });
+});
+
+describe("someone looking", () => {
+  it("reads the entry with a direct article link too, and names its references once", async () => {
+    links = "both";
+    const a = await look("Look One");
+    expect(kinds()).toEqual(["search", "links", "entry", "summary", "names"]);
+    expect(a?.wikidataFacts?.formedIn?.name).toBe("London");
+    expect(a?.wikidataFacts?.members.map((m) => m.name)).toContain("Damon Albarn");
+    asked = [];
+    await look("Look One");
+    expect(asked).toEqual([]);
+  });
+
+  it("fills an answer the pass left without its entry: the entry and the names, no MusicBrainz", async () => {
+    links = "both";
+    await look("Look Two", "speculative");
+    asked = [];
+    const a = await look("Look Two");
+    expect(kinds()).toEqual(["entry", "names"]);
+    expect(a?.wikidataFacts?.members.length).toBe(4);
+    // the names are kept: another artist pointing at the same people asks nothing for them
+    asked = [];
+    const b = await look("Look Three");
+    expect(kinds()).toEqual(["search", "links", "entry", "summary"]);
+    expect(b?.wikidataFacts?.formedIn?.name).toBe("London");
+  });
+});
+
+describe("an answer saved before the entry was read", () => {
+  it("is kept by the pass, and asked again when someone looks", async () => {
+    const dir = join(app.getPath("userData"), "cache");
+    mkdirSync(dir, { recursive: true });
+    const old: ArtistInfo = {
+      name: "Saved Band",
+      summary: "A band, as saved.",
+      wikipediaUrl: "https://en.wikipedia.org/wiki/Saved_Band",
+      musicbrainzUrl: "https://musicbrainz.org/artist/x",
+      image: null,
+    };
+    writeFileSync(
+      join(dir, "artist.json"),
+      JSON.stringify({ version: 1, entries: [["saved band", { v: old, at: Date.now() }]] }),
+    );
+    vi.resetModules();
+    ({ fetchArtistInfo } = await import("./artistInfo"));
+    const kept = await look("Saved Band", "speculative");
+    expect(asked).toEqual([]);
+    expect(kept?.summary).toBe("A band, as saved.");
+    const fresh = await look("Saved Band");
+    expect(kinds()).toEqual(["search", "links", "entry", "summary", "names"]);
+    expect(fresh?.wikidataFacts?.kind).toBe("group");
+  });
+});

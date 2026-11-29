@@ -1,6 +1,75 @@
 // What the app looks up about the music on the internet: artist, album and track context
 // (MusicBrainz, Wikipedia), a disc's track list, and lyrics.
 
+// ------------------------------------------------------------- Wikidata's facts
+
+/** A date as Wikidata states it, only to the precision it has: a year alone is not the first of
+ *  January, so a month and a day are null unless the entry has them. */
+export interface WdDate {
+  year: number;
+  month: number | null;
+  day: number | null;
+}
+
+/** Another entry a fact points at (a member, a place, an album, a label): its id, and its name
+ *  once someone has looked (the names are asked for only then, and null without one). */
+export interface WdRef {
+  id: string;
+  name: string | null;
+}
+
+/** What an artist's Wikidata entry says (0.17.0-rc.5). Every field null, or a list empty, when
+ *  the entry doesn't say. */
+export interface ArtistFacts {
+  /** A group (a band, a duo, an orchestra) or a person, when the entry makes it plain. */
+  kind: "group" | "person" | null;
+  /** A group's start (P571) and end (P576), and where it began (P740). */
+  formed: WdDate | null;
+  dissolved: WdDate | null;
+  formedIn: WdRef | null;
+  /** A group's members (P527), in the entry's order. */
+  members: WdRef[];
+  /** A person's birth (P569), death (P570) and birthplace (P19). */
+  born: WdDate | null;
+  died: WdDate | null;
+  birthplace: WdRef | null;
+  /** The official website (P856) and the Bandcamp page (P3283, as an address). */
+  website: string | null;
+  bandcamp: string | null;
+  /** The logo (P154): a file on Wikimedia Commons, by its name. */
+  logo: string | null;
+}
+
+/** What an album's Wikidata entry says (0.17.0-rc.5). */
+export interface AlbumFacts {
+  /** Its publication date (P577). */
+  released: WdDate | null;
+  /** Its record labels (P264). */
+  labels: WdRef[];
+  /** The albums before and after it: its series' (P179 or P361, with follows and followed by),
+   *  else its own (P155, P156). */
+  follows: WdRef | null;
+  followedBy: WdRef | null;
+}
+
+/** A song's video on YouTube (P1651): its id there, its length when the entry gives one, and
+ *  whether the entry marks it as the one to prefer. The app links it and never contacts YouTube. */
+export interface SongVideo {
+  id: string;
+  secs: number | null;
+  preferred: boolean;
+}
+
+/** What a song's Wikidata entry says (0.17.0-rc.5). */
+export interface SongFacts {
+  /** Its videos (P1651), the deprecated ones left out. */
+  videos: SongVideo[];
+  /** Its publication date (P577). */
+  released: WdDate | null;
+  /** The album it was released as a single from (P13602). */
+  album: WdRef | null;
+}
+
 // ------------------------------------------------------------- artist context
 
 export interface ArtistInfo {
@@ -13,6 +82,12 @@ export interface ArtistInfo {
   /** The artist's photo: the lead picture of their Wikipedia article (0.11.0), or null when
    *  the article has none. Absent on an answer cached before it was read (asked again). */
   image?: string | null;
+  /** Its Wikidata entry's id (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
+   *  saved before it was read: asked again when someone looks. */
+  wikidata?: string | null;
+  /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
+   *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
+  wikidataFacts?: ArtistFacts | null;
 }
 
 /**
@@ -74,6 +149,12 @@ export interface AlbumInfo {
   summary: string | null;
   wikipediaUrl: string | null;
   musicbrainzUrl: string | null;
+  /** Its Wikidata entry's id (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
+   *  saved before it was read: asked again when someone looks. */
+  wikidata?: string | null;
+  /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
+   *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
+  wikidataFacts?: AlbumFacts | null;
 }
 
 export interface TrackInfoQuery {
@@ -109,6 +190,12 @@ export interface TrackInfo {
    *  cover it is the song's page, which may open with another artist. */
   summary: string | null;
   wikipediaUrl: string | null;
+  /** The song's Wikidata entry's id, from the recording's one work, (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
+   *  saved before it was read: asked again when someone looks. */
+  wikidata?: string | null;
+  /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
+   *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
+  wikidataFacts?: SongFacts | null;
 }
 
 // ------------------------------------------------------------------- lyrics

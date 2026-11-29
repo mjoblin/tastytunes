@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "Q548770": {
+      "id": "Q548770",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Blur"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Blur"
+        }
+      }
+    },
+    "Q84": {
+      "id": "Q84",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "London"
+        }
+      }
+    },
+    "Q272069": {
+      "id": "Q272069",
+      "labels": {
+        "mul": {
+          "language": "mul",
+          "value": "Damon Albarn"
+        }
+      }
+    },
+    "Q335184": {
+      "id": "Q335184",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Graham Coxon"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Graham Coxon"
+        }
+      }
+    },
+    "Q1138490": {
+      "id": "Q1138490",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Alex James"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Alex James"
+        }
+      }
+    },
+    "Q1190550": {
+      "id": "Q1190550",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Dave Rowntree"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Dave Rowntree"
+        }
+      }
+    },
+    "Q5465369": {
+      "id": "Q5465369",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Food Records"
+        }
+      }
+    },
+    "Q2706610": {
+      "id": "Q2706610",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "The 10 Year Limited Edition Anniversary Box Set"
+        }
+      }
+    },
+    "Q889228": {
+      "id": "Q889228",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Think Tank"
+        }
+      }
+    },
+    "Q83034307": {
+      "id": "Q83034307",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Blur's albums in chronological order"
+        }
+      }
+    },
+    "Q80111": {
+      "id": "Q80111",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Beetlebum"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Beetlebum"
+        }
+      }
+    },
+    "Q79997": {
+      "id": "Q79997",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "On Your Own"
+        }
+      }
+    }
+  }
+}

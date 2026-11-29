@@ -13,6 +13,8 @@
 import type { TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
+import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
@@ -158,7 +160,15 @@ export async function fetchTrackInfo(
   const album = query.album?.trim() || null;
   const key = trackKey(query);
   if (key == null) return null;
-  if (!force && cache.has(key)) return cache.get(key) ?? null;
+  // a held answer has the song's Wikidata facts filled (0.17.0-rc.5); one saved before the
+  // song's entry was read is asked again, the held one kept if that can't finish
+  let held: TrackInfo | null = null;
+  if (!force && cache.has(key)) {
+    const hit = cache.get(key) ?? null;
+    if (!hit) return null;
+    if (hit.wikidata !== undefined) return lookedAt(cache, key, hit, readSongFacts);
+    held = hit;
+  }
 
   let result: TrackInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
@@ -170,8 +180,8 @@ export async function fetchTrackInfo(
     `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=5`,
   );
   if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing to show, nothing to remember
-    return null;
+    // couldn't even search — nothing new to show, nothing to remember
+    return held;
   }
   // the videos out before the score is judged (mb's hitsWithoutVideos): a video of the song
   // topping the search had left the recording itself under the bar, saved as nothing found
@@ -191,6 +201,8 @@ export async function fetchTrackInfo(
       musicbrainzUrl: `https://musicbrainz.org/recording/${match.id}`,
       summary: null,
       wikipediaUrl: null,
+      wikidata: null,
+      wikidataFacts: null,
     };
     const seen = new Set<string>();
 
@@ -224,9 +236,12 @@ export async function fetchTrackInfo(
             seen,
           );
           if (workIds.length === 1) {
-            const wiki = await wikipediaFromRels(workRels);
+            // the song's Wikidata entry is the work's, read with it (the tab is someone looking)
+            const wiki = await wikipediaFromRels(workRels, { readEntity: true });
             result.summary = wiki.summary;
             result.wikipediaUrl = wiki.wikipediaUrl;
+            result.wikidata = wiki.wikidata;
+            result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readSongFacts);
             if (!wiki.definitive) definitive = false;
           }
         }
@@ -235,6 +250,9 @@ export async function fetchTrackInfo(
   }
   // no match / low score with an OK search: an answer — cache the null
 
+  // an ask again that couldn't finish keeps the answer held before it
+  if (!definitive && held) return held;
+  if (result) result = await withFacts(result, readSongFacts);
   if (definitive) cache.set(key, result);
   return result;
 }

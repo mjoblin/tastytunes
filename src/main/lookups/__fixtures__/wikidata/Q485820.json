@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "Q485820": {
+      "type": "item",
+      "id": "Q485820",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Blur"
+        },
+        "mul": {
+          "language": "mul",
+          "value": "Blur"
+        }
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Blur (band)"
+        }
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 215380,
+                  "id": "Q215380"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P571": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P571",
+              "datavalue": {
+                "value": {
+                  "time": "+1988-00-00T00:00:00Z",
+                  "timezone": 0,
+                  "before": 0,
+                  "after": 0,
+                  "precision": 9,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                },
+                "type": "time"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P740": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P740",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 84,
+                  "id": "Q84"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P527": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P527",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 272069,
+                  "id": "Q272069"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P527",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 335184,
+                  "id": "Q335184"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P527",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 1138490,
+                  "id": "Q1138490"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P527",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 1190550,
+                  "id": "Q1190550"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P856": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P856",
+              "datavalue": {
+                "value": "https://www.blur.co.uk/",
+                "type": "string"
+              }
+            },
+            "type": "statement",
+            "rank": "normal",
+            "qualifiers": {
+              "P407": [
+                {
+                  "snaktype": "value",
+                  "property": "P407",
+                  "datavalue": {
+                    "value": {
+                      "entity-type": "item",
+                      "numeric-id": 1860,
+                      "id": "Q1860"
+                    },
+                    "type": "wikibase-entityid"
+                  }
+                }
+              ]
+            }
+          }
+        ],
+        "P10225": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P10225",
+              "datavalue": {
+                "value": "https://store.warnermusic.com/collections/blur",
+                "type": "string"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P154": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P154",
+              "datavalue": {
+                "value": "Blur-logo.svg",
+                "type": "string"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ]
+      }
+    }
+  }
+}
