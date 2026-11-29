@@ -182,7 +182,7 @@ export function AlbumHeader(
                   </span>
                 ) : (
                   <>
-                    {albumDrShown != null && <DrChip dr={albumDrShown} />}
+                    {albumDrShown != null && <DrChip dr={albumDrShown} of="album" />}
                     {albumLufsShown != null && <LufsChip lufs={albumLufsShown} />}
                   </>
                 )}

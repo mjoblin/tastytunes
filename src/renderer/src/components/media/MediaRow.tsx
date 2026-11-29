@@ -241,7 +241,7 @@ export function MediaRow({
       {meta && <span className="shrink-0 text-[11px] text-faint tabular-nums">{meta}</span>}
       {dr !== undefined && (
         <span className="flex w-12 shrink-0 justify-end font-mono text-[10.5px]" data-track-dr>
-          {dr != null && <DrBadge dr={dr} className="" />}
+          {dr != null && <DrBadge dr={dr} of="track" className="" />}
         </span>
       )}
       {duration !== undefined && <DurationCell secs={duration} />}
