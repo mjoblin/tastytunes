@@ -108,6 +108,29 @@ async function pumpMb(): Promise<void> {
   }
 }
 
+/**
+ * A RECORDING SEARCH'S HITS, NO VIDEO SETTING THE SCALE (0.17.0). MusicBrainz scores each hit
+ * against the best one, so when a music video of the song tops the search at 100, the recording
+ * itself, on hundreds of releases, can land at 55 and fall under the bar, and a lookup that
+ * then drops videos is left with nothing. The videos go first. A hit that clears the bar stays;
+ * when a video topped the search, a hit that clears it against the best of what remains stays
+ * too, but only if it is the same song (`sameSong`), so a weak fuzzy hit is never promoted.
+ */
+export function hitsWithoutVideos<T extends { score?: number; video?: boolean | null }>(
+  hits: readonly T[],
+  min: number,
+  sameSong: (hit: T) => boolean,
+): T[] {
+  const kept = hits.filter((h) => !h.video);
+  const top = Math.max(0, ...hits.map((h) => h.score ?? 0));
+  const best = Math.max(0, ...kept.map((h) => h.score ?? 0));
+  const videoTopped = best > 0 && best < top;
+  return kept.filter(
+    (h) =>
+      (h.score ?? 0) >= min || (videoTopped && ((h.score ?? 0) * 100) / best >= min && sameSong(h)),
+  );
+}
+
 export interface MbRelation {
   type?: string;
   url?: { resource?: string };

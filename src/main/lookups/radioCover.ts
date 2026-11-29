@@ -22,7 +22,7 @@
 // or fetch is nobody's verdict and is asked again. Gated at the IPC layer by the Missing album art
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
 import { DiskCache } from "./diskCache";
-import { MB, mbFetch, type Fetched } from "./mb";
+import { MB, hitsWithoutVideos, mbFetch, type Fetched } from "./mb";
 import { CAA } from "./coverArt";
 import { loggedFetch } from "../netlog";
 import { getSettings } from "../data/persist";
@@ -124,9 +124,11 @@ export function coverGroups(recordings: MbRecording[], artist: string, song: str
   const lead = looseKey(leadArtist(artist));
   const title = looseKey(song);
   const bare = looseKey(withoutVersion(song));
-  const credited = recordings.filter(
-    (r) => !r.video && (r.score ?? 0) >= MIN_MATCH_SCORE && creditsLead(r["artist-credit"], lead),
-  );
+  // the videos out before the score is judged (mb's hitsWithoutVideos), as the track lookup's
+  const credited = hitsWithoutVideos(recordings, MIN_MATCH_SCORE, (r) => {
+    const t = looseKey(r.title);
+    return t === title || looseKey(withoutVersion(r.title)) === bare;
+  }).filter((r) => creditsLead(r["artist-credit"], lead));
   const exact = credited.filter((r) => looseKey(r.title) === title);
   const matched = exact.length
     ? exact

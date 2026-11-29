@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Fetched } from "./mb";
+import { hitsWithoutVideos, type Fetched } from "./mb";
 
 // The gate keeps its queue and pause in module state, so each test takes a fresh copy, on a
 // fake clock (the pace is seconds) and a fake fetch that logs when each request went out.
@@ -78,5 +78,31 @@ describe("mbFetch", () => {
     expect(await secondSoon).toEqual({ kind: "error", dropped: true });
     expect(await thirdSoon).toEqual({ kind: "timeout" });
     expect(log.some((l) => /\/w[01]$/.test(l.url))).toBe(false);
+  });
+});
+
+describe("hitsWithoutVideos: a video never sets the scale for the hits kept", () => {
+  // "Song 2" by Blur on "Blur: The Best Of": a video of it tops the search, the recording itself,
+  // on hundreds of releases, lands at 55
+  const video = { id: "2c5917b2", title: "Song 2", score: 100, video: true };
+  const audio = { id: "b39b7227", title: "Song 2", score: 55 };
+  const same = (h: { title: string }) => h.title.toLowerCase() === "song 2";
+
+  it("keeps the recording a video topped, judged against the best of what remains", () => {
+    expect(hitsWithoutVideos([video, audio], 75, same).map((h) => h.id)).toEqual(["b39b7227"]);
+  });
+
+  it("never promotes a weak hit that isn't the same song", () => {
+    const other = { id: "x", title: "Song 2 (Remix Edit)", score: 50 };
+    expect(hitsWithoutVideos([video, audio, other], 75, same).map((h) => h.id)).toEqual([
+      "b39b7227",
+    ]);
+  });
+
+  it("leaves the bar as it was when no video topped the search", () => {
+    const weak = { id: "w", title: "Song 2", score: 55 };
+    const strong = { id: "s", title: "Song 2", score: 100 };
+    expect(hitsWithoutVideos([strong, weak], 75, same).map((h) => h.id)).toEqual(["s"]);
+    expect(hitsWithoutVideos([video], 75, same)).toEqual([]);
   });
 });

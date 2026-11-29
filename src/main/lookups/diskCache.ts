@@ -43,6 +43,9 @@ export class DiskCache<T> implements RegisteredCache {
   constructor(
     private readonly name: string,
     private readonly cap: number,
+    /** A cache's own version, past the shared one: raised when its saved answers turn out wrong
+     *  or change shape, so the old file is set aside once on the next launch, in place. */
+    private readonly version: number = VERSION,
   ) {
     all.push(this);
   }
@@ -59,7 +62,8 @@ export class DiskCache<T> implements RegisteredCache {
         version?: number;
         entries?: [string, Entry<T>][];
       };
-      if (raw.version === VERSION && Array.isArray(raw.entries)) this.map = new Map(raw.entries);
+      if (raw.version === this.version && Array.isArray(raw.entries))
+        this.map = new Map(raw.entries);
     } catch {
       // first run, or unreadable — start empty
     }
@@ -155,7 +159,7 @@ export class DiskCache<T> implements RegisteredCache {
     try {
       mkdirSync(join(app.getPath("userData"), "cache"), { recursive: true });
       const tmp = `${this.file}.tmp`;
-      writeFileSync(tmp, JSON.stringify({ version: VERSION, entries: [...this.map] }));
+      writeFileSync(tmp, JSON.stringify({ version: this.version, entries: [...this.map] }));
       renameSync(tmp, this.file);
     } catch {
       // disk persistence is best-effort; the in-memory cache still works

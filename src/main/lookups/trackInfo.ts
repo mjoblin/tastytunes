@@ -12,7 +12,7 @@
 // request burst against the same budget; one playing track is not.
 import type { TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, mbFetch, type Fetched } from "./mb";
+import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
 import { nameKey } from "@shared/keys";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
@@ -21,7 +21,9 @@ const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
 const CACHE_MAX = 1000;
 const MIN_MATCH_SCORE = 75;
 
-const cache = new DiskCache<TrackInfo>("track", CACHE_MAX);
+// version 2 (0.17.0): the saved answers from before were wrong where a music video topped the
+// search (saved as nothing found) and carry no song summary, so they are set aside once
+const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 2);
 
 interface MbRecording {
   id: string;
@@ -65,6 +67,7 @@ function pickRecording(
 
 interface MbArtistRel {
   type?: string;
+  url?: { resource?: string };
   "target-type"?: string;
   attributes?: string[];
   artist?: { name?: string };
@@ -139,13 +142,6 @@ function trackKey(query: TrackInfoQuery): string | null {
   return `${artist}|${query.album?.trim() || ""}|${title}`.toLowerCase();
 }
 
-/** Whether the cache holds a verdict for this recording, credits or a settled none, for a reader
- *  that must not ask anyone (an export without fill). */
-export function trackInfoKnown(query: TrackInfoQuery): boolean {
-  const key = trackKey(query);
-  return key != null && cache.has(key);
-}
-
 /** The cache's verdict without asking anyone: the credits, null for a settled none, or
  *  undefined when nothing is known. */
 export function cachedTrackInfo(query: TrackInfoQuery): TrackInfo | null | undefined {
@@ -177,8 +173,12 @@ export async function fetchTrackInfo(
     // couldn't even search — nothing to show, nothing to remember
     return null;
   }
-  const candidates = ((searchGot.body as { recordings?: MbRecording[] }).recordings ?? []).filter(
-    (r) => (r.score ?? 0) >= MIN_MATCH_SCORE,
+  // the videos out before the score is judged (mb's hitsWithoutVideos): a video of the song
+  // topping the search had left the recording itself under the bar, saved as nothing found
+  const candidates = hitsWithoutVideos(
+    (searchGot.body as { recordings?: MbRecording[] }).recordings ?? [],
+    MIN_MATCH_SCORE,
+    (r) => nameKey(r.title) === nameKey(title),
   );
   const match = pickRecording(candidates, album, query.duration);
 
@@ -189,6 +189,8 @@ export async function fetchTrackInfo(
       production: [],
       writing: [],
       musicbrainzUrl: `https://musicbrainz.org/recording/${match.id}`,
+      summary: null,
+      wikipediaUrl: null,
     };
     const seen = new Set<string>();
 
@@ -205,10 +207,13 @@ export async function fetchTrackInfo(
 
       // Writers live on the WORK, one hop away. Medleys can link several
       // works; the first linked work covers the common case, and one hop is
-      // the budget this tab has.
-      const workId = rels.find((r) => r.work?.id)?.work?.id;
+      // the budget this tab has. The same call brings the work's links, so the
+      // song's Wikipedia summary costs no MusicBrainz call (0.17.0); a medley's
+      // first work is one part of it, so only a recording of ONE work gets one.
+      const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
+      const workId = workIds[0];
       if (workId) {
-        const workGot = await ask(`${MB}/ws/2/work/${workId}?inc=artist-rels&fmt=json`);
+        const workGot = await ask(`${MB}/ws/2/work/${workId}?inc=artist-rels+url-rels&fmt=json`);
         if (workGot.kind !== "ok") {
           definitive = false;
         } else {
@@ -218,6 +223,12 @@ export async function fetchTrackInfo(
             result,
             seen,
           );
+          if (workIds.length === 1) {
+            const wiki = await wikipediaFromRels(workRels);
+            result.summary = wiki.summary;
+            result.wikipediaUrl = wiki.wikipediaUrl;
+            if (!wiki.definitive) definitive = false;
+          }
         }
       }
     }
