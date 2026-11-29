@@ -160,6 +160,9 @@ export interface AlbumInfo {
   year: string | null;
   /** Release-group primary type, e.g. "Album", "EP". */
   type: string | null;
+  /** Its secondary types, e.g. "Compilation", "Live" (0.17.0-rc.5). Absent on an answer saved
+   *  before (asked again when someone looks). */
+  secondaryTypes?: string[];
   /** Label of the earliest release, when known. */
   label: string | null;
   /** MusicBrainz genre tags, most-voted first. */

@@ -118,7 +118,8 @@ export async function fetchAlbumInfo(
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!hit || !urgent) return hit;
-    if (hit.wikidata !== undefined) return lookedAt(cache, key, hit, readAlbumFacts);
+    if (hit.wikidata !== undefined && hit.secondaryTypes !== undefined)
+      return lookedAt(cache, key, hit, readAlbumFacts);
     held = hit;
   }
 
@@ -144,6 +145,7 @@ export async function fetchAlbumInfo(
       title: match.title,
       year: match["first-release-date"]?.slice(0, 4) || null,
       type: match["primary-type"] ?? null,
+      secondaryTypes: match["secondary-types"] ?? [],
       label: null,
       genres: [],
       credits: [],
