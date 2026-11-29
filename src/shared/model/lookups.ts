@@ -190,6 +190,12 @@ export interface TrackInfo {
    *  cover it is the song's page, which may open with another artist. */
   summary: string | null;
   wikipediaUrl: string | null;
+  /** When the recording first came out, as MusicBrainz dates it ("1997-01-29", or a year alone),
+   *  null when it doesn't (0.17.0-rc.5). Absent on an answer saved before (asked again). */
+  firstReleased?: string | null;
+  /** The year the playing album first came out, from the same answer's releases of that title
+   *  (0.17.0-rc.5), null when none of them is dated or none matched. */
+  albumYear?: number | null;
   /** The song's Wikidata entry's id, from the recording's one work, (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
    *  saved before it was read: asked again when someone looks. */
   wikidata?: string | null;
