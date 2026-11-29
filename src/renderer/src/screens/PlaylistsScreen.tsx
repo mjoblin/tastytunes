@@ -891,7 +891,7 @@ function TrackRow({
       {/* far right of the content, after the hover actions — see QueueRow */}
       {dr !== undefined && (
         <span className="flex w-12 shrink-0 justify-end font-mono text-[10.5px]" data-track-dr>
-          {dr != null && <DrBadge dr={dr} className="" />}
+          {dr != null && <DrBadge dr={dr} of="track" className="" />}
         </span>
       )}
       <DurationCell secs={item.durationSecs ?? null} />

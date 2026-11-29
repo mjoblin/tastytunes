@@ -510,6 +510,7 @@ function CardFormatLine({
       {dr != null ? (
         <DrBadge
           dr={dr}
+          of="album"
           titled={false}
           className="ml-auto shrink-0 font-mono text-[10px] leading-[13px]"
         />
@@ -678,7 +679,7 @@ export function ContainerRow({
       {album ? (
         <div className="flex w-12 justify-end font-mono text-[10.5px]">
           {dr != null ? (
-            <DrBadge dr={dr} className="" />
+            <DrBadge dr={dr} of="album" className="" />
           ) : (
             analyzing && <DrPending at={analyzing.at} of={analyzing.of} className="" />
           )}
@@ -961,7 +962,7 @@ export function TrackRow({
           principle) — alignment holds whether or not a value exists */}
       {dr !== undefined && (
         <div className="flex w-12 justify-end font-mono text-[10.5px]" data-track-dr>
-          {dr != null && <DrBadge dr={dr} lufs={lufs} className="" />}
+          {dr != null && <DrBadge dr={dr} of="track" lufs={lufs} className="" />}
         </div>
       )}
       {meta !== undefined && (

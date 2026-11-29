@@ -1636,7 +1636,7 @@ function QueueRow({
           the actions come and go with hover. */}
       {dr !== undefined && (
         <span className="flex w-12 shrink-0 justify-end font-mono text-[10.5px]" data-track-dr>
-          {dr != null && <DrBadge dr={dr} className="" />}
+          {dr != null && <DrBadge dr={dr} of="track" className="" />}
         </span>
       )}
       <DurationCell secs={md?.duration ?? null} />

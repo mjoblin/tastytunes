@@ -130,13 +130,23 @@ export function drTone(dr: number): { tone: string; word: string } {
   return { tone: "#6f9a68", word: "dynamic" };
 }
 
+/** WHOSE DR IT IS, SAID IN ITS TIP (0.17.0): Now Playing's DR is the playing track's and an album
+ *  page's the album's, the DR database's average of its tracks, so the two can differ (a dynamic
+ *  opener over a louder album); the tip names which, the album's with why it can differ. */
+export type DrOf = "track" | "album";
+const drTip = (of: DrOf, word: string, lufs: number | null = null): string =>
+  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`;
+
 export function DrBadge({
   dr,
+  of,
   className,
   lufs = null,
   titled = true,
 }: {
   dr: number;
+  /** Whose DR it is, said in its tip. */
+  of: DrOf;
   /** Integrated loudness, when known — the tooltip carries it beside the band word. */
   lufs?: number | null;
   /** Overrides the default ml-2.5 (row cells manage their own spacing). */
@@ -148,11 +158,7 @@ export function DrBadge({
   const { tone, word } = drTone(dr);
   return (
     <span
-      data-tip={
-        titled
-          ? `Dynamic range (the TT DR procedure, as in the DR database): ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`
-          : undefined
-      }
+      data-tip={titled ? drTip(of, word, lufs) : undefined}
       // a titled badge always sits in a row's right-hand column (before the duration), so its
       // wide tip grows leftward from the badge's right edge and stays inside the row
       className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom tip-end" : ""}`}
@@ -660,9 +666,12 @@ export function LufsChip({ lufs }: { lufs: number }): React.JSX.Element {
 
 export function DrChip({
   dr,
+  of,
   tipEnd = false,
 }: {
   dr: number;
+  /** Whose DR it is, said in its tip. */
+  of: DrOf;
   /** The chip ends its row (Now Playing's format row): its wide tip grows leftward from the
    *  chip's right edge, so it stays inside the screen however the row is aligned. */
   tipEnd?: boolean;
@@ -673,7 +682,7 @@ export function DrChip({
     <span
       className={`badge tip-wide tip-bottom${tipEnd ? " tip-end" : ""}`}
       data-dr-chip
-      data-tip={`Dynamic range (the TT DR procedure, as in the DR database): ${word}`}
+      data-tip={drTip(of, word)}
       style={{
         color: tone,
         borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`,
@@ -691,7 +700,7 @@ export function DrChip({
  *  late arrival nudges only the lamp. */
 export function PlayingDrChip(): React.JSX.Element | null {
   const dr = usePlayingDr();
-  return dr == null ? null : <DrChip dr={dr} tipEnd />;
+  return dr == null ? null : <DrChip dr={dr} of="track" tipEnd />;
 }
 
 /** The seek bar's waveform track — the marquee consumer, previewed. Returns
