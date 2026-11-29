@@ -20,15 +20,14 @@ import { pools as indexPools } from "../../media/mediaIndex";
 import { audioRes, refreshServers } from "../../media/upnpBrowser";
 import { albumDrMap, audioAnalysisGet } from "../../lookups/audioAnalysis";
 import { artHostTrust, fetchPicture } from "../../lookups/artFetch";
-import { cachedLyrics, fetchLyrics, lyricsKnown } from "../../lookups/lyrics";
-import { cachedTrackInfo, fetchTrackInfo, trackInfoKnown } from "../../lookups/trackInfo";
-import { albumInfoKnown, cachedAlbumInfo, fetchAlbumInfo } from "../../lookups/albumInfo";
+import { cachedLyrics, fetchLyrics } from "../../lookups/lyrics";
+import { cachedTrackInfo, fetchTrackInfo } from "../../lookups/trackInfo";
+import { cachedAlbumInfo, fetchAlbumInfo } from "../../lookups/albumInfo";
 import {
   cachedArtistInfoForCredit,
   fetchArtistImages,
   fetchArtistInfoForCredit,
   knownArtistImage,
-  knowsArtist,
 } from "../../lookups/artistInfo";
 import { fetchCommonsPhotos } from "../../lookups/commons";
 import { cachedReleaseArt, fetchReleaseArt } from "../../lookups/releaseArt";
@@ -105,12 +104,11 @@ function optionsOf(a: {
 
 /** A lookup behind its switch: off, known (read from the cache alone, never asking anyone),
  *  asked under fill, or not asked. */
-async function lookup<T>(
+export async function lookup<T>(
   on: boolean,
   fill: boolean,
   cached: () => T | null | undefined,
   ask: () => Promise<T | null | "unreachable">,
-  settledAfter: () => boolean,
 ): Promise<Looked<T>> {
   if (!on) return { kind: "off" };
   const held = cached();
@@ -118,9 +116,14 @@ async function lookup<T>(
   if (!fill) return { kind: "not_asked" };
   const got = await ask();
   if (got === "unreachable") return { kind: "unreachable" };
-  if (got != null) return { kind: "found", value: got };
-  // a null is LRCLIB's or MusicBrainz's settled none only when the cache now holds it
-  return settledAfter() ? { kind: "none" } : { kind: "unreachable" };
+  // ONLY A SETTLED ANSWER IS A RECORD (0.17.0): a lookup keeps an answer once it is built from
+  // real answers alone, and hands back a partial one unkept when a detail call fails (the panels
+  // show it, retrying later). An export read that partial as whole (an album's notes with no
+  // label, genres or summary), so it reads the cache again after asking, through the same path
+  // `cached` takes (a credit's lead name, an album's), and what isn't held didn't answer.
+  const settled = cached();
+  if (settled === undefined) return { kind: "unreachable" };
+  return settled != null ? { kind: "found", value: settled } : { kind: "none" };
 }
 
 function replyOf(r: ExportReply): ReturnType<typeof ok> {
@@ -189,7 +192,6 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         fill,
         () => cachedLyrics(q),
         () => fetchLyrics(q),
-        () => lyricsKnown(q),
       );
     },
     credits: (n, fill) => {
@@ -205,7 +207,6 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         fill,
         () => cachedTrackInfo(q),
         () => fetchTrackInfo(q),
-        () => trackInfoKnown(q),
       );
     },
     albumNotes: (artist, album, fill) => {
@@ -221,7 +222,6 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         async () =>
           (await fetchAlbumInfo(artist, album, false, true)) ??
           (lead !== artist ? await fetchAlbumInfo(lead, album, false, true) : null),
-        () => albumInfoKnown(artist, album),
       );
     },
     artistNotes: (artist, fill) =>
@@ -230,7 +230,6 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         fill,
         () => cachedArtistInfoForCredit(artist),
         () => fetchArtistInfoForCredit(artist),
-        () => knowsArtist(artist),
       ),
     // the archive is asked only with Missing album art on, as for a missing cover (the switch
     // that names it), and its release group comes from Liner notes' answer
@@ -247,7 +246,6 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
             fill,
             () => cachedReleaseArt(group, tracks),
             () => fetchReleaseArt(group, tracks),
-            () => cachedReleaseArt(group, tracks) !== undefined,
           ),
     artistPictures: async (artist, fill, late = false) => {
       const offers: ArtistPictureOffer[] = [];
