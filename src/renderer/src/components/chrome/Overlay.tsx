@@ -44,6 +44,42 @@ export const POPOVER_CARD = "rounded-xl ring-1 ring-edge2 bg-raised/85 backdrop-
 export const SIDE_PANEL =
   "no-drag absolute inset-y-0 right-0 z-10 max-w-[60%] flex flex-col bg-panel/85 backdrop-blur-md border-l border-edge";
 
+/** What acts on a click, so a click there is never a click away from a side panel. */
+const ACTS =
+  'button, a, input, textarea, select, label, summary, [role="button"], [role="link"], [role="slider"], [role="separator"], [role="menuitem"], [role="tab"], [contenteditable="true"], [tabindex]:not([tabindex="-1"]), [data-side-panel]';
+
+/**
+ * A CLICK AWAY CLOSES A SIDE PANEL (0.17.0): on the screen that hosts the Lyrics and Liner notes
+ * panels, a click that lands on nothing that acts closes the open one and does nothing else. A
+ * control anywhere (the title's links, the art's chips and ⋯, its resize grip) does what it does
+ * and leaves the panel open, and the transport, the seek bar and the volume sit in the playback
+ * bar, outside the screen, so playing along with the lyrics never closes them. Not a click away:
+ * a press that starts in the panel or on a control and ends elsewhere (a text selection, a drag),
+ * a click while text is selected, a click in a popover (portaled, not the screen's own). Spread
+ * the handlers on the screen's root; `close` closes whichever panel is open.
+ */
+export function useSidePanelClickAway(
+  open: boolean,
+  close: () => void,
+): { onPointerDown(e: React.PointerEvent): void; onClick(e: React.MouseEvent): void } {
+  const down = useRef<EventTarget | null>(null);
+  const empty = (t: EventTarget | null, root: Element): boolean =>
+    t instanceof Element && root.contains(t) && t.closest(ACTS) == null;
+  return {
+    onPointerDown: (e) => {
+      down.current = open && e.button === 0 ? e.target : null;
+    },
+    onClick: (e) => {
+      const was = down.current;
+      down.current = null;
+      if (!open || e.button !== 0) return;
+      const selected = window.getSelection();
+      if (selected && !selected.isCollapsed) return;
+      if (empty(was, e.currentTarget) && empty(e.target, e.currentTarget)) close();
+    },
+  };
+}
+
 /**
  * A popover anchored at a click point: portaled to <body>, backed by a
  * full-window click-catcher, clamped on-screen by its measured size, and

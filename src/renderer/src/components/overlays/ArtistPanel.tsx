@@ -304,7 +304,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         ].filter((g) => g.credits.length > 0);
 
   return (
-    <aside style={{ width }} className={cx(SIDE_PANEL, className)}>
+    <aside data-side-panel style={{ width }} className={cx(SIDE_PANEL, className)}>
       <PanelResizeHandle dragging={dragging} snapped={snapped} handleProps={handleProps} />
       <div className="flex items-center justify-between px-6 pt-5 pb-3">
         <div className="microlabel text-ink/80 flex items-center gap-2">
