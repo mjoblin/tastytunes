@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
 import { playingQueueEntry } from "@/lib/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
@@ -291,6 +292,11 @@ export function NowPlayingScreen(): React.JSX.Element {
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
   const drawersClosed = !lyricsOpen && !artistOpen;
+  // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
+  const clickAway = useSidePanelClickAway(!drawersClosed, () => {
+    setLyricsOpen(false);
+    setArtistOpen(false);
+  });
 
   // Titleless top band: preserves the header's vertical rhythm (and houses the
   // display-mode button) so the art/text sit where they did with a title.
@@ -316,7 +322,8 @@ export function NowPlayingScreen(): React.JSX.Element {
           icons and those are ringed chips, which already separate themselves.
           The aim is equal PERCEIVED separation, not equal pixels.
           While a drawer is open the header goes quiet entirely — the panel's
-          own ✕ (or Escape) is the one way out. */}
+          own ✕, Escape, or a click on the screen's empty area closes it
+          (Overlay's useSidePanelClickAway, 0.17.0). */}
       {drawersClosed && (playlistAvailable || heartAvailable) && (
         <div data-np-group="write" className="flex items-center">
           {playlistAvailable && (
@@ -469,7 +476,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   }
 
   return (
-    <div className="relative h-full overflow-hidden flex flex-col">
+    <div className="relative h-full overflow-hidden flex flex-col" {...clickAway}>
       {pickerFade.mounted && (
         <ScenePicker
           className={cx(pickerFade.faded, !scenesOpen && "pointer-events-none")}
