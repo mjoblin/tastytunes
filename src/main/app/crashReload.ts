@@ -5,7 +5,8 @@ import { app, type BrowserWindow } from "electron";
  * whose renderer process is gone (a crash, the OS ending it under memory pressure, a GPU fault
  * taking it down) reloads rather than standing blank, and the log says which window and why.
  * Three reloads in a minute and it stops trying, so a page that dies as it loads cannot spin.
- * Each window registers once, where it is created (app/windows, app/tray).
+ * Each window registers once, where it is created (app/windows, app/tray), and a hang is logged
+ * there too (hangLog).
  *
  * ONLY A RENDERER THAT FAILED ON ITS OWN (the rc.2 gate, S3): a renderer KILLED from outside (a
  * user's kill, the OS ending the app, a process group taken down; Electron's "killed") is someone's
@@ -45,6 +46,33 @@ let gone = 0;
  *  whole-file decode handed out before one is not handed out again (main/ipc/audio). */
 export const windowsGone = (): number => gone;
 
+/**
+ * A WINDOW THAT STOPS RESPONDING IS NOTED (0.17.0). Electron says when a window's page stops
+ * answering and when it answers again. Neither is acted on (a hang may pass on its own), but both
+ * go to the log, the second with how long it lasted, so a freeze on anyone's machine can be seen
+ * afterward. `now` is the clock, a parameter for the tests.
+ */
+export function hangLog(
+  name: string,
+  log: (text: string) => void,
+  now: () => number = Date.now,
+): { unresponsive(): void; responsive(): void } {
+  let since: number | null = null;
+  return {
+    unresponsive: () => {
+      if (since != null) return;
+      since = now();
+      log(`The ${name} window stopped responding`);
+    },
+    responsive: () => {
+      if (since == null) return;
+      const secs = Math.max(1, Math.round((now() - since) / 1000));
+      since = null;
+      log(`The ${name} window is responding again, after ${secs} s`);
+    },
+  };
+}
+
 export function reloadOnCrash(
   win: BrowserWindow,
   name: string,
@@ -60,6 +88,10 @@ export function reloadOnCrash(
       quitting = true;
     });
   }
+  // and a hang, logged as it starts and as it ends (hangLog)
+  const hang = hangLog(name, log);
+  win.on("unresponsive", hang.unresponsive);
+  win.on("responsive", hang.responsive);
   win.webContents.on("render-process-gone", (_e, details) => {
     if (details.reason !== "clean-exit") gone++;
     if (win.isDestroyed() || !reloads(details.reason, quitting)) {

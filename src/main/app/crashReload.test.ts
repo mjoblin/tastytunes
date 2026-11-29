@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 // electron is the one stub every test file runs with (vitest.setup.ts): CI has no Electron binary
-import { CRASH_MAX_RELOADS, CRASH_WINDOW_MS, reloads, takeReload } from "./crashReload";
+import { CRASH_MAX_RELOADS, CRASH_WINDOW_MS, hangLog, reloads, takeReload } from "./crashReload";
 
 describe("takeReload: a dead renderer reloads, but never in a loop", () => {
   it("allows three reloads in a minute and refuses the fourth", () => {
@@ -29,5 +29,44 @@ describe("reloads: only a renderer that failed on its own comes back", () => {
     expect(reloads("killed", false)).toBe(false);
     expect(reloads("clean-exit", false)).toBe(false);
     expect(reloads("crashed", true)).toBe(false);
+  });
+});
+
+describe("hangLog: a window that stops responding is noted", () => {
+  it("logs the hang as it starts and as it ends, with how long it lasted", () => {
+    const lines: string[] = [];
+    let t = 1_000_000;
+    const hang = hangLog(
+      "main",
+      (x) => lines.push(x),
+      () => t,
+    );
+    hang.unresponsive();
+    t += 7_400;
+    hang.responsive();
+    expect(lines).toEqual([
+      "The main window stopped responding",
+      "The main window is responding again, after 7 s",
+    ]);
+  });
+
+  it("says a hang once however often it is reported, and nothing for an answer with no hang", () => {
+    const lines: string[] = [];
+    let t = 0;
+    const hang = hangLog(
+      "mini player",
+      (x) => lines.push(x),
+      () => t,
+    );
+    hang.responsive();
+    hang.unresponsive();
+    hang.unresponsive();
+    t += 200;
+    hang.responsive();
+    hang.responsive();
+    expect(lines).toEqual([
+      "The mini player window stopped responding",
+      "The mini player window is responding again, after 1 s",
+    ]);
   });
 });
