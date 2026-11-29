@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import {
   ArtistAbout,
   ArtistLinks,
+  ArtistLogoMark,
   ArtistPageFacts,
   useArtistAbout,
 } from "@/components/media/ArtistAbout";
@@ -199,6 +200,7 @@ export function ArtistHeader({
           edge from artist to artist and end where the words do; a long name wraps before it
           reaches them */}
       <div className="min-w-0 w-full max-w-xl pt-1 flex flex-col gap-1.5">
+        <ArtistLogoMark name={name} height={26} maxWidth={280} />
         <div className="space-y-0.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 font-display font-bold text-[24px] tracking-tight leading-tight">

@@ -32,7 +32,7 @@ import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
 import { yearsAgoText } from "@/lib/yearsAgo";
 import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
-import { ArtistFactLines, OwnLinkChips } from "@/components/media/ArtistAbout";
+import { ArtistFactLines, ArtistLogoMark, OwnLinkChips } from "@/components/media/ArtistAbout";
 import {
   InfoSections,
   Section,
@@ -414,6 +414,10 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         {tab === "artist" && artistStatus === "ready" && artistInfo && (
           <div className="space-y-3 py-1" data-artist-tab>
             <div>
+              {/* the logo above the name, asked by the name this panel looked up (one lookup) */}
+              {artist && (
+                <ArtistLogoMark name={artist} height={22} maxWidth={240} className="mb-2" />
+              )}
               <div className="font-display font-bold text-[19px] tracking-tight">
                 {artistInfo.name}
               </div>

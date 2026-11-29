@@ -28,6 +28,7 @@ import {
   knownArtistImage,
 } from "../lookups/artistInfo";
 import { checkFanartKey, fetchFanartPhotos } from "../lookups/fanart";
+import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
@@ -192,6 +193,12 @@ export function registerLookupsIpc(): void {
       ? fetchFanartPhotos(name)
       : [],
   );
+  // the logo above the name: asked only from a page someone has open, never the background pass
+  handle(IPC.artistLogo, async (_e, name: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const info = await fetchArtistInfoForCredit(name, false);
+    return info ? fetchArtistLogo(name, info, artHostTrust(connectedHost())) : null;
+  });
   // a ListenBrainz token checked with ListenBrainz before it is kept, as a fanart.tv key is
   handle(IPC.setLbToken, async (_e, token: unknown) => {
     if (token === null) {
@@ -214,9 +221,11 @@ export function registerLookupsIpc(): void {
     void syncDisplay();
     return { keysSetAside };
   });
-  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean) =>
-    getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null,
-  );
+  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean) => {
+    // Refresh details asks for everything again, the logo with it
+    if (force && typeof artist === "string") forgetArtistLogo(artist);
+    return getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null;
+  });
   handle(IPC.fetchAlbumInfo, (_e, artist: string, album: string, force?: boolean) =>
     getSettings().artistInfo ? fetchAlbumInfo(artist, album, !!force, true) : null,
   );

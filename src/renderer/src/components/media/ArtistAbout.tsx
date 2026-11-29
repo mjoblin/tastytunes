@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, RotateCw } from "lucide-react";
-import { FACT_SEP, type ArtistInfo } from "@shared/model";
+import { FACT_SEP, type ArtistInfo, type ArtistLogo } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -19,6 +19,8 @@ import { Lru } from "@/lib/lru";
 const aboutCache = new Lru<string, Promise<ArtistInfo | null>>(300);
 /** Every view of an artist hears a refresh of them (the artist page's header and its block). */
 const refreshed = new Set<(name: string) => void>();
+/** The logos asked this session (main keeps them across sessions). */
+const logoCache = new Lru<string, Promise<ArtistLogo | null>>(300);
 
 /**
  * Ask main again past its cache (the artist page's Refresh details, as Now Playing's panel has
@@ -33,16 +35,14 @@ export function refreshArtistAbout(name: string): Promise<ArtistInfo | null> {
     .catch(() => null)
     .then((info) => info ?? held);
   aboutCache.set(name, p);
+  logoCache.delete(name);
   for (const r of refreshed) r(name);
   return p;
 }
 
-export function useArtistAbout(
-  name: string,
-  wanted: boolean,
-): { status: "off" | "loading" | "ready" | "none"; info: ArtistInfo | null } {
-  const enabled = useStore((s) => s.settings.artistInfo);
-  const [got, setGot] = useState<{ name: string; info: ArtistInfo | null } | null>(null);
+/** A count that moves each time the artist is refreshed: every view of an artist that asks
+ *  something of main asks again on it. */
+function useRefreshRound(name: string): number {
   const [round, setRound] = useState(0);
   useEffect(() => {
     const hear = (n: string): void => {
@@ -53,6 +53,16 @@ export function useArtistAbout(
       refreshed.delete(hear);
     };
   }, [name]);
+  return round;
+}
+
+export function useArtistAbout(
+  name: string,
+  wanted: boolean,
+): { status: "off" | "loading" | "ready" | "none"; info: ArtistInfo | null } {
+  const enabled = useStore((s) => s.settings.artistInfo);
+  const [got, setGot] = useState<{ name: string; info: ArtistInfo | null } | null>(null);
+  const round = useRefreshRound(name);
   useEffect(() => {
     if (!wanted || !enabled) return;
     let live = true;
@@ -76,6 +86,64 @@ export function useArtistAbout(
   if (!enabled) return { status: "off", info: null };
   if (!got || got.name !== name) return { status: "loading", info: null };
   return { status: got.info ? "ready" : "none", info: got.info };
+}
+
+/** The artist's logo, asked once their notes are in (never before: the page's own lookup comes
+ *  first), and heard again on a refresh. */
+function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
+  const [got, setGot] = useState<{ name: string; logo: ArtistLogo | null } | null>(null);
+  const round = useRefreshRound(name);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    let p = logoCache.get(name);
+    if (!p) {
+      p = tt.artistLogo(name).catch(() => null);
+      logoCache.set(name, p);
+    }
+    void p.then((logo) => {
+      if (live) setGot({ name, logo });
+    });
+    return () => {
+      live = false;
+    };
+  }, [name, ready, round]);
+  return got && got.name === name ? got.logo : null;
+}
+
+/**
+ * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
+ * mark in the text's own color, its picture's transparency the mask, so it reads on the light
+ * theme and the dark one alike. The name stays below it as text (for a screen reader, for
+ * search, and for an emblem that doesn't spell it); with no logo, nothing, and no room kept.
+ */
+export function ArtistLogoMark({
+  name,
+  height,
+  maxWidth,
+  className,
+}: {
+  name: string;
+  /** The mark's height in pixels; its width follows the logo's shape, up to maxWidth. */
+  height: number;
+  maxWidth: number;
+  /** Its spacing, on the mark itself, so no logo leaves no gap. */
+  className?: string;
+}): React.JSX.Element | null {
+  const { status } = useArtistAbout(name, true);
+  const logo = useArtistLogo(name, status === "ready");
+  if (!logo || status !== "ready") return null;
+  const width = Math.min(maxWidth, Math.round((height * logo.width) / logo.height));
+  const mask = `url("${logo.src}") left center / contain no-repeat`;
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      data-artist-logo={logo.source}
+      className={cx("block shrink-0 bg-current text-ink art-fade-in", className)}
+      style={{ height, width, mask, WebkitMask: mask }}
+    />
+  );
 }
 
 /** The artist's summary, as Now Playing's context panel has it: the name

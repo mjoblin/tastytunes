@@ -41,6 +41,7 @@ import type {
   AppSettings,
   ArtistChoice,
   ArtistInfo,
+  ArtistLogo,
   ChosenPicture,
   ConnectionState,
   ContentRef,
@@ -447,6 +448,9 @@ export interface TastyTunesApi {
   setFanartKey(key: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
   /** An artist's photos at fanart.tv, for the picture chooser; empty with no key or Liner notes off. */
   artistFanart(name: string): Promise<string[]>;
+  /** An artist's logo to draw above their name (fanart.tv's with a key, else Wikidata's), asked
+   *  when the artist's page or the Artist tab is open; null with none, or Liner notes off. */
+  artistLogo(name: string): Promise<ArtistLogo | null>;
   /** Save the ListenBrainz token once ListenBrainz takes it (into the store, never settings):
    *  refused, not kept; unreachable, kept unchecked; or forget it (null). */
   setLbToken(
@@ -749,6 +753,7 @@ export const IPC = {
   mcpTokenNew: "tt:mcpTokenNew",
   setFanartKey: "tt:setFanartKey",
   artistFanart: "tt:artistFanart",
+  artistLogo: "tt:artistLogo",
   updateDownload: "tt:updateDownload",
   updateInstall: "tt:updateInstall",
   updateCheckNow: "tt:updateCheckNow",
