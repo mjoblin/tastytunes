@@ -97,6 +97,22 @@ describe("an artist's entry", () => {
     expect(f.bandcamp).toBe("https://someartist.bandcamp.com");
   });
 
+  it("leaves out a member the entry marks as having left", () => {
+    const left = {
+      ...item("Q272069"),
+      qualifiers: {
+        P582: [
+          {
+            snaktype: "value",
+            datavalue: { value: { time: "+2003-00-00T00:00:00Z", precision: 9 } },
+          },
+        ],
+      },
+    };
+    const f = readArtistFacts(edited(saved("Q485820"), "P527", [left, item("Q335184")]));
+    expect(f.members.map((m) => m.id)).toEqual(["Q335184"]);
+  });
+
   it("shows nothing for a fact the entry doesn't hold, or holds as unknown", () => {
     const blur = saved("Q485820");
     const bare = edited(
@@ -153,6 +169,17 @@ describe("Wikidata's ranks and precision", () => {
     expect(dateOf({ time: "+1990-00-00T00:00:00Z", precision: 8 })).toBeNull();
     expect(dateOf({ time: "-0500-00-00T00:00:00Z", precision: 9 })).toBeNull();
     expect(dateOf("1997")).toBeNull();
+  });
+
+  it("takes the earliest of several release dates, not the first listed", () => {
+    const f = readSongFacts(
+      edited(saved("Q85357"), "P577", [
+        time("+1997-04-07T00:00:00Z", 11),
+        time("+1997-01-29T00:00:00Z", 11),
+        time("+1998-00-00T00:00:00Z", 9),
+      ]),
+    );
+    expect(f.released).toEqual({ year: 1997, month: 1, day: 29 });
   });
 
   it("takes a merged entry's answer under the id it was merged into", () => {

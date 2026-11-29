@@ -10,9 +10,14 @@ export function yearsAgoToday(
   date: WdDate | null | undefined,
   statedYear: number | null,
   now: Date = new Date(),
+  /** Another date the app holds for the same release (MusicBrainz's, "1997-01-29" or "1997"):
+   *  when it has a day and it is another day, the two disagree, and nothing is said. */
+  heldDate: string | null = null,
 ): number | null {
   if (!date || date.month == null || date.day == null) return null;
   if (statedYear == null || date.year !== statedYear) return null;
+  const held = /^\d{4}-(\d{2})-(\d{2})/.exec(heldDate ?? "");
+  if (held && (Number(held[1]) !== date.month || Number(held[2]) !== date.day)) return null;
   if (date.month !== now.getMonth() + 1 || date.day !== now.getDate()) return null;
   const years = now.getFullYear() - date.year;
   return years >= 1 ? years : null;

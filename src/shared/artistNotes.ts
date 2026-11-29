@@ -89,18 +89,23 @@ export function artistNotes(info: ArtistInfo): ArtistNotes {
         : null);
   const group = kind === "group";
   const person = kind === "person";
-  // MusicBrainz's life-span is a group's start and end, a person's birth and death
-  const mbBegin = yearOf(mb?.begin);
-  const mbEnd = yearOf(mb?.end);
+  // MusicBrainz's life-span is a group's start and end, a person's birth and death, so it, and
+  // its place, are taken only when it says the artist is the same kind (or says no kind)
+  const mbAgrees = mb?.kind == null || mb.kind === kind;
+  const mbBegin = mbAgrees ? yearOf(mb?.begin) : null;
+  const mbEnd = mbAgrees ? yearOf(mb?.end) : null;
+  const mbPlace = mbAgrees ? (mb?.beginArea ?? null) : null;
   return {
     kind,
     formed: group ? agreed(s, "formed", wd?.formed?.year ?? null, mbBegin) : null,
     dissolved: group ? agreed(s, "dissolved", wd?.dissolved?.year ?? null, mbEnd) : null,
-    formedIn: group ? (wd?.formedIn?.name ?? mb?.beginArea ?? null) : null,
-    members: group ? (wdMembers.length ? wdMembers : (mb?.members ?? [])) : [],
+    formedIn: group ? (wd?.formedIn?.name ?? mbPlace) : null,
+    // MusicBrainz's current members first (it marks who left; Wikidata's lists rarely do), else
+    // Wikidata's, without anyone it marks as having left (the reader leaves them out)
+    members: group ? (mbAgrees && mb?.members.length ? mb.members : wdMembers) : [],
     born: person ? agreed(s, "born", wd?.born?.year ?? null, mbBegin) : null,
     died: person ? agreed(s, "died", wd?.died?.year ?? null, mbEnd) : null,
-    birthplace: person ? (wd?.birthplace?.name ?? mb?.beginArea ?? null) : null,
+    birthplace: person ? (wd?.birthplace?.name ?? mbPlace) : null,
     website: mb?.website ?? wd?.website ?? null,
     bandcamp: mb?.bandcamp ?? wd?.bandcamp ?? null,
   };
