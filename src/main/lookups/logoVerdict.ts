@@ -9,12 +9,16 @@
 /** Below this alpha a pixel is see-through; at or above INK it is part of the mark. */
 const CLEAR = 16;
 const INK = 24;
-/** At least this share of the picture see-through, and of its edge (a wordmark cut close may
- *  touch the sides; a solid ground leaves no edge clear at all). */
+/** At least this share of the picture see-through (a solid ground leaves next to none), and a
+ *  little of its edge: a wordmark cut close runs its letters to the edges, so the edge is only a
+ *  backstop, the picture's clear share being what refuses a ground. */
 const CLEAR_SHARE = 0.15;
-const EDGE_SHARE = 0.5;
+const EDGE_SHARE = 0.1;
 /** At least this share of the picture inked (a near-empty picture is no logo). */
 const INK_SHARE = 0.005;
+/** At most this share of the mark's own box inked: past it the mark has no shape inside, and in
+ *  one color it would draw as a bar (a filled panel with the name knocked out of it). */
+const FILL_MAX = 0.85;
 
 export interface LogoCrop {
   x: number;
@@ -55,5 +59,7 @@ export function logoVerdict(px: Uint8Array, width: number, height: number): Logo
   const all = width * height;
   if (clear / all < CLEAR_SHARE || edgeClear / edge < EDGE_SHARE) return null;
   if (inked / all < INK_SHARE || x1 < 0) return null;
-  return { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  const box = { x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+  if (inked / (box.width * box.height) > FILL_MAX) return null;
+  return box;
 }

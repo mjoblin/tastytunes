@@ -14,8 +14,9 @@ import { devOverride } from "../app/devOverride";
  * Settled answers cached per artist; a refused key or an unreachable service is not.
  *
  * The same answer carries the artist's logos (0.17.0-rc.5, lookups/artistLogo): one request
- * fills both caches, whichever asked first, so a logo never costs a second request for photos
- * already asked, nor photos one for a logo.
+ * fills both caches, whichever asked first, so from then on neither costs a request for the
+ * other. Photos kept from before have no logos beside them, so each of those artists costs one
+ * more request, once, the first time their logo is asked.
  */
 export const FANART = devOverride("TASTYTUNES_FANART_URL") ?? "https://webservice.fanart.tv";
 
