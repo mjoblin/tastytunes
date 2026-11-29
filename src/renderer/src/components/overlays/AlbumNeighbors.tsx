@@ -51,8 +51,8 @@ export function AlbumNeighbors({
   };
   return (
     <div className="space-y-1" data-album-neighbors>
-      {before && row("Previous album", before, "before")}
-      {after && row("Next album", after, "after")}
+      {before && row("Follows", before, "before")}
+      {after && row("Followed by", after, "after")}
     </div>
   );
 }

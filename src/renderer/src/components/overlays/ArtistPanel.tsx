@@ -532,7 +532,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
                   only where it adds something to the album playing (a best-of, a reissue) */}
               {firstOut && (
                 <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
-                  {`First released in ${firstOut.year}${firstOut.album ? `, on ${firstOut.album}` : ""}${songToday ? `, ${yearsAgoText(songToday)}` : ""}.`}
+                  {`First released ${songToday ? yearsAgoText(songToday) : `in ${firstOut.year}`}${firstOut.album ? `, on ${firstOut.album}` : ""}.`}
                 </div>
               )}
             </div>
@@ -616,7 +616,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
                 className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
                 data-track-video
               >
-                video <ExternalLink size={10} />
+                youtube <ExternalLink size={10} />
               </HeaderChip>
             )}
           </div>

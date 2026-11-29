@@ -47,3 +47,16 @@ export function artistFactLines(n: ArtistNotes): {
   const members = named.length ? [...named, ...(rest ? [rest] : [])].join(FACT_SEP) : null;
   return { life, members, named, rest };
 }
+
+/** The artist's website as its link is labeled: its address, as a reader would type it
+ *  ("blur.co.uk"), so the link is named by where it goes as Wikipedia's and Bandcamp's are. */
+export function siteAddress(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  } catch {
+    return url
+      .replace(/^[a-z]+:\/\//i, "")
+      .replace(/^www\./i, "")
+      .split(/[/?#]/)[0];
+  }
+}

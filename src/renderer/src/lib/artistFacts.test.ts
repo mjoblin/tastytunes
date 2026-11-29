@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ArtistNotes } from "@shared/artistNotes";
 import { FACT_SEP } from "@shared/model";
-import { artistFactLines } from "./artistFacts";
+import { artistFactLines, siteAddress } from "./artistFacts";
 
 const none: ArtistNotes = {
   kind: null,
@@ -61,5 +61,13 @@ describe("the artist's facts as words", () => {
       life: null,
       members: null,
     });
+  });
+});
+
+describe("the website's label", () => {
+  it("is its address, without the scheme or a leading www", () => {
+    expect(siteAddress("http://www.blur.co.uk/")).toBe("blur.co.uk");
+    expect(siteAddress("https://Radiohead.com/news?x=1")).toBe("radiohead.com");
+    expect(siteAddress("https://music.example.org")).toBe("music.example.org");
   });
 });
