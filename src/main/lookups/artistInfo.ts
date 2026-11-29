@@ -20,7 +20,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
-import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 
@@ -189,6 +189,13 @@ export async function fetchArtistInfo(
  *  facts or the Wikidata entry were read. The one test the lookup and the export share. */
 export function artistBehind(a: ArtistInfo): boolean {
   return a.wikidata === undefined || a.musicbrainzFacts === undefined;
+}
+
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
+ *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
+ *  without. */
+export function artistNeedsLook(a: ArtistInfo): boolean {
+  return artistBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
 }
 
 /**

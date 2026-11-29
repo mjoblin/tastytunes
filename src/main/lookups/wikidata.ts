@@ -69,6 +69,16 @@ export async function factsForLook<F extends ArtistFacts | AlbumFacts | SongFact
   return ids.length ? withNames(f, await wikidataNames(ids)) : f;
 }
 
+/** Whether facts held are not yet what a look shows: the entry not read though there is one, or a
+ *  reference whose name has never been asked (a name settled as none is not asked again). */
+export function factsUnfilled(
+  wikidata: string | null | undefined,
+  facts: ArtistFacts | AlbumFacts | SongFacts | null | undefined,
+): boolean {
+  if (facts === undefined) return typeof wikidata === "string";
+  return facts != null && unnamed(facts).some((id) => !names.has(id));
+}
+
 /** The facts an answer's entry gave, as wikipediaFromRels left it: undefined when the entry
  *  wasn't read (and there is one), null with none. */
 export function factsOfEntry<F>(

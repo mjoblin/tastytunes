@@ -23,7 +23,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
-import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
@@ -189,6 +189,13 @@ function performanceOf(rels: MbArtistRel[], workIds: readonly string[]): string[
  *  export share. */
 export function trackBehind(t: TrackInfo): boolean {
   return t.wikidata === undefined || t.firstReleased === undefined || t.performance === undefined;
+}
+
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
+ *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
+ *  without. */
+export function trackNeedsLook(a: TrackInfo): boolean {
+  return trackBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
 }
 
 /**

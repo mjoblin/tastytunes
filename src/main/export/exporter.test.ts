@@ -632,6 +632,72 @@ describe("the song's notes", () => {
     expect(readJson(r.folder, "track.json")["song_notes"]).toEqual({
       summary: "Lamplighter is a song by Dusk Parade.",
       wikipedia: "https://en.wikipedia.org/wiki/Lamplighter_(song)",
+      video: null,
+      first_released: null,
+    });
+  });
+
+  it("carry the song's video and where it first came out, from the same answer", async () => {
+    const { env } = fakeEnv({
+      credits: (_n, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: {
+                  ...info(null, null),
+                  firstReleased: "1997-01-29",
+                  albumYear: 2000,
+                  performance: [],
+                  wikidata: "Q85357",
+                  wikidataFacts: {
+                    videos: [{ id: "SSbBvKaM6sk", secs: 123, preferred: false }],
+                    released: { year: 1997, month: 4, day: 7 },
+                    album: { id: "Q548770", name: "Blur" },
+                  },
+                } as never,
+              }
+            : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(readJson(r.folder, "track.json")["song_notes"]).toEqual({
+      summary: null,
+      wikipedia: null,
+      video: "https://www.youtube.com/watch?v=SSbBvKaM6sk",
+      first_released: { year: 1997, album: "Blur" },
+    });
+  });
+
+  it("leave out a cover's video and its song's album, the original's", async () => {
+    const { env } = fakeEnv({
+      credits: (_n, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: {
+                  ...info(null, null),
+                  firstReleased: "2002",
+                  albumYear: 2002,
+                  performance: ["cover"],
+                  wikidata: "Q1",
+                  wikidataFacts: {
+                    videos: [{ id: "SSbBvKaM6sk", secs: 123, preferred: true }],
+                    released: { year: 1994, month: null, day: null },
+                    album: { id: "Q2", name: "The Downward Spiral" },
+                  },
+                } as never,
+              }
+            : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(readJson(r.folder, "track.json")["song_notes"]).toMatchObject({
+      video: null,
+      first_released: { year: 2002, album: null },
     });
   });
 
@@ -646,9 +712,163 @@ describe("the song's notes", () => {
     const r = await exportAlbum(env, root(), target(album), opts({ fill: true }));
     if (r.kind !== "exported") throw new Error(r.kind);
     const track = readJson(r.folder, "tracks/01 - Lamplighter/track.json");
-    expect(track["song_notes"]).toEqual({ summary: null, wikipedia: null });
+    expect(track["song_notes"]).toEqual({
+      summary: null,
+      wikipedia: null,
+      video: null,
+      first_released: null,
+    });
     const missing = track["missing"] as Array<{ what: string }>;
     expect(missing.some((m) => /song|notes|credits/.test(m.what))).toBe(false);
+  });
+});
+
+describe("the notes' facts from Wikidata and MusicBrainz", () => {
+  it("record the album's kind, its one label and its neighbors, and the artist's facts and links", async () => {
+    const { env } = fakeEnv({
+      albumNotes: (_a, _b, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: {
+                  title: "Blur: The Best Of",
+                  year: "2000",
+                  type: "Album",
+                  secondaryTypes: ["Compilation"],
+                  label: "EMI Music Group Australasia",
+                  genres: [],
+                  credits: [],
+                  summary: null,
+                  wikipediaUrl: null,
+                  musicbrainzUrl: null,
+                  wikidata: "Q785415",
+                  wikidataFacts: {
+                    released: { year: 2000, month: 10, day: 30 },
+                    labels: [{ id: "Q5465369", name: "Food Records" }],
+                    follows: null,
+                    followedBy: { id: "Q889228", name: "Think Tank" },
+                  },
+                } as never,
+              }
+            : { kind: "not_asked" },
+        ),
+      artistNotes: (_a, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: {
+                  name: "Blur",
+                  summary: "Blur are an English rock band formed in London in 1988.",
+                  wikipediaUrl: null,
+                  musicbrainzUrl: null,
+                  musicbrainzFacts: {
+                    kind: "group",
+                    begin: "1990",
+                    end: null,
+                    beginArea: "London",
+                    members: ["Damon Albarn", "Graham Coxon"],
+                    website: "http://www.blur.co.uk/",
+                    bandcamp: null,
+                  },
+                } as never,
+              }
+            : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    const track = readJson(r.folder, "track.json");
+    expect(track["album_notes"]).toMatchObject({
+      type: "Compilation",
+      label: "Food Records",
+      previous_album: null,
+      next_album: "Think Tank",
+    });
+    // MusicBrainz's 1990 is not the year the summary states, so no year: never a contradiction
+    expect(track["artist_notes"]).toMatchObject({
+      facts: {
+        kind: "group",
+        formed: null,
+        dissolved: null,
+        formed_in: "London",
+        members: ["Damon Albarn", "Graham Coxon"],
+        born: null,
+        died: null,
+        birthplace: null,
+      },
+      website: "http://www.blur.co.uk/",
+      bandcamp: null,
+    });
+    expect(r.missing.some((m) => /notes/.test(m.what))).toBe(false);
+  });
+
+  it("record the same album facts in an album's album.json", async () => {
+    const { env } = fakeEnv({
+      analysis: () => analyzed(),
+      albumNotes: (_a, _b, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: {
+                  title: "Harbour Lights",
+                  year: "2019",
+                  type: "Album",
+                  secondaryTypes: ["Live"],
+                  label: "A Regional Label",
+                  genres: [],
+                  credits: [],
+                  summary: null,
+                  wikipediaUrl: null,
+                  musicbrainzUrl: null,
+                  wikidata: "Q1",
+                  wikidataFacts: {
+                    released: null,
+                    labels: [{ id: "Q2", name: "Tidewater" }],
+                    follows: { id: "Q3", name: "Low Tide" },
+                    followedBy: null,
+                  },
+                } as never,
+              }
+            : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportAlbum(env, root(), target(album), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(readJson(r.folder, "album.json")["notes"]).toMatchObject({
+      type: "Live",
+      label: "Tidewater",
+      previous_album: "Low Tide",
+      next_album: null,
+    });
+  });
+});
+
+describe("notes held from before their newer facts", () => {
+  it("are written as held, the gap said under missing, never a fact as null without a word", async () => {
+    const { env } = fakeEnv({
+      artistNotes: () =>
+        Promise.resolve({
+          kind: "found",
+          value: {
+            name: "Dusk Parade",
+            summary: "A band.",
+            wikipediaUrl: null,
+            musicbrainzUrl: null,
+          } as never,
+          behind: "not_asked",
+        }),
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: false }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect((readJson(r.folder, "track.json")["artist_notes"] as { summary: string }).summary).toBe(
+      "A band.",
+    );
+    const gap = r.missing.find((m) => m.what === "artist notes");
+    expect(gap?.why).toMatch(/Some of its facts weren't looked up/);
+    expect(gap?.remedy).toBe("Export again with fill: true.");
   });
 });
 

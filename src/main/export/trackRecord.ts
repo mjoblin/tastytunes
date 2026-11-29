@@ -27,6 +27,7 @@ import {
   type Strip,
 } from "@shared/analysisCodec";
 import { parseLrc } from "@shared/lrc";
+import { recordingVideo, songAlbum, yearOf, youtubeUrl } from "@shared/songNotes";
 import { buildTimeline, type LyricLine, type Moment, type TimelineSection } from "./timeline";
 
 /** What to do about what an export's time for lookups ran out before: one home for the sentence
@@ -47,7 +48,9 @@ export const EXPORT_FORMAT = "tastytunes.export/1";
 
 /** What a lookup gave, or why it gave nothing. */
 export type Looked<T> =
-  | { kind: "found"; value: T }
+  /** `behind`: an answer held from before its newer facts (from Wikidata and MusicBrainz) were
+   *  read, written as it is, with the gap said: not asked (no fill), or asked and not answered. */
+  | { kind: "found"; value: T; behind?: "not_asked" | "unreachable" }
   /** The service answered, and has none. */
   | { kind: "none" }
   /** Not asked: the export was made without fill and nothing was known, or (late) its time for
@@ -105,6 +108,21 @@ export const LOOKUPS = {
 
 /** A lookup that can't be made: the tags have nothing to ask it with (an untagged track, an
  *  album with no artist). Said as such, never as the service's none. */
+/** A track's song notes (0.17.0-rc.5): its page, its video's address on YouTube, and where it
+ *  first came out (the year, MusicBrainz's, for the recording, and the album), the video and the
+ *  album chosen as the Track tab chooses them (shared/songNotes: none for a cover or a live
+ *  take, the album only when it is this recording's), each null when not known. */
+function songNotesOf(credits: TrackInfo, durationSecs: number | null): Record<string, unknown> {
+  const video = recordingVideo(credits, durationSecs);
+  const year = yearOf(credits.firstReleased);
+  return {
+    summary: credits.summary,
+    wikipedia: credits.wikipediaUrl,
+    video: video ? youtubeUrl(video.id) : null,
+    first_released: year != null ? { year, album: songAlbum(credits) } : null,
+  };
+}
+
 export function cannotAsk(of: "track" | "album", tag: "artist" | "album"): Looked<never> {
   return {
     kind: "cannot",
@@ -224,6 +242,18 @@ export function gapOf<T>(l: Looked<T>, n: LookupNames): Missing | null {
   const what = n.what;
   switch (l.kind) {
     case "found":
+      if (l.behind === "not_asked")
+        return {
+          what,
+          why: "Some of its facts weren't looked up: the export was made without fill.",
+          remedy: "Export again with fill: true.",
+        };
+      if (l.behind === "unreachable")
+        return {
+          what,
+          why: `${n.service} didn't answer for some of its facts.`,
+          remedy: "Export again in a moment.",
+        };
       return null;
     case "none":
       return { what, why: n.none, remedy: "None from TastyTunes." };
@@ -381,7 +411,9 @@ export function buildTrackRecord(i: TrackInputs): TrackRecord {
     // the song's own page, from the same answer as the credits (its work's Wikipedia link, no
     // lookup of its own): null whenever credits is (off, not asked, not answered, no match; the
     // credits' gap says why), its parts null when the song has no page, nothing more under missing
-    song_notes: credits ? { summary: credits.summary, wikipedia: credits.wikipediaUrl } : null,
+    // and, from the same answer (0.17.0-rc.5): the song's video and where it first came out,
+    // each null when not known (an absent fact is not a gap: nothing under missing)
+    song_notes: credits ? songNotesOf(credits, n.durationSecs) : null,
     listening: i.listeningOff ? null : listeningOf(i.plays, i.includePlayList, i.localTime),
     held_by: {
       hearted: i.heldBy.hearted,

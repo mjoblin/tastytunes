@@ -44,13 +44,17 @@ const ALBUM_JSON = `## album.json
   seconds, and the media server and the album's id on it.
 - \`measured\`: how many tracks were analyzed, and the album's DR and loudness in LUFS, given only
   when every track is.
-- \`notes\`: the album's title, year, type, label, genres, credits and summary, with its Wikipedia
-  and MusicBrainz addresses.
+- \`notes\`: the album's title, year, type (such as "Compilation" or "Live"), label, genres,
+  credits, summary, and the artist's albums before and after it (\`previous_album\` and
+  \`next_album\`, each \`null\` when it isn't known), with its Wikipedia and MusicBrainz addresses.
 - \`held_by\`: \`hearted\`, whether the album is a favorite.
 - \`tracks\`: the tracks in running order, each with its disc and number, title, artist, length in
   seconds, its folder under \`tracks/\`, whether it was analyzed and whether its lyrics are timed.
 - \`artist_notes\`: the artist's summary, with its Wikipedia and MusicBrainz addresses (\`null\` for
-  a compilation, which has no one artist).
+  a compilation, which has no one artist). \`facts\` holds a group's \`formed\` and \`dissolved\`
+  years, \`formed_in\` and \`members\`, or a person's \`born\` and \`died\` years and
+  \`birthplace\` (\`kind\` says which), and \`website\` and \`bandcamp\` are the artist's pages.
+  Each is \`null\`, or \`members\` empty, when it isn't known.
 - \`presets_holding_album\`: the streamer's presets that recall the album, each its \`slot\` and
   \`name\`.
 ${ABOUT_THE_EXPORT}
@@ -122,12 +126,17 @@ ${kind === "album" ? ALBUM_JSON : ""}## track.json
   MusicBrainz.
 - \`song_notes\`: the song's summary and its Wikipedia address (\`summary\` and \`wikipedia\`),
   from the song MusicBrainz links the recording to. Each is \`null\` when the song has no page.
+  \`video\` is the song's video on YouTube, and \`first_released\` the \`year\` the recording
+  first came out and the \`album\` it's from, each \`null\` when it isn't known.
   \`song_notes\` is \`null\` whenever \`credits\` is (the lookup switched off, not asked, not
   answered, or no recording matched), and \`missing\` says why.${
     kind === "track"
       ? `
-- \`album_notes\` and \`artist_notes\`: the album's label, type, genres, credits and summary, and
-  the artist's summary, with their Wikipedia and MusicBrainz addresses.`
+- \`album_notes\` and \`artist_notes\`: the album's label, type (such as "Compilation" or "Live"),
+  genres, credits, summary, and the artist's albums before and after it (\`previous_album\` and
+  \`next_album\`), and the artist's summary, \`facts\` (when and where a group formed and who is
+  in it, or when and where a person was born) and pages (\`website\` and \`bandcamp\`), with
+  their Wikipedia and MusicBrainz addresses. A fact that isn't known is \`null\`.`
       : ""
   }
 - \`listening\`: how many times it was played in TastyTunes (\`plays\`), how many of those were

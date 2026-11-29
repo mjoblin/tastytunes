@@ -19,6 +19,7 @@ import {
   trackPosition,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
+import { albumNotesOut, artistNotesOut } from "./notesOut";
 import {
   ExportCapReached,
   ExportWriter,
@@ -411,7 +412,7 @@ async function trackRecordOf(
     localTime: env.localTime,
   });
   // a lookup that didn't answer, to be asked again in the call's second pass
-  return { ...record, unsettled: lyrics.kind === "unreachable" || credits.kind === "unreachable" };
+  return { ...record, unsettled: unanswered(lyrics, credits) };
 }
 
 /**
@@ -422,7 +423,9 @@ async function trackRecordOf(
  * what is still unanswered after it goes under missing with "export again", as before.
  */
 const unanswered = (...looked: Array<Looked<unknown> | null | undefined>): boolean =>
-  looked.some((l) => l?.kind === "unreachable");
+  looked.some(
+    (l) => l?.kind === "unreachable" || (l?.kind === "found" && l.behind === "unreachable"),
+  );
 
 /** Writes that never stop an export: a file that can't be written (the cap, a disk error) is a
  *  line in left_out, and the export goes on to its record. */
@@ -820,29 +823,9 @@ async function notesOf(
       ? budget.look((fill) => env.artistNotes(artist, fill))
       : Promise.resolve<Looked<ArtistInfo>>(cannotAsk(of, "artist")),
   ]);
-  const artistOut =
-    artistNotes.kind === "found"
-      ? {
-          name: artistNotes.value.name,
-          summary: artistNotes.value.summary,
-          wikipedia: artistNotes.value.wikipediaUrl,
-          musicbrainz: artistNotes.value.musicbrainzUrl,
-        }
-      : null;
-  const albumOut =
-    albumNotes.kind === "found"
-      ? {
-          title: albumNotes.value.title,
-          year: albumNotes.value.year,
-          type: albumNotes.value.type,
-          label: albumNotes.value.label,
-          genres: albumNotes.value.genres,
-          credits: albumNotes.value.credits,
-          summary: albumNotes.value.summary,
-          wikipedia: albumNotes.value.wikipediaUrl,
-          musicbrainz: albumNotes.value.musicbrainzUrl,
-        }
-      : null;
+  // the facts the Artist and Album tabs show (0.17.0-rc.5), in the shape the agents' tools share
+  const artistOut = artistNotes.kind === "found" ? artistNotesOut(artistNotes.value) : null;
+  const albumOut = albumNotes.kind === "found" ? albumNotesOut(albumNotes.value) : null;
   return { albumNotes, artistNotes, albumOut, artistOut };
 }
 
