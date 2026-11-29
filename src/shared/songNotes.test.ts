@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { SongFacts, TrackInfo } from "./model";
-import { albumCoreKey, firstRelease, recordingVideo, songVideo, youtubeUrl } from "./songNotes";
+import {
+  albumCoreKey,
+  firstRelease,
+  recordingVideo,
+  songVideo,
+  youtubeSearchUrl,
+  youtubeUrl,
+} from "./songNotes";
 
 // Wikidata's own date for the song is the recording's year unless a test says otherwise
 const facts = (album: string | null, songYear: number | null): SongFacts => ({
@@ -139,5 +146,14 @@ describe("the song's video", () => {
 
   it("links YouTube's page for it", () => {
     expect(youtubeUrl("SSbBvKaM6sk")).toBe("https://www.youtube.com/watch?v=SSbBvKaM6sk");
+  });
+
+  it("searches YouTube for any track by its artist and title", () => {
+    expect(youtubeSearchUrl("Green Day", "Jesus of Suburbia")).toBe(
+      "https://www.youtube.com/results?search_query=Green%20Day%20Jesus%20of%20Suburbia",
+    );
+    expect(youtubeSearchUrl("AC/DC", "T.N.T. & More?")).toBe(
+      "https://www.youtube.com/results?search_query=AC%2FDC%20T.N.T.%20%26%20More%3F",
+    );
   });
 });

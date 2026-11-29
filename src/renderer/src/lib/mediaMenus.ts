@@ -1,4 +1,6 @@
 import { useStore } from "@/store";
+import { tt } from "@/api";
+import { youtubeSearchUrl } from "@shared/songNotes";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
@@ -18,8 +20,9 @@ import { artistChoiceNow, resetArtistPicture, type CoverOffer } from "@/lib/arti
  * Universal verbs live inside the builders: the HEART (derived from the live
  * favorites list via content identity; `heart` cap overrides for surfaces
  * that store richer favorites, e.g. the Library's titlePath), the SEARCH
- * PIVOT (artists pivot on their own name, albums/tracks on their artist) and
- * an artist's PICTURE verbs (artistPictureItems).
+ * PIVOT (artists pivot on their own name, albums/tracks on their artist), a
+ * track's YOUTUBE SEARCH (a link out, by its artist and title) and an artist's
+ * PICTURE verbs (artistPictureItems).
  * Surface-dependent verbs arrive as capabilities and are simply omitted when
  * a surface can't offer them.
  */
@@ -115,6 +118,20 @@ function heartItem(ref: MediaRef, caps: MediaMenuCaps): MediaMenuItem[] {
   ];
 }
 
+/** A track's YouTube search: a link out in the browser, for a track with an artist and a title
+ *  (the Track tab links a song's known video; this finds one for any track). */
+function youtubeItem(ref: MediaRef): MediaMenuItem[] {
+  const title = ref.title.trim();
+  const artist = ref.artist?.trim() ?? "";
+  if (ref.kind !== "track" || !title || !artist) return [];
+  return [
+    {
+      label: "Search on YouTube",
+      run: () => void tt.openExternal(youtubeSearchUrl(artist, title)),
+    },
+  ];
+}
+
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
 
 /** Order everywhere: play verbs · navigate (go-to / open / pivot) · write
@@ -131,6 +148,7 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...cap("Go to artist", caps.goToArtist),
     ...cap("Open in Library", caps.openInLibrary),
     ...pivotItem(ref),
+    ...youtubeItem(ref),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),
     ...heartItem(ref, caps),
