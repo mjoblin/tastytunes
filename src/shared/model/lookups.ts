@@ -70,6 +70,16 @@ export interface SongFacts {
   album: WdRef | null;
 }
 
+/** An artist's logo (0.17.0-rc.5), ready to draw as a mark in the theme's ink: the picture cut
+ *  to its own box, a PNG as a data address, with its size and where it came from. Drawn above
+ *  the name, never in place of it or of the photo. */
+export interface ArtistLogo {
+  src: string;
+  width: number;
+  height: number;
+  source: "fanart.tv" | "wikidata";
+}
+
 /** What MusicBrainz's own artist answer says (0.17.0-rc.5): the facts line's second source, for
  *  an artist Wikidata says less about, read from the request the lookup makes anyway. */
 export interface MbArtistFacts {

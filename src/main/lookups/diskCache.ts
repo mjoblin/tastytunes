@@ -101,6 +101,11 @@ export class DiskCache<T> implements RegisteredCache {
     this.scheduleWrite();
   }
 
+  /** Drop one entry, so its next look asks again (a refresh asking for everything). */
+  delete(key: string): void {
+    if (this.load().delete(key)) this.scheduleWrite();
+  }
+
   clear(): void {
     this.load().clear();
     if (this.timer) {
