@@ -79,3 +79,80 @@ describe("an export's lookup counts only a settled answer", () => {
     });
   });
 });
+
+describe("an export's lookup over a held answer that needs a look", () => {
+  // an answer saved before its newer facts were read: "behind" until a look fills it
+  type Held = { summary: string; behind: boolean };
+  const needs = (h: Held): boolean => h.behind;
+
+  it("without fill, writes it as it is and says its newer facts weren't looked up", async () => {
+    const got = await lookup<Held>(
+      true,
+      false,
+      () => ({ summary: "held", behind: true }),
+      () => Promise.reject(new Error("never asked without fill")),
+      needs,
+    );
+    expect(got).toEqual({
+      kind: "found",
+      value: { summary: "held", behind: true },
+      behind: "not_asked",
+    });
+  });
+
+  it("with fill, asks again (the path a look takes) and records the whole answer", async () => {
+    let kept: Held = { summary: "held", behind: true };
+    let asked = 0;
+    const got = await lookup<Held>(
+      true,
+      true,
+      () => kept,
+      () => {
+        asked += 1;
+        kept = { summary: "held", behind: false };
+        return Promise.resolve(kept);
+      },
+      needs,
+    );
+    expect(asked).toBe(1);
+    expect(got).toEqual({ kind: "found", value: { summary: "held", behind: false } });
+  });
+
+  it("with fill, says the gap when the ask fails or couldn't finish the top-up", async () => {
+    const held: Held = { summary: "held", behind: true };
+    expect(
+      await lookup<Held>(
+        true,
+        true,
+        () => held,
+        () => Promise.resolve("unreachable" as const),
+        needs,
+      ),
+    ).toEqual({ kind: "found", value: held, behind: "unreachable" });
+    // the top-up's own request failed: the lookup handed the held answer back, unchanged
+    expect(
+      await lookup<Held>(
+        true,
+        true,
+        () => held,
+        () => Promise.resolve(held),
+        needs,
+      ),
+    ).toEqual({
+      kind: "found",
+      value: held,
+      behind: "unreachable",
+    });
+  });
+
+  it("takes a whole held answer as it is, asking nothing", async () => {
+    const got = await lookup<Held>(
+      true,
+      true,
+      () => ({ summary: "whole", behind: false }),
+      () => Promise.reject(new Error("never asked")),
+      needs,
+    );
+    expect(got).toEqual({ kind: "found", value: { summary: "whole", behind: false } });
+  });
+});

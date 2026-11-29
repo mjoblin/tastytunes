@@ -17,7 +17,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
-import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readAlbumFacts } from "./wikidataFacts";
 
 const CACHE_MAX = 500;
@@ -113,6 +113,13 @@ interface MbCreditRel {
  *  types or its Wikidata entry were read. The one test the lookup and the export share. */
 export function albumBehind(a: AlbumInfo): boolean {
   return a.wikidata === undefined || a.secondaryTypes === undefined;
+}
+
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
+ *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
+ *  without. */
+export function albumNeedsLook(a: AlbumInfo): boolean {
+  return albumBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
 }
 
 /**

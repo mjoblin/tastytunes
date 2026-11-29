@@ -21,9 +21,10 @@ import { audioRes, refreshServers } from "../../media/upnpBrowser";
 import { albumDrMap, audioAnalysisGet } from "../../lookups/audioAnalysis";
 import { artHostTrust, fetchPicture } from "../../lookups/artFetch";
 import { cachedLyrics, fetchLyrics } from "../../lookups/lyrics";
-import { cachedTrackInfo, fetchTrackInfo } from "../../lookups/trackInfo";
-import { cachedAlbumInfo, fetchAlbumInfo } from "../../lookups/albumInfo";
+import { cachedTrackInfo, fetchTrackInfo, trackNeedsLook } from "../../lookups/trackInfo";
+import { albumNeedsLook, cachedAlbumInfo, fetchAlbumInfo } from "../../lookups/albumInfo";
 import {
+  artistNeedsLook,
   cachedArtistInfoForCredit,
   fetchArtistImages,
   fetchArtistInfoForCredit,
@@ -109,13 +110,25 @@ export async function lookup<T>(
   fill: boolean,
   cached: () => T | null | undefined,
   ask: () => Promise<T | null | "unreachable">,
+  /** A held answer that isn't yet a whole record (0.17.0-rc.5: saved before its newer facts were
+   *  read, or not yet filled): with fill it is asked again, the path a look takes; without, it is
+   *  written as it is, its gap said under missing, never as a null fact. */
+  needsLook: (held: T) => boolean = () => false,
 ): Promise<Looked<T>> {
   if (!on) return { kind: "off" };
   const held = cached();
-  if (held !== undefined) return held != null ? { kind: "found", value: held } : { kind: "none" };
-  if (!fill) return { kind: "not_asked" };
+  const behind = held != null && needsLook(held);
+  if (held !== undefined && !behind)
+    return held != null ? { kind: "found", value: held } : { kind: "none" };
+  if (!fill)
+    return behind && held != null
+      ? { kind: "found", value: held, behind: "not_asked" }
+      : { kind: "not_asked" };
   const got = await ask();
-  if (got === "unreachable") return { kind: "unreachable" };
+  if (got === "unreachable")
+    return behind && held != null
+      ? { kind: "found", value: held, behind: "unreachable" }
+      : { kind: "unreachable" };
   // ONLY A SETTLED ANSWER IS A RECORD (0.17.0): a lookup keeps an answer once it is built from
   // real answers alone, and hands back a partial one unkept when a detail call fails (the panels
   // show it, retrying later). An export read that partial as whole (an album's notes with no
@@ -123,7 +136,11 @@ export async function lookup<T>(
   // `cached` takes (a credit's lead name, an album's), and what isn't held didn't answer.
   const settled = cached();
   if (settled === undefined) return { kind: "unreachable" };
-  return settled != null ? { kind: "found", value: settled } : { kind: "none" };
+  if (settled == null) return { kind: "none" };
+  // asked, and still not whole: the ask's own request failed (the held answer kept as it was)
+  return needsLook(settled)
+    ? { kind: "found", value: settled, behind: "unreachable" }
+    : { kind: "found", value: settled };
 }
 
 function replyOf(r: ExportReply): ReturnType<typeof ok> {
@@ -207,6 +224,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         fill,
         () => cachedTrackInfo(q),
         () => fetchTrackInfo(q),
+        trackNeedsLook,
       );
     },
     albumNotes: (artist, album, fill) => {
@@ -222,6 +240,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         async () =>
           (await fetchAlbumInfo(artist, album, false, true)) ??
           (lead !== artist ? await fetchAlbumInfo(lead, album, false, true) : null),
+        albumNeedsLook,
       );
     },
     artistNotes: (artist, fill) =>
@@ -230,6 +249,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         fill,
         () => cachedArtistInfoForCredit(artist),
         () => fetchArtistInfoForCredit(artist),
+        artistNeedsLook,
       ),
     // the archive is asked only with Missing album art on, as for a missing cover (the switch
     // that names it), and its release group comes from Liner notes' answer

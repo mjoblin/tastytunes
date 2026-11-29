@@ -1,4 +1,5 @@
 import type { AlbumInfo, MediaNode } from "@shared/model";
+import { albumNotesOut } from "./notesOut";
 import { trackPosition } from "@shared/model";
 import {
   EXPORT_FORMAT,
@@ -75,19 +76,8 @@ export function buildAlbumRecord(i: AlbumInputs): {
         lufs: i.measured?.lufs != null ? Math.round(i.measured.lufs * 10) / 10 : null,
         note: "The album's DR and loudness are given only when every track is analyzed.",
       },
-      notes: notes
-        ? {
-            title: notes.title,
-            year: notes.year,
-            type: notes.type,
-            label: notes.label,
-            genres: notes.genres,
-            credits: notes.credits,
-            summary: notes.summary,
-            wikipedia: notes.wikipediaUrl,
-            musicbrainz: notes.musicbrainzUrl,
-          }
-        : null,
+      // the album's notes in the one shape a track's album_notes and the agents' tool share
+      notes: notes ? albumNotesOut(notes) : null,
       held_by: { hearted: i.hearted },
       tracks: i.tracks.map((t) => ({
         disc: t.node.discNumber ?? null,
