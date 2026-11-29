@@ -6,7 +6,7 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames, type ArtistInfo } from "@shared/model";
+import { creditNames, type ArtistInfo, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, WIKI, getJson, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
 import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
@@ -25,6 +25,54 @@ interface MbArtist {
   id: string;
   name: string;
   score?: number;
+}
+
+/** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
+ *  relations (the url ones, and with artist-rels its members). */
+interface MbArtistAnswer {
+  type?: string;
+  "life-span"?: { begin?: string | null; end?: string | null };
+  "begin-area"?: { name?: string } | null;
+  relations?: Array<
+    MbRelation & {
+      direction?: string;
+      ended?: boolean;
+      artist?: { name?: string };
+    }
+  >;
+}
+
+const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
+
+/** What an artist answer says, as the facts line's second source (0.17.0-rc.5). */
+export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
+  const type = body.type?.toLowerCase() ?? "";
+  const kind = GROUP_TYPES.has(type) ? "group" : type === "person" ? "person" : null;
+  const rels = body.relations ?? [];
+  // a link of a kind: a current one, never an archived copy of an old site
+  const link = (t: string): string | null =>
+    rels
+      .filter((r) => r.type === t && !r.ended)
+      .map((r) => r.url?.resource ?? "")
+      .find((u) => /^https?:\/\//i.test(u) && !/^https?:\/\/web\.archive\.org\//i.test(u)) ?? null;
+  // a group's members are its "member of band" relations pointing back at it
+  const membership = rels.filter(
+    (r) => r.type === "member of band" && r.direction === "backward" && r.artist?.name,
+  );
+  const current = membership.filter((r) => !r.ended);
+  const members = [
+    ...new Set((current.length ? current : membership).map((r) => r.artist?.name as string)),
+  ];
+  const text = (v: string | null | undefined): string | null => v?.trim() || null;
+  return {
+    kind,
+    begin: text(body["life-span"]?.begin),
+    end: text(body["life-span"]?.end),
+    beginArea: text(body["begin-area"]?.name),
+    members: kind === "group" ? members : [],
+    website: link("official homepage"),
+    bandcamp: link("bandcamp"),
+  };
 }
 
 /**
@@ -52,7 +100,9 @@ export async function fetchArtistInfo(
   if (!force && cache.has(key)) {
     const hit = cache.get(key);
     if (hit == null) return null;
-    const behind = hit.image === undefined || (urgent && hit.wikidata === undefined);
+    const behind =
+      hit.image === undefined ||
+      (urgent && (hit.wikidata === undefined || hit.musicbrainzFacts === undefined));
     if (!behind) return urgent ? lookedAt(cache, key, hit, readArtistFacts) : hit;
     stale = hit;
   }
@@ -80,13 +130,17 @@ export async function fetchArtistInfo(
       image: null,
       wikidata: null,
       wikidataFacts: null,
+      musicbrainzFacts: null,
     };
 
-    const lookupGot = await ask(`${MB}/ws/2/artist/${match.id}?inc=url-rels&fmt=json`);
+    // the same one request brings the artist's facts and, with artist-rels, a group's members
+    const lookupGot = await ask(`${MB}/ws/2/artist/${match.id}?inc=url-rels+artist-rels&fmt=json`);
     if (lookupGot.kind !== "ok") {
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
-      const rels = (lookupGot.body as { relations?: MbRelation[] }).relations ?? [];
+      const body = lookupGot.body as MbArtistAnswer;
+      result.musicbrainzFacts = mbArtistFacts(body);
+      const rels: MbRelation[] = body.relations ?? [];
       const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
@@ -106,6 +160,7 @@ export async function fetchArtistInfo(
           image: stale.image ?? null,
           wikidata: stale.wikidata ?? null,
           wikidataFacts: stale.wikidataFacts ?? null,
+          musicbrainzFacts: stale.musicbrainzFacts ?? null,
         }
       : null);
   // someone looking sees the facts' names (asked for once, then kept with the answer)
