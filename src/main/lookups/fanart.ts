@@ -1,7 +1,7 @@
 import { DiskCache } from "./diskCache";
 import { getSecret } from "../data/secrets";
 import { fetchArtistInfo } from "./artistInfo";
-import { getJson } from "./mb";
+import { getJson, mbIdIn } from "./mb";
 import { devOverride } from "../app/devOverride";
 
 /**
@@ -32,8 +32,7 @@ const ask = (mbid: string, key: string): ReturnType<typeof getJson> =>
 
 /** The MusicBrainz id at the end of an artist's MusicBrainz page. */
 export function mbidOf(musicbrainzUrl: string | null | undefined): string | null {
-  const id = musicbrainzUrl?.split("/artist/")[1]?.split(/[?#/]/)[0] ?? "";
-  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
+  return mbIdIn(musicbrainzUrl, "artist");
 }
 
 /** The photos fanart.tv answered, most liked first, each once. */

@@ -220,6 +220,10 @@ export interface TrackInfo {
   /** The year the playing album first came out, from the same answer's releases of that title
    *  (0.17.0-rc.5), null when none of them is dated or none matched. */
   albumYear?: number | null;
+  /** How the recording performs its one song, as MusicBrainz marks the link ("cover", "live",
+   *  "partial"…; 0.17.0-rc.5): empty for a plain performance or with no one song. Absent on an
+   *  answer saved before (asked again when someone looks). */
+  performance?: string[];
   /** The song's Wikidata entry's id, from the recording's one work, (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
    *  saved before it was read: asked again when someone looks. */
   wikidata?: string | null;

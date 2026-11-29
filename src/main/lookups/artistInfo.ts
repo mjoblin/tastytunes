@@ -8,7 +8,18 @@
 // user-driven refresh.
 import { creditNames, type ArtistInfo, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, WIKI, getJson, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import {
+  MB,
+  WIKI,
+  getJson,
+  mbFetch,
+  mbIdIn,
+  wikidataEntity,
+  wikidataIdIn,
+  wikipediaFromRels,
+  type Fetched,
+  type MbRelation,
+} from "./mb";
 import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
@@ -91,19 +102,22 @@ export async function fetchArtistInfo(
   if (!key) return null;
   // Refresh details asks the article's images again too, the next time the chooser opens
   if (force) mediaStale.add(key);
-  // an answer cached before photos were read (0.11.0), or, for someone looking, before its
-  // Wikidata entry was (0.17.0-rc.5), is asked again, once; if that ask cannot finish, the
-  // answer already held (its summary and links) is what the page shows, never none (the
-  // 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary). The background
-  // pass never reaches a held answer (it skips the artists it knows), so it asks nothing more.
+  // an answer cached before photos were read (0.11.0) is asked again, once; if that ask cannot
+  // finish, the answer already held (its summary and links) is what the page shows, never none
+  // (the 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary). One saved
+  // before the facts were read (0.17.0-rc.5) is topped up for them alone, by the id it holds,
+  // when someone looks (toppedUp). The background pass never reaches a held answer (it skips
+  // the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
   if (!force && cache.has(key)) {
     const hit = cache.get(key);
     if (hit == null) return null;
-    const behind =
-      hit.image === undefined ||
-      (urgent && (hit.wikidata === undefined || hit.musicbrainzFacts === undefined));
-    if (!behind) return urgent ? lookedAt(cache, key, hit, readArtistFacts) : hit;
+    if (hit.image !== undefined) {
+      if (!urgent) return hit;
+      return artistBehind(hit)
+        ? toppedUp(key, hit, ask)
+        : lookedAt(cache, key, hit, readArtistFacts);
+    }
     stale = hit;
   }
 
@@ -169,6 +183,49 @@ export async function fetchArtistInfo(
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;
   return answer;
+}
+
+/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's
+ *  facts or the Wikidata entry were read. The one test the lookup and the export share. */
+export function artistBehind(a: ArtistInfo): boolean {
+  return a.wikidata === undefined || a.musicbrainzFacts === undefined;
+}
+
+/**
+ * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by the MusicBrainz id it holds, for what is
+ * new alone: one MusicBrainz request (its facts, its members, its Wikidata link), then the entry
+ * and the names. The name, summary, article and photo held are kept as they are (decision 0013: a
+ * photo changes only when asked; Refresh details asks for everything), the same artist by
+ * construction, and nothing asks Wikipedia. A request that fails keeps the held answer as it was
+ * (asked again on the next look); an id MusicBrainz no longer knows marks the new facts as none.
+ */
+async function toppedUp(
+  key: string,
+  held: ArtistInfo,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<ArtistInfo> {
+  const mbid = mbIdIn(held.musicbrainzUrl, "artist");
+  let next: ArtistInfo;
+  const got = mbid
+    ? await ask(`${MB}/ws/2/artist/${mbid}?inc=url-rels+artist-rels&fmt=json`)
+    : ({ kind: "missing" } as const);
+  if (got.kind === "error") return held;
+  if (got.kind === "missing") {
+    next = { ...held, wikidata: null, wikidataFacts: null, musicbrainzFacts: null };
+  } else {
+    const body = got.body as MbArtistAnswer;
+    const qid = wikidataIdIn(body.relations ?? []);
+    const entity = qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      musicbrainzFacts: mbArtistFacts(body),
+      wikidata: qid,
+      wikidataFacts: factsOfEntry(qid, entity, readArtistFacts),
+    };
+  }
+  next = await withFacts(next, readArtistFacts);
+  cache.set(key, next);
+  return next;
 }
 
 /** An artist's photo as already known, without asking anyone: the rows and cards read this

@@ -7,7 +7,16 @@
 // the cache read for the panel's refresh.
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import {
+  MB,
+  mbFetch,
+  mbIdIn,
+  wikidataEntity,
+  wikidataIdIn,
+  wikipediaFromRels,
+  type Fetched,
+  type MbRelation,
+} from "./mb";
 import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
 import { readAlbumFacts } from "./wikidataFacts";
 
@@ -100,6 +109,48 @@ interface MbCreditRel {
   artist?: { name?: string };
 }
 
+/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its secondary
+ *  types or its Wikidata entry were read. The one test the lookup and the export share. */
+export function albumBehind(a: AlbumInfo): boolean {
+  return a.wikidata === undefined || a.secondaryTypes === undefined;
+}
+
+/**
+ * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by its release group's id, for what is new
+ * alone (its secondary types and its Wikidata link, then the entry and the names). Everything held
+ * is kept, and no search is made, so an album once found is never saved as nothing found. A
+ * request that fails keeps the held answer (asked again on the next look); an id MusicBrainz no
+ * longer knows marks the new facts as none.
+ */
+async function toppedUp(
+  key: string,
+  held: AlbumInfo,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<AlbumInfo> {
+  const id = mbIdIn(held.musicbrainzUrl, "release-group");
+  const got = id
+    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels&fmt=json`)
+    : ({ kind: "missing" } as const);
+  if (got.kind === "error") return held;
+  let next: AlbumInfo;
+  if (got.kind === "missing") {
+    next = { ...held, secondaryTypes: [], wikidata: null, wikidataFacts: null };
+  } else {
+    const body = got.body as { "secondary-types"?: string[]; relations?: MbRelation[] };
+    const qid = wikidataIdIn(body.relations ?? []);
+    const entity = qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      secondaryTypes: body["secondary-types"] ?? [],
+      wikidata: qid,
+      wikidataFacts: factsOfEntry(qid, entity, readAlbumFacts),
+    };
+  }
+  next = await withFacts(next, readAlbumFacts);
+  cache.set(key, next);
+  return next;
+}
+
 export async function fetchAlbumInfo(
   artist: string,
   album: string,
@@ -112,15 +163,12 @@ export async function fetchAlbumInfo(
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
   // for someone looking (0.17.0-rc.5): a held answer has its Wikidata facts filled, and one saved
-  // before its entry was read is asked again, the held one kept if that can't finish; cover art
-  // for a list scrolling past takes the answer as it is
-  let held: AlbumInfo | null = null;
+  // before they were read is topped up by its release group's id (toppedUp), never searched for
+  // again; cover art for a list scrolling past takes the answer as it is
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!hit || !urgent) return hit;
-    if (hit.wikidata !== undefined && hit.secondaryTypes !== undefined)
-      return lookedAt(cache, key, hit, readAlbumFacts);
-    held = hit;
+    return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
   }
 
   let result: AlbumInfo | null = null;
@@ -132,8 +180,8 @@ export async function fetchAlbumInfo(
     `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
   );
   if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing new to show, nothing to remember
-    return held;
+    // couldn't even search — nothing to show, nothing to remember
+    return null;
   }
   const candidates = (
     (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
@@ -215,8 +263,6 @@ export async function fetchAlbumInfo(
   }
   // no match / low score with an OK search: an answer — cache the null
 
-  // an ask again that couldn't finish keeps the answer held before it
-  if (!definitive && held) return held;
   if (urgent && result) result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
   return result;
