@@ -465,7 +465,7 @@ describe("a track's export, when things go wrong", () => {
     const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
     if (r.kind !== "exported") throw new Error(r.kind);
     expect(r.missing.find((m) => m.what === "credits")?.why).toBe(
-      "MusicBrainz has no credits for this recording.",
+      "MusicBrainz has no recording matching this track.",
     );
     expect(r.missing.find((m) => m.what === "artist notes")?.why).toBe(
       "MusicBrainz has no such artist.",
@@ -598,6 +598,93 @@ describe("a track's export, when things go wrong", () => {
     expect(second.kind === "refused" && second.message).toMatch(/into .*Lamplighter/);
     release();
     expect((await first).kind).toBe("exported");
+  });
+});
+
+describe("the second pass over lookups that didn't answer", () => {
+  const notes = {
+    title: "Harbour Lights",
+    year: "2019",
+    type: "Album",
+    label: "Tidewater",
+    genres: ["dream pop"],
+    credits: [],
+    summary: "Harbour Lights is the second album by Dusk Parade.",
+    wikipediaUrl: "https://en.wikipedia.org/wiki/Harbour_Lights",
+    musicbrainzUrl: null,
+  };
+
+  it("asks the album's notes again once the call's lookups are made, and records them whole", async () => {
+    let asked = 0;
+    const { env } = fakeEnv({
+      albumNotes: (_a, _b, fill) => {
+        asked += 1;
+        return Promise.resolve(
+          !fill
+            ? { kind: "not_asked" }
+            : asked === 1
+              ? { kind: "unreachable" }
+              : { kind: "found", value: notes as never },
+        );
+      },
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(asked).toBe(2);
+    expect(r.missing.some((m) => m.what === "album notes")).toBe(false);
+    expect((readJson(r.folder, "track.json")["album_notes"] as { summary: string }).summary).toBe(
+      notes.summary,
+    );
+  });
+
+  it("asks once more only, then says the album's notes are missing and to export again", async () => {
+    let asked = 0;
+    const { env } = fakeEnv({
+      albumNotes: (_a, _b, fill) => {
+        asked += 1;
+        return Promise.resolve(fill ? { kind: "unreachable" } : { kind: "not_asked" });
+      },
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(asked).toBe(2);
+    expect(r.missing.find((m) => m.what === "album notes")?.remedy).toBe(
+      "Export again in a moment.",
+    );
+  });
+
+  it("asks an album's unanswered track again in its turn, and leaves the answered tracks alone", async () => {
+    let credits = 0;
+    const lyricsAsked: string[] = [];
+    const base = fakeEnv().env;
+    const { env } = fakeEnv({
+      analysis: () => analyzed(),
+      credits: (_n, fill) => {
+        credits += 1;
+        return Promise.resolve(fill ? { kind: "none" } : { kind: "not_asked" });
+      },
+      lyrics: (n, fill) => {
+        lyricsAsked.push(n.title);
+        // the second track's lyrics don't answer the first time
+        if (
+          fill &&
+          n.title === "Undertow" &&
+          lyricsAsked.filter((x) => x === "Undertow").length === 1
+        )
+          return Promise.resolve({ kind: "unreachable" });
+        return base.lyrics(n, fill);
+      },
+    });
+    const r = await exportAlbum(env, root(), target(album), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(lyricsAsked).toEqual(["Lamplighter", "Undertow", "Breakwater", "Undertow"]);
+    // each track once, and only Undertow, whose lyrics didn't answer, again (the fake keeps no
+    // cache, so its credits are asked with it; the app's settled answers come from the cache)
+    expect(credits).toBe(4);
+    const undertow = readJson(r.folder, "tracks/02 - Undertow/track.json")["missing"] as Array<{
+      what: string;
+    }>;
+    expect(undertow.some((m) => m.what === "lyrics")).toBe(false);
   });
 });
 
