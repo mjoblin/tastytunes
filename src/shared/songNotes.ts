@@ -30,37 +30,36 @@ export function songVideo(
   return videos[0] ?? null;
 }
 
-/** Whether the recording is not the song's own first performance, as MusicBrainz marks its link
- *  to the song: a cover, or a live take. The song's video and the album it first came out on are
- *  the original's, so they are not this recording's to show. */
-function anotherPerformance(info: Pick<TrackInfo, "performance">): boolean {
-  return (info.performance ?? []).some((a) => a === "cover" || a === "live");
-}
+type SongYears = Pick<TrackInfo, "firstReleased" | "performance" | "wikidataFacts">;
 
-/** The song's video for this recording (0.17.0-rc.5): songVideo's pick, none for a cover or a
- *  live take, nor for a re-recording (Wikidata's year for the song and the recording's both known
- *  and different): the video is the original's. The Track tab and the export both take it here. */
-export function recordingVideo(
-  info: Pick<TrackInfo, "firstReleased" | "performance" | "wikidataFacts">,
-  durationSecs: number | null,
-): SongVideo | null {
-  if (anotherPerformance(info)) return null;
+/** Whether the recording is another one than the song's original, whose video and first album
+ *  those are (0.17.0-rc.5), the one test the video and the album both take: MusicBrainz marks
+ *  its link to the song a cover or a live take, or it came out in a later year than Wikidata dates
+ *  the song. Only later: an album's recording comes out before its single, often the calendar
+ *  year before (Wikidata dates many songs by their single), while a re-recording, or a live take
+ *  or cover left unmarked, comes out after the song. A year not known says nothing here. */
+function anotherRecording(info: SongYears): boolean {
+  if ((info.performance ?? []).some((a) => a === "cover" || a === "live")) return true;
   const songYear = info.wikidataFacts?.released?.year ?? null;
   const recordingYear = yearOf(info.firstReleased);
-  if (songYear != null && recordingYear != null && songYear !== recordingYear) return null;
+  return songYear != null && recordingYear != null && recordingYear > songYear;
+}
+
+/** The song's video for this recording (0.17.0-rc.5): songVideo's pick, none for another
+ *  recording (the video is the original's). The Track tab and the export both take it here. */
+export function recordingVideo(info: SongYears, durationSecs: number | null): SongVideo | null {
+  if (anotherRecording(info)) return null;
   return songVideo(info.wikidataFacts?.videos ?? [], durationSecs);
 }
 
 /** The album the song first came out on, by Wikidata's name, only when it is this recording's
- *  album too: Wikidata dates the song to the recording's year, and the recording is not a cover
- *  or a live take. Otherwise null (the song's album would be another recording's). */
-export function songAlbum(
-  info: Pick<TrackInfo, "firstReleased" | "performance" | "wikidataFacts">,
-): string | null {
+ *  album too: both years known (Wikidata's for the song, the recording's), and the recording not
+ *  another one. Otherwise null (the song's album would be another recording's). */
+export function songAlbum(info: SongYears): string | null {
   const name = info.wikidataFacts?.album?.name ?? null;
-  if (!name || anotherPerformance(info)) return null;
-  const year = yearOf(info.firstReleased);
-  return year != null && info.wikidataFacts?.released?.year === year ? name : null;
+  if (!name || anotherRecording(info)) return null;
+  const known = info.wikidataFacts?.released?.year != null && yearOf(info.firstReleased) != null;
+  return known ? name : null;
 }
 
 /** An album's title without what a release adds to it ("Blur (Remastered)", "Blur [Disc 1]"), as
