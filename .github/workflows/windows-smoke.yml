@@ -76,6 +76,8 @@ jobs:
         shell: pwsh
         run: |
           $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          # a fresh runner image may have no Run key yet
+          if (-not (Test-Path $run)) { New-Item -Path $run -Force | Out-Null }
           New-ItemProperty -Path $run -Name 'electron.app.TastyTunes' -Value "`"$env:TT_EXE`" --opened-at-login" -PropertyType String -Force | Out-Null
           Get-ItemProperty -Path $run | Format-List | Out-String -Width 200
 
