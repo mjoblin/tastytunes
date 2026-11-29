@@ -29,6 +29,8 @@ import { HeaderChip } from "@/components/chrome/Chrome";
 import { firstRelease, songVideo, youtubeUrl } from "@shared/songNotes";
 import { artistNotes } from "@shared/artistNotes";
 import { albumKind, albumLabel } from "@shared/albumNotes";
+import { yearsAgoToday } from "@shared/yearsAgo";
+import { yearsAgoText } from "@/lib/yearsAgo";
 import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
 import { ArtistFactLines, OwnLinkChips } from "@/components/media/ArtistAbout";
 import {
@@ -279,10 +281,24 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         : tab === "track"
           ? AudioLines
           : Activity;
+  // a release date that falls today (shared/yearsAgo): the album's on its facts line, the song's
+  // on the first release line, each only with Wikidata's day and the year the line states
+  const albumToday = albumInfo
+    ? yearsAgoToday(
+        albumInfo.wikidataFacts?.released,
+        albumInfo.year ? Number(albumInfo.year) : null,
+      )
+    : null;
   const facts =
     albumInfo == null
       ? ""
-      : [albumInfo.year, albumKind(albumInfo), albumLabel(albumInfo)]
+      : [
+          albumInfo.year && albumToday
+            ? `${albumInfo.year} (${yearsAgoText(albumToday)})`
+            : albumInfo.year,
+          albumKind(albumInfo),
+          albumLabel(albumInfo),
+        ]
           .filter(Boolean)
           .join(FACT_SEP);
   const wikipediaUrl =
@@ -302,6 +318,9 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
           ? trackInfo?.musicbrainzUrl
           : null;
   const firstOut = tab === "track" && trackInfo ? firstRelease(trackInfo, album ?? null) : null;
+  const songToday = firstOut
+    ? yearsAgoToday(trackInfo?.wikidataFacts?.released, firstOut.year)
+    : null;
   const video =
     tab === "track" && trackInfo?.wikidataFacts
       ? songVideo(trackInfo.wikidataFacts.videos, duration ?? null)
@@ -510,9 +529,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
                   only where it adds something to the album playing (a best-of, a reissue) */}
               {firstOut && (
                 <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
-                  {firstOut.album
-                    ? `First released in ${firstOut.year}, on ${firstOut.album}.`
-                    : `First released in ${firstOut.year}.`}
+                  {`First released in ${firstOut.year}${firstOut.album ? `, on ${firstOut.album}` : ""}${songToday ? `, ${yearsAgoText(songToday)}` : ""}.`}
                 </div>
               )}
             </div>
