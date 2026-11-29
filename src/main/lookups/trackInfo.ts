@@ -35,10 +35,18 @@ const CACHE_MAX = 1000;
 const MIN_MATCH_SCORE = 75;
 
 // version 2 (0.17.0): the saved answers from before were wrong where a music video topped the
-// search (saved as nothing found) and carry no song summary, so they are set aside once
-const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 2);
+// search (saved as nothing found) and carry no song summary, so they are set aside once.
+// version 3 (0.17.0-rc.5): the search saw five hits and exact titles only, so a song MusicBrainz
+// titles by its movements was matched to a later mix of it (its date, its credits, no video);
+// those answers are set aside once and looked up again on their next look
+const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 3);
+/** The hits the search answers with: enough to reach a song's original recording past its later
+ *  mixes, editions and live takes, still one request. */
+const SEARCH_HITS = 25;
+/** Lengths this close are the same recording's (a mix, a remaster), as far as length can tell. */
+const SAME_LENGTH_MS = 2000;
 
-interface MbRecording {
+export interface MbRecording {
   id: string;
   title: string;
   score?: number;
@@ -50,18 +58,44 @@ interface MbRecording {
   releases?: Array<{ title?: string; date?: string }>;
 }
 
+/** Whether a recording's title is the playing one's: the same, or the playing one followed by
+ *  ": …", MusicBrainz's way of titling a suite by its movements ("Jesus of Suburbia: I. Jesus of
+ *  Suburbia / II. City of the Damned / …"). Anything else is another title. */
+export function sameSongTitle(recording: string, playing: string): boolean {
+  const want = nameKey(playing);
+  if (nameKey(recording) === want) return true;
+  const colon = recording.indexOf(": ");
+  return colon > 0 && nameKey(recording.slice(0, colon)) === want;
+}
+
+/** The search's hits that may be the playing track: the videos out before the score is judged
+ *  (mb's hitsWithoutVideos: a video of the song topping the search had left the recording itself
+ *  under the bar, saved as nothing found), and a hit titled as a suite by its movements whatever
+ *  its score (its long title scores low, 62 where a later mix titled plainly scores 100; the query
+ *  already holds the artist and the album). */
+export function trackCandidates(hits: readonly MbRecording[], title: string): MbRecording[] {
+  const sameTitle = (r: MbRecording): boolean => sameSongTitle(r.title, title);
+  const suites = hits.filter(
+    (r) => !r.video && nameKey(r.title) !== nameKey(title) && sameTitle(r),
+  );
+  return [...hitsWithoutVideos(hits, MIN_MATCH_SCORE, sameTitle), ...suites].filter(
+    (r, i, all) => all.findIndex((o) => o.id === r.id) === i,
+  );
+}
+
 // Same-titled recordings tie on search score (studio take, live takes, edits,
-// re-recordings). Two signals the album-tab picker never had break the ties:
-// whether the named album is among the recording's releases, and how close
-// MB's length is to what is actually playing — studio vs live vs single edit
-// usually differ by seconds. Missing length ranks last within its tier.
-function pickRecording(
+// re-recordings, later mixes). Signals the album-tab picker never had break the ties:
+// whether the named album is among the recording's releases; how close MB's length is
+// to what is actually playing (studio vs live vs single edit usually differ by seconds);
+// and among those the same length, the one that came out first, the original before a
+// later mix or remaster of it. Missing length ranks last within its tier.
+export function pickRecording(
   candidates: MbRecording[],
   album: string | null,
   durationSecs: number | null,
 ): MbRecording | undefined {
   const albumKey = album != null ? nameKey(album) : null;
-  const rank = (r: MbRecording): [number, number] => {
+  const rank = (r: MbRecording): { onAlbum: number; delta: number } => {
     const onAlbum =
       albumKey != null &&
       (r.releases ?? []).some((rel) => rel.title != null && nameKey(rel.title) === albumKey);
@@ -69,14 +103,18 @@ function pickRecording(
       durationSecs != null && r.length != null
         ? Math.abs(r.length - durationSecs * 1000)
         : Number.MAX_SAFE_INTEGER;
-    return [onAlbum ? 0 : 1, delta];
+    return { onAlbum: onAlbum ? 0 : 1, delta };
   };
+  const first = (r: MbRecording): string => r["first-release-date"] || "9999";
   return [...candidates]
     .filter((r) => !r.video)
     .sort((a, b) => {
       const ra = rank(a);
       const rb = rank(b);
-      return ra[0] - rb[0] || ra[1] - rb[1];
+      if (ra.onAlbum !== rb.onAlbum) return ra.onAlbum - rb.onAlbum;
+      const bothSame = ra.delta <= SAME_LENGTH_MS && rb.delta <= SAME_LENGTH_MS;
+      if (bothSame && first(a) !== first(b)) return first(a) < first(b) ? -1 : 1;
+      return ra.delta - rb.delta;
     })[0];
 }
 
@@ -275,24 +313,22 @@ export async function fetchTrackInfo(
   const clauses = [`recording:${JSON.stringify(title)}`, `artist:${JSON.stringify(artist)}`];
   if (album) clauses.push(`release:${JSON.stringify(album)}`);
   const searchGot = await ask(
-    `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=5`,
+    `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=${SEARCH_HITS}`,
   );
   if (searchGot.kind !== "ok") {
     // couldn't even search — nothing to show, nothing to remember
     return null;
   }
-  // the videos out before the score is judged (mb's hitsWithoutVideos): a video of the song
-  // topping the search had left the recording itself under the bar, saved as nothing found
-  const candidates = hitsWithoutVideos(
+  const candidates = trackCandidates(
     (searchGot.body as { recordings?: MbRecording[] }).recordings ?? [],
-    MIN_MATCH_SCORE,
-    (r) => nameKey(r.title) === nameKey(title),
+    title,
   );
   const match = pickRecording(candidates, album, query.duration);
 
   if (match) {
     result = {
-      title: match.title,
+      // the file's own title where MusicBrainz's lists the movements after it
+      title: nameKey(match.title) === nameKey(title) ? match.title : title,
       performers: [],
       production: [],
       writing: [],

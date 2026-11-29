@@ -183,7 +183,9 @@ describe("a track saved before rc.5", () => {
       summary: "A song, as saved.",
       wikipediaUrl: "https://en.wikipedia.org/wiki/Song_2",
     };
-    seed("track.json", 2, "blur|blur: the best of|song 2", saved);
+    // the track cache's current version (3 set the earlier answers aside); a held answer behind
+    // in it is topped up, never searched for again
+    seed("track.json", 3, "blur|blur: the best of|song 2", saved);
     vi.resetModules();
     ({ fetchTrackInfo } = await import("./trackInfo"));
     const t = await settle(
