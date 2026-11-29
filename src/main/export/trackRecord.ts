@@ -378,6 +378,10 @@ export function buildTrackRecord(i: TrackInputs): TrackRecord {
           musicbrainz: credits.musicbrainzUrl,
         }
       : null,
+    // the song's own page, from the same answer as the credits (its work's Wikipedia link, no
+    // lookup of its own): null whenever credits is (off, not asked, not answered, no match; the
+    // credits' gap says why), its parts null when the song has no page, nothing more under missing
+    song_notes: credits ? { summary: credits.summary, wikipedia: credits.wikipediaUrl } : null,
     listening: i.listeningOff ? null : listeningOf(i.plays, i.includePlayList, i.localTime),
     held_by: {
       hearted: i.heldBy.hearted,
