@@ -601,6 +601,57 @@ describe("a track's export, when things go wrong", () => {
   });
 });
 
+describe("the song's notes", () => {
+  const info = (summary: string | null, wikipediaUrl: string | null) => ({
+    title: "Lamplighter",
+    performers: [{ role: "Guitar", name: "Rowan Ashe" }],
+    production: [],
+    writing: [],
+    musicbrainzUrl: "https://musicbrainz.org/recording/x",
+    summary,
+    wikipediaUrl,
+  });
+
+  it("carry the song's summary and its Wikipedia address from the credits' own answer", async () => {
+    const { env } = fakeEnv({
+      credits: (_n, fill) =>
+        Promise.resolve(
+          fill
+            ? {
+                kind: "found",
+                value: info(
+                  "Lamplighter is a song by Dusk Parade.",
+                  "https://en.wikipedia.org/wiki/Lamplighter_(song)",
+                ) as never,
+              }
+            : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(readJson(r.folder, "track.json")["song_notes"]).toEqual({
+      summary: "Lamplighter is a song by Dusk Parade.",
+      wikipedia: "https://en.wikipedia.org/wiki/Lamplighter_(song)",
+    });
+  });
+
+  it("are nulls for a song with no page, with nothing under missing, in an album's tracks too", async () => {
+    const { env } = fakeEnv({
+      analysis: () => analyzed(),
+      credits: (_n, fill) =>
+        Promise.resolve(
+          fill ? { kind: "found", value: info(null, null) as never } : { kind: "not_asked" },
+        ),
+    });
+    const r = await exportAlbum(env, root(), target(album), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    const track = readJson(r.folder, "tracks/01 - Lamplighter/track.json");
+    expect(track["song_notes"]).toEqual({ summary: null, wikipedia: null });
+    const missing = track["missing"] as Array<{ what: string }>;
+    expect(missing.some((m) => /song|notes|credits/.test(m.what))).toBe(false);
+  });
+});
+
 describe("the second pass over lookups that didn't answer", () => {
   const notes = {
     title: "Harbour Lights",

@@ -119,7 +119,11 @@ ${kind === "album" ? ALBUM_JSON : ""}## track.json
   text, \`instrumental\` whether the track is marked as having none, and \`synced\` whether there
   are timed lines. \`source\` names where they came from, LRCLIB (lrclib.net).
 - \`credits\`: who performed, produced and wrote the recording, each a role and a name. From
-  MusicBrainz.${
+  MusicBrainz.
+- \`song_notes\`: the song's summary and its Wikipedia address (\`summary\` and \`wikipedia\`),
+  from the song MusicBrainz links the recording to. Each is \`null\` when the song has no page.
+  \`song_notes\` is \`null\` whenever \`credits\` is (the lookup switched off, not asked, not
+  answered, or no recording matched), and \`missing\` says why.${
     kind === "track"
       ? `
 - \`album_notes\` and \`artist_notes\`: the album's label, type, genres, credits and summary, and
@@ -222,10 +226,10 @@ its address when it has one, and a redacted export leaves out every \`local_addr
 ## Rights
 
 The pictures, lyrics, notes and audio belong to their owners. This export is for the owner's own
-use, as the music in their library is. The album and artist summaries are Wikipedia's text, under
-the CC BY-SA license, so reusing one requires crediting its article (its address is in the notes
-beside it). Pictures from Wikipedia and Wikimedia Commons each have their own license, shown on
-the picture's page (a Commons picture's is \`page\` in \`pictures.json\`).${
+use, as the music in their library is. The album, artist and song summaries are
+Wikipedia's text, under the CC BY-SA license, so reusing one requires crediting its article (its
+address is in the notes beside it). Pictures from Wikipedia and Wikimedia Commons each have their
+own license, shown on the picture's page (a Commons picture's is \`page\` in \`pictures.json\`).${
     opts.redact
       ? `\n\nThis export is redacted: it leaves out addresses on the owner's network, server and device ids, and the dates of plays, and its JPEG, PNG and WebP pictures carry none of the details a camera or an editor wrote into them (a GIF or an SVG is copied as it came).${
           opts.audio === "copy"
