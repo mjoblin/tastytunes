@@ -28,6 +28,8 @@ import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { firstRelease, songVideo, youtubeUrl } from "@shared/songNotes";
 import { artistNotes } from "@shared/artistNotes";
+import { albumKind, albumLabel } from "@shared/albumNotes";
+import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
 import { ArtistFactLines, OwnLinkChips } from "@/components/media/ArtistAbout";
 import {
   InfoSections,
@@ -280,7 +282,9 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   const facts =
     albumInfo == null
       ? ""
-      : [albumInfo.year, albumInfo.type, albumInfo.label].filter(Boolean).join(FACT_SEP);
+      : [albumInfo.year, albumKind(albumInfo), albumLabel(albumInfo)]
+          .filter(Boolean)
+          .join(FACT_SEP);
   const wikipediaUrl =
     tab === "artist"
       ? artistInfo?.wikipediaUrl
@@ -434,6 +438,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
                 Matched on MusicBrainz, but no Wikipedia summary is linked.
               </p>
             )}
+            <AlbumNeighbors info={albumInfo} artist={artist ?? null} />
             {albumInfo.credits.length > 0 && (
               <div className="space-y-1 pt-1">
                 <div className="microlabel text-ink/80">credits</div>
