@@ -104,10 +104,31 @@ const every = <T>(e: WdEntity, pid: string, read: (v: unknown) => T | null): T[]
   }
   return out;
 };
-/** A list of references, each once. */
-const refs = (e: WdEntity, pid: string): WdRef[] => {
+/** The earliest of a property's dates (an entry may list several releases). */
+const earliest = (e: WdEntity, pid: string): WdDate | null =>
+  every(e, pid, dateOf).reduce<WdDate | null>(
+    (a, d) =>
+      a == null ||
+      d.year < a.year ||
+      (d.year === a.year &&
+        (d.month ?? 13) * 32 + (d.day ?? 32) < (a.month ?? 13) * 32 + (a.day ?? 32))
+        ? d
+        : a,
+    null,
+  );
+
+/** A list of references, each once, from the statements `keep` takes (all, by default). */
+const refs = (e: WdEntity, pid: string, keep: (s: Statement) => boolean = () => true): WdRef[] => {
   const seen = new Set<string>();
-  return every(e, pid, refOf).filter((r) => !seen.has(r.id) && (seen.add(r.id), true));
+  const out: WdRef[] = [];
+  for (const st of statements(e, pid)) {
+    const r = keep(st) ? refOf(valueOf(st.mainsnak)) : null;
+    if (r && !seen.has(r.id)) {
+      seen.add(r.id);
+      out.push(r);
+    }
+  }
+  return out;
 };
 
 /** Q5, a human: the one class that says person outright. */
@@ -116,7 +137,8 @@ const HUMAN = "Q5";
 export function readArtistFacts(e: WdEntity): ArtistFacts {
   const classes = every(e, "P31", idOf);
   const formed = first(e, "P571", dateOf);
-  const members = refs(e, "P527");
+  // members, without anyone the entry marks as having left (an end time on their membership)
+  const members = refs(e, "P527", (st) => !st.qualifiers?.["P582"]?.length);
   const formedIn = first(e, "P740", refOf);
   // a person is an instance of human; a group shows itself by what only a group has (a start, a
   // place it formed, members), whatever its class (band, duo, orchestra, choir)
@@ -168,7 +190,7 @@ export function readAlbumFacts(e: WdEntity): AlbumFacts {
     follows = first(e, "P155", refOf);
     followedBy = first(e, "P156", refOf);
   }
-  return { released: first(e, "P577", dateOf), labels: refs(e, "P264"), follows, followedBy };
+  return { released: earliest(e, "P577"), labels: refs(e, "P264"), follows, followedBy };
 }
 
 /** A length qualifier (P2047) in seconds: its unit second (Q11574) or minute (Q7727). */
@@ -194,7 +216,7 @@ export function readSongFacts(e: WdEntity): SongFacts {
       preferred: s.rank === "preferred",
     });
   }
-  return { videos, released: first(e, "P577", dateOf), album: first(e, "P13602", refOf) };
+  return { videos, released: earliest(e, "P577"), album: first(e, "P13602", refOf) };
 }
 
 /** An entry's Commons category (P373, else its Commons sitelink when that is a category): where

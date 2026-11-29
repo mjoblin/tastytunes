@@ -26,7 +26,7 @@ import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
-import { firstRelease, songVideo, youtubeUrl } from "@shared/songNotes";
+import { firstRelease, recordingVideo, youtubeUrl } from "@shared/songNotes";
 import { artistNotes } from "@shared/artistNotes";
 import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
@@ -318,13 +318,16 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
           ? trackInfo?.musicbrainzUrl
           : null;
   const firstOut = tab === "track" && trackInfo ? firstRelease(trackInfo, album ?? null) : null;
+  // the song's: only when MusicBrainz's own date for the recording has no day or the same one
   const songToday = firstOut
-    ? yearsAgoToday(trackInfo?.wikidataFacts?.released, firstOut.year)
+    ? yearsAgoToday(
+        trackInfo?.wikidataFacts?.released,
+        firstOut.year,
+        undefined,
+        trackInfo?.firstReleased ?? null,
+      )
     : null;
-  const video =
-    tab === "track" && trackInfo?.wikidataFacts
-      ? songVideo(trackInfo.wikidataFacts.videos, duration ?? null)
-      : null;
+  const video = tab === "track" && trackInfo ? recordingVideo(trackInfo, duration ?? null) : null;
   const videoUrl = video ? youtubeUrl(video.id) : null;
   const ownLinks =
     tab === "artist" && artistInfo

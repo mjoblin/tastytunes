@@ -19,6 +19,15 @@ describe("a date that falls today", () => {
     expect(yearsAgoToday(null, 2000, TODAY)).toBeNull();
   });
 
+  it("says nothing when the app's other date for the release has another day", () => {
+    // "Song 2": MusicBrainz's 29 January against Wikidata's 7 April, on 7 April
+    const april7 = new Date(2026, 3, 7, 12, 0);
+    expect(yearsAgoToday(day(1997, 4, 7), 1997, april7, "1997-01-29")).toBeNull();
+    expect(yearsAgoToday(day(1997, 4, 7), 1997, april7, "1997-04-07")).toBe(29);
+    expect(yearsAgoToday(day(1997, 4, 7), 1997, april7, "1997")).toBe(29);
+    expect(yearsAgoToday(day(1997, 4, 7), 1997, april7, null)).toBe(29);
+  });
+
   it("says nothing for this year's date", () => {
     expect(yearsAgoToday(day(2026, 10, 30), 2026, TODAY)).toBeNull();
   });

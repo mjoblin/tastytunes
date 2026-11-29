@@ -1,20 +1,30 @@
 import { describe, expect, it } from "vitest";
 import type { SongFacts, TrackInfo } from "./model";
-import { albumCoreKey, firstRelease, songVideo, youtubeUrl } from "./songNotes";
+import { albumCoreKey, firstRelease, recordingVideo, songVideo, youtubeUrl } from "./songNotes";
 
-const facts = (album: string | null): SongFacts => ({
-  videos: [],
-  released: null,
+// Wikidata's own date for the song is the recording's year unless a test says otherwise
+const facts = (album: string | null, songYear: number | null): SongFacts => ({
+  videos: [{ id: "SSbBvKaM6sk", secs: 123, preferred: false }],
+  released: songYear != null ? { year: songYear, month: 4, day: 7 } : null,
   album: album ? { id: "Q1", name: album } : null,
 });
 const info = (
   firstReleased: string | null,
   albumYear: number | null,
   album: string | null = null,
-): Pick<TrackInfo, "firstReleased" | "albumYear" | "wikidataFacts"> => ({
+  more: { songYear?: number | null; performance?: string[] } = {},
+): Pick<TrackInfo, "firstReleased" | "albumYear" | "performance" | "wikidataFacts"> => ({
   firstReleased,
   albumYear,
-  wikidataFacts: facts(album),
+  performance: more.performance ?? [],
+  wikidataFacts: facts(
+    album,
+    more.songYear !== undefined
+      ? more.songYear
+      : firstReleased
+        ? Number(firstReleased.slice(0, 4))
+        : null,
+  ),
 });
 
 describe("where a song first came out", () => {
@@ -47,11 +57,43 @@ describe("where a song first came out", () => {
     expect(firstRelease(info("1997", null), "Blur: The Best Of")).toBeNull();
   });
 
+  it("names the song's album only when it is this recording's: not for a cover, a live take, or another year", () => {
+    // a cover recorded in 2002 of a song from a 1994 album
+    expect(
+      firstRelease(
+        info("2002", 2002, "The Downward Spiral", { songYear: 1994, performance: ["cover"] }),
+        "Covers",
+      ),
+    ).toBeNull();
+    // a live take first out on a 1992 live album, of a 1975 song
+    expect(
+      firstRelease(
+        info("1992", 2005, "Night at the Opera", { songYear: 1975, performance: ["live"] }),
+        "Best of Live",
+      ),
+    ).toEqual({ year: 1992, album: null });
+    // Wikidata's song is of another year than the recording, unmarked: the album is not named
+    expect(
+      firstRelease(info("2002", 2010, "The Downward Spiral", { songYear: 1994 }), "Hits"),
+    ).toEqual({
+      year: 2002,
+      album: null,
+    });
+  });
+
   it("knows an edition's title as the album's", () => {
     expect(albumCoreKey("Blur (Remastered) [Disc 1]")).toBe(albumCoreKey("blur"));
     expect(albumCoreKey("(What's the Story) Morning Glory?")).toBe(
       albumCoreKey("(What's the Story) Morning Glory?"),
     );
+  });
+});
+
+describe("the recording's video", () => {
+  it("is the song's, but none for a cover or a live take (the video is the original's)", () => {
+    expect(recordingVideo(info("1997", 2000, "Blur"), 121)?.id).toBe("SSbBvKaM6sk");
+    expect(recordingVideo(info("2002", 2002, null, { performance: ["cover"] }), 121)).toBeNull();
+    expect(recordingVideo(info("1997", 1999, null, { performance: ["live"] }), 121)).toBeNull();
   });
 });
 

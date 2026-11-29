@@ -73,6 +73,33 @@ describe("an artist's facts", () => {
     expect(n.formed).toBeNull();
   });
 
+  it("take MusicBrainz's current members first, and Wikidata's when it has none", () => {
+    const wd = { ...wdBlur, members: [{ id: "Q9", name: "A Former Member" }, ...wdBlur.members] };
+    const n = artistNotes(
+      info({
+        wikidataFacts: wd,
+        musicbrainzFacts: { ...mbBlur, members: ["Damon Albarn", "Graham Coxon"] },
+      }),
+    );
+    expect(n.members).toEqual(["Damon Albarn", "Graham Coxon"]);
+    const m = artistNotes(
+      info({ wikidataFacts: wd, musicbrainzFacts: { ...mbBlur, members: [] } }),
+    );
+    expect(m.members[0]).toBe("A Former Member");
+  });
+
+  it("take MusicBrainz's years and place only when it says the same kind", () => {
+    // Wikidata says person, MusicBrainz says Group: its start is no birth
+    const n = artistNotes(
+      info({
+        summary: null,
+        wikidataFacts: { ...wdBlur, kind: "person", formed: null, formedIn: null, members: [] },
+        musicbrainzFacts: mbBlur,
+      }),
+    );
+    expect(n).toMatchObject({ kind: "person", born: null, birthplace: null });
+  });
+
   it("are nothing where neither source knows them", () => {
     const n = artistNotes(info({ wikidataFacts: null, musicbrainzFacts: null }));
     expect(n).toEqual({
