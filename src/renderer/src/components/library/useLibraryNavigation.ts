@@ -10,7 +10,7 @@ import { onScreenKey } from "@/lib/keyboardOwner";
 import { flashTarget, scrollToCentered } from "@/lib/scroll";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
-import { focusArtistsLens } from "@/components/library/LibraryLenses";
+import { focusAlbumsLens, focusArtistsLens } from "@/components/library/LibraryLenses";
 import { landingRowIndex, type LandingTrack } from "@/components/library/landing";
 import {
   ARTIST_PAGE_CRUMB_ID,
@@ -308,6 +308,8 @@ export function useLibraryNavigation(d: {
           useStore
             .getState()
             .mediaIndex.some((x) => x.udn === target.serverUdn && x.state === "ready");
+        // and the view, opened by that crumb, shows the album in sight (focusAlbumsLens)
+        if (inAlbums) focusAlbumsLens({ serverUdn: target.serverUdn, id: target.objectId });
         landOn({
           udn: target.serverUdn,
           path: inAlbums
