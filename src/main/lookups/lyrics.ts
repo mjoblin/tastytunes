@@ -59,12 +59,6 @@ async function getJson(url: string): Promise<Fetched> {
 const lyricsKey = (q: LyricsQuery): string =>
   [q.artist, q.title, q.album ?? "", q.duration ?? ""].join("|").toLowerCase();
 
-/** Whether the cache holds an answer for this track, lyrics or LRCLIB's settled none, for a reader
- *  that must not ask anyone (an export without fill). */
-export function lyricsKnown(q: LyricsQuery): boolean {
-  return cache.has(lyricsKey(q));
-}
-
 /** The cache's answer without asking anyone: the lyrics, null for LRCLIB's settled none, or
  *  undefined when nothing is known (an export without fill reads only this). */
 export function cachedLyrics(q: LyricsQuery): LyricsResult | null | undefined {
