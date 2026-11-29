@@ -17,8 +17,36 @@ function picture(
 
 describe("whether a logo can be drawn as a mark", () => {
   it("takes a cut-out wordmark, cut to its own box", () => {
-    const px = picture(100, 40, (x, y) => x >= 10 && x < 90 && y >= 12 && y < 30);
-    expect(logoVerdict(px, 100, 40)).toEqual({ x: 10, y: 12, width: 80, height: 18 });
+    // eight strokes for letters, clear between them
+    const px = picture(
+      100,
+      40,
+      (x, y) => x >= 10 && x < 90 && y >= 12 && y < 30 && (x - 10) % 10 < 5,
+    );
+    expect(logoVerdict(px, 100, 40)).toEqual({ x: 10, y: 12, width: 75, height: 18 });
+  });
+
+  it("takes a wordmark whose letters run to the picture's edges", () => {
+    // letters top to bottom and from the left edge: a third of the edge clear, the rest inked
+    const px = picture(100, 40, (x) => x % 10 < 7);
+    expect(logoVerdict(px, 100, 40)).toEqual({ x: 0, y: 0, width: 97, height: 40 });
+  });
+
+  it("refuses a filled bar with clear margins: one color would draw it as a block", () => {
+    expect(
+      logoVerdict(
+        picture(100, 40, (x, y) => x >= 10 && x < 90 && y >= 12 && y < 30),
+        100,
+        40,
+      ),
+    ).toBeNull();
+    // the name knocked out of a filled panel: still nearly all ink inside its box
+    const panel = picture(
+      100,
+      40,
+      (x, y) => x >= 10 && x < 90 && y >= 10 && y < 30 && !(y === 20 && x % 4 === 0),
+    );
+    expect(logoVerdict(panel, 100, 40)).toBeNull();
   });
 
   it("takes one cut close enough to touch the sides", () => {
@@ -27,7 +55,12 @@ describe("whether a logo can be drawn as a mark", () => {
   });
 
   it("refuses a logo on a solid ground: it would draw as a block", () => {
-    const px = picture(100, 40, (x, y) => x >= 10 && x < 90 && y >= 12 && y < 30, 255);
+    const px = picture(
+      100,
+      40,
+      (x, y) => x >= 10 && x < 90 && y >= 12 && y < 30 && x % 10 < 5,
+      255,
+    );
     expect(logoVerdict(px, 100, 40)).toBeNull();
     // a ground only a little see-through is still a ground
     expect(
