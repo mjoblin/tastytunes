@@ -704,6 +704,54 @@ describe("the second pass over lookups that didn't answer", () => {
     );
   });
 
+  it("asks the release's scans once the notes answer in the second pass, and lists them", async () => {
+    let notesAsked = 0;
+    const scans: Array<{ group: string; fill: boolean }> = [];
+    const found = {
+      ...notes,
+      musicbrainzUrl: "https://musicbrainz.org/release-group/0b8b3b8f-2c0e-4a51-9c0b-3a1f2b6d7e10",
+    };
+    const { env } = fakeEnv({
+      albumNotes: (_a, _b, fill) => {
+        notesAsked += 1;
+        return Promise.resolve(
+          !fill
+            ? { kind: "not_asked" }
+            : notesAsked === 1
+              ? { kind: "unreachable" }
+              : { kind: "found", value: found as never },
+        );
+      },
+      releaseArt: (group, _tracks, fill) => {
+        scans.push({ group, fill });
+        return Promise.resolve({
+          kind: "found",
+          value: {
+            release: "https://musicbrainz.org/release/r-2",
+            country: "GB",
+            date: "2019-03-01",
+            formats: ["CD"],
+            tracks: 3,
+            images: [
+              {
+                types: ["Back"],
+                comment: null,
+                url: "https://coverartarchive.org/release/r-2/2.jpg",
+              },
+            ],
+          },
+        });
+      },
+    });
+    const r = await exportTrack(env, root(), target(t1), opts({ fill: true }));
+    if (r.kind !== "exported") throw new Error(r.kind);
+    expect(notesAsked).toBe(2);
+    expect(scans).toEqual([{ group: "0b8b3b8f-2c0e-4a51-9c0b-3a1f2b6d7e10", fill: true }]);
+    const pictures = readJson(r.folder, "pictures/pictures.json");
+    expect(JSON.stringify(pictures)).toContain("https://musicbrainz.org/release/r-2");
+    expect(r.missing.some((m) => /release/.test(m.what))).toBe(false);
+  });
+
   it("asks an album's unanswered track again in its turn, and leaves the answered tracks alone", async () => {
     let credits = 0;
     const lyricsAsked: string[] = [];

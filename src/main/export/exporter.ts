@@ -948,7 +948,9 @@ export function exportTrack(
         rec = await trackRecordOf(env, t, opts, shared, budget, tried);
       if (budget.open && unanswered(notes.albumNotes, notes.artistNotes))
         notes = await notesOf(env, albumArtist, t.node.album, artist, "track", budget);
-      if (budget.open && unanswered(release))
+      // the scans hang on the notes' release group, so notes found only in this pass mean scans
+      // never asked (a null): asked now, and said late when the time is spent (Budget.look)
+      if (release == null || (budget.open && unanswered(release)))
         release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
       missing.push(...rec.missing);
       missing.push(
@@ -1074,7 +1076,8 @@ export function exportAlbum(
           // the first pass's record stands
         }
       }
-      if (budget.open && unanswered(release))
+      // as the track's: scans never asked because the notes answered only now are asked now
+      if (release == null || (budget.open && unanswered(release)))
         release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
       if (compilation)
         missing.push({
