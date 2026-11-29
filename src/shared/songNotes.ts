@@ -10,6 +10,11 @@ import { nameKey } from "./keys";
 export const youtubeUrl = (id: string): string =>
   `https://www.youtube.com/watch?v=${encodeURIComponent(id)}`;
 
+/** A YouTube search for a song, from a track's menu (0.17.0-rc.5): for any track, a known video
+ *  or not. Only a link: the reader's click sends its artist and title, the app asks nothing. */
+export const youtubeSearchUrl = (artist: string, title: string): string =>
+  `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`;
+
 /** The video to link among a song's: the one Wikidata prefers, else the one whose length is
  *  nearest the track's, else the first. */
 export function songVideo(
