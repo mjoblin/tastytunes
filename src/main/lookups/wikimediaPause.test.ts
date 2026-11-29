@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Fetched } from "./mb";
+
+// Wikimedia's 429 carries Retry-After: until then no Wikimedia request is sent. The pause is
+// module state, so each test takes a fresh copy, on a fake clock and a fake fetch.
+let getJson: (service: "wikidata" | "wikipedia" | "musicbrainz", url: string) => Promise<Fetched>;
+let retryAfterMs: (h: string | null, now?: number) => number | null;
+let sent: { url: string; at: number }[] = [];
+let refuse: (url: string) => string | null = () => null;
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  sent = [];
+  refuse = () => null;
+  vi.stubGlobal("fetch", (url: string | URL) => {
+    sent.push({ url: String(url), at: Date.now() });
+    const after = refuse(String(url));
+    return Promise.resolve(
+      after != null
+        ? new Response("slow down", { status: 429, headers: { "retry-after": after } })
+        : new Response("{}", { status: 200, headers: { "content-type": "application/json" } }),
+    );
+  });
+  vi.resetModules();
+  ({ getJson, retryAfterMs } = await import("./mb"));
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("Wikimedia's Retry-After", () => {
+  it("reads seconds or an HTTP date, and nothing else", () => {
+    expect(retryAfterMs("3")).toBe(3000);
+    const now = Date.parse("2026-11-29T07:00:00Z");
+    expect(retryAfterMs("Sun, 29 Nov 2026 07:00:20 GMT", now)).toBe(20_000);
+    expect(retryAfterMs("soon")).toBeNull();
+    expect(retryAfterMs(null)).toBeNull();
+  });
+
+  it("waits a short pause out and asks again once", async () => {
+    let first = true;
+    refuse = (u) => (u.includes("/Q1") && first ? ((first = false), "2") : null);
+    const got = getJson("wikidata", "http://wd/wiki/Special:EntityData/Q1.json");
+    await vi.runAllTimersAsync();
+    expect((await got).kind).toBe("ok");
+    expect(sent.length).toBe(2);
+    expect(sent[1].at - sent[0].at).toBeGreaterThanOrEqual(2000);
+  });
+
+  it("sends nothing to Wikimedia during a long pause, and leaves MusicBrainz alone", async () => {
+    refuse = (u) => (u.includes("/Q1") ? "120" : null);
+    const refused = getJson("wikidata", "http://wd/wiki/Special:EntityData/Q1.json");
+    await vi.runAllTimersAsync();
+    expect(await refused).toEqual({ kind: "error", status: 429 });
+    expect(sent.length).toBe(1);
+    // within the pause: another Wikimedia host answers as a failure, unsent
+    const article = getJson("wikipedia", "http://wiki/api/rest_v1/page/summary/X");
+    await vi.runAllTimersAsync();
+    expect((await article).kind).toBe("error");
+    expect(sent.length).toBe(1);
+    const mb = getJson("musicbrainz", "http://mb/ws/2/artist?query=x");
+    await vi.runAllTimersAsync();
+    expect((await mb).kind).toBe("ok");
+    expect(sent.length).toBe(2);
+    // after it, Wikimedia is asked again
+    vi.advanceTimersByTime(121_000);
+    const later = getJson("wikipedia", "http://wiki/api/rest_v1/page/summary/X");
+    await vi.runAllTimersAsync();
+    expect((await later).kind).toBe("ok");
+    expect(sent.length).toBe(3);
+  });
+});

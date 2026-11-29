@@ -1,0 +1,179 @@
+{
+  "entities": {
+    "Q785415": {
+      "type": "item",
+      "id": "Q785415",
+      "labels": {
+        "en": {
+          "language": "en",
+          "value": "Blur: The Best Of"
+        }
+      },
+      "sitelinks": {
+        "enwiki": {
+          "site": "enwiki",
+          "title": "Blur: The Best Of"
+        }
+      },
+      "claims": {
+        "P31": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 482994,
+                  "id": "Q482994"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          },
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P31",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 10590726,
+                  "id": "Q10590726"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P577": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P577",
+              "datavalue": {
+                "value": {
+                  "time": "+2000-10-30T00:00:00Z",
+                  "timezone": 0,
+                  "before": 0,
+                  "after": 0,
+                  "precision": 11,
+                  "calendarmodel": "http://www.wikidata.org/entity/Q1985727"
+                },
+                "type": "time"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P264": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P264",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 5465369,
+                  "id": "Q5465369"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P7937": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P7937",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 222910,
+                  "id": "Q222910"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P1552": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P1552",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 723849,
+                  "id": "Q723849"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal"
+          }
+        ],
+        "P361": [
+          {
+            "mainsnak": {
+              "snaktype": "value",
+              "property": "P361",
+              "datavalue": {
+                "value": {
+                  "entity-type": "item",
+                  "numeric-id": 83034307,
+                  "id": "Q83034307"
+                },
+                "type": "wikibase-entityid"
+              }
+            },
+            "type": "statement",
+            "rank": "normal",
+            "qualifiers": {
+              "P155": [
+                {
+                  "snaktype": "value",
+                  "property": "P155",
+                  "datavalue": {
+                    "value": {
+                      "entity-type": "item",
+                      "numeric-id": 2706610,
+                      "id": "Q2706610"
+                    },
+                    "type": "wikibase-entityid"
+                  }
+                }
+              ],
+              "P156": [
+                {
+                  "snaktype": "value",
+                  "property": "P156",
+                  "datavalue": {
+                    "value": {
+                      "entity-type": "item",
+                      "numeric-id": 889228,
+                      "id": "Q889228"
+                    },
+                    "type": "wikibase-entityid"
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  }
+}

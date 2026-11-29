@@ -8,6 +8,8 @@
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import { factsOfEntry, lookedAt, withFacts } from "./wikidata";
+import { readAlbumFacts } from "./wikidataFacts";
 
 const CACHE_MAX = 500;
 const MIN_MATCH_SCORE = 75;
@@ -109,7 +111,16 @@ export async function fetchAlbumInfo(
   const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
-  if (!force && cache.has(key)) return cache.get(key) ?? null;
+  // for someone looking (0.17.0-rc.5): a held answer has its Wikidata facts filled, and one saved
+  // before its entry was read is asked again, the held one kept if that can't finish; cover art
+  // for a list scrolling past takes the answer as it is
+  let held: AlbumInfo | null = null;
+  if (!force && cache.has(key)) {
+    const hit = cache.get(key) ?? null;
+    if (!hit || !urgent) return hit;
+    if (hit.wikidata !== undefined) return lookedAt(cache, key, hit, readAlbumFacts);
+    held = hit;
+  }
 
   let result: AlbumInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
@@ -120,8 +131,8 @@ export async function fetchAlbumInfo(
     `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
   );
   if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing to show, nothing to remember
-    return null;
+    // couldn't even search — nothing new to show, nothing to remember
+    return held;
   }
   const candidates = (
     (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
@@ -139,6 +150,8 @@ export async function fetchAlbumInfo(
       summary: null,
       wikipediaUrl: null,
       musicbrainzUrl: `https://musicbrainz.org/release-group/${match.id}`,
+      wikidata: null,
+      wikidataFacts: null,
     };
 
     const lookupGot = await ask(
@@ -159,9 +172,11 @@ export async function fetchAlbumInfo(
         .slice(0, MAX_GENRES)
         .map((t) => t.name as string);
 
-      const wiki = await wikipediaFromRels(body.relations ?? []);
+      const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
+      result.wikidata = wiki.wikidata;
+      result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readAlbumFacts);
       if (!wiki.definitive) definitive = false;
 
       // The earliest dated release carries the original label and any
@@ -198,6 +213,9 @@ export async function fetchAlbumInfo(
   }
   // no match / low score with an OK search: an answer — cache the null
 
+  // an ask again that couldn't finish keeps the answer held before it
+  if (!definitive && held) return held;
+  if (urgent && result) result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
   return result;
 }

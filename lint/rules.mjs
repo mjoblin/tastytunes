@@ -125,6 +125,19 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "wikidata-one-reader",
+    was: "S252",
+    selector: "MemberExpression[property.name='mainsnak']",
+    files: ["^src/"],
+    allow: ["^src/main/lookups/wikidataFacts\\.ts$"],
+    message:
+      "A Wikidata entry is read in one home, lookups/wikidataFacts (its ranks, precision and absent values handled once)",
+    bad: {
+      file: "src/main/lookups/commons.ts",
+      code: "const v = e.claims.P373[0].mainsnak.datavalue.value;",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:
