@@ -104,6 +104,11 @@ export interface TrackInfo {
   production: TrackCredit[];
   writing: TrackCredit[];
   musicbrainzUrl: string | null;
+  /** The song's Wikipedia summary, from the recording's work (0.17.0): null with no linked work,
+   *  a work with no page, or a medley (several works, the first only one part of it). For a
+   *  cover it is the song's page, which may open with another artist. */
+  summary: string | null;
+  wikipediaUrl: string | null;
 }
 
 // ------------------------------------------------------------------- lyrics

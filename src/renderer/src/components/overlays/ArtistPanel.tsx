@@ -58,8 +58,9 @@ const TRACK_SETTLE_MS = 2000;
  * Context drawer on Now Playing — Artist | Album | Track | Stream tabs.
  * Artist: a MusicBrainz-matched artist with a Wikipedia summary. Album:
  * release-group facts (year, type, label, genre tags, release-level credits)
- * plus a Wikipedia summary when one is linked. Track: who is actually ON the
- * playing recording — performers, production, writing — from recording-level
+ * plus a Wikipedia summary when one is linked. Track: the song's Wikipedia summary when its
+ * work links one, then who is actually ON the playing recording — performers, production,
+ * writing — from recording-level
  * relationships (the album tab deliberately stays release-level; per-track is
  * the budget-safe place for this depth). Stream: device truth — what the
  * streamer reports about what is playing, plus the library's file facts for
@@ -278,7 +279,13 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
       ? ""
       : [albumInfo.year, albumInfo.type, albumInfo.label].filter(Boolean).join(FACT_SEP);
   const wikipediaUrl =
-    tab === "artist" ? artistInfo?.wikipediaUrl : tab === "album" ? albumInfo?.wikipediaUrl : null;
+    tab === "artist"
+      ? artistInfo?.wikipediaUrl
+      : tab === "album"
+        ? albumInfo?.wikipediaUrl
+        : tab === "track"
+          ? trackInfo?.wikipediaUrl
+          : null;
   const musicbrainzUrl =
     tab === "artist"
       ? artistInfo?.musicbrainzUrl
@@ -477,6 +484,16 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
             <div className="font-display font-bold text-[19px] tracking-tight">
               {trackInfo.title}
             </div>
+            {/* the song's own page, above its credits as the Album tab's summary sits; with no
+                page linked, the credits alone and no line about the absence */}
+            {trackInfo.summary && (
+              <p
+                className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+                data-track-summary
+              >
+                {trackInfo.summary}
+              </p>
+            )}
             {trackGroups.length === 0 ? (
               <p className="text-[13px] text-faint">
                 Matched on MusicBrainz, but no personnel are recorded for this track.

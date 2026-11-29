@@ -4,7 +4,9 @@ import { DEFAULT_SETTINGS } from "@shared/model";
 const settings = { ...DEFAULT_SETTINGS };
 vi.mock("../data/persist", () => ({ getSettings: () => settings }));
 const mbFetch = vi.fn<(url: string, urgent?: boolean) => Promise<unknown>>();
-vi.mock("./mb", () => ({
+vi.mock("./mb", async (importOriginal) => ({
+  // the pure helpers as they are, the network faked
+  hitsWithoutVideos: (await importOriginal<typeof import("./mb")>()).hitsWithoutVideos,
   MB: "http://mb.test",
   mbFetch: (url: string, urgent?: boolean) => mbFetch(url, urgent),
 }));
@@ -65,6 +67,12 @@ describe("a station's song, read for a cover", () => {
 });
 
 describe("the albums whose cover stands for the song", () => {
+  it("finds the song's own record when a video of it tops the search", () => {
+    const video = { ...rec("Song 2", "Blur", [["video-rg", "Album", "2000-10-30"]]), video: true };
+    const audio = rec("Song 2", "Blur", [["blur-rg", "Album", "1997-02-10"]], 55);
+    expect(coverGroups([video, audio], "Blur", "Song 2")).toEqual(["blur-rg"]);
+  });
+
   it("is the official album first, then a single, the earliest of each", () => {
     const got = coverGroups(
       [

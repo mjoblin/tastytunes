@@ -67,3 +67,22 @@ describe("a disk cache's reads", () => {
     expect(existsSync(fileOf("nothingchanged"))).toBe(false);
   });
 });
+
+describe("a disk cache's own version", () => {
+  it("sets aside a file saved under another version, once, and keeps its own", () => {
+    const old = new DiskCache<string | null>("versioned", 10);
+    old.set("blur|song 2", null);
+    old.flush();
+    const raised = new DiskCache<string | null>("versioned", 10, 2);
+    // the old file's settled none is gone: nothing is known, so the track is asked again
+    expect(raised.has("blur|song 2")).toBe(false);
+    raised.set("blur|song 2", "found");
+    raised.flush();
+    expect(
+      (JSON.parse(readFileSync(fileOf("versioned"), "utf8")) as { version: number }).version,
+    ).toBe(2);
+    const again = new DiskCache<string | null>("versioned", 10, 2);
+    expect(again.get("blur|song 2")).toBe("found");
+    rmSync(fileOf("versioned"), { force: true });
+  });
+});
