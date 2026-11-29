@@ -95,6 +95,15 @@ describe("the recording's video", () => {
     expect(recordingVideo(info("2002", 2002, null, { performance: ["cover"] }), 121)).toBeNull();
     expect(recordingVideo(info("1997", 1999, null, { performance: ["live"] }), 121)).toBeNull();
   });
+
+  it("is none for a re-recording: the song's year and the recording's both known and different", () => {
+    expect(recordingVideo(info("2012", 2012, null, { songYear: 1997 }), 121)).toBeNull();
+    // either year unknown: the video stays
+    expect(recordingVideo(info("2012", 2012, null, { songYear: null }), 121)?.id).toBe(
+      "SSbBvKaM6sk",
+    );
+    expect(recordingVideo(info(null, 2012, null, { songYear: 1997 }), 121)?.id).toBe("SSbBvKaM6sk");
+  });
 });
 
 describe("the song's video", () => {

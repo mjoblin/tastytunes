@@ -204,7 +204,10 @@ export function trackNeedsLook(a: TrackInfo): boolean {
  * to its song), the song's links when it is one song, then the entry and the names. The credits,
  * the summary and the article held are kept, and no search is made, so a track once found is
  * never saved as nothing found. A request that fails keeps the held answer (asked again on the
- * next look); an id MusicBrainz no longer knows marks the new facts as none.
+ * next look); an id MusicBrainz no longer knows marks the new facts as none. The playing album's
+ * year can be missing after it: an answer by id lists at most 25 of the recording's releases
+ * (a search lists them all), so a recording on more than 25 may not list the album playing, and
+ * the first-released line then waits for Wikidata's album instead. Never a wrong year, only none.
  */
 async function toppedUp(key: string, held: TrackInfo, album: string | null): Promise<TrackInfo> {
   const id = mbIdIn(held.musicbrainzUrl, "recording");

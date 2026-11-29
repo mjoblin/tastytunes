@@ -38,12 +38,16 @@ function anotherPerformance(info: Pick<TrackInfo, "performance">): boolean {
 }
 
 /** The song's video for this recording (0.17.0-rc.5): songVideo's pick, none for a cover or a
- *  live take (the video is the original's). The Track tab and the export both take it here. */
+ *  live take, nor for a re-recording (Wikidata's year for the song and the recording's both known
+ *  and different): the video is the original's. The Track tab and the export both take it here. */
 export function recordingVideo(
-  info: Pick<TrackInfo, "performance" | "wikidataFacts">,
+  info: Pick<TrackInfo, "firstReleased" | "performance" | "wikidataFacts">,
   durationSecs: number | null,
 ): SongVideo | null {
   if (anotherPerformance(info)) return null;
+  const songYear = info.wikidataFacts?.released?.year ?? null;
+  const recordingYear = yearOf(info.firstReleased);
+  if (songYear != null && recordingYear != null && songYear !== recordingYear) return null;
   return songVideo(info.wikidataFacts?.videos ?? [], durationSecs);
 }
 
