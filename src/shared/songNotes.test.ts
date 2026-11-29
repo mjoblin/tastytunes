@@ -57,7 +57,7 @@ describe("where a song first came out", () => {
     expect(firstRelease(info("1997", null), "Blur: The Best Of")).toBeNull();
   });
 
-  it("names the song's album only when it is this recording's: not for a cover, a live take, or another year", () => {
+  it("names the song's album only when it is this recording's: not for a cover, a live take, or a later recording", () => {
     // a cover recorded in 2002 of a song from a 1994 album
     expect(
       firstRelease(
@@ -72,7 +72,7 @@ describe("where a song first came out", () => {
         "Best of Live",
       ),
     ).toEqual({ year: 1992, album: null });
-    // Wikidata's song is of another year than the recording, unmarked: the album is not named
+    // the recording is later than Wikidata dates the song, unmarked: the album is not named
     expect(
       firstRelease(info("2002", 2010, "The Downward Spiral", { songYear: 1994 }), "Hits"),
     ).toEqual({
@@ -103,6 +103,26 @@ describe("the recording's video", () => {
       "SSbBvKaM6sk",
     );
     expect(recordingVideo(info(null, 2012, null, { songYear: 1997 }), 121)?.id).toBe("SSbBvKaM6sk");
+  });
+});
+
+describe("another recording than the song's original", () => {
+  // the album's recording out in 1991, Wikidata dating the song by its single, the year after
+  const single = info("1991-09-24", 2003, "Blood Sugar Sex Magik", { songYear: 1992 });
+  // the song re-recorded in 2012 and played from a 2015 collection, Wikidata dating it to 1997
+  const remake = info("2012", 2015, "Blur", { songYear: 1997 });
+
+  it("is not a single released the year after its album: it keeps its video and its album", () => {
+    expect(recordingVideo(single, 264)?.id).toBe("SSbBvKaM6sk");
+    expect(firstRelease(single, "Greatest Hits")).toEqual({
+      year: 1991,
+      album: "Blood Sugar Sex Magik",
+    });
+  });
+
+  it("is a later re-recording: it loses both", () => {
+    expect(recordingVideo(remake, 121)).toBeNull();
+    expect(firstRelease(remake, "Remakes")).toEqual({ year: 2012, album: null });
   });
 });
 
