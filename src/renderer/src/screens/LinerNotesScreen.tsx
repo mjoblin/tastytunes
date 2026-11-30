@@ -4,6 +4,7 @@ import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
+import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { TrackMeasures } from "@/components/liner/TrackMeasures";
 import { LyricsFollowing } from "@/components/liner/LyricsFollowing";
 import { AlbumRidge } from "@/components/liner/AlbumRidge";
@@ -85,10 +86,12 @@ function Leaves({
   copy: TrackOnCopy | null;
 }): React.JSX.Element {
   const record = useLinerRecord(subject, copy);
+  // its tracks measured on opening, so every figure arrives (the pass while it plays, or a sweep)
+  const measuring = useMeasureOnOpen(copy);
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 grid grid-cols-1 gap-3 overflow-y-auto @min-[56rem]:overflow-visible @min-[56rem]:gap-0 @min-[56rem]:grid-cols-[minmax(270px,0.82fr)_1px_minmax(0,1.25fr)]">
       <Leaf side="left" label="The record">
-        <RecordLeaf subject={subject} copy={copy} record={record} />
+        <RecordLeaf subject={subject} copy={copy} record={record} measuring={measuring} />
       </Leaf>
       <div
         aria-hidden

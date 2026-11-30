@@ -20,9 +20,12 @@ import type { LinerSubject } from "./useLinerSubject";
 export function LinerTracks({
   subject,
   copy,
+  measuring,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy;
+  /** How far the album's measuring has got (lib/albumOnPlay useAlbumAnalyzing); null when idle. */
+  measuring: { at: number; of: number } | null;
 }): React.JSX.Element {
   const keys = useMemo(() => copy.tracks.map((t) => audioAnalysisKey(t)), [copy.tracks]);
   const known = useKnownDrs(keys);
@@ -36,6 +39,16 @@ export function LinerTracks({
   );
   return (
     <>
+      {measuring && (
+        <div
+          className="text-[12px] text-faint motion-safe:animate-pulse"
+          data-liner-measuring-album
+        >
+          {measuring.at > 0 && measuring.of > 0
+            ? `Analyzing ${measuring.at} of ${measuring.of} tracks…`
+            : "Analyzing the album…"}
+        </div>
+      )}
       <DrBars tracks={copy.tracks} keys={keys} drs={drs} playing={playing} />
       <TrackList copy={copy} drs={drs} keys={keys} playing={playing} />
       <PlaysLine subject={subject} track={copy.tracks[copy.at]} />

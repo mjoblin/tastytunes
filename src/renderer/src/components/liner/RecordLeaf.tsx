@@ -33,10 +33,12 @@ export function RecordLeaf({
   subject,
   copy,
   record,
+  measuring,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
+  measuring: { at: number; of: number } | null;
 }): React.JSX.Element {
   const scans = record?.scans ?? null;
   // -1: the library's cover; a scan's place otherwise
@@ -67,7 +69,7 @@ export function RecordLeaf({
           <AlbumChips copy={copy} />
           <AlbumActions copy={copy} />
           <EtchedLine copy={copy} record={record ?? null} subject={subject} />
-          <LinerTracks subject={subject} copy={copy} />
+          <LinerTracks subject={subject} copy={copy} measuring={measuring} />
         </>
       )}
       {scans && reading != null && (
