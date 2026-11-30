@@ -23,7 +23,7 @@ import { playingQueueEntry } from "@/lib/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
-import { trackMenuItems } from "@/lib/mediaMenus";
+import { playingSongItems, playingSongOf, trackMenuItems } from "@/lib/mediaMenus";
 import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
@@ -174,6 +174,10 @@ export function NowPlayingScreen(): React.JSX.Element {
   const playingEntry = playingQueueEntry(queue, playState, effectivePlayId);
   const linkable = !displayMode && !meta.isRadio && playingEntry != null && queueSourceActive;
   const entryRef = linkable && playingEntry ? fromQueueItem(playingEntry) : null;
+  // a song from outside the library (radio, AirPlay, a streaming service, a CD) has a menu too,
+  // with only the verbs that need no library (its YouTube search, the search pivot)
+  const otherSong = !displayMode && !entryRef ? playingSongOf(meta) : null;
+  const hasArtMenu = entryRef != null || otherSong != null;
   const entryArtist = linkable ? (playingEntry?.metadata?.artist ?? null) : null;
 
   // Title/artist/album/badges render from a SETTLED snapshot and fade as one
@@ -505,6 +509,14 @@ export function NowPlayingScreen(): React.JSX.Element {
           })}
         />
       )}
+      {artMenu && otherSong && (
+        <RowMenu
+          title={otherSong.title}
+          at={artMenu}
+          onClose={() => setArtMenu(null)}
+          items={playingSongItems(otherSong)}
+        />
+      )}
       {playlistAt && (
         <AddToPlaylistPanel
           label={meta.title ?? "this track"}
@@ -562,7 +574,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               className="group relative"
               style={{ width: art.size, height: art.size }}
               onContextMenu={(e) => {
-                if (!entryRef) return;
+                if (!hasArtMenu) return;
                 e.preventDefault();
                 setArtMenu(menuAt(e));
               }}
@@ -639,7 +651,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                   <Sparkles size={16} />
                 </button>
               )}
-              {entryRef && (
+              {hasArtMenu && (
                 <button
                   onClick={(e) => {
                     const r = e.currentTarget.getBoundingClientRect();
@@ -662,7 +674,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               )}
               <CornerResizeHandle
                 corner={mirrored ? "bottom-left" : "bottom-right"}
-                compact={entryRef != null && !mirrored}
+                compact={hasArtMenu && !mirrored}
                 dragging={art.dragging}
                 snapped={art.snapped}
                 handleProps={art.handleProps}
