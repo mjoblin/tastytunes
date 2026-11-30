@@ -79,6 +79,7 @@ import type {
   SleepTimer,
   TrackInfo,
   TrackInfoQuery,
+  AlbumRecord,
   AlbumReleasePick,
   AlbumReleaseRef,
   AlbumReleaseState,
@@ -508,6 +509,9 @@ export interface TastyTunesApi {
   /** The releases the copy could be, asked of MusicBrainz; null when it didn't answer, no ready
    *  index holds the copy, or Liner notes is off. */
   albumReleaseChoices(ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null>;
+  /** The record in hand for the Liner Notes screen: the copy's release (matched now when it has
+   *  none) and its scans; null when no ready index holds the copy, or Liner notes is off. */
+  albumRecord(ref: AlbumReleaseRef): Promise<AlbumRecord | null>;
   /** A person's pick of the copy's release (a release, none, or matching again), kept as a
    *  choice that stands; the state after it, or why it couldn't be kept. */
   chooseAlbumRelease(
@@ -786,6 +790,7 @@ export const IPC = {
   albumRelease: "tt:albumRelease",
   albumReleaseChoices: "tt:albumReleaseChoices",
   chooseAlbumRelease: "tt:chooseAlbumRelease",
+  albumRecord: "tt:albumRecord",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",

@@ -1,15 +1,9 @@
-import { Disc3, RadioTower } from "lucide-react";
-import { useStore } from "@/store";
-import { cx, deriveNowPlaying } from "@/lib/format";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { cx } from "@/lib/format";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
-import { ArtImage } from "@/components/media/ArtImage";
-import { useDecodedArt } from "@/hooks/useDecodedArt";
-import { useBestArt } from "@/lib/bestArt";
-import { useRadioCover } from "@/lib/radioCover";
-import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
+import { useLinerRecord } from "@/components/liner/useLinerRecord";
+import { RecordLeaf } from "@/components/liner/RecordLeaf";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2): the sleeve opened flat. The left leaf is
@@ -87,10 +81,11 @@ function Leaves({
   subject: LinerSubject;
   copy: TrackOnCopy | null;
 }): React.JSX.Element {
+  const record = useLinerRecord(subject, copy);
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 grid grid-cols-1 gap-3 overflow-y-auto @min-[56rem]:overflow-visible @min-[56rem]:gap-0 @min-[56rem]:grid-cols-[minmax(270px,0.82fr)_1px_minmax(0,1.25fr)]">
       <Leaf side="left" label="The record">
-        <Sleeve subject={subject} copy={copy} />
+        <RecordLeaf subject={subject} copy={copy} record={record} />
       </Leaf>
       <div
         aria-hidden
@@ -106,56 +101,5 @@ function Leaves({
         </section>
       </Leaf>
     </div>
-  );
-}
-
-/** The cover as the hero shows it, the album's name and its first facts. */
-function Sleeve({
-  subject,
-  copy,
-}: {
-  subject: LinerSubject;
-  copy: TrackOnCopy | null;
-}): React.JSX.Element {
-  const playState = useStore((s) => s.playState);
-  const nowPlaying = useStore((s) => s.nowPlaying);
-  const queueSourceActive = useQueueSourceActive();
-  const meta = deriveNowPlaying(playState, nowPlaying);
-  const heroQuery =
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null;
-  const playingArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
-  const { art } = useDecodedArt(subject.playing ? playingArt : subject.artUrl);
-  const year = copy?.album.year ?? null;
-  const facts = [year != null ? String(year) : null, copy?.album.artist ?? subject.artist]
-    .filter((p): p is string => !!p)
-    .join(FACT_SEP);
-  return (
-    <>
-      <div className="self-center w-full max-w-[250px]" data-liner-sleeve>
-        <div className="aspect-square rounded-xl overflow-hidden ring-1 ring-edge2 shadow-[0_16px_40px_rgb(0_0_0/0.4)]">
-          <ArtImage
-            src={art}
-            className="w-full h-full object-cover"
-            fallback={
-              <div className="w-full h-full bg-raised flex items-center justify-center">
-                {subject.isRadio ? (
-                  <RadioTower size={56} strokeWidth={1} className="text-faint" />
-                ) : (
-                  <Disc3 size={56} strokeWidth={1} className="text-faint" />
-                )}
-              </div>
-            }
-          />
-        </div>
-      </div>
-      <div className="flex flex-col gap-1">
-        <div className="font-display font-bold text-[22px] leading-[1.15] tracking-tight">
-          {copy?.album.title ?? subject.album ?? subject.title}
-        </div>
-        {facts && <div className="text-[12.5px] text-dim">{facts}</div>}
-      </div>
-    </>
   );
 }

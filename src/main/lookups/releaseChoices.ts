@@ -1,6 +1,7 @@
 import {
   albumCopyOf,
   albumTracksOf,
+  type AlbumRecord,
   type AlbumReleasePick,
   type AlbumReleaseRef,
   type AlbumReleaseState,
@@ -17,6 +18,7 @@ import { MB, mbFetch, type Fetched } from "./mb";
 import { keepRelease, keptRelease, releaseAnswer } from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
+import { fetchReleaseArt } from "./releaseArt";
 import { forgetTrackInfo } from "./trackInfo";
 
 /**
@@ -217,6 +219,30 @@ export async function pickFor(
   return { ok: true, state: stateOf(c) };
 }
 
+/**
+ * The record in hand for the Liner Notes screen: the copy's state, its match made now when it has
+ * none (someone is looking, as the Track tab's look does), and the matched release's scans when
+ * `scansOn` (Missing album art, the switch that names the archive): the export's choice of scans,
+ * the copy's own pressing first (lookups/releaseArt).
+ */
+export async function recordFor(
+  c: CopyOnRef,
+  scansOn: boolean,
+  deps: ChoiceDeps,
+): Promise<AlbumRecord> {
+  if (!matchOf(c.key))
+    await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host())).catch(() => null);
+  const state = stateOf(c);
+  const id = state.match?.release;
+  const group = id ? keptRelease(id)?.["release-group"]?.id : null;
+  if (!scansOn || !id || !group) return { state, scans: null };
+  const art = await fetchReleaseArt(group, c.tracks.length, id).catch(() => null);
+  return {
+    state,
+    scans: art && art !== "unreachable" && art.images.length > 0 ? art.images : null,
+  };
+}
+
 /** The chooser's three calls as the IPC answers them, the copy found in the ready indexes. */
 export const releaseChooser = (host: () => string | null) => {
   const deps = defaults(host);
@@ -229,6 +255,10 @@ export const releaseChooser = (host: () => string | null) => {
     choices: async (ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null> => {
       const c = find(ref);
       return c ? choicesFor(c, deps) : null;
+    },
+    record: async (ref: AlbumReleaseRef, scansOn: boolean): Promise<AlbumRecord | null> => {
+      const c = find(ref);
+      return c ? recordFor(c, scansOn, deps) : null;
     },
     pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
       const c = find(ref);

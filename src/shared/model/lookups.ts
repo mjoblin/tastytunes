@@ -242,6 +242,25 @@ export interface AlbumReleaseState {
   release: ReleaseChoice | null;
 }
 
+/** One scan of a release on the Cover Art Archive (the back cover, a booklet page, the disc), as
+ *  the Liner Notes screen shows it. */
+export interface ReleaseScan {
+  /** The archive's types for it: Front, Back, Booklet, Medium, Tray and the like. */
+  types: string[];
+  comment: string | null;
+  /** The 1200 px rendering where the archive has one. */
+  url: string;
+}
+
+/** The record in hand (0.18.0, the Liner Notes screen): the copy's release as the chooser knows
+ *  it, and the matched release's scans. */
+export interface AlbumRecord {
+  state: AlbumReleaseState;
+  /** null when the copy matched no release, the archive holds none of it, or Missing album art
+   *  is off. */
+  scans: ReleaseScan[] | null;
+}
+
 /** A person's pick in the chooser: a release (its id or MusicBrainz link), none of them, or
  *  matching it again. */
 export type AlbumReleasePick = { release: string } | { none: true } | { again: true };

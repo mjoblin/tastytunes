@@ -1,0 +1,331 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Disc3, Heart, ListPlus, Loader2, Play, Radio, RadioTower } from "lucide-react";
+import type { AlbumRecord, ReleaseScan, TrackOnCopy } from "@shared/model";
+import { useStore } from "@/store";
+import { cx, deriveNowPlaying } from "@/lib/format";
+import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
+import { artSrc } from "@/lib/artSrc";
+import { useBestArt } from "@/lib/bestArt";
+import { useRadioCover } from "@/lib/radioCover";
+import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { fromNode, refToFavorite, refToPlaylistItem } from "@/lib/mediaRef";
+import { playAlbumNode, saveRefToPreset } from "@/lib/mediaActions";
+import { useAlbumDrOf } from "@/lib/audioAnalysis";
+import { useDecodedArt } from "@/hooks/useDecodedArt";
+import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
+import { ArtImage } from "@/components/media/ArtImage";
+import { DrChip, LufsChip } from "@/components/media/Waveform";
+import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
+import { PresetPicker } from "@/components/library/LibraryMenus";
+import { ScanReader } from "./ScanReader";
+import { scanName, useScanPicture } from "./scans";
+import type { LinerSubject } from "./useLinerSubject";
+
+/**
+ * THE RECORD IN HAND (0.18.0, Liner Notes step 2), the left leaf's top: the cover, the matched
+ * release's scans as a strip under it (a scan shown on the stage when picked, the stage opening the
+ * reader), the album's name and facts, its format, DR and loudness, its actions, and the etched
+ * line, the copy's label, catalog number, year, source, format, DR and track count, as a record's
+ * run-out groove is stamped. The words "wrong album?" open the release chooser, as on the panel.
+ */
+export function RecordLeaf({
+  subject,
+  copy,
+  record,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy | null;
+  record: AlbumRecord | null | undefined;
+}): React.JSX.Element {
+  const scans = record?.scans ?? null;
+  // -1: the library's cover; a scan's place otherwise
+  const [shown, setShown] = useState(-1);
+  const [reading, setReading] = useState<number | null>(null);
+  useEffect(() => setShown(-1), [scans]);
+  const album = copy?.album ?? null;
+  const year = album?.year ?? null;
+  const facts = [year != null ? String(year) : null, album?.artist ?? subject.artist]
+    .filter((p): p is string => !!p)
+    .join(FACT_SEP);
+  return (
+    <>
+      <Stage
+        subject={subject}
+        scan={scans && shown >= 0 ? scans[shown] : null}
+        onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
+      />
+      {scans && <ScanStrip scans={scans} shown={shown} onShow={setShown} />}
+      <div className="flex flex-col gap-1">
+        <div className="font-display font-bold text-[22px] leading-[1.15] tracking-tight">
+          {album?.title ?? subject.album ?? subject.title}
+        </div>
+        {facts && <div className="text-[12.5px] text-dim">{facts}</div>}
+      </div>
+      {album && copy && (
+        <>
+          <AlbumChips copy={copy} />
+          <AlbumActions copy={copy} />
+          <EtchedLine copy={copy} record={record ?? null} subject={subject} />
+        </>
+      )}
+      {scans && reading != null && (
+        <ScanReader
+          scans={scans}
+          start={reading}
+          title={album?.title ?? subject.album ?? ""}
+          onClose={() => setReading(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/** The cover as the hero shows it, or the scan picked from the strip. */
+function Stage({
+  subject,
+  scan,
+  onOpen,
+}: {
+  subject: LinerSubject;
+  scan: ReleaseScan | null;
+  onOpen: (() => void) | null;
+}): React.JSX.Element {
+  const playState = useStore((s) => s.playState);
+  const nowPlaying = useStore((s) => s.nowPlaying);
+  const queueSourceActive = useQueueSourceActive();
+  const meta = deriveNowPlaying(playState, nowPlaying);
+  const heroQuery =
+    !meta.isRadio && meta.title
+      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
+      : null;
+  const playingArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
+  const { art: cover } = useDecodedArt(subject.playing ? playingArt : subject.artUrl);
+  const scanArt = useScanPicture(scan?.url ?? null);
+  const art = scan ? scanArt : cover;
+  const box = (
+    <div className="relative aspect-square rounded-xl overflow-hidden ring-1 ring-edge2 shadow-[0_16px_40px_rgb(0_0_0/0.4)] bg-raised">
+      <ArtImage
+        src={art}
+        className={cx("w-full h-full", scan ? "object-contain" : "object-cover")}
+        fallback={
+          <div className="w-full h-full flex items-center justify-center">
+            {scan ? (
+              <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
+            ) : subject.isRadio ? (
+              <RadioTower size={56} strokeWidth={1} className="text-faint" />
+            ) : (
+              <Disc3 size={56} strokeWidth={1} className="text-faint" />
+            )}
+          </div>
+        }
+      />
+    </div>
+  );
+  return (
+    <div className="self-center w-full max-w-[250px]" data-liner-sleeve>
+      {onOpen ? (
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label="Open the scans"
+          data-tip="Open the scans"
+          className="tip-bottom block w-full rounded-xl cursor-zoom-in"
+        >
+          {box}
+        </button>
+      ) : (
+        box
+      )}
+    </div>
+  );
+}
+
+/** The release's scans as small squares, the shown one ringed; a word under them says which. */
+function ScanStrip({
+  scans,
+  shown,
+  onShow,
+}: {
+  scans: readonly ReleaseScan[];
+  shown: number;
+  onShow(at: number): void;
+}): React.JSX.Element {
+  const which = shown >= 0 ? scans[shown] : null;
+  return (
+    <div className="flex flex-col gap-1.5" data-liner-scans={scans.length}>
+      <div className="flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none]">
+        {scans.map((s, i) => (
+          <button
+            key={s.url}
+            type="button"
+            aria-pressed={i === shown}
+            aria-label={`${scanName(s)}, ${i + 1} of ${scans.length}`}
+            onClick={() => onShow(i === shown ? -1 : i)}
+            className={cx(
+              "flex-none w-[34px] h-[34px] rounded-[5px] overflow-hidden ring-1 ring-edge2 bg-raised",
+              i === shown && "outline outline-2 outline-offset-1 outline-accent",
+            )}
+          >
+            <ArtImage src={artSrc(s.url, 34)} lazy fallback={<span />} />
+          </button>
+        ))}
+      </div>
+      <div className="microlabel text-dim">
+        {which
+          ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length} scans`
+          : `${scans.length} ${scans.length === 1 ? "scan" : "scans"} of this release`}
+      </div>
+    </div>
+  );
+}
+
+/** The album's format, its DR and its loudness, as its page shows them. */
+function AlbumChips({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
+  const drOf = useAlbumDrOf();
+  const dr = drOf(copy.album);
+  const chips = albumFormatChips(copy.tracks);
+  if (chips.length === 0 && !dr) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5" data-liner-chips>
+      {chips.map((b) => (
+        <span key={b} className="badge">
+          {b}
+        </span>
+      ))}
+      {dr != null && dr.dr > 0 && <DrChip dr={dr.dr} of="album" />}
+      {dr?.lufs != null && <LufsChip lufs={dr.lufs} />}
+    </div>
+  );
+}
+
+/** Play the album, its heart, add it to a playlist, save it to a preset: the app's own verbs. */
+function AlbumActions({ copy }: { copy: TrackOnCopy }): React.JSX.Element {
+  const favorites = useStore((s) => s.favorites);
+  const ref = useMemo(() => fromNode(copy.album), [copy.album]);
+  const fav = useMemo(() => refToFavorite(ref), [ref]);
+  const hearted = fav != null && isFavorited(fav, favorites);
+  const [playlistAt, setPlaylistAt] = useState<{ x: number; y: number } | null>(null);
+  const [presetAt, setPresetAt] = useState<{ x: number; y: number } | null>(null);
+  const playlistBtn = useRef<HTMLButtonElement | null>(null);
+  const presetBtn = useRef<HTMLButtonElement | null>(null);
+  const below = (el: HTMLElement | null): { x: number; y: number } => {
+    const r = el?.getBoundingClientRect();
+    return { x: r ? r.left : 0, y: r ? r.bottom + 6 : 0 };
+  };
+  const icon =
+    "w-[31px] h-[31px] rounded-full ring-1 ring-edge2 bg-veil grid place-items-center text-dim hover:text-ink motion-safe:active:scale-90 transition-all";
+  return (
+    <div className="flex flex-wrap items-center gap-2" data-liner-actions>
+      <button
+        type="button"
+        onClick={() => void playAlbumNode(copy.album)}
+        className="inline-flex items-center gap-[7px] rounded-full pl-[11px] pr-[14px] py-2 bg-accent text-bg font-semibold text-[12.5px] motion-safe:active:scale-95 transition-transform"
+      >
+        <Play size={11} fill="currentColor" />
+        Play album
+      </button>
+      {fav && (
+        <button
+          type="button"
+          onClick={() => void toggleFavorite(fav)}
+          aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
+          data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
+          className={cx(icon, "tip-bottom", hearted && "text-accent")}
+        >
+          <Heart size={14} fill={hearted ? "currentColor" : "none"} />
+        </button>
+      )}
+      <button
+        ref={playlistBtn}
+        type="button"
+        onClick={() => setPlaylistAt(below(playlistBtn.current))}
+        aria-label="Add to playlist"
+        data-tip="Add to playlist"
+        className={cx(icon, "tip-bottom")}
+      >
+        <ListPlus size={14} />
+      </button>
+      <button
+        ref={presetBtn}
+        type="button"
+        onClick={() => setPresetAt(below(presetBtn.current))}
+        aria-label="Save to preset"
+        data-tip="Save to preset"
+        className={cx(icon, "tip-bottom")}
+      >
+        <Radio size={14} />
+      </button>
+      {playlistAt && (
+        <AddToPlaylistPanel
+          label={copy.album.title}
+          at={playlistAt}
+          onClose={() => setPlaylistAt(null)}
+          resolve={() => Promise.resolve(copy.tracks.map((t) => refToPlaylistItem(fromNode(t))))}
+        />
+      )}
+      {presetAt && (
+        <PresetPicker
+          picker={{ node: { title: copy.album.title }, ...presetAt }}
+          onClose={() => setPresetAt(null)}
+          onSave={async (slot, name) => {
+            await saveRefToPreset(ref, slot, name);
+            setPresetAt(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** The etched line: the copy's label and catalog number (its matched release's), year, the
+ *  release's format, the files' format, its DR and track count; and the way to the release
+ *  chooser. */
+function EtchedLine({
+  copy,
+  record,
+  subject,
+}: {
+  copy: TrackOnCopy;
+  record: AlbumRecord | null;
+  subject: LinerSubject;
+}): React.JSX.Element {
+  const setReleaseChooser = useStore((s) => s.setReleaseChooser);
+  const drOf = useAlbumDrOf();
+  const dr = drOf(copy.album);
+  const release = record?.state.release ?? null;
+  const year =
+    release?.date?.slice(0, 4) ?? (copy.album.year != null ? String(copy.album.year) : null);
+  const source = release?.formats.length ? [...new Set(release.formats)].join(" and ") : null;
+  const parts = [
+    release?.label ?? null,
+    release?.catalog ?? null,
+    year,
+    source,
+    ...albumFormatChips(copy.tracks).slice(1),
+    dr != null && dr.dr > 0 ? `DR${dr.dr}` : null,
+    `${copy.tracks.length} ${copy.tracks.length === 1 ? "track" : "tracks"}`,
+  ].filter((p): p is string => !!p);
+  const query = {
+    artist: subject.artist ?? "",
+    title: subject.title,
+    album: subject.album,
+    duration: subject.duration,
+  };
+  return (
+    <div className="flex flex-col items-center gap-1.5 pt-1" data-liner-etched>
+      <div className="font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint text-center">
+        {parts.join(FACT_SEP)}
+      </div>
+      {subject.artist && (
+        <button
+          type="button"
+          onClick={() => setReleaseChooser({ playing: query })}
+          className="microlabel text-faint hover:text-ink"
+          data-liner-wrong-album
+        >
+          wrong album?
+        </button>
+      )}
+    </div>
+  );
+}

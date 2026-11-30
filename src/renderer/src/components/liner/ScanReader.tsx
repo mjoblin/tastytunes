@@ -1,0 +1,145 @@
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import type { ReleaseScan } from "@shared/model";
+import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
+import { ModalShell } from "@/components/chrome/Overlay";
+import { CloseButton } from "@/components/controls/CloseButton";
+import { scanName, useScanPicture } from "./scans";
+
+/**
+ * THE SCANS' READER (0.18.0, Liner Notes step 2): a release's scans read as a booklet, two pages
+ * at a time (a raw scan dropped on the screen is a print layout nobody can read), the arrow keys
+ * and the two arrows turning a spread; a page clicked opens alone at its full size to pan around,
+ * and clicked again returns to the spread. Escape closes it.
+ */
+export function ScanReader({
+  scans,
+  start,
+  title,
+  onClose,
+}: {
+  scans: readonly ReleaseScan[];
+  start: number;
+  title: string;
+  onClose(): void;
+}): React.JSX.Element {
+  const [at, setAt] = useState(start - (start % 2));
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  const last = scans.length - 1;
+  const turn = (by: number): void => {
+    setZoomed(null);
+    setAt((a) => Math.min(Math.max(a + by, 0), last - (last % 2)));
+  };
+  // the reader takes the keyboard as it opens, so the arrows reach it (the modal holds focus)
+  const keys = useRef<HTMLDivElement | null>(null);
+  useEffect(() => keys.current?.focus(), []);
+  const pages = zoomed != null ? [zoomed] : [at, at + 1].filter((i) => i <= last);
+  const where = pages.length === 2 ? `${pages[0] + 1}–${pages[1] + 1}` : `${pages[0] + 1}`;
+  return (
+    <ModalShell
+      open
+      onClose={onClose}
+      escapeCloses
+      label={`Scans of ${title}`}
+      className="w-[min(92vw,1400px)] h-[88vh] flex flex-col p-4"
+    >
+      {/* the arrows turn a spread: heard here, inside the modal that holds the keyboard */}
+      <div
+        ref={keys}
+        tabIndex={-1}
+        className="flex-1 min-h-0 flex flex-col outline-none"
+        onKeyDown={(e) => {
+          if (e.key === "ArrowRight") turn(2);
+          else if (e.key === "ArrowLeft") turn(-2);
+        }}
+      >
+        <div className="flex items-center gap-3 pb-3" data-scan-reader>
+          <div className="flex-1 min-w-0 microlabel text-dim truncate">
+            {pages.map((i) => scanName(scans[i])).join(" / ")}
+            {FACT_SEP}
+            {where} of {scans.length}
+          </div>
+          <CloseButton onClick={onClose} />
+        </div>
+        <div className="flex-1 min-h-0 flex items-stretch gap-2">
+          <Turn dir="back" disabled={zoomed == null && at === 0} onClick={() => turn(-2)} />
+          <div
+            className={cx(
+              "flex-1 min-w-0 min-h-0 flex gap-2",
+              zoomed != null ? "overflow-auto" : "items-center justify-center",
+            )}
+          >
+            {pages.map((i) => (
+              <Page
+                key={scans[i].url}
+                scan={scans[i]}
+                zoomed={zoomed === i}
+                onClick={() => setZoomed(zoomed === i ? null : i)}
+              />
+            ))}
+          </div>
+          <Turn dir="next" disabled={zoomed == null && at + 2 > last} onClick={() => turn(2)} />
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
+function Page({
+  scan,
+  zoomed,
+  onClick,
+}: {
+  scan: ReleaseScan;
+  zoomed: boolean;
+  onClick(): void;
+}): React.JSX.Element {
+  const src = useScanPicture(scan.url);
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={zoomed ? "Back to the spread" : `Read ${scanName(scan)} at full size`}
+      className={cx(
+        "min-w-0 min-h-0 flex items-center justify-center",
+        zoomed ? "flex-none cursor-zoom-out" : "flex-1 h-full cursor-zoom-in",
+      )}
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={scanName(scan)}
+          className={cx(
+            "rounded-md",
+            zoomed ? "max-w-none" : "max-w-full max-h-full object-contain",
+          )}
+        />
+      ) : (
+        <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
+      )}
+    </button>
+  );
+}
+
+function Turn({
+  dir,
+  disabled,
+  onClick,
+}: {
+  dir: "back" | "next";
+  disabled: boolean;
+  onClick(): void;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={dir === "back" ? "Previous pages" : "Next pages"}
+      className="flex-none w-10 grid place-items-center rounded-lg text-dim hover:text-ink hover:bg-veil2 disabled:opacity-30 disabled:pointer-events-none"
+    >
+      {dir === "back" ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+    </button>
+  );
+}
