@@ -300,6 +300,15 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** Another artist in the library this one has worked with (0.18.0, Liner Notes step 4): who links
+ *  them (a person on both artists' albums, with their role on the other's; or a person on this
+ *  artist's albums whose own albums these are, role null), and the linked albums. */
+export interface WorkedWith {
+  artist: string;
+  people: Array<{ name: string; role: string | null }>;
+  albums: Array<NonNullable<ArtistAlbum["copy"]>>;
+}
+
 /** A person's pick in the chooser: a release (its id or MusicBrainz link), none of them, or
  *  matching it again. */
 export type AlbumReleasePick = { release: string } | { none: true } | { again: true };

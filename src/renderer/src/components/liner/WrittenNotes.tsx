@@ -16,6 +16,7 @@ import { TrackMeasures } from "./TrackMeasures";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun } from "./ArtistRun";
+import { WorkedWith } from "./WorkedWith";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -179,6 +180,7 @@ export function TheArtist({
         </LinkRow>
       )}
       <ArtistRun name={name} />
+      <WorkedWith name={name} />
     </Part>
   );
 }

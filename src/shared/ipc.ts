@@ -81,6 +81,7 @@ import type {
   TrackInfoQuery,
   AlbumRecord,
   ArtistAlbum,
+  WorkedWith,
   AlbumReleasePick,
   AlbumReleaseRef,
   AlbumReleaseState,
@@ -524,6 +525,9 @@ export interface TastyTunesApi {
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
   artistAlbums(name: string): Promise<ArtistAlbum[] | null>;
+  /** The other artists in the library this one has worked with, from the credits of the library's
+   *  matched albums (asking nothing); null with Liner notes off. */
+  artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
   /** A person's pick of the copy's release (a release, none, or matching again), kept as a
    *  choice that stands; the state after it, or why it couldn't be kept. */
   chooseAlbumRelease(
@@ -804,6 +808,7 @@ export const IPC = {
   chooseAlbumRelease: "tt:chooseAlbumRelease",
   albumRecord: "tt:albumRecord",
   artistAlbums: "tt:artistAlbums",
+  artistWorkedWith: "tt:artistWorkedWith",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",

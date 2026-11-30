@@ -44,6 +44,7 @@ import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
 import { matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
 import { artistAlbums } from "../lookups/artistAlbums";
+import { workedWith } from "../lookups/creditIndex";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
@@ -289,6 +290,13 @@ export function registerLookupsIpc(): void {
       pools: () => mediaIndex.pools(),
     });
   });
+  // WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4, lookups/creditIndex): read from the
+  // library's matched albums' kept answers, asking nothing
+  handle(IPC.artistWorkedWith, (_e, name: unknown) =>
+    typeof name === "string" && name.trim() && getSettings().artistInfo
+      ? workedWith(name, mediaIndex.pools())
+      : null,
+  );
   handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
     if (!getSettings().artistInfo)
       return {

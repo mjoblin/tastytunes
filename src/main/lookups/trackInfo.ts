@@ -189,6 +189,29 @@ function labelOf(rel: MbArtistRel): string {
   return base ? base[0].toUpperCase() + base.slice(1) : "";
 }
 
+/** A credit's kind and its shown role, from MusicBrainz's link to an artist (one home: the Track
+ *  tab's credits and the library's index of who is on what, lookups/creditIndex); null for a link
+ *  that names no role. */
+export function creditRole(
+  rel: Pick<MbArtistRel, "type" | "attributes">,
+): { kind: "performers" | "production" | "writing"; role: string } | null {
+  const type = rel.type?.toLowerCase();
+  if (!type) return null;
+  let kind: "performers" | "production" | "writing";
+  let role: string;
+  if (PERFORMER_TYPES.has(type)) {
+    kind = "performers";
+    role = type === "vocal" || type === "instrument" ? labelOf(rel) : labelOf({ type });
+  } else if (WRITING_TYPES.has(type)) {
+    kind = "writing";
+    role = labelOf({ type });
+  } else {
+    kind = "production";
+    role = PRODUCTION_LABELS[type] ?? labelOf({ type });
+  }
+  return role ? { kind, role } : null;
+}
+
 function collect(
   rels: MbArtistRel[],
   into: { performers: TrackCredit[]; production: TrackCredit[]; writing: TrackCredit[] },
@@ -196,25 +219,12 @@ function collect(
 ): void {
   for (const rel of rels) {
     const name = rel.artist?.name;
-    const type = rel.type?.toLowerCase();
-    if (!name || !type) continue;
-    let group: TrackCredit[];
-    let role: string;
-    if (PERFORMER_TYPES.has(type)) {
-      group = into.performers;
-      role = type === "vocal" || type === "instrument" ? labelOf(rel) : labelOf({ type });
-    } else if (WRITING_TYPES.has(type)) {
-      group = into.writing;
-      role = labelOf({ type });
-    } else {
-      group = into.production;
-      role = PRODUCTION_LABELS[type] ?? labelOf({ type });
-    }
-    if (!role) continue;
-    const key = `${role}|${name}`.toLowerCase();
+    const credit = name ? creditRole(rel) : null;
+    if (!name || !credit) continue;
+    const key = `${credit.role}|${name}`.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    group.push({ role, name });
+    into[credit.kind].push({ role: credit.role, name });
   }
 }
 
