@@ -19,7 +19,7 @@ import { keepRelease, keptRelease, releaseAnswer } from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { fetchReleaseArt } from "./releaseArt";
-import { forgetTrackInfo } from "./trackInfo";
+import { forgetAlbumTracks } from "./trackInfo";
 
 /**
  * CHOOSING A COPY'S RELEASE (0.18.0, Liner Notes step 1): "Wrong album? Choose the right one". A
@@ -178,18 +178,6 @@ export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<Releas
   return orderChoices(rows.map((r) => choiceOf(r, c.tracks.length)));
 }
 
-/** The album's saved Track answers, forgotten so its tracks are read again from what is now its
- *  release. */
-function forgetTracks(c: CopyOnRef): void {
-  forgetTrackInfo(
-    c.tracks.flatMap((t) =>
-      [...new Set([t.artist, t.albumArtist, c.album.artist])].flatMap((artist) =>
-        artist ? [{ artist, title: t.title, album: t.album ?? c.album.title, duration: null }] : [],
-      ),
-    ),
-  );
-}
-
 /**
  * A person's pick for a copy: a release (kept as a choice, its answer asked for and kept), none
  * of them (kept as a choice of none: the album's tracks are then looked up by their names), or
@@ -215,7 +203,7 @@ export async function pickFor(
     clearMatch(c.key);
     await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
   }
-  forgetTracks(c);
+  forgetAlbumTracks(c.album, c.tracks);
   return { ok: true, state: stateOf(c) };
 }
 
@@ -232,6 +220,13 @@ export async function recordFor(
 ): Promise<AlbumRecord> {
   if (!matchOf(c.key))
     await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host())).catch(() => null);
+  // a match whose release's answer is no longer kept (the notes cleared in Settings, or past the
+  // store's cap) asks for it again by its id, as a Track tab look does, and keeps it
+  const named = matchOf(c.key)?.release;
+  if (named && !keptRelease(named)) {
+    const answer = await releaseAnswer(named, true, deps.ask).catch(() => undefined);
+    if (answer) keepRelease(answer);
+  }
   const state = stateOf(c);
   const id = state.match?.release;
   const group = id ? keptRelease(id)?.["release-group"]?.id : null;

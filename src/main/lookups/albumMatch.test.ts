@@ -76,20 +76,26 @@ function mb(down = false) {
     asked.push(url);
     if (down) return Promise.resolve({ kind: "error" });
     if (url.includes(`/release/${release.id}?`)) return Promise.resolve(ok(release));
+    // an ISRC's answer names its recordings and no releases (MusicBrainz's shape, asked live
+    // 2026-11-30); the releases that hold the recording are a browse by it
     if (url.includes("/isrc/"))
       return Promise.resolve(
         ok({
-          recordings: [
+          isrc: "GBAYE1200348",
+          recordings: [{ id: "rec-song-2", title: "Song 2", length: 121000 }],
+        }),
+      );
+    if (url.includes("/release?recording=rec-song-2"))
+      return Promise.resolve(
+        ok({
+          "release-count": 2,
+          releases: [
+            { id: "single", title: "Song 2", media: [{ "track-count": 2 }] },
             {
-              releases: [
-                {
-                  id: release.id,
-                  title: release.title,
-                  status: "Official",
-                  media: [{ "track-count": 18 }],
-                },
-                { id: "single", title: "Song 2", "track-count": 2 },
-              ],
+              id: release.id,
+              title: release.title,
+              status: "Official",
+              media: [{ "track-count": 18 }],
             },
           ],
         }),
@@ -160,9 +166,52 @@ describe("matching a copy to its release", () => {
       deps(tags({ isrcs: ["GBAYE1200348"] })),
     );
     expect(m).toMatchObject({ release: release.id, how: "isrc" });
-    // the ISRC's listing, then the one release in full; the 2-track single never asked
-    expect(asked).toHaveLength(2);
+    // the ISRC's recording, the releases holding it, then the one release in full; the 2-track
+    // single never asked
+    expect(asked).toHaveLength(3);
+    expect(asked[1]).toContain("/release?recording=rec-song-2&inc=media");
     expect(asked.some((u) => u.includes("/release/single"))).toBe(false);
+  });
+
+  it("stops at its budget and keeps nothing, none for this session only", async () => {
+    // every ask names releases that are never this copy: four ISRCs' worth of listings
+    const many = (url: string): Promise<Fetched> => {
+      asked.push(url);
+      if (url.includes("/isrc/"))
+        return Promise.resolve(ok({ recordings: [{ id: `rec-${asked.length}` }] }));
+      if (url.includes("/release?recording="))
+        return Promise.resolve(
+          ok({
+            releases: [1, 2, 3].map((n) => ({
+              id: `other-${asked.length}-${n}`,
+              title: "Other",
+              media: [{ "track-count": 18 }],
+            })),
+          }),
+        );
+      if (url.includes("/release/other-"))
+        return Promise.resolve(
+          ok({ ...release, id: url.split("/release/")[1].split("?")[0], media: [] }),
+        );
+      return Promise.resolve({ kind: "missing" });
+    };
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: many, readTags: () => Promise.resolve(tags({ isrcs: ["A", "B"], barcode: "123" })) },
+    );
+    expect(m).toMatchObject({ release: null, how: "none" });
+    expect(asked.length).toBeLessThanOrEqual(8);
+    expect(store.allMatches()).toEqual({});
+    asked = [];
+    await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: many, readTags: () => Promise.resolve(null) },
+    );
+    expect(asked).toHaveLength(0);
   });
 
   it("finds it by its release group's track lists with no tags at all", async () => {
@@ -214,6 +263,21 @@ describe("matching a copy to its release", () => {
       await matchAlbum(album, tracks, { urgent: true }, deps(tags({ releaseId: release.id }))),
     ).toEqual(chosen);
     expect(asked).toHaveLength(0);
+  });
+
+  it("tells who listens of each match kept, and of no none", async () => {
+    const heard: string[] = [];
+    const { onMatchKept } = await import("./albumMatch");
+    onMatchKept((a, t) => heard.push(`${a.title}:${t.length}`));
+    await matchAlbum(
+      album,
+      tracks.slice(1),
+      { urgent: false },
+      deps(tags({ releaseId: release.id })),
+    );
+    expect(heard).toEqual([]);
+    await matchAlbum(album, tracks, { urgent: true }, deps(tags({ releaseId: release.id })));
+    expect(heard).toEqual([`${album.title}:${tracks.length}`]);
   });
 
   it("keeps two copies of one album as two entries", async () => {

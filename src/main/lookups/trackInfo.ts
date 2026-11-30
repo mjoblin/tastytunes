@@ -13,7 +13,7 @@
 // This is deliberately a PER-TRACK fetch — the album tab keeps skipping
 // recording-level credits because fetching them for a whole album is a
 // request burst against the same budget; one playing track is not.
-import type { TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
+import type { MediaNode, TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
@@ -21,6 +21,7 @@ import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
 import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
+import { onMatchKept } from "./albumMatch";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
@@ -233,6 +234,21 @@ export function forgetTrackInfo(queries: readonly TrackInfoQuery[]): void {
     if (key != null) cache.delete(key);
   }
 }
+
+/** Forgets the held answers for an album copy's tracks, by every name a look could ask with (the
+ *  track's artist, its album artist, the album's): its release changed, or it was matched to one
+ *  after its tracks were looked up by name, so each is read from the release next. */
+export function forgetAlbumTracks(album: MediaNode, tracks: readonly MediaNode[]): void {
+  forgetTrackInfo(
+    tracks.flatMap((t) =>
+      [...new Set([t.artist, t.albumArtist, album.artist])].flatMap((artist) =>
+        artist ? [{ artist, title: t.title, album: t.album ?? album.title, duration: null }] : [],
+      ),
+    ),
+  );
+}
+// every match made, by the pass or a look, lets the album's name-read answers go
+onMatchKept(forgetAlbumTracks);
 
 /** The cache's verdict without asking anyone: the credits, null for a settled none, or
  *  undefined when nothing is known. */

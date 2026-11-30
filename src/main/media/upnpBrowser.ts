@@ -909,6 +909,14 @@ export async function browseMetadataNode(
  * use, never store), so this reads the raw DIDL from a BrowseMetadata and
  * takes the first res whose protocolInfo says audio. Null on any miss.
  */
+/** Whether a server is the streamer's own drive (its USB storage): its files have no address a
+ *  reader can open, so nothing asks it for one to read tags (lookups/albumMatch). False when the
+ *  server isn't known. */
+export async function onStreamerDrive(host: string, serverUdn: string): Promise<boolean> {
+  const entry = await entryFor(host, serverUdn).catch(() => null);
+  return entry != null && usbServer(entry);
+}
+
 export async function audioResUrl(
   host: string,
   serverUdn: string,

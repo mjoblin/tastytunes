@@ -4,7 +4,7 @@ import { matchOf, setMatch, type AlbumMatch, type MatchHow } from "../data/album
 import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
 import { albumSearchTitle, cachedAlbumInfo } from "./albumInfo";
 import { fileTagsAt, type FileTags } from "./fileTags";
-import { audioResUrl } from "../media/upnpBrowser";
+import { audioResUrl, onStreamerDrive } from "../media/upnpBrowser";
 import { keepRelease, releaseAnswer } from "./releaseAnswers";
 import {
   asksFor,
@@ -29,6 +29,10 @@ import {
 /** The most releases asked for in full for one copy, whatever the asks: a release group of many
  *  pressings is narrowed by track count and title first, so this is rarely reached. */
 const FULL_ASKS = 4;
+/** The most requests one copy's match may make, its listings and searches counted with the
+ *  releases asked in full. Past it the asks stop: what was not compared is not ruled out, so the
+ *  copy keeps nothing (asked again in a later session), and is "none" for this one. */
+const ASKS_MAX = 8;
 /** A release search's hits read. */
 const SEARCH_HITS = 25;
 
@@ -45,6 +49,8 @@ export const matchDeps = (host: string | null): MatchDeps => ({
   ask: mbFetch,
   readTags: async (track) => {
     if (!host || !track.serverUdn) return null;
+    // the streamer's own drive hands out no address to read from: its copies go by their tracks
+    if (await onStreamerDrive(host, track.serverUdn)) return null;
     const url = await audioResUrl(host, track.serverUdn, track.id).catch(() => null);
     return url ? fileTagsAt(url).catch(() => null) : null;
   },
@@ -57,12 +63,27 @@ const tagged = (tracks: readonly MediaNode[]): MediaNode[] =>
 
 /** The releases a search or a listing named. */
 function listedIn(body: unknown): MbReleaseListed[] {
-  const b = body as {
-    releases?: MbReleaseListed[];
-    recordings?: Array<{ releases?: MbReleaseListed[] }>;
-  } | null;
-  return [...(b?.releases ?? []), ...(b?.recordings ?? []).flatMap((r) => r.releases ?? [])];
+  return (body as { releases?: MbReleaseListed[] } | null)?.releases ?? [];
 }
+
+/** The recordings an ISRC names: MusicBrainz's answer to an ISRC lists its recordings and no
+ *  releases (asked live 2026-11-30), so the releases are a second ask, by the recording. */
+function recordingsIn(body: unknown): string[] {
+  const recs = (body as { recordings?: Array<{ id?: string }> } | null)?.recordings ?? [];
+  return recs.flatMap((r) => (r.id ? [r.id] : []));
+}
+
+/** Who hears that a copy was matched to a release (lookups/trackInfo: the album's tracks' saved
+ *  answers, read by their names before the match, are let go, so they are read from the release
+ *  next). Every match made here is told, whoever asked for it. */
+const hearers: Array<(album: MediaNode, tracks: readonly MediaNode[]) => void> = [];
+export function onMatchKept(hear: (album: MediaNode, tracks: readonly MediaNode[]) => void): void {
+  hearers.push(hear);
+}
+
+/** Matches this session could not finish within ASKS_MAX, by copy key: "none" for the session,
+ *  never kept, so a later session asks again. */
+const unfinished = new Map<string, AlbumMatch>();
 
 /** The matches being made, by copy key: a second look at a copy while its match is being made
  *  (the Track tab and an export, two tracks of one album) waits for that one. */
@@ -79,7 +100,7 @@ export async function matchAlbum(
   deps: MatchDeps,
 ): Promise<AlbumMatch | null> {
   const copy = album.copy ?? albumCopyOf(album, tracks);
-  const kept = matchOf(copy.key);
+  const kept = matchOf(copy.key) ?? unfinished.get(copy.key);
   if (kept) return kept;
   if (tracks.length === 0) return null;
   const going = making.get(copy.key);
@@ -111,20 +132,39 @@ async function makeMatch(
   const tags = await Promise.all(tagged(tracks).map((t) => deps.readTags(t)));
   let unanswered = false;
   let fullAsks = 0;
+  let spent = 0;
+  /** An ask or a release left uncompared because the budget ran out. */
+  let cut = false;
   const tried = new Set<string>();
+  /** Every request this match makes, counted against ASKS_MAX (a release already kept asks
+   *  nothing, and costs nothing). */
+  const ask = (url: string, urgent: boolean): Promise<Fetched> => {
+    spent++;
+    return deps.ask(url, urgent);
+  };
+  const room = (): boolean => {
+    if (spent < ASKS_MAX) return true;
+    cut = true;
+    return false;
+  };
 
   /** A release asked for in full and compared; the answer when it is this copy. */
   const tryRelease = async (id: string): Promise<MbReleaseAnswer | null> => {
-    if (tried.has(id) || fullAsks >= FULL_ASKS) return null;
+    if (tried.has(id)) return null;
+    if (fullAsks >= FULL_ASKS || !room()) {
+      cut = true;
+      return null;
+    }
     tried.add(id);
     fullAsks++;
-    const answer = await releaseAnswer(id, opts.urgent, deps.ask);
+    const answer = await releaseAnswer(id, opts.urgent, ask);
     if (answer === undefined) unanswered = true;
     return answer && trackListAgrees(copyTracks, answer) ? answer : null;
   };
   /** The listed releases an ask names, best first. */
   const listed = async (url: string): Promise<string[]> => {
-    const got = await deps.ask(url, opts.urgent);
+    if (!room()) return [];
+    const got = await ask(url, opts.urgent);
     if (got.kind === "error") unanswered = true;
     return got.kind === "ok" ? candidatesOf(listedIn(got.body), tracks.length, album.title) : [];
   };
@@ -132,20 +172,31 @@ async function makeMatch(
     `${MB}/ws/2/release?query=${encodeURIComponent(`${field}:${JSON.stringify(value)}`)}&fmt=json&limit=${SEARCH_HITS}`;
 
   /** The releases an ask leads to, or the one it names. */
-  const releasesOf = async (ask: ReleaseAsk): Promise<string[]> => {
-    switch (ask.kind) {
+  const releasesOf = async (next: ReleaseAsk): Promise<string[]> => {
+    switch (next.kind) {
       case "release":
-        return [ask.id];
-      case "isrc":
-        return listed(
-          `${MB}/ws/2/isrc/${encodeURIComponent(ask.isrc)}?inc=releases+media&fmt=json`,
+        return [next.id];
+      case "isrc": {
+        // the ISRC's recording, then the releases that hold it, each with its media's counts
+        if (!room()) return [];
+        const got = await ask(
+          `${MB}/ws/2/isrc/${encodeURIComponent(next.isrc)}?fmt=json`,
+          opts.urgent,
         );
+        if (got.kind === "error") unanswered = true;
+        const recording = got.kind === "ok" ? recordingsIn(got.body)[0] : undefined;
+        if (!recording) return [];
+        return listed(
+          `${MB}/ws/2/release?recording=${encodeURIComponent(recording)}&inc=media&fmt=json&limit=100`,
+        );
+      }
       case "barcode":
-        return listed(searchFor("barcode", ask.barcode));
+        return listed(searchFor("barcode", next.barcode));
       case "catalog":
-        return listed(searchFor("catno", ask.catalog));
+        return listed(searchFor("catno", next.catalog));
       case "group": {
-        const group = await groupOf(album, opts.urgent, deps);
+        if (!room()) return [];
+        const group = await groupOf(album, opts.urgent, { ask });
         if (group === undefined) unanswered = true;
         if (!group) return [];
         return listed(
@@ -162,18 +213,24 @@ async function makeMatch(
     catalog: "catalog",
     group: "tracklist",
   };
-  for (const ask of asksFor(tags)) {
-    for (const id of await releasesOf(ask)) {
+  for (const next of asksFor(tags)) {
+    if (cut) break;
+    for (const id of await releasesOf(next)) {
       const answer = await tryRelease(id);
       if (!answer) continue;
       keepRelease(answer);
-      const match: AlbumMatch = { release: answer.id, how: HOW[ask.kind], at: Date.now() };
-      setMatch(copyKey, match);
+      const match: AlbumMatch = { release: answer.id, how: HOW[next.kind], at: Date.now() };
+      if (setMatch(copyKey, match)) for (const hear of hearers) hear(album, tracks);
       return match;
     }
   }
   if (unanswered) return null;
   const none: AlbumMatch = { release: null, how: "none", at: Date.now() };
+  // the budget ran out before every ask was compared: none for now, and kept nowhere
+  if (cut) {
+    unfinished.set(copyKey, none);
+    return none;
+  }
   setMatch(copyKey, none);
   return none;
 }
