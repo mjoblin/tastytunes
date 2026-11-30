@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { pickRecording, sameSongTitle, trackCandidates, type MbRecording } from "./trackInfo";
 
@@ -59,7 +61,7 @@ describe("which recording is the playing track", () => {
   it("finds the original past its later mix: the suite is a candidate whatever its score, and the first out wins at the same length", () => {
     const candidates = trackCandidates([atmos, edit, demo, live, suite], "Jesus of Suburbia");
     expect(candidates.map((r) => r.id)).toContain("suite");
-    expect(pickRecording(candidates, "American Idiot", 548)?.id).toBe("suite");
+    expect(pickRecording(candidates, "Jesus of Suburbia", "American Idiot", 548)?.id).toBe("suite");
   });
 
   it("takes the original over a later remaster of the same length, and still the nearest length past two seconds", () => {
@@ -75,7 +77,9 @@ describe("which recording is the playing track", () => {
       length: 241900,
       "first-release-date": "2012-07-30",
     };
-    expect(pickRecording([remaster, original], "American Idiot", 241)?.id).toBe("orig");
+    expect(
+      pickRecording([remaster, original], "Jesus of Suburbia", "American Idiot", 241)?.id,
+    ).toBe("orig");
     // a single edit out first, but 30 s shorter than the file: the album take is the file
     const single: MbRecording = {
       ...edit,
@@ -83,11 +87,60 @@ describe("which recording is the playing track", () => {
       length: 211000,
       "first-release-date": "1996-11-01",
     };
-    expect(pickRecording([single, remaster], "American Idiot", 241)?.id).toBe("rem");
+    expect(pickRecording([single, remaster], "Jesus of Suburbia", "American Idiot", 241)?.id).toBe(
+      "rem",
+    );
   });
 
   it("keeps a weak hit with another title out, as before", () => {
     const other: MbRecording = { ...suite, id: "other", title: "Jesus of Suburbia Revisited" };
     expect(trackCandidates([other], "Jesus of Suburbia")).toEqual([]);
+  });
+});
+
+// MusicBrainz's real answers to the app's own search (title, artist and album, 100 hits; 2026-11),
+// trimmed to what the choice reads. In each, the song's well-known recording, on hundreds of
+// releases, scores lowest; a copy on one release scores near 100.
+const answer = (name: string): MbRecording[] =>
+  (
+    JSON.parse(
+      readFileSync(join(__dirname, "__fixtures__", "recording-search", `${name}.json`), "utf8"),
+    ) as { recordings: MbRecording[] }
+  ).recordings;
+const choose = (hits: MbRecording[], title: string, album: string, secs: number) =>
+  pickRecording(trackCandidates(hits, title), title, album, secs);
+
+describe("the well-known recording, which MusicBrainz scores lowest", () => {
+  it("is Song 2 from Blur: the 65 on 242 releases, not the 100 on one", () => {
+    const hits = answer("song2");
+    const known = hits.find((r) => r.id.startsWith("b39b7227"));
+    expect(known?.score).toBe(65);
+    expect(hits[0].score).toBe(100);
+    const got = choose(hits, "Song 2", "Blur", 121);
+    expect(got?.id).toBe(known?.id);
+    expect(got?.["first-release-date"]).toBe("1997-01-29");
+    expect(got?.releases?.length).toBe(242);
+  });
+
+  it("is Billie Jean: a year alone is no earlier than the full date, and the most released wins", () => {
+    const got = choose(answer("billiejean"), "Billie Jean", "Thriller", 294);
+    expect(got?.id.startsWith("f980fc14")).toBe(true);
+    expect(got?.title).toBe("Billie Jean");
+    expect(got?.["first-release-date"]).toBe("1982-11-30");
+  });
+
+  it("is Wonderwall: the only hit on the album, taken at 51", () => {
+    const hits = answer("wonderwall");
+    const got = choose(hits, "Wonderwall", "(What's the Story) Morning Glory?", 259);
+    expect(got?.score).toBe(51);
+    expect(got?.["first-release-date"]).toBe("1995-10-02");
+  });
+
+  it("still answers a file titled with a suffix no hit has, from the hits over the bar", () => {
+    const hits = answer("song2");
+    const candidates = trackCandidates(hits, "Song 2 (2012 Remaster)");
+    expect(candidates.length).toBeGreaterThan(0);
+    expect(candidates.every((r) => (r.score ?? 0) >= 75)).toBe(true);
+    expect(pickRecording(candidates, "Song 2 (2012 Remaster)", "Blur", 121)).toBeDefined();
   });
 });
