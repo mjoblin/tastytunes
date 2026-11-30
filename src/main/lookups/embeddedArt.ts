@@ -1,7 +1,15 @@
 import { nativeImage, type NativeImage } from "electron";
 import type { EmbeddedArt, EmbeddedArtQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { loggedFetch } from "../netlog";
+import {
+  be32,
+  flacBlocks,
+  id3Frames,
+  id3TagSize,
+  isFlac,
+  isId3,
+  readRange as readBlocks,
+} from "./audioBlocks";
 import { audioResUrl } from "../media/upnpBrowser";
 import { resolveContent } from "../media/resolveContent";
 import { getSettings } from "../data/persist";
@@ -28,56 +36,9 @@ const WINDOW = 128 * 1024;
 const PICTURE_MAX = 16 * 1024 * 1024;
 const DISPLAY_MAX_WIDTH = 1200;
 
-/** Ranged read that survives servers ignoring Range (a 200 with the whole
- *  file): the body is streamed and cancelled once `end` is reached. */
-async function readRange(url: string, start: number, end: number): Promise<Uint8Array | null> {
-  const res = await loggedFetch("media-art", url, {
-    headers: { Range: `bytes=${start}-${end}` },
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok || !res.body) return null;
-  const want = end - start + 1;
-  const reader = res.body.getReader() as ReadableStreamDefaultReader<Uint8Array>;
-  const chunks: Uint8Array[] = [];
-  let got = 0;
-  // a 200 means the server sent the file from byte 0: skip `start` bytes
-  let skip = res.status === 206 ? 0 : start;
-  while (got < want) {
-    const r = await reader.read();
-    if (r.done || !r.value) break;
-    let v: Uint8Array = r.value;
-    if (skip > 0) {
-      if (v.byteLength <= skip) {
-        skip -= v.byteLength;
-        continue;
-      }
-      v = v.subarray(skip);
-      skip = 0;
-    }
-    chunks.push(v);
-    got += v.byteLength;
-  }
-  await reader.cancel().catch(() => {});
-  const out = new Uint8Array(Math.min(got, want));
-  let at = 0;
-  for (const c of chunks) {
-    const take = Math.min(c.byteLength, out.byteLength - at);
-    out.set(c.subarray(0, take), at);
-    at += take;
-    if (at >= out.byteLength) break;
-  }
-  return out;
-}
-
-const ascii = (u8: Uint8Array, at: number, n: number): string =>
-  String.fromCharCode(...u8.subarray(at, at + n));
-const be32 = (u8: Uint8Array, at: number): number =>
-  ((u8[at] << 24) | (u8[at + 1] << 16) | (u8[at + 2] << 8) | u8[at + 3]) >>> 0;
-const syncsafe = (u8: Uint8Array, at: number): number =>
-  ((u8[at] & 0x7f) << 21) |
-  ((u8[at + 1] & 0x7f) << 14) |
-  ((u8[at + 2] & 0x7f) << 7) |
-  (u8[at + 3] & 0x7f);
+/** A ranged read of a track's file, for the art inside it (lookups/audioBlocks). */
+const readRange = (url: string, start: number, end: number): Promise<Uint8Array | null> =>
+  readBlocks("media-art", url, start, end);
 
 interface PictureAt {
   /** Absolute byte range of the picture DATA in the file. */
@@ -87,84 +48,56 @@ interface PictureAt {
   kind: number;
 }
 
-/** FLAC: walk the metadata blocks in `head` (read from byte 0); a PICTURE
- *  block (type 6) beyond the window is located from its header alone. */
+/** FLAC: the PICTURE blocks (type 6) among the metadata blocks in `head` (read from byte 0); one
+ *  whose picture runs beyond the window is located from its header alone. */
 function flacPicture(head: Uint8Array): PictureAt | null {
-  if (head.length < 8 || ascii(head, 0, 4) !== "fLaC") return null;
-  let at = 4;
   let best: PictureAt | null = null;
-  for (let guard = 0; guard < 64 && at + 4 <= head.length; guard++) {
-    const last = (head[at] & 0x80) !== 0;
-    const type = head[at] & 0x7f;
-    const len = (head[at + 1] << 16) | (head[at + 2] << 8) | head[at + 3];
-    const body = at + 4;
-    if (type === 6 && body + 32 <= head.length) {
-      // picture type, mime, description, w, h, depth, colors, data length
-      const kind = be32(head, body);
-      const mimeLen = be32(head, body + 4);
-      let p = body + 8 + mimeLen;
-      if (p + 4 > head.length) break;
-      const descLen = be32(head, p);
-      p += 4 + descLen;
-      if (p + 20 > head.length) break;
-      const dataLen = be32(head, p + 16);
-      const pic = { start: p + 20, length: dataLen, kind };
-      if (kind === 3) return pic;
-      best ??= pic;
-    }
-    if (last) break;
-    at = body + len;
+  for (const block of flacBlocks(head)) {
+    if (block.type !== 6) continue;
+    const body = block.body;
+    if (body + 32 > head.length) break;
+    // picture type, mime, description, w, h, depth, colors, data length
+    const kind = be32(head, body);
+    const mimeLen = be32(head, body + 4);
+    let p = body + 8 + mimeLen;
+    if (p + 4 > head.length) break;
+    const descLen = be32(head, p);
+    p += 4 + descLen;
+    if (p + 20 > head.length) break;
+    const dataLen = be32(head, p + 16);
+    const pic = { start: p + 20, length: dataLen, kind };
+    if (kind === 3) return pic;
+    best ??= pic;
   }
   return best;
 }
 
-/** ID3v2 (MP3, and some FLAC/AIFF files carry one too): the APIC frame. */
+/** ID3v2 (MP3, and some FLAC/AIFF files carry one too): the APIC frame. A picture frame that runs
+ *  past what is held gives none, so the tag is read whole and asked again. */
 function id3Picture(tag: Uint8Array): PictureAt | null {
-  if (tag.length < 10 || ascii(tag, 0, 3) !== "ID3") return null;
-  const major = tag[3];
-  const flags = tag[5];
-  const size = syncsafe(tag, 6);
-  let at = 10;
-  if (flags & 0x40) at += major === 4 ? syncsafe(tag, 10) : be32(tag, 10) + 4;
-  const end = Math.min(tag.length, 10 + size);
+  const { frames, cut } = id3Frames(tag);
   let best: PictureAt | null = null;
-  while (at + 10 <= end) {
-    const id = ascii(tag, at, 4);
-    if (id === "\0\0\0\0") break;
-    const flen = major === 4 ? syncsafe(tag, at + 4) : be32(tag, at + 4);
-    const body = at + 10;
-    if (flen <= 0 || body + flen > end + 0) {
-      if (id === "APIC") return null; // the frame runs past what we hold
-      break;
-    }
-    if (id === "APIC") {
-      const enc = tag[body];
-      let p = body + 1;
-      while (p < body + flen && tag[p] !== 0) p++; // mime
+  for (const f of frames) {
+    if (f.id !== "APIC") continue;
+    const body = f.body;
+    const enc = tag[body];
+    let p = body + 1;
+    while (p < body + f.length && tag[p] !== 0) p++; // mime
+    p++;
+    const kind = tag[p];
+    p++;
+    if (enc === 1 || enc === 2) {
+      while (p + 1 < body + f.length && !(tag[p] === 0 && tag[p + 1] === 0)) p += 2;
+      p += 2;
+    } else {
+      while (p < body + f.length && tag[p] !== 0) p++;
       p++;
-      const kind = tag[p];
-      p++;
-      if (enc === 1 || enc === 2) {
-        while (p + 1 < body + flen && !(tag[p] === 0 && tag[p + 1] === 0)) p += 2;
-        p += 2;
-      } else {
-        while (p < body + flen && tag[p] !== 0) p++;
-        p++;
-      }
-      const pic = { start: p, length: body + flen - p, kind };
-      if (kind === 3) return pic;
-      best ??= pic;
     }
-    at = body + flen;
+    const pic = { start: p, length: body + f.length - p, kind };
+    if (kind === 3) return pic;
+    best ??= pic;
   }
-  return best;
-}
-
-/** The ID3 tag's total size from its header, so a tag larger than the window
- *  can be fetched whole. */
-function id3TagSize(head: Uint8Array): number | null {
-  if (head.length < 10 || ascii(head, 0, 3) !== "ID3") return null;
-  return 10 + syncsafe(head, 6) + ((head[5] & 0x10) !== 0 ? 10 : 0);
+  return cut === "APIC" ? null : best;
 }
 
 /** The picture decoded, when it is one worth showing (an icon-sized one is not). */
@@ -192,8 +125,8 @@ async function pictureBytesAt(url: string): Promise<Uint8Array | null> {
   const head = await readRange(url, 0, WINDOW - 1);
   if (!head) return null;
   let pic: PictureAt | null = null;
-  if (ascii(head, 0, 4) === "fLaC") pic = flacPicture(head);
-  else if (ascii(head, 0, 3) === "ID3") {
+  if (isFlac(head)) pic = flacPicture(head);
+  else if (isId3(head)) {
     const tagSize = id3TagSize(head);
     if (tagSize != null && tagSize > head.length && tagSize <= PICTURE_MAX) {
       const tag = await readRange(url, 0, tagSize - 1);

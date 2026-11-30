@@ -19,6 +19,7 @@ export const SERVICES = {
   upnp: { where: "lan", sent: "browsing, searching and queueing on your local media servers" },
   ssdp: { where: "lan", sent: "finding your streamer and local media servers" },
   "media-art": { where: "lan", sent: "a track's file, for the art inside it" },
+  "media-tags": { where: "lan", sent: "a track's file, for the tags inside it" },
   "media-audio": { where: "lan", sent: "a track's file, to analyze its audio" },
   demo: { where: "lan", sent: "the built-in demo streamer, on your own computer" },
   art: {
