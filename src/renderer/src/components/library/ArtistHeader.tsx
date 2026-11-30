@@ -26,6 +26,7 @@ import { artistPictureItems } from "@/lib/mediaMenus";
 import { cx, fmtCount } from "@/lib/format";
 import { menuAt } from "@/lib/menuAt";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
 
 /**
  * THE ARTIST PAGE'S HEADER (0.11.0: the artist's picture in place of a grey square with a disc),
@@ -206,8 +207,13 @@ export function ArtistHeader({
             <div className="min-w-0 flex-1 font-display font-bold text-[24px] tracking-tight leading-tight">
               {name}
             </div>
-            <div className="flex h-[30px] shrink-0 items-center">
+            <div className="flex h-[30px] shrink-0 items-center gap-1.5">
               <ArtistLinks name={name} />
+              <LinerNotesButton
+                hold={{ artist: name }}
+                size={14}
+                className="tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90"
+              />
             </div>
           </div>
           {factsLine && (

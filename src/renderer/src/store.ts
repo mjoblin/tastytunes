@@ -62,6 +62,9 @@ import {
 import { isRadioMetadata } from "@shared/smoip";
 import { tt } from "./api";
 
+/** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
+export type LinerHold = { album: MediaNode } | { artist: string };
+
 export type Screen =
   | "now-playing"
   | "liner-notes"
@@ -347,6 +350,9 @@ interface TTState {
   releaseChooser: AlbumReleaseRef | null;
   /** Bumped by each release choice: an open panel reads the album's tracks again. */
   releaseNonce: number;
+  /** What the Liner Notes screen holds on, opened from an album's or an artist's page; null = it
+   *  follows what is playing. Any plain navigation follows again (setScreen). */
+  linerHold: LinerHold | null;
   paletteOpen: boolean;
   displayMode: boolean;
   /** Lyrics drawer on the Now Playing screen (ephemeral, not persisted). */
@@ -511,6 +517,10 @@ interface TTState {
   /** A recall again, or a repair: the chip goes. */
   clearDeadPreset: (id: number) => void;
   setScreen: (screen: Screen) => void;
+  /** Opens Liner Notes holding on an album or an artist (their pages' way in), or following. */
+  openLinerNotes: (hold: LinerHold | null) => void;
+  /** Holds Liner Notes where it is, or (null) has it follow the music again. */
+  setLinerHold: (hold: LinerHold | null) => void;
   setDiagnosticsOpen: (open: boolean) => void;
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
   adoptFrames: (frames: FrameEntry[]) => void;
@@ -692,6 +702,7 @@ export const useStore = create<TTState>((set, get) => ({
   pictureChooser: null,
   releaseChooser: null,
   releaseNonce: 0,
+  linerHold: null,
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
@@ -868,7 +879,12 @@ export const useStore = create<TTState>((set, get) => ({
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
+      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music
+      linerHold: null,
     })),
+  openLinerNotes: (linerHold) =>
+    set((s) => ({ ...navTo(s, "liner-notes"), screen: "liner-notes", linerHold })),
+  setLinerHold: (linerHold) => set({ linerHold }),
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

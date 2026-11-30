@@ -51,8 +51,13 @@ export function LinerTracks({
       )}
       <DrBars tracks={copy.tracks} keys={keys} drs={drs} playing={playing} />
       <TrackList copy={copy} drs={drs} keys={keys} playing={playing} />
-      <PlaysLine subject={subject} track={copy.tracks[copy.at]} />
-      <SignalLine track={copy.tracks[copy.at]} />
+      {/* the track's own lines: none for an album held from its page */}
+      {copy.at >= 0 && (
+        <>
+          <PlaysLine subject={subject} track={copy.tracks[copy.at]} />
+          <SignalLine track={copy.tracks[copy.at]} />
+        </>
+      )}
     </>
   );
 }

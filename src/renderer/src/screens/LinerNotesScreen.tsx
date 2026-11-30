@@ -1,4 +1,5 @@
 import { cx } from "@/lib/format";
+import { useStore } from "@/store";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
@@ -6,6 +7,7 @@ import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { TheAlbum, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
+import { ArtistShelf } from "@/components/liner/ArtistShelf";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2): the sleeve opened flat. The left leaf is
@@ -21,7 +23,7 @@ export function LinerNotesScreen(): React.JSX.Element {
     <div className="@container h-full flex flex-col" data-liner-notes>
       <header className={`drag-region flex items-center ${GAP_BETWEEN} px-8 pt-8 pb-4`}>
         <ScreenTitle>Liner Notes</ScreenTitle>
-        {subject && <FollowChip playing={subject.playing} />}
+        {subject && <FollowChip subject={subject} />}
       </header>
       {subject ? (
         <Leaves subject={subject} copy={copy} />
@@ -35,18 +37,32 @@ export function LinerNotesScreen(): React.JSX.Element {
   );
 }
 
-/** Whether the screen follows the music or holds the last thing played. */
-function FollowChip({ playing }: { playing: boolean }): React.JSX.Element {
+/** Whether the screen follows the music or holds the last thing played; held on an album or an
+ *  artist from their page, the way back to following. */
+function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
+  const setLinerHold = useStore((s) => s.setLinerHold);
+  const chip = "microlabel inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1";
+  if (subject.held)
+    return (
+      <button
+        type="button"
+        onClick={() => setLinerHold(null)}
+        data-liner-following="held"
+        className={cx(
+          chip,
+          "ring-edge2 text-dim hover:text-ink hover:ring-accent/50 transition-colors",
+        )}
+      >
+        Follow what's playing
+      </button>
+    );
   return (
     <span
-      data-liner-following={playing ? "playing" : "last"}
-      className={cx(
-        "microlabel inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1",
-        playing ? "ring-accent/50 text-accent" : "ring-edge2 text-dim",
-      )}
+      data-liner-following={subject.playing ? "playing" : "last"}
+      className={cx(chip, subject.playing ? "ring-accent/50 text-accent" : "ring-edge2 text-dim")}
     >
-      {playing && <span className="w-[7px] h-[7px] rounded-full bg-accent" />}
-      {playing ? "Following what's playing" : "Last played"}
+      {subject.playing && <span className="w-[7px] h-[7px] rounded-full bg-accent" />}
+      {subject.playing ? "Following what's playing" : "Last played"}
     </span>
   );
 }
@@ -56,10 +72,13 @@ function Leaf({
   side,
   children,
   label,
+  alone = false,
 }: {
   side: "left" | "right";
   children: React.ReactNode;
   label: string;
+  /** The only leaf (an artist held with Liner notes off: nothing is written to open beside it). */
+  alone?: boolean;
 }): React.JSX.Element {
   return (
     <section
@@ -67,9 +86,11 @@ function Leaf({
       data-liner-leaf={side}
       className={cx(
         "@min-[56rem]:min-h-0 @min-[56rem]:overflow-y-auto p-[22px] flex flex-col bg-panel/60 backdrop-blur-md border border-edge",
-        side === "left"
-          ? "gap-4 rounded-2xl @min-[56rem]:rounded-r-none @min-[56rem]:border-r-0"
-          : "gap-0 rounded-2xl @min-[56rem]:rounded-l-none @min-[56rem]:border-l-0",
+        alone
+          ? "gap-4 rounded-2xl"
+          : side === "left"
+            ? "gap-4 rounded-2xl @min-[56rem]:rounded-r-none @min-[56rem]:border-r-0"
+            : "gap-0 rounded-2xl @min-[56rem]:rounded-l-none @min-[56rem]:border-l-0",
       )}
     >
       {children}
@@ -87,20 +108,40 @@ function Leaves({
   const record = useLinerRecord(subject, copy);
   // its tracks measured on opening, so every figure arrives (the pass while it plays, or a sweep)
   const measuring = useMeasureOnOpen(copy);
+  // an artist held with nothing to read of them: their shelf alone, the width its own
+  const notesOn = useStore((s) => s.settings.artistInfo);
+  const alone = subject.held === "artist" && !notesOn;
   return (
-    <div className="flex-1 min-h-0 px-8 pb-8 grid grid-cols-1 gap-3 overflow-y-auto @min-[56rem]:overflow-visible @min-[56rem]:gap-0 @min-[56rem]:grid-cols-[minmax(270px,0.82fr)_1px_minmax(0,1.25fr)]">
-      <Leaf side="left" label="The record">
-        <RecordLeaf subject={subject} copy={copy} record={record} measuring={measuring} />
+    <div
+      className={cx(
+        "flex-1 min-h-0 px-8 pb-8 grid grid-cols-1 gap-3 overflow-y-auto @min-[56rem]:overflow-visible @min-[56rem]:gap-0",
+        !alone && "@min-[56rem]:grid-cols-[minmax(270px,0.82fr)_1px_minmax(0,1.25fr)]",
+      )}
+    >
+      <Leaf
+        side="left"
+        alone={alone}
+        label={subject.held === "artist" ? "Their albums" : "The record"}
+      >
+        {subject.held === "artist" && subject.artist ? (
+          <ArtistShelf name={subject.artist} />
+        ) : (
+          <RecordLeaf subject={subject} copy={copy} record={record} measuring={measuring} />
+        )}
       </Leaf>
-      <div
-        aria-hidden
-        className="hidden @min-[56rem]:block bg-edge2 shadow-[0_0_22px_6px_rgb(0_0_0/0.28)]"
-      />
-      <Leaf side="right" label="The notes">
-        <ThisTrack subject={subject} />
-        <TheAlbum subject={subject} copy={copy} />
-        <TheArtist subject={subject} />
-      </Leaf>
+      {!alone && (
+        <>
+          <div
+            aria-hidden
+            className="hidden @min-[56rem]:block bg-edge2 shadow-[0_0_22px_6px_rgb(0_0_0/0.28)]"
+          />
+          <Leaf side="right" label="The notes">
+            {!subject.held && <ThisTrack subject={subject} />}
+            {subject.held !== "artist" && <TheAlbum subject={subject} copy={copy} />}
+            <TheArtist subject={subject} />
+          </Leaf>
+        </>
+      )}
     </div>
   );
 }

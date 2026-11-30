@@ -10,6 +10,7 @@ import { NameLink } from "@/components/media/NameLine";
 import { DrChip, LufsChip } from "@/components/media/Waveform";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
+import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
 import type { useLibraryFavorites } from "@/components/library/useLibraryFavorites";
 import type { useLibraryMenus } from "@/components/library/useLibraryMenus";
 
@@ -29,6 +30,8 @@ export function AlbumHeader(
   p: Pick<Fav, "nodeFavorited" | "heartNode"> &
     Pick<Men, "openMenu"> & {
       albumNode: MediaNode;
+      /** The album's server: a browsed node's own, else the one being browsed. */
+      albumUdn: string | null;
       albumArt: string | null;
       albumArtist: string | null;
       albumFacts: string | null;
@@ -52,6 +55,7 @@ export function AlbumHeader(
 ): React.JSX.Element {
   const {
     albumNode,
+    albumUdn,
     albumArt,
     albumArtist,
     albumFacts,
@@ -222,6 +226,11 @@ export function AlbumHeader(
             >
               <Heart size={16} fill={nodeFavorited(albumNode) ? "currentColor" : "none"} />
             </button>
+            <LinerNotesButton
+              hold={{ album: albumUdn ? { ...albumNode, serverUdn: albumUdn } : albumNode }}
+              size={16}
+              className="p-2"
+            />
             <HeaderChip
               aria-label="More actions"
               onClick={(e) => openMenu(albumNode, e)}

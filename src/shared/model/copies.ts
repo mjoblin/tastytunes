@@ -245,3 +245,28 @@ export function copiesOfTrack(
     }
   return out;
 }
+
+/** A page's album on its copy in a ready index, with no track's place on it (0.18.0, the Liner
+ *  Notes screen held on an album): the index's album with its server and id, as main finds a
+ *  page's album for its release; else, for a folder browsed (another id for the same album), the
+ *  one album of its title and artist on that server, or of its title alone when the folder names no
+ *  artist; null when no ready index has it, or two could be it. */
+export function albumOnCopy(
+  album: Pick<MediaNode, "id" | "serverUdn" | "title" | "artist">,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy | null {
+  const pool = pools.find((p) => p.udn === album.serverUdn);
+  if (!pool) return null;
+  const named = (): MediaNode | undefined => {
+    const title = nameKey(album.title);
+    const artist = album.artist ? nameKey(album.artist) : null;
+    const same = pool.albums.filter(
+      (a) => nameKey(a.title) === title && (artist == null || nameKey(a.artist) === artist),
+    );
+    return same.length === 1 ? same[0] : undefined;
+  };
+  const indexed = pool.albums.find((a) => a.id === album.id) ?? named();
+  if (!indexed) return null;
+  const tracks = albumTracksOf(indexed, pool);
+  return tracks.length ? { album: indexed, tracks, at: -1 } : null;
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
-import { copiesOfTrack, type TrackOnCopy } from "@shared/model";
-import { useStore } from "@/store";
+import { albumOnCopy, copiesOfTrack, type TrackOnCopy } from "@shared/model";
+import { useStore, type LinerHold } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { playingNotesNames, type NotesNames } from "@/components/notes/useNotes";
@@ -11,6 +11,10 @@ import { playingNotesNames, type NotesNames } from "@/components/notes/useNotes"
  * albums shows the record just heard rather than an empty page. A track the library holds is found
  * on its album's copy by the rule main reads its release with (shared copiesOfTrack), so the
  * leaves can show the copy's own tracks, measures and plays.
+ *
+ * HELD (step 3): opened from an album's or an artist's page, the screen holds there (the store's
+ * linerHold) until its chip, or any plain way to the screen, follows the music again; an album held
+ * that turns out to be the one playing is simply followed.
  */
 export interface LinerSubject {
   title: string;
@@ -25,6 +29,8 @@ export interface LinerSubject {
   /** The names its notes are asked by, by the panel's own rule (components/notes), so the screen
    *  and the panel read one saved answer. */
   notes: NotesNames;
+  /** What the screen holds on, from that page; null for a track playing or last played. */
+  held: "album" | "artist" | null;
 }
 
 /** The last subject seen playing this session: what the screen shows once nothing plays. */
@@ -53,6 +59,7 @@ export function useLinerSubject(): {
             isRadio,
             duration,
             playing: true,
+            held: null,
             notes: playingNotesNames(
               { isRadio, disc: stoppedDisc, subtitle, album, title: meta.title },
               playState?.metadata?.duration ?? null,
@@ -79,8 +86,10 @@ export function useLinerSubject(): {
     () => now ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
     [now],
   );
-  const pools = useIndexPools(subject != null && !subject.isRadio);
-  const copy = useMemo(() => {
+  const hold = useStore((s) => s.linerHold);
+  const setLinerHold = useStore((s) => s.setLinerHold);
+  const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
+  const playingCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
     return (
       copiesOfTrack(
@@ -94,5 +103,47 @@ export function useLinerSubject(): {
       )[0] ?? null
     );
   }, [subject, pools]);
-  return { subject, copy };
+  const heldCopy = useMemo(
+    () => (hold && "album" in hold && pools ? albumOnCopy(hold.album, pools) : null),
+    [hold, pools],
+  );
+  // the album held is the one playing: follow it (so the next album is followed too)
+  const heldPlaying =
+    heldCopy != null &&
+    subject?.playing === true &&
+    playingCopy?.album.copy?.key != null &&
+    playingCopy.album.copy.key === heldCopy.album.copy?.key;
+  useEffect(() => {
+    if (heldPlaying) setLinerHold(null);
+  }, [heldPlaying, setLinerHold]);
+  const held = useMemo(() => (hold ? heldSubject(hold) : null), [hold]);
+  if (held && !heldPlaying) return { subject: held, copy: heldCopy };
+  return { subject, copy: playingCopy };
+}
+
+/** The subject a page's way in holds on: an album (its page's node), or an artist by name. */
+function heldSubject(hold: LinerHold): LinerSubject {
+  const none = { isRadio: false, duration: null, playing: false };
+  if ("album" in hold) {
+    const a = hold.album;
+    const artist = a.artist?.trim() || null;
+    return {
+      ...none,
+      title: a.title,
+      artist,
+      album: a.title,
+      artUrl: a.artUrl ?? null,
+      notes: { artist, album: a.title, title: null, duration: null },
+      held: "album",
+    };
+  }
+  return {
+    ...none,
+    title: hold.artist,
+    artist: hold.artist,
+    album: null,
+    artUrl: null,
+    notes: { artist: hold.artist, album: null, title: null, duration: null },
+    held: "artist",
+  };
 }

@@ -18,13 +18,15 @@ import type { LinerSubject } from "./useLinerSubject";
 export function AlbumRidge({
   subject,
   copy,
+  lines,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy;
+  /** Each track's loudness (useAlbumLoudness), read by the section the ridgeline sits in. */
+  lines: Array<Float32Array | null> | null;
 }): React.JSX.Element | null {
-  const lines = useAlbumLoudness(copy.tracks);
   const playing = subject.playing ? copy.at : -1;
-  if (copy.tracks.length < 2 || !lines || lines.every((l) => l == null)) return null;
+  if (!ridgeDrawn(copy, lines)) return null;
   const n = copy.tracks.length;
   const H = TOP + n * ROW + AMP / 2;
   const { lo, hi } = range(lines);
@@ -145,7 +147,15 @@ function range(lines: ReadonlyArray<Float32Array | null>): { lo: number; hi: num
 /** Each track's loudness, POINTS long (the frames' mean over each stretch), from its stored
  *  analysis; null for a track not measured. Read again as a sweep ends, main remakes the
  *  summaries, or the playing track finishes measuring. */
-function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Array | null> | null {
+/** Whether there is a ridgeline to draw: two tracks or more, one measured. */
+export function ridgeDrawn(
+  copy: TrackOnCopy | null,
+  lines: Array<Float32Array | null> | null,
+): lines is Array<Float32Array | null> {
+  return !!copy && copy.tracks.length >= 2 && !!lines && lines.some((l) => l != null);
+}
+
+export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Array | null> | null {
   const epoch = useStore((s) => s.analysisStatsEpoch);
   const sweeping = useStore((s) => s.analysisProgress != null);
   const playingDr = usePlayingDr();
@@ -153,6 +163,11 @@ function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Array | nu
   const sig = keys.join("\u0000");
   const [lines, setLines] = useState<Array<Float32Array | null> | null>(null);
   useEffect(() => {
+    // no album (an artist held, a stream): nothing to read
+    if (!sig) {
+      setLines(null);
+      return;
+    }
     let stale = false;
     void Promise.all(
       sig.split("\u0000").map((k) =>

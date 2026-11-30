@@ -14,7 +14,7 @@ import {
 } from "@/components/notes/NotesText";
 import { TrackMeasures } from "./TrackMeasures";
 import { LyricsFollowing } from "./LyricsFollowing";
-import { AlbumRidge } from "./AlbumRidge";
+import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -25,23 +25,21 @@ import type { LinerSubject } from "./useLinerSubject";
  * nothing here, not even a line saying so; with Liner notes off, only what the app holds.
  */
 
-/** A section of the leaf: its small heading, a rule above all but the first. */
+const NO_TRACKS: never[] = [];
+
+/** A section of the leaf: its small heading, a rule above all but the leaf's first. */
 function Part({
   label,
-  first = false,
   children,
   ...data
 }: {
   label: string;
-  first?: boolean;
   children: React.ReactNode;
   [data: `data-${string}`]: string | boolean | undefined;
 }): React.JSX.Element {
   return (
     <section
-      className={
-        first ? "flex flex-col gap-3" : "flex flex-col gap-3 pt-5 mt-6 border-t border-edge"
-      }
+      className="flex flex-col gap-3 not-first:pt-5 not-first:mt-6 not-first:border-t not-first:border-edge"
       {...data}
     >
       <div className="microlabel text-dim">{label}</div>
@@ -71,7 +69,7 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
     : {};
   const live = subject.playing && !subject.isRadio;
   return (
-    <Part label="This track" first data-liner-track>
+    <Part label="This track" data-liner-track>
       <div>
         <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight">
           {subject.title}
@@ -110,7 +108,10 @@ export function TheAlbum({
     refresh: 0,
   });
   const info = asked.status === "ready" ? asked.info : null;
-  if (!info && !copy) return null;
+  const lines = useAlbumLoudness(copy?.tracks ?? NO_TRACKS);
+  const ridge = ridgeDrawn(copy, lines);
+  // nothing written and nothing measured yet: no section, not a heading alone
+  if (!info && !ridge) return null;
   return (
     <Part label="The album" data-liner-album>
       {info && <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />}
@@ -121,7 +122,7 @@ export function TheAlbum({
           />
         </LinkRow>
       )}
-      {copy && <AlbumRidge subject={subject} copy={copy} />}
+      {copy && ridge && <AlbumRidge subject={subject} copy={copy} lines={lines} />}
     </Part>
   );
 }

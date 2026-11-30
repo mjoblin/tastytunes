@@ -1343,6 +1343,7 @@ export function LibraryScreen(): React.JSX.Element {
         {!atRoot && state === "ready" && albumNode && (
           <AlbumHeader
             albumNode={albumNode}
+            albumUdn={nodeUdn(albumNode)}
             albumArt={albumArt}
             albumArtist={albumArtist}
             albumFacts={albumFacts}

@@ -21,6 +21,7 @@ import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
 import { scanName, useScanPicture } from "./scans";
 import type { LinerSubject } from "./useLinerSubject";
+import { releaseRefOf } from "./useLinerRecord";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2), the left leaf's top: the cover, the matched
@@ -309,21 +310,16 @@ function EtchedLine({
     dr != null && dr.dr > 0 ? `DR${dr.dr}` : null,
     `${copy.tracks.length} ${copy.tracks.length === 1 ? "track" : "tracks"}`,
   ].filter((p): p is string => !!p);
-  const query = {
-    artist: subject.artist ?? "",
-    title: subject.title,
-    album: subject.album,
-    duration: subject.duration,
-  };
+  const ref = releaseRefOf(subject, copy);
   return (
     <div className="flex flex-col items-center gap-1.5 pt-1" data-liner-etched>
       <div className="font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint text-center">
         {parts.join(FACT_SEP)}
       </div>
-      {subject.artist && (
+      {ref && (
         <button
           type="button"
-          onClick={() => setReleaseChooser({ playing: query })}
+          onClick={() => setReleaseChooser(ref)}
           className="microlabel text-faint hover:text-ink"
           data-liner-wrong-album
         >

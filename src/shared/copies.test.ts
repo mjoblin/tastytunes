@@ -4,6 +4,7 @@ import {
   type ListeningPlayEvent,
   type MediaNode,
   albumCopyOf,
+  albumOnCopy,
   copiesOf,
   copyMarkOf,
   keptForCopy,
@@ -368,5 +369,52 @@ describe("albumCopyOf and keptForCopy: an album's facts kept per copy", () => {
         [],
       ),
     ).toBeNull();
+  });
+});
+
+describe("albumOnCopy: a page's album on its copy in the index", () => {
+  const album = (over: Partial<MediaNode>): MediaNode =>
+    node({
+      upnpClass: "object.container.album.musicAlbum",
+      isContainer: true,
+      album: null,
+      ...over,
+    });
+  const track = (n: number, over: Partial<MediaNode> = {}): MediaNode =>
+    node({ id: `t${n}`, title: `Song ${n}`, album: "Songbooks", trackNumber: n, ...over });
+  const pool = {
+    udn: "uuid:nas",
+    serverName: "NAS",
+    artists: [],
+    albums: [
+      album({ id: "alb-1", title: "Songbooks" }),
+      album({ id: "alb-2", title: "Other Days" }),
+    ],
+    tracks: [track(1), track(2), track(1, { id: "o1", album: "Other Days" })],
+  };
+
+  it("finds the index's album by its server and id, its tracks in order and no place on them", () => {
+    const on = albumOnCopy(album({ id: "alb-1", title: "Songbooks" }), [pool]);
+    expect(on?.album.id).toBe("alb-1");
+    expect(on?.tracks.map((t) => t.id)).toEqual(["t1", "t2"]);
+    expect(on?.at).toBe(-1);
+  });
+
+  it("finds a folder browsed under another id by its title and artist, or its title alone", () => {
+    expect(albumOnCopy(album({ id: "folder-9", title: "Songbooks" }), [pool])?.album.id).toBe(
+      "alb-1",
+    );
+    expect(
+      albumOnCopy(album({ id: "folder-9", title: "Songbooks", artist: null }), [pool])?.album.id,
+    ).toBe("alb-1");
+    expect(
+      albumOnCopy(album({ id: "folder-9", title: "Songbooks", artist: "Someone" }), [pool]),
+    ).toBe(null);
+  });
+
+  it("is nothing on another server, or when two albums could be it", () => {
+    expect(albumOnCopy(album({ id: "alb-1", serverUdn: "uuid:other" }), [pool])).toBe(null);
+    const twice = { ...pool, albums: [...pool.albums, album({ id: "alb-3", title: "Songbooks" })] };
+    expect(albumOnCopy(album({ id: "folder-9", title: "Songbooks" }), [twice])).toBe(null);
   });
 });
