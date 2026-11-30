@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Cog,
   Command,
   Disc3,
@@ -65,6 +66,9 @@ export interface ScreenDef {
  */
 export const NAV_SCREENS: ScreenDef[] = [
   { id: "now-playing", label: "Now Playing", icon: Disc3, key: "N" },
+  // Liner Notes (0.18.0): the sleeve opened flat, right under what it follows. O as in nOtes: L is
+  // a seek key, N Now Playing's
+  { id: "liner-notes", label: "Liner Notes", icon: BookOpen, key: "O" },
   { id: "queue", label: "Queue", icon: ListMusic, key: "Q" },
   // 'S' was held INERT for this screen since 2026-07-24, when Sources moved to
   // 'C' — key quality follows visit frequency, and search will be constant.

@@ -22,6 +22,7 @@ export interface MenuDeps {
 // 2026-09-17); the Go menu lists them and tastytunes://screen/<name> goes to them (app/urlActions)
 export const MENU_SCREENS: ReadonlyArray<readonly [screen: string, label: string]> = [
   ["now-playing", "Now Playing"],
+  ["liner-notes", "Liner Notes"],
   ["queue", "Queue"],
   ["search", "Search"],
   ["library", "Library"],

@@ -60,6 +60,7 @@ export const URL_EXAMPLES = [
  *  the Go menu's labels, which are layout and may be renamed. Each names a screen's key. */
 export const SCREEN_LINK_NAMES: Readonly<Record<string, string>> = {
   "now-playing": "now-playing",
+  "liner-notes": "liner-notes",
   queue: "queue",
   search: "search",
   library: "library",

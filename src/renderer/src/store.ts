@@ -64,6 +64,7 @@ import { tt } from "./api";
 
 export type Screen =
   | "now-playing"
+  | "liner-notes"
   | "queue"
   | "search"
   | "presets"

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AudioLines,
+  BookOpen,
   Check,
   Copy,
   Disc3,
@@ -85,6 +86,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
   const setArtistOpen = useStore((s) => s.setArtistOpen);
+  const setScreen = useStore((s) => s.setScreen);
   const contextTab = useStore((s) => s.contextTab);
   const setContextTab = useStore((s) => s.setContextTab);
   // The MB-backed tabs (Artist | Album | Track) exist only while the context
@@ -395,6 +397,19 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
           {tab}
         </div>
         <div className="flex items-center gap-1">
+          {/* the full screen of what this panel glances at (0.18.0, Liner Notes) */}
+          <button
+            onClick={() => {
+              setArtistOpen(false);
+              setScreen("liner-notes");
+            }}
+            aria-label="Open Liner Notes"
+            data-tip="Open Liner Notes"
+            data-open-liner-notes
+            className="tip-bottom tip-end p-1.5 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+          >
+            <BookOpen size={13} />
+          </button>
           <button
             onClick={refresh}
             disabled={status === "loading"}

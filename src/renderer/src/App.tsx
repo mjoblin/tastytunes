@@ -28,6 +28,7 @@ import { CommandPalette } from "@/components/overlays/CommandPalette";
 import { InfoModal } from "@/components/overlays/InfoModal";
 import { MediaInfoModal } from "@/components/overlays/MediaInfoModal";
 import { ArtistPictureHost } from "@/components/library/ArtistPictureDialog";
+import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { AlbumReleaseHost } from "@/components/library/AlbumReleaseDialog";
 import { useArtistChoicesKept } from "@/lib/artistPictures";
 import { useStopSkippedAnalysis } from "@/components/media/waveformAnalysis";
@@ -167,6 +168,8 @@ export default function App(): React.JSX.Element {
     switch (screen) {
       case "now-playing":
         return inStandby ? <StandbyGate busy={waking || holding} /> : <NowPlayingScreen />;
+      case "liner-notes":
+        return <LinerNotesScreen />;
       case "queue":
         return <QueueScreen />;
       case "presets":

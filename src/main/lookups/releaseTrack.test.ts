@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
+import { albumCopyOf, copiesOfTrack, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
 import type { MbReleaseAnswer } from "./releaseMatch";
 
@@ -140,15 +140,15 @@ const matched = (key = album.copy!.key) => {
 
 describe("finding a track on its album's copy", () => {
   it("finds it by its names and its length, at its place in the running order", () => {
-    const found = rt.copiesOfTrack(song2, pools);
+    const found = copiesOfTrack(song2, pools);
     expect(found).toHaveLength(1);
     expect(found[0]).toMatchObject({ album: { id: "al" }, at: 1 });
   });
 
   it("finds nothing for another length, another album, or a stream with no album", () => {
-    expect(rt.copiesOfTrack({ ...song2, duration: 200 }, pools)).toEqual([]);
-    expect(rt.copiesOfTrack({ ...song2, album: "Parklife" }, pools)).toEqual([]);
-    expect(rt.copiesOfTrack({ ...song2, album: null }, pools)).toEqual([]);
+    expect(copiesOfTrack({ ...song2, duration: 200 }, pools)).toEqual([]);
+    expect(copiesOfTrack({ ...song2, album: "Parklife" }, pools)).toEqual([]);
+    expect(copiesOfTrack({ ...song2, album: null }, pools)).toEqual([]);
   });
 });
 

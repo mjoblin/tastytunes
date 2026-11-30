@@ -1,11 +1,10 @@
 import {
-  COPY_SECS_SLACK,
-  albumTracksOf,
+  copiesOfTrack,
   type MediaIndexPools,
   type MediaNode,
   type TrackInfoQuery,
+  type TrackOnCopy,
 } from "@shared/model";
-import { nameKey } from "@shared/keys";
 import { matchOf, type AlbumMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { matchAlbum, matchDeps } from "./albumMatch";
@@ -22,43 +21,6 @@ import { releaseTrackAt, type MbReleaseAnswer, type MbReleaseTrack } from "./rel
  * (a stream, a station), a copy no release agreed with, and a track whose place on the release
  * doesn't agree with it all answer null, and the track is looked up by its names as before.
  */
-
-/** A track found on a copy of its album. */
-export interface TrackOnCopy {
-  album: MediaNode;
-  /** The copy's own tracks, in running order. */
-  tracks: MediaNode[];
-  /** The track's place among them. */
-  at: number;
-}
-
-/** The copies of the query's album that hold the track: the album by its title, the track by
- *  its title, its artist (the track's, or the album's) and its length within the slack. */
-export function copiesOfTrack(
-  query: TrackInfoQuery,
-  pools: readonly MediaIndexPools[],
-): TrackOnCopy[] {
-  if (!query.album) return [];
-  const albumKey = nameKey(query.album);
-  const artistKey = nameKey(query.artist);
-  const titleKey = nameKey(query.title);
-  const out: TrackOnCopy[] = [];
-  for (const pool of pools)
-    for (const album of pool.albums) {
-      if (nameKey(album.title) !== albumKey) continue;
-      const tracks = albumTracksOf(album, pool);
-      const at = tracks.findIndex(
-        (t) =>
-          nameKey(t.title) === titleKey &&
-          [t.artist, t.albumArtist, album.artist].some((a) => nameKey(a) === artistKey) &&
-          (query.duration == null ||
-            t.durationSecs == null ||
-            Math.abs(t.durationSecs - query.duration) <= COPY_SECS_SLACK),
-      );
-      if (at >= 0) out.push({ album, tracks, at });
-    }
-  return out;
-}
 
 /** A track read from its copy's release. */
 export interface MatchedTrack {

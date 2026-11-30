@@ -12,7 +12,8 @@
 // lost: what is left is every copy the thing could be, and a play the facts cannot place still
 // counts on all of them, as it did before.
 
-import type { AlbumCopy, MediaNode } from "./media";
+import { albumTracksOf, type AlbumCopy, type MediaIndexPools, type MediaNode } from "./media";
+import type { TrackInfoQuery } from "./lookups";
 import { nameKey } from "@shared/keys";
 
 export interface CopyFacts {
@@ -205,4 +206,42 @@ export function keptForCopy<T extends { secs?: number | null }>(
   const prefix = `${nameKey(node.artist)}|${nameKey(node.title)}|`;
   const named = Object.keys(map).filter((k) => k.startsWith(prefix));
   return named.length === 1 ? map[named[0]] : null;
+}
+
+/** A track found on a copy of its album. */
+export interface TrackOnCopy {
+  album: MediaNode;
+  /** The copy's own tracks, in running order. */
+  tracks: MediaNode[];
+  /** The track's place among them. */
+  at: number;
+}
+
+/** The copies of the query's album that hold the track (0.18.0; main's release reading and the
+ *  Liner Notes screen find a playing track's copy by this one rule): the album by its title, the track by
+ *  its title, its artist (the track's, or the album's) and its length within the slack. */
+export function copiesOfTrack(
+  query: TrackInfoQuery,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy[] {
+  if (!query.album) return [];
+  const albumKey = nameKey(query.album);
+  const artistKey = nameKey(query.artist);
+  const titleKey = nameKey(query.title);
+  const out: TrackOnCopy[] = [];
+  for (const pool of pools)
+    for (const album of pool.albums) {
+      if (nameKey(album.title) !== albumKey) continue;
+      const tracks = albumTracksOf(album, pool);
+      const at = tracks.findIndex(
+        (t) =>
+          nameKey(t.title) === titleKey &&
+          [t.artist, t.albumArtist, album.artist].some((a) => nameKey(a) === artistKey) &&
+          (query.duration == null ||
+            t.durationSecs == null ||
+            Math.abs(t.durationSecs - query.duration) <= COPY_SECS_SLACK),
+      );
+      if (at >= 0) out.push({ album, tracks, at });
+    }
+  return out;
 }
