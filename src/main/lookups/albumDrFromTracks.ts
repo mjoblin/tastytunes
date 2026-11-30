@@ -1,14 +1,15 @@
 import {
+  albumCopyOf,
   albumDr14,
-  albumDrKey,
+  albumsWithOwnTracks,
   audioAnalysisKey,
   integrateLoudnessHistograms,
-  trackInAlbumOf,
+  sameCopyLength,
+  type AlbumCopy,
   type AlbumDr,
   type MediaIndexPools,
   type MediaNode,
 } from "@shared/model";
-import { nameKey } from "@shared/keys";
 
 /** What the album check reads: the recorded album values and each track's measured DR. */
 export interface AlbumDrSources {
@@ -28,10 +29,12 @@ export interface AlbumDrSources {
  * number: albumDr14 of the track DRs (the reference's mean of every track, a DR0 interlude
  * included), and the loudness integrated across their histograms when every track carries
  * one. An album already recorded at its track count is left as it is; one recorded at another
- * count (tracks added or removed) is recorded again. Same-keyed albums in one library (twin
- * editions, a drive's two folders of one album) are left to an explicit sweep: the
- * album key cannot tell them apart. An album with no artist is left too (its tracks cannot be
- * told from a same-titled album's). With `onlyTrackKey`, only the album holding that track.
+ * count (tracks added or removed) is recorded again. Kept per copy since 0.18.0
+ * (shared/model/copies albumCopyOf): a CD rip and a hi-res copy of one album are two entries,
+ * each album's own tracks found by its folder where the server gives one. Copies alike in every
+ * fact (twin editions with the same tracks and format) are left to an explicit sweep: nothing
+ * tells them apart. An album with no artist is left too (its tracks cannot be told from a
+ * same-titled album's). With `onlyTrackKey`, only the album holding that track.
  */
 export function albumDrsFromTracks(
   pools: readonly MediaIndexPools[],
@@ -42,28 +45,21 @@ export function albumDrsFromTracks(
   const out: { key: string; entry: AlbumDr }[] = [];
   const done = new Set<string>();
   for (const pool of pools) {
-    const byKey = new Map<string, MediaNode[]>();
-    for (const a of pool.albums) {
-      const k = albumDrKey(a);
-      byKey.set(k, [...(byKey.get(k) ?? []), a]);
+    // each album with its own tracks (by its folder where the server gives one, so two copies on
+    // one server are two) and which copy it is
+    const seen = new Map<string, Array<{ own: MediaNode[]; copy: AlbumCopy }>>();
+    for (const { album, own } of albumsWithOwnTracks(pool)) {
+      if (!album.artist || own.length === 0) continue;
+      const copy = album.copy ?? albumCopyOf(album, own);
+      seen.set(copy.key, [...(seen.get(copy.key) ?? []), { own, copy }]);
     }
-    const byTitle = new Map<string, MediaNode[]>();
-    for (const t of pool.tracks) {
-      if (!t.album) continue;
-      const k = nameKey(t.album);
-      byTitle.set(k, [...(byTitle.get(k) ?? []), t]);
-    }
-    for (const [key, same] of byKey) {
+    for (const [key, same] of seen) {
       if (same.length !== 1 || done.has(key)) continue;
-      const album = same[0];
-      if (!album.artist) continue;
-      const own = (byTitle.get(nameKey(album.title)) ?? []).filter((t) =>
-        trackInAlbumOf(t, album.artist),
-      );
-      if (own.length === 0) continue;
+      const { own, copy } = same[0];
       const keys = own.map((t) => audioAnalysisKey(t));
       if (onlyTrackKey != null && !keys.includes(onlyTrackKey)) continue;
-      if (src.recorded.get(key)?.tracks === own.length) continue;
+      const kept = src.recorded.get(key);
+      if (kept?.tracks === own.length && sameCopyLength(kept.secs, copy)) continue;
       const drs: number[] = [];
       for (const k of keys) {
         const dr = src.dr(k);
@@ -77,9 +73,45 @@ export function albumDrsFromTracks(
         if (h) hists.push(h);
       }
       const lufs = hists.length === keys.length ? integrateLoudnessHistograms(hists) : null;
-      out.push({ key, entry: { dr: albumDr14(drs), tracks: own.length, analyzedAt: now, lufs } });
+      out.push({
+        key,
+        entry: { dr: albumDr14(drs), tracks: own.length, analyzedAt: now, lufs, secs: copy.secs },
+      });
       done.add(key);
     }
+  }
+  return out;
+}
+
+/** A key the DR map has kept per copy since 0.18.0: artist|title|tracks|rate|bits. */
+const COPY_KEY = /\|\d+\|\d*\|\d*$/;
+
+/**
+ * THE DR VALUES KEPT BEFORE 0.18.0, read once: an entry under artist|title moves to its copy when
+ * exactly one album copy in the ready indexes has those names and that track count (it can be no
+ * other's), and is dropped from the old key either way once an index has an album of that name;
+ * one whose album no index has stays where it is, read by name (keptForCopy) until it does. Its
+ * copy's own tracks then refresh it as they are measured (albumDrsFromTracks).
+ */
+export function legacyDrMoves(
+  pools: readonly MediaIndexPools[],
+  recorded: ReadonlyMap<string, AlbumDr>,
+): { from: string; to: string | null; entry: AlbumDr }[] {
+  const copies = new Map<string, AlbumCopy[]>();
+  for (const pool of pools)
+    for (const album of pool.albums) {
+      if (!album.copy) continue;
+      const named = `${album.artist ?? ""}|${album.title}`.toLowerCase();
+      copies.set(named, [...(copies.get(named) ?? []), album.copy]);
+    }
+  const out: { from: string; to: string | null; entry: AlbumDr }[] = [];
+  for (const [from, entry] of recorded) {
+    if (COPY_KEY.test(from)) continue;
+    const candidates = copies.get(from);
+    if (!candidates) continue;
+    const fit = candidates.filter((c) => c.tracks === entry.tracks);
+    const to = fit.length === 1 && !recorded.has(fit[0].key) ? fit[0].key : null;
+    out.push({ from, to, entry: to ? { ...entry, secs: fit[0].secs } : entry });
   }
   return out;
 }

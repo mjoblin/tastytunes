@@ -164,6 +164,9 @@ export interface AlbumDr {
   /** The album's integrated loudness (R128, gated across all tracks), when
    *  every track carried a histogram. */
   lufs?: number | null;
+  /** The copy's total length when it was recorded (0.18.0), so a copy of the same key and another
+   *  length (a remaster in the same format) isn't given another's value. */
+  secs?: number | null;
 }
 
 /** Content identity for stored audio analysis — the trackInfo key precedent
@@ -176,8 +179,10 @@ export function audioAnalysisKey(
   return `${t.artist ?? ""}|${t.album ?? ""}|${t.title}|${t.durationSecs ?? ""}`.toLowerCase();
 }
 
-/** Album identity for the DR map — artist|title, lowercased. */
-export function albumDrKey(a: Pick<MediaNode, "title" | "artist">): string {
+/** An album by its names, artist|title, lowercased: which album an Analyze audio sweep is on (its
+ *  progress, its guard against a second), as a person sees it. The DR map itself is kept per copy
+ *  (shared/model/copies albumCopyOf, albumDrOf) since 0.18.0; this was its key before. */
+export function albumNameKey(a: Pick<MediaNode, "title" | "artist">): string {
   return `${a.artist ?? ""}|${a.title}`.toLowerCase();
 }
 

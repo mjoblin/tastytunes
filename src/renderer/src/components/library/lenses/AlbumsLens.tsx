@@ -2,7 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { albumSecs } from "@/lib/mediaFacts";
 import { AudioLines, Heart, ListEnd, ListPlus, ListStart, Play } from "lucide-react";
 import {
-  albumDrKey,
+  keptForCopy,
   albumTracksOf,
   albumVolume,
   type AppSettings,
@@ -147,6 +147,8 @@ export function AlbumsLens({
   const sort = !play.ready && RECORD_SORTS.has(sortSetting) ? "title" : sortSetting;
   const saveSettings = useStore((s) => s.saveSettings);
   const albumDr = useAlbumDr();
+  // an album's DR per copy: the index's albums carry theirs (shared/model/copies)
+  const drOf = useCallback((n: MediaNode) => keptForCopy(albumDr, n, pools), [albumDr, pools]);
   // an album being analyzed holds its DR's place (a sweep, or the pass while it plays)
   const analyzingOf = useAlbumAnalyzing();
 
@@ -161,10 +163,7 @@ export function AlbumsLens({
   // would actually distinguish (>=2 options).
   const genreOptions = index.albumGenres;
   const decadeOptions = index.albumDecades;
-  const drOptions = useMemo(
-    () => drOptionsOf(all.map((a) => albumDr[albumDrKey(a)]?.dr ?? null)),
-    [all, albumDr],
-  );
+  const drOptions = useMemo(() => drOptionsOf(all.map((a) => drOf(a)?.dr ?? null)), [all, drOf]);
   // an album's codecs = the union over its tracks in the pool (a mixed album
   // matches every codec it holds, the way Genre aggregates)
   const albumCodecs = index.albumCodecs;
@@ -212,7 +211,7 @@ export function AlbumsLens({
       list = list.filter(
         (a) => a.year != null && `${Math.floor(Number(a.year) / 10) * 10}s` === mem.decade,
       );
-    if (mem.dr) list = list.filter((a) => String(albumDr[albumDrKey(a)]?.dr ?? "") === mem.dr);
+    if (mem.dr) list = list.filter((a) => String(drOf(a)?.dr ?? "") === mem.dr);
     if (mem.played) list = list.filter((a) => playedBucket(playOf(a).lastAt) === mem.played);
     const fmt = mem.format;
     if (fmt) list = list.filter((a) => albumCodecs.get(nodeKey(a))?.has(fmt) ?? false);
@@ -231,12 +230,12 @@ export function AlbumsLens({
         return (b.year ?? "").localeCompare(a.year ?? "") || a.title.localeCompare(b.title);
       if (sort === "dr") {
         // analyzed albums first, most dynamic leading; the rest alphabetical
-        const d = (n: MediaNode): number => albumDr[albumDrKey(n)]?.dr ?? -1;
+        const d = (n: MediaNode): number => drOf(n)?.dr ?? -1;
         return d(b) - d(a) || a.title.localeCompare(b.title);
       }
       if (sort === "loudness") {
         // measured albums first, loudest leading; unmeasured alphabetical after
-        const l = (n: MediaNode): number => albumDr[albumDrKey(n)]?.lufs ?? -1000;
+        const l = (n: MediaNode): number => drOf(n)?.lufs ?? -1000;
         return l(b) - l(a) || a.title.localeCompare(b.title);
       }
       // the record's sorts: most recent / most played first, unplayed last
@@ -255,7 +254,7 @@ export function AlbumsLens({
       );
     });
     return reversed ? sorted.reverse() : sorted;
-  }, [all, mem, sort, reversed, kind, compilationKeys, albumDr, albumCodecs, playOf]);
+  }, [all, mem, sort, reversed, kind, compilationKeys, drOf, albumCodecs, playOf]);
 
   /**
    * Box sets (2026-08-24): volume siblings — same parsed base + artist, ≥2
@@ -501,7 +500,7 @@ export function AlbumsLens({
         favorited={actions.nodeFavorited(rawNode)}
         badge={badge}
         badgeTip={set ? undefined : COPY_BADGE_TIP}
-        dr={albumDr[albumDrKey(node)]?.dr ?? null}
+        dr={drOf(node)?.dr ?? null}
         length={albumSecs(
           set ? set.volumes.flatMap((v) => index.tracksOf(v)) : index.tracksOf(rawNode),
         )}

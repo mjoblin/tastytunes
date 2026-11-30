@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { albumDrKey, type MediaNode } from "@shared/model";
+import { keptForCopy, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { useAlbumDr } from "@/lib/audioAnalysis";
 import { cardFormat, type CardFormat } from "./cardFormat";
@@ -38,7 +38,8 @@ export function useCardDetails(
         f = cardFormat(volumes ? volumes.flatMap((v) => index.tracksOf(v)) : index.tracksOf(album));
         formats.set(k, f);
       }
-      const dr = volumes ? null : (albumDr[albumDrKey(album)] ?? null);
+      // an index's album carries its copy (shared/model/copies)
+      const dr = volumes ? null : keptForCopy(albumDr, album, []);
       return { ...f, dr: dr?.dr ?? null, lufs: dr?.lufs ?? null };
     };
   }, [on, index, albumDr]);

@@ -13,9 +13,9 @@ import {
   albumVolume,
   indexAlbumFor,
 } from "@shared/model";
-import { albumDrKey, artistSummary } from "@shared/model";
+import { artistSummary } from "@shared/model";
 import { setInfoHere } from "@/lib/infoHotkey";
-import { useAlbumDr } from "@/lib/audioAnalysis";
+import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { FACT_SEP, albumFactsLine, albumFromTracks, albumSecs } from "@/lib/mediaFacts";
 import { usePlayStats } from "@/lib/playStats";
 import { useBestArt } from "@/lib/bestArt";
@@ -732,8 +732,8 @@ export function LibraryScreen(): React.JSX.Element {
   // while the sweep's track count still matches the listing (a changed
   // album re-earns its number). Zero listed tracks = a box set's volume
   // view — the recorded count stands.
-  const albumDrMap = useAlbumDr();
-  const albumDrEntry = albumNode ? (albumDrMap[albumDrKey(albumNode)] ?? null) : null;
+  const albumDrOf = useAlbumDrOf();
+  const albumDrEntry = albumNode ? albumDrOf(albumNode) : null;
   const albumDrShown =
     albumDrEntry && (allTracks.length === 0 || albumDrEntry.tracks === allTracks.length)
       ? albumDrEntry.dr
@@ -881,7 +881,7 @@ export function LibraryScreen(): React.JSX.Element {
         playing={queueSourceActive && isPlayingAlbum(node)}
         menuOpen={menuNodeId === node.id}
         favorited={isAlbumClass(node.upnpClass) ? nodeFavorited(node) : undefined}
-        dr={isAlbumClass(node.upnpClass) ? (albumDrMap[albumDrKey(node)]?.dr ?? null) : null}
+        dr={isAlbumClass(node.upnpClass) ? (albumDrOf(node)?.dr ?? null) : null}
         length={lengthOf(node)}
         analyzing={isAlbumClass(node.upnpClass) ? analyzingOf(node) : null}
         onArtistLink={

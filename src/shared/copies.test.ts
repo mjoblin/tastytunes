@@ -3,8 +3,10 @@ import {
   type FavoriteMedia,
   type ListeningPlayEvent,
   type MediaNode,
+  albumCopyOf,
   copiesOf,
   copyMarkOf,
+  keptForCopy,
   favoriteKey,
   heartOf,
   copyStat,
@@ -316,5 +318,55 @@ describe("heartOf: the heart a copy carries", () => {
   it("marks a new heart by its server and item, else by when it was made", () => {
     expect(copyMarkOf({ serverUdn: "uuid:nas", objectId: "us" }, 5)).toBe("uuid:nas|us");
     expect(copyMarkOf({ serverUdn: null, objectId: null }, 5)).toBe("t5");
+  });
+});
+
+describe("albumCopyOf and keptForCopy: an album's facts kept per copy", () => {
+  const track = (secs: number | null, rate = 44100, bits = 16): MediaNode =>
+    ({
+      id: `t${secs}`,
+      title: "x",
+      durationSecs: secs,
+      format: { codec: "FLAC", rate, bits },
+    }) as unknown as MediaNode;
+  const album = { title: "Blur: The Best Of", artist: "Blur" };
+
+  it("names a copy by its names, track count and format, its length beside", () => {
+    expect(albumCopyOf(album, [track(121.4), track(200.3)])).toEqual({
+      key: "blur|blur: the best of|2|44100|16",
+      tracks: 2,
+      secs: 322,
+    });
+    expect(albumCopyOf(album, [track(null)]).secs).toBeNull();
+  });
+
+  it("reads a copy's value when the lengths agree, never another length's", () => {
+    const copy = albumCopyOf(album, [track(121), track(200)]);
+    const node = { id: "a", serverUdn: "u", ...album, copy } as unknown as MediaNode;
+    const kept = { [copy.key]: { dr: 8, secs: 322 } };
+    expect(keptForCopy(kept, node, [])).toEqual({ dr: 8, secs: 322 });
+    // the same key and a remaster's length
+    expect(keptForCopy({ [copy.key]: { dr: 8, secs: 400 } }, node, [])).toBeNull();
+  });
+
+  it("finds a browsed row's copy in its index, and an unindexed album's one value by its names", () => {
+    const copy = albumCopyOf(album, [track(121), track(200)]);
+    const indexed = { id: "a", serverUdn: "u", ...album, copy } as unknown as MediaNode;
+    const browsed = { id: "a", serverUdn: "u", ...album } as unknown as MediaNode;
+    const kept = { [copy.key]: { dr: 8, secs: null } };
+    expect(keptForCopy(kept, browsed, [{ udn: "u", albums: [indexed] }])).toEqual({
+      dr: 8,
+      secs: null,
+    });
+    const alone = { id: "z", ...album } as unknown as MediaNode;
+    expect(keptForCopy(kept, alone, [])).toEqual({ dr: 8, secs: null });
+    // two copies under the names: no telling which
+    expect(
+      keptForCopy(
+        { ...kept, "blur|blur: the best of|2|96000|24": { dr: 11, secs: null } },
+        alone,
+        [],
+      ),
+    ).toBeNull();
   });
 });

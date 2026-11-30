@@ -14,7 +14,7 @@
 //     replug, which bumps SystemUpdateID and invalidates anyway).
 //   Tier C (pathological): no index; the Library stays fully live.
 import { readFileSync } from "node:fs";
-import { usbServer } from "@shared/model";
+import { albumCopyOf, albumsWithOwnTracks, usbServer } from "@shared/model";
 import { join } from "node:path";
 import { app } from "electron";
 import { getSettings } from "../data/persist";
@@ -1269,13 +1269,17 @@ export function pools(): MediaIndexPools[] {
     const arrived = arrivalsOf(idx.udn);
     const ranks = recentRanks(idx.albums, idx.recent?.entries ?? []);
     const stable = stableArt(idx);
+    // and which copy it is (0.18.0, shared/model/copies), from its own tracks
+    const owned = albumsWithOwnTracks(idx);
     const album = (n: MediaNode, i: number): MediaNode => {
       const at = arrived[arrivalKey(n, stable)] ?? 0;
       const rank = ranks.get(i);
+      const own = owned[i].own;
       return {
         ...stamp(n),
         ...(at > 0 ? { addedAt: at } : {}),
         ...(rank != null ? { recentRank: rank } : {}),
+        ...(own.length > 0 ? { copy: albumCopyOf(n, own) } : {}),
       };
     };
     out.push({

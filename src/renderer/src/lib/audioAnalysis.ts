@@ -6,11 +6,14 @@
 // TT album value is the mean of all its tracks, so a partial read has no
 // honest number (per-track results still persist, so a retry only reads
 // what's missing).
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { useIndexPools } from "@/hooks/useIndexPools";
 import {
-  albumDrKey,
+  albumCopyOf,
+  albumNameKey,
+  keptForCopy,
   audioAnalysisKey,
   type AlbumDr,
   type MediaNode,
@@ -62,7 +65,9 @@ export async function analyzeAlbum(
   serverUdn: string,
   pathTitles: string[],
 ): Promise<AnalyzeAlbumResult | "busy" | null> {
-  const key = albumDrKey(album);
+  // which album the sweep is on, by its names (its progress, the guard against a second); its
+  // DR is kept per copy, named once its tracks are known
+  const key = albumNameKey(album);
   if (pending.has(key)) return "busy";
   pending.add(key);
   analyzing.set(key, { serverUdn, albumId: album.id });
@@ -132,14 +137,18 @@ async function sweep(
     const hists: number[][] = [];
     for (const a of stored) if (a?.loudHist) hists.push(a.loudHist);
     const lufs = hists.length === tracks.length ? integrateLoudnessHistograms(hists) : null;
+    // kept per copy (shared/model/copies): the index's own, else the one its tracks make (an
+    // album browsed on a server no index has)
+    const copy = album.copy ?? albumCopyOf(album, tracks);
     const entry: AlbumDr = {
       dr: albumDr14(drs),
       tracks: tracks.length,
       analyzedAt: Date.now(),
       lufs,
+      secs: copy.secs,
     };
-    void tt.albumDrPut(key, entry);
-    useStore.getState().setAlbumDrEntry(key, entry);
+    void tt.albumDrPut(copy.key, entry);
+    useStore.getState().setAlbumDrEntry(copy.key, entry);
     return { tracks: tracks.length, analyzed: drs.length, dr: entry.dr, again };
   } finally {
     // a queued sweep repaints the affordance immediately; otherwise go quiet
@@ -248,6 +257,15 @@ export function useAlbumDr(): Record<string, AlbumDr> {
       .catch(() => {});
   }, [ready]);
   return map;
+}
+
+/** An album's DR, read per copy (0.18.0, shared/model/copies keptForCopy): its own copy's, or
+ *  the index's copy of a browsed folder row, or the one kept under its names for an album no
+ *  index has. The one reader every surface that shows an album's DR asks. */
+export function useAlbumDrOf(): (album: MediaNode) => AlbumDr | null {
+  const map = useAlbumDr();
+  const pools = useIndexPools();
+  return useCallback((album: MediaNode) => keptForCopy(map, album, pools ?? []), [map, pools]);
 }
 
 /**

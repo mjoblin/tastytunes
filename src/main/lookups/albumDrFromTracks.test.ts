@@ -6,7 +6,7 @@ import {
   type MediaIndexPools,
   type MediaNode,
 } from "@shared/model";
-import { albumDrsFromTracks } from "./albumDrFromTracks";
+import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
 
 const node = (over: Partial<MediaNode>): MediaNode => ({
   id: over.id ?? over.title ?? "x",
@@ -60,8 +60,8 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
     const out = albumDrsFromTracks(p, sources({ [k[0]]: 9, [k[1]]: 13, [k[2]]: 0 }), undefined, 7);
     expect(out).toEqual([
       {
-        key: "bill callahan|my days of 58",
-        entry: { dr: albumDr14([9, 13, 0]), tracks: 3, analyzedAt: 7, lufs: null },
+        key: "bill callahan|my days of 58|3||",
+        entry: { dr: albumDr14([9, 13, 0]), tracks: 3, analyzedAt: 7, lufs: null, secs: 1002 },
       },
     ]);
   });
@@ -71,7 +71,7 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
   it("leaves an album recorded at its track count, and records one recorded at another", () => {
     const drs = { [k[0]]: 9, [k[1]]: 13, [k[2]]: 8 };
     const at = (tracks: number): Record<string, AlbumDr> => ({
-      "bill callahan|my days of 58": { dr: 10, tracks, analyzedAt: 1 },
+      "bill callahan|my days of 58|3||": { dr: 10, tracks, analyzedAt: 1 },
     });
     expect(albumDrsFromTracks(p, sources(drs, at(3)))).toEqual([]);
     expect(albumDrsFromTracks(p, sources(drs, at(12)))[0]?.entry.tracks).toBe(3);
@@ -84,7 +84,7 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
     );
     expect(out[0]?.entry.lufs).toBeTypeOf("number");
   });
-  it("leaves same-keyed albums (twin editions, a drive's two folders) to the sweep", () => {
+  it("leaves copies alike in every fact (twin editions) to the sweep", () => {
     const twins = pools(
       [
         album("Frozen Charlotte", "Jack White", "f1"),
@@ -103,8 +103,80 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
     );
     const drs = { [k[0]]: 9, [k[1]]: 13, [k[2]]: 8, [audioAnalysisKey(other[0])]: 6 };
     expect(albumDrsFromTracks(both, sources(drs), k[1]).map((x) => x.key)).toEqual([
-      "bill callahan|my days of 58",
+      "bill callahan|my days of 58|3||",
     ]);
     expect(albumDrsFromTracks(both, sources(drs)).length).toBe(2);
+  });
+
+  it("keeps two copies of one album apart: a CD rip and a vinyl rip, each in its own folder", () => {
+    const fmt = (rate: number, bits: number) => ({ codec: "FLAC", rate, bits });
+    const copy = (folder: string, rate: number, bits: number, secs: number[]) => ({
+      album: node({
+        id: `al-${folder}`,
+        title: "Hunky Dory",
+        artist: "David Bowie",
+        titlePath: ["Music", folder, "Hunky Dory"],
+      }),
+      tracks: secs.map((t, i) =>
+        node({
+          id: `t-${folder}-${i}`,
+          title: `Track ${i + 1}`,
+          album: "Hunky Dory",
+          artist: "David Bowie",
+          durationSecs: t,
+          isContainer: false,
+          upnpClass: "object.item.audioItem.musicTrack",
+          titlePath: ["Music", folder, "Hunky Dory"],
+          format: fmt(rate, bits),
+        }),
+      ),
+    });
+    const cd = copy("CD", 44100, 16, [234, 197, 211]);
+    const vinyl = copy("Vinyl", 96000, 24, [236, 199, 214]);
+    const p2 = pools([cd.album, vinyl.album], [...cd.tracks, ...vinyl.tracks]);
+    const drs: Record<string, number> = {};
+    for (const t of cd.tracks) drs[audioAnalysisKey(t)] = 10;
+    for (const t of vinyl.tracks) drs[audioAnalysisKey(t)] = 13;
+    const out = albumDrsFromTracks(p2, sources(drs));
+    expect(out.map((x) => [x.key, x.entry.dr])).toEqual([
+      ["david bowie|hunky dory|3|44100|16", albumDr14([10, 10, 10])],
+      ["david bowie|hunky dory|3|96000|24", albumDr14([13, 13, 13])],
+    ]);
+  });
+});
+
+describe("legacyDrMoves: the DR values kept per artist and title before copies, read once", () => {
+  const copyOf = (key: string, tracks: number, secs: number) => ({ key, tracks, secs });
+  const indexed = (copies: Array<{ title: string; copy: ReturnType<typeof copyOf> }>) =>
+    pools(
+      copies.map((c, i) => node({ id: `a${i}`, title: c.title, artist: "Blur", copy: c.copy })),
+      [],
+    );
+  const old: AlbumDr = { dr: 8, tracks: 18, analyzedAt: 1 };
+
+  it("moves a value to the one copy of its names and track count", () => {
+    const p2 = indexed([
+      { title: "Blur: The Best Of", copy: copyOf("blur|blur: the best of|18|44100|16", 18, 4500) },
+    ]);
+    expect(legacyDrMoves(p2, new Map([["blur|blur: the best of", old]]))).toEqual([
+      {
+        from: "blur|blur: the best of",
+        to: "blur|blur: the best of|18|44100|16",
+        entry: { ...old, secs: 4500 },
+      },
+    ]);
+  });
+
+  it("drops one two copies could hold, keeps one no index has, and leaves copy keys alone", () => {
+    const p2 = indexed([
+      { title: "Parklife", copy: copyOf("blur|parklife|18|44100|16", 18, 3200) },
+      { title: "Parklife", copy: copyOf("blur|parklife|18|96000|24", 18, 3210) },
+    ]);
+    const recorded = new Map<string, AlbumDr>([
+      ["blur|parklife", old],
+      ["blur|13", old],
+      ["blur|parklife|18|44100|16", old],
+    ]);
+    expect(legacyDrMoves(p2, recorded)).toEqual([{ from: "blur|parklife", to: null, entry: old }]);
   });
 });

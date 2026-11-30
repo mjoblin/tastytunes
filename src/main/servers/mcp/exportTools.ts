@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { z } from "zod";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import {
-  albumDrKey,
+  keptForCopy,
   albumTracksOf,
   audioAnalysisKey,
   creditNames,
@@ -167,7 +167,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
   const env: ExportEnv = {
     pools: () => indexPools(),
     analysis: (n) => audioAnalysisGet(audioAnalysisKey(n)),
-    albumMeasured: (album) => albumDrMap()[albumDrKey(album)] ?? null,
+    albumMeasured: (album) => keptForCopy(albumDrMap(), album, indexPools()),
     analysisPossible: async (udn) => {
       if (!getSettings().waveforms)
         return {

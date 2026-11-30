@@ -22,7 +22,7 @@ import {
 } from "@shared/model";
 import {
   audioAnalysisKey,
-  albumDrKey,
+  keptForCopy,
   currentFeatures,
   keyFromStored,
   keyMatches,
@@ -599,8 +599,10 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         if (a.hires === true) albums = albums.filter((n) => summaryFor(n).sum.hires);
         // the analysis round's facets (0.7.0): the album's recorded DR, all-lossless
         const drMap = albumDrMap();
-        const albumDr = (n: MediaNode): number | null => drMap[albumDrKey(n)]?.dr ?? null;
-        const albumLufs = (n: MediaNode): number | null => drMap[albumDrKey(n)]?.lufs ?? null;
+        const drPools = indexPools();
+        const albumDr = (n: MediaNode): number | null => keptForCopy(drMap, n, drPools)?.dr ?? null;
+        const albumLufs = (n: MediaNode): number | null =>
+          keptForCopy(drMap, n, drPools)?.lufs ?? null;
         if (a.lossless === true)
           albums = albums.filter((n) => {
             const { tracks } = summaryFor(n);
@@ -1152,9 +1154,13 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           t = { title: md.title, artist: md.artist, album: md.album, durationSecs: md.duration };
         }
         const an = audioAnalysisGet(audioAnalysisKey(t));
+        // the album by its names alone (no copy to go by): its one DR kept under them, if one
         const albumEntry = t.album
-          ? (albumDrMap()[albumDrKey({ title: t.album, artist: t.albumArtist ?? t.artist })] ??
-            null)
+          ? keptForCopy(
+              albumDrMap(),
+              { id: "", title: t.album, artist: t.albumArtist ?? t.artist },
+              [],
+            )
           : null;
         const albumDr = albumEntry?.dr ?? null;
         // tempo and key as Info says them, above their floors, with the confidence either way;

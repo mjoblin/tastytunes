@@ -12,7 +12,8 @@
 // lost: what is left is every copy the thing could be, and a play the facts cannot place still
 // counts on all of them, as it did before.
 
-import type { MediaNode } from "./media";
+import type { AlbumCopy, MediaNode } from "./media";
+import { nameKey } from "@shared/keys";
 
 export interface CopyFacts {
   /** The picture's address without its query, where it is the copy's own: a media server's.
@@ -142,4 +143,66 @@ export function copiesOf<T>(
     if (pool.length === 1) break;
   }
   return pool.map(({ c }) => c);
+}
+
+/**
+ * WHICH COPY OF AN ALBUM (0.18.0, Liner Notes step 1). An album's measured facts (its DR) and its
+ * match to a release are kept per copy, not per artist and title: a CD rip and a vinyl rip of one
+ * album measured DR 10 and DR 13, and one saved value stood for both. A copy is told by what
+ * survives a rescan (a server re-mints its ids): its artist and title, its track count and its
+ * format in the key, and its total length beside it, compared within COPY_SECS_SLACK a track (a
+ * server and another round lengths differently). Two copies alike in all of that are one copy as
+ * far as anything can tell.
+ */
+export function albumCopyOf(
+  album: Pick<MediaNode, "title" | "artist">,
+  tracks: ReadonlyArray<Pick<MediaNode, "durationSecs" | "format">>,
+): AlbumCopy {
+  const first = tracks[0]?.format;
+  const secs = tracks.every((t) => t.durationSecs != null)
+    ? Math.round(tracks.reduce((n, t) => n + (t.durationSecs ?? 0), 0))
+    : null;
+  return {
+    key: `${nameKey(album.artist)}|${nameKey(album.title)}|${tracks.length}|${first?.rate ?? ""}|${first?.bits ?? ""}`,
+    tracks: tracks.length,
+    secs,
+  };
+}
+
+/** Whether a value kept with a copy's length is this copy's: the lengths within the slack, or
+ *  either not known. */
+export function sameCopyLength(kept: number | null | undefined, copy: AlbumCopy): boolean {
+  return (
+    kept == null || copy.secs == null || Math.abs(kept - copy.secs) <= COPY_SECS_SLACK * copy.tracks
+  );
+}
+
+/** A node's copy: its own, as the index stamps it, else the index's album with the same server and
+ *  id (a browsed folder row is the index's album under another fetch); null when no ready index
+ *  has it. */
+export function copyOfNode(
+  node: Pick<MediaNode, "id" | "serverUdn"> & { copy?: AlbumCopy },
+  pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
+): AlbumCopy | null {
+  if (node.copy) return node.copy;
+  const pool = pools.find((p) => p.udn === node.serverUdn);
+  return pool?.albums.find((a) => a.id === node.id)?.copy ?? null;
+}
+
+/** An album's kept value from a map kept per copy (the DR map): its copy's, when the lengths
+ *  agree. An album no ready index has (a server not indexed, a name alone) takes the one value
+ *  kept under its artist and title, when there is exactly one. */
+export function keptForCopy<T extends { secs?: number | null }>(
+  map: Readonly<Record<string, T>>,
+  node: Pick<MediaNode, "id" | "serverUdn" | "title" | "artist"> & { copy?: AlbumCopy },
+  pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
+): T | null {
+  const copy = copyOfNode(node, pools);
+  if (copy) {
+    const kept = map[copy.key];
+    return kept && sameCopyLength(kept.secs, copy) ? kept : null;
+  }
+  const prefix = `${nameKey(node.artist)}|${nameKey(node.title)}|`;
+  const named = Object.keys(map).filter((k) => k.startsWith(prefix));
+  return named.length === 1 ? map[named[0]] : null;
 }

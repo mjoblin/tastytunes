@@ -20,7 +20,7 @@ import {
 import { isRecord } from "@shared/guards";
 import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
-import { albumDrsFromTracks } from "./albumDrFromTracks";
+import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
 
 const TRACK_CAP = 2000;
 const ALBUM_CAP = 2000;
@@ -128,6 +128,12 @@ export function recordAlbumDrsFromTracks(
   pools: readonly MediaIndexPools[],
   onlyTrackKey?: string,
 ): { key: string; entry: AlbumDr }[] {
+  // the values kept per artist and title before 0.18.0, moved to their copies once (the full pass)
+  if (onlyTrackKey == null)
+    for (const { from, to, entry } of legacyDrMoves(pools, new Map(albums.snapshot()))) {
+      if (to) albums.set(to, entry);
+      albums.delete(from);
+    }
   const found = albumDrsFromTracks(
     pools,
     {
