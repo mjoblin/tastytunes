@@ -15,7 +15,7 @@ import { releasesHaveRoom } from "./releaseAnswers";
 /**
  * EVERY ALBUM MATCHED, QUIETLY (0.18.0, Liner Notes step 1): a pass over the ready
  * indexes matches each album copy not yet matched to its release (lookups/albumMatch), one album
- * at a time with a pause between, on the MusicBrainz gate's quiet lane, behind anything a person
+ * at a time with a pause between, on the MusicBrainz gate's background lane, behind anything a person
  * is waiting on (one to five requests an album). The most-played albums first (the listening
  * record's plays), then the rest in the indexes' order. Resumable by what it keeps: every
  * verdict is kept (a release, or none), so a pass skips what an earlier one or a look settled,
@@ -24,7 +24,7 @@ import { releasesHaveRoom } from "./releaseAnswers";
  * built-in demo's library): a match made without the tags is kept for good, and could be a
  * weaker one. Only with Liner notes on, checked before every album, and short of the release
  * answers' cap, so a very large library never pushes out its own answers. Answers missing in a
- * row (MusicBrainz down, or the quiet lane crowded by covers on screen, which drops its oldest
+ * row (MusicBrainz down, or the waiting lanes crowded by covers on screen, which drops its oldest
  * waiting requests) double the pause, up to five minutes, and end the pass after eight. A pass
  * runs a while after launch and a minute after the indexes change, as the artist pass does
  * (lookups/artistPrefetch). Nothing on screen changes: a matched album's tracks are then read
@@ -159,7 +159,8 @@ const deps: MatchPassDeps = {
   host: () => hostOf(),
   room: releasesHaveRoom,
   matched: (key) => matchOf(key) !== undefined,
-  match: (m, host) => matchAlbum(m.album, m.tracks, { urgent: false }, matchDeps(host)),
+  match: (m, host) =>
+    matchAlbum(m.album, m.tracks, { urgent: false }, matchDeps(host, { background: true })),
   sleep,
 };
 

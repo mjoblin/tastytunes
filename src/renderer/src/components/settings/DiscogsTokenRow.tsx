@@ -3,8 +3,8 @@ import type { SecretKeySpec } from "@/components/settings/SecretKey";
 import { ServiceKeyRow } from "@/components/settings/ServiceKeyRow";
 
 /**
- * A PERSONAL DISCOGS TOKEN (0.18.0): a pressing's details on the Liner Notes screen, who pressed
- * and mastered it and what is stamped in its run-out groove, for an album matched to its exact
+ * A PERSONAL DISCOGS TOKEN (0.18.0): a pressing's details on the Liner Notes screen, who mastered
+ * and pressed it and the codes that tell it apart from other pressings, for an album matched to its exact
  * release (lookups/discogs). The token is the reader's own, made in their Discogs settings, and
  * checked with Discogs as it is saved. Discogs asks that an app using its API say it isn't
  * affiliated with Discogs, which the row's note does.
@@ -13,7 +13,7 @@ const DISCOGS: SecretKeySpec & { id: "discogsToken" } = {
   id: "discogsToken",
   title: "Discogs token",
   noun: "token",
-  what: "Discogs lists each pressing of a record: who pressed and mastered it, and what is stamped in its run-out groove. With your token, the Liner Notes screen shows these details for an album matched to its exact release.",
+  what: "Discogs lists each pressing of a record: who mastered and pressed it, and the codes that tell it apart from other pressings. With your token, the Liner Notes screen shows these details for an album matched to its exact release.",
   getStep:
     "Sign in to Discogs (an account is free), generate a personal access token under Settings › Developers, and copy it.",
   getLabel: "Open Discogs",

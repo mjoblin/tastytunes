@@ -89,15 +89,15 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
 /**
  * An artist looked up because someone asked (the panel's tab, an opened row, an agent) takes the
  * gate's urgent lane; the photos fetched ahead of time (artistPrefetch, 0.13.0) take the
- * speculative one, behind anything a person is waiting on.
+ * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
  */
 export async function fetchArtistInfo(
   artist: string,
   force = false,
-  lane: "urgent" | "speculative" = "urgent",
+  lane: "urgent" | "background" = "urgent",
 ): Promise<ArtistInfo | null> {
   const urgent = lane === "urgent";
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane === "urgent");
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane);
   const key = nameKey(artist);
   if (!key) return null;
   // Refresh details asks the article's images again too, the next time the chooser opens

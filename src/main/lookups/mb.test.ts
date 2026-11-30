@@ -3,7 +3,7 @@ import { hitsWithoutVideos, type Fetched } from "./mb";
 
 // The gate keeps its queue and pause in module state, so each test takes a fresh copy, on a
 // fake clock (the pace is seconds) and a fake fetch that logs when each request went out.
-let mbFetch: (url: string, urgent?: boolean) => Promise<Fetched>;
+let mbFetch: typeof import("./mb").mbFetch;
 let log: { url: string; at: number }[] = [];
 let plan: (url: string) => number = () => 200;
 
@@ -78,6 +78,93 @@ describe("mbFetch", () => {
     expect(await secondSoon).toEqual({ kind: "error", dropped: true });
     expect(await thirdSoon).toEqual({ kind: "timeout" });
     expect(log.some((l) => /\/w[01]$/.test(l.url))).toBe(false);
+  });
+});
+
+describe("mbFetch shares what it asks", () => {
+  const sent = (end: string): number => log.filter((l) => l.url.endsWith(end)).length;
+
+  it("asks an address once while it waits, each caller answered with its own copy", async () => {
+    void mbFetch("http://mb/hold");
+    const a = mbFetch("http://mb/same");
+    const b = mbFetch("http://mb/same");
+    await vi.runAllTimersAsync();
+    const [ga, gb] = await Promise.all([a, b]);
+    expect(sent("/same")).toBe(1);
+    expect(ga).toEqual(gb);
+    expect(ga.kind === "ok" && gb.kind === "ok" && ga.body !== gb.body).toBe(true);
+  });
+
+  it("shares a real answer with an identical ask for a minute, then asks again", async () => {
+    const ask = async (): Promise<Fetched> => {
+      const got = mbFetch("http://mb/again");
+      await vi.runAllTimersAsync();
+      return got;
+    };
+    await ask();
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect((await ask()).kind).toBe("ok");
+    expect(sent("/again")).toBe(1);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await ask();
+    expect(sent("/again")).toBe(2);
+  });
+
+  it("keeps no refusal: an address refused twice is asked again by the next ask", async () => {
+    plan = (u) => (u.endsWith("/busy") ? 503 : 200);
+    const first = mbFetch("http://mb/busy");
+    await vi.runAllTimersAsync();
+    expect((await first).kind).toBe("error");
+    plan = () => 200;
+    const second = mbFetch("http://mb/busy");
+    await vi.runAllTimersAsync();
+    expect((await second).kind).toBe("ok");
+    expect(sent("/busy")).toBe(3);
+  });
+
+  it("moves a waiting speculative ask up when an urgent one joins it, never dropped", async () => {
+    void mbFetch("http://mb/hold");
+    const a = mbFetch("http://mb/a");
+    const b = mbFetch("http://mb/b");
+    const joined = mbFetch("http://mb/b", true);
+    const more = Array.from({ length: 9 }, (_, i) => mbFetch(`http://mb/m${i}`));
+    await vi.runAllTimersAsync();
+    expect((await b).kind).toBe("ok");
+    expect((await joined).kind).toBe("ok");
+    // a, the oldest waiting speculative ask, is dropped as the lane overflows; b went urgent
+    expect(await a).toEqual({ kind: "error", dropped: true });
+    expect(log.slice(0, 2).map((l) => l.url)).toEqual(["http://mb/hold", "http://mb/b"]);
+    await Promise.all(more);
+  });
+});
+
+describe("mbFetch's background lane", () => {
+  const at = (end: string): number => log.find((l) => l.url.endsWith(end))?.at ?? NaN;
+
+  it("goes behind the covers on screen, two seconds after the request before it", async () => {
+    void mbFetch("http://mb/hold");
+    const bg = mbFetch("http://mb/bg", "background");
+    const cover = mbFetch("http://mb/cover");
+    await vi.runAllTimersAsync();
+    await Promise.all([bg, cover]);
+    expect(log.map((l) => l.url.replace("http://mb/", ""))).toEqual(["hold", "cover", "bg"]);
+    expect(at("/cover") - at("/hold")).toBeLessThan(1500);
+    expect(at("/bg") - at("/cover")).toBeGreaterThanOrEqual(2000);
+  });
+
+  it("waits ten seconds after the last lookup someone asked for, one asked meanwhile going at once", async () => {
+    await mbFetch("http://mb/u1", true);
+    const bg = mbFetch("http://mb/bg", "background");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(log.some((l) => l.url.endsWith("/bg"))).toBe(false);
+    const u2 = mbFetch("http://mb/u2", true);
+    await vi.advanceTimersByTimeAsync(50);
+    expect((await u2).kind).toBe("ok");
+    expect(at("/u2") - at("/u1")).toBeLessThan(3500);
+    await vi.runAllTimersAsync();
+    expect((await bg).kind).toBe("ok");
+    expect(at("/bg") - at("/u2")).toBeGreaterThanOrEqual(10_000);
+    expect(at("/bg") - at("/u2")).toBeLessThan(11_000);
   });
 });
 

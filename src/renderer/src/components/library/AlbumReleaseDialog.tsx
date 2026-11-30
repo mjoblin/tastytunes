@@ -97,6 +97,23 @@ function ReleaseRow({
   );
 }
 
+/** How long the releases are looked up before the chooser says MusicBrainz is busy: three
+ *  requests at the gate's pace answer in about four seconds, so a longer wait is MusicBrainz
+ *  refusing and the gate's pauses (lookups/mb). */
+const LONG_WAIT_MS = 8000;
+
+/** Whether a wait has gone on longer than `ms`. */
+function useLongWait(waiting: boolean, ms: number): boolean {
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    setLong(false);
+    if (!waiting) return;
+    const t = setTimeout(() => setLong(true), ms);
+    return () => clearTimeout(t);
+  }, [waiting, ms]);
+  return long;
+}
+
 export function AlbumReleaseDialog({
   target,
   open,
@@ -113,6 +130,7 @@ export function AlbumReleaseDialog({
   const [busy, setBusy] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const [link, setLink] = useState("");
+  const longWait = useLongWait(listing.kind === "loading", LONG_WAIT_MS);
 
   useEffect(() => {
     if (!target) return;
@@ -205,6 +223,11 @@ export function AlbumReleaseDialog({
               <p className="flex items-center gap-2 py-3 text-[12px] text-dim">
                 <Loader2 size={13} className="motion-safe:animate-spin" />
                 Looking up its releases…
+              </p>
+            )}
+            {listing.kind === "loading" && longWait && (
+              <p className="-mt-2 pb-3 pl-[21px] text-[11.5px] text-faint" data-release-slow>
+                MusicBrainz is busy right now, so this can take a minute.
               </p>
             )}
             {listing.kind === "unreachable" && shown.length === 0 && (

@@ -8,7 +8,7 @@ import type { ArtistInfo } from "@shared/model";
 // than before, someone looking reads the entry and names what it points at (once), and an answer
 // saved before the entry was read is asked again only when someone looks. A fake fetch shaped
 // like the services' answers; Blur's saved entry and names stand in for Wikidata's.
-type Lane = "urgent" | "speculative";
+type Lane = "urgent" | "background";
 let fetchArtistInfo: (artist: string, force?: boolean, lane?: Lane) => Promise<ArtistInfo | null>;
 let asked: string[] = [];
 /** Which links MusicBrainz gives each artist. */
@@ -97,7 +97,7 @@ const kinds = (): string[] =>
 describe("the background artist pass", () => {
   it("asks what it asked before: the entry only when it finds the article through it", async () => {
     links = "wikidata";
-    const a = await look("Pass One", "speculative");
+    const a = await look("Pass One", "background");
     expect(kinds()).toEqual(["search", "links", "entry", "summary"]);
     // the entry it downloaded anyway gives its facts, unnamed (names are for someone looking)
     expect(a?.wikidata).toBe("Q485820");
@@ -105,7 +105,7 @@ describe("the background artist pass", () => {
     expect(a?.wikidataFacts?.formedIn).toEqual({ id: "Q84", name: null });
     asked = [];
     links = "both";
-    const b = await look("Pass Two", "speculative");
+    const b = await look("Pass Two", "background");
     expect(kinds()).toEqual(["search", "links", "summary"]);
     expect(b?.wikidata).toBe("Q485820");
     expect(b?.wikidataFacts).toBeUndefined();
@@ -126,7 +126,7 @@ describe("someone looking", () => {
 
   it("fills an answer the pass left without its entry: the entry and the names, no MusicBrainz", async () => {
     links = "both";
-    await look("Look Two", "speculative");
+    await look("Look Two", "background");
     asked = [];
     const a = await look("Look Two");
     expect(kinds()).toEqual(["entry", "names"]);
@@ -156,7 +156,7 @@ describe("an answer saved before the entry was read", () => {
     );
     vi.resetModules();
     ({ fetchArtistInfo } = await import("./artistInfo"));
-    const kept = await look("Saved Band", "speculative");
+    const kept = await look("Saved Band", "background");
     expect(asked).toEqual([]);
     expect(kept?.summary).toBe("A band, as saved.");
     const topped = await look("Saved Band");

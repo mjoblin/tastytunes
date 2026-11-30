@@ -11,7 +11,8 @@ import { nameKey } from "@shared/keys";
  * fetched the 50 most-played; round 8 every artist in the libraries, the most-played first (the
  * listening record's library plays), then the rest by how much of the
  * library is theirs. One at a time, an artist page's own lookup but on the MusicBrainz gate's
- * speculative lane, behind anything a person is waiting on, with a pause between artists: a
+ * background lane (0.18.0; the speculative one before), behind anything a person is waiting on
+ * and the covers on screen, with a pause between artists: a
  * first pass over 500 artists takes about 40 minutes, once. Only with the artist lookups on,
  * checked before every artist; an artist already asked about is skipped (a settled answer, a
  * photo or none, is never asked again); and the pass stops short of the cache's
@@ -118,7 +119,7 @@ async function pass(): Promise<void> {
       if (!getSettings().artistInfo || !artistCacheHasRoom()) return;
       if (knowsArtist(name)) continue;
       try {
-        await fetchArtistInfo(name, false, "speculative");
+        await fetchArtistInfo(name, false, "background");
       } catch {
         // a failed lookup is asked again by the page, or by the next pass
       }

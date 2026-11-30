@@ -91,44 +91,131 @@ export async function wikidataEntity(qid: string): Promise<WdEntity | null | und
 // speculative lane holds at most MB_SPECULATIVE_MAX waiting requests — beyond
 // that the oldest are discarded unsent, since their rows have scrolled away,
 // and answer as an error so nothing caches. Urgent requests are never dropped.
+// SHARED (0.18.0, the release chooser spinning a minute while MusicBrainz refused half the
+// requests, the album's notes and the chooser each asking it the same search): an address asked
+// while it waits or is being asked joins that request (an urgent ask moving a waiting speculative
+// one up, never dropped), and a real answer (found or missing, never an error) is shared with an
+// identical ask for a minute; each caller gets its own copy of the body, so none can alter
+// another's.
+// THREE LANES, THE BACKGROUND STEPPING ASIDE (0.18.0, after the chooser's spin): the
+// library's own passes (every album matched, artists' photos fetched ahead) take a background lane
+// behind the covers on screen, two seconds apart rather than 1.1, and none goes out until ten
+// seconds after the last lookup someone asked for was answered, so a run of them (the chooser's
+// three, a screen opening) has MusicBrainz to itself. The pump looks at the queue again whenever
+// an ask arrives, so a background request waiting its turn never holds up one someone asked for.
+export type MbLane = "urgent" | "speculative" | "background";
+const LANE_RANK: Record<MbLane, number> = { urgent: 0, speculative: 1, background: 2 };
 interface MbJob {
   url: string;
-  urgent: boolean;
-  resolve(got: Fetched): void;
+  lane: MbLane;
+  /** Its place in the order asked: the waiting cap drops the oldest. */
+  seq: number;
+  /** Everyone waiting on this address, the first ask's first. */
+  resolvers: Array<(got: Fetched) => void>;
 }
 const MB_SPACING_MS = 1100;
+/** The background lane's pace, and how long after the last asked-for lookup it waits. */
+const MB_BACKGROUND_SPACING_MS = 2000;
+const MB_BACKGROUND_QUIET_MS = 10_000;
 const MB_BACKOFF_MIN_MS = 2000;
 const MB_BACKOFF_MAX_MS = 30_000;
 const MB_SPECULATIVE_MAX = 8;
+/** How long a real answer is shared with an identical ask after it, and how many are kept. */
+const MB_SHARED_MS = 60_000;
+const MB_SHARED_MAX = 200;
 const mbQueue: MbJob[] = [];
+/** The addresses waiting or being asked, by address. */
+const mbAsking = new Map<string, MbJob>();
+/** The real answers of the last minute, by address, oldest first. */
+const mbAnswered = new Map<string, { at: number; got: Fetched }>();
 let mbPumping = false;
 let mbLastAt = 0;
 let mbBackoff = 0;
 let mbNotBefore = 0;
-export function mbFetch(url: string, urgent = false): Promise<Fetched> {
+let mbSeq = 0;
+/** When the last lookup someone asked for was answered. */
+let mbUrgentAt = 0;
+/** Cuts the pump's wait short, so it looks at the queue again. */
+let mbWake: (() => void) | null = null;
+
+/** An answer for another caller: its own copy of the body. */
+const shared = (got: Fetched): Fetched =>
+  got.kind === "ok" ? { kind: "ok", body: structuredClone(got.body) } : got;
+
+/** Puts a job behind every waiting one of its lane or a more pressing one, ahead of the rest. */
+function queueJob(job: MbJob): void {
+  const behind = mbQueue.findIndex((j) => LANE_RANK[j.lane] > LANE_RANK[job.lane]);
+  if (behind < 0) mbQueue.push(job);
+  else mbQueue.splice(behind, 0, job);
+}
+
+/** A MusicBrainz request through the gate: `true` for a lookup someone asked for, `false` for one
+ *  on their behalf they may never wait on (a cover on screen), or the background lane. */
+export function mbFetch(url: string, urgent: boolean | MbLane = false): Promise<Fetched> {
+  const lane: MbLane = urgent === true ? "urgent" : urgent === false ? "speculative" : urgent;
+  const answered = mbAnswered.get(url);
+  if (answered && Date.now() - answered.at < MB_SHARED_MS)
+    return Promise.resolve(shared(answered.got));
   return new Promise((resolve) => {
-    const job: MbJob = { url, urgent, resolve };
-    if (urgent) {
-      const firstWaiting = mbQueue.findIndex((j) => !j.urgent);
-      if (firstWaiting < 0) mbQueue.push(job);
-      else mbQueue.splice(firstWaiting, 0, job);
-    } else {
-      mbQueue.push(job);
-      const waiting = mbQueue.filter((j) => !j.urgent);
+    const asking = mbAsking.get(url);
+    if (asking) {
+      asking.resolvers.push(resolve);
+      if (LANE_RANK[lane] < LANE_RANK[asking.lane]) {
+        asking.lane = lane;
+        const at = mbQueue.indexOf(asking);
+        if (at >= 0) {
+          mbQueue.splice(at, 1);
+          queueJob(asking);
+        }
+      }
+      mbWake?.();
+      return;
+    }
+    const job: MbJob = { url, lane, seq: mbSeq++, resolvers: [resolve] };
+    mbAsking.set(url, job);
+    queueJob(job);
+    if (lane !== "urgent") {
+      const waiting = mbQueue.filter((j) => j.lane !== "urgent").sort((a, b) => a.seq - b.seq);
       while (waiting.length > MB_SPECULATIVE_MAX) {
         const stale = waiting.shift() as MbJob;
         mbQueue.splice(mbQueue.indexOf(stale), 1);
-        stale.resolve({ kind: "error", dropped: true });
+        mbAsking.delete(stale.url);
+        for (const r of stale.resolvers) r({ kind: "error", dropped: true });
       }
     }
+    mbWake?.();
     void pumpMb();
   });
 }
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-/** One request at the gate's pace, honouring a pause a 503 imposed. */
-async function paced(url: string): Promise<Fetched> {
-  const wait = Math.max(mbLastAt + MB_SPACING_MS, mbNotBefore) - Date.now();
-  if (wait > 0) await sleep(wait);
+
+/** When a job may go out: at its lane's pace, after a 503's pause, and a background one only once
+ *  the last lookup someone asked for is the quiet time behind. */
+const sendAt = (job: MbJob): number =>
+  job.lane === "background"
+    ? Math.max(
+        mbLastAt + MB_BACKGROUND_SPACING_MS,
+        mbNotBefore,
+        mbUrgentAt + MB_BACKGROUND_QUIET_MS,
+      )
+    : Math.max(mbLastAt + MB_SPACING_MS, mbNotBefore);
+
+/** The pump's wait for the queue's head, cut short by an arriving ask. */
+const nap = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    const t = setTimeout(() => {
+      mbWake = null;
+      resolve();
+    }, ms);
+    mbWake = () => {
+      clearTimeout(t);
+      mbWake = null;
+      resolve();
+    };
+  });
+
+/** One request: a 503 pauses the gate, two seconds doubling to thirty; a success forgets it. */
+async function send(url: string): Promise<Fetched> {
   mbLastAt = Date.now();
   const got = await getJson("musicbrainz", url);
   if (got.kind === "error" && got.status === 503) {
@@ -140,15 +227,37 @@ async function paced(url: string): Promise<Fetched> {
   }
   return got;
 }
+
 async function pumpMb(): Promise<void> {
   if (mbPumping) return;
   mbPumping = true;
   try {
-    for (let job = mbQueue.shift(); job; job = mbQueue.shift()) {
-      let got = await paced(job.url);
+    while (mbQueue.length > 0) {
+      const job = mbQueue[0];
+      const wait = sendAt(job) - Date.now();
+      // not yet: wait, then look again (an ask may have come ahead of it meanwhile)
+      if (wait > 0) {
+        await nap(wait);
+        continue;
+      }
+      mbQueue.shift();
+      let got = await send(job.url);
       // one retry after the pause; a second refusal is the answer for now
-      if (got.kind === "error" && got.status === 503) got = await paced(job.url);
-      job.resolve(got);
+      if (got.kind === "error" && got.status === 503) {
+        await sleep(Math.max(mbLastAt + MB_SPACING_MS, mbNotBefore) - Date.now());
+        got = await send(job.url);
+      }
+      if (job.lane === "urgent") mbUrgentAt = Date.now();
+      mbAsking.delete(job.url);
+      if (got.kind !== "error") {
+        mbAnswered.delete(job.url);
+        mbAnswered.set(job.url, { at: Date.now(), got: shared(got) });
+        for (const old of mbAnswered.keys()) {
+          if (mbAnswered.size <= MB_SHARED_MAX) break;
+          mbAnswered.delete(old);
+        }
+      }
+      job.resolvers.forEach((r, i) => r(i === 0 ? got : shared(got)));
     }
   } finally {
     mbPumping = false;

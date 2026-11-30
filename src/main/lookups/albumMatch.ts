@@ -63,8 +63,12 @@ export interface MatchDeps {
 
 /** MusicBrainz, and the files read through the streamer at `host` (its media browser gives a
  *  track's address); with no streamer connected, no tags are read. */
-export const matchDeps = (host: string | null): MatchDeps => ({
-  ask: mbFetch,
+export const matchDeps = (
+  host: string | null,
+  /** The library's own pass: what it doesn't need at once goes in the gate's background lane. */
+  { background = false }: { background?: boolean } = {},
+): MatchDeps => ({
+  ask: background ? (url, urgent) => mbFetch(url, urgent || "background") : mbFetch,
   readTags: async (track) => {
     if (!host || !track.serverUdn) return null;
     // the streamer's own drive hands out no address to read from: its copies go by their tracks
