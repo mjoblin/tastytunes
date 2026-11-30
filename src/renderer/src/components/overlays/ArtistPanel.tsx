@@ -6,20 +6,11 @@ import {
   Check,
   Copy,
   Disc3,
-  ExternalLink,
   RotateCw,
-  Search,
   UserRound,
   X,
 } from "lucide-react";
-import type {
-  AlbumInfo,
-  ArtistInfo,
-  MediaInfoTarget,
-  MediaNode,
-  TrackCredit,
-  TrackInfo,
-} from "@shared/model";
+import type { MediaInfoTarget, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { deriveNowPlaying, cx } from "@/lib/format";
@@ -28,13 +19,17 @@ import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
-import { firstRelease, recordingVideo, youtubeSearchUrl, youtubeUrl } from "@shared/songNotes";
 import { artistNotes } from "@shared/artistNotes";
-import { albumKind, albumLabel } from "@shared/albumNotes";
-import { yearsAgoToday } from "@shared/yearsAgo";
-import { yearsAgoText } from "@/lib/yearsAgo";
-import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
-import { ArtistFactLines, ArtistLogoMark, OwnLinkChips } from "@/components/media/ArtistAbout";
+import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
+import { useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
+import {
+  AlbumNotesText,
+  ArtistNotesText,
+  hasLinks,
+  NotesLinkChips,
+  trackLinks,
+  TrackNotesText,
+} from "@/components/notes/NotesText";
 import {
   InfoSections,
   Section,
@@ -49,19 +44,10 @@ import {
   usePlayingMeasured,
 } from "@/components/media/waveformAnalysis";
 import { audioAnalysisKey } from "@shared/model";
-import { FACT_SEP } from "@/lib/mediaFacts";
 import { SIDE_PANEL } from "@/components/chrome/Overlay";
 
 type Status = "loading" | "ready" | "none";
 type Tab = "artist" | "album" | "track" | "stream";
-
-/**
- * A track change while the Track tab is open waits this long before asking
- * MusicBrainz — skipping through a queue must not stack searches behind the
- * shared 1 rps gate (they would starve the other tabs too). Opening the tab
- * is intent and fetches immediately.
- */
-const TRACK_SETTLE_MS = 2000;
 
 /**
  * Context drawer on Now Playing — Artist | Album | Track | Stream tabs.
@@ -110,29 +96,33 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
       : contextTab;
   const { width, dragging, snapped, handleProps } = usePanelWidth();
 
-  const [artistStatus, setArtistStatus] = useState<Status>("loading");
-  const [artistInfo, setArtistInfo] = useState<ArtistInfo | null>(null);
-  const [albumStatus, setAlbumStatus] = useState<Status>("loading");
-  const [albumInfo, setAlbumInfo] = useState<AlbumInfo | null>(null);
-  const [trackStatus, setTrackStatus] = useState<Status>("loading");
-  const [trackInfo, setTrackInfo] = useState<TrackInfo | null>(null);
   const [streamTarget, setStreamTarget] = useState<MediaInfoTarget | null>(null);
   // a disc's twin in the library (lib/mediaInfo): its waveform and measures, never its file facts
   const [discTwin, setDiscTwin] = useState<MediaNode | null>(null);
   const [streamCopied, setStreamCopied] = useState(false);
   const [fetchNonce, setFetchNonce] = useState(0);
-  // WHICH RELEASE (0.18.0, Liner Notes step 1): whether the playing album is a copy in the
-  // library, asked of main with nothing leaving the computer, so the Album tab can offer to choose
-  // its release; each choice reads the Track tab again (releaseNonce)
-  const setReleaseChooser = useStore((s) => s.setReleaseChooser);
-  const releaseNonce = useStore((s) => s.releaseNonce);
-  const releaseQuery = useMemo(
+  // each tab asks only while open, through the notes' one asking home (components/notes/useNotes),
+  // which the Liner Notes screen asks through too, so the two read the same saved answer
+  const trackQuery = useMemo(
     () => (artist && title ? { artist, title, album: album ?? null, duration } : null),
     [artist, title, album, duration],
   );
+  const track = useTrackNotes(trackQuery, { active: tab === "track", refresh: fetchNonce });
+  const albumNotes = useAlbumNotes(artist, album, { active: tab === "album", refresh: fetchNonce });
+  // the artist's through their own home, which the artist's page reads (a refresh heard by both)
+  const about = useArtistAbout(artist ?? "", tab === "artist" && !!artist);
+  const artistInfo = about.info;
+  const artistStatus: Status = !artist || about.status === "off" ? "none" : about.status;
+  const albumInfo = albumNotes.info;
+  const albumStatus = albumNotes.status;
+  const trackInfo = track.info;
+  const trackStatus = track.status;
+  // WHICH RELEASE (0.18.0, Liner Notes step 1): whether the playing album is a copy in the
+  // library, asked of main with nothing leaving the computer, so the Album tab can offer to choose
+  // its release; each choice reads the Track tab again (the store's releaseNonce, in useTrackNotes)
+  const setReleaseChooser = useStore((s) => s.setReleaseChooser);
+  const releaseQuery = trackQuery;
   const [onCopy, setOnCopy] = useState(false);
-  const forceRef = useRef(false);
-  const prevTrackKeyRef = useRef<string | null>(null);
   // The stream effect keys on the track identity, not the playState object —
   // play_state pushes every position tick and the tab must not re-derive per
   // second. The refs hand the effect the freshest push when it does run.
@@ -141,98 +131,6 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   const nowPlayingRef = useRef(nowPlaying);
   nowPlayingRef.current = nowPlaying;
   const streamKey = `${meta.title ?? ""}|${meta.subtitle ?? ""}|${meta.album ?? ""}|${playState?.metadata?.station ?? ""}`;
-
-  useEffect(() => {
-    if (tab !== "artist") return;
-    if (!artist) {
-      setArtistStatus("none");
-      setArtistInfo(null);
-      return;
-    }
-    const force = forceRef.current;
-    forceRef.current = false;
-    let stale = false;
-    setArtistStatus("loading");
-    void tt
-      .fetchArtistInfo(artist, force)
-      .then((res) => {
-        if (stale) return;
-        setArtistInfo(res);
-        setArtistStatus(res ? "ready" : "none");
-      })
-      .catch(() => {
-        if (!stale) setArtistStatus("none");
-      });
-    return () => {
-      stale = true;
-    };
-  }, [tab, artist, fetchNonce]);
-
-  useEffect(() => {
-    if (tab !== "album") return;
-    if (!artist || !album) {
-      setAlbumStatus("none");
-      setAlbumInfo(null);
-      return;
-    }
-    const force = forceRef.current;
-    forceRef.current = false;
-    let stale = false;
-    setAlbumStatus("loading");
-    void tt
-      .fetchAlbumInfo(artist, album, force)
-      .then((res) => {
-        if (stale) return;
-        setAlbumInfo(res);
-        setAlbumStatus(res ? "ready" : "none");
-      })
-      .catch(() => {
-        if (!stale) setAlbumStatus("none");
-      });
-    return () => {
-      stale = true;
-    };
-  }, [tab, artist, album, fetchNonce]);
-
-  useEffect(() => {
-    if (tab !== "track") {
-      // Re-activating the tab fetches immediately even if the track moved
-      // while it was closed — opening it is intent, so no settle then.
-      prevTrackKeyRef.current = null;
-      return;
-    }
-    if (!artist || !title) {
-      setTrackStatus("none");
-      setTrackInfo(null);
-      return;
-    }
-    const trackKey = `${artist}|${album ?? ""}|${title}`;
-    const settle =
-      prevTrackKeyRef.current !== null && prevTrackKeyRef.current !== trackKey
-        ? TRACK_SETTLE_MS
-        : 0;
-    prevTrackKeyRef.current = trackKey;
-    const force = forceRef.current;
-    forceRef.current = false;
-    let stale = false;
-    setTrackStatus("loading");
-    const timer = window.setTimeout(() => {
-      void tt
-        .fetchTrackInfo({ artist, title, album: album ?? null, duration }, force)
-        .then((res) => {
-          if (stale) return;
-          setTrackInfo(res);
-          setTrackStatus(res ? "ready" : "none");
-        })
-        .catch(() => {
-          if (!stale) setTrackStatus("none");
-        });
-    }, settle);
-    return () => {
-      stale = true;
-      window.clearTimeout(timer);
-    };
-  }, [tab, artist, title, album, duration, fetchNonce, releaseNonce]);
 
   useEffect(() => {
     if (tab !== "album" || !releaseQuery) {
@@ -255,7 +153,6 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
 
   useEffect(() => {
     if (tab !== "stream") return;
-    forceRef.current = false;
     const built = nowPlayingInfoTarget(playStateRef.current, nowPlayingRef.current);
     if (!built) {
       setStreamTarget(null);
@@ -290,9 +187,10 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
     };
   }, [tab, streamKey, fetchNonce]);
 
+  // past main's cache: the tab open asks again (the artist's home tells their page too)
   const refresh = (): void => {
-    forceRef.current = true;
-    setFetchNonce((n) => n + 1);
+    if (tab === "artist" && artist) void refreshArtistAbout(artist);
+    else setFetchNonce((n) => n + 1);
   };
 
   const status: Status =
@@ -313,80 +211,24 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         : tab === "track"
           ? AudioLines
           : Activity;
-  // a release date that falls today (shared/yearsAgo): the album's on its facts line, the song's
-  // on the first release line, each only with Wikidata's day and the year the line states
-  const albumToday = albumInfo
-    ? yearsAgoToday(
-        albumInfo.wikidataFacts?.released,
-        albumInfo.year ? Number(albumInfo.year) : null,
-      )
-    : null;
-  const facts =
-    albumInfo == null
-      ? ""
-      : [
-          albumInfo.year && albumToday
-            ? `${albumInfo.year} (${yearsAgoText(albumToday)})`
-            : albumInfo.year,
-          albumKind(albumInfo),
-          albumLabel(albumInfo),
-        ]
-          .filter(Boolean)
-          .join(FACT_SEP);
-  const wikipediaUrl =
-    tab === "artist"
-      ? artistInfo?.wikipediaUrl
-      : tab === "album"
-        ? albumInfo?.wikipediaUrl
-        : tab === "track"
-          ? trackInfo?.wikipediaUrl
-          : null;
-  const musicbrainzUrl =
-    tab === "artist"
-      ? artistInfo?.musicbrainzUrl
-      : tab === "album"
-        ? albumInfo?.musicbrainzUrl
-        : tab === "track"
-          ? trackInfo?.musicbrainzUrl
-          : null;
-  const firstOut = tab === "track" && trackInfo ? firstRelease(trackInfo, album ?? null) : null;
-  // the song's: only when MusicBrainz's own date for the recording has no day or the same one
-  const songToday = firstOut
-    ? yearsAgoToday(
-        trackInfo?.wikidataFacts?.released,
-        firstOut.year,
-        undefined,
-        trackInfo?.firstReleased ?? null,
-      )
-    : null;
-  const video = tab === "track" && trackInfo ? recordingVideo(trackInfo, duration ?? null) : null;
-  const videoUrl = video ? youtubeUrl(video.id) : null;
-  // with no video known, the same chip searches YouTube for the song (the click sends its artist
-  // and title; the app asks nothing), on a track found or not
-  const youtubeSearch =
-    tab === "track" && !videoUrl && artist && title ? youtubeSearchUrl(artist, title) : null;
+  // the links out of the tab open, under it in the footer (components/notes/NotesText, as the
+  // Liner Notes screen has them)
+  const links =
+    tab === "track"
+      ? trackLinks(trackStatus === "ready" ? trackInfo : null, { artist, title, duration })
+      : tab === "album" && albumStatus === "ready"
+        ? { wikipedia: albumInfo?.wikipediaUrl, musicbrainz: albumInfo?.musicbrainzUrl }
+        : tab === "artist" && artistStatus === "ready"
+          ? { wikipedia: artistInfo?.wikipediaUrl, musicbrainz: artistInfo?.musicbrainzUrl }
+          : {};
   const ownLinks =
     tab === "artist" && artistInfo
       ? (({ website, bandcamp }) => !!(website || bandcamp))(artistNotes(artistInfo))
       : false;
   const footer =
-    (status === "ready" &&
-      (wikipediaUrl ||
-        musicbrainzUrl ||
-        videoUrl ||
-        youtubeSearch ||
-        tab === "stream" ||
-        ownLinks)) ||
-    (tab === "track" && status === "none" && youtubeSearch != null) ||
+    (status === "ready" && (hasLinks(links) || tab === "stream" || ownLinks)) ||
+    (tab === "track" && status === "none" && links.search != null) ||
     (tab === "album" && onCopy);
-  const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
-    trackInfo == null
-      ? []
-      : [
-          { label: "performers", credits: trackInfo.performers },
-          { label: "production", credits: trackInfo.production },
-          { label: "writing", credits: trackInfo.writing },
-        ].filter((g) => g.credits.length > 0);
 
   return (
     <aside data-side-panel style={{ width }} className={cx(SIDE_PANEL, className)}>
@@ -470,71 +312,32 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
           </div>
         )}
 
-        {tab === "artist" && artistStatus === "ready" && artistInfo && (
+        {tab === "artist" && artistStatus === "ready" && artistInfo && artist && (
           <div className="space-y-3 py-1" data-artist-tab>
-            <div>
-              {/* the logo above the name, asked by the name this panel looked up (one lookup) */}
-              {artist && (
-                <ArtistLogoMark name={artist} height={22} maxWidth={240} className="mb-2" />
-              )}
-              <div className="font-display font-bold text-[19px] tracking-tight">
-                {artistInfo.name}
-              </div>
-              <ArtistFactLines info={artistInfo} className="text-dim pt-1" />
-            </div>
-            {artistInfo.summary ? (
-              <p className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap">
-                {artistInfo.summary}
-              </p>
-            ) : (
-              <p className="text-[13px] text-faint">
-                Matched on MusicBrainz, but no Wikipedia summary is linked.
-              </p>
-            )}
+            <ArtistNotesText
+              info={artistInfo}
+              name={artist}
+              logo={{ height: 22, maxWidth: 240 }}
+              head={
+                <div className="font-display font-bold text-[19px] tracking-tight">
+                  {artistInfo.name}
+                </div>
+              }
+            />
           </div>
         )}
 
         {tab === "album" && albumStatus === "ready" && albumInfo && (
           <div className="space-y-3 py-1" data-album-tab>
-            <div>
-              <div className="font-display font-bold text-[19px] tracking-tight">
-                {albumInfo.title}
-              </div>
-              {facts && <div className="text-[12.5px] text-dim pt-1">{facts}</div>}
-            </div>
-            {albumInfo.genres.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {albumInfo.genres.map((g) => (
-                  <span
-                    key={g}
-                    className="microlabel px-2 py-0.5 rounded-full ring-1 ring-edge bg-panel/70 text-faint"
-                  >
-                    {g}
-                  </span>
-                ))}
-              </div>
-            )}
-            {albumInfo.summary ? (
-              <p className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap">
-                {albumInfo.summary}
-              </p>
-            ) : (
-              <p className="text-[13px] text-faint">
-                Matched on MusicBrainz, but no Wikipedia summary is linked.
-              </p>
-            )}
-            <AlbumNeighbors info={albumInfo} artist={artist ?? null} />
-            {albumInfo.credits.length > 0 && (
-              <div className="space-y-1 pt-1">
-                <div className="microlabel text-ink/80">credits</div>
-                {albumInfo.credits.map((c) => (
-                  <div key={`${c.role}|${c.name}`} className="text-[13px]">
-                    <span className="text-faint">{c.role}</span>{" "}
-                    <span className="text-dim">{c.name}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            <AlbumNotesText
+              info={albumInfo}
+              artist={artist ?? null}
+              head={
+                <div className="font-display font-bold text-[19px] tracking-tight">
+                  {albumInfo.title}
+                </div>
+              }
+            />
           </div>
         )}
 
@@ -587,45 +390,15 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
 
         {tab === "track" && trackStatus === "ready" && trackInfo && (
           <div className="space-y-3 py-1" data-track-tab>
-            <div>
-              <div className="font-display font-bold text-[19px] tracking-tight">
-                {trackInfo.title}
-              </div>
-              {/* where the song first came out, under the title as the Album tab's facts sit, and
-                  only where it adds something to the album playing (a best-of, a reissue) */}
-              {firstOut && (
-                <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
-                  {`First released ${songToday ? yearsAgoText(songToday) : `in ${firstOut.year}`}${firstOut.album ? `, on ${firstOut.album}` : ""}.`}
+            <TrackNotesText
+              info={trackInfo}
+              album={album ?? null}
+              head={
+                <div className="font-display font-bold text-[19px] tracking-tight">
+                  {trackInfo.title}
                 </div>
-              )}
-            </div>
-            {/* the song's own page, above its credits as the Album tab's summary sits; with no
-                page linked, the credits alone and no line about the absence */}
-            {trackInfo.summary && (
-              <p
-                className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
-                data-track-summary
-              >
-                {trackInfo.summary}
-              </p>
-            )}
-            {trackGroups.length === 0 ? (
-              <p className="text-[13px] text-faint">
-                Matched on MusicBrainz, but no personnel are recorded for this track.
-              </p>
-            ) : (
-              trackGroups.map((g) => (
-                <div key={g.label} className="space-y-1 pt-1">
-                  <div className="microlabel text-ink/80">{g.label}</div>
-                  {g.credits.map((c) => (
-                    <div key={`${c.role}|${c.name}`} className="text-[13px]">
-                      <span className="text-faint">{c.role}</span>{" "}
-                      <span className="text-dim">{c.name}</span>
-                    </div>
-                  ))}
-                </div>
-              ))
-            )}
+              }
+            />
           </div>
         )}
       </div>
@@ -654,57 +427,18 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
               {streamCopied ? "copied" : "copy as json"}
             </HeaderChip>
           )}
-          {wikipediaUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(wikipediaUrl)}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-            >
-              wikipedia <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-          {musicbrainzUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(musicbrainzUrl)}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-            >
-              musicbrainz <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-          {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
-          {tab === "album" && onCopy && releaseQuery && (
-            <HeaderChip
-              onClick={() => setReleaseChooser({ playing: releaseQuery })}
-              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              data-release-chip
-            >
-              wrong album?
-            </HeaderChip>
-          )}
-          {/* YouTube, a link out either way (the app asks it nothing, not even a picture): the
-                song's video when one is known, its link-out mark as the other chips have, else a
-                search for the song, a magnifier for a mark, each tip saying which */}
-          {videoUrl && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(videoUrl)}
-              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              aria-label="Watch the video on YouTube"
-              data-tip="Watch the video on YouTube"
-              data-track-video
-            >
-              youtube <ExternalLink size={10} />
-            </HeaderChip>
-          )}
-          {youtubeSearch && (
-            <HeaderChip
-              onClick={() => void tt.openExternal(youtubeSearch)}
-              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              aria-label="Search YouTube for this song"
-              data-tip="Search YouTube for this song"
-              data-track-youtube-search
-            >
-              youtube <Search size={10} />
-            </HeaderChip>
-          )}
+          <NotesLinkChips links={links}>
+            {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
+            {tab === "album" && onCopy && releaseQuery && (
+              <HeaderChip
+                onClick={() => setReleaseChooser({ playing: releaseQuery })}
+                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+                data-release-chip
+              >
+                wrong album?
+              </HeaderChip>
+            )}
+          </NotesLinkChips>
         </div>
       )}
     </aside>

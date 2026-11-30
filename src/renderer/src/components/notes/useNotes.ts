@@ -1,0 +1,119 @@
+import { useEffect, useRef, useState } from "react";
+import type { AlbumInfo, TrackInfo, TrackInfoQuery } from "@shared/model";
+import { tt } from "@/api";
+import { useStore } from "@/store";
+
+/**
+ * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
+ * an album's notes, so Now Playing's Liner notes panel and the Liner Notes screen ask the same
+ * question the same way and read the same saved answer (main keeps it). An artist's notes are
+ * asked through the artist's own home (components/media/ArtistAbout useArtistAbout), which the
+ * artist's page reads as well.
+ */
+
+export type NotesStatus = "loading" | "ready" | "none";
+export interface Notes<T> {
+  status: NotesStatus;
+  info: T | null;
+}
+
+/**
+ * A track change while a track's notes are shown waits this long before asking MusicBrainz:
+ * skipping through a queue must not stack searches behind the shared 1 rps gate (they would
+ * starve the other notes too). Showing them at all is intent and asks at once.
+ */
+export const TRACK_SETTLE_MS = 2000;
+
+/**
+ * Ask while active, for the thing named by key. A change of key while shown waits settleMs (a
+ * skip); becoming active asks at once. A new refresh count asks past main's cache, once, by the
+ * view that is showing; again asks once more without counting as a change (a length arriving
+ * after the title, a release chosen).
+ */
+function useNotesAsk<T>(
+  key: string | null,
+  ask: (force: boolean) => Promise<T | null>,
+  {
+    active,
+    refresh,
+    settleMs = 0,
+    again = "",
+  }: {
+    active: boolean;
+    refresh: number;
+    settleMs?: number;
+    again?: string;
+  },
+): Notes<T> {
+  const [got, setGot] = useState<{ key: string; status: NotesStatus; info: T | null } | null>(null);
+  const askRef = useRef(ask);
+  askRef.current = ask;
+  const shownKey = useRef<string | null>(null);
+  const seenRefresh = useRef(refresh);
+  useEffect(() => {
+    if (!active) {
+      // shown again later asks at once, and a refresh made elsewhere is not this view's to force
+      shownKey.current = null;
+      seenRefresh.current = refresh;
+      return;
+    }
+    if (!key) return;
+    const settle = shownKey.current !== null && shownKey.current !== key ? settleMs : 0;
+    shownKey.current = key;
+    const force = seenRefresh.current !== refresh;
+    seenRefresh.current = refresh;
+    let stale = false;
+    setGot({ key, status: "loading", info: null });
+    const timer = window.setTimeout(() => {
+      void askRef
+        .current(force)
+        .then((info) => {
+          if (!stale) setGot({ key, status: info ? "ready" : "none", info });
+        })
+        .catch(() => {
+          if (!stale) setGot({ key, status: "none", info: null });
+        });
+    }, settle);
+    return () => {
+      stale = true;
+      window.clearTimeout(timer);
+    };
+  }, [key, active, refresh, settleMs, again]);
+  if (!key) return { status: "none", info: null };
+  if (!got || got.key !== key) return { status: "loading", info: null };
+  return { status: got.status, info: got.info };
+}
+
+/** A track's notes: its summary, first release, credits and video, by its names and length. A
+ *  release chosen for its album asks again (main forgot the track's answer). */
+export function useTrackNotes(
+  query: TrackInfoQuery | null,
+  { active, refresh }: { active: boolean; refresh: number },
+): Notes<TrackInfo> {
+  const releaseNonce = useStore((s) => s.releaseNonce);
+  const key = query ? `${query.artist}|${query.album ?? ""}|${query.title}` : null;
+  return useNotesAsk(
+    key,
+    (force) => (query ? tt.fetchTrackInfo(query, force) : Promise.resolve(null)),
+    {
+      active,
+      refresh,
+      settleMs: TRACK_SETTLE_MS,
+      again: `${query?.duration ?? ""}|${releaseNonce}`,
+    },
+  );
+}
+
+/** An album's notes: its summary, kind, label, neighbors and credits, by its artist and title. */
+export function useAlbumNotes(
+  artist: string | null,
+  album: string | null,
+  { active, refresh }: { active: boolean; refresh: number },
+): Notes<AlbumInfo> {
+  const key = artist && album ? `${artist}|${album}` : null;
+  return useNotesAsk(
+    key,
+    (force) => (artist && album ? tt.fetchAlbumInfo(artist, album, force) : Promise.resolve(null)),
+    { active, refresh },
+  );
+}

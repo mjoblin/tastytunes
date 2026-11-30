@@ -1,0 +1,326 @@
+import { ExternalLink, Search } from "lucide-react";
+import type { AlbumInfo, ArtistInfo, TrackCredit, TrackInfo } from "@shared/model";
+import { tt } from "@/api";
+import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
+import { firstRelease, recordingVideo, youtubeSearchUrl, youtubeUrl } from "@shared/songNotes";
+import { albumKind, albumLabel } from "@shared/albumNotes";
+import { yearsAgoToday } from "@shared/yearsAgo";
+import { yearsAgoText } from "@/lib/yearsAgo";
+import { HeaderChip } from "@/components/chrome/Chrome";
+import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
+import { ArtistFactLines, ArtistLogoMark } from "@/components/media/ArtistAbout";
+
+/**
+ * THE NOTES' WORDS, ONE HOME (0.18.0, Liner Notes step 3): a track's and an album's notes as Now
+ * Playing's Liner notes panel and the Liner Notes screen both show them, so the quick look and the
+ * full view never word one fact two ways. Each surface sets its own heading; quiet leaves out the
+ * lines that only say something is missing (the screen shows nothing for a missing fact).
+ */
+
+/** Where the song first came out, and its anniversary when the day is today: only where it adds
+ *  something to the album playing (a best-of, a reissue). */
+export function firstReleasedLine(info: TrackInfo, album: string | null): string | null {
+  const firstOut = firstRelease(info, album);
+  if (!firstOut) return null;
+  // the song's: only when MusicBrainz's own date for the recording has no day or the same one
+  const today = yearsAgoToday(
+    info.wikidataFacts?.released,
+    firstOut.year,
+    undefined,
+    info.firstReleased ?? null,
+  );
+  return `First released ${today ? yearsAgoText(today) : `in ${firstOut.year}`}${firstOut.album ? `, on ${firstOut.album}` : ""}.`;
+}
+
+/** Who is on the recording, by kind, each kind only when it has someone. */
+export function creditGroups(info: TrackInfo): Array<{ label: string; credits: TrackCredit[] }> {
+  return [
+    { label: "performers", credits: info.performers },
+    { label: "production", credits: info.production },
+    { label: "writing", credits: info.writing },
+  ].filter((g) => g.credits.length > 0);
+}
+
+/** The album's facts line: its year (with its anniversary when today), kind and label. */
+export function albumFactsLine(info: AlbumInfo): string {
+  // a release date that falls today (shared/yearsAgo), only with Wikidata's day and the year stated
+  const today = yearsAgoToday(info.wikidataFacts?.released, info.year ? Number(info.year) : null);
+  return [
+    info.year && today ? `${info.year} (${yearsAgoText(today)})` : info.year,
+    albumKind(info),
+    albumLabel(info),
+  ]
+    .filter(Boolean)
+    .join(FACT_SEP);
+}
+
+export interface NotesLinks {
+  wikipedia?: string | null;
+  musicbrainz?: string | null;
+  /** The song's video, when one is known. */
+  video?: string | null;
+  /** With no video known, a YouTube search for the song (the click sends its artist and title;
+   *  the app asks nothing). */
+  search?: string | null;
+}
+
+/** A track's links out: its pages, and its video or a search for it, on a track found or not. */
+export function trackLinks(
+  info: TrackInfo | null,
+  names: { artist: string | null; title: string | null; duration: number | null },
+): NotesLinks {
+  const video = info ? recordingVideo(info, names.duration) : null;
+  const videoUrl = video ? youtubeUrl(video.id) : null;
+  return {
+    wikipedia: info?.wikipediaUrl ?? null,
+    musicbrainz: info?.musicbrainzUrl ?? null,
+    video: videoUrl,
+    search:
+      !videoUrl && names.artist && names.title ? youtubeSearchUrl(names.artist, names.title) : null,
+  };
+}
+
+export const hasLinks = (l: NotesLinks): boolean =>
+  !!(l.wikipedia || l.musicbrainz || l.video || l.search);
+
+const CHIP = "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
+
+/** The links out as chips: the pages first, then YouTube (its link-out mark for the video, a
+ *  magnifier for a search, each tip saying which); children (an artist's own links, the release
+ *  chooser) sit between them. */
+export function NotesLinkChips({
+  links,
+  children,
+}: {
+  links: NotesLinks;
+  children?: React.ReactNode;
+}): React.JSX.Element {
+  const { wikipedia, musicbrainz, video, search } = links;
+  return (
+    <>
+      {wikipedia && (
+        <HeaderChip onClick={() => void tt.openExternal(wikipedia)} className={CHIP}>
+          wikipedia <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+      {musicbrainz && (
+        <HeaderChip onClick={() => void tt.openExternal(musicbrainz)} className={CHIP}>
+          musicbrainz <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+      {children}
+      {video && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(video)}
+          className={cx("tip-top", CHIP)}
+          aria-label="Watch the video on YouTube"
+          data-tip="Watch the video on YouTube"
+          data-track-video
+        >
+          youtube <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+      {search && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(search)}
+          className={cx("tip-top", CHIP)}
+          aria-label="Search YouTube for this song"
+          data-tip="Search YouTube for this song"
+          data-track-youtube-search
+        >
+          youtube <Search size={10} />
+        </HeaderChip>
+      )}
+    </>
+  );
+}
+
+/** One kind of credit: its name, then each role and name on a line. */
+function CreditGroup({
+  label,
+  credits,
+}: {
+  label: string;
+  credits: readonly { role: string; name: string }[];
+}): React.JSX.Element {
+  return (
+    <div className="space-y-1 pt-1" data-credit-group={label}>
+      <div className="microlabel text-ink/80">{label}</div>
+      {credits.map((c) => (
+        <div key={`${c.role}|${c.name}`} className="text-[13px]">
+          <span className="text-faint">{c.role}</span> <span className="text-dim">{c.name}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A track's notes under the surface's own heading: where it first came out (under the heading,
+ * as the album's facts sit), the song's own page above its credits, and who is on it. With no
+ * page linked, the credits alone and no line about the absence; with no credits, a line saying
+ * so unless quiet. creditsClassName lays the credit groups out (the screen sets them side by side).
+ */
+export function TrackNotesText({
+  info,
+  album,
+  head,
+  quiet = false,
+  creditsClassName,
+}: {
+  info: TrackInfo;
+  /** The album playing, which the first-release line only names when it differs. */
+  album: string | null;
+  head?: React.ReactNode;
+  quiet?: boolean;
+  creditsClassName?: string;
+}): React.JSX.Element {
+  const first = firstReleasedLine(info, album);
+  const groups = creditGroups(info);
+  return (
+    <>
+      {(head || first) && (
+        <div>
+          {head}
+          {first && (
+            <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
+              {first}
+            </div>
+          )}
+        </div>
+      )}
+      {info.summary && (
+        <p
+          className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+          data-track-summary
+        >
+          {info.summary}
+        </p>
+      )}
+      {groups.length === 0 ? (
+        !quiet && (
+          <p className="text-[13px] text-faint">
+            Matched on MusicBrainz, but no personnel are recorded for this track.
+          </p>
+        )
+      ) : (
+        <div className={creditsClassName} data-track-credits>
+          {groups.map((g) => (
+            <CreditGroup key={g.label} label={g.label} credits={g.credits} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * An album's notes under the surface's own heading: its facts (year, kind, label), its genres, its
+ * summary, the albums before and after it, and its credits. With no summary linked, a line saying
+ * so unless quiet.
+ */
+export function AlbumNotesText({
+  info,
+  artist,
+  head,
+  quiet = false,
+}: {
+  info: AlbumInfo;
+  artist: string | null;
+  head?: React.ReactNode;
+  quiet?: boolean;
+}): React.JSX.Element {
+  const facts = albumFactsLine(info);
+  return (
+    <>
+      {(head || facts) && (
+        <div>
+          {head}
+          {facts && (
+            <div className="text-[12.5px] text-dim pt-1" data-album-facts>
+              {facts}
+            </div>
+          )}
+        </div>
+      )}
+      {info.genres.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {info.genres.map((g) => (
+            <span
+              key={g}
+              className="microlabel px-2 py-0.5 rounded-full ring-1 ring-edge bg-panel/70 text-faint"
+            >
+              {g}
+            </span>
+          ))}
+        </div>
+      )}
+      {info.summary ? (
+        <p
+          className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+          data-album-summary
+        >
+          {info.summary}
+        </p>
+      ) : (
+        !quiet && (
+          <p className="text-[13px] text-faint">
+            Matched on MusicBrainz, but no Wikipedia summary is linked.
+          </p>
+        )
+      )}
+      <AlbumNeighbors info={info} artist={artist} />
+      {info.credits.length > 0 && <CreditGroup label="credits" credits={info.credits} />}
+    </>
+  );
+}
+
+/**
+ * An artist's notes under the surface's own heading: their logo above it (asked by the name the
+ * notes were looked up by, so one lookup), the lines of facts under it (formed or born, the
+ * members), and their summary. With no summary linked, a line saying so unless quiet.
+ */
+export function ArtistNotesText({
+  info,
+  name,
+  logo,
+  head,
+  quiet = false,
+}: {
+  info: ArtistInfo;
+  /** The name the notes were asked by. */
+  name: string;
+  logo: { height: number; maxWidth: number };
+  head?: React.ReactNode;
+  quiet?: boolean;
+}): React.JSX.Element {
+  return (
+    <>
+      <div>
+        <ArtistLogoMark
+          name={name}
+          height={logo.height}
+          maxWidth={logo.maxWidth}
+          className="mb-2"
+        />
+        {head}
+        <ArtistFactLines info={info} className="text-dim pt-1" />
+      </div>
+      {info.summary ? (
+        <p
+          className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+          data-artist-summary
+        >
+          {info.summary}
+        </p>
+      ) : (
+        !quiet && (
+          <p className="text-[13px] text-faint">
+            Matched on MusicBrainz, but no Wikipedia summary is linked.
+          </p>
+        )
+      )}
+    </>
+  );
+}
