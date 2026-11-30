@@ -40,9 +40,10 @@ const MIN_MATCH_SCORE = 75;
 // titles by its movements was matched to a later mix of it (its date, its credits, no video);
 // those answers are set aside once and looked up again on their next look
 const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 3);
-/** The hits the search answers with: enough to reach a song's original recording past its later
- *  mixes, editions and live takes, still one request. */
-const SEARCH_HITS = 25;
+/** The hits the search answers with, MusicBrainz's most: a song's most released recording comes
+ *  last (A Day in the Life's 47th of 55), past its later mixes, editions, live takes and copies;
+ *  still one request (under 700 KB for most songs, 1.5 MB at the most measured). */
+const SEARCH_HITS = 100;
 /** Lengths this close are the same recording's (a mix, a remaster), as far as length can tell. */
 const SAME_LENGTH_MS = 2000;
 
@@ -70,32 +71,45 @@ export function sameSongTitle(recording: string, playing: string): boolean {
 
 /** The search's hits that may be the playing track: the videos out before the score is judged
  *  (mb's hitsWithoutVideos: a video of the song topping the search had left the recording itself
- *  under the bar, saved as nothing found), and a hit titled as a suite by its movements whatever
- *  its score (its long title scores low, 62 where a later mix titled plainly scores 100; the query
- *  already holds the artist and the album). */
+ *  under the bar, saved as nothing found), and a hit titled as the song (sameSongTitle) whatever
+ *  its score. MusicBrainz scores a song's well-known recording lowest: a long title scores low,
+ *  and so does a recording on many releases, so the one on hundreds of releases comes last while
+ *  a copy added on one scores 100 ("Song 2" from Blur: 65 on 242 releases, 100 on one). The query
+ *  already holds the artist and the album. A hit with another title still needs the bar, so a
+ *  file titled with a suffix no hit has ("Song (Remastered)") is still answered. */
 export function trackCandidates(hits: readonly MbRecording[], title: string): MbRecording[] {
   const sameTitle = (r: MbRecording): boolean => sameSongTitle(r.title, title);
-  const suites = hits.filter(
-    (r) => !r.video && nameKey(r.title) !== nameKey(title) && sameTitle(r),
-  );
-  return [...hitsWithoutVideos(hits, MIN_MATCH_SCORE, sameTitle), ...suites].filter(
+  const titled = hits.filter((r) => !r.video && sameTitle(r));
+  return [...hitsWithoutVideos(hits, MIN_MATCH_SCORE, sameTitle), ...titled].filter(
     (r, i, all) => all.findIndex((o) => o.id === r.id) === i,
   );
 }
 
-// Same-titled recordings tie on search score (studio take, live takes, edits,
-// re-recordings, later mixes). Signals the album-tab picker never had break the ties:
-// whether the named album is among the recording's releases; how close MB's length is
-// to what is actually playing (studio vs live vs single edit usually differ by seconds);
-// and among those the same length, the one that came out first, the original before a
-// later mix or remaster of it. Missing length ranks last within its tier.
+// Same-titled recordings tie on search score (studio take, live takes, edits, re-recordings,
+// later mixes, copies added on one release), and the score itself favors the strays (above).
+// What decides, in order: whether the named album is among the recording's releases; whether
+// it is titled as the song, before another title ("So What (5.0 mix)"); among those within
+// SAME_LENGTH_MS of what is playing (any, with no length to go by), the earliest year, the
+// original before a later mix, remaster or copy (by year, so "1982" alone is no earlier than
+// 1982-11-30), then the one on the most releases, the well-known one; then the nearest length
+// (studio vs live vs single edit usually differ by seconds). Missing length ranks last.
 export function pickRecording(
   candidates: MbRecording[],
+  title: string,
   album: string | null,
   durationSecs: number | null,
 ): MbRecording | undefined {
   const albumKey = album != null ? nameKey(album) : null;
-  const rank = (r: MbRecording): { onAlbum: number; delta: number } => {
+  const rank = (
+    r: MbRecording,
+  ): {
+    onAlbum: number;
+    titled: number;
+    delta: number;
+    near: boolean;
+    year: number;
+    on: number;
+  } => {
     const onAlbum =
       albumKey != null &&
       (r.releases ?? []).some((rel) => rel.title != null && nameKey(rel.title) === albumKey);
@@ -103,17 +117,26 @@ export function pickRecording(
       durationSecs != null && r.length != null
         ? Math.abs(r.length - durationSecs * 1000)
         : Number.MAX_SAFE_INTEGER;
-    return { onAlbum: onAlbum ? 0 : 1, delta };
+    return {
+      onAlbum: onAlbum ? 0 : 1,
+      titled: sameSongTitle(r.title, title) ? 0 : 1,
+      delta,
+      near: durationSecs == null || delta <= SAME_LENGTH_MS,
+      year: yearOf(r["first-release-date"]) ?? Number.MAX_SAFE_INTEGER,
+      on: (r.releases ?? []).length,
+    };
   };
-  const first = (r: MbRecording): string => r["first-release-date"] || "9999";
   return [...candidates]
     .filter((r) => !r.video)
     .sort((a, b) => {
       const ra = rank(a);
       const rb = rank(b);
       if (ra.onAlbum !== rb.onAlbum) return ra.onAlbum - rb.onAlbum;
-      const bothSame = ra.delta <= SAME_LENGTH_MS && rb.delta <= SAME_LENGTH_MS;
-      if (bothSame && first(a) !== first(b)) return first(a) < first(b) ? -1 : 1;
+      if (ra.titled !== rb.titled) return ra.titled - rb.titled;
+      if (ra.near && rb.near) {
+        if (ra.year !== rb.year) return ra.year - rb.year;
+        if (ra.on !== rb.on) return rb.on - ra.on;
+      }
       return ra.delta - rb.delta;
     })[0];
 }
@@ -323,7 +346,7 @@ export async function fetchTrackInfo(
     (searchGot.body as { recordings?: MbRecording[] }).recordings ?? [],
     title,
   );
-  const match = pickRecording(candidates, album, query.duration);
+  const match = pickRecording(candidates, title, album, query.duration);
 
   if (match) {
     result = {
