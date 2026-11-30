@@ -161,13 +161,11 @@ export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Arr
   const playingDr = usePlayingDr();
   const keys = useMemo(() => tracks.map((t) => audioAnalysisKey(t)), [tracks]);
   const sig = keys.join("\u0000");
-  const [lines, setLines] = useState<Array<Float32Array | null> | null>(null);
+  // kept with the tracks they were read for: another album's lines are never drawn under these
+  const [got, setGot] = useState<{ sig: string; lines: Array<Float32Array | null> } | null>(null);
   useEffect(() => {
     // no album (an artist held, a stream): nothing to read
-    if (!sig) {
-      setLines(null);
-      return;
-    }
+    if (!sig) return;
     let stale = false;
     void Promise.all(
       sig.split("\u0000").map((k) =>
@@ -176,14 +174,14 @@ export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Arr
           .then((a) => (a?.strip?.loud ? downsample(unb64(a.strip.loud)) : null))
           .catch(() => null),
       ),
-    ).then((got) => {
-      if (!stale) setLines(got);
+    ).then((lines) => {
+      if (!stale) setGot({ sig, lines });
     });
     return () => {
       stale = true;
     };
   }, [sig, epoch, sweeping, playingDr]);
-  return lines;
+  return sig && got?.sig === sig ? got.lines : null;
 }
 
 function downsample(frames: Uint8Array): Float32Array | null {

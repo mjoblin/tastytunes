@@ -24,6 +24,7 @@ import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/m
 import {
   notesQueryOf,
   playingNotesNames,
+  usePlayFacts,
   useAlbumNotes,
   useTrackNotes,
 } from "@/components/notes/useNotes";
@@ -87,11 +88,8 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
 
   const meta = deriveNowPlaying(playState, nowPlaying);
   // the names the tabs ask by: the Liner Notes screen asks by the same rule (components/notes)
-  const { artist, album, title, duration } = playingNotesNames(
-    meta,
-    playState?.metadata?.duration ?? null,
-    mbEnabled,
-  );
+  const play = usePlayFacts();
+  const { artist, album, title, duration, facts } = playingNotesNames(meta, play, mbEnabled);
   const trackable = Boolean(artist && title);
   const fallback: Tab = artist ? "artist" : "stream";
   const tab: Tab =
@@ -110,8 +108,8 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   // each tab asks only while open, through the notes' one asking home (components/notes/useNotes),
   // which the Liner Notes screen asks through too, so the two read the same saved answer
   const trackQuery = useMemo(
-    () => notesQueryOf({ artist, title, album, duration }),
-    [artist, title, album, duration],
+    () => notesQueryOf({ artist, title, album, duration, facts }),
+    [artist, title, album, duration, facts],
   );
   const track = useTrackNotes(trackQuery, { active: tab === "track", refresh: fetchNonce });
   const albumNotes = useAlbumNotes(artist, album, { active: tab === "album", refresh: fetchNonce });

@@ -270,3 +270,37 @@ export function albumOnCopy(
   const tracks = albumTracksOf(indexed, pool);
   return tracks.length ? { album: indexed, tracks, at: -1 } : null;
 }
+
+/** What a play says of the copy playing it, from the streamer's play state: its picture's address
+ *  and host, its length, its rate and depth (the listening record keeps the same, playFacts). */
+export function playingFacts(
+  md:
+    | {
+        art_url?: string | null;
+        duration?: number | null;
+        sample_rate?: number | null;
+        bit_depth?: number | null;
+      }
+    | null
+    | undefined,
+): CopyFacts {
+  return {
+    art: artAddress(md?.art_url),
+    host: artHostOf(md?.art_url),
+    secs: md?.duration ?? null,
+    rate: md?.sample_rate ?? null,
+    bits: md?.bit_depth ?? null,
+  };
+}
+
+/** THE PLAYING TRACK'S COPY (0.18.0): of the copies holding the query's track, the one its play's
+ *  facts say it is (copiesOf, the rule a play and a heart are placed by), the first when they
+ *  can't tell. One rule for the Liner Notes screen and main's release reading, so the screen's
+ *  copy is the one main reads. */
+export function playingCopyOf(
+  query: TrackInfoQuery,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy | null {
+  const copies = copiesOfTrack(query, pools);
+  return copiesOf(query.facts ?? {}, copies, (c) => nodeFacts(c.tracks[c.at]))[0] ?? null;
+}

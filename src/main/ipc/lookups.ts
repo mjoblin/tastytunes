@@ -374,7 +374,8 @@ function isReleaseRef(v: unknown): v is AlbumReleaseRef {
       typeof v.playing.artist === "string" &&
       typeof v.playing.title === "string" &&
       (v.playing.album === null || typeof v.playing.album === "string") &&
-      (v.playing.duration === null || typeof v.playing.duration === "number")
+      (v.playing.duration === null || typeof v.playing.duration === "number") &&
+      (v.playing.facts === undefined || isRecord(v.playing.facts))
     );
   return false;
 }

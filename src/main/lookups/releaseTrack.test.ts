@@ -172,7 +172,7 @@ describe("a track read from its copy's release", () => {
     expect(asked).toEqual([expect.stringContaining(`/release/${release.id}?`)]);
   });
 
-  it("reads the matched copy of two that hold the track", async () => {
+  it("reads the copy the play says is playing, of two that hold the track", async () => {
     const hiresTracks = tracks.map((t) => ({
       ...t,
       id: `h${t.id}`,
@@ -180,10 +180,29 @@ describe("a track read from its copy's release", () => {
       format: { codec: "FLAC", rate: 96000, bits: 24 },
     }));
     const hires = albumOf(hiresTracks, { id: "hi", serverUdn: "uuid:other" });
-    pools = [poolOf([album], tracks), poolOf([hires], hiresTracks, "uuid:other")];
+    const cdTracks = tracks.map((t) => ({
+      ...t,
+      format: { codec: "FLAC", rate: 44100, bits: 16 },
+    }));
+    const cd = albumOf(cdTracks);
+    pools = [poolOf([cd], cdTracks), poolOf([hires], hiresTracks, "uuid:other")];
     matched(hires.copy!.key);
-    const got = await rt.matchedTrackOf(song2, false, null, deps());
-    expect(got?.track.recording?.id).toBe(SONG_2);
+    // the hi-res copy playing: its match read
+    const hi = await rt.matchedTrackOf(
+      { ...song2, facts: { rate: 96000, bits: 24 } },
+      false,
+      null,
+      deps(),
+    );
+    expect(hi?.track.recording?.id).toBe(SONG_2);
+    // the CD rip playing: its own copy, never the other's match (it has none yet)
+    const fromCd = await rt.matchedTrackOf(
+      { ...song2, facts: { rate: 44100, bits: 16 } },
+      false,
+      null,
+      deps(),
+    );
+    expect(fromCd).toBeNull();
   });
 
   it("reads nothing for a copy no release agreed with, or a place the release disagrees with", async () => {

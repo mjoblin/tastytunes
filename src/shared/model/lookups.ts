@@ -1,3 +1,5 @@
+import type { CopyFacts } from "./copies";
+
 // What the app looks up about the music on the internet: artist, album and track context
 // (MusicBrainz, Wikipedia), a disc's track list, and lyrics.
 
@@ -197,6 +199,9 @@ export interface TrackInfoQuery {
   album: string | null;
   /** Playing length in seconds, if known — disambiguates same-titled recordings. */
   duration: number | null;
+  /** What the play says of the copy playing it (its picture, rate, depth, length; shared/model
+   *  copies playingFacts), so the library's copy it is can be told from another of the album. */
+  facts?: CopyFacts;
 }
 
 /** How an album copy's release was found (0.18.0, Liner Notes step 1; main/data/albumMatches):

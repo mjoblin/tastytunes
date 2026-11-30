@@ -1,15 +1,16 @@
 import { useEffect, useMemo } from "react";
-import { albumOnCopy, copiesOfTrack, type TrackOnCopy } from "@shared/model";
+import { albumOnCopy, playingCopyOf, type TrackOnCopy } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
-import { playingNotesNames, type NotesNames } from "@/components/notes/useNotes";
+import { playingNotesNames, usePlayFacts, type NotesNames } from "@/components/notes/useNotes";
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
  * With nothing playing it keeps the last thing played this session, so opening the screen between
  * albums shows the record just heard rather than an empty page. A track the library holds is found
- * on its album's copy by the rule main reads its release with (shared copiesOfTrack), so the
+ * on its album's copy by the rule main reads its release with (shared playingCopyOf, by the play's
+ * facts, so of two copies it is the one playing), so the
  * leaves can show the copy's own tracks, measures and plays.
  *
  * HELD (step 3): opened from an album's or an artist's page, the screen holds there (the store's
@@ -48,6 +49,7 @@ export function useLinerSubject(): {
   const title = meta.title?.trim() || null;
   const { subtitle, album, artUrl, isRadio } = meta;
   const stoppedDisc = !!meta.disc;
+  const play = usePlayFacts();
   const now = useMemo(
     (): LinerSubject | null =>
       title
@@ -62,22 +64,12 @@ export function useLinerSubject(): {
             held: null,
             notes: playingNotesNames(
               { isRadio, disc: stoppedDisc, subtitle, album, title: meta.title },
-              playState?.metadata?.duration ?? null,
+              play,
               true,
             ),
           }
         : null,
-    [
-      title,
-      subtitle,
-      album,
-      artUrl,
-      isRadio,
-      stoppedDisc,
-      duration,
-      meta.title,
-      playState?.metadata?.duration,
-    ],
+    [title, subtitle, album, artUrl, isRadio, stoppedDisc, duration, meta.title, play],
   );
   useEffect(() => {
     if (now) lastPlayed = now;
@@ -89,19 +81,16 @@ export function useLinerSubject(): {
   const hold = useStore((s) => s.linerHold);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
+  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
   const playingCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
-    return (
-      copiesOfTrack(
-        {
-          artist: subject.artist,
-          title: subject.title,
-          album: subject.album,
-          duration: subject.duration,
-        },
-        pools,
-      )[0] ?? null
-    );
+    const query = {
+      artist: subject.artist,
+      title: subject.title,
+      album: subject.album,
+      duration: subject.duration,
+    };
+    return playingCopyOf({ ...query, facts: subject.notes.facts }, pools);
   }, [subject, pools]);
   const heldCopy = useMemo(
     () => (hold && "album" in hold && pools ? albumOnCopy(hold.album, pools) : null),

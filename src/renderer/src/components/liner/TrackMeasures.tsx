@@ -231,7 +231,9 @@ function Card({
   );
 }
 
-/** Each band's share of the track's energy, scaled to the loudest band: the tonal balance. */
+/** The tonal balance: each band's mean level over the track, in the strip's own scale (decibels
+ *  above its floor, a byte a frame), as a share of the loudest band's. A picture of the balance,
+ *  not a linear energy share: a band 20 dB down draws at about half the height. */
 function bandBalance(a: Analysis): number[] | null {
   const s = a.strip;
   if (!s || s.bands.length === 0) return null;

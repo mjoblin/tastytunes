@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { AlbumInfo, TrackInfo, TrackInfoQuery } from "@shared/model";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  playingFacts,
+  type AlbumInfo,
+  type CopyFacts,
+  type TrackInfo,
+  type TrackInfoQuery,
+} from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
@@ -19,6 +25,9 @@ export interface NotesNames {
   title: string | null;
   /** The track's length in seconds, when the streamer says. */
   duration: number | null;
+  /** What the play says of the copy playing (shared/model playingFacts): main reads the release of
+   *  that copy, as the screen shows it. */
+  facts?: CopyFacts;
 }
 
 /**
@@ -28,21 +37,50 @@ export interface NotesNames {
  */
 export function playingNotesNames(
   meta: Pick<NowPlayingMeta, "isRadio" | "subtitle" | "album" | "title"> & { disc?: unknown },
-  duration: number | null,
+  play: PlayFacts,
   enabled: boolean,
 ): NotesNames {
   const artist = meta.isRadio || !enabled ? null : meta.subtitle;
   const album = meta.isRadio || !enabled ? null : meta.album;
   // a stopped disc's title is its album's, no track's
   const title = meta.isRadio || meta.disc || !enabled ? null : meta.title;
-  return { artist, album, title, duration: meta.isRadio ? null : duration };
+  if (meta.isRadio) return { artist, album, title, duration: null };
+  return { artist, album, title, duration: play.duration, facts: play.facts };
+}
+
+/** What the play state says of the track playing: its length, and the facts of its copy. */
+export interface PlayFacts {
+  duration: number | null;
+  facts: CopyFacts;
 }
 
 /** A track's question, when its names make one. */
 export function notesQueryOf(n: NotesNames): TrackInfoQuery | null {
   return n.artist && n.title
-    ? { artist: n.artist, title: n.title, album: n.album ?? null, duration: n.duration }
+    ? {
+        artist: n.artist,
+        title: n.title,
+        album: n.album ?? null,
+        duration: n.duration,
+        ...(n.facts ? { facts: n.facts } : {}),
+      }
     : null;
+}
+
+/** The play state's fact fields, as one value a memo can key on (the play state is a new object
+ *  at every push). */
+export function usePlayFacts(): PlayFacts {
+  const art = useStore((s) => s.playState?.metadata?.art_url ?? null);
+  const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
+  const rate = useStore((s) => s.playState?.metadata?.sample_rate ?? null);
+  const bits = useStore((s) => s.playState?.metadata?.bit_depth ?? null);
+  return useMemo(
+    () => ({
+      duration,
+      facts: playingFacts({ art_url: art, duration, sample_rate: rate, bit_depth: bits }),
+    }),
+    [art, duration, rate, bits],
+  );
 }
 
 export type NotesStatus = "loading" | "ready" | "none";

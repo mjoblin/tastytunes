@@ -295,6 +295,8 @@ function EtchedLine({
   subject: LinerSubject;
 }): React.JSX.Element {
   const setReleaseChooser = useStore((s) => s.setReleaseChooser);
+  // the chooser asks MusicBrainz: with Liner notes off it has nothing to offer
+  const notesOn = useStore((s) => s.settings.artistInfo);
   const drOf = useAlbumDrOf();
   const dr = drOf(copy.album);
   const release = record?.state.release ?? null;
@@ -316,7 +318,7 @@ function EtchedLine({
       <div className="font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint text-center">
         {parts.join(FACT_SEP)}
       </div>
-      {ref && (
+      {ref && notesOn && (
         <button
           type="button"
           onClick={() => setReleaseChooser(ref)}

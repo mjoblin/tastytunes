@@ -55,7 +55,9 @@ export function LinerTracks({
       {copy.at >= 0 && (
         <>
           <PlaysLine subject={subject} track={copy.tracks[copy.at]} />
-          <SignalLine track={copy.tracks[copy.at]} />
+          {/* the live signal, so only while the subject is what plays (the last played beside
+              another source's signal would describe the wrong thing) */}
+          {subject.playing && <SignalLine track={copy.tracks[copy.at]} />}
         </>
       )}
     </>

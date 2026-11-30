@@ -46,16 +46,15 @@ export function useLinerRecord(
   return record;
 }
 
-/** How main is asked about the subject's album copy: a page's album by its server and id, as the
- *  Library's menu asks; a track by its names, as the panel asks. */
+/** How main is asked about the subject's album copy: the copy the screen shows, by its server and
+ *  id (as the Library's menu asks), so main reads the same copy; with no copy known, the track by
+ *  its names and its play's facts, as the panel asks. */
 export function releaseRefOf(
   subject: LinerSubject | null,
   copy: TrackOnCopy | null,
 ): AlbumReleaseRef | null {
-  if (subject?.held === "album") {
-    const udn = copy?.album.serverUdn;
-    return copy && udn ? { album: { serverUdn: udn, id: copy.album.id } } : null;
-  }
+  const udn = copy?.album.serverUdn;
+  if (copy && udn) return { album: { serverUdn: udn, id: copy.album.id } };
   if (!subject?.artist || !subject.title || subject.held) return null;
   return {
     playing: {
@@ -63,6 +62,7 @@ export function releaseRefOf(
       title: subject.title,
       album: subject.album,
       duration: subject.duration,
+      ...(subject.notes.facts ? { facts: subject.notes.facts } : {}),
     },
   };
 }

@@ -1,11 +1,11 @@
 import {
-  copiesOfTrack,
+  playingCopyOf,
   type MediaIndexPools,
   type MediaNode,
   type TrackInfoQuery,
   type TrackOnCopy,
 } from "@shared/model";
-import { matchOf, type AlbumMatch } from "../data/albumMatches";
+import type { AlbumMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { matchAlbum, matchDeps } from "./albumMatch";
 import { mbFetch, type Fetched } from "./mb";
@@ -50,16 +50,14 @@ const releaseDeps = (host: string | null): ReleaseTrackDeps => ({
  * goes unanswered, the kept one stands. `host`: the connected streamer, through which a match
  * reads the files' tags (null: none read).
  */
-/** The copy of the query's album that is playing it, as far as the indexes can tell: of two
- *  holding the track (a CD rip and a hi-res download), one already matched first. */
+/** The copy of the query's album that is playing it, as far as the indexes can tell: the one its
+ *  play's facts say (shared/model playingCopyOf, the Liner Notes screen's rule too), so of two
+ *  holding the track (a CD rip and a hi-res download) the one playing is read. */
 export function copyForTrack(
   query: TrackInfoQuery,
   pools: readonly MediaIndexPools[],
 ): TrackOnCopy | null {
-  const copies = copiesOfTrack(query, pools);
-  return (
-    copies.find((c) => c.album.copy && matchOf(c.album.copy.key)?.release) ?? copies[0] ?? null
-  );
+  return playingCopyOf(query, pools);
 }
 
 export async function matchedTrackOf(
