@@ -4,6 +4,7 @@ import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
+import { TrackMeasures } from "@/components/liner/TrackMeasures";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2): the sleeve opened flat. The left leaf is
@@ -99,6 +100,7 @@ function Leaves({
           </div>
           {subject.artist && <div className="text-[12.5px] text-dim">{subject.artist}</div>}
         </section>
+        {subject.playing && !subject.isRadio && <TrackMeasures />}
       </Leaf>
     </div>
   );
