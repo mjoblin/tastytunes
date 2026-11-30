@@ -488,9 +488,10 @@ The complete list:
 | Second screen | the screens that open its address, on your LAN | off until you turn it on |
 | Lyrics | lrclib.net | on by default; toggleable |
 | Liner notes | musicbrainz.org · wikidata.org · wikipedia.org | on by default; toggleable |
-| Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org | with Liner notes on, for every artist in your library |
-| Picture suggestions | commons.wikimedia.org · upload.wikimedia.org | with Liner notes on, when you look for an artist's picture |
-| fanart.tv photos | fanart.tv | off until you add your own key |
+| Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org · thumb.wikimedia.org | with Liner notes on, for every artist in your library |
+| Picture suggestions | commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | with Liner notes on, when you look for an artist's picture |
+| Artist logos | commons.wikimedia.org · thumb.wikimedia.org, and fanart.tv with your key | with Liner notes on, when you open an artist's page or the Artist tab |
+| fanart.tv photos and logos | fanart.tv | off until you add your own key |
 | Missing album art | musicbrainz.org · coverartarchive.org · archive.org | on by default; toggleable; also an album's back cover and booklet when an agent's export asks for them |
 | Radio directory | radio-browser.info | when you search (in Search or on the Radio screen) or browse Radio; toggleable |
 | Station logos | each station's own website or image host | when a station is shown |

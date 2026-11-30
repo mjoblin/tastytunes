@@ -43,13 +43,13 @@ export const SERVICES = {
   wikipedia: { where: "internet", hosts: ["wikipedia.org"], sent: "an article's title" },
   commons: {
     where: "internet",
-    hosts: ["commons.wikimedia.org", "upload.wikimedia.org"],
-    sent: "an artist's name, when you look for a picture of them",
+    hosts: ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"],
+    sent: "an artist's name, when you look for a picture of them, and their logo's file name, when you open their page or the Artist tab",
   },
   fanart: {
     where: "internet",
     hosts: ["fanart.tv"],
-    sent: "an artist's MusicBrainz identifier, with your key",
+    sent: "an artist's MusicBrainz identifier, with your key, when you open their page or the Artist tab, or look for a picture of them",
   },
   caa: {
     where: "internet",
