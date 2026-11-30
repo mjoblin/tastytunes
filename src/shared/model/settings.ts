@@ -3,6 +3,7 @@
 
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
+import type { AlbumKind } from "./lookups";
 
 // ---------------------------------------------------------------------- settings
 
@@ -570,6 +571,9 @@ export interface AppSettings {
   diagnosticsTab: string;
   /** Height (px) of the diagnostics drawer, drag-resizable from its top edge. */
   diagnosticsHeight: number;
+  /** The kinds of album the Liner Notes screen's artist albums show (0.18.0), the same for every
+   *  artist: studio albums at first. */
+  linerAlbumKinds: AlbumKind[];
   /** Last-selected Device-screen tab (tabs appear only on tone-capable streamers). */
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
@@ -742,6 +746,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trayPresetsLayout: "cards",
   diagnosticsTab: "smoip",
   diagnosticsHeight: 288,
+  linerAlbumKinds: ["studio"],
   deviceTab: "streamer",
   panelWidth: 400,
   miniBounds: null,

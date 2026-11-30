@@ -1,84 +1,172 @@
-import { useEffect, useState } from "react";
-import type { ArtistAlbum } from "@shared/model";
+import { useEffect, useMemo, useState } from "react";
+import { Disc3 } from "lucide-react";
+import type { AlbumKind, ArtistAlbum } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { artSrc } from "@/lib/artSrc";
 import { albumNodeOf } from "@/lib/mediaRef";
+import { ArtImage } from "@/components/media/ArtImage";
 
 /**
- * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4), under the artist's notes:
- * their albums as MusicBrainz lists their discography, oldest first, on one line, the ones in the
- * library filled (main knows a copy by the release it was matched to, so a title spelled
- * otherwise is still yours), each of those holding the screen on it. Asked when the artist's
- * notes show (Liner notes on), kept by main; nothing at all when MusicBrainz lists none.
+ * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
+ * discography calls), under the artist's notes: their albums as MusicBrainz lists them, oldest
+ * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
+ * same-named one), the ones the library has in color and the rest dimmed. Kinds of album are
+ * toggles with their counts (studio albums at first, the choice kept for every artist in
+ * settings). An album the library has holds the screen on it (main knows a copy by the release it
+ * was matched to, so a title spelled otherwise is still yours); a missing one opens its page on
+ * MusicBrainz. Covers (main's, ArtistAlbum.cover): yours from the library, asking nothing; a
+ * missing one's from the Cover Art Archive by its release group, only with Missing album art on,
+ * else a plain sleeve.
  */
 export function ArtistRun({ name }: { name: string }): React.JSX.Element | null {
   const albums = useArtistAlbums(name);
   const setLinerHold = useStore((s) => s.setLinerHold);
+  const saveSettings = useStore((s) => s.saveSettings);
+  const saved = useStore((s) => s.settings.linerAlbumKinds);
+  const present = useMemo(
+    () => KINDS.filter(([k]) => albums?.some((a) => a.kind === k)).map(([k]) => k),
+    [albums],
+  );
   if (!albums?.length) return null;
-  const have = albums.filter((a) => a.copy).length;
+  // the kinds kept, of those this artist has; none of them here shows everything they have
+  const chosen = present.filter((k) => saved.includes(k));
+  const shown = chosen.length > 0 ? chosen : present;
+  const toggle = (k: AlbumKind): void => {
+    const next = shown.includes(k) ? shown.filter((x) => x !== k) : [...shown, k];
+    // the kinds this artist lacks keep their place in the choice
+    const kept = saved.filter((x) => !present.includes(x));
+    void saveSettings({ linerAlbumKinds: [...kept, ...next] });
+  };
+  const list = albums.filter((a) => shown.includes(a.kind));
+  const have = list.filter((a) => a.copy).length;
+  const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
   return (
-    <section className="flex flex-col gap-3 pt-2" data-liner-run={albums.length}>
+    <section className="flex flex-col gap-3 pt-2" data-liner-run={list.length}>
       <div className="microlabel text-dim">What you have, and what you're missing</div>
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-y-5 pt-1">
-        {albums.map((a, i) => {
+      {present.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of album">
+          {KINDS.filter(([k]) => present.includes(k)).map(([k, label]) => {
+            const on = shown.includes(k);
+            return (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggle(k)}
+                className={cx(
+                  "inline-flex items-baseline gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] ring-1 transition-colors",
+                  on
+                    ? "bg-raised text-ink ring-accent/60"
+                    : "text-dim ring-edge2 hover:text-ink hover:bg-veil",
+                )}
+                data-liner-run-kind={k}
+              >
+                {label}
+                <span
+                  className={cx(
+                    "font-mono text-[10.5px] tabular-nums",
+                    on ? "text-dim" : "text-faint",
+                  )}
+                >
+                  {albums.filter((a) => a.kind === k).length}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <ol className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3.5 gap-y-5 pt-1">
+        {list.map((a) => {
           const owned = a.copy != null;
-          const dot = (
-            <span
-              className={cx(
-                "relative z-[1] block w-[13px] h-[13px] rounded-full border-[1.5px]",
-                owned ? "bg-accent border-accent ring-4 ring-accent/25" : "bg-bg border-dim",
-              )}
-            />
-          );
+          const named = a.note ? `${a.title} (${a.note})` : a.title;
           return (
             <li
               key={a.id}
-              className="relative flex flex-col items-center gap-1.5 px-1 text-center"
+              className="flex flex-col gap-1.5 min-w-0"
               data-liner-run-album={a.title}
               data-owned={owned || undefined}
             >
-              {/* the line the albums sit on, from the first one's dot to the last one's */}
-              <span
-                aria-hidden
-                className={cx(
-                  "absolute top-[6px] h-px bg-edge2",
-                  i === 0 ? "left-1/2" : "left-0",
-                  i === albums.length - 1 ? "right-1/2" : "right-0",
-                )}
-              />
-              {owned && a.copy ? (
-                <button
-                  type="button"
-                  onClick={() => setLinerHold({ album: albumNodeOf(a.copy!) })}
-                  aria-label={`${a.title}, in your library`}
-                  data-tip="In your library"
-                  className="tip-bottom rounded-full motion-safe:active:scale-90 transition-transform"
-                >
-                  {dot}
-                </button>
-              ) : (
-                dot
-              )}
-              <em className="not-italic font-mono text-[10px] leading-none text-faint tabular-nums">
-                {a.year ?? ""}
+              <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
+                {a.year ?? "\u00a0"}
               </em>
-              <span
-                className={cx(
-                  "text-[11.5px] leading-snug line-clamp-2",
-                  owned ? "text-accent" : "text-dim",
-                )}
+              <button
+                type="button"
+                onClick={() =>
+                  owned && a.copy
+                    ? setLinerHold({ album: albumNodeOf(a.copy) })
+                    : void tt.openExternal(`https://musicbrainz.org/release-group/${a.id}`)
+                }
+                aria-label={`${named}${owned ? ", in your library" : ", open on MusicBrainz"}`}
+                data-tip={owned ? "In your library" : "Open on MusicBrainz"}
+                className="tip-bottom group block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
-                {a.title}
-              </span>
+                <span
+                  className={cx(
+                    "block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] transition-[opacity,filter,box-shadow]",
+                    owned
+                      ? "group-hover:ring-accent/60"
+                      : "grayscale opacity-[0.38] group-hover:opacity-70",
+                  )}
+                >
+                  <ArtImage
+                    src={artSrc(a.cover, 92)}
+                    lazy
+                    className="w-full h-full object-cover"
+                    fallback={<PlainSleeve title={a.title} />}
+                  />
+                </span>
+              </button>
+              <div className="flex flex-col min-w-0">
+                <span
+                  className={cx(
+                    "text-[12px] leading-snug line-clamp-2",
+                    owned ? "text-ink" : "text-dim",
+                  )}
+                >
+                  {a.title}
+                </span>
+                {a.note && (
+                  <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
+                )}
+              </div>
             </li>
           );
         })}
       </ol>
       <div className="text-[12px] text-faint" data-liner-run-have={have}>
-        {`${have} of ${albums.length} in your library`}
+        {`${have} of ${list.length}${noun} in your library`}
       </div>
     </section>
+  );
+}
+
+/** The kinds as toggles, in this order, and how the count names one alone. */
+const KINDS: ReadonlyArray<readonly [AlbumKind, string]> = [
+  ["studio", "Studio albums"],
+  ["live", "Live"],
+  ["compilation", "Compilations"],
+  ["demo", "Demos"],
+  ["other", "Other"],
+];
+const NOUN: Record<AlbumKind, string> = {
+  studio: "studio albums",
+  live: "live albums",
+  compilation: "compilations",
+  demo: "demos",
+  other: "other albums",
+};
+
+/** A sleeve with no cover to show: the album's title on a plain ground. */
+function PlainSleeve({ title }: { title: string }): React.JSX.Element {
+  return (
+    <span className="w-full h-full grid place-items-center p-2 text-center">
+      <span className="flex flex-col items-center gap-1">
+        <Disc3 size={18} strokeWidth={1} className="text-faint" />
+        <span className="text-[10.5px] leading-tight text-faint line-clamp-3">{title}</span>
+      </span>
+    </span>
   );
 }
 

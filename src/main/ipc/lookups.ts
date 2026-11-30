@@ -308,6 +308,7 @@ export function registerLookupsIpc(): void {
     return artistAlbums(name, {
       artistUrl: async (n) => (await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null,
       pools: () => mediaIndex.pools(),
+      covers: getSettings().albumArtLookup,
     });
   });
   // WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4, lookups/creditIndex): read from the

@@ -1,14 +1,17 @@
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
-import type { ArtistAlbum, MediaIndexPools, MediaNode } from "@shared/model";
+import type { AlbumKind, ArtistAlbum, MediaIndexPools, MediaNode } from "@shared/model";
 import { DiskCache } from "./diskCache";
+import { CAA } from "./coverArt";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchedGroupOf } from "./releaseAnswers";
 
 /**
  * AN ARTIST'S ALBUMS, AND WHICH THE LIBRARY HAS (0.18.0, Liner Notes step 4): their discography as
- * MusicBrainz lists it on the artist's own page (studio albums: the site's default filter, which
- * leaves out a bootleg-only group the type alone lets in), one request per artist, kept. A copy in
+ * MusicBrainz lists it on the artist's own page (its albums by the site's default filter, which
+ * leaves out a bootleg-only group the type alone lets in), one request per artist, kept, each with
+ * its kind (studio, live, compilation, demo) for the screen's toggles and the note MusicBrainz
+ * tells same-named albums apart by. A copy in
  * the library is the album's by identity: the release group of the release it was matched to
  * (step 1), so an album whose title differs from MusicBrainz's is still known as the one you
  * have; a copy not matched yet is known by its title. Asked only when someone looks.
@@ -22,6 +25,20 @@ interface GroupRow {
   id: string;
   title: string;
   date: string | null;
+  kind: AlbumKind;
+  /** MusicBrainz's note telling it from a same-named one, or null. */
+  note: string | null;
+}
+
+/** An album's kind by MusicBrainz's secondary types: none is a studio album, and live counts
+ *  first (a live compilation is live), then a compilation, then a demo. */
+export function albumKind(secondary: readonly string[] | null | undefined): AlbumKind {
+  const types = (secondary ?? []).map((t) => t.toLowerCase());
+  if (types.length === 0) return "studio";
+  if (types.includes("live")) return "live";
+  if (types.includes("compilation")) return "compilation";
+  if (types.includes("demo")) return "demo";
+  return "other";
 }
 
 /** An artist's listing as kept: its rows and when it was asked. */
@@ -37,7 +54,9 @@ const LISTING_STANDS_MS = 30 * 24 * 60 * 60 * 1000;
  *  (a count over part of a listing would be wrong). */
 const PAGES = 3;
 
-const cache = new DiskCache<Kept>("artistAlbums", CACHE_MAX, 2);
+// 3 (0.18.0): each row keeps its kind and MusicBrainz's note, so a listing kept before is asked
+// again once
+const cache = new DiskCache<Kept>("artistAlbums", CACHE_MAX, 3);
 /** One ask at a time per artist. */
 const asking = new Map<string, Promise<GroupRow[] | null | undefined>>();
 
@@ -55,11 +74,27 @@ export function groupRows(body: unknown): GroupRow[] {
   const groups =
     (
       body as {
-        "release-groups"?: Array<{ id?: string; title?: string; "first-release-date"?: string }>;
+        "release-groups"?: Array<{
+          id?: string;
+          title?: string;
+          "first-release-date"?: string;
+          "secondary-types"?: string[];
+          disambiguation?: string;
+        }>;
       }
     )["release-groups"] ?? [];
   const rows = groups.flatMap((g) =>
-    g.id && g.title ? [{ id: g.id, title: g.title, date: g["first-release-date"] || null }] : [],
+    g.id && g.title
+      ? [
+          {
+            id: g.id,
+            title: g.title,
+            date: g["first-release-date"] || null,
+            kind: albumKind(g["secondary-types"]),
+            note: g.disambiguation?.trim() || null,
+          },
+        ]
+      : [],
   );
   return rows.sort(
     (a, b) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || a.title.localeCompare(b.title),
@@ -149,6 +184,8 @@ export interface ArtistAlbumsDeps {
   pools(): readonly MediaIndexPools[];
   ask?: (url: string, urgent: boolean) => Promise<Fetched>;
   groupOf?: (copyKey: string) => string | null;
+  /** Missing album art is on: an album the library lacks shows the Cover Art Archive's cover. */
+  covers?: boolean;
 }
 
 /** The artist's albums in order with the library's copy of each; null when MusicBrainz knows no
@@ -164,6 +201,19 @@ export async function artistAlbums(
   const { byGroup, byTitle } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
   return rows.map((r) => {
     const held = byGroup.get(r.id) ?? byTitle.get(albumCoreKey(r.title)) ?? null;
-    return { id: r.id, title: r.title, year: yearOf(r.date), copy: held ? copyOf(held) : null };
+    const copy = held ? copyOf(held) : null;
+    return {
+      id: r.id,
+      title: r.title,
+      year: yearOf(r.date),
+      kind: r.kind,
+      note: r.note,
+      cover: copy
+        ? copy.artUrl
+        : deps.covers
+          ? `${CAA}/release-group/${encodeURIComponent(r.id)}/front-250`
+          : null,
+      copy,
+    };
   });
 }

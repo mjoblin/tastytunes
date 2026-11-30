@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
-import { artistAlbums, artistIdIn, groupRows, libraryCopies } from "./artistAlbums";
+import { albumKind, artistAlbums, artistIdIn, groupRows, libraryCopies } from "./artistAlbums";
 
 // An artist's albums and which the library has: the listing read in order, a copy known by its
 // matched release's group (so a title MusicBrainz spells otherwise is still the one you have), a
@@ -109,6 +109,64 @@ describe("artistAlbums", () => {
     // kept: a second look asks nothing
     await artistAlbums("Blur", deps);
     expect(asked).toBe(1);
+  });
+
+  it("files each album by its kind, live first, and keeps MusicBrainz's note for a same-named one", () => {
+    expect(albumKind([])).toBe("studio");
+    expect(albumKind(undefined)).toBe("studio");
+    expect(albumKind(["Live"])).toBe("live");
+    expect(albumKind(["Compilation", "Live"])).toBe("live");
+    expect(albumKind(["Compilation", "Demo"])).toBe("compilation");
+    expect(albumKind(["Demo"])).toBe("demo");
+    expect(albumKind(["Soundtrack"])).toBe("other");
+    // Weezer's, as MusicBrainz answered them (2026-11-30)
+    const rows = groupRows({
+      "release-groups": [
+        {
+          id: id(1),
+          title: "Weezer",
+          "first-release-date": "1994-05-10",
+          "secondary-types": [],
+          disambiguation: "Blue Album",
+        },
+        {
+          id: id(2),
+          title: "Live in Camden, New Jersey",
+          "first-release-date": "2009",
+          "secondary-types": ["Live"],
+          disambiguation: "",
+        },
+        { id: id(3), title: "Deliverance at Hand!", "secondary-types": ["Compilation", "Demo"] },
+      ],
+    });
+    expect(rows.map((r) => [r.title, r.kind, r.note])).toEqual([
+      ["Weezer", "studio", "Blue Album"],
+      ["Live in Camden, New Jersey", "live", null],
+      ["Deliverance at Hand!", "compilation", null],
+    ]);
+  });
+
+  it("shows the library's cover for an album it has, the Cover Art Archive's only with covers on", async () => {
+    const own = album("a1", "Parklife");
+    const withArt = { ...own, artUrl: "http://nas/art/a1.jpg" };
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [withArt] },
+    ];
+    const deps = (covers: boolean, artist: number) => ({
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(artist)}`),
+      pools: () => pools,
+      groupOf: () => null,
+      covers,
+      ask: () =>
+        Promise.resolve(listing([id(31), "Leisure", "1991"], [id(32), "Parklife", "1994"])),
+    });
+    const on = await artistAlbums("Blur", deps(true, 400));
+    expect(on?.map((a) => a.cover)).toEqual([
+      `https://coverartarchive.org/release-group/${id(31)}/front-250`,
+      "http://nas/art/a1.jpg",
+    ]);
+    const off = await artistAlbums("Blur", deps(false, 401));
+    expect(off?.map((a) => a.cover)).toEqual([null, "http://nas/art/a1.jpg"]);
   });
 
   it("keeps nothing when MusicBrainz didn't answer, and asks again the next time", async () => {

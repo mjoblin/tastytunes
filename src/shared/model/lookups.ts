@@ -303,12 +303,23 @@ export interface DiscogsPressing {
 
 /** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
  *  its release group, and the library's copy of it when the library has one. */
+/** What kind of album MusicBrainz files a release group as, by its secondary types: a studio album
+ *  has none; a live compilation is live; anything else MusicBrainz names (a soundtrack, a remix
+ *  album, a mixtape) is other. */
+export type AlbumKind = "studio" | "live" | "compilation" | "demo" | "other";
+
 export interface ArtistAlbum {
   /** The release group's id. */
   id: string;
   title: string;
   /** Its first release's year, when MusicBrainz knows it. */
   year: number | null;
+  kind: AlbumKind;
+  /** MusicBrainz's note telling it from a same-named album ("Blue Album"), or null. */
+  note: string | null;
+  /** The cover to show: the library copy's art, else (Missing album art on) the Cover Art
+   *  Archive's front of its release group; null for none. */
+  cover: string | null;
   /** A copy in the library (by its matched release's group, else by its title): the page's album
    *  node a click holds the Liner Notes screen on; null when the library lacks it. */
   copy: {
