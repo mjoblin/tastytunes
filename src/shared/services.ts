@@ -45,7 +45,7 @@ export const SERVICES = {
   commons: {
     where: "internet",
     hosts: ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"],
-    sent: "an artist's name, when you look for a picture of them, and their logo's file name, when you open their page or the Artist tab",
+    sent: "an artist's name, when you look for a picture of them, their logo's file name, when you open their page or the Artist tab, and their photo's file name, when the Gallery shows it",
   },
   fanart: {
     where: "internet",

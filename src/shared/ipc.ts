@@ -84,6 +84,7 @@ import type {
   WorkedWith,
   PersonAlbum,
   LineageLine,
+  PictureCredit,
   AlbumReleasePick,
   AlbumReleaseRef,
   AlbumReleaseState,
@@ -536,6 +537,9 @@ export interface TastyTunesApi {
   /** A recording's lineage (remixes, samples, mash-ups), by its MusicBrainz id, asked when someone
    *  looks and kept; null when it couldn't be asked, or Liner notes is off. */
   trackLineage(recording: string): Promise<LineageLine[] | null>;
+  /** A Wikimedia picture's author and license, asked when the Gallery shows it and kept; null for a
+   *  picture from elsewhere, one with no credit, or with Liner notes off. */
+  pictureCredit(url: string): Promise<PictureCredit | null>;
   /** A person's pick of the copy's release (a release, none, or matching again), kept as a
    *  choice that stands; the state after it, or why it couldn't be kept. */
   chooseAlbumRelease(
@@ -819,6 +823,7 @@ export const IPC = {
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",
   trackLineage: "tt:trackLineage",
+  pictureCredit: "tt:pictureCredit",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",

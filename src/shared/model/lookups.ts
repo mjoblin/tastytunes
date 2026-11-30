@@ -300,6 +300,13 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** Who made a picture and under which license (0.18.0, Liner Notes step 5), as its file's page on
+ *  Wikimedia Commons says; either may be missing. */
+export interface PictureCredit {
+  author: string | null;
+  license: string | null;
+}
+
 /** One line of a recording's lineage (0.18.0, Liner Notes step 4): how it is linked to another
  *  recording, and that recording. */
 export interface LineageLine {

@@ -46,6 +46,7 @@ import { matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
 import { artistAlbums } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
+import { pictureCredit } from "../lookups/pictureCredit";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
@@ -309,6 +310,11 @@ export function registerLookupsIpc(): void {
   // A RECORDING'S LINEAGE (0.18.0, Liner Notes step 4, lookups/lineage): one request by its id
   handle(IPC.trackLineage, (_e, recording: unknown) =>
     typeof recording === "string" && getSettings().artistInfo ? recordingLineage(recording) : null,
+  );
+  // A PICTURE'S CREDIT (0.18.0, Liner Notes step 5, lookups/pictureCredit): for a photo the
+  // Gallery shows large
+  handle(IPC.pictureCredit, (_e, url: unknown) =>
+    typeof url === "string" && getSettings().artistInfo ? pictureCredit(url) : null,
   );
   handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
     if (!getSettings().artistInfo)

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ArtistAlbum } from "@shared/model";
+import type { ArtistAlbum, PictureCredit } from "@shared/model";
+import { wikiThumbAt } from "@shared/artUrl";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { artistFactLines } from "@/lib/artistFacts";
 import { useArtistAbout, useArtistLogo } from "@/components/media/ArtistAbout";
+import { useArtistChoice } from "@/lib/artistPictures";
 import { galleryPicture } from "@/components/display/galleryPictures";
 import type { SceneLiner, ScenePicture } from "@/components/display/scenes/types";
 import { scanName } from "./scans";
@@ -18,6 +20,32 @@ const SCANS_MAX = 8;
 const SCAN_PX = 1100;
 const COVER_PX = 320;
 const MARK_PX = 600;
+/** A photo fills the moment: kept at most this wide or tall. */
+const PHOTO_PX = 1600;
+
+/** A credit as one line: "Photo by Jane Doe, CC BY-SA 4.0". */
+function creditLine(c: PictureCredit): string {
+  return [c.author ? `Photo by ${c.author}` : "Photo", c.license].filter(Boolean).join(", ");
+}
+
+/** A picture's credit from main, asked once an address. */
+function usePictureCredit(url: string | null): PictureCredit | null {
+  const [got, setGot] = useState<{ url: string; credit: PictureCredit | null } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    void tt
+      .pictureCredit(url)
+      .catch(() => null)
+      .then((credit) => {
+        if (live) setGot({ url, credit });
+      });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return url && got?.url === url ? got.credit : null;
+}
 
 /**
  * THE GALLERY'S MATERIAL (0.18.0, Liner Notes step 5): gathered through the Liner Notes screen's
@@ -42,6 +70,23 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const [mark] = usePictures(
     useMemo(() => (logo ? [logo.src] : []), [logo]),
     MARK_PX,
+  );
+  // their photo: the Wikipedia image a person chose, else (nothing chosen) the article's own lead
+  // picture; a cover or a file of their own chosen is not a photo to show large
+  const chosen = useArtistChoice(name ?? "");
+  const photoUrl = !name
+    ? null
+    : chosen
+      ? chosen.kind === "image"
+        ? chosen.offered
+        : null
+      : chosen === null && about.info?.image
+        ? (wikiThumbAt(about.info.image, PHOTO_PX / 2) ?? about.info.image)
+        : null;
+  const credit = usePictureCredit(on && settled ? photoUrl : null);
+  const [photoPicture] = usePictures(
+    useMemo(() => (credit && photoUrl ? [photoUrl] : []), [credit, photoUrl]),
+    PHOTO_PX,
   );
   const albums = useArtistAlbums(on && settled ? name : null);
   const covers = usePictures(
@@ -69,6 +114,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       copy?.at ?? -1,
       present(mark ?? null),
       aboutLine,
+      present(photoPicture ?? null),
       wall.map((w) => present(w.cover)).join(""),
       facts[0] ?? "",
     ].join("|");
@@ -82,10 +128,26 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       at: subject.playing && copy ? copy.at : -1,
       mark: mark ?? null,
       about: aboutLine,
+      photo: photoPicture && credit ? { picture: photoPicture, credit: creditLine(credit) } : null,
       wall,
       fact: facts[0] ?? null,
     };
-  }, [on, subject, record, scans, lines, copy, name, mark, aboutLine, albums, covers, facts]);
+  }, [
+    on,
+    subject,
+    record,
+    scans,
+    lines,
+    copy,
+    name,
+    mark,
+    aboutLine,
+    photoPicture,
+    credit,
+    albums,
+    covers,
+    facts,
+  ]);
 }
 
 const NO_TRACKS: never[] = [];

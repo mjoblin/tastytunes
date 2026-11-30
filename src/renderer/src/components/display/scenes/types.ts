@@ -137,6 +137,9 @@ export interface SceneLiner {
    *  are ("Formed 1988 in London"). */
   mark: ScenePicture | null;
   about: string | null;
+  /** Their photo, shown large only with its credit (its author and license, as one line); null
+   *  without a chosen or checked picture that has one. */
+  photo: { picture: ScenePicture; credit: string } | null;
   /** Their albums as MusicBrainz lists them, the library's cover where it has one. */
   wall: ReadonlyArray<{
     title: string;

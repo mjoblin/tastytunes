@@ -43,7 +43,7 @@ function shows(m: Moment, l: SceneLiner | null): boolean {
     case "booklet":
       return (l?.scans.length ?? 0) >= 1;
     case "artist":
-      return !!(l?.mark || l?.about);
+      return !!(l?.photo || l?.mark || l?.about);
     case "wall":
       return (l?.wall.length ?? 0) >= 3;
     case "fact":
@@ -347,6 +347,7 @@ export class Gallery implements Scene {
   }
 
   private artist(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
+    if (l.photo) return this.photo(ctx, f, l, l.photo);
     const P = f.palette;
     const { w, h } = f;
     const ink = rgb(P.ink);
@@ -355,7 +356,8 @@ export class Gallery implements Scene {
       const canvas = this.inkedMark(l.mark, ink);
       const maxW = w * 0.62;
       const maxH = h * 0.34;
-      const s = Math.min(maxW / l.mark.width, maxH / l.mark.height);
+      // never past three times its kept size: a mark kept small blurs drawn large
+      const s = Math.min(maxW / l.mark.width, maxH / l.mark.height, 3);
       const mw = l.mark.width * s;
       const mh = l.mark.height * s;
       ctx.drawImage(canvas, (w - mw) / 2, h * 0.42 - mh / 2, mw, mh);
@@ -371,6 +373,50 @@ export class Gallery implements Scene {
       ctx.textAlign = "center";
       this.label(ctx, f, l.about, w / 2, y, rgb(P.dim), Math.max(11, h * 0.026));
     }
+    ctx.textAlign = "left";
+  }
+
+  /** Their photo filling the moment, a shade at its foot under their mark (or name) and a line of
+   *  who they are in white, so the words hold their contrast over any photo, and the photo's
+   *  credit small at the corner, as its license asks. */
+  private photo(
+    ctx: CanvasRenderingContext2D,
+    f: SceneFrame,
+    l: SceneLiner,
+    photo: { picture: ScenePicture; credit: string },
+  ): void {
+    const { w, h } = f;
+    const p = photo.picture;
+    const s = Math.max(w / p.width, h / p.height);
+    const pw = p.width * s;
+    const ph = p.height * s;
+    // a portrait keeps its faces: the top third weighted, not the middle
+    ctx.drawImage(p, (w - pw) / 2, Math.min(0, (h - ph) * 0.3), pw, ph);
+    const shade = ctx.createLinearGradient(0, h * 0.45, 0, h);
+    shade.addColorStop(0, "rgba(0,0,0,0)");
+    shade.addColorStop(1, "rgba(0,0,0,0.78)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, w, h);
+    const white = "rgb(255,255,255)";
+    let y = h * 0.82;
+    if (l.mark) {
+      const canvas = this.inkedMark(l.mark, white);
+      const s2 = Math.min((w * 0.4) / l.mark.width, (h * 0.16) / l.mark.height, 3);
+      const mh = l.mark.height * s2;
+      ctx.drawImage(canvas, w * 0.07, h * 0.8 - mh, l.mark.width * s2, mh);
+      y = h * 0.86;
+    } else if (l.artist) {
+      sceneFont(ctx, f, Math.min(h * 0.09, w * 0.06), 700);
+      ctx.fillStyle = white;
+      ctx.fillText(ellipsize(ctx, l.artist, w * 0.8), w * 0.07, h * 0.8);
+      y = h * 0.86;
+    }
+    if (l.about)
+      this.label(ctx, f, l.about, w * 0.07, y, "rgba(255,255,255,0.82)", Math.max(10, h * 0.022));
+    sceneFont(ctx, f, Math.max(9, h * 0.016), 400);
+    ctx.fillStyle = "rgba(255,255,255,0.7)";
+    ctx.textAlign = "right";
+    ctx.fillText(ellipsize(ctx, photo.credit, w * 0.4), w * 0.97, h * 0.97);
     ctx.textAlign = "left";
   }
 
