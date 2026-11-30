@@ -207,13 +207,14 @@ export function ArtistHeader({
             <div className="min-w-0 flex-1 font-display font-bold text-[24px] tracking-tight leading-tight">
               {name}
             </div>
+            {/* the way into Liner Notes before the links out, which keep the column's edge */}
             <div className="flex h-[30px] shrink-0 items-center gap-1.5">
-              <ArtistLinks name={name} />
               <LinerNotesButton
                 hold={{ artist: name }}
                 size={14}
-                className="tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90"
+                className="grid h-8 w-8 place-items-center motion-safe:active:scale-90"
               />
+              <ArtistLinks name={name} />
             </div>
           </div>
           {factsLine && (
