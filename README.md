@@ -26,7 +26,8 @@ and the streamer's 99 presets.
 
 It also supports playlists and favorites, a listening history, artist and album
 notes, tone and EQ, a menu bar / system tray panel, a mini player, a
-Fullscreen Display mode with visualizer scenes, sleep timers and schedules,
+Fullscreen Display mode with visualizer scenes, a second screen on a tablet or
+another computer, sleep timers and schedules,
 scrobbling to ListenBrainz, and an optional MCP server for local AI agents.
 
 It all runs on your computer and connects to the streamer over your local
@@ -58,9 +59,8 @@ chmod +x TastyTunes-x86_64.AppImage
 
 You'll need a Cambridge Audio network player built on the StreamMagic
 platform, on the same network as your computer. TastyTunes is developed and
-tested daily with an Evo 150, and is expected to work with the Evo 75,
-CXN100, CXN (V2), MXN10, AXN10, EXN100, Edge NQ and 851N. If you have one of
-those, an issue with the diagnostics log attached helps confirm it.
+tested daily with an Evo 150, and is expected to work with most recent
+StreamMagic streamers.
 
 ## Screenshots
 
@@ -131,6 +131,20 @@ Press <kbd>F</kbd> to fill the screen with the album art or a scene, track detai
 
 <img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/display.webp" alt="Fullscreen display mode showing album art and the current lyric line">
 
+### Second screen
+
+A tablet or another computer on your local network can show Fullscreen Display mode in its web browser, with nothing to install, opened by scanning a QR code. Play, pause, skip and seek from it, pick a track from the queue, a preset or a playlist, and set the sleep timer or put the streamer in standby (optional).
+
+<table>
+  <tr>
+    <td align="center" colspan="2"><img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/tablet-display.webp" alt="Fullscreen Display mode on a tablet, with the album art and the current lyric line"><br><sub>On a tablet</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/tablet-controls.webp" alt="The same tablet showing its playback controls, the sleep timer and standby"><br><sub>With playback controls</sub></td>
+    <td align="center" width="50%"><img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/tablet-list.webp" alt="The tablet's list open on the queue, with the presets and playlists beside it"><br><sub>The queue, presets and playlists</sub></td>
+  </tr>
+</table>
+
 ### Scenes
 
 Visualizer scenes created from the track's audio analysis and lyrics: its loudness, beats, drum hits, drops, and lyrics. A scene takes the album art's place on Now Playing, or fills the screen in Fullscreen Display mode. Select one, or Shuffle for a different scene on every track. Hi-Fi and Turntable show for every source; the other scenes need local media, and show the album art for AirPlay, internet radio and other sources.
@@ -163,7 +177,7 @@ Visualizer scenes created from the track's audio analysis and lyrics: its loudne
 
 ### Mini player
 
-A small always-on-top window: art, transport, playhead, volume and what's next.
+A small always-on-top window: art, transport, playhead, volume, the current lyric line (optional) and what's next.
 
 <img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/mini-player.webp" alt="Mini player window" width="360">
 
@@ -203,6 +217,10 @@ record (plays, last played, what was left unfinished), audio analysis, album art
 the scenes and Display mode, etc. The editing
 ones, like rearranging the queue, saving presets, editing playlists or removing
 favorites, are kept separate and off until you turn them on. Every tool can be enabled or disabled in Settings › Integrations.
+Agents can also export what TastyTunes knows about a track or an album, its audio
+analysis, lyrics, credits and pictures, to a folder you select, for another tool or
+agent to work from. Exports are off until you turn them on. An agent that's already
+connected may need to reconnect to TastyTunes before it sees them.
 Agents are held to the same limits as the app: the volume limit, the power
 safeguards and the Connections settings. A call to a disabled tool is
 refused. Bind it to localhost, or to your network to reach the streamer from
@@ -263,6 +281,10 @@ must be integrated with the desktop for links to work).
 - Album art can be optionally replaced by a scene visualizer, selected from the scene picker
 - Album art (or scene visualizer) can be resized
 - Fullscreen Display mode (<kbd>F</kbd>), for a display on a desk or shelf, with the album art or a scene
+- Second screen: Fullscreen Display mode in the web browser of a tablet or another computer on your local network (optional), opened by scanning a QR code
+- Each second screen can have its own scene and settings
+- Play, pause, skip and seek from a second screen you've allowed, and play a track from the queue (optional)
+- Play presets and playlists, change the volume, and wake the streamer from a second screen, if you allow those too (optional)
 - Info: what the streamer reports about the current stream (codec, sample rate, bit depth, bitrate, queue position), for any source: local media, radio, AirPlay
 - The artist and album names link to the Library (local media only)
 - While the streamer is in standby, Now Playing offers to pick up where you left off: the same track from the same point, the same station or the same source
@@ -374,6 +396,7 @@ With Cambridge Audio's Evo CD transport (on an Evo streaming amplifier):
 - Synced lyrics from LRCLIB follow the current line
 - Clicking a line seeks there
 - Shown in a full panel on Now Playing, as a single line under the track details, and in Fullscreen Display mode
+- The current line can also be shown in the transport bar, the mini player and the menu bar or tray panel (optional)
 - Plain lyrics when synced lyrics aren't available
 
 ### Liner notes
@@ -430,7 +453,7 @@ With Cambridge Audio's Evo CD transport (on an Evo streaming amplifier):
 - Keyboard focus is shown with a visible ring
 - Notices are announced to screen readers
 - Undo for queue edits, favorites, playlist additions and schedule deletions, from the notice that follows each change
-- OS media keys (on macOS, once TastyTunes is allowed in System Settings › Privacy & Security › Accessibility)
+- OS media keys, and on macOS Control Center and headphone controls too
 - `tastytunes://` links for programmable keypads, app launchers and automation apps: playback, volume, presets, sources, power and screens
 - A track-change notification with artwork when the window isn't focused
 
@@ -461,12 +484,13 @@ The complete list:
 |---|---|---|
 | Streamer control | your streamer, on your LAN | always (it's the app) |
 | Library browsing | your media servers, on your LAN | always (it's the app) |
+| Second screen | the screens that open its address, on your LAN | off until you turn it on |
 | Lyrics | lrclib.net | on by default; toggleable |
 | Liner notes | musicbrainz.org · wikidata.org · wikipedia.org | on by default; toggleable |
 | Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org | with Liner notes on, for every artist in your library |
 | Picture suggestions | commons.wikimedia.org · upload.wikimedia.org | with Liner notes on, when you look for an artist's picture |
 | fanart.tv photos | fanart.tv | off until you add your own key |
-| Missing album art | musicbrainz.org · coverartarchive.org · archive.org | on by default; toggleable |
+| Missing album art | musicbrainz.org · coverartarchive.org · archive.org | on by default; toggleable; also an album's back cover and booklet when an agent's export asks for them |
 | Radio directory | radio-browser.info | when you search (in Search or on the Radio screen) or browse Radio; toggleable |
 | Station logos | each station's own website or image host | when a station is shown |
 | Streaming album art | the streaming service's image host | while a streaming source such as Spotify or TIDAL plays |
