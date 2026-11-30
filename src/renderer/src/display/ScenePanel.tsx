@@ -215,8 +215,10 @@ export function ScenePanel({
               {showingTab === "settings" && (
                 <div data-page-scene-settings className="px-3 pt-1 pb-1">
                   <SyncRow host="display" sleeveOnly={!scenes} touch lyrics />
+                  {/* a strip between two rules (the rows' above, the screen's own controls'
+                      below), padded as a touch row is on both sides so the button sits evenly */}
                   {keptHere && (
-                    <div className="border-t border-edge pt-3.5 pb-1">
+                    <div className="border-t border-edge py-3.5">
                       <HeaderChip
                         type="button"
                         data-page-app-settings
