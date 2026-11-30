@@ -56,7 +56,7 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
       // letters derive from the shared registry; the prose stays hand-written
       [
         SCREENS.map((s) => s.key).join(" "),
-        "Now Playing · Queue · Search · lIbrary · Presets · plAylists · faVorites · Radio · History · Device · sEttings",
+        "Now Playing · Liner nOtes · Queue · Search · lIbrary · Presets · plAylists · faVorites · Radio · History · Device · sEttings",
       ],
       ["F", "Full-screen display mode"],
       ["Tab", "Next scene, in full-screen display mode (⇧Tab steps back)"],
