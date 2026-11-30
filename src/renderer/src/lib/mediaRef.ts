@@ -1,4 +1,4 @@
-import type { MediaNode } from "@shared/model";
+import type { ArtistAlbum, MediaNode } from "@shared/model";
 import type {
   ContentRef,
   Favorite,
@@ -211,4 +211,23 @@ export function refToPlaylistItem(ref: MediaRef): PlaylistItem {
 
 export function refToContentRef(ref: MediaRef): ContentRef {
   return { title: ref.title, artist: ref.artist, album: ref.album, artUrl: ref.artUrl };
+}
+
+/** The page's album node a library copy stands for, as the Liner Notes screen holds an album
+ *  from its page (0.18.0: one home for the screen's own links and the album menu's verb). */
+export function albumNodeOf(c: NonNullable<ArtistAlbum["copy"]>): MediaNode {
+  return {
+    id: c.id,
+    parentId: null,
+    title: c.title,
+    upnpClass: "object.container.album.musicAlbum",
+    isContainer: true,
+    artUrl: c.artUrl,
+    artist: c.artist,
+    album: null,
+    year: null,
+    trackNumber: null,
+    durationSecs: null,
+    serverUdn: c.serverUdn,
+  };
 }

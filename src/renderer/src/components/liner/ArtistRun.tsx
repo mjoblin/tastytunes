@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import type { ArtistAlbum, MediaNode } from "@shared/model";
+import type { ArtistAlbum } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { albumNodeOf } from "@/lib/mediaRef";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4), under the artist's notes:
@@ -79,24 +80,6 @@ export function ArtistRun({ name }: { name: string }): React.JSX.Element | null 
       </div>
     </section>
   );
-}
-
-/** The page's album node a copy stands for, as the screen holds an album from its page. */
-export function albumNodeOf(c: NonNullable<ArtistAlbum["copy"]>): MediaNode {
-  return {
-    id: c.id,
-    parentId: null,
-    title: c.title,
-    upnpClass: "object.container.album.musicAlbum",
-    isContainer: true,
-    artUrl: c.artUrl,
-    artist: c.artist,
-    album: null,
-    year: null,
-    trackNumber: null,
-    durationSecs: null,
-    serverUdn: c.serverUdn,
-  };
 }
 
 /** The artist's albums from main, asked once a name (main keeps them across sessions). */

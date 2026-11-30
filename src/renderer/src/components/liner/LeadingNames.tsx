@@ -5,7 +5,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
-import { albumNodeOf } from "./ArtistRun";
+import { albumNodeOf } from "@/lib/mediaRef";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits

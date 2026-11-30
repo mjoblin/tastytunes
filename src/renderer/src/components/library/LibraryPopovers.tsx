@@ -150,7 +150,13 @@ export function LibraryPopovers(
         !plainFolder(menu.node) &&
         !(!menu.node.isContainer && selTracks.has(menu.node.id) && selTracks.size > 1) && (
           <ItemMenu
-            menu={menu}
+            // a node browsed on a server carries no server of its own: the menu's derived verbs
+            // (Open in Liner Notes names the copy by its server) take the one being browsed
+            menu={
+              menu.node.serverUdn || !serverUdn
+                ? menu
+                : { ...menu, node: { ...menu.node, serverUdn } }
+            }
             onClose={() => setMenu(null)}
             navVerbs={volumeNavVerbs(menu.node)}
             utilityVerbs={(() => {

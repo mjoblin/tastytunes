@@ -1,10 +1,10 @@
-import { useStore } from "@/store";
+import { useStore, type LinerHold } from "@/store";
 import { tt } from "@/api";
 import { youtubeSearchUrl } from "@shared/songNotes";
 import type { NowPlayingMeta } from "@/lib/format";
 import { radioSongOf } from "@/lib/radioCover";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
-import { refToFavorite, type MediaRef } from "@/lib/mediaRef";
+import { albumNodeOf, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
 import { artistChoiceNow, resetArtistPicture, type CoverOffer } from "@/lib/artistPictures";
 
@@ -167,6 +167,33 @@ export function playingSongItems(song: { artist: string; title: string }): Media
 
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
 
+/**
+ * "Open in Liner Notes" (0.18.0), DERIVED like the heart, so every album and artist menu offers
+ * it: the screen held on a library album (by its server and id, as its page holds it) or on an
+ * artist. An album with no library copy to name (no server or id) has none.
+ */
+function linerItem(ref: MediaRef): MediaMenuItem[] {
+  const hold: LinerHold | null =
+    ref.kind === "artist"
+      ? ref.title.trim()
+        ? { artist: ref.title }
+        : null
+      : ref.kind === "album" && ref.serverUdn && ref.objectId
+        ? {
+            album: albumNodeOf({
+              serverUdn: ref.serverUdn,
+              id: ref.objectId,
+              title: ref.title,
+              artist: ref.artist,
+              artUrl: ref.artUrl,
+            }),
+          }
+        : null;
+  return hold
+    ? [{ label: "Open in Liner Notes", run: () => useStore.getState().openLinerNotes(hold) }]
+    : [];
+}
+
 /** Order everywhere: play verbs · navigate (go-to / open / pivot) · write
  *  verbs (preset, playlist) · heart · utilities · Info… · destructive
  *  local extras last. */
@@ -201,6 +228,7 @@ export function albumMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...(caps.extraQueueVerbs ?? []),
     ...cap("Open in Library", caps.openInLibrary),
     ...(caps.extraNavVerbs ?? []),
+    ...linerItem(ref),
     ...pivotItem(ref),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),
@@ -244,6 +272,7 @@ export function artistPictureItems(name: string, covers?: readonly CoverOffer[])
 export function artistMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMenuItem[] {
   return [
     ...cap("Open artist page", caps.openArtistPage),
+    ...linerItem(ref),
     ...pivotItem(ref),
     ...artistPictureItems(ref.title),
     ...(caps.utilityVerbs ?? []),
