@@ -198,12 +198,24 @@ export async function queueRef(
  *  container and the track id (the album view's contract), a failure toasts,
  *  a declined large-queue ask stays quiet. */
 export async function playAlbumNode(album: MediaNode): Promise<boolean> {
+  return playAlbumFrom(album, null);
+}
+
+/** An index album played from one of its tracks (the Liner Notes screen's track list): the album
+ *  browsed for its own ids (an index's track may carry another fetch's), the track found there by
+ *  its id, else its place and title; from the first with no track named. */
+export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): Promise<boolean> {
   const udn = album.serverUdn;
   if (!udn) return false;
   const outcome = await queueWrite(async () => {
-    const kids = await tt.mediaBrowse(udn, album.id, [album.title]);
-    const first = kids.find((k) => !k.isContainer);
-    if (first) await tt.mediaQueueAdd(udn, album.id, "PLAY_FROM_HERE", first.id);
+    const kids = (await tt.mediaBrowse(udn, album.id, [album.title])).filter((k) => !k.isContainer);
+    const from =
+      (track &&
+        (kids.find((k) => k.id === track.id) ??
+          kids.find((k) => k.title === track.title && k.trackNumber === track.trackNumber) ??
+          kids.find((k) => k.title === track.title))) ||
+      kids[0];
+    if (from) await tt.mediaQueueAdd(udn, album.id, "PLAY_FROM_HERE", from.id);
     else await tt.mediaQueueAdd(udn, album.id, "REPLACE");
   });
   if (outcome === "failed")

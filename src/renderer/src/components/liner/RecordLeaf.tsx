@@ -18,6 +18,7 @@ import { DrChip, LufsChip } from "@/components/media/Waveform";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { ScanReader } from "./ScanReader";
+import { LinerTracks } from "./LinerTracks";
 import { scanName, useScanPicture } from "./scans";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -66,6 +67,7 @@ export function RecordLeaf({
           <AlbumChips copy={copy} />
           <AlbumActions copy={copy} />
           <EtchedLine copy={copy} record={record ?? null} subject={subject} />
+          <LinerTracks subject={subject} copy={copy} />
         </>
       )}
       {scans && reading != null && (
