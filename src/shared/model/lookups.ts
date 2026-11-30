@@ -245,6 +245,16 @@ export interface AlbumReleaseState {
   match: { release: string | null; how: MatchHow; chosen: boolean } | null;
   /** The matched release's row, from its kept answer. */
   release: ReleaseChoice | null;
+  /** The year the album first came out (its release group's), from the same answer. */
+  firstYear?: number | null;
+}
+
+/** Whether a match names the pressing itself, not only the album: a release id in the files'
+ *  tags, a barcode, a catalog number, or a person's choice. A track list, or the recordings'
+ *  codes, finds the right album among pressings that share them, so the screen shows only the
+ *  album's facts (its label and year) for those, and the chooser says how it was matched. */
+export function pressingKnown(match: { how: MatchHow; chosen: boolean }): boolean {
+  return match.chosen || match.how === "tags" || match.how === "barcode" || match.how === "catalog";
 }
 
 /** One scan of a release on the Cover Art Archive (the back cover, a booklet page, the disc), as
@@ -266,6 +276,9 @@ export interface AlbumRecord {
   /** null when the copy matched no release, the archive holds none of it, or Missing album art
    *  is off. */
   scans: ReleaseScan[] | null;
+  /** Whose scans they are: the matched release's own, or (none of its own on the archive)
+   *  another pressing of the album, with what says which. */
+  scansOf?: { own: boolean; date: string | null; country: string | null; formats: string[] } | null;
 }
 
 /** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):

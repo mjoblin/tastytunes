@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Disc3, Heart, ListPlus, Loader2, Play, Radio, RadioTower } from "lucide-react";
-import type { AlbumRecord, ReleaseScan, TrackOnCopy } from "@shared/model";
+import { pressingKnown, type AlbumRecord, type ReleaseScan, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
@@ -20,6 +20,7 @@ import { PresetPicker } from "@/components/library/LibraryMenus";
 import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
 import { scanName, useScanPicture } from "./scans";
+import { countryName, formatsOf } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 
@@ -58,7 +59,14 @@ export function RecordLeaf({
         scan={scans && shown >= 0 ? scans[shown] : null}
         onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
       />
-      {scans && <ScanStrip scans={scans} shown={shown} onShow={setShown} />}
+      {scans && (
+        <ScanStrip
+          scans={scans}
+          shown={shown}
+          onShow={setShown}
+          whose={scansWhose(record ?? null)}
+        />
+      )}
       <div className="flex flex-col gap-1">
         <div className="font-display font-bold text-[22px] leading-[1.15] tracking-tight">
           {album?.title ?? subject.album ?? subject.title}
@@ -150,10 +158,13 @@ function ScanStrip({
   scans,
   shown,
   onShow,
+  whose,
 }: {
   scans: readonly ReleaseScan[];
   shown: number;
   onShow(at: number): void;
+  /** Whose scans these are, as words: "this release", or a pressing said by its facts. */
+  whose: string;
 }): React.JSX.Element {
   const which = shown >= 0 ? scans[shown] : null;
   return (
@@ -178,7 +189,7 @@ function ScanStrip({
       <div className="microlabel text-dim">
         {which
           ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length} scans`
-          : `${scans.length} ${scans.length === 1 ? "scan" : "scans"} of this release`}
+          : `${scans.length} ${scans.length === 1 ? "scan" : "scans"} of ${whose}`}
       </div>
     </div>
   );
@@ -300,12 +311,21 @@ function EtchedLine({
   const drOf = useAlbumDrOf();
   const dr = drOf(copy.album);
   const release = record?.state.release ?? null;
-  const year =
-    release?.date?.slice(0, 4) ?? (copy.album.year != null ? String(copy.album.year) : null);
-  const source = release?.formats.length ? [...new Set(release.formats)].join(" and ") : null;
+  // a match that names the pressing (its tags, its barcode or catalog number, a choice) gives the
+  // pressing's own facts; one by the track list or the recordings' codes, the album's alone
+  const match = record?.state.match ?? null;
+  const known = match != null && pressingKnown(match);
+  const albumYear = copy.album.year != null ? String(copy.album.year).slice(0, 4) : null;
+  const year = known
+    ? (release?.date?.slice(0, 4) ?? albumYear)
+    : record?.state.firstYear != null
+      ? String(record.state.firstYear)
+      : albumYear;
+  const source =
+    known && release?.formats.length ? [...new Set(release.formats)].join(" and ") : null;
   const parts = [
     release?.label ?? null,
-    release?.catalog ?? null,
+    known ? (release?.catalog ?? null) : null,
     year,
     source,
     ...albumFormatChips(copy.tracks).slice(1),
@@ -330,4 +350,21 @@ function EtchedLine({
       )}
     </div>
   );
+}
+
+/** Whose scans the strip shows, as words: the copy's own pressing, named as such only when the
+ *  match names the pressing; else the pressing they are of, by its year, country and format. */
+function scansWhose(record: AlbumRecord | null): string {
+  const of = record?.scansOf ?? null;
+  const match = record?.state.match ?? null;
+  if (of?.own && match && pressingKnown(match)) return "this release";
+  const facts = [
+    of?.date?.slice(0, 4) ?? null,
+    countryName(of?.country ?? null),
+    formatsOf(of?.formats ?? []),
+  ]
+    .filter((p): p is string => !!p)
+    .join(", ");
+  const which = of?.own ? "the pressing it was matched to" : "another pressing";
+  return facts ? `${which} (${facts})` : which;
 }

@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
-import type { AlbumReleaseRef, AlbumReleaseState, ReleaseChoice } from "@shared/model";
+import {
+  pressingKnown,
+  type AlbumReleaseRef,
+  type AlbumReleaseState,
+  type ReleaseChoice,
+} from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { ModalShell } from "@/components/chrome/Overlay";
@@ -37,9 +42,11 @@ export function matchSentence(s: AlbumReleaseState): string {
     s.release?.tracks != null && s.release.tracks !== s.tracks
       ? ` It has ${trackCount(s.release.tracks)} and this copy ${trackCount(s.tracks)}, so the tracks are looked up by their names.`
       : "";
-  return m.chosen
-    ? `Chosen by you, marked below.${misfit}`
-    : `Matched to the release marked below. Choose another if it's wrong.${misfit}`;
+  if (m.chosen) return `Chosen by you, marked below.${misfit}`;
+  // a track list, or the recordings' codes, finds the album among pressings that share them
+  if (!pressingKnown({ how: m.how, chosen: m.chosen }))
+    return `Matched by its ${m.how === "isrc" ? "recordings' codes" : "track list"}, so the album is right but the pressing may not be. Choose yours below if you know it.${misfit}`;
+  return `Matched to the release marked below. Choose another if it's wrong.${misfit}`;
 }
 
 function ReleaseRow({

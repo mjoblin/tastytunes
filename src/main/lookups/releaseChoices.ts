@@ -10,6 +10,7 @@ import {
   type ReleaseChoice,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
+import { yearOf } from "@shared/songNotes";
 import { clearMatch, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
@@ -128,6 +129,7 @@ export function stateOf(c: CopyOnRef): AlbumReleaseState {
     tracks: c.tracks.length,
     match: match ? { release: match.release, how: match.how, chosen: match.chosen === true } : null,
     release: kept ? choiceOf(kept, c.tracks.length) : null,
+    firstYear: yearOf(kept?.["release-group"]?.["first-release-date"]),
   };
 }
 
@@ -245,9 +247,17 @@ export async function recordFor(
   const group = id ? keptRelease(id)?.["release-group"]?.id : null;
   if (!scansOn || !id || !group) return { state, scans: null };
   const art = await fetchReleaseArt(group, c.tracks.length, id).catch(() => null);
+  if (!art || art === "unreachable" || art.images.length === 0) return { state, scans: null };
+  // the copy's own pressing's scans when the archive has them; else another pressing's, said so
   return {
     state,
-    scans: art && art !== "unreachable" && art.images.length > 0 ? art.images : null,
+    scans: art.images,
+    scansOf: {
+      own: releaseIdIn(art.release) === id,
+      date: art.date,
+      country: art.country,
+      formats: art.formats,
+    },
   };
 }
 
