@@ -21,7 +21,12 @@ import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { artistNotes } from "@shared/artistNotes";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
-import { useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
+import {
+  notesQueryOf,
+  playingNotesNames,
+  useAlbumNotes,
+  useTrackNotes,
+} from "@/components/notes/useNotes";
 import {
   AlbumNotesText,
   ArtistNotesText,
@@ -81,11 +86,12 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   const mbEnabled = useStore((s) => s.settings.artistInfo);
 
   const meta = deriveNowPlaying(playState, nowPlaying);
-  const artist = meta.isRadio || !mbEnabled ? null : meta.subtitle;
-  const album = meta.isRadio || !mbEnabled ? null : meta.album;
-  // a stopped disc's title is its album's, no track's
-  const title = meta.isRadio || meta.disc || !mbEnabled ? null : meta.title;
-  const duration = meta.isRadio ? null : (playState?.metadata?.duration ?? null);
+  // the names the tabs ask by: the Liner Notes screen asks by the same rule (components/notes)
+  const { artist, album, title, duration } = playingNotesNames(
+    meta,
+    playState?.metadata?.duration ?? null,
+    mbEnabled,
+  );
   const trackable = Boolean(artist && title);
   const fallback: Tab = artist ? "artist" : "stream";
   const tab: Tab =
@@ -104,7 +110,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   // each tab asks only while open, through the notes' one asking home (components/notes/useNotes),
   // which the Liner Notes screen asks through too, so the two read the same saved answer
   const trackQuery = useMemo(
-    () => (artist && title ? { artist, title, album: album ?? null, duration } : null),
+    () => notesQueryOf({ artist, title, album, duration }),
     [artist, title, album, duration],
   );
   const track = useTrackNotes(trackQuery, { active: tab === "track", refresh: fetchNonce });

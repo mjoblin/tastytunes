@@ -5,16 +5,15 @@ import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerS
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
-import { TrackMeasures } from "@/components/liner/TrackMeasures";
-import { LyricsFollowing } from "@/components/liner/LyricsFollowing";
-import { AlbumRidge } from "@/components/liner/AlbumRidge";
+import { TheAlbum, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2): the sleeve opened flat. The left leaf is
  * the record in hand (the cover and its scans, the copy's facts, its tracks, its plays, the
- * signal); the right leaf what can be measured and read of the track playing (its shape, its
- * measures, the album's loudness track by track, the lyrics). It follows what is playing, and
- * keeps the last thing played once nothing does. Below about 56rem the leaves stack.
+ * signal); the right leaf what can be measured and read of it (step 3: the track, the album and
+ * the artist, each with what is written about it, between the track's shape and measures, its
+ * lyrics and the album's loudness track by track). It follows what is playing, and keeps the last
+ * thing played once nothing does. Below about 56rem the leaves stack.
  */
 export function LinerNotesScreen(): React.JSX.Element {
   const { subject, copy } = useLinerSubject();
@@ -97,17 +96,10 @@ function Leaves({
         aria-hidden
         className="hidden @min-[56rem]:block bg-edge2 shadow-[0_0_22px_6px_rgb(0_0_0/0.28)]"
       />
-      <Leaf side="right" label="The track">
-        <section className="flex flex-col gap-[11px] pb-5" data-liner-track>
-          <div className="microlabel text-dim">This track</div>
-          <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight">
-            {subject.title}
-          </div>
-          {subject.artist && <div className="text-[12.5px] text-dim">{subject.artist}</div>}
-        </section>
-        {subject.playing && !subject.isRadio && <TrackMeasures />}
-        {subject.playing && !subject.isRadio && <LyricsFollowing />}
-        {copy && <AlbumRidge subject={subject} copy={copy} />}
+      <Leaf side="right" label="The notes">
+        <ThisTrack subject={subject} />
+        <TheAlbum subject={subject} copy={copy} />
+        <TheArtist subject={subject} />
       </Leaf>
     </div>
   );

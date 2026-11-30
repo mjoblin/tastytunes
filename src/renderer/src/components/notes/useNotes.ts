@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AlbumInfo, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import type { NowPlayingMeta } from "@/lib/format";
 
 /**
  * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
@@ -10,6 +11,39 @@ import { useStore } from "@/store";
  * asked through the artist's own home (components/media/ArtistAbout useArtistAbout), which the
  * artist's page reads as well.
  */
+
+/** The names the notes are asked by. */
+export interface NotesNames {
+  artist: string | null;
+  album: string | null;
+  title: string | null;
+  /** The track's length in seconds, when the streamer says. */
+  duration: number | null;
+}
+
+/**
+ * The names the notes of what is playing are asked by: none for a station, no track for a stopped
+ * disc (its title is its album's), none at all with Liner notes off. One rule for the panel and the
+ * Liner Notes screen, so the two ask main one question.
+ */
+export function playingNotesNames(
+  meta: Pick<NowPlayingMeta, "isRadio" | "subtitle" | "album" | "title"> & { disc?: unknown },
+  duration: number | null,
+  enabled: boolean,
+): NotesNames {
+  const artist = meta.isRadio || !enabled ? null : meta.subtitle;
+  const album = meta.isRadio || !enabled ? null : meta.album;
+  // a stopped disc's title is its album's, no track's
+  const title = meta.isRadio || meta.disc || !enabled ? null : meta.title;
+  return { artist, album, title, duration: meta.isRadio ? null : duration };
+}
+
+/** A track's question, when its names make one. */
+export function notesQueryOf(n: NotesNames): TrackInfoQuery | null {
+  return n.artist && n.title
+    ? { artist: n.artist, title: n.title, album: n.album ?? null, duration: n.duration }
+    : null;
+}
 
 export type NotesStatus = "loading" | "ready" | "none";
 export interface Notes<T> {

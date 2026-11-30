@@ -157,27 +157,21 @@ function CreditGroup({
 }
 
 /**
- * A track's notes under the surface's own heading: where it first came out (under the heading,
- * as the album's facts sit), the song's own page above its credits, and who is on it. With no
- * page linked, the credits alone and no line about the absence; with no credits, a line saying
- * so unless quiet. creditsClassName lays the credit groups out (the screen sets them side by side).
+ * A track's notes, the words before its credits: where it first came out (under the surface's own
+ * heading, as the album's facts sit) and the song's own page. With no page linked, nothing about
+ * the absence.
  */
-export function TrackNotesText({
+export function TrackLead({
   info,
   album,
   head,
-  quiet = false,
-  creditsClassName,
 }: {
   info: TrackInfo;
   /** The album playing, which the first-release line only names when it differs. */
   album: string | null;
   head?: React.ReactNode;
-  quiet?: boolean;
-  creditsClassName?: string;
 }): React.JSX.Element {
   const first = firstReleasedLine(info, album);
-  const groups = creditGroups(info);
   return (
     <>
       {(head || first) && (
@@ -198,19 +192,51 @@ export function TrackNotesText({
           {info.summary}
         </p>
       )}
-      {groups.length === 0 ? (
-        !quiet && (
-          <p className="text-[13px] text-faint">
-            Matched on MusicBrainz, but no personnel are recorded for this track.
-          </p>
-        )
-      ) : (
-        <div className={creditsClassName} data-track-credits>
-          {groups.map((g) => (
-            <CreditGroup key={g.label} label={g.label} credits={g.credits} />
-          ))}
-        </div>
-      )}
+    </>
+  );
+}
+
+/** Who is on the recording, by kind; with nobody recorded, a line saying so unless quiet.
+ *  className lays the kinds out (the panel stacks them, the screen sets them side by side). */
+export function TrackCredits({
+  info,
+  quiet = false,
+  className = "space-y-3",
+}: {
+  info: TrackInfo;
+  quiet?: boolean;
+  className?: string;
+}): React.JSX.Element | null {
+  const groups = creditGroups(info);
+  if (groups.length === 0)
+    return quiet ? null : (
+      <p className="text-[13px] text-faint">
+        Matched on MusicBrainz, but no personnel are recorded for this track.
+      </p>
+    );
+  return (
+    <div className={className} data-track-credits>
+      {groups.map((g) => (
+        <CreditGroup key={g.label} label={g.label} credits={g.credits} />
+      ))}
+    </div>
+  );
+}
+
+/** A track's notes whole, as the panel's Track tab shows them: the lead, then the credits. */
+export function TrackNotesText({
+  info,
+  album,
+  head,
+}: {
+  info: TrackInfo;
+  album: string | null;
+  head?: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <>
+      <TrackLead info={info} album={album} head={head} />
+      <TrackCredits info={info} />
     </>
   );
 }

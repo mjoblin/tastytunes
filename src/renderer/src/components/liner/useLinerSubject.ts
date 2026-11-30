@@ -3,6 +3,7 @@ import { copiesOfTrack, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
+import { playingNotesNames, type NotesNames } from "@/components/notes/useNotes";
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
@@ -21,6 +22,9 @@ export interface LinerSubject {
   duration: number | null;
   /** Playing now, or the last thing played. */
   playing: boolean;
+  /** The names its notes are asked by, by the panel's own rule (components/notes), so the screen
+   *  and the panel read one saved answer. */
+  notes: NotesNames;
 }
 
 /** The last subject seen playing this session: what the screen shows once nothing plays. */
@@ -36,20 +40,37 @@ export function useLinerSubject(): {
   const meta = deriveNowPlaying(playState, nowPlaying);
   const duration = meta.isRadio ? null : (playState?.metadata?.duration ?? null);
   const title = meta.title?.trim() || null;
+  const { subtitle, album, artUrl, isRadio } = meta;
+  const stoppedDisc = !!meta.disc;
   const now = useMemo(
     (): LinerSubject | null =>
       title
         ? {
             title,
-            artist: meta.subtitle?.trim() || null,
-            album: meta.album?.trim() || null,
-            artUrl: meta.artUrl ?? null,
-            isRadio: meta.isRadio,
+            artist: subtitle?.trim() || null,
+            album: album?.trim() || null,
+            artUrl: artUrl ?? null,
+            isRadio,
             duration,
             playing: true,
+            notes: playingNotesNames(
+              { isRadio, disc: stoppedDisc, subtitle, album, title: meta.title },
+              playState?.metadata?.duration ?? null,
+              true,
+            ),
           }
         : null,
-    [title, meta.subtitle, meta.album, meta.artUrl, meta.isRadio, duration],
+    [
+      title,
+      subtitle,
+      album,
+      artUrl,
+      isRadio,
+      stoppedDisc,
+      duration,
+      meta.title,
+      playState?.metadata?.duration,
+    ],
   );
   useEffect(() => {
     if (now) lastPlayed = now;
