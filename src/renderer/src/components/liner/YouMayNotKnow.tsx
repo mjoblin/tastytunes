@@ -13,7 +13,7 @@ import { usePlayingDr } from "@/components/media/waveformAnalysis";
  * Nothing when none applies.
  */
 export function YouMayNotKnow({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
-  const lines = useFacts(copy);
+  const lines = useMayNotKnow(copy);
   const [at, setAt] = useState(0);
   if (lines.length === 0) return null;
   const line = lines[at % lines.length];
@@ -40,6 +40,8 @@ export function YouMayNotKnow({ copy }: { copy: TrackOnCopy }): React.JSX.Elemen
   );
 }
 
+const NO_TRACKS: MediaNode[] = [];
+
 /** The album's tracks' known DRs, the playing one's live (as the leaf's bars read them). */
 function useDrs(tracks: readonly MediaNode[], at: number): Array<number | null> {
   const keys = useMemo(() => tracks.map((t) => audioAnalysisKey(t)), [tracks]);
@@ -58,10 +60,12 @@ function onlyExtreme(values: Array<number | null>, pick: "max" | "min"): number 
   return holders.length === 1 ? holders[0][1] : null;
 }
 
-function useFacts(copy: TrackOnCopy): string[] {
+/** The facts the line chooses from, in its order (the Gallery's last moment says the first). */
+export function useMayNotKnow(copy: TrackOnCopy | null): string[] {
   const stats = usePlayStats();
-  const drs = useDrs(copy.tracks, copy.at);
+  const drs = useDrs(copy?.tracks ?? NO_TRACKS, copy?.at ?? -1);
   return useMemo(() => {
+    if (!copy) return [];
     const { tracks, at } = copy;
     if (at < 0 || tracks.length < 2) return [];
     const out: string[] = [];

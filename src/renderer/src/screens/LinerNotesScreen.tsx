@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { cx } from "@/lib/format";
+import { Segmented } from "@/components/controls/Segmented";
+import { GalleryTab } from "@/components/liner/GalleryTab";
 import { useStore } from "@/store";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
@@ -18,15 +21,37 @@ import { ArtistShelf } from "@/components/liner/ArtistShelf";
  * lyrics and the album's loudness track by track). It follows what is playing, and keeps the last
  * thing played once nothing does. Below about 56rem the leaves stack.
  */
+/** The tab last shown this session: Liner Notes opens on it again. */
+let lastTab: LinerTab = "notes";
+type LinerTab = "notes" | "gallery";
+
 export function LinerNotesScreen(): React.JSX.Element {
   const { subject, copy } = useLinerSubject();
+  const [tab, setTab] = useState<LinerTab>(lastTab);
+  const choose = (t: LinerTab): void => {
+    lastTab = t;
+    setTab(t);
+  };
   return (
-    <div className="@container h-full flex flex-col" data-liner-notes>
+    <div className="@container h-full flex flex-col" data-liner-notes data-liner-tab={tab}>
       <header className={`drag-region flex items-center ${GAP_BETWEEN} px-8 pt-8 pb-4`}>
         <ScreenTitle>Liner Notes</ScreenTitle>
+        {subject && (
+          <Segmented<LinerTab>
+            className="w-fit"
+            value={tab}
+            onChange={choose}
+            options={[
+              { value: "notes", label: "Notes" },
+              { value: "gallery", label: "Gallery" },
+            ]}
+          />
+        )}
         {subject && <FollowChip subject={subject} />}
       </header>
-      {subject ? (
+      {subject && tab === "gallery" ? (
+        <GalleryTab />
+      ) : subject ? (
         <Leaves subject={subject} copy={copy} />
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center gap-1 px-8 pb-16 text-center">

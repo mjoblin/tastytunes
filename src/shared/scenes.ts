@@ -79,6 +79,11 @@ export const SCENE_TEXT: readonly SceneText[] = [
     label: "Turntable",
     blurb: "The album on a turntable, its tonearm following the track.",
   },
+  {
+    id: "gallery",
+    label: "Gallery",
+    blurb: "The album one moment at a time: its sleeve, its loudness, its booklet, its artist.",
+  },
   { id: "shuffle", label: "Shuffle", blurb: "A different scene for every track." },
 ];
 

@@ -90,7 +90,7 @@ export function useArtistAbout(
 
 /** The artist's logo, asked once their notes are in (never before: the page's own lookup comes
  *  first), and heard again on a refresh. */
-function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
+export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
   const [got, setGot] = useState<{ name: string; logo: ArtistLogo | null } | null>(null);
   const round = useRefreshRound(name);
   useEffect(() => {

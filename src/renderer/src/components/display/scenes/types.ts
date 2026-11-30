@@ -112,6 +112,45 @@ export interface SceneDeck {
   artKey: string | null;
 }
 
+/** A picture the Gallery draws: decoded once, shrunk to what a moment needs (feed galleryImage). */
+export type ScenePicture = ImageBitmap;
+
+/**
+ * THE GALLERY'S MATERIAL (0.18.0, Liner Notes step 5): what the Liner Notes screen gathers of the
+ * album playing, for the Gallery's six moments. Null for every other scene: the feed gathers it
+ * only for a host showing the Gallery. A part not known yet, or not there, is empty, and the moment
+ * that draws it is skipped.
+ */
+export interface SceneLiner {
+  /** Changes whenever any part does, so a scene can rebuild what it keeps. */
+  key: string;
+  album: string | null;
+  artist: string | null;
+  /** The release's scans in reading order, and what each is ("Booklet · page 1"). */
+  scans: readonly ScenePicture[];
+  scanNames: readonly string[];
+  /** Each track's loudness, start to finish (null for a track not measured), and the playing
+   *  track's place among them (-1 when none). */
+  lines: ReadonlyArray<Float32Array | null>;
+  at: number;
+  /** The artist's mark (its transparency the shape, drawn in the ink), and one line of who they
+   *  are ("Formed 1988 in London"). */
+  mark: ScenePicture | null;
+  about: string | null;
+  /** Their albums as MusicBrainz lists them, the library's cover where it has one. */
+  wall: ReadonlyArray<{
+    title: string;
+    year: number | null;
+    cover: ScenePicture | null;
+    owned: boolean;
+    playing: boolean;
+  }>;
+  /** One thing you may not know about the track. */
+  fact: string | null;
+  /** Moved by the Gallery tab's next and previous: the scene steps by the change. */
+  step: number;
+}
+
 export interface SceneFrame {
   /** performance.now() ms, and the seconds since the last frame (clamped). */
   now: number;
@@ -174,6 +213,8 @@ export interface SceneFrame {
   title: string | null;
   subtitle: string | null;
   deck: SceneDeck;
+  /** The Gallery's material (SceneLiner); null for every other scene. */
+  liner: SceneLiner | null;
   palette: ScenePalette;
   /** The display font's family stack. */
   font: string;

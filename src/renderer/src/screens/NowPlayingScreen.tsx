@@ -111,7 +111,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   const chipOn = meta.title != null;
   const tileStage: SceneId | null = chipOn && isAbstract(tileActive) ? tileActive : null;
   const tileNeeds = tileStage ? sceneNeeds(tileStage) : "analysis";
-  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen);
+  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen, tileStage === "gallery");
   const sceneAnalysis = usePlayingAnalysis(tileStage != null && tileNeeds === "analysis");
   // THE GATE HOLDS ACROSS A TRACK CHANGE: on a skip the playing track's identity is resolved
   // again and the analysis hook passes through absent, then loading, before the new record

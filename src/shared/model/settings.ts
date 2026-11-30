@@ -52,6 +52,7 @@ export const DISPLAY_SCENE_IDS = [
   "refrain",
   "panel",
   "turntable",
+  "gallery",
   "shuffle",
 ] as const;
 export type DisplayScene = (typeof DISPLAY_SCENE_IDS)[number];

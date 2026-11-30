@@ -5,6 +5,7 @@ import { usePlayingAnalysis } from "@/components/media/waveformAnalysis";
 import { nowPlayingInfoTarget } from "@/lib/mediaInfo";
 import { deriveNowPlaying } from "@/lib/format";
 import type { SceneNeeds } from "./scenes/types";
+import { SCENES_ORDERED } from "./scenes";
 
 /**
  * WHETHER THE SCENES HAVE SOMETHING REAL TO DRAW (the docs say the scenes need
@@ -97,6 +98,15 @@ export function useAnalyzable(enabled: boolean): boolean {
 /** The picker's notice, in the row between the Sleeve and Shuffle tiles (a line in the
  *  footer was too easy to miss): what the scenes need, and what is playing instead.
  *  Hi-Fi and Turntable draw for anything, so the notice names them. */
+/** The scenes that draw for anything loaded, named in the picker's order ("Gallery, Hi-Fi and
+ *  Turntable"): from the registry, so a new one is named without a word changed here. */
+const ALWAYS_RENDER = ((names: string[]): string =>
+  names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`)(
+  SCENES_ORDERED.filter((s) => s.needs === "any").map((s) => s.label),
+);
+
 export function sceneIdleNotice(idle: SceneIdle): { head: string; body: string } {
   switch (idle) {
     case "empty":
@@ -116,12 +126,12 @@ export function sceneIdleNotice(idle: SceneIdle): { head: string; body: string }
     case "radio":
       return {
         head: "Most scenes need a local library track.",
-        body: "A station is playing. Hi-Fi and Turntable always render.",
+        body: `A station is playing. ${ALWAYS_RENDER} always render.`,
       };
     default:
       return {
         head: "Most scenes need a local library track.",
-        body: "This track isn't from your library. Hi-Fi and Turntable always render.",
+        body: `This track isn't from your library. ${ALWAYS_RENDER} always render.`,
       };
   }
 }

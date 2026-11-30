@@ -2,6 +2,7 @@ import {
   Disc,
   Disc3,
   Gauge,
+  Images,
   Map,
   Moon,
   Radar,
@@ -40,6 +41,7 @@ import { Terminal, TERMINAL_KEY, TERMINAL_SETTINGS } from "./terminal";
 import { Refrain, REFRAIN_KEY, REFRAIN_SETTINGS } from "./refrain";
 import { Panel, PANEL_KEY, PANEL_SETTINGS } from "./panel";
 import { Turntable, TURNTABLE_KEY, TURNTABLE_SETTINGS } from "./turntable";
+import { Gallery, GALLERY_KEY } from "./gallery";
 
 /**
  * THE SCENES registry: the picker, the palette, Tab and the shuffle all
@@ -263,6 +265,14 @@ export const SCENES: SceneDef[] = [
     settings: TURNTABLE_SETTINGS,
   },
   {
+    id: "gallery",
+    ...text("gallery"),
+    icon: Images,
+    kind: "2d",
+    key: GALLERY_KEY,
+    needs: "any",
+  },
+  {
     id: "shuffle",
     ...text("shuffle"),
     icon: Shuffle,
@@ -330,6 +340,8 @@ export function makeScene(id: SceneId): AnyScene {
       return new Panel();
     case "turntable":
       return new Turntable();
+    case "gallery":
+      return new Gallery();
   }
 }
 
