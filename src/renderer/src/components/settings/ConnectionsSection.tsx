@@ -29,7 +29,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="Liner notes"
-          hint="Displays notes on the artist, album and track on Now Playing, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist in your library, for their photos) and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons."
+          hint="Displays notes on the artist, album and track on Now Playing, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist and album in your library), the codes in your files' tags, and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons."
           checked={settings.artistInfo}
           onChange={(artistInfo) => void save({ artistInfo })}
         />

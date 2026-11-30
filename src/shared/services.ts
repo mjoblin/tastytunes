@@ -34,7 +34,7 @@ export const SERVICES = {
   musicbrainz: {
     where: "internet",
     hosts: ["musicbrainz.org"],
-    sent: "artist and album names, and a CD's release",
+    sent: "artist and album names, a CD's release, and the codes in your files' tags",
   },
   wikidata: {
     where: "internet",
