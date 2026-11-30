@@ -52,7 +52,7 @@ function FollowChip({ playing }: { playing: boolean }): React.JSX.Element {
   );
 }
 
-/** One leaf of the open sleeve: its own scroll, the glass the side panels wear. */
+/** One leaf of the open sleeve: its own scroll side by side (stacked, the page scrolls as one), the glass the side panels wear. */
 function Leaf({
   side,
   children,
@@ -67,7 +67,7 @@ function Leaf({
       aria-label={label}
       data-liner-leaf={side}
       className={cx(
-        "min-h-0 overflow-y-auto p-[22px] flex flex-col bg-panel/60 backdrop-blur-md border border-edge",
+        "@min-[56rem]:min-h-0 @min-[56rem]:overflow-y-auto p-[22px] flex flex-col bg-panel/60 backdrop-blur-md border border-edge",
         side === "left"
           ? "gap-4 rounded-2xl @min-[56rem]:rounded-r-none @min-[56rem]:border-r-0"
           : "gap-0 rounded-2xl @min-[56rem]:rounded-l-none @min-[56rem]:border-l-0",

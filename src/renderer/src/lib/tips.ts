@@ -50,6 +50,11 @@ export const TIPS: readonly Tip[] = [
     pieces: ["Press ", { key: "F" }, " for full-screen display mode."],
   },
   {
+    id: "liner-notes",
+    group: "keys",
+    pieces: ["Press ", { key: "O" }, " to open Liner Notes for the album that's playing."],
+  },
+  {
     id: "second-screen",
     group: "around",
     pieces: [
