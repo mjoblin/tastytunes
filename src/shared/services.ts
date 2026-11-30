@@ -52,6 +52,11 @@ export const SERVICES = {
     hosts: ["fanart.tv"],
     sent: "an artist's MusicBrainz identifier, with your key, when you open their page or the Artist tab, or look for a picture of them",
   },
+  discogs: {
+    where: "internet",
+    hosts: ["discogs.com"],
+    sent: "an album's barcode or catalog number, with your token, when the Liner Notes screen opens on an album matched to its exact release",
+  },
   caa: {
     where: "internet",
     hosts: ["coverartarchive.org", "archive.org"],

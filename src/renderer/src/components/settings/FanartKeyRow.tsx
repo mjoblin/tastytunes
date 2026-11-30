@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
 import { tt } from "@/api";
-import { SettingRow } from "@/components/settings/SettingsKit";
-import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
+import type { SecretKeySpec } from "@/components/settings/SecretKey";
+import { ServiceKeyRow } from "@/components/settings/ServiceKeyRow";
 
 /**
  * A PERSONAL FANART.TV KEY (0.13.0 round 11): fanart.tv's artist photos, the 1000 x 1000 ones Plex
@@ -11,7 +10,7 @@ import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKe
  * notes' artist lookups (fanart.tv looks an artist up by the MusicBrainz id they found), so it
  * waits while those are off.
  */
-const FANART: SecretKeySpec = {
+const FANART: SecretKeySpec & { id: "fanartKey" } = {
   id: "fanartKey",
   title: "fanart.tv key",
   noun: "key",
@@ -43,35 +42,12 @@ const FANART: SecretKeySpec = {
 };
 
 export function FanartKeyRow({ lookups }: { lookups: boolean }): React.JSX.Element {
-  const [stored, setStored] = useState<{
-    saved: boolean;
-    ends: string | null;
-    encrypted: boolean;
-  } | null>(null);
-  const refresh = useCallback((): void => {
-    void tt
-      .secretsStatus()
-      .then((s) => setStored({ ...s.fanartKey, encrypted: s.encrypted }))
-      .catch(() => {});
-  }, []);
-  useEffect(() => refresh(), [refresh]);
-  const hint = !lookups
-    ? "Turn on Liner notes above to use a fanart.tv key."
-    : "Adds fanart.tv's artist logos above their names, and its photos to “Choose a picture”. Your key is kept encrypted on this computer.";
-  const kept =
-    stored?.saved && !stored.encrypted
-      ? " This system has no keyring, so the key is kept unencrypted in a file only your account can read."
-      : "";
   return (
-    <div data-fanart-row className={lookups ? undefined : "opacity-40 pointer-events-none"}>
-      <SettingRow label="fanart.tv key" hint={hint + kept}>
-        <SecretKeyRow
-          spec={FANART}
-          saved={stored?.saved === true}
-          ends={stored?.ends ?? null}
-          onChanged={refresh}
-        />
-      </SettingRow>
-    </div>
+    <ServiceKeyRow
+      spec={FANART}
+      lookups={lookups}
+      hint="Adds fanart.tv's artist logos above their names, and its photos to “Choose a picture”. Your key is kept encrypted on this computer."
+      row="data-fanart-row"
+    />
   );
 }

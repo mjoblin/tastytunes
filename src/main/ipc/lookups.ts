@@ -30,6 +30,7 @@ import {
   knownArtistImage,
 } from "../lookups/artistInfo";
 import { checkFanartKey, fetchFanartPhotos } from "../lookups/fanart";
+import { checkDiscogsToken, forgetDiscogs } from "../lookups/discogs";
 import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
@@ -182,6 +183,7 @@ export function registerLookupsIpc(): void {
     lbToken: await secretHint("lbToken"),
     mcpToken: await secretHint("mcpToken"),
     fanartKey: await secretHint("fanartKey"),
+    discogsToken: await secretHint("discogsToken"),
   }));
   // a personal fanart.tv key (0.13.0 round 11): checked with fanart.tv before it is kept; a key
   // it refuses is not kept, one it could not be asked about is (checked again in use)
@@ -193,6 +195,19 @@ export function registerLookupsIpc(): void {
     if (typeof key !== "string" || !key.trim()) return "refused";
     const verdict = await checkFanartKey(key.trim());
     if (verdict !== "refused") await setSecret("fanartKey", key.trim());
+    return verdict;
+  });
+  // a personal Discogs token (0.18.0), the same way: checked with Discogs before it is kept; its
+  // answers are forgotten with it
+  handle(IPC.setDiscogsToken, async (_e, token: unknown) => {
+    forgetDiscogs();
+    if (token === null) {
+      await setSecret("discogsToken", null);
+      return "removed";
+    }
+    if (typeof token !== "string" || !token.trim()) return "refused";
+    const verdict = await checkDiscogsToken(token.trim());
+    if (verdict !== "refused") await setSecret("discogsToken", token.trim());
     return verdict;
   });
   handle(IPC.artistFanart, (_e, name: unknown) =>
@@ -282,6 +297,9 @@ export function registerLookupsIpc(): void {
     getSettings().artistInfo && isReleaseRef(ref)
       ? chooser.record(ref, getSettings().albumArtLookup)
       : null,
+  );
+  handle(IPC.discogsPressing, (_e, ref: AlbumReleaseRef) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.pressing(ref) : null,
   );
   // AN ARTIST'S ALBUMS (0.18.0, Liner Notes step 4, lookups/artistAlbums): asked by the artist's
   // own MusicBrainz id, from their notes' answer, when someone looks; nothing with Liner notes off

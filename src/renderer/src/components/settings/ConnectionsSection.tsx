@@ -1,5 +1,6 @@
 // THE CONNECTIONS TAB (moved out of SettingsScreen.tsx as it was, 0.16.0's tidy before the design pass:
 // each tab its own section, as Libraries, History, Updates, Schedules and AI agents already were).
+import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
 import { ListenBrainzSection } from "@/components/settings/ListenBrainzSection";
 import {
@@ -35,6 +36,8 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
         />
 
         <FanartKeyRow lookups={settings.artistInfo} />
+
+        <DiscogsTokenRow lookups={settings.artistInfo} />
 
         <Toggle
           label="Missing album art"

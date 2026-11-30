@@ -281,6 +281,26 @@ export interface AlbumRecord {
   scansOf?: { own: boolean; date: string | null; country: string | null; formats: string[] } | null;
 }
 
+/** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
+ *  what is stamped on it, for an album whose match names its pressing. Its text only: no
+ *  pictures, no marketplace or community figures. */
+export interface DiscogsPressing {
+  /** The release's page on discogs.com, where "Data provided by Discogs." links. */
+  url: string;
+  country: string | null;
+  /** As Discogs dates it: "2000-10-30", "2000-10", "2000". */
+  released: string | null;
+  /** Each format as Discogs words it: "CD, Album, Remastered", "2 × Vinyl, LP". */
+  formats: string[];
+  /** The companies that made the record (pressed, mastered, cut, recorded), in Discogs's order. */
+  companies: { role: string; name: string }[];
+  /** The people credited with its mastering and cutting. */
+  credits: { role: string; name: string; tracks: string | null }[];
+  /** What is printed or stamped on it: its matrix and run-out, SID codes, barcode. */
+  identifiers: { type: string; value: string; description: string | null }[];
+  notes: string | null;
+}
+
 /** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
  *  its release group, and the library's copy of it when the library has one. */
 export interface ArtistAlbum {

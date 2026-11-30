@@ -1,0 +1,58 @@
+import { useCallback, useEffect, useState } from "react";
+import { tt } from "@/api";
+import { SettingRow } from "@/components/settings/SettingsKit";
+import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
+
+/**
+ * A PERSONAL KEY FOR A SERVICE LINER NOTES ASKS (0.18.0, lifted from the fanart.tv key's row as
+ * Discogs's token joined it): the reader's own key or token (none of ours ships), checked with
+ * the service as it is saved, kept encrypted in the secrets store and shown only by how it ends
+ * (SecretKeyRow). It rides Liner notes' lookups, so it waits while those are off.
+ */
+export function ServiceKeyRow({
+  spec,
+  lookups,
+  hint,
+  note,
+  row,
+}: {
+  spec: SecretKeySpec & { id: "fanartKey" | "discogsToken" };
+  lookups: boolean;
+  /** What it adds, said with Liner notes on. */
+  hint: string;
+  /** The service's own notice, said small under the row. */
+  note?: string;
+  /** The row's data attribute, for the suite ("data-fanart-row"). */
+  row: `data-${string}`;
+}): React.JSX.Element {
+  const [stored, setStored] = useState<{
+    saved: boolean;
+    ends: string | null;
+    encrypted: boolean;
+  } | null>(null);
+  const refresh = useCallback((): void => {
+    void tt
+      .secretsStatus()
+      .then((s) => setStored({ ...s[spec.id], encrypted: s.encrypted }))
+      .catch(() => {});
+  }, [spec.id]);
+  useEffect(() => refresh(), [refresh]);
+  const said = !lookups ? `Turn on Liner notes above to use a ${spec.title}.` : hint;
+  const kept =
+    stored?.saved && !stored.encrypted
+      ? ` This system has no keyring, so the ${spec.noun} is kept unencrypted in a file only your account can read.`
+      : "";
+  return (
+    <div {...{ [row]: "" }} className={lookups ? undefined : "opacity-40 pointer-events-none"}>
+      <SettingRow label={spec.title} hint={said + kept}>
+        <SecretKeyRow
+          spec={spec}
+          saved={stored?.saved === true}
+          ends={stored?.ends ?? null}
+          onChanged={refresh}
+        />
+      </SettingRow>
+      {note && <p className="text-[10.5px] text-faint max-w-md -mt-1">{note}</p>}
+    </div>
+  );
+}

@@ -80,6 +80,7 @@ import type {
   TrackInfo,
   TrackInfoQuery,
   AlbumRecord,
+  DiscogsPressing,
   ArtistAlbum,
   WorkedWith,
   PersonAlbum,
@@ -452,10 +453,14 @@ export interface TastyTunesApi {
     /** `unreadable`: one is saved that couldn't be read (kept as it is; New token replaces it). */
     mcpToken: { saved: boolean; ends: string | null; unreadable: boolean };
     fanartKey: { saved: boolean; ends: string | null };
+    discogsToken: { saved: boolean; ends: string | null };
   }>;
   /** Save a personal fanart.tv key once fanart.tv takes it (refused: not saved; unreachable:
    *  saved, unchecked), or forget it (null). 0.13.0 round 11. */
   setFanartKey(key: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
+  /** Save a personal Discogs token once Discogs takes it (refused: not saved; unreachable: saved,
+   *  unchecked), or forget it (null). 0.18.0. */
+  setDiscogsToken(token: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
   /** An artist's photos at fanart.tv, for the picture chooser; empty with no key or Liner notes off. */
   artistFanart(name: string): Promise<string[]>;
   /** An artist's logo to draw above their name (fanart.tv's with a key, else Wikidata's), asked
@@ -524,6 +529,10 @@ export interface TastyTunesApi {
   /** The record in hand for the Liner Notes screen: the copy's release (matched now when it has
    *  none) and its scans; null when no ready index holds the copy, or Liner notes is off. */
   albumRecord(ref: AlbumReleaseRef): Promise<AlbumRecord | null>;
+  /** The copy's pressing as Discogs lists it (0.18.0): null with no Discogs token saved, a match
+   *  that doesn't name the pressing, none at Discogs that is surely it, no answer, or Liner notes
+   *  off. */
+  discogsPressing(ref: AlbumReleaseRef): Promise<DiscogsPressing | null>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
@@ -800,6 +809,7 @@ export const IPC = {
   mcpTokenReveal: "tt:mcpTokenReveal",
   mcpTokenNew: "tt:mcpTokenNew",
   setFanartKey: "tt:setFanartKey",
+  setDiscogsToken: "tt:setDiscogsToken",
   artistFanart: "tt:artistFanart",
   artistLogo: "tt:artistLogo",
   updateDownload: "tt:updateDownload",
@@ -819,6 +829,7 @@ export const IPC = {
   albumReleaseChoices: "tt:albumReleaseChoices",
   chooseAlbumRelease: "tt:chooseAlbumRelease",
   albumRecord: "tt:albumRecord",
+  discogsPressing: "tt:discogsPressing",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",

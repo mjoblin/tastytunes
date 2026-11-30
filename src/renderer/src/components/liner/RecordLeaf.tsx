@@ -19,6 +19,7 @@ import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
+import { ThisPressing } from "./PressingDetails";
 import { scanName, useScanPicture } from "./scans";
 import { countryName, formatsOf } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
@@ -30,6 +31,7 @@ import { releaseRefOf } from "./useLinerRecord";
  * reader), the album's name and facts, its format, DR and loudness, its actions, and the etched
  * line, the copy's label, catalog number, year, source, format, DR and track count, as a record's
  * run-out groove is stamped. The words "wrong album?" open the release chooser, as on the panel.
+ * Under the tracks, with a Discogs token saved, the pressing as Discogs lists it (ThisPressing).
  */
 export function RecordLeaf({
   subject,
@@ -79,6 +81,7 @@ export function RecordLeaf({
           <AlbumActions copy={copy} />
           <EtchedLine copy={copy} record={record ?? null} subject={subject} />
           <LinerTracks subject={subject} copy={copy} measuring={measuring} />
+          <ThisPressing subject={subject} copy={copy} record={record ?? null} />
         </>
       )}
       {scans && reading != null && (

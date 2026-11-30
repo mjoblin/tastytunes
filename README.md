@@ -492,6 +492,7 @@ The complete list:
 | Picture suggestions | commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | with Liner notes on, when you look for an artist's picture |
 | Artist logos | commons.wikimedia.org · thumb.wikimedia.org, and fanart.tv with your key | with Liner notes on, when you open an artist's page or the Artist tab |
 | fanart.tv photos and logos | fanart.tv | off until you add your own key |
+| Pressing details | discogs.com | off until you add your own Discogs token |
 | Missing album art | musicbrainz.org · coverartarchive.org · archive.org | on by default; toggleable; also an album's back cover and booklet when an agent's export asks for them |
 | Radio directory | radio-browser.info | when you search (in Search or on the Radio screen) or browse Radio; toggleable |
 | Station logos | each station's own website or image host | when a station is shown |
@@ -503,6 +504,9 @@ No analytics, no telemetry, no accounts, and no radio "click" pings (the radio
 directory sees your searches, but not which station you played). Each row of
 Settings › Connections states what its service is sent, and the requests console
 shows the traffic live.
+
+This application uses Discogs’ API but is not affiliated with, sponsored or
+endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC.
 
 ## Development
 

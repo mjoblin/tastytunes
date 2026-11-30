@@ -1,10 +1,12 @@
 import {
   albumCopyOf,
   albumTracksOf,
+  pressingKnown,
   type AlbumRecord,
   type AlbumReleasePick,
   type AlbumReleaseRef,
   type AlbumReleaseState,
+  type DiscogsPressing,
   type MediaIndexPools,
   type MediaNode,
   type ReleaseChoice,
@@ -19,6 +21,7 @@ import { MB, mbFetch, type Fetched } from "./mb";
 import { keepRelease, keptRelease, matchedGroupOf, releaseAnswer } from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
+import { discogsPressingFor } from "./discogs";
 import { fetchReleaseArt } from "./releaseArt";
 import { forgetAlbumTracks } from "./trackInfo";
 
@@ -284,6 +287,16 @@ export const releaseChooser = (host: () => string | null) => {
     record: async (ref: AlbumReleaseRef, scansOn: boolean): Promise<AlbumRecord | null> => {
       const c = find(ref);
       return c ? recordFor(c, scansOn, deps) : null;
+    },
+    // the copy's pressing at Discogs, only when its match names the pressing (a track list or
+    // the recordings' codes name only the album, and another pressing's details would be wrong)
+    pressing: async (ref: AlbumReleaseRef): Promise<DiscogsPressing | null> => {
+      const c = find(ref);
+      const match = c ? matchOf(c.key) : null;
+      if (!match?.release || !pressingKnown({ how: match.how, chosen: match.chosen === true }))
+        return null;
+      const answer = keptRelease(match.release);
+      return answer ? discogsPressingFor(answer) : null;
     },
     pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
       const c = find(ref);

@@ -1,0 +1,718 @@
+{
+ "id": 11580071,
+ "status": "Accepted",
+ "year": 2000,
+ "resource_url": "https://api.discogs.com/releases/11580071",
+ "uri": "https://www.discogs.com/release/11580071-Blur-The-Best-Of",
+ "artists": [
+  {
+   "name": "Blur",
+   "anv": "",
+   "join": "",
+   "role": "",
+   "tracks": "",
+   "id": 7551,
+   "resource_url": "https://api.discogs.com/artists/7551"
+  }
+ ],
+ "artists_sort": "Blur",
+ "labels": [
+  {
+   "name": "EMI",
+   "catno": "7243 5 29861 2 5",
+   "entity_type": "1",
+   "entity_type_name": "Label",
+   "id": 26126,
+   "resource_url": "https://api.discogs.com/labels/26126"
+  },
+  {
+   "name": "Food",
+   "catno": "FOOD CD 33 S",
+   "entity_type": "1",
+   "entity_type_name": "Label",
+   "id": 6124,
+   "resource_url": "https://api.discogs.com/labels/6124"
+  }
+ ],
+ "series": [],
+ "companies": [
+  {
+   "name": "Wembley Arena",
+   "catno": "",
+   "entity_type": "23",
+   "entity_type_name": "Recorded At",
+   "id": 272601,
+   "resource_url": "https://api.discogs.com/labels/272601"
+  },
+  {
+   "name": "EMI Records Ltd.",
+   "catno": "",
+   "entity_type": "13",
+   "entity_type_name": "Phonographic Copyright (p)",
+   "id": 63404,
+   "resource_url": "https://api.discogs.com/labels/63404"
+  },
+  {
+   "name": "EMI Records Ltd.",
+   "catno": "",
+   "entity_type": "14",
+   "entity_type_name": "Copyright (c)",
+   "id": 63404,
+   "resource_url": "https://api.discogs.com/labels/63404"
+  },
+  {
+   "name": "EMI (Malaysia)",
+   "catno": "",
+   "entity_type": "8",
+   "entity_type_name": "Marketed By",
+   "id": 350441,
+   "resource_url": "https://api.discogs.com/labels/350441"
+  },
+  {
+   "name": "EMI (Malaysia)",
+   "catno": "",
+   "entity_type": "9",
+   "entity_type_name": "Distributed By",
+   "id": 350441,
+   "resource_url": "https://api.discogs.com/labels/350441"
+  },
+  {
+   "name": "EMI (Malaysia)",
+   "catno": "",
+   "entity_type": "10",
+   "entity_type_name": "Manufactured By",
+   "id": 350441,
+   "resource_url": "https://api.discogs.com/labels/350441"
+  },
+  {
+   "name": "EMI Music Publishing Ltd.",
+   "catno": "",
+   "entity_type": "21",
+   "entity_type_name": "Published By",
+   "id": 265460,
+   "resource_url": "https://api.discogs.com/labels/265460"
+  }
+ ],
+ "formats": [
+  {
+   "name": "CD",
+   "qty": "1",
+   "descriptions": [
+    "Compilation"
+   ]
+  }
+ ],
+ "data_quality": "Needs Vote",
+ "format_quantity": 1,
+ "date_added": "2018-02-17T04:00:10-08:00",
+ "date_changed": "2022-03-06T19:45:21-08:00",
+ "master_id": 139449,
+ "master_url": "https://api.discogs.com/masters/139449",
+ "title": "The Best Of",
+ "country": "Malaysia",
+ "released": "2000-10-30",
+ "notes": "\nTracks 1-01, 1-02, 1-05, 1-08, 1-09, 1-15 & 1-18 published by EMI Music Publishing Ltd.\nTracks 1-03, 1-04, 1-06, 1-07, 1-10 to 1-14, 1-16, 1-17, 2-01 to 2-10 published by MCA Music Publishing Ltd.\n\nTracks 1-01, 1-02 & 1-15 ℗ 1997 The copyright in this sound recording is owned by EMI Records Ltd.\nTrack 1-03 ℗ 1991 The copyright in this sound recording is owned by EMI Records Ltd.\nTracks 1-04, 1-11 & 1-13 ℗ 1995 The copyright in this sound recording is owned by EMI Records Ltd.\nTracks 1-05, 1-08 & 1-09 ℗ 1999 The copyright in this sound recording is owned by EMI Records Ltd.\nTracks 1-06, 1-07 & 1-14 ℗ 1994 The copyright in this sound recording is owned by Food Ltd.\nTracks 1-10 & 1-16 ℗ 1994 The copyright in this sound recording is owned by Food Ltd, under exclusive license to EMI Records Ltd.\nTrack 1-12 ℗ 1990 The copyright in this sound recording is owned by Food Ltd.\nTrack 1-17 ℗ 1993 The copyright in this sound recording is owned by Food Ltd.\nTrack 1-18 ℗ 2000 The copyright in this sound recording is owned by EMI Records Ltd.\n℗ 2000 The copyright in this compilation is owned by EMI Records Ltd.\n© 2000 EMI Records Ltd.",
+ "released_formatted": "30 Oct 2000",
+ "identifiers": [
+  {
+   "type": "Barcode",
+   "value": "724352986828",
+   "description": "Scanned"
+  },
+  {
+   "type": "Label Code",
+   "value": "724352986828"
+  }
+ ],
+ "genres": [
+  "Rock"
+ ],
+ "styles": [
+  "Britpop"
+ ],
+ "tracklist": [
+  {
+   "position": "1-01",
+   "type_": "track",
+   "title": "Beetlebum",
+   "duration": "5:05"
+  },
+  {
+   "position": "1-02",
+   "type_": "track",
+   "title": "Song 2",
+   "duration": "2:02"
+  },
+  {
+   "position": "1-03",
+   "type_": "track",
+   "title": "There's No Other Way",
+   "extraartists": [
+    {
+     "name": "Stephen Street",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 85779,
+     "resource_url": "https://api.discogs.com/artists/85779"
+    }
+   ],
+   "duration": "3:13"
+  },
+  {
+   "position": "1-04",
+   "type_": "track",
+   "title": "The Universal",
+   "duration": "4:00"
+  },
+  {
+   "position": "1-05",
+   "type_": "track",
+   "title": "Coffee And TV",
+   "extraartists": [
+    {
+     "name": "Jason Cox",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 270552,
+     "resource_url": "https://api.discogs.com/artists/270552"
+    },
+    {
+     "name": "William Orbit",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 2728,
+     "resource_url": "https://api.discogs.com/artists/2728"
+    },
+    {
+     "name": "Addi 800",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 412387,
+     "resource_url": "https://api.discogs.com/artists/412387"
+    },
+    {
+     "name": "Gerard Navarro",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 400614,
+     "resource_url": "https://api.discogs.com/artists/400614"
+    },
+    {
+     "name": "Iain Roberton",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 256823,
+     "resource_url": "https://api.discogs.com/artists/256823"
+    },
+    {
+     "name": "Damian LeGassick",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 105685,
+     "resource_url": "https://api.discogs.com/artists/105685"
+    },
+    {
+     "name": "Sean Spuehler",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 85401,
+     "resource_url": "https://api.discogs.com/artists/85401"
+    }
+   ],
+   "duration": "5:18"
+  },
+  {
+   "position": "1-06",
+   "type_": "track",
+   "title": "Parklife",
+   "duration": "3:07"
+  },
+  {
+   "position": "1-07",
+   "type_": "track",
+   "title": "End Of A Century",
+   "duration": "2:46"
+  },
+  {
+   "position": "1-08",
+   "type_": "track",
+   "title": "No Distance Left To Run",
+   "extraartists": [
+    {
+     "name": "Jason Cox",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 270552,
+     "resource_url": "https://api.discogs.com/artists/270552"
+    },
+    {
+     "name": "William Orbit",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 2728,
+     "resource_url": "https://api.discogs.com/artists/2728"
+    },
+    {
+     "name": "Addi 800",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 412387,
+     "resource_url": "https://api.discogs.com/artists/412387"
+    },
+    {
+     "name": "Gerard Navarro",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 400614,
+     "resource_url": "https://api.discogs.com/artists/400614"
+    },
+    {
+     "name": "Iain Roberton",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 256823,
+     "resource_url": "https://api.discogs.com/artists/256823"
+    },
+    {
+     "name": "Damian LeGassick",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 105685,
+     "resource_url": "https://api.discogs.com/artists/105685"
+    },
+    {
+     "name": "Sean Spuehler",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 85401,
+     "resource_url": "https://api.discogs.com/artists/85401"
+    }
+   ],
+   "duration": "3:26"
+  },
+  {
+   "position": "1-09",
+   "type_": "track",
+   "title": "Tender",
+   "extraartists": [
+    {
+     "name": "London Community Gospel Choir",
+     "anv": "",
+     "join": "",
+     "role": "Choir",
+     "tracks": "",
+     "id": 170884,
+     "resource_url": "https://api.discogs.com/artists/170884"
+    },
+    {
+     "name": "Jason Cox",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 270552,
+     "resource_url": "https://api.discogs.com/artists/270552"
+    },
+    {
+     "name": "William Orbit",
+     "anv": "",
+     "join": "",
+     "role": "Engineer",
+     "tracks": "",
+     "id": 2728,
+     "resource_url": "https://api.discogs.com/artists/2728"
+    },
+    {
+     "name": "Addi 800",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 412387,
+     "resource_url": "https://api.discogs.com/artists/412387"
+    },
+    {
+     "name": "Gerard Navarro",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 400614,
+     "resource_url": "https://api.discogs.com/artists/400614"
+    },
+    {
+     "name": "Iain Roberton",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 256823,
+     "resource_url": "https://api.discogs.com/artists/256823"
+    },
+    {
+     "name": "Damian LeGassick",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 105685,
+     "resource_url": "https://api.discogs.com/artists/105685"
+    },
+    {
+     "name": "Sean Spuehler",
+     "anv": "",
+     "join": "",
+     "role": "Programmed By [Pro-tools]",
+     "tracks": "",
+     "id": 85401,
+     "resource_url": "https://api.discogs.com/artists/85401"
+    }
+   ],
+   "duration": "7:41"
+  },
+  {
+   "position": "1-10",
+   "type_": "track",
+   "title": "Girls And Boys",
+   "duration": "4:18"
+  },
+  {
+   "position": "1-11",
+   "type_": "track",
+   "title": "Charmless Man",
+   "duration": "3:33"
+  },
+  {
+   "position": "1-12",
+   "type_": "track",
+   "title": "She's So High",
+   "extraartists": [
+    {
+     "name": "Steve Lovell",
+     "anv": "",
+     "join": "",
+     "role": "Co-producer",
+     "tracks": "",
+     "id": 115953,
+     "resource_url": "https://api.discogs.com/artists/115953"
+    },
+    {
+     "name": "Steve Power",
+     "anv": "",
+     "join": "",
+     "role": "Co-producer",
+     "tracks": "",
+     "id": 86553,
+     "resource_url": "https://api.discogs.com/artists/86553"
+    }
+   ],
+   "duration": "3:49"
+  },
+  {
+   "position": "1-13",
+   "type_": "track",
+   "title": "Country House",
+   "duration": "3:57"
+  },
+  {
+   "position": "1-14",
+   "type_": "track",
+   "title": "To The End",
+   "extraartists": [
+    {
+     "name": "Stephen Hague",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Additional]",
+     "tracks": "",
+     "id": 23029,
+     "resource_url": "https://api.discogs.com/artists/23029"
+    },
+    {
+     "name": "Blur",
+     "anv": "",
+     "join": "",
+     "role": "Producer",
+     "tracks": "",
+     "id": 7551,
+     "resource_url": "https://api.discogs.com/artists/7551"
+    },
+    {
+     "name": "John Smith (4)",
+     "anv": "",
+     "join": "",
+     "role": "Producer",
+     "tracks": "",
+     "id": 261859,
+     "resource_url": "https://api.discogs.com/artists/261859"
+    },
+    {
+     "name": "Stephen Hague",
+     "anv": "",
+     "join": "",
+     "role": "Producer",
+     "tracks": "",
+     "id": 23029,
+     "resource_url": "https://api.discogs.com/artists/23029"
+    }
+   ],
+   "duration": "3:51"
+  },
+  {
+   "position": "1-15",
+   "type_": "track",
+   "title": "On Your Own",
+   "duration": "4:27"
+  },
+  {
+   "position": "1-16",
+   "type_": "track",
+   "title": "This Is A Low",
+   "duration": "5:02"
+  },
+  {
+   "position": "1-17",
+   "type_": "track",
+   "title": "For Tomorrow",
+   "duration": "6:02"
+  },
+  {
+   "position": "1-18",
+   "type_": "track",
+   "title": "Music Is My Radar",
+   "extraartists": [
+    {
+     "name": "Ben Hillier",
+     "anv": "",
+     "join": "",
+     "role": "Co-producer",
+     "tracks": "",
+     "id": 95396,
+     "resource_url": "https://api.discogs.com/artists/95396"
+    },
+    {
+     "name": "Blur",
+     "anv": "",
+     "join": "",
+     "role": "Co-producer",
+     "tracks": "",
+     "id": 7551,
+     "resource_url": "https://api.discogs.com/artists/7551"
+    },
+    {
+     "name": "Jason Cox",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 270552,
+     "resource_url": "https://api.discogs.com/artists/270552"
+    },
+    {
+     "name": "Jeff Knowler",
+     "anv": "",
+     "join": "",
+     "role": "Engineer [Assistant]",
+     "tracks": "",
+     "id": 504398,
+     "resource_url": "https://api.discogs.com/artists/504398"
+    },
+    {
+     "name": "Ben Hillier",
+     "anv": "",
+     "join": "",
+     "role": "Mixed By",
+     "tracks": "",
+     "id": 95396,
+     "resource_url": "https://api.discogs.com/artists/95396"
+    }
+   ],
+   "duration": "5:29"
+  }
+ ],
+ "extraartists": [
+  {
+   "name": "Dan Poyner",
+   "anv": "",
+   "join": "",
+   "role": "Art Direction, Design",
+   "tracks": "",
+   "id": 1890339,
+   "resource_url": "https://api.discogs.com/artists/1890339"
+  },
+  {
+   "name": "Jeremy Plumb",
+   "anv": "",
+   "join": "",
+   "role": "Art Direction, Design",
+   "tracks": "",
+   "id": 1847543,
+   "resource_url": "https://api.discogs.com/artists/1847543"
+  },
+  {
+   "name": "Alex James (2)",
+   "anv": "Alex",
+   "join": "",
+   "role": "Bass",
+   "tracks": "",
+   "id": 263367,
+   "resource_url": "https://api.discogs.com/artists/263367"
+  },
+  {
+   "name": "Dave Rowntree",
+   "anv": "Dave",
+   "join": "",
+   "role": "Drums",
+   "tracks": "",
+   "id": 100676,
+   "resource_url": "https://api.discogs.com/artists/100676"
+  },
+  {
+   "name": "John Smith (4)",
+   "anv": "",
+   "join": "",
+   "role": "Engineer",
+   "tracks": "1-01, 1-02, 1-04 to 1-11, 1-13 to 1-17",
+   "id": 261859,
+   "resource_url": "https://api.discogs.com/artists/261859"
+  },
+  {
+   "name": "Graham Coxon",
+   "anv": "Graham",
+   "join": "",
+   "role": "Guitar",
+   "tracks": "",
+   "id": 85365,
+   "resource_url": "https://api.discogs.com/artists/85365"
+  },
+  {
+   "name": "Damon Albarn",
+   "anv": "Albarn",
+   "join": "",
+   "role": "Lyrics By",
+   "tracks": "1-01 to 1-04, 1-06 to 2-10",
+   "id": 3882,
+   "resource_url": "https://api.discogs.com/artists/3882"
+  },
+  {
+   "name": "Graham Coxon",
+   "anv": "Coxon",
+   "join": "",
+   "role": "Lyrics By",
+   "tracks": "1-05, 1-09, 2-09",
+   "id": 85365,
+   "resource_url": "https://api.discogs.com/artists/85365"
+  },
+  {
+   "name": "Alistair Clay",
+   "anv": "Al Clay",
+   "join": "",
+   "role": "Mixed By",
+   "tracks": "2-01 to 2-10",
+   "id": 267364,
+   "resource_url": "https://api.discogs.com/artists/267364"
+  },
+  {
+   "name": "Alex James (2)",
+   "anv": "James",
+   "join": "",
+   "role": "Music By",
+   "tracks": "",
+   "id": 263367,
+   "resource_url": "https://api.discogs.com/artists/263367"
+  },
+  {
+   "name": "Damon Albarn",
+   "anv": "Albarn",
+   "join": "",
+   "role": "Music By",
+   "tracks": "",
+   "id": 3882,
+   "resource_url": "https://api.discogs.com/artists/3882"
+  },
+  {
+   "name": "Dave Rowntree",
+   "anv": "Rowntree",
+   "join": "",
+   "role": "Music By",
+   "tracks": "",
+   "id": 100676,
+   "resource_url": "https://api.discogs.com/artists/100676"
+  },
+  {
+   "name": "Graham Coxon",
+   "anv": "Coxon",
+   "join": "",
+   "role": "Music By",
+   "tracks": "",
+   "id": 85365,
+   "resource_url": "https://api.discogs.com/artists/85365"
+  },
+  {
+   "name": "Greg Williams (12)",
+   "anv": "",
+   "join": "",
+   "role": "Photography By",
+   "tracks": "",
+   "id": 2844132,
+   "resource_url": "https://api.discogs.com/artists/2844132"
+  },
+  {
+   "name": "Stephen Street",
+   "anv": "",
+   "join": "",
+   "role": "Producer",
+   "tracks": "1-01 to 1-04, 1-06, 1-07, 1-10, 1-11, 1-13, 1-15 to 1-18",
+   "id": 85779,
+   "resource_url": "https://api.discogs.com/artists/85779"
+  },
+  {
+   "name": "William Orbit",
+   "anv": "",
+   "join": "",
+   "role": "Producer",
+   "tracks": "1-05, 1-08, 1-09",
+   "id": 2728,
+   "resource_url": "https://api.discogs.com/artists/2728"
+  },
+  {
+   "name": "Damon Albarn",
+   "anv": "Damon",
+   "join": "",
+   "role": "Vocals",
+   "tracks": "",
+   "id": 3882,
+   "resource_url": "https://api.discogs.com/artists/3882"
+  }
+ ]
+}
