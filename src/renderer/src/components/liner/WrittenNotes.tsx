@@ -18,6 +18,7 @@ import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun } from "./ArtistRun";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
+import { Lineage } from "./Lineage";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -91,6 +92,7 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
         />
       )}
       {leading.open}
+      {info && <Lineage info={info} />}
       {live && <LyricsFollowing />}
       {hasLinks(links) && (
         <LinkRow>

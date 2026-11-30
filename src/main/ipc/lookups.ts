@@ -45,6 +45,7 @@ import { fetchTrackInfo } from "../lookups/trackInfo";
 import { matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
 import { artistAlbums } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
+import { recordingLineage } from "../lookups/lineage";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
@@ -304,6 +305,10 @@ export function registerLookupsIpc(): void {
           mediaIndex.pools(),
         )
       : null,
+  );
+  // A RECORDING'S LINEAGE (0.18.0, Liner Notes step 4, lookups/lineage): one request by its id
+  handle(IPC.trackLineage, (_e, recording: unknown) =>
+    typeof recording === "string" && getSettings().artistInfo ? recordingLineage(recording) : null,
   );
   handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
     if (!getSettings().artistInfo)

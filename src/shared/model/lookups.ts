@@ -300,6 +300,16 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** One line of a recording's lineage (0.18.0, Liner Notes step 4): how it is linked to another
+ *  recording, and that recording. */
+export interface LineageLine {
+  kind: "remix-of" | "remixed-as" | "samples" | "sampled-in" | "mashes-up" | "mashed-up-in";
+  title: string;
+  artist: string | null;
+  /** The other recording's MusicBrainz id. */
+  recording: string;
+}
+
 /** An album of the library a person is on (0.18.0, Liner Notes step 4): the album, and their roles
  *  on it (empty when the album is theirs). */
 export interface PersonAlbum {
