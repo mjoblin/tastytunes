@@ -291,6 +291,28 @@ export function NowPlayingScreen(): React.JSX.Element {
   // playing entry, from a ⋯ on the art that shows under the cursor or from a right-click there.
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
   const playlistAvailable = !meta.isRadio && !meta.disc && !!meta.title;
+  // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
+  // on is there (a title for the playlist button and Liner notes, an artist too for the heart and
+  // the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
+  // row emptied and refilled. As the queue place does, the set holds as last settled until the new
+  // track settles; a source that truly has none (a station, a CD) settles without them.
+  const liveIcons = {
+    playlist: playlistAvailable,
+    heart: heartAvailable,
+    lyrics: lyricsAvailable,
+    about: aboutAvailable,
+  };
+  const [heldIcons, setHeldIcons] = useState(liveIcons);
+  useEffect(() => {
+    if (!placeSettled) return;
+    setHeldIcons({
+      playlist: playlistAvailable,
+      heart: heartAvailable,
+      lyrics: lyricsAvailable,
+      about: aboutAvailable,
+    });
+  }, [placeSettled, playlistAvailable, heartAvailable, lyricsAvailable, aboutAvailable]);
+  const icons = placeSettled ? liveIcons : heldIcons;
 
   const empty = !meta.title && !meta.subtitle;
   /** Every header button hides on this pair; naming it once also stopped the two
@@ -328,9 +350,9 @@ export function NowPlayingScreen(): React.JSX.Element {
           While a drawer is open the header goes quiet entirely — the panel's
           own ✕, Escape, or a click on the screen's empty area closes it
           (Overlay's useSidePanelClickAway, 0.17.0). */}
-      {drawersClosed && (playlistAvailable || heartAvailable) && (
+      {drawersClosed && (icons.playlist || icons.heart) && (
         <div data-np-group="write" className="flex items-center">
-          {playlistAvailable && (
+          {icons.playlist && (
             <button
               ref={playlistBtn}
               onClick={() => {
@@ -344,7 +366,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               <ListOrdered size={18} />
             </button>
           )}
-          {heartAvailable && (
+          {icons.heart && (
             <button
               onClick={toggleHeart}
               data-tip={heartActive ? "Remove from favorites" : "Add to favorites"}
@@ -360,9 +382,9 @@ export function NowPlayingScreen(): React.JSX.Element {
           )}
         </div>
       )}
-      {drawersClosed && (lyricsAvailable || aboutAvailable) && (
+      {drawersClosed && (icons.lyrics || icons.about) && (
         <div data-np-group="panels" className="flex items-center">
-          {lyricsAvailable && (
+          {icons.lyrics && (
             <button
               onClick={() => setLyricsOpen(true)}
               data-tip="Lyrics"
@@ -372,7 +394,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               <MicVocal size={16} />
             </button>
           )}
-          {aboutAvailable && (
+          {icons.about && (
             <button
               onClick={() => setArtistOpen(true)}
               data-tip="Liner notes"
@@ -386,7 +408,7 @@ export function NowPlayingScreen(): React.JSX.Element {
       )}
       {drawersClosed && (
         <div data-np-group="screen" className="flex items-center">
-          {lyricsAvailable && (
+          {icons.lyrics && (
             <button
               onClick={() => void toggleLyricLine()}
               data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
