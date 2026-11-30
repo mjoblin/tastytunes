@@ -463,9 +463,10 @@ The complete list:
 | Library browsing | your media servers, on your LAN | always (it's the app) |
 | Lyrics | lrclib.net | on by default; toggleable |
 | Liner notes | musicbrainz.org · wikidata.org · wikipedia.org | on by default; toggleable |
-| Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org | with Liner notes on, for every artist in your library |
-| Picture suggestions | commons.wikimedia.org · upload.wikimedia.org | with Liner notes on, when you look for an artist's picture |
-| fanart.tv photos | fanart.tv | off until you add your own key |
+| Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org · thumb.wikimedia.org | with Liner notes on, for every artist in your library |
+| Picture suggestions | commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | with Liner notes on, when you look for an artist's picture |
+| Artist logos | commons.wikimedia.org · thumb.wikimedia.org, and fanart.tv with your key | with Liner notes on, when you open an artist's page or the Artist tab |
+| fanart.tv photos and logos | fanart.tv | off until you add your own key |
 | Missing album art | musicbrainz.org · coverartarchive.org · archive.org | on by default; toggleable |
 | Radio directory | radio-browser.info | when you search (in Search or on the Radio screen) or browse Radio; toggleable |
 | Station logos | each station's own website or image host | when a station is shown |
