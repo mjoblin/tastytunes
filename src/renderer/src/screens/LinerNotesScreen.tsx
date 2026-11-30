@@ -5,6 +5,8 @@ import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerS
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { TrackMeasures } from "@/components/liner/TrackMeasures";
+import { LyricsFollowing } from "@/components/liner/LyricsFollowing";
+import { AlbumRidge } from "@/components/liner/AlbumRidge";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2): the sleeve opened flat. The left leaf is
@@ -101,6 +103,8 @@ function Leaves({
           {subject.artist && <div className="text-[12.5px] text-dim">{subject.artist}</div>}
         </section>
         {subject.playing && !subject.isRadio && <TrackMeasures />}
+        {subject.playing && !subject.isRadio && <LyricsFollowing />}
+        {copy && <AlbumRidge subject={subject} copy={copy} />}
       </Leaf>
     </div>
   );

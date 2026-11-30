@@ -1,0 +1,185 @@
+import { useEffect, useMemo, useState } from "react";
+import { audioAnalysisKey, type MediaNode, type TrackOnCopy } from "@shared/model";
+import { unb64 } from "@shared/analysisCodec";
+import { tt } from "@/api";
+import { useStore } from "@/store";
+import { cx } from "@/lib/format";
+import { playTrackAt } from "@/lib/mediaActions";
+import { usePlayingDr } from "@/components/media/waveformAnalysis";
+import type { LinerSubject } from "./useLinerSubject";
+
+/**
+ * THE ALBUM AS A RIDGELINE (0.18.0, Liner Notes step 2): each track's loudness from start to
+ * finish as one line, the album's tracks stacked in order, the playing one in the accent. A track
+ * mastered flat and loud shows as a slab; one with room in it rises and falls. A click on a line
+ * plays that track from that moment. Read from each track's stored analysis (its feature strip's
+ * loudness, a byte a frame); a track not measured yet is a dashed line until it is.
+ */
+export function AlbumRidge({
+  subject,
+  copy,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy;
+}): React.JSX.Element | null {
+  const lines = useAlbumLoudness(copy.tracks);
+  const playing = subject.playing ? copy.at : -1;
+  if (copy.tracks.length < 2 || !lines || lines.every((l) => l == null)) return null;
+  const n = copy.tracks.length;
+  const H = TOP + n * ROW + AMP / 2;
+  const { lo, hi } = range(lines);
+  const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
+    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+    const frac = r ? Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) : 0;
+    void playTrackAt(copy.album, copy.tracks[i], frac, i === playing);
+  };
+  return (
+    <section className="flex flex-col gap-[11px] pt-5 mt-1 border-t border-edge" data-liner-ridge>
+      <div className="microlabel text-dim">The album, track by track</div>
+      <div className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)] gap-x-2.5">
+        <div style={{ paddingTop: TOP + ROW - 13 }}>
+          {copy.tracks.map((t, i) => (
+            <div
+              key={t.id}
+              className={cx(
+                "h-[17px] flex items-end gap-[7px] text-[11.5px] leading-none whitespace-nowrap overflow-hidden",
+                i === playing ? "text-accent" : "text-dim",
+              )}
+            >
+              <em className="not-italic font-mono text-[9.5px] text-faint w-3.5 text-right flex-none">
+                {t.trackNumber ?? i + 1}
+              </em>
+              <span className="truncate">{t.title}</span>
+            </div>
+          ))}
+        </div>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className="w-full block"
+          style={{ height: H }}
+          role="img"
+          aria-label="Each track's loudness from start to finish"
+        >
+          {lines.map((l, i) => {
+            const base = TOP + (i + 1) * ROW;
+            const on = i === playing;
+            if (!l)
+              return (
+                <line
+                  key={i}
+                  x1={0}
+                  x2={W}
+                  y1={base}
+                  y2={base}
+                  strokeDasharray="4 6"
+                  vectorEffect="non-scaling-stroke"
+                  className="stroke-faint/50"
+                />
+              );
+            const pts = Array.from(l, (v, j) => {
+              const x = (j / (l.length - 1)) * W;
+              const y = base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
+              return `${x.toFixed(1)} ${y.toFixed(1)}`;
+            });
+            return (
+              <g key={i}>
+                <path
+                  d={`M0 ${base} L${pts.join(" L")} L${W} ${base} Z`}
+                  className="fill-ink/[0.035]"
+                />
+                <path
+                  d={`M${pts.join(" L")}`}
+                  fill="none"
+                  vectorEffect="non-scaling-stroke"
+                  strokeWidth={on ? 1.8 : 1.1}
+                  className={on ? "stroke-accent" : "stroke-dim/70"}
+                />
+              </g>
+            );
+          })}
+          {copy.tracks.map((t, i) => (
+            <rect
+              key={t.id}
+              x={0}
+              y={TOP + i * ROW}
+              width={W}
+              height={ROW}
+              fill="transparent"
+              className="cursor-pointer"
+              onClick={(e) => pick(i, e)}
+              data-liner-ridge-row={i}
+            />
+          ))}
+        </svg>
+      </div>
+      <div className="text-[12.5px] text-dim">
+        Each line is one track's loudness from start to finish. Click a line to play that track from
+        there.
+      </div>
+    </section>
+  );
+}
+
+/** The drawing's width in its own units, the space above the first line, each line's row and the
+ *  height its loudest moment rises to (lines overlap the rows above, as a ridgeline does). */
+const W = 1000;
+const TOP = 28;
+const ROW = 17;
+const AMP = 40;
+/** Points kept of each track's loudness. */
+const POINTS = 160;
+
+function range(lines: ReadonlyArray<Float32Array | null>): { lo: number; hi: number } {
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const l of lines)
+    if (l)
+      for (const v of l) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+  return { lo: Number.isFinite(lo) ? lo : 0, hi: Number.isFinite(hi) ? hi : 1 };
+}
+
+/** Each track's loudness, POINTS long (the frames' mean over each stretch), from its stored
+ *  analysis; null for a track not measured. Read again as a sweep ends, main remakes the
+ *  summaries, or the playing track finishes measuring. */
+function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Array | null> | null {
+  const epoch = useStore((s) => s.analysisStatsEpoch);
+  const sweeping = useStore((s) => s.analysisProgress != null);
+  const playingDr = usePlayingDr();
+  const keys = useMemo(() => tracks.map((t) => audioAnalysisKey(t)), [tracks]);
+  const sig = keys.join("\u0000");
+  const [lines, setLines] = useState<Array<Float32Array | null> | null>(null);
+  useEffect(() => {
+    let stale = false;
+    void Promise.all(
+      sig.split("\u0000").map((k) =>
+        tt
+          .audioAnalysisGet(k)
+          .then((a) => (a?.strip?.loud ? downsample(unb64(a.strip.loud)) : null))
+          .catch(() => null),
+      ),
+    ).then((got) => {
+      if (!stale) setLines(got);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [sig, epoch, sweeping, playingDr]);
+  return lines;
+}
+
+function downsample(frames: Uint8Array): Float32Array | null {
+  if (frames.length < 2) return null;
+  const out = new Float32Array(POINTS);
+  for (let j = 0; j < POINTS; j++) {
+    const a = Math.floor((j / POINTS) * frames.length);
+    const b = Math.max(a + 1, Math.floor(((j + 1) / POINTS) * frames.length));
+    let sum = 0;
+    for (let i = a; i < b; i++) sum += frames[i];
+    out[j] = sum / (b - a);
+  }
+  return out;
+}

@@ -223,6 +223,42 @@ export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): 
   return outcome === "ok";
 }
 
+/**
+ * A track of an index album played from a moment in it (the Liner Notes screen's ridgeline): the
+ * playing track seeks there; another is played from the album and seeks once the streamer says it
+ * is playing (within a few seconds, else it plays from its start). `frac` is the share of the
+ * track's length.
+ */
+export async function playTrackAt(
+  album: MediaNode,
+  track: MediaNode,
+  frac: number,
+  playingNow: boolean,
+): Promise<void> {
+  const secs = (track.durationSecs ?? 0) * Math.min(Math.max(frac, 0), 1);
+  if (playingNow) {
+    await tt.command({ type: "seek", positionSecs: secs });
+    return;
+  }
+  if (!(await playAlbumFrom(album, track))) return;
+  if (secs < 2) return;
+  const started = await new Promise<boolean>((resolve) => {
+    const playingIt = (): boolean => useStore.getState().playState?.metadata?.title === track.title;
+    if (playingIt()) return resolve(true);
+    const off = useStore.subscribe(() => {
+      if (!playingIt()) return;
+      off();
+      clearTimeout(timer);
+      resolve(true);
+    });
+    const timer = setTimeout(() => {
+      off();
+      resolve(false);
+    }, 6000);
+  });
+  if (started) await tt.command({ type: "seek", positionSecs: secs });
+}
+
 /** Open an index album in the Library (its header, its tracks). */
 export function openAlbumNode(album: MediaNode): void {
   if (!album.serverUdn) return;
