@@ -7,6 +7,7 @@ import {
   Disc3,
   ExternalLink,
   RotateCw,
+  Search,
   UserRound,
   X,
 } from "lucide-react";
@@ -26,7 +27,7 @@ import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
-import { firstRelease, recordingVideo, youtubeUrl } from "@shared/songNotes";
+import { firstRelease, recordingVideo, youtubeSearchUrl, youtubeUrl } from "@shared/songNotes";
 import { artistNotes } from "@shared/artistNotes";
 import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
@@ -329,10 +330,23 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
     : null;
   const video = tab === "track" && trackInfo ? recordingVideo(trackInfo, duration ?? null) : null;
   const videoUrl = video ? youtubeUrl(video.id) : null;
+  // with no video known, the same chip searches YouTube for the song (the click sends its artist
+  // and title; the app asks nothing), on a track found or not
+  const youtubeSearch =
+    tab === "track" && !videoUrl && artist && title ? youtubeSearchUrl(artist, title) : null;
   const ownLinks =
     tab === "artist" && artistInfo
       ? (({ website, bandcamp }) => !!(website || bandcamp))(artistNotes(artistInfo))
       : false;
+  const footer =
+    (status === "ready" &&
+      (wikipediaUrl ||
+        musicbrainzUrl ||
+        videoUrl ||
+        youtubeSearch ||
+        tab === "stream" ||
+        ownLinks)) ||
+    (tab === "track" && status === "none" && youtubeSearch != null);
   const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
     trackInfo == null
       ? []
@@ -571,60 +585,74 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
       </div>
 
-      {status === "ready" &&
-        (wikipediaUrl || musicbrainzUrl || videoUrl || tab === "stream" || ownLinks) && (
-          <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
-            {tab === "stream" && streamTarget && (
-              <HeaderChip
-                onClick={() => {
-                  void navigator.clipboard
-                    .writeText(
-                      JSON.stringify(
-                        { node: streamTarget.node, stream: streamTarget.stream },
-                        null,
-                        2,
-                      ),
-                    )
-                    .then(() => {
-                      setStreamCopied(true);
-                      setTimeout(() => setStreamCopied(false), 1500);
-                    });
-                }}
-                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              >
-                {streamCopied ? <Check size={10} /> : <Copy size={10} />}
-                {streamCopied ? "copied" : "copy as json"}
-              </HeaderChip>
-            )}
-            {wikipediaUrl && (
-              <HeaderChip
-                onClick={() => void tt.openExternal(wikipediaUrl)}
-                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              >
-                wikipedia <ExternalLink size={10} />
-              </HeaderChip>
-            )}
-            {musicbrainzUrl && (
-              <HeaderChip
-                onClick={() => void tt.openExternal(musicbrainzUrl)}
-                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-              >
-                musicbrainz <ExternalLink size={10} />
-              </HeaderChip>
-            )}
-            {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
-            {/* the song's video, a link out: the app asks YouTube nothing, not even a picture */}
-            {videoUrl && (
-              <HeaderChip
-                onClick={() => void tt.openExternal(videoUrl)}
-                className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-                data-track-video
-              >
-                youtube <ExternalLink size={10} />
-              </HeaderChip>
-            )}
-          </div>
-        )}
+      {footer && (
+        <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
+          {tab === "stream" && streamTarget && (
+            <HeaderChip
+              onClick={() => {
+                void navigator.clipboard
+                  .writeText(
+                    JSON.stringify(
+                      { node: streamTarget.node, stream: streamTarget.stream },
+                      null,
+                      2,
+                    ),
+                  )
+                  .then(() => {
+                    setStreamCopied(true);
+                    setTimeout(() => setStreamCopied(false), 1500);
+                  });
+              }}
+              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+            >
+              {streamCopied ? <Check size={10} /> : <Copy size={10} />}
+              {streamCopied ? "copied" : "copy as json"}
+            </HeaderChip>
+          )}
+          {wikipediaUrl && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(wikipediaUrl)}
+              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+            >
+              wikipedia <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {musicbrainzUrl && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(musicbrainzUrl)}
+              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+            >
+              musicbrainz <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
+          {/* YouTube, a link out either way (the app asks it nothing, not even a picture): the
+                song's video when one is known, its link-out mark as the other chips have, else a
+                search for the song, a magnifier for a mark, each tip saying which */}
+          {videoUrl && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(videoUrl)}
+              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              aria-label="Watch the video on YouTube"
+              data-tip="Watch the video on YouTube"
+              data-track-video
+            >
+              youtube <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {youtubeSearch && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(youtubeSearch)}
+              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              aria-label="Search YouTube for this song"
+              data-tip="Search YouTube for this song"
+              data-track-youtube-search
+            >
+              youtube <Search size={10} />
+            </HeaderChip>
+          )}
+        </div>
+      )}
     </aside>
   );
 }

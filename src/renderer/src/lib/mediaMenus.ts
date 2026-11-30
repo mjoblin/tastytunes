@@ -1,6 +1,8 @@
 import { useStore } from "@/store";
 import { tt } from "@/api";
 import { youtubeSearchUrl } from "@shared/songNotes";
+import type { NowPlayingMeta } from "@/lib/format";
+import { radioSongOf } from "@/lib/radioCover";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
@@ -88,7 +90,11 @@ const pivotEntity = (ref: MediaRef): string =>
   ref.kind === "artist" ? ref.title : (ref.artist ?? ref.title);
 
 function pivotItem(ref: MediaRef): MediaMenuItem[] {
-  const entity = pivotEntity(ref).trim();
+  return pivotOn(pivotEntity(ref));
+}
+
+function pivotOn(name: string): MediaMenuItem[] {
+  const entity = name.trim();
   if (!entity) return [];
   return [
     {
@@ -121,15 +127,42 @@ function heartItem(ref: MediaRef, caps: MediaMenuCaps): MediaMenuItem[] {
 /** A track's YouTube search: a link out in the browser, for a track with an artist and a title
  *  (the Track tab links a song's known video; this finds one for any track). */
 function youtubeItem(ref: MediaRef): MediaMenuItem[] {
-  const title = ref.title.trim();
-  const artist = ref.artist?.trim() ?? "";
-  if (ref.kind !== "track" || !title || !artist) return [];
+  return ref.kind === "track" ? youtubeSearchItem(ref.artist ?? "", ref.title) : [];
+}
+
+function youtubeSearchItem(artistName: string, titleText: string): MediaMenuItem[] {
+  const title = titleText.trim();
+  const artist = artistName.trim();
+  if (!title || !artist) return [];
   return [
     {
       label: "Search on YouTube",
       run: () => void tt.openExternal(youtubeSearchUrl(artist, title)),
     },
   ];
+}
+
+/** The song playing from a source that isn't the library (radio, AirPlay, a streaming service, a
+ *  CD with names), as artist and title, or null: radio's from the song the station announces
+ *  (lib/radioCover radioSongOf), the rest from what the source sends. A stopped disc names its
+ *  album, no song. */
+export function playingSongOf(
+  meta: Pick<NowPlayingMeta, "isRadio" | "title" | "subtitle" | "disc">,
+): { artist: string; title: string } | null {
+  if (meta.isRadio) {
+    const song = radioSongOf(meta);
+    return song ? { artist: song.artist, title: song.song } : null;
+  }
+  if (meta.disc) return null;
+  const title = meta.title?.trim() ?? "";
+  const artist = meta.subtitle?.trim() ?? "";
+  return title && artist ? { artist, title } : null;
+}
+
+/** The menu of a song playing from outside the library (Now Playing's ⋯): only the verbs that
+ *  need no library, the search pivot on its artist and its YouTube search. */
+export function playingSongItems(song: { artist: string; title: string }): MediaMenuItem[] {
+  return [...pivotOn(song.artist), ...youtubeSearchItem(song.artist, song.title)];
 }
 
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
