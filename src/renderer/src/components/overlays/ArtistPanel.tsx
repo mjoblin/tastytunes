@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Activity,
   AudioLines,
@@ -119,6 +119,16 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   const [discTwin, setDiscTwin] = useState<MediaNode | null>(null);
   const [streamCopied, setStreamCopied] = useState(false);
   const [fetchNonce, setFetchNonce] = useState(0);
+  // WHICH RELEASE (0.18.0, Liner Notes step 1): whether the playing album is a copy in the
+  // library, asked of main with nothing leaving the computer, so the Album tab can offer to choose
+  // its release; each choice reads the Track tab again (releaseNonce)
+  const setReleaseChooser = useStore((s) => s.setReleaseChooser);
+  const releaseNonce = useStore((s) => s.releaseNonce);
+  const releaseQuery = useMemo(
+    () => (artist && title ? { artist, title, album: album ?? null, duration } : null),
+    [artist, title, album, duration],
+  );
+  const [onCopy, setOnCopy] = useState(false);
   const forceRef = useRef(false);
   const prevTrackKeyRef = useRef<string | null>(null);
   // The stream effect keys on the track identity, not the playState object —
@@ -220,7 +230,26 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [tab, artist, title, album, duration, fetchNonce]);
+  }, [tab, artist, title, album, duration, fetchNonce, releaseNonce]);
+
+  useEffect(() => {
+    if (tab !== "album" || !releaseQuery) {
+      setOnCopy(false);
+      return;
+    }
+    let stale = false;
+    void tt
+      .albumRelease({ playing: releaseQuery })
+      .then((s) => {
+        if (!stale) setOnCopy(s != null);
+      })
+      .catch(() => {
+        if (!stale) setOnCopy(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [tab, releaseQuery]);
 
   useEffect(() => {
     if (tab !== "stream") return;
@@ -346,7 +375,8 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         youtubeSearch ||
         tab === "stream" ||
         ownLinks)) ||
-    (tab === "track" && status === "none" && youtubeSearch != null);
+    (tab === "track" && status === "none" && youtubeSearch != null) ||
+    (tab === "album" && onCopy);
   const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
     trackInfo == null
       ? []
@@ -626,6 +656,15 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
             </HeaderChip>
           )}
           {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
+          {tab === "album" && onCopy && releaseQuery && (
+            <HeaderChip
+              onClick={() => setReleaseChooser({ playing: releaseQuery })}
+              className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              data-release-chip
+            >
+              wrong album?
+            </HeaderChip>
+          )}
           {/* YouTube, a link out either way (the app asks it nothing, not even a picture): the
                 song's video when one is known, its link-out mark as the other chips have, else a
                 search for the song, a magnifier for a mark, each tip saying which */}

@@ -1,0 +1,228 @@
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  albumCopyOf,
+  type MediaIndexPools,
+  type MediaNode,
+  type ReleaseChoice,
+} from "@shared/model";
+import type { Fetched } from "./mb";
+import type { MbReleaseAnswer } from "./releaseMatch";
+
+// Choosing a copy's release: the listing it offers, a pick kept as a choice that stands, none,
+// and matching again; the index and MusicBrainz stood in for, the requests counted, and what is
+// kept read back from a fresh store each test.
+const release = JSON.parse(
+  readFileSync(
+    join(__dirname, "__fixtures__", "musicbrainz-release-blur-the-best-of.json"),
+    "utf8",
+  ),
+) as MbReleaseAnswer;
+const RG = release["release-group"]?.id ?? "";
+const OTHER = "11111111-1111-4111-8111-111111111111";
+
+const node = (over: Partial<MediaNode>): MediaNode => ({
+  id: "x",
+  parentId: null,
+  title: "x",
+  upnpClass: "object.item.audioItem.musicTrack",
+  isContainer: false,
+  artUrl: null,
+  artist: "Blur",
+  album: "Blur: The Best Of",
+  year: null,
+  trackNumber: null,
+  durationSecs: null,
+  serverUdn: "uuid:server",
+  ...over,
+});
+const tracks = (release.media ?? []).flatMap((m) =>
+  (m.tracks ?? []).map((t, i) =>
+    node({
+      id: `t${i}`,
+      title: t.title ?? "",
+      durationSecs: Math.round((t.length ?? 0) / 1000),
+      trackNumber: i + 1,
+    }),
+  ),
+);
+const bare = node({
+  id: "al",
+  title: "Blur: The Best Of",
+  upnpClass: "object.container.album.musicAlbum",
+  isContainer: true,
+});
+const album = { ...bare, copy: albumCopyOf(bare, tracks) };
+const pools: MediaIndexPools[] = [
+  { udn: "uuid:server", serverName: "Server", albums: [album], artists: [], tracks },
+];
+vi.mock("../media/mediaIndex", () => ({ pools: () => pools }));
+
+const row = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  title: "Blur: The Best Of",
+  status: "Official",
+  date: "2000-10-30",
+  country: "GB",
+  media: [{ format: "CD", "track-count": 18 }],
+  "label-info": [{ "catalog-number": "7243 5 29871 2 2", label: { name: "Food" } }],
+  ...over,
+});
+let asked: string[] = [];
+let down = false;
+const answer = (url: string): Promise<Fetched> => {
+  asked.push(url);
+  const ok = (body: unknown): Promise<Fetched> => Promise.resolve({ kind: "ok", body });
+  if (down) return Promise.resolve({ kind: "error" });
+  if (url.includes(`/release/${release.id}?`)) return ok(release);
+  if (url.includes(`/release/${OTHER}?`))
+    return ok({ ...release, id: OTHER, media: [{ position: 1, tracks: [] }] });
+  if (url.includes(`/release?release-group=${RG}`))
+    return ok({
+      releases: [
+        row("late", { date: "2009" }),
+        row(release.id),
+        row("short", { media: [{ format: "CD", "track-count": 17 }] }),
+      ],
+    });
+  if (url.includes("/release?query="))
+    return ok({
+      releases: [
+        row("vinyl", { media: [{ format: '12" Vinyl', "track-count": 18 }] }),
+        row("parklife", { title: "Parklife" }),
+      ],
+    });
+  if (url.includes("/release-group?"))
+    return ok({ "release-groups": [{ id: RG, title: "Blur: The Best Of", score: 100 }] });
+  return Promise.resolve({ kind: "missing" });
+};
+vi.mock("./mb", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./mb")>()),
+  mbFetch: (url: string) => answer(url),
+  // the song's summary isn't what this tests: no request to Wikipedia
+  wikipediaFromRels: () =>
+    Promise.resolve({
+      summary: null,
+      wikipediaUrl: null,
+      image: null,
+      definitive: true,
+      wikidata: null,
+      entity: null,
+    }),
+}));
+
+type Choices = typeof import("./releaseChoices");
+let rc: Choices;
+let matches: typeof import("../data/albumMatches");
+let answers: typeof import("./releaseAnswers");
+let info: typeof import("./trackInfo");
+
+beforeEach(async () => {
+  const data = app.getPath("userData");
+  rmSync(join(data, "album-matches.json"), { force: true });
+  rmSync(join(data, "cache", "releases"), { recursive: true, force: true });
+  for (const f of ["releases.json", "track.json", "album.json"])
+    rmSync(join(data, "cache", f), { force: true });
+  asked = [];
+  down = false;
+  vi.resetModules();
+  rc = await import("./releaseChoices");
+  matches = await import("../data/albumMatches");
+  answers = await import("./releaseAnswers");
+  info = await import("./trackInfo");
+});
+
+const deps = () => ({ ask: answer, host: () => null });
+const ref = { album: { serverUdn: "uuid:server", id: "al" } };
+const copy = () => rc.copyOfRef(ref, pools)!;
+const matched = () => {
+  answers.keepRelease(release);
+  matches.setMatch(album.copy.key, { release: release.id, how: "tracklist", at: 1 });
+};
+
+describe("a release's link", () => {
+  it("reads the id from a release link or the id itself, and nothing else", () => {
+    expect(rc.releaseIdIn(`https://musicbrainz.org/release/${release.id}`)).toBe(release.id);
+    expect(rc.releaseIdIn(` ${release.id.toUpperCase()} `)).toBe(release.id);
+    expect(rc.releaseIdIn(`https://musicbrainz.org/release-group/${RG}`)).toBeNull();
+    expect(rc.releaseIdIn("Blur: The Best Of")).toBeNull();
+  });
+});
+
+describe("the releases a copy could be", () => {
+  it("finds the copy by its server and id, or by the playing track", () => {
+    expect(copy().tracks).toHaveLength(18);
+    const playing = rc.copyOfRef(
+      { playing: { artist: "Blur", title: "Song 2", album: "Blur: The Best Of", duration: 122 } },
+      pools,
+    );
+    expect(playing?.key).toBe(album.copy.key);
+    expect(rc.copyOfRef({ album: { serverUdn: "uuid:server", id: "gone" } }, pools)).toBeNull();
+  });
+
+  it("lists the matched group's pressings and the search's of this title, the copy's count first", async () => {
+    matched();
+    const got = (await rc.choicesFor(copy(), deps()))!;
+    const ids = got.map((c: ReleaseChoice) => c.id);
+    // Parklife, another album the search named, left out; 17 tracks after every 18
+    expect(ids).toEqual([release.id, "vinyl", "late", "short"]);
+    expect(got.find((c) => c.id === "short")).toMatchObject({ fits: false, tracks: 17 });
+    expect(got[0]).toMatchObject({ label: "Food", catalog: "7243 5 29871 2 2", country: "GB" });
+    // the group from the kept answer: no group search
+    expect(asked.some((u) => u.includes("/release-group?"))).toBe(false);
+  });
+
+  it("says MusicBrainz didn't answer, as null", async () => {
+    down = true;
+    expect(await rc.choicesFor(copy(), deps())).toBeNull();
+  });
+});
+
+describe("a person's pick", () => {
+  it("keeps a release as a choice that stands, and forgets the album's Track answers", async () => {
+    matched();
+    const song2 = { artist: "Blur", title: "Song 2", album: "Blur: The Best Of", duration: 122 };
+    await info.fetchTrackInfo(song2, false, null);
+    expect(info.cachedTrackInfo(song2)).toBeTruthy();
+    const r = await rc.pickFor(
+      copy(),
+      { release: `https://musicbrainz.org/release/${OTHER}` },
+      deps(),
+    );
+    expect(r).toMatchObject({
+      ok: true,
+      state: { match: { release: OTHER, how: "chosen", chosen: true } },
+    });
+    expect(info.cachedTrackInfo(song2)).toBeUndefined();
+    // the matcher's verdict no longer replaces it
+    expect(matches.setMatch(album.copy.key, { release: release.id, how: "tags", at: 2 })).toBe(
+      false,
+    );
+  });
+
+  it("says why a pick couldn't be kept", async () => {
+    expect(await rc.pickFor(copy(), { release: "not a link" }, deps())).toMatchObject({
+      ok: false,
+    });
+    expect(
+      await rc.pickFor(copy(), { release: "22222222-2222-4222-8222-222222222222" }, deps()),
+    ).toEqual({ ok: false, why: "MusicBrainz has no release at that link." });
+    down = true;
+    expect(await rc.pickFor(copy(), { release: release.id }, deps())).toEqual({
+      ok: false,
+      why: "MusicBrainz didn't answer.",
+    });
+  });
+
+  it("keeps none of these as a choice, and matches again on asking", async () => {
+    const none = await rc.pickFor(copy(), { none: true }, deps());
+    expect(none).toMatchObject({ ok: true, state: { match: { release: null, chosen: true } } });
+    const again = await rc.pickFor(copy(), { again: true }, deps());
+    expect(again).toMatchObject({
+      ok: true,
+      state: { match: { release: release.id, how: "tracklist", chosen: false } },
+    });
+  });
+});

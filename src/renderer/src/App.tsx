@@ -28,6 +28,7 @@ import { CommandPalette } from "@/components/overlays/CommandPalette";
 import { InfoModal } from "@/components/overlays/InfoModal";
 import { MediaInfoModal } from "@/components/overlays/MediaInfoModal";
 import { ArtistPictureHost } from "@/components/library/ArtistPictureDialog";
+import { AlbumReleaseHost } from "@/components/library/AlbumReleaseDialog";
 import { useArtistChoicesKept } from "@/lib/artistPictures";
 import { useStopSkippedAnalysis } from "@/components/media/waveformAnalysis";
 import { useAnalyzeAlbumOnPlay } from "@/lib/albumOnPlay";
@@ -72,6 +73,7 @@ export default function App(): React.JSX.Element {
   const diagnosticsOpen = useStore((s) => s.diagnosticsOpen);
   const mediaInfo = useStore((s) => s.mediaInfo);
   const pictureChooser = useStore((s) => s.pictureChooser);
+  const releaseChooser = useStore((s) => s.releaseChooser);
   const paletteOpen = useStore((s) => s.paletteOpen);
   const shortcutsOpen = useStore((s) => s.shortcutsOpen);
   const tipsOpen = useStore((s) => s.tipsOpen);
@@ -236,6 +238,9 @@ export default function App(): React.JSX.Element {
         </SurfaceBoundary>
         <SurfaceBoundary surface="the picture chooser" shape="quiet" resetKey={pictureChooser}>
           <ArtistPictureHost />
+        </SurfaceBoundary>
+        <SurfaceBoundary surface="the release chooser" shape="quiet" resetKey={releaseChooser}>
+          <AlbumReleaseHost />
         </SurfaceBoundary>
         <SurfaceBoundary surface="the large queue confirm" shape="quiet">
           <LargeQueueConfirm />

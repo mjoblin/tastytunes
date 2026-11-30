@@ -199,6 +199,53 @@ export interface TrackInfoQuery {
   duration: number | null;
 }
 
+/** How an album copy's release was found (0.18.0, Liner Notes step 1; main/data/albumMatches):
+ *  by the MusicBrainz release id its files' tags name, an ISRC, the barcode, the catalog number,
+ *  its track list among the album's releases, a person's choice, or none agreeing. */
+export type MatchHow = "tags" | "isrc" | "barcode" | "catalog" | "tracklist" | "chosen" | "none";
+
+/** Which album copy the release chooser is about: a library album by its server and id, or the
+ *  album of the track playing. */
+export type AlbumReleaseRef =
+  { album: { serverUdn: string; id: string } } | { playing: TrackInfoQuery };
+
+/** A release as the chooser lists it: what tells one pressing of an album from another. */
+export interface ReleaseChoice {
+  /** The MusicBrainz release's id. */
+  id: string;
+  title: string;
+  date: string | null;
+  /** MusicBrainz's country code ("GB"; "XE" Europe, "XW" worldwide). */
+  country: string | null;
+  label: string | null;
+  catalog: string | null;
+  /** Each medium's format, in order ("CD", "CD"). */
+  formats: string[];
+  tracks: number | null;
+  status: string | null;
+  /** MusicBrainz's note telling it from its siblings ("remastered"). */
+  note: string | null;
+  /** Its track count is the copy's. */
+  fits: boolean;
+}
+
+/** An album copy's release as the chooser opens on it, asking nothing. */
+export interface AlbumReleaseState {
+  title: string;
+  artist: string | null;
+  /** The copy's track count. */
+  tracks: number;
+  /** Its match: the release (null when none agreed, or a person said none), how, and whether a
+   *  person chose it; null when it isn't matched yet. */
+  match: { release: string | null; how: MatchHow; chosen: boolean } | null;
+  /** The matched release's row, from its kept answer. */
+  release: ReleaseChoice | null;
+}
+
+/** A person's pick in the chooser: a release (its id or MusicBrainz link), none of them, or
+ *  matching it again. */
+export type AlbumReleasePick = { release: string } | { none: true } | { again: true };
+
 export interface TrackCredit {
   /** Human role: an instrument name, "Lead vocals", "Producer", "Composer"… */
   role: string;

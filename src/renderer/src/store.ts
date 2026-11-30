@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
+import type { AlbumReleaseRef } from "@shared/model";
 import { modalHasKeyboard } from "@/lib/keyboardOwner";
 import type { DisplayScreens } from "@shared/displayControl";
 import type { DisplayStatus, MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
@@ -341,6 +342,10 @@ interface TTState {
   /** The artist whose picture is being chosen (ArtistPictureHost), and the covers the caller
    *  offers when it has its own; null = closed. */
   pictureChooser: { name: string; covers?: readonly CoverOffer[] } | null;
+  /** The album copy whose release is being chosen (AlbumReleaseHost); null = closed. */
+  releaseChooser: AlbumReleaseRef | null;
+  /** Bumped by each release choice: an open panel reads the album's tracks again. */
+  releaseNonce: number;
   paletteOpen: boolean;
   displayMode: boolean;
   /** Lyrics drawer on the Now Playing screen (ephemeral, not persisted). */
@@ -516,6 +521,8 @@ interface TTState {
   setMediaInfo: (target: MediaInfoTarget | null, list?: InfoList | null) => void;
   setArtistChoices: (choices: Record<string, ChosenPicture>) => void;
   setPictureChooser: (chooser: { name: string; covers?: readonly CoverOffer[] } | null) => void;
+  setReleaseChooser: (ref: AlbumReleaseRef | null) => void;
+  bumpReleaseNonce: () => void;
   /** EXPERIMENT (0.7 exploration): the album-DR map (albumDrKey -> AlbumDr),
    *  loaded lazily by useAlbumDr and updated in place by Analyze audio. */
   albumDr: Record<string, AlbumDr>;
@@ -682,6 +689,8 @@ export const useStore = create<TTState>((set, get) => ({
   mediaInfoForward: [],
   artistChoices: null,
   pictureChooser: null,
+  releaseChooser: null,
+  releaseNonce: 0,
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
@@ -873,6 +882,8 @@ export const useStore = create<TTState>((set, get) => ({
     ),
   setArtistChoices: (artistChoices) => set({ artistChoices }),
   setPictureChooser: (pictureChooser) => set({ pictureChooser }),
+  setReleaseChooser: (releaseChooser) => set({ releaseChooser }),
+  bumpReleaseNonce: () => set((s) => ({ releaseNonce: s.releaseNonce + 1 })),
   albumDr: {},
   analysisStatsEpoch: 0,
   setAlbumDr: (albumDr) => set({ albumDr }),

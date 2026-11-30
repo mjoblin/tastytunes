@@ -225,6 +225,15 @@ function trackKey(query: TrackInfoQuery): string | null {
   return `${artist}|${query.album?.trim() || ""}|${title}`.toLowerCase();
 }
 
+/** Forgets the held answers for these tracks (their album's release was chosen or matched
+ *  again, lookups/releaseChoices): each is read again when someone looks. */
+export function forgetTrackInfo(queries: readonly TrackInfoQuery[]): void {
+  for (const q of queries) {
+    const key = trackKey(q);
+    if (key != null) cache.delete(key);
+  }
+}
+
 /** The cache's verdict without asking anyone: the credits, null for a settled none, or
  *  undefined when nothing is known. */
 export function cachedTrackInfo(query: TrackInfoQuery): TrackInfo | null | undefined {

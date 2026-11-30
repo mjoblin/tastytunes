@@ -79,6 +79,10 @@ import type {
   SleepTimer,
   TrackInfo,
   TrackInfoQuery,
+  AlbumReleasePick,
+  AlbumReleaseRef,
+  AlbumReleaseState,
+  ReleaseChoice,
   UpdateCheckResult,
   UpdateState,
   MediaInfoQuery,
@@ -498,6 +502,18 @@ export interface TastyTunesApi {
   /** Recording-level credits for the playing track via MusicBrainz (main
    *  process, cached; null = no match). `force` bypasses the cache read. */
   fetchTrackInfo(query: TrackInfoQuery, force?: boolean): Promise<TrackInfo | null>;
+  /** An album copy's release as the chooser opens on it, asking nothing (0.18.0, Liner Notes);
+   *  null when no ready index holds the copy, or Liner notes is off. */
+  albumRelease(ref: AlbumReleaseRef): Promise<AlbumReleaseState | null>;
+  /** The releases the copy could be, asked of MusicBrainz; null when it didn't answer, no ready
+   *  index holds the copy, or Liner notes is off. */
+  albumReleaseChoices(ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null>;
+  /** A person's pick of the copy's release (a release, none, or matching again), kept as a
+   *  choice that stands; the state after it, or why it couldn't be kept. */
+  chooseAlbumRelease(
+    ref: AlbumReleaseRef,
+    pick: AlbumReleasePick,
+  ): Promise<{ ok: true; state: AlbumReleaseState } | { ok: false; why: string }>;
   /** A disc's track list via MusicBrainz, by the release its cover came from (main process,
    *  cached; null = no match, or the disc's count fits none of the release's media). `count`
    *  and `secs` are the disc's own track count and length when the streamer has said. */
@@ -767,6 +783,9 @@ export const IPC = {
   pickArtistPictureFile: "tt:pickArtistPictureFile",
   fetchAlbumInfo: "tt:fetchAlbumInfo",
   fetchTrackInfo: "tt:fetchTrackInfo",
+  albumRelease: "tt:albumRelease",
+  albumReleaseChoices: "tt:albumReleaseChoices",
+  chooseAlbumRelease: "tt:chooseAlbumRelease",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",

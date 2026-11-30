@@ -180,10 +180,10 @@ async function makeMatch(
 
 /** The album's release group: the album lookup's, when it has looked, else one search by its
  *  names. null with none found; undefined when the search went unanswered. */
-async function groupOf(
+export async function groupOf(
   album: MediaNode,
   urgent: boolean,
-  deps: MatchDeps,
+  deps: Pick<MatchDeps, "ask">,
 ): Promise<string | null | undefined> {
   if (!album.artist) return null;
   const looked = cachedAlbumInfo(album.artist, album.title);

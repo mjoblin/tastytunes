@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { app } from "electron";
+import type { MatchHow } from "@shared/model";
 import { jsonFileStore } from "./jsonStore";
 
 /**
@@ -13,7 +14,7 @@ import { jsonFileStore } from "./jsonStore";
  * shape, read by every later version; an entry a later version writes that this one doesn't read
  * is carried through and written back as it was.
  */
-export type MatchHow = "tags" | "isrc" | "barcode" | "catalog" | "tracklist" | "chosen" | "none";
+export type { MatchHow };
 
 export interface AlbumMatch {
   /** The MusicBrainz release's id; null when none agreed ("none"). */

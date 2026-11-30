@@ -41,6 +41,7 @@ export function LibraryPopovers(
       | "setPresetPicker"
       | "volumeNavVerbs"
       | "analyzeVerbs"
+      | "releaseVerbs"
       | "recentListVerbs"
       | "linkable"
       | "goToAlbum"
@@ -85,6 +86,7 @@ export function LibraryPopovers(
     heartNodes,
     volumeNavVerbs,
     analyzeVerbs,
+    releaseVerbs,
     recentListVerbs,
     linkable,
     goToAlbum,
@@ -154,6 +156,7 @@ export function LibraryPopovers(
             utilityVerbs={(() => {
               const verbs = [
                 ...(analyzeVerbs(menu.node) ?? []),
+                ...(releaseVerbs(menu.node) ?? []),
                 ...(lens == null && !searchMode ? (recentListVerbs(menu.node) ?? []) : []),
               ];
               return verbs.length > 0 ? verbs : undefined;

@@ -300,6 +300,22 @@ export function useLibraryMenus(d: {
     ];
   };
 
+  // WHICH RELEASE (0.18.0, Liner Notes step 1): an album's release chosen where the album is
+  // (AlbumReleaseHost), with Liner notes on, since choosing asks MusicBrainz
+  const linerNotesOn = useStore((s) => s.settings.artistInfo);
+  const setReleaseChooser = useStore((s) => s.setReleaseChooser);
+  const releaseVerbs = (node: MediaNode): MediaMenuItem[] | undefined => {
+    if (!linerNotesOn || !node.isContainer || !isAlbumClass(node.upnpClass)) return undefined;
+    const udn = nodeUdn(node);
+    if (!udn) return undefined;
+    return [
+      {
+        label: "Choose the release…",
+        run: () => setReleaseChooser({ album: { serverUdn: udn, id: node.id } }),
+      },
+    ];
+  };
+
   // A SERVER'S OWN RECENTLY ADDED LIST, chosen where it lives (0.13.0 round 9): a folder the
   // reader is browsing on a server, or a list-like container (Asset's New Albums is a plain
   // album container, never a musicAlbum), never an artist or an album of tracks
@@ -347,6 +363,7 @@ export function useLibraryMenus(d: {
     openInfoFor,
     volumeNavVerbs,
     analyzeVerbs,
+    releaseVerbs,
     linkable,
     goToAlbum,
     goToArtist,

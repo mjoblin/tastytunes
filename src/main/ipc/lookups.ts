@@ -1,6 +1,8 @@
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
+  AlbumReleasePick,
+  AlbumReleaseRef,
   ArtistChoice,
   ChosenPicture,
   EmbeddedArtQuery,
@@ -40,6 +42,7 @@ import { fetchLyrics } from "../lookups/lyrics";
 import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
+import { releaseChooser } from "../lookups/releaseChoices";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
@@ -249,6 +252,29 @@ export function registerLookupsIpc(): void {
       ? fetchTrackInfo(query, !!force, connectedHost())
       : null,
   );
+  // CHOOSING AN ALBUM COPY'S RELEASE (0.18.0, Liner Notes step 1, lookups/releaseChoices): a
+  // ref and a pick from the window are checked for shape here; with Liner notes off nothing is
+  // asked and nothing kept
+  const chooser = releaseChooser(() => {
+    const host = connectedHost();
+    return host && host !== demoHost() ? host : null;
+  });
+  handle(IPC.albumRelease, (_e, ref: AlbumReleaseRef) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.state(ref) : null,
+  );
+  handle(IPC.albumReleaseChoices, (_e, ref: AlbumReleaseRef) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.choices(ref) : null,
+  );
+  handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
+    if (!getSettings().artistInfo)
+      return {
+        ok: false,
+        why: "Turn on Liner notes in Settings › Connections to choose a release.",
+      };
+    if (!isReleaseRef(ref) || !isReleasePick(pick))
+      return { ok: false, why: "Couldn't keep the choice." };
+    return chooser.pick(ref, pick);
+  });
   // an album's cover when its own is missing or failed: the same album in another library first
   // (never on the streamer's own address, re-minted on every wake; no request leaves the
   // network), then the Cover Art Archive with the lookups on
@@ -318,4 +344,32 @@ function unknownLocal(raw: string, trusted: (hostname: string) => boolean): bool
   } catch {
     return false;
   }
+}
+
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** A chooser ref from the window: a library album by its server and id, or the playing track. */
+function isReleaseRef(v: unknown): v is AlbumReleaseRef {
+  if (!isRecord(v)) return false;
+  if (isRecord(v.album))
+    return typeof v.album.serverUdn === "string" && typeof v.album.id === "string";
+  if (isRecord(v.playing))
+    return (
+      typeof v.playing.artist === "string" &&
+      typeof v.playing.title === "string" &&
+      (v.playing.album === null || typeof v.playing.album === "string") &&
+      (v.playing.duration === null || typeof v.playing.duration === "number")
+    );
+  return false;
+}
+
+/** A pick from the window: a release's id or link, none, or matching again. */
+function isReleasePick(v: unknown): v is AlbumReleasePick {
+  return (
+    isRecord(v) &&
+    ((typeof v.release === "string" && v.release.length <= 200) ||
+      v.none === true ||
+      v.again === true)
+  );
 }

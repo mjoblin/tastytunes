@@ -88,14 +88,25 @@ const releaseDeps = (host: string | null): ReleaseTrackDeps => ({
  * goes unanswered, the kept one stands. `host`: the connected streamer, through which a match
  * reads the files' tags (null: none read).
  */
+/** The copy of the query's album that is playing it, as far as the indexes can tell: of two
+ *  holding the track (a CD rip and a hi-res download), one already matched first. */
+export function copyForTrack(
+  query: TrackInfoQuery,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy | null {
+  const copies = copiesOfTrack(query, pools);
+  return (
+    copies.find((c) => c.album.copy && matchOf(c.album.copy.key)?.release) ?? copies[0] ?? null
+  );
+}
+
 export async function matchedTrackOf(
   query: TrackInfoQuery,
   fresh: boolean,
   host: string | null,
   deps: ReleaseTrackDeps = releaseDeps(host),
 ): Promise<MatchedTrack | null> {
-  const copies = copiesOfTrack(query, deps.pools());
-  const on = copies.find((c) => c.album.copy && matchOf(c.album.copy.key)?.release) ?? copies[0];
+  const on = copyForTrack(query, deps.pools());
   if (!on) return null;
   const match = await deps.match(on.album, on.tracks);
   if (!match?.release) return null;

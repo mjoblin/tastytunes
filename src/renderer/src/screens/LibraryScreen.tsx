@@ -412,6 +412,7 @@ export function LibraryScreen(): React.JSX.Element {
     openInfoFor,
     volumeNavVerbs,
     analyzeVerbs,
+    releaseVerbs,
     recentListVerbs,
     linkable,
     goToAlbum,
@@ -1537,6 +1538,7 @@ export function LibraryScreen(): React.JSX.Element {
         heartNodes={heartNodes}
         volumeNavVerbs={volumeNavVerbs}
         analyzeVerbs={analyzeVerbs}
+        releaseVerbs={releaseVerbs}
         recentListVerbs={recentListVerbs}
         linkable={linkable}
         goToAlbum={goToAlbum}

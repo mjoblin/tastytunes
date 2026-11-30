@@ -1,0 +1,240 @@
+import {
+  albumCopyOf,
+  albumTracksOf,
+  type AlbumReleasePick,
+  type AlbumReleaseRef,
+  type AlbumReleaseState,
+  type MediaIndexPools,
+  type MediaNode,
+  type ReleaseChoice,
+} from "@shared/model";
+import { nameKey } from "@shared/keys";
+import { clearMatch, matchOf, setMatch } from "../data/albumMatches";
+import { pools as indexPools } from "../media/mediaIndex";
+import { albumSearchTitle } from "./albumInfo";
+import { groupOf, matchAlbum, matchDeps } from "./albumMatch";
+import { MB, mbFetch, type Fetched } from "./mb";
+import { keepRelease, keptRelease, releaseAnswer } from "./releaseAnswers";
+import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { copyForTrack } from "./releaseTrack";
+import { forgetTrackInfo } from "./trackInfo";
+
+/**
+ * CHOOSING A COPY'S RELEASE (0.18.0, Liner Notes step 1): "Wrong album? Choose the right one". A
+ * copy's match is shown with the releases it could be: the matched release's group's pressings
+ * (or the album's group, by its notes), and a search by the album's names for those of another
+ * group, the copy's track count first. A person picks one (or pastes its MusicBrainz link), says
+ * it is none of them, or has it matched again. A choice stands: the quiet pass and every look
+ * read it and ask nothing, and only another choice, or matching again, replaces it. The album's
+ * saved Track answers are forgotten with each change, so its tracks are read from the new
+ * release when someone looks.
+ */
+
+/** A release as a search or a release group's listing names it, with what a choice shows. */
+interface MbReleaseRow {
+  id: string;
+  title?: string;
+  status?: string | null;
+  date?: string | null;
+  country?: string | null;
+  disambiguation?: string | null;
+  "track-count"?: number;
+  media?: Array<{ format?: string | null; "track-count"?: number }>;
+  "label-info"?: Array<{ "catalog-number"?: string | null; label?: { name?: string } | null }>;
+}
+
+/** A release's row as the chooser shows it, from a listing or a kept answer. */
+export function choiceOf(r: MbReleaseRow | MbReleaseAnswer, copyTracks: number): ReleaseChoice {
+  const answer = r as MbReleaseAnswer;
+  const tracks = answer.media?.some((m) => m.tracks)
+    ? releaseTracks(answer).length
+    : listedTracks(r as MbReleaseRow);
+  const label = r["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
+  const catalog = r["label-info"]?.find((l) => l["catalog-number"])?.["catalog-number"] ?? null;
+  return {
+    id: r.id,
+    title: r.title ?? "",
+    date: r.date || null,
+    country: r.country ?? null,
+    label,
+    catalog,
+    formats: (r.media ?? []).flatMap((m) => (m.format ? [m.format] : [])),
+    tracks: tracks || null,
+    status: r.status ?? null,
+    note: (r as MbReleaseRow).disambiguation || null,
+    fits: tracks === copyTracks,
+  };
+}
+
+/** The choices in the chooser's order, each once: the copy's track count first, then official,
+ *  then the earliest; one with no date after those dated. */
+export function orderChoices(choices: readonly ReleaseChoice[]): ReleaseChoice[] {
+  const rank = (c: ReleaseChoice): number[] => [c.fits ? 1 : 0, c.status === "Official" ? 1 : 0];
+  return [...new Map(choices.map((c) => [c.id, c])).values()].sort((a, b) => {
+    const x = rank(a);
+    const y = rank(b);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
+    return (a.date || "9999").localeCompare(b.date || "9999");
+  });
+}
+
+const MBID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
+
+/** A release's id from a MusicBrainz release link, or the id itself; null for anything else. */
+export function releaseIdIn(text: string): string | null {
+  const t = text.trim();
+  const link = /musicbrainz\.org\/release\/([0-9a-f-]{36})/i.exec(t)?.[1];
+  const id = link ?? (/^[0-9a-f-]{36}$/i.test(t) ? t : null);
+  return id && MBID.test(id) ? id.toLowerCase() : null;
+}
+
+/** An album copy: the album and its own tracks, in running order. */
+export interface CopyOnRef {
+  album: MediaNode;
+  tracks: MediaNode[];
+  key: string;
+}
+
+/** The copy a ref names: a library album by its server and id, or the playing track's album
+ *  (lookups/releaseTrack's copy for the track); null when no ready index holds it. */
+export function copyOfRef(
+  ref: AlbumReleaseRef,
+  pools: readonly MediaIndexPools[],
+): CopyOnRef | null {
+  if ("playing" in ref) {
+    const on = copyForTrack(ref.playing, pools);
+    return on ? { album: on.album, tracks: on.tracks, key: keyOf(on.album, on.tracks) } : null;
+  }
+  const pool = pools.find((p) => p.udn === ref.album.serverUdn);
+  const album = pool?.albums.find((a) => a.id === ref.album.id);
+  if (!pool || !album) return null;
+  const tracks = albumTracksOf(album, pool);
+  return tracks.length ? { album, tracks, key: keyOf(album, tracks) } : null;
+}
+
+const keyOf = (album: MediaNode, tracks: readonly MediaNode[]): string =>
+  (album.copy ?? albumCopyOf(album, tracks)).key;
+
+/** What the chooser opens on, asking nothing: the copy, its match, and the matched release's
+ *  row from its kept answer. */
+export function stateOf(c: CopyOnRef): AlbumReleaseState {
+  const match = matchOf(c.key) ?? null;
+  const kept = match?.release ? keptRelease(match.release) : null;
+  return {
+    title: c.album.title,
+    artist: c.album.artist ?? null,
+    tracks: c.tracks.length,
+    match: match ? { release: match.release, how: match.how, chosen: match.chosen === true } : null,
+    release: kept ? choiceOf(kept, c.tracks.length) : null,
+  };
+}
+
+/** What the chooser leans on, so a test can stand in for the network. */
+export interface ChoiceDeps {
+  ask(url: string, urgent: boolean): Promise<Fetched>;
+  host(): string | null;
+}
+
+const defaults = (host: () => string | null): ChoiceDeps => ({ ask: mbFetch, host });
+
+/**
+ * The releases the copy could be, in the chooser's order: the matched release's group's (else
+ * the album's group's, by its notes or one search), and a search by the album's names. null when
+ * MusicBrainz answered none of the asks.
+ */
+export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<ReleaseChoice[] | null> {
+  const match = matchOf(c.key);
+  const kept = match?.release ? keptRelease(match.release) : null;
+  const group = kept?.["release-group"]?.id ?? (await groupOf(c.album, true, deps));
+  const want = nameKey(albumSearchTitle(c.album.title));
+  const asks: Array<{ url: string; keep(r: MbReleaseRow): boolean }> = [];
+  // the group's pressings, every one (a regional edition may carry another title)
+  if (group)
+    asks.push({
+      url: `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100`,
+      keep: () => true,
+    });
+  // a search by the album's names, for a match made to another album of that name: it names
+  // other albums too, so only this album's title, any edition of it
+  if (c.album.artist) {
+    const query = `release:${JSON.stringify(albumSearchTitle(c.album.title))} AND artist:${JSON.stringify(c.album.artist)}`;
+    asks.push({
+      url: `${MB}/ws/2/release?query=${encodeURIComponent(query)}&fmt=json&limit=50`,
+      keep: (r) => nameKey(albumSearchTitle(r.title ?? "")) === want,
+    });
+  }
+  let answered = false;
+  const rows: MbReleaseRow[] = kept ? [kept] : [];
+  for (const ask of asks) {
+    const got = await deps.ask(ask.url, true);
+    if (got.kind === "error") continue;
+    answered = true;
+    if (got.kind === "ok")
+      rows.push(...((got.body as { releases?: MbReleaseRow[] }).releases ?? []).filter(ask.keep));
+  }
+  if (!answered && asks.length > 0) return null;
+  return orderChoices(rows.map((r) => choiceOf(r, c.tracks.length)));
+}
+
+/** The album's saved Track answers, forgotten so its tracks are read again from what is now its
+ *  release. */
+function forgetTracks(c: CopyOnRef): void {
+  forgetTrackInfo(
+    c.tracks.flatMap((t) =>
+      [...new Set([t.artist, t.albumArtist, c.album.artist])].flatMap((artist) =>
+        artist ? [{ artist, title: t.title, album: t.album ?? c.album.title, duration: null }] : [],
+      ),
+    ),
+  );
+}
+
+/**
+ * A person's pick for a copy: a release (kept as a choice, its answer asked for and kept), none
+ * of them (kept as a choice of none: the album's tracks are then looked up by their names), or
+ * matching again (the match cleared and made now, as the matcher would). The state after it, or
+ * why it couldn't be made.
+ */
+export async function pickFor(
+  c: CopyOnRef,
+  pick: AlbumReleasePick,
+  deps: ChoiceDeps,
+): Promise<{ ok: true; state: AlbumReleaseState } | { ok: false; why: string }> {
+  if ("release" in pick) {
+    const id = releaseIdIn(pick.release);
+    if (!id) return { ok: false, why: "That isn't a MusicBrainz release link." };
+    const answer = keptRelease(id) ?? (await releaseAnswer(id, true, deps.ask));
+    if (answer === null) return { ok: false, why: "MusicBrainz has no release at that link." };
+    if (answer === undefined) return { ok: false, why: "MusicBrainz didn't answer." };
+    keepRelease(answer);
+    setMatch(c.key, { release: answer.id, how: "chosen", at: Date.now(), chosen: true });
+  } else if ("none" in pick) {
+    setMatch(c.key, { release: null, how: "none", at: Date.now(), chosen: true });
+  } else {
+    clearMatch(c.key);
+    await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
+  }
+  forgetTracks(c);
+  return { ok: true, state: stateOf(c) };
+}
+
+/** The chooser's three calls as the IPC answers them, the copy found in the ready indexes. */
+export const releaseChooser = (host: () => string | null) => {
+  const deps = defaults(host);
+  const find = (ref: AlbumReleaseRef): CopyOnRef | null => copyOfRef(ref, indexPools());
+  return {
+    state: (ref: AlbumReleaseRef): AlbumReleaseState | null => {
+      const c = find(ref);
+      return c ? stateOf(c) : null;
+    },
+    choices: async (ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null> => {
+      const c = find(ref);
+      return c ? choicesFor(c, deps) : null;
+    },
+    pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
+      const c = find(ref);
+      return c
+        ? pickFor(c, pick, deps)
+        : { ok: false as const, why: "This album isn't in a library TastyTunes has indexed." };
+    },
+  };
+};
