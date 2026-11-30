@@ -261,6 +261,25 @@ export interface AlbumRecord {
   scans: ReleaseScan[] | null;
 }
 
+/** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
+ *  its release group, and the library's copy of it when the library has one. */
+export interface ArtistAlbum {
+  /** The release group's id. */
+  id: string;
+  title: string;
+  /** Its first release's year, when MusicBrainz knows it. */
+  year: number | null;
+  /** A copy in the library (by its matched release's group, else by its title): the page's album
+   *  node a click holds the Liner Notes screen on; null when the library lacks it. */
+  copy: {
+    serverUdn: string;
+    id: string;
+    title: string;
+    artist: string | null;
+    artUrl: string | null;
+  } | null;
+}
+
 /** A person's pick in the chooser: a release (its id or MusicBrainz link), none of them, or
  *  matching it again. */
 export type AlbumReleasePick = { release: string } | { none: true } | { again: true };

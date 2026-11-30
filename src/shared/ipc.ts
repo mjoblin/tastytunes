@@ -80,6 +80,7 @@ import type {
   TrackInfo,
   TrackInfoQuery,
   AlbumRecord,
+  ArtistAlbum,
   AlbumReleasePick,
   AlbumReleaseRef,
   AlbumReleaseState,
@@ -512,6 +513,10 @@ export interface TastyTunesApi {
   /** The record in hand for the Liner Notes screen: the copy's release (matched now when it has
    *  none) and its scans; null when no ready index holds the copy, or Liner notes is off. */
   albumRecord(ref: AlbumReleaseRef): Promise<AlbumRecord | null>;
+  /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
+   *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
+   *  didn't answer, or Liner notes is off. */
+  artistAlbums(name: string): Promise<ArtistAlbum[] | null>;
   /** A person's pick of the copy's release (a release, none, or matching again), kept as a
    *  choice that stands; the state after it, or why it couldn't be kept. */
   chooseAlbumRelease(
@@ -791,6 +796,7 @@ export const IPC = {
   albumReleaseChoices: "tt:albumReleaseChoices",
   chooseAlbumRelease: "tt:chooseAlbumRelease",
   albumRecord: "tt:albumRecord",
+  artistAlbums: "tt:artistAlbums",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",

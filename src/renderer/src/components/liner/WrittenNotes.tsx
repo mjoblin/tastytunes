@@ -15,6 +15,7 @@ import {
 import { TrackMeasures } from "./TrackMeasures";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
+import { ArtistRun } from "./ArtistRun";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -155,6 +156,7 @@ export function TheArtist({ subject }: { subject: LinerSubject }): React.JSX.Ele
           </NotesLinkChips>
         </LinkRow>
       )}
+      <ArtistRun name={name} />
     </Part>
   );
 }

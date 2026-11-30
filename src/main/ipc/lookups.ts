@@ -43,6 +43,7 @@ import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
 import { releaseChooser } from "../lookups/releaseChoices";
+import { artistAlbums } from "../lookups/artistAlbums";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
@@ -270,6 +271,15 @@ export function registerLookupsIpc(): void {
       ? chooser.record(ref, getSettings().albumArtLookup)
       : null,
   );
+  // AN ARTIST'S ALBUMS (0.18.0, Liner Notes step 4, lookups/artistAlbums): asked by the artist's
+  // own MusicBrainz id, from their notes' answer, when someone looks; nothing with Liner notes off
+  handle(IPC.artistAlbums, async (_e, name: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    return artistAlbums(name, {
+      artistUrl: async (n) => (await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null,
+      pools: () => mediaIndex.pools(),
+    });
+  });
   handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
     if (!getSettings().artistInfo)
       return {
