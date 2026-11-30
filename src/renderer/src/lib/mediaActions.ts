@@ -1,4 +1,5 @@
-import { presetVolumeKey, type MediaNode } from "@shared/model";
+import { COPY_SECS_SLACK, presetVolumeKey, type MediaNode } from "@shared/model";
+import { nameKey } from "@shared/keys";
 import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
 import { refToContentRef, type MediaRef } from "@/lib/mediaRef";
@@ -243,7 +244,18 @@ export async function playTrackAt(
   if (!(await playAlbumFrom(album, track))) return;
   if (secs < 2) return;
   const started = await new Promise<boolean>((resolve) => {
-    const playingIt = (): boolean => useStore.getState().playState?.metadata?.title === track.title;
+    // the track by its title, its album and its length (each where known): a live take or another
+    // album's song of the same title, playing when the click came, is not the one asked for
+    const playingIt = (): boolean => {
+      const md = useStore.getState().playState?.metadata;
+      if (!md || md.title !== track.title) return false;
+      if (md.album && nameKey(md.album) !== nameKey(track.album ?? album.title)) return false;
+      return (
+        md.duration == null ||
+        track.durationSecs == null ||
+        Math.abs(md.duration - track.durationSecs) <= COPY_SECS_SLACK
+      );
+    };
     if (playingIt()) return resolve(true);
     const off = useStore.subscribe(() => {
       if (!playingIt()) return;
