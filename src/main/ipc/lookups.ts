@@ -13,7 +13,7 @@ import type {
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken } from "../data/persist";
 import { encryptsHere, getSecret, secretHint, setSecret } from "../data/secrets";
-import { fetchAlbumInfo } from "../lookups/albumInfo";
+import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
 import { artHostTrust, fetchArtDataUrl } from "../lookups/artFetch";
 import { localOnly } from "../lookups/fetchGuard";
 import { serversListed } from "../media/upnpBrowser";
@@ -42,7 +42,7 @@ import { fetchLyrics } from "../lookups/lyrics";
 import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
-import { releaseChooser } from "../lookups/releaseChoices";
+import { matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
 import { artistAlbums } from "../lookups/artistAlbums";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
@@ -230,8 +230,17 @@ export function registerLookupsIpc(): void {
     if (force && typeof artist === "string") forgetArtistLogo(artist);
     return getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null;
   });
-  handle(IPC.fetchAlbumInfo, (_e, artist: string, album: string, force?: boolean) =>
-    getSettings().artistInfo ? fetchAlbumInfo(artist, album, !!force, true) : null,
+  // a matched copy's album is read by its release group (lookups/albumInfo fetchAlbumInfoOfGroup),
+  // the rest by their names: the ref says which copy the asker shows
+  handle(
+    IPC.fetchAlbumInfo,
+    (_e, artist: string, album: string, force?: boolean, ref?: AlbumReleaseRef) => {
+      if (!getSettings().artistInfo) return null;
+      const group = ref !== undefined && isReleaseRef(ref) ? matchedGroupOfRef(ref) : null;
+      return group
+        ? fetchAlbumInfoOfGroup(group, !!force)
+        : fetchAlbumInfo(artist, album, !!force, true);
+    },
   );
   // a disc's track names ride the same switch as the other MusicBrainz lookups: off, the
   // Queue screen's disc view names tracks by number. The demo streamer's disc is fictional,

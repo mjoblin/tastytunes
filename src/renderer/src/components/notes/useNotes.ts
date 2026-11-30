@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   playingFacts,
   type AlbumInfo,
+  type AlbumReleaseRef,
   type CopyFacts,
   type TrackInfo,
   type TrackInfoQuery,
@@ -176,16 +177,25 @@ export function useTrackNotes(
   );
 }
 
-/** An album's notes: its summary, kind, label, neighbors and credits, by its artist and title. */
+/** An album's notes: its summary, kind, label, neighbors and credits. `ref` names the copy the
+ *  asker shows (a page's album, or the playing track's copy): main reads a matched copy's notes by
+ *  its release group, the rest by the names. A track change within the album asks nothing more;
+ *  `copy` (the copy's key, when the asker knows it) asks again once it is known. */
 export function useAlbumNotes(
   artist: string | null,
   album: string | null,
-  { active, refresh }: { active: boolean; refresh: number },
+  {
+    active,
+    refresh,
+    ref,
+    copy = "",
+  }: { active: boolean; refresh: number; ref?: AlbumReleaseRef; copy?: string },
 ): Notes<AlbumInfo> {
   const key = artist && album ? `${artist}|${album}` : null;
   return useNotesAsk(
     key,
-    (force) => (artist && album ? tt.fetchAlbumInfo(artist, album, force) : Promise.resolve(null)),
-    { active, refresh },
+    (force) =>
+      artist && album ? tt.fetchAlbumInfo(artist, album, force, ref) : Promise.resolve(null),
+    { active, refresh, again: copy },
   );
 }

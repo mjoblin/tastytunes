@@ -141,3 +141,19 @@ describe("an album saved before rc.5", () => {
     expect(a).toEqual(savedAlbum);
   });
 });
+
+describe("a matched album's notes, by its release group", () => {
+  it("are read by the group's id with no search, and kept under it", async () => {
+    vi.resetModules();
+    const { fetchAlbumInfoOfGroup } = await import("./albumInfo");
+    const a = await settle(fetchAlbumInfoOfGroup(RG));
+    expect(searched()).toBe(false);
+    expect(asked[0]).toContain(`/ws/2/release-group/${RG}?inc=url-rels+tags+releases`);
+    expect(a?.musicbrainzUrl).toBe(`https://musicbrainz.org/release-group/${RG}`);
+    expect(a?.secondaryTypes).toEqual(["Compilation"]);
+    // kept: a second look asks MusicBrainz nothing more
+    const before = asked.filter((u) => u.includes("/ws/2/")).length;
+    await settle(fetchAlbumInfoOfGroup(RG));
+    expect(asked.filter((u) => u.includes("/ws/2/")).length).toBe(before);
+  });
+});

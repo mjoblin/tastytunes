@@ -500,7 +500,14 @@ export interface TastyTunesApi {
   pickArtistPictureFile(): Promise<{ file: string; url: string } | "unreadable" | null>;
   /** Album details via MusicBrainz + Wikipedia (main process, cached; null = no match).
    *  `force` bypasses the cache read — the user-driven refresh. */
-  fetchAlbumInfo(artist: string, album: string, force?: boolean): Promise<AlbumInfo | null>;
+  /** An album's notes: a matched copy's (the ref names which copy) by its release group, else by
+   *  the names. */
+  fetchAlbumInfo(
+    artist: string,
+    album: string,
+    force?: boolean,
+    ref?: AlbumReleaseRef,
+  ): Promise<AlbumInfo | null>;
   /** Recording-level credits for the playing track via MusicBrainz (main
    *  process, cached; null = no match). `force` bypasses the cache read. */
   fetchTrackInfo(query: TrackInfoQuery, force?: boolean): Promise<TrackInfo | null>;

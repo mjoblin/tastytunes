@@ -13,6 +13,8 @@ import type { LinerSubject } from "./useLinerSubject";
 export function useLinerRecord(
   subject: LinerSubject | null,
   copy: TrackOnCopy | null,
+  /** The subject has stood long enough to ask about (useSubjectSettled). */
+  settled = true,
 ): AlbumRecord | null | undefined {
   const releaseNonce = useStore((s) => s.releaseNonce);
   const [record, setRecord] = useState<AlbumRecord | null | undefined>(undefined);
@@ -29,6 +31,11 @@ export function useLinerRecord(
       setRecord(null);
       return;
     }
+    // a skip through albums: shown as asked for, asked once it settles
+    if (!settled) {
+      setRecord(undefined);
+      return;
+    }
     let stale = false;
     setRecord(undefined);
     void tt
@@ -42,7 +49,7 @@ export function useLinerRecord(
     return () => {
       stale = true;
     };
-  }, [key, releaseNonce]);
+  }, [key, releaseNonce, settled]);
   return record;
 }
 

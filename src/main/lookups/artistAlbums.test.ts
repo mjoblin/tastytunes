@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
 import { artistAlbums, artistIdIn, groupRows, libraryCopies } from "./artistAlbums";
@@ -38,6 +38,10 @@ const listing = (...rows: Array<[string, string, string?]>): Fetched => ({
       "first-release-date": date,
     })),
   },
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("artistAlbums", () => {
@@ -118,6 +122,34 @@ describe("artistAlbums", () => {
     expect(await artistAlbums("Someone", deps)).toBe(null);
     expect((await artistAlbums("Someone", deps))?.map((a) => a.title)).toEqual(["One"]);
     expect(asked).toBe(2);
+  });
+
+  it("reads every page of a long listing, and asks again once a listing is 30 days old", async () => {
+    const urls: string[] = [];
+    const deps = {
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(300)}`),
+      pools: () => [],
+      ask: (url: string): Promise<Fetched> => {
+        urls.push(url);
+        const second = url.includes("offset=100");
+        return Promise.resolve({
+          kind: "ok",
+          body: {
+            "release-group-count": 101,
+            "release-groups": second
+              ? [{ id: id(2), title: "Later", "first-release-date": "2020" }]
+              : [{ id: id(1), title: "Early", "first-release-date": "1990" }],
+          },
+        });
+      },
+    };
+    expect((await artistAlbums("Prolific", deps))?.map((a) => a.title)).toEqual(["Early", "Later"]);
+    expect(urls).toHaveLength(2);
+    await artistAlbums("Prolific", deps);
+    expect(urls).toHaveLength(2);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 864e5);
+    await artistAlbums("Prolific", deps);
+    expect(urls).toHaveLength(4);
   });
 
   it("is nothing for an artist MusicBrainz doesn't know", async () => {

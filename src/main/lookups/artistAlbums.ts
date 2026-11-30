@@ -3,8 +3,7 @@ import { albumCoreKey, yearOf } from "@shared/songNotes";
 import type { ArtistAlbum, MediaIndexPools, MediaNode } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, mbFetch, type Fetched } from "./mb";
-import { matchOf } from "../data/albumMatches";
-import { keptRelease } from "./releaseAnswers";
+import { matchedGroupOf } from "./releaseAnswers";
 
 /**
  * AN ARTIST'S ALBUMS, AND WHICH THE LIBRARY HAS (0.18.0, Liner Notes step 4): their discography as
@@ -25,7 +24,20 @@ interface GroupRow {
   date: string | null;
 }
 
-const cache = new DiskCache<GroupRow[]>("artistAlbums", CACHE_MAX);
+/** An artist's listing as kept: its rows and when it was asked. */
+interface Kept {
+  rows: GroupRow[];
+  at: number;
+}
+
+/** How long a listing stands before it is asked again: an artist releases, and an album bought
+ *  since shows in its place only once the listing is new (the age a matcher's "none" has). */
+const LISTING_STANDS_MS = 30 * 24 * 60 * 60 * 1000;
+/** Pages of a listing read at most, a hundred each: past them, nothing is said of what's missing
+ *  (a count over part of a listing would be wrong). */
+const PAGES = 3;
+
+const cache = new DiskCache<Kept>("artistAlbums", CACHE_MAX, 2);
 /** One ask at a time per artist. */
 const asking = new Map<string, Promise<GroupRow[] | null | undefined>>();
 
@@ -35,8 +47,8 @@ const MBID = /\/artist\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 export const artistIdIn = (url: string | null | undefined): string | null =>
   MBID.exec(url ?? "")?.[1] ?? null;
 
-export const artistAlbumsUrl = (id: string): string =>
-  `${MB}/ws/2/release-group?artist=${encodeURIComponent(id)}&type=album&release-group-status=website-default&fmt=json&limit=100`;
+export const artistAlbumsUrl = (id: string, offset = 0): string =>
+  `${MB}/ws/2/release-group?artist=${encodeURIComponent(id)}&type=album&release-group-status=website-default&fmt=json&limit=100&offset=${offset}`;
 
 /** The listing's rows, oldest first (an undated one last, then by title). */
 export function groupRows(body: unknown): GroupRow[] {
@@ -54,24 +66,43 @@ export function groupRows(body: unknown): GroupRow[] {
   );
 }
 
-/** The artist's rows: kept, else asked (urgent: someone is looking). null when MusicBrainz knows
- *  no such artist; undefined when it didn't answer (asked again next time). */
+/** The artist's rows: kept within LISTING_STANDS_MS, else asked (urgent: someone is looking), page
+ *  by page while MusicBrainz says there are more. null when MusicBrainz knows no such artist, or
+ *  lists more than PAGES pages; undefined when it didn't answer (the kept rows, if any, stand). */
 async function rowsOf(
   id: string,
   ask: (url: string, urgent: boolean) => Promise<Fetched>,
 ): Promise<GroupRow[] | null | undefined> {
   const kept = cache.get(id);
-  if (kept !== undefined) return kept;
+  if (kept === null) return null;
+  if (kept && Date.now() - kept.at < LISTING_STANDS_MS) return kept.rows;
   const pending = asking.get(id);
   if (pending) return pending;
-  const p = ask(artistAlbumsUrl(id), true)
-    .then((got) => {
-      if (got.kind === "error") return undefined;
-      const rows = got.kind === "ok" ? groupRows(got.body) : null;
-      cache.set(id, rows);
-      return rows;
-    })
-    .finally(() => asking.delete(id));
+  const p = (async (): Promise<GroupRow[] | null | undefined> => {
+    const bodies: unknown[] = [];
+    for (let page = 0; page < PAGES; page++) {
+      const got = await ask(artistAlbumsUrl(id, page * 100), true);
+      if (got.kind === "error") return kept?.rows;
+      if (got.kind !== "ok") {
+        cache.set(id, null);
+        return null;
+      }
+      bodies.push(got.body);
+      const count = (got.body as { "release-group-count"?: number })["release-group-count"] ?? 0;
+      if ((page + 1) * 100 >= count) {
+        const rows = groupRows({
+          "release-groups": bodies.flatMap(
+            (b) => (b as { "release-groups"?: unknown[] })["release-groups"] ?? [],
+          ),
+        });
+        cache.set(id, { rows, at: Date.now() });
+        return rows;
+      }
+    }
+    // more than PAGES pages: what's missing can't be said truly
+    cache.set(id, { rows: [], at: Date.now() });
+    return [];
+  })().finally(() => asking.delete(id));
   asking.set(id, p);
   return p;
 }
@@ -99,13 +130,6 @@ export function libraryCopies(
       }
     }
   return { byGroup, byTitle };
-}
-
-/** A copy's release group, from its match and the matched release's kept answer, asking
- *  nothing; null when it has none yet. */
-export function matchedGroupOf(copyKey: string): string | null {
-  const release = matchOf(copyKey)?.release;
-  return release ? (keptRelease(release)?.["release-group"]?.id ?? null) : null;
 }
 
 const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>

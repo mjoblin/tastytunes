@@ -1,4 +1,4 @@
-import type { TrackOnCopy } from "@shared/model";
+import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
 import { useArtistAbout, OwnLinkChips } from "@/components/media/ArtistAbout";
@@ -99,14 +99,28 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
 export function TheAlbum({
   subject,
   copy,
+  settled,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** The subject has stood long enough to ask about (useSubjectSettled). */
+  settled: boolean;
 }): React.JSX.Element | null {
   const names = useAskedNames(subject);
+  // the copy shown, so a matched one's notes are its release group's (main reads them so)
+  const udn = copy?.album.serverUdn;
+  const query = names ? notesQueryOf(names) : null;
+  const ref: AlbumReleaseRef | undefined =
+    copy && udn
+      ? { album: { serverUdn: udn, id: copy.album.id } }
+      : query
+        ? { playing: query }
+        : undefined;
   const asked = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
-    active: !!names?.artist && !!names.album,
+    active: settled && !!names?.artist && !!names.album,
     refresh: 0,
+    ref,
+    copy: copy?.album.copy?.key ?? "",
   });
   const info = asked.status === "ready" ? asked.info : null;
   const lines = useAlbumLoudness(copy?.tracks ?? NO_TRACKS);
@@ -128,10 +142,18 @@ export function TheAlbum({
   );
 }
 
-export function TheArtist({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
+export function TheArtist({
+  subject,
+  settled,
+}: {
+  subject: LinerSubject;
+  /** The subject has stood long enough to ask about (useSubjectSettled). */
+  settled: boolean;
+}): React.JSX.Element | null {
   const names = useAskedNames(subject);
-  const name = names?.artist ?? null;
-  const { status, info } = useArtistAbout(name ?? "", !!name);
+  // a compilation held has no artist to write about ("Various Artists" and the like)
+  const name = subject.compilation ? null : (names?.artist ?? null);
+  const { status, info } = useArtistAbout(name ?? "", settled && !!name);
   if (!name || status !== "ready" || !info) return null;
   const own = artistNotes(info);
   return (

@@ -112,7 +112,11 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
     [artist, title, album, duration, facts],
   );
   const track = useTrackNotes(trackQuery, { active: tab === "track", refresh: fetchNonce });
-  const albumNotes = useAlbumNotes(artist, album, { active: tab === "album", refresh: fetchNonce });
+  const albumNotes = useAlbumNotes(artist, album, {
+    active: tab === "album",
+    refresh: fetchNonce,
+    ref: trackQuery ? { playing: trackQuery } : undefined,
+  });
   // the artist's through their own home, which the artist's page reads (a refresh heard by both)
   const about = useArtistAbout(artist ?? "", tab === "artist" && !!artist);
   const artistInfo = about.info;
@@ -192,9 +196,13 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
   }, [tab, streamKey, fetchNonce]);
 
   // past main's cache: the tab open asks again (the artist's home tells their page too)
+  // the artist's held answer stays while it asks again: the button turns meanwhile
+  const [refreshing, setRefreshing] = useState(false);
   const refresh = (): void => {
-    if (tab === "artist" && artist) void refreshArtistAbout(artist);
-    else setFetchNonce((n) => n + 1);
+    if (tab === "artist" && artist) {
+      setRefreshing(true);
+      void refreshArtistAbout(artist).finally(() => setRefreshing(false));
+    } else setFetchNonce((n) => n + 1);
   };
 
   const status: Status =
@@ -263,7 +271,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
             data-tip="Refresh details"
             className="tip-bottom tip-end p-1.5 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all disabled:opacity-40 disabled:pointer-events-none"
           >
-            <RotateCw size={13} />
+            <RotateCw size={13} className={cx(refreshing && "motion-safe:animate-spin")} />
           </button>
           <button
             onClick={() => setArtistOpen(false)}

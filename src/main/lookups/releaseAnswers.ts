@@ -4,6 +4,7 @@ import { EntryStore } from "./entryStore";
 import { registerCache } from "./diskCache";
 import { MB, mbFetch } from "./mb";
 import { RELEASE_INC, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { matchOf } from "../data/albumMatches";
 
 /**
  * A MATCHED RELEASE'S WHOLE ANSWER (0.18.0, Liner Notes step 1): the one request a release is asked
@@ -16,12 +17,25 @@ import { RELEASE_INC, releaseTracks, type MbReleaseAnswer } from "./releaseMatch
 /** The most answers kept: a library of more albums than this asks again by id for the oldest. */
 const RELEASES_MAX = 5000;
 
-const store = new EntryStore<MbReleaseAnswer, { tracks: number; title: string }>({
+/** What the store's index holds of each answer, read without opening its file: its track count,
+ *  title and release group (the group from 0.18.0's step 4; a summary made before lacks it, and
+ *  is remade from its file in the background the first time a group is asked for). */
+interface ReleaseSummary {
+  tracks: number;
+  title: string;
+  group?: string | null;
+}
+
+const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "releases",
   cap: RELEASES_MAX,
   gzip: true,
-  summarize: (r) => ({ tracks: releaseTracks(r).length, title: r.title ?? "" }),
+  summarize: (r) => ({
+    tracks: releaseTracks(r).length,
+    title: r.title ?? "",
+    group: r["release-group"]?.id ?? null,
+  }),
 });
 registerCache(store);
 
@@ -39,6 +53,24 @@ export function keptRelease(id: string): MbReleaseAnswer | null {
  *  the rest for the albums someone opens. */
 export function releasesHaveRoom(): boolean {
   return store.stats().entries < RELEASES_MAX * 0.9;
+}
+
+/** A kept release's group, from the store's index (no answer opened); null when the release isn't
+ *  kept. A summary made before the index held groups reads its answer once, and starts the
+ *  background remaking of every such summary. */
+export function keptGroupOf(id: string): string | null {
+  const s = store.peekSummary(id);
+  if (!s) return null;
+  if (s.group !== undefined) return s.group;
+  void store.refreshSummaries((x) => x.group === undefined);
+  return store.get(id)?.["release-group"]?.id ?? null;
+}
+
+/** A copy's matched release's group, asking nothing; null when it has no release (yet), or the
+ *  release's answer isn't kept. */
+export function matchedGroupOf(copyKey: string): string | null {
+  const release = matchOf(copyKey)?.release;
+  return release ? keptGroupOf(release) : null;
 }
 
 /** Keeps a matched release's answer. */

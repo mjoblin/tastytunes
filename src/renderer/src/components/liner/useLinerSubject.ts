@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { albumOnCopy, playingCopyOf, type TrackOnCopy } from "@shared/model";
+import { albumOnCopy, isCompilation, playingCopyOf, type TrackOnCopy } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
@@ -32,6 +32,9 @@ export interface LinerSubject {
   notes: NotesNames;
   /** What the screen holds on, from that page; null for a track playing or last played. */
   held: "album" | "artist" | null;
+  /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
+   *  artist to write about (shared/model isCompilation). */
+  compilation?: boolean;
 }
 
 /** The last subject seen playing this session: what the screen shows once nothing plays. */
@@ -118,6 +121,7 @@ function heldSubject(hold: LinerHold): LinerSubject {
     const artist = a.artist?.trim() || null;
     return {
       ...none,
+      compilation: isCompilation(a),
       title: a.title,
       artist,
       album: a.title,

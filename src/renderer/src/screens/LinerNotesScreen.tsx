@@ -6,6 +6,7 @@ import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerS
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
+import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 import { TheAlbum, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 
@@ -105,9 +106,11 @@ function Leaves({
   subject: LinerSubject;
   copy: TrackOnCopy | null;
 }): React.JSX.Element {
-  const record = useLinerRecord(subject, copy);
+  // one settle for everything the screen asks the world (useSubjectSettled)
+  const settled = useSubjectSettled(subject);
+  const record = useLinerRecord(subject, copy, settled);
   // its tracks measured on opening, so every figure arrives (the pass while it plays, or a sweep)
-  const measuring = useMeasureOnOpen(copy);
+  const measuring = useMeasureOnOpen(copy, settled);
   // an artist held with nothing to read of them: their shelf alone, the width its own
   const notesOn = useStore((s) => s.settings.artistInfo);
   const alone = subject.held === "artist" && !notesOn;
@@ -137,8 +140,10 @@ function Leaves({
           />
           <Leaf side="right" label="The notes">
             {!subject.held && <ThisTrack subject={subject} />}
-            {subject.held !== "artist" && <TheAlbum subject={subject} copy={copy} />}
-            <TheArtist subject={subject} />
+            {subject.held !== "artist" && (
+              <TheAlbum subject={subject} copy={copy} settled={settled} />
+            )}
+            <TheArtist subject={subject} settled={settled} />
           </Leaf>
         </>
       )}

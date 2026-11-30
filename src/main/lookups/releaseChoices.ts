@@ -16,7 +16,7 @@ import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
 import { forgetUnfinished, groupOf, matchAlbum, matchDeps } from "./albumMatch";
 import { MB, mbFetch, type Fetched } from "./mb";
-import { keepRelease, keptRelease, releaseAnswer } from "./releaseAnswers";
+import { keepRelease, keptRelease, matchedGroupOf, releaseAnswer } from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { fetchReleaseArt } from "./releaseArt";
@@ -117,6 +117,13 @@ export function copyOfRef(
 
 const keyOf = (album: MediaNode, tracks: readonly MediaNode[]): string =>
   (album.copy ?? albumCopyOf(album, tracks)).key;
+
+/** The release group of the copy a ref names, by its match (a page's album, or the copy a play's
+ *  track is on), asking nothing; null with no copy, no release, or no kept answer. */
+export function matchedGroupOfRef(ref: AlbumReleaseRef): string | null {
+  const c = copyOfRef(ref, indexPools());
+  return c ? matchedGroupOf(c.key) : null;
+}
 
 /** What the chooser opens on, asking nothing: the copy, its match, and the matched release's
  *  row from its kept answer. */

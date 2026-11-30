@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import { nodeFacts, type MediaIndexPools, type MediaNode } from "@shared/model";
 import {
   keptForCopy,
   albumTracksOf,
@@ -213,11 +213,14 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
       );
     },
     credits: (n, fill) => {
+      // the very track exported, by its own facts (its server, picture, rate, depth), so of two
+      // copies of its album the release read is this one's (shared/model playingCopyOf)
       const q = {
         artist: n.artist ?? "",
         title: n.title,
         album: n.album,
         duration: n.durationSecs,
+        facts: nodeFacts(n),
       };
       if (getSettings().artistInfo && !n.artist) return Promise.resolve(NO_ARTIST);
       return lookup(

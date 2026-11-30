@@ -4,6 +4,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { analyzeAlbum, analyzedKeys } from "@/lib/audioAnalysis";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
+import { TRACK_SETTLE_MS } from "@/components/notes/useNotes";
 
 /** The album copies whose measuring this screen started this session: opening one again never
  *  starts it twice (a track that can't be read stays unmeasured). */
@@ -17,7 +18,12 @@ const started = new Set<string>();
  * track not measured yet, never on the streamer's own USB drive (out of reach), and once a copy a
  * session. Returns how far the measuring has got, for the leaf to say.
  */
-export function useMeasureOnOpen(copy: TrackOnCopy | null): { at: number; of: number } | null {
+export function useMeasureOnOpen(
+  copy: TrackOnCopy | null,
+  /** The subject has stood long enough (useSubjectSettled): a skip, or late play facts naming
+   *  another copy for a moment, never starts a whole album's sweep. */
+  settled = true,
+): { at: number; of: number } | null {
   const waveforms = useStore((s) => s.settings.waveforms);
   const analyzing = useAlbumAnalyzing();
   const keys = useMemo(() => copy?.tracks.map((t) => audioAnalysisKey(t)) ?? [], [copy]);
@@ -26,16 +32,22 @@ export function useMeasureOnOpen(copy: TrackOnCopy | null): { at: number; of: nu
   const udn = copy?.album.serverUdn ?? null;
   const busy = progress != null;
   useEffect(() => {
-    if (!waveforms || !copy || !key || !udn || busy || started.has(key)) return;
-    started.add(key);
-    void (async () => {
-      // what main holds already, read as the screen decides (never a decode)
-      if ((await analyzedKeys(keys)).length >= keys.length) return;
-      const servers = await tt.mediaServers().catch(() => []);
-      const server = servers.find((s) => s.udn === udn);
-      if (server && usbServer(server)) return;
-      await analyzeAlbum(copy.album, udn, []).catch(() => null);
-    })();
-  }, [waveforms, copy, key, udn, busy, keys]);
+    if (!settled || !waveforms || !copy || !key || !udn || busy || started.has(key)) return;
+    // the copy must stand a moment: a play's rate and depth can arrive after its title, naming the
+    // other copy of the album until they do
+    const timer = window.setTimeout(() => {
+      if (started.has(key)) return;
+      started.add(key);
+      void (async () => {
+        // what main holds already, read as the screen decides (never a decode)
+        if ((await analyzedKeys(keys)).length >= keys.length) return;
+        const servers = await tt.mediaServers().catch(() => []);
+        const server = servers.find((s) => s.udn === udn);
+        if (server && usbServer(server)) return;
+        await analyzeAlbum(copy.album, udn, []).catch(() => null);
+      })();
+    }, TRACK_SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [settled, waveforms, copy, key, udn, busy, keys]);
   return progress;
 }
