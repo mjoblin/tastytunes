@@ -17,6 +17,7 @@ import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun } from "./ArtistRun";
 import { WorkedWith } from "./WorkedWith";
+import { useLeadingNames } from "./LeadingNames";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -69,6 +70,7 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
   const links = names
     ? trackLinks(info, { artist: names.artist, title: names.title, duration: names.duration })
     : {};
+  const leading = useLeadingNames(info, subject.album);
   const live = subject.playing && !subject.isRadio;
   return (
     <Part label="This track" data-liner-track>
@@ -83,10 +85,12 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
       {info && (
         <TrackCredits
           info={info}
+          name={leading.name}
           quiet
           className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-6 gap-y-2 pt-3"
         />
       )}
+      {leading.open}
       {live && <LyricsFollowing />}
       {hasLinks(links) && (
         <LinkRow>

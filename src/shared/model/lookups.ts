@@ -300,6 +300,13 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** An album of the library a person is on (0.18.0, Liner Notes step 4): the album, and their roles
+ *  on it (empty when the album is theirs). */
+export interface PersonAlbum {
+  copy: NonNullable<ArtistAlbum["copy"]>;
+  roles: string[];
+}
+
 /** Another artist in the library this one has worked with (0.18.0, Liner Notes step 4): who links
  *  them (a person on both artists' albums, with their role on the other's; or a person on this
  *  artist's albums whose own albums these are, role null), and the linked albums. */

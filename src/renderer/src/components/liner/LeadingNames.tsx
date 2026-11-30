@@ -1,0 +1,109 @@
+import { useEffect, useMemo, useState } from "react";
+import { nameKey } from "@shared/keys";
+import type { PersonAlbum, TrackInfo } from "@shared/model";
+import { tt } from "@/api";
+import { useStore } from "@/store";
+import { cx } from "@/lib/format";
+import { creditGroups } from "@/components/notes/NotesText";
+import { albumNodeOf } from "./ArtistRun";
+
+/**
+ * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
+ * whose person is on another album in the library (credited on it, or it is theirs) is a button,
+ * opening those albums under the credits, each holding the screen on it. Read by main from the
+ * library's matched albums' credits, asking nothing. Returns how to draw a name, and the open
+ * name's albums.
+ */
+export function useLeadingNames(
+  info: TrackInfo | null,
+  /** The album shown, left out of where a name leads. */
+  album: string | null,
+): { name: (name: string) => React.ReactNode; open: React.ReactNode } {
+  const names = useMemo(
+    () => (info ? creditGroups(info).flatMap((g) => g.credits.map((c) => c.name)) : []),
+    [info],
+  );
+  const across = useAlbumsOfPeople(names, album);
+  const [open, setOpen] = useState<string | null>(null);
+  const setLinerHold = useStore((s) => s.setLinerHold);
+  const name = (n: string): React.ReactNode =>
+    across[n]?.length ? (
+      <button
+        type="button"
+        onClick={() => setOpen(open === n ? null : n)}
+        aria-expanded={open === n}
+        className={cx(
+          "underline decoration-dotted underline-offset-4 transition-colors",
+          open === n ? "text-ink" : "text-dim hover:text-ink",
+        )}
+        data-liner-credit-name={n}
+      >
+        {n}
+      </button>
+    ) : undefined;
+  const list = open ? across[open] : undefined;
+  return {
+    name,
+    open: list?.length ? (
+      <div
+        className="flex flex-col gap-1.5 rounded-xl ring-1 ring-edge bg-veil px-3 py-2.5"
+        data-liner-credit-albums={open}
+      >
+        <div className="microlabel text-dim">{`${open} in your library`}</div>
+        {list.map((a) => (
+          <button
+            key={`${a.copy.serverUdn}|${a.copy.id}`}
+            type="button"
+            onClick={() => setLinerHold({ album: albumNodeOf(a.copy) })}
+            className="text-left text-[13px] text-dim hover:text-ink transition-colors"
+          >
+            <span className="text-ink">{a.copy.title}</span>
+            {a.copy.artist ? ` · ${a.copy.artist}` : ""}
+            {a.roles.length ? ` · ${a.roles.join(", ").toLowerCase()}` : ""}
+          </button>
+        ))}
+      </div>
+    ) : null,
+  };
+}
+
+/** The albums of each credited name, the album shown left out, asked once a set of names. */
+function useAlbumsOfPeople(
+  names: readonly string[],
+  album: string | null,
+): Record<string, PersonAlbum[]> {
+  const sig = names.join("\u0000");
+  const [got, setGot] = useState<{ sig: string; across: Record<string, PersonAlbum[]> } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!sig) return;
+    let live = true;
+    void tt
+      .albumsOfPeople(sig.split("\u0000"))
+      .catch(() => null)
+      .then((across) => {
+        if (live) setGot({ sig, across: across ?? {} });
+      });
+    return () => {
+      live = false;
+    };
+  }, [sig]);
+  return useMemo(() => {
+    if (!got || got.sig !== sig) return {};
+    const here = album ? nameKey(album) : null;
+    const out: Record<string, PersonAlbum[]> = {};
+    for (const [n, list] of Object.entries(got.across)) {
+      // one line an album: two copies of it (a CD rip and a download) are one place to go
+      const seen = new Set<string>();
+      const elsewhere = list.filter((a) => {
+        const k = `${nameKey(a.copy.title)}|${nameKey(a.copy.artist)}`;
+        if (nameKey(a.copy.title) === here || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      if (elsewhere.length) out[n] = elsewhere;
+    }
+    return out;
+  }, [got, sig, album]);
+}

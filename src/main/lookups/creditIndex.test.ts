@@ -95,6 +95,33 @@ describe("the credits index", () => {
     ]);
   });
 
+  it("finds the albums a credited name is on or made, by the name as asked", async () => {
+    const mine = album("a1", "First", "The Artist");
+    const theirs = album("b1", "Other Record", "Someone Else");
+    const solo = album("m1", "Solo Turn", "Mo Member");
+    matched(
+      mine,
+      answer(1, [
+        { type: "producer", artist: P },
+        { type: "instrument", artist: M },
+      ]),
+    );
+    matched(theirs, answer(2, [{ type: "producer", artist: P }]));
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [mine, theirs, solo] },
+    ];
+    const across = await mod.albumsOfPeople(["Pat Producer", "Mo Member", "Nobody"], pools);
+    expect(across["Pat Producer"].map((a) => [a.copy.title, a.roles])).toEqual([
+      ["First", ["Producer"]],
+      ["Other Record", ["Producer"]],
+    ]);
+    expect(across["Mo Member"].map((a) => [a.copy.title, a.roles])).toEqual([
+      ["First", ["Instrument"]],
+      ["Solo Turn", []],
+    ]);
+    expect(across["Nobody"]).toBeUndefined();
+  });
+
   it("names no one for an artist with no matched album", async () => {
     const pools: MediaIndexPools[] = [
       {

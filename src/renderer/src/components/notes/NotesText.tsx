@@ -140,16 +140,21 @@ export function NotesLinkChips({
 function CreditGroup({
   label,
   credits,
+  name,
 }: {
   label: string;
   credits: readonly { role: string; name: string }[];
+  /** A name drawn another way (the screen's names that lead across the library); plain text
+   *  where it gives nothing. */
+  name?: (name: string) => React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="space-y-1 pt-1" data-credit-group={label}>
       <div className="microlabel text-ink/80">{label}</div>
       {credits.map((c) => (
         <div key={`${c.role}|${c.name}`} className="text-[13px]">
-          <span className="text-faint">{c.role}</span> <span className="text-dim">{c.name}</span>
+          <span className="text-faint">{c.role}</span>{" "}
+          {name?.(c.name) ?? <span className="text-dim">{c.name}</span>}
         </div>
       ))}
     </div>
@@ -202,10 +207,13 @@ export function TrackCredits({
   info,
   quiet = false,
   className = "space-y-3",
+  name,
 }: {
   info: TrackInfo;
   quiet?: boolean;
   className?: string;
+  /** A name drawn another way (see CreditGroup). */
+  name?: (name: string) => React.ReactNode;
 }): React.JSX.Element | null {
   const groups = creditGroups(info);
   if (groups.length === 0)
@@ -217,7 +225,7 @@ export function TrackCredits({
   return (
     <div className={className} data-track-credits>
       {groups.map((g) => (
-        <CreditGroup key={g.label} label={g.label} credits={g.credits} />
+        <CreditGroup key={g.label} label={g.label} credits={g.credits} name={name} />
       ))}
     </div>
   );

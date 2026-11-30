@@ -5,6 +5,7 @@ import {
   type ArtistAlbum,
   type MediaIndexPools,
   type MediaNode,
+  type PersonAlbum,
   type WorkedWith,
 } from "@shared/model";
 import { matchOf } from "../data/albumMatches";
@@ -207,4 +208,51 @@ export async function workedWith(
         return c ? [c] : [];
       }),
     }));
+}
+
+/** The most albums named for one person. */
+const PERSON_ALBUMS_MAX = 12;
+
+/**
+ * NAMES THAT LEAD ACROSS THE LIBRARY: for each name asked (a track's credits), the library's albums
+ * that person is credited on (with their roles there) and the albums that are theirs (roles
+ * empty), by the name as the credits spell it. The index's matched copies for the credits, every
+ * album for a person's own. A name on nothing else is left out.
+ */
+export async function albumsOfPeople(
+  names: readonly string[],
+  pools: readonly MediaIndexPools[],
+): Promise<Record<string, PersonAlbum[]>> {
+  const wanted = new Map(names.map((n) => [nameKey(n), n]));
+  wanted.delete("");
+  if (wanted.size === 0) return {};
+  const entries = await creditIndex(pools);
+  const found = new Map<string, Map<string, { album: MediaNode; roles: Set<string> }>>();
+  const add = (name: string, key: string, album: MediaNode, role: string | null): void => {
+    let albums = found.get(name);
+    if (!albums)
+      found.set(name, (albums = new Map<string, { album: MediaNode; roles: Set<string> }>()));
+    let at = albums.get(key);
+    if (!at) albums.set(key, (at = { album, roles: new Set() }));
+    if (role) at.roles.add(role);
+  };
+  for (const [key, e] of entries)
+    for (const c of e.credits) {
+      const name = wanted.get(nameKey(c.name));
+      if (name) add(name, key, e.album, c.role);
+    }
+  for (const pool of pools)
+    for (const album of pool.albums) {
+      const name = wanted.get(nameKey(album.artist));
+      if (name) add(name, copyKeyOf(album) ?? `${album.serverUdn ?? ""}|${album.id}`, album, null);
+    }
+  const out: Record<string, PersonAlbum[]> = {};
+  for (const [name, albums] of found) {
+    const list = [...albums.values()].flatMap(({ album, roles }) => {
+      const copy = copyOf(album);
+      return copy ? [{ copy, roles: [...roles] }] : [];
+    });
+    if (list.length) out[name] = list.slice(0, PERSON_ALBUMS_MAX);
+  }
+  return out;
 }

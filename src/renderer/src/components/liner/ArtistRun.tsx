@@ -82,7 +82,7 @@ export function ArtistRun({ name }: { name: string }): React.JSX.Element | null 
 }
 
 /** The page's album node a copy stands for, as the screen holds an album from its page. */
-function albumNodeOf(c: NonNullable<ArtistAlbum["copy"]>): MediaNode {
+export function albumNodeOf(c: NonNullable<ArtistAlbum["copy"]>): MediaNode {
   return {
     id: c.id,
     parentId: null,
