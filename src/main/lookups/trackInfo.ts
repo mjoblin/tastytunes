@@ -12,17 +12,7 @@
 // request burst against the same budget; one playing track is not.
 import type { TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import {
-  MB,
-  hitsWithoutVideos,
-  mbFetch,
-  mbIdIn,
-  wikidataEntity,
-  wikidataIdIn,
-  wikipediaFromRels,
-  type Fetched,
-  type MbRelation,
-} from "./mb";
+import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
@@ -245,71 +235,12 @@ function performanceOf(rels: MbArtistRel[], workIds: readonly string[]): string[
   return (link?.attributes ?? []).map((a) => a.toLowerCase());
 }
 
-/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its dates,
- *  its performance or its song's Wikidata entry were read. The one test the lookup and the
- *  export share. */
-export function trackBehind(t: TrackInfo): boolean {
-  return t.wikidata === undefined || t.firstReleased === undefined || t.performance === undefined;
-}
-
-/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
- *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
- *  without. */
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): its song's facts
+ *  aren't read or named yet. The export asks again for one with fill, and says the gap without.
+ *  (Every answer the cache holds since its version 3 was looked up whole, so none is behind the
+ *  way rc.5's top-up repaired; a later version that reads more of a track bumps the version.) */
 export function trackNeedsLook(a: TrackInfo): boolean {
-  return trackBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
-}
-
-/**
- * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by its recording's id, for what is new
- * alone: the recording (its first release, its releases for the playing album's year, its link
- * to its song), the song's links when it is one song, then the entry and the names. The credits,
- * the summary and the article held are kept, and no search is made, so a track once found is
- * never saved as nothing found. A request that fails keeps the held answer (asked again on the
- * next look); an id MusicBrainz no longer knows marks the new facts as none. The playing album's
- * year can be missing after it: an answer by id lists at most 25 of the recording's releases
- * (a search lists them all), so a recording on more than 25 may not list the album playing, and
- * the first-released line then waits for Wikidata's album instead. Never a wrong year, only none.
- */
-async function toppedUp(key: string, held: TrackInfo, album: string | null): Promise<TrackInfo> {
-  const id = mbIdIn(held.musicbrainzUrl, "recording");
-  const got = id
-    ? await ask(`${MB}/ws/2/recording/${id}?inc=work-rels+releases&fmt=json`)
-    : ({ kind: "missing" } as const);
-  if (got.kind === "error") return held;
-  let next: TrackInfo;
-  if (got.kind === "missing") {
-    next = {
-      ...held,
-      firstReleased: held.firstReleased ?? null,
-      albumYear: held.albumYear ?? null,
-      performance: [],
-      wikidata: null,
-      wikidataFacts: null,
-    };
-  } else {
-    const rec = got.body as MbRecording & { relations?: MbArtistRel[] };
-    const rels = rec.relations ?? [];
-    const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
-    let qid: string | null = null;
-    if (workIds.length === 1) {
-      const workGot = await ask(`${MB}/ws/2/work/${workIds[0]}?inc=url-rels&fmt=json`);
-      if (workGot.kind === "error") return held;
-      if (workGot.kind === "ok")
-        qid = wikidataIdIn((workGot.body as { relations?: MbRelation[] }).relations ?? []);
-    }
-    const entity = qid ? await wikidataEntity(qid) : null;
-    next = {
-      ...held,
-      firstReleased: rec["first-release-date"] || null,
-      albumYear: albumYearOf(rec, album),
-      performance: performanceOf(rels, workIds),
-      wikidata: qid,
-      wikidataFacts: factsOfEntry(qid, entity, readSongFacts),
-    };
-  }
-  next = await withFacts(next, readSongFacts);
-  cache.set(key, next);
-  return next;
+  return factsUnfilled(a.wikidata, a.wikidataFacts);
 }
 
 export async function fetchTrackInfo(
@@ -321,12 +252,12 @@ export async function fetchTrackInfo(
   const album = query.album?.trim() || null;
   const key = trackKey(query);
   if (key == null) return null;
-  // a held answer has the song's Wikidata facts filled (0.17.0-rc.5); one saved before they were
-  // read is topped up by its recording's id (toppedUp), never searched for again
+  // a held answer is whole (the cache's version 3 set every earlier one aside); a look fills its
+  // song's names where they wait
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!hit) return null;
-    return trackBehind(hit) ? toppedUp(key, hit, album) : lookedAt(cache, key, hit, readSongFacts);
+    return lookedAt(cache, key, hit, readSongFacts);
   }
 
   let result: TrackInfo | null = null;
