@@ -143,16 +143,16 @@ async function rowsOf(
 }
 
 /** The library's copies of the artist's albums: by the release group their matched release
- *  belongs to, and, for a copy not matched to one, by its title. The first copy found stands for
- *  an album on several servers. */
+ *  belongs to (the first copy found stands for an album on several servers), and, for copies not
+ *  matched to one, by their title, every copy of a title in the order found. */
 export function libraryCopies(
   artist: string,
   pools: readonly MediaIndexPools[],
   groupOf: (copyKey: string) => string | null,
-): { byGroup: Map<string, MediaNode>; byTitle: Map<string, MediaNode> } {
+): { byGroup: Map<string, MediaNode>; byTitle: Map<string, MediaNode[]> } {
   const want = nameKey(artist);
   const byGroup = new Map<string, MediaNode>();
-  const byTitle = new Map<string, MediaNode>();
+  const byTitle = new Map<string, MediaNode[]>();
   for (const pool of pools)
     for (const album of pool.albums) {
       if (nameKey(album.artist) !== want) continue;
@@ -161,10 +161,66 @@ export function libraryCopies(
         if (!byGroup.has(group)) byGroup.set(group, album);
       } else {
         const title = albumCoreKey(album.title);
-        if (!byTitle.has(title)) byTitle.set(title, album);
+        byTitle.set(title, [...(byTitle.get(title) ?? []), album]);
       }
     }
   return { byGroup, byTitle };
+}
+
+/**
+ * WHICH ALBUM AN UNMATCHED COPY IS, BY ITS TITLE (0.18.0; Weezer's seven albums named "Weezer"
+ * and a "Weezer (Coloring Book)" each took the one unmatched "Weezer (Deluxe)" copy, cover and all).
+ * A copy stands for one album at most. A title only one of the artist's albums has is that album.
+ * Where several share it, the copy has to say which: by MusicBrainz's note in its title ("Weezer
+ * (White Album)"), by its whole title where only one album has it, or by its year where only one
+ * of them came out that year, tried in that order across them all; a copy that says none of these
+ * stands for none until it is matched to its release.
+ */
+export function copiesByTitle(
+  rows: readonly GroupRow[],
+  byTitle: ReadonlyMap<string, readonly MediaNode[]>,
+): Map<string, MediaNode> {
+  const held = new Map<string, MediaNode>();
+  const claimed = new Set<MediaNode>();
+  const rivalsOf = new Map<string, GroupRow[]>();
+  for (const r of rows) {
+    const core = albumCoreKey(r.title);
+    rivalsOf.set(core, [...(rivalsOf.get(core) ?? []), r]);
+  }
+  const yearOfCopy = (c: MediaNode): string | null => c.year?.slice(0, 4) || null;
+  const tests: Array<(c: MediaNode, r: GroupRow, rivals: readonly GroupRow[]) => boolean> = [
+    (c, r) => !!r.note && nameKey(c.title).includes(nameKey(r.note)),
+    (c, r, rivals) =>
+      nameKey(c.title) === nameKey(r.title) &&
+      rivals.filter((x) => nameKey(x.title) === nameKey(r.title)).length === 1,
+    (c, r, rivals) => {
+      const y = yearOfCopy(c);
+      return (
+        !!y &&
+        r.date?.slice(0, 4) === y &&
+        rivals.filter((x) => x.date?.slice(0, 4) === y).length === 1
+      );
+    },
+  ];
+  const claim = (r: GroupRow, c: MediaNode): void => {
+    held.set(r.id, c);
+    claimed.add(c);
+  };
+  for (const [core, rivals] of rivalsOf) {
+    const copies = byTitle.get(core) ?? [];
+    if (copies.length === 0) continue;
+    if (rivals.length === 1) {
+      claim(rivals[0], copies[0]);
+      continue;
+    }
+    for (const test of tests)
+      for (const r of rivals) {
+        if (held.has(r.id)) continue;
+        const c = copies.find((x) => !claimed.has(x) && test(x, r, rivals));
+        if (c) claim(r, c);
+      }
+  }
+  return held;
 }
 
 const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
@@ -199,8 +255,9 @@ export async function artistAlbums(
   const rows = await rowsOf(id, deps.ask ?? mbFetch);
   if (!rows?.length) return null;
   const { byGroup, byTitle } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
+  const titled = copiesByTitle(rows, byTitle);
   return rows.map((r) => {
-    const held = byGroup.get(r.id) ?? byTitle.get(albumCoreKey(r.title)) ?? null;
+    const held = byGroup.get(r.id) ?? titled.get(r.id) ?? null;
     const copy = held ? copyOf(held) : null;
     return {
       id: r.id,

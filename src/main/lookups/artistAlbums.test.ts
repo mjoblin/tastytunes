@@ -77,8 +77,10 @@ describe("artistAlbums", () => {
       key === own.copy?.key ? id(13) : null,
     );
     expect(byGroup.get(id(13))?.id).toBe("a1");
-    expect(byTitle.get("parklife")?.id).toBe("a2");
-    expect([...byGroup.values(), ...byTitle.values()].some((a) => a.id === "a3")).toBe(false);
+    expect(byTitle.get("parklife")?.[0]?.id).toBe("a2");
+    expect([...byGroup.values(), ...[...byTitle.values()].flat()].some((a) => a.id === "a3")).toBe(
+      false,
+    );
   });
 
   it("marks the albums the library has, by identity where MusicBrainz's title differs", async () => {
@@ -143,6 +145,57 @@ describe("artistAlbums", () => {
       ["Weezer", "studio", "Blue Album"],
       ["Live in Camden, New Jersey", "live", null],
       ["Deliverance at Hand!", "compilation", null],
+    ]);
+  });
+
+  it("lets an unmatched copy stand for one album at most, saying which where several share its title", async () => {
+    // a library with two self-titled Weezer copies, neither matched yet; Weezer's albums named
+    // "Weezer" (and a "Weezer (Coloring Book)") as MusicBrainz lists them
+    const deluxe = { ...album("w1", "Weezer (Deluxe)", "Weezer"), year: "1994" };
+    const white = { ...album("w2", "Weezer (White Album)", "Weezer"), year: "2016" };
+    const pinkerton = album("w3", "Pinkerton", "Weezer");
+    const pools: MediaIndexPools[] = [
+      {
+        udn: "uuid:nas",
+        serverName: "NAS",
+        artists: [],
+        tracks: [],
+        albums: [deluxe, white, pinkerton],
+      },
+    ];
+    const row = (n: number, title: string, date: string, note = "", types: string[] = []) => ({
+      id: id(n),
+      title,
+      "first-release-date": date,
+      "secondary-types": types,
+      disambiguation: note,
+    });
+    const albums = await artistAlbums("Weezer", {
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(500)}`),
+      pools: () => pools,
+      groupOf: () => null,
+      ask: () =>
+        Promise.resolve({
+          kind: "ok",
+          body: {
+            "release-groups": [
+              row(51, "Weezer", "1994-05-10", "Blue Album"),
+              row(52, "Pinkerton", "1996-08-24"),
+              row(53, "Weezer", "2001-05-07", "Green Album"),
+              row(54, "Weezer", "2016-04-01", "White Album"),
+              row(55, "Weezer", "2019-01-24", "Teal Album"),
+              row(56, "Weezer (Coloring Book)", "2026-04-10", "", ["Compilation"]),
+            ],
+          },
+        } as Fetched),
+    });
+    expect(albums?.map((a) => [a.note ?? a.title, a.copy?.id ?? null])).toEqual([
+      ["Blue Album", "w1"], // its year
+      ["Pinkerton", "w3"], // the only album of that title
+      ["Green Album", null],
+      ["White Album", "w2"], // its note, in the copy's title
+      ["Teal Album", null],
+      ["Weezer (Coloring Book)", null],
     ]);
   });
 
