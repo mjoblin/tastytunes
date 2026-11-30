@@ -26,6 +26,8 @@ export interface ReleaseImage {
   comment: string | null;
   /** The 1200 px rendering where the archive has one, else its largest. */
   url: string;
+  /** Its 250 px rendering, for a small picture (the Liner Notes screen's strip); null without. */
+  thumb?: string | null;
 }
 
 export interface ReleaseArt {
@@ -115,6 +117,7 @@ export function imagesOf(listing: { images?: CaaImage[] }): ReleaseImage[] {
       types: i.types?.length ? i.types : ["Other"],
       comment: i.comment?.trim() || null,
       url: secure(i.thumbnails?.["1200"] ?? i.thumbnails?.large ?? i.image ?? ""),
+      thumb: secure(i.thumbnails?.["250"] ?? i.thumbnails?.small ?? "") || null,
     }))
     .filter((i) => i.url !== "")
     .map((img, index) => ({ img, index }))

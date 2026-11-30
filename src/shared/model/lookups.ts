@@ -255,6 +255,8 @@ export interface ReleaseScan {
   comment: string | null;
   /** The 1200 px rendering where the archive has one. */
   url: string;
+  /** Its 250 px rendering, for the strip's small squares; null without one. */
+  thumb?: string | null;
 }
 
 /** The record in hand (0.18.0, the Liner Notes screen): the copy's release as the chooser knows

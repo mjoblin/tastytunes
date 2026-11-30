@@ -171,7 +171,7 @@ function ScanStrip({
               i === shown && "outline outline-2 outline-offset-1 outline-accent",
             )}
           >
-            <ArtImage src={artSrc(s.url, 34)} lazy fallback={<span />} />
+            <ArtImage src={artSrc(s.thumb ?? s.url, 34)} lazy fallback={<span />} />
           </button>
         ))}
       </div>

@@ -200,8 +200,18 @@ export async function pickFor(
   } else if ("none" in pick) {
     setMatch(c.key, { release: null, how: "none", at: Date.now(), chosen: true });
   } else {
+    // the match it had, a choice included, stands until a new one is made: MusicBrainz not
+    // answering puts it back rather than leaving the copy with nothing
+    const had = matchOf(c.key);
     clearMatch(c.key);
-    await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
+    const made = await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
+    if (!made && had) {
+      setMatch(c.key, had);
+      return {
+        ok: false,
+        why: "MusicBrainz didn't answer, so the album keeps the release it had.",
+      };
+    }
   }
   forgetAlbumTracks(c.album, c.tracks);
   return { ok: true, state: stateOf(c) };
