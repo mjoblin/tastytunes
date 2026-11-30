@@ -1,0 +1,225 @@
+import { readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { MediaNode } from "@shared/model";
+import type { Fetched } from "./mb";
+import type { FileTags } from "./fileTags";
+import type { MbReleaseAnswer } from "./releaseMatch";
+
+// A copy matched to its release by each signal in turn, with MusicBrainz and the files stood in
+// for: the requests made are counted, and what is kept is read back from a fresh store each test.
+const release = JSON.parse(
+  readFileSync(
+    join(__dirname, "__fixtures__", "musicbrainz-release-blur-the-best-of.json"),
+    "utf8",
+  ),
+) as MbReleaseAnswer;
+const RG = release["release-group"]?.id ?? "";
+
+const node = (over: Partial<MediaNode>): MediaNode => ({
+  id: "x",
+  parentId: null,
+  title: "x",
+  upnpClass: "object.item.audioItem.musicTrack",
+  isContainer: false,
+  artUrl: null,
+  artist: "Blur",
+  album: "Blur: The Best Of",
+  year: null,
+  trackNumber: null,
+  durationSecs: null,
+  serverUdn: "uuid:server",
+  ...over,
+});
+const tracks: MediaNode[] = (release.media ?? []).flatMap((m) =>
+  (m.tracks ?? []).map((t, i) =>
+    node({
+      id: `t${i}`,
+      title: t.title ?? "",
+      durationSecs: Math.round((t.length ?? 0) / 1000),
+      trackNumber: i + 1,
+    }),
+  ),
+);
+const album = node({
+  id: "al",
+  title: "Blur: The Best Of",
+  upnpClass: "object.container.album.musicAlbum",
+  isContainer: true,
+});
+const tags = (over: Partial<FileTags>): FileTags => ({
+  recordingId: null,
+  releaseTrackId: null,
+  releaseId: null,
+  releaseGroupId: null,
+  isrcs: [],
+  barcode: null,
+  catalogNumber: null,
+  label: null,
+  title: null,
+  artist: null,
+  album: null,
+  albumArtist: null,
+  track: null,
+  disc: null,
+  date: null,
+  ...over,
+});
+const ok = (body: unknown): Fetched => ({ kind: "ok", body });
+
+let asked: string[] = [];
+/** MusicBrainz as this test answers it: the release by id, the ISRC's and the group's listings,
+ *  the group search; `down` answers every request with an error. */
+function mb(down = false) {
+  return (url: string): Promise<Fetched> => {
+    asked.push(url);
+    if (down) return Promise.resolve({ kind: "error" });
+    if (url.includes(`/release/${release.id}?`)) return Promise.resolve(ok(release));
+    if (url.includes("/isrc/"))
+      return Promise.resolve(
+        ok({
+          recordings: [
+            {
+              releases: [
+                {
+                  id: release.id,
+                  title: release.title,
+                  status: "Official",
+                  media: [{ "track-count": 18 }],
+                },
+                { id: "single", title: "Song 2", "track-count": 2 },
+              ],
+            },
+          ],
+        }),
+      );
+    if (url.includes("/release-group?"))
+      return Promise.resolve(
+        ok({ "release-groups": [{ id: RG, title: "Blur: The Best Of", score: 100 }] }),
+      );
+    if (url.includes(`/release?release-group=${RG}`))
+      return Promise.resolve(
+        ok({
+          releases: [
+            {
+              id: release.id,
+              title: release.title,
+              status: "Official",
+              media: [{ "track-count": 18 }],
+            },
+          ],
+        }),
+      );
+    return Promise.resolve({ kind: "missing" });
+  };
+}
+
+type Mod = typeof import("./albumMatch");
+type Store = typeof import("../data/albumMatches");
+let matchAlbum: Mod["matchAlbum"];
+let store: Store;
+
+beforeEach(async () => {
+  const data = app.getPath("userData");
+  rmSync(join(data, "album-matches.json"), { force: true });
+  rmSync(join(data, "cache", "releases"), { recursive: true, force: true });
+  rmSync(join(data, "cache", "releases.json"), { force: true });
+  asked = [];
+  vi.resetModules();
+  ({ matchAlbum } = await import("./albumMatch"));
+  store = await import("../data/albumMatches");
+});
+
+const deps = (fileTags: FileTags | null, down = false) => ({
+  ask: mb(down),
+  readTags: () => Promise.resolve(fileTags),
+});
+
+describe("matching a copy to its release", () => {
+  it("takes the release its tags name, in one request, and asks nothing the next time", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: true },
+      deps(tags({ releaseId: release.id })),
+    );
+    expect(m).toMatchObject({ release: release.id, how: "tags" });
+    expect(asked).toHaveLength(1);
+    asked = [];
+    const again = await matchAlbum(album, tracks, { urgent: true }, deps(null));
+    expect(again).toMatchObject({ release: release.id, how: "tags" });
+    expect(asked).toHaveLength(0);
+  });
+
+  it("finds it by an ISRC's releases, the copy's count and title first", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      deps(tags({ isrcs: ["GBAYE1200348"] })),
+    );
+    expect(m).toMatchObject({ release: release.id, how: "isrc" });
+    // the ISRC's listing, then the one release in full; the 2-track single never asked
+    expect(asked).toHaveLength(2);
+    expect(asked.some((u) => u.includes("/release/single"))).toBe(false);
+  });
+
+  it("finds it by its release group's track lists with no tags at all", async () => {
+    const m = await matchAlbum(album, tracks, { urgent: false }, deps(null));
+    expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+  });
+
+  it("keeps a copy no release agrees with as none, and never guesses", async () => {
+    const short = tracks.slice(1);
+    const m = await matchAlbum(
+      album,
+      short,
+      { urgent: false },
+      deps(tags({ releaseId: release.id })),
+    );
+    expect(m).toMatchObject({ release: null, how: "none" });
+    expect(Object.values(store.allMatches())).toEqual([expect.objectContaining({ how: "none" })]);
+  });
+
+  it("keeps nothing when MusicBrainz doesn't answer, so the copy is asked again", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      deps(tags({ releaseId: release.id }), true),
+    );
+    expect(m).toBeNull();
+    expect(store.allMatches()).toEqual({});
+  });
+
+  it("lets a person's choice stand: asked nothing, and not replaced by a match that isn't one", async () => {
+    const m0 = await matchAlbum(
+      album,
+      tracks,
+      { urgent: true },
+      deps(tags({ releaseId: release.id })),
+    );
+    const key = Object.keys(store.allMatches())[0];
+    const chosen = {
+      release: "11111111-1111-4111-8111-111111111111",
+      how: "chosen" as const,
+      at: 1,
+      chosen: true as const,
+    };
+    expect(store.setMatch(key, chosen)).toBe(true);
+    expect(store.setMatch(key, { ...m0!, at: 2 })).toBe(false);
+    asked = [];
+    expect(
+      await matchAlbum(album, tracks, { urgent: true }, deps(tags({ releaseId: release.id }))),
+    ).toEqual(chosen);
+    expect(asked).toHaveLength(0);
+  });
+
+  it("keeps two copies of one album as two entries", async () => {
+    await matchAlbum(album, tracks, { urgent: true }, deps(tags({ releaseId: release.id })));
+    const hires = tracks.map((t) => ({ ...t, format: { codec: "FLAC", rate: 96000, bits: 24 } }));
+    await matchAlbum(album, hires, { urgent: true }, deps(tags({ releaseId: release.id })));
+    expect(Object.keys(store.allMatches())).toHaveLength(2);
+  });
+});

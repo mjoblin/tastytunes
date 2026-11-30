@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const VERSION = 1;
 const WRITE_DELAY_MS = 2000;
@@ -45,6 +46,9 @@ export interface EntryStoreOptions<T, S> {
   legacyFile?: string;
   /** A legacy entry's shape check (an entry that fails it is not migrated). */
   isValue?: (v: unknown) => v is T;
+  /** Each entry file gzipped (0.18.0: a release's whole answer, about 200 KB of JSON, keeps at a
+   *  tenth of that). */
+  gzip?: boolean;
 }
 
 export class EntryStore<T, S> {
@@ -62,7 +66,8 @@ export class EntryStore<T, S> {
   }
 
   private fileOf(key: string): string {
-    return join(this.folder, `${createHash("sha1").update(key).digest("hex")}.json`);
+    const name = createHash("sha1").update(key).digest("hex");
+    return join(this.folder, this.o.gzip ? `${name}.json.gz` : `${name}.json`);
   }
 
   private load(): Map<string, IndexEntry<S>> {
@@ -123,12 +128,20 @@ export class EntryStore<T, S> {
       mkdirSync(this.folder, { recursive: true });
       const file = this.fileOf(key);
       const text = JSON.stringify({ key, v: value });
-      writeFileSync(`${file}.tmp`, text);
+      const bytes = this.o.gzip ? gzipSync(text) : Buffer.from(text);
+      writeFileSync(`${file}.tmp`, bytes);
       renameSync(`${file}.tmp`, file);
-      return Buffer.byteLength(text);
+      return bytes.byteLength;
     } catch {
       return null;
     }
+  }
+
+  /** An entry file as written: its key and its value (gzipped when the store says so). */
+  private readEntry(key: string): { key?: string; v?: T } {
+    const bytes = readFileSync(this.fileOf(key));
+    const text = this.o.gzip ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
+    return JSON.parse(text) as { key?: string; v?: T };
   }
 
   has(key: string): boolean {
@@ -146,7 +159,7 @@ export class EntryStore<T, S> {
     const entry = this.load().get(key);
     if (!entry) return null;
     try {
-      const raw = JSON.parse(readFileSync(this.fileOf(key), "utf8")) as { key?: string; v?: T };
+      const raw = this.readEntry(key);
       if (raw.key !== key || raw.v == null) throw new Error("not this entry");
       this.use(key, entry);
       return raw.v;
@@ -204,10 +217,7 @@ export class EntryStore<T, S> {
           const entry = this.index?.get(key);
           if (!entry || !stale(entry.s)) continue;
           try {
-            const raw = JSON.parse(readFileSync(this.fileOf(key), "utf8")) as {
-              key?: string;
-              v?: T;
-            };
+            const raw = this.readEntry(key);
             if (raw.key !== key || raw.v == null) continue;
             entry.s = this.o.summarize(raw.v);
             changed++;

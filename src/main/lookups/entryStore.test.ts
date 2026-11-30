@@ -49,6 +49,26 @@ describe("entries and their summaries", () => {
     expect(b.get("nobody")).toBeNull();
   });
 
+  it("keeps each entry gzipped when asked, read back whole by a fresh store", () => {
+    const gz = (): EntryStore<V, { dr: number }> =>
+      new EntryStore<V, { dr: number }>({
+        dir: () => dir,
+        name: "releases",
+        cap: 3,
+        gzip: true,
+        summarize: (v) => ({ dr: v.dr }),
+      });
+    const env = Array.from({ length: 5000 }, () => 1);
+    const a = gz();
+    a.set("release-1", { dr: 8, env });
+    a.flush();
+    const [file] = readdirSync(join(dir, "releases"));
+    expect(file.endsWith(".json.gz")).toBe(true);
+    // a JSON of ten thousand characters kept in well under a tenth of that
+    expect(readFileSync(join(dir, "releases", file)).length).toBeLessThan(1000);
+    expect(gz().get("release-1")).toEqual({ dr: 8, env });
+  });
+
   it("evicts the least recently accessed past the cap, file and all", () => {
     const s = store(2);
     s.set("a", { dr: 1, env: [] });

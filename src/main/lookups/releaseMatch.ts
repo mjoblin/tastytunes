@@ -1,0 +1,166 @@
+import { nameKey } from "@shared/keys";
+import type { FileTags } from "./fileTags";
+
+/**
+ * WHICH RELEASE A COPY IS (0.18.0, Liner Notes step 1), the pure part: what to ask MusicBrainz, in
+ * what order, and whether an answer is this copy. The strongest signal first: MusicBrainz's own
+ * release id in the files' tags (a tagger wrote it), then a recording's ISRC, then the barcode,
+ * then the catalog number, then the releases of the album's release group by their track lists.
+ * A release is taken only when its track list is this copy's: the same number of tracks, and most
+ * of their lengths and titles agreeing. Never a guess: with none that agrees, the copy stays
+ * unmatched and says so (lookups/albumMatch keeps the verdict).
+ */
+
+/** The one request a release is asked with: every track's recording (its first release, its
+ *  ISRCs, its credits, its song and the song's links), the labels with their catalog numbers, the
+ *  barcode and the release group. About 200 KB for an 18-track album. */
+export const RELEASE_INC =
+  "recordings+artist-credits+recording-level-rels+work-rels+work-level-rels+artist-rels+url-rels+labels+release-groups+isrcs";
+
+/** A track of a release as that request answers it, what the match reads. */
+export interface MbReleaseTrack {
+  position?: number;
+  number?: string;
+  title?: string;
+  /** In milliseconds. */
+  length?: number | null;
+  recording?: {
+    id: string;
+    title?: string;
+    length?: number | null;
+    isrcs?: string[];
+    "first-release-date"?: string;
+  };
+}
+
+/** A release as the one request answers it (RELEASE_INC), what the match reads; the rest of the
+ *  answer is kept as it came (lookups/releaseAnswers). */
+export interface MbReleaseAnswer {
+  id: string;
+  title?: string;
+  status?: string | null;
+  date?: string | null;
+  country?: string | null;
+  barcode?: string | null;
+  "label-info"?: Array<{ "catalog-number"?: string | null; label?: { name?: string } | null }>;
+  "release-group"?: { id: string; "first-release-date"?: string };
+  media?: Array<{ position?: number; format?: string | null; tracks?: MbReleaseTrack[] }>;
+}
+
+/** A release as a search or a release group's listing names it: enough to choose which to ask. */
+export interface MbReleaseListed {
+  id: string;
+  title?: string;
+  status?: string | null;
+  date?: string | null;
+  "track-count"?: number;
+  media?: Array<{ "track-count"?: number }>;
+}
+
+/** A copy's track as the match compares it, in its running order. */
+export interface CopyTrack {
+  title: string;
+  secs: number | null;
+}
+
+/** A release's tracks in running order, every medium's in turn. */
+export function releaseTracks(r: MbReleaseAnswer): MbReleaseTrack[] {
+  return [...(r.media ?? [])]
+    .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+    .flatMap((m) => [...(m.tracks ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)));
+}
+
+/** How many tracks a listed release has. */
+export function listedTracks(r: MbReleaseListed): number {
+  return r["track-count"] ?? (r.media ?? []).reduce((n, m) => n + (m["track-count"] ?? 0), 0);
+}
+
+/** A title without what an edition adds to it ("Song 2 (2012 Remaster)", "Song 2 [Live]",
+ *  "Song 2 - Remastered"), as a key. */
+const titleCore = (t: string | null | undefined): string =>
+  nameKey((t ?? "").replace(/\s*(?:[([].*|\s-\s.*)$/, "") || (t ?? ""));
+
+/** Within this many seconds, or this share of the track, two lengths are one recording's. */
+const LENGTH_SLACK_SECS = 3;
+const LENGTH_SLACK_SHARE = 0.02;
+/** At least this share of the lengths known on both sides agreeing, and of the titles. */
+const LENGTHS_AGREE = 0.8;
+const TITLES_AGREE = 0.6;
+
+/** Whether a release's track list is this copy's: the same count, and most of the lengths known
+ *  on both sides agreeing, and most titles too (where no length is known, the titles alone). */
+export function trackListAgrees(copy: readonly CopyTrack[], release: MbReleaseAnswer): boolean {
+  const tracks = releaseTracks(release);
+  if (copy.length === 0 || tracks.length !== copy.length) return false;
+  let known = 0;
+  let lengths = 0;
+  let titles = 0;
+  copy.forEach((c, i) => {
+    const t = tracks[i];
+    const ms = t.length ?? t.recording?.length ?? null;
+    if (ms != null && c.secs != null) {
+      known++;
+      if (Math.abs(ms / 1000 - c.secs) <= Math.max(LENGTH_SLACK_SECS, c.secs * LENGTH_SLACK_SHARE))
+        lengths++;
+    }
+    if (titleCore(c.title) === titleCore(t.title ?? t.recording?.title)) titles++;
+  });
+  const titlesAgree = titles / copy.length >= TITLES_AGREE;
+  if (known === 0) return titlesAgree;
+  // every length agreeing is the copy, whatever its titles say (a foreign-language edition)
+  return lengths === known || (lengths / known >= LENGTHS_AGREE && titlesAgree);
+}
+
+/** What to ask MusicBrainz, strongest first. */
+export type ReleaseAsk =
+  | { kind: "release"; id: string }
+  | { kind: "isrc"; isrc: string }
+  | { kind: "barcode"; barcode: string }
+  | { kind: "catalog"; catalog: string }
+  | { kind: "group" };
+
+/** The asks a copy's tags lead to, strongest first, each once: a release id the tags agree on,
+ *  ISRCs (a few: one track's may belong to many releases), the barcode, the catalog number, and
+ *  last the release group's releases by their track lists. */
+export function asksFor(tags: ReadonlyArray<FileTags | null>, isrcs = 2): ReleaseAsk[] {
+  const read = tags.filter((t): t is FileTags => t != null);
+  const out: ReleaseAsk[] = [];
+  const releaseIds = [...new Set(read.flatMap((t) => (t.releaseId ? [t.releaseId] : [])))];
+  if (releaseIds.length === 1) out.push({ kind: "release", id: releaseIds[0] });
+  for (const isrc of [...new Set(read.flatMap((t) => t.isrcs))].slice(0, isrcs))
+    out.push({ kind: "isrc", isrc });
+  const barcode = read.find((t) => t.barcode)?.barcode;
+  if (barcode) out.push({ kind: "barcode", barcode });
+  const catalog = read.find((t) => t.catalogNumber)?.catalogNumber;
+  if (catalog) out.push({ kind: "catalog", catalog });
+  out.push({ kind: "group" });
+  return out;
+}
+
+/** The listed releases worth asking for in full, best first: the copy's track count, then the
+ *  album's own title, then an official one, then the earliest. A release of another count is
+ *  never this copy, so it is not asked; one whose count the answer doesn't give is asked after
+ *  those whose count agrees. */
+export function candidatesOf(
+  listed: readonly MbReleaseListed[],
+  tracks: number,
+  albumTitle: string | null,
+  max = 3,
+): string[] {
+  const want = titleCore(albumTitle);
+  const rank = (r: MbReleaseListed): number[] => [
+    listedTracks(r) === tracks ? 1 : 0,
+    want && titleCore(r.title) === want ? 1 : 0,
+    r.status === "Official" ? 1 : 0,
+  ];
+  return [...new Map(listed.map((r) => [r.id, r])).values()]
+    .filter((r) => listedTracks(r) === tracks || listedTracks(r) === 0)
+    .sort((a, b) => {
+      const x = rank(a);
+      const y = rank(b);
+      for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
+      return (a.date || "9999").localeCompare(b.date || "9999");
+    })
+    .slice(0, max)
+    .map((r) => r.id);
+}
