@@ -108,7 +108,13 @@ describe("a pass", () => {
   it("matches every album once, a pause after each, and the next pass asks nothing", async () => {
     const { deps, asked, pauses } = passDeps({}, [null, none]);
     // the first went unanswered, the second matched none, the third a release
-    expect(await runMatchPass(deps)).toEqual({ matched: 1, none: 1, unanswered: 1, ended: null });
+    expect(await runMatchPass(deps)).toEqual({
+      matched: 1,
+      none: 1,
+      unfinished: 0,
+      unanswered: 1,
+      ended: null,
+    });
     expect(asked).toEqual(["Parklife", "Disintegration", "Different Class"]);
     expect(pauses).toEqual([10_000, 2_000, 2_000]);
     asked.length = 0;

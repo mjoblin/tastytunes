@@ -100,13 +100,21 @@ export interface MatchPassDeps {
 export interface MatchPassResult {
   matched: number;
   none: number;
+  /** Left for a later session: a share of the asks ran out first (lookups/albumMatch). */
+  unfinished: number;
   unanswered: number;
   ended: "off" | "no streamer" | "full" | "unanswered" | null;
 }
 
 /** One pass over the albums not yet matched (see the note above). */
 export async function runMatchPass(deps: MatchPassDeps): Promise<MatchPassResult> {
-  const result: MatchPassResult = { matched: 0, none: 0, unanswered: 0, ended: null };
+  const result: MatchPassResult = {
+    matched: 0,
+    none: 0,
+    unfinished: 0,
+    unanswered: 0,
+    ended: null,
+  };
   if (!deps.on()) return { ...result, ended: "off" };
   if (!deps.host()) return { ...result, ended: "no streamer" };
   const order = matchOrder(await deps.events(), deps.pools(), deps.matched);
@@ -128,6 +136,7 @@ export async function runMatchPass(deps: MatchPassDeps): Promise<MatchPassResult
     }
     inRow = 0;
     if (got.release) result.matched++;
+    else if (got.unfinished) result.unfinished++;
     else result.none++;
     await deps.sleep(GAP_MS);
   }
@@ -184,9 +193,9 @@ async function pass(): Promise<void> {
   running = true;
   try {
     const r = await runMatchPass(deps);
-    if (r.matched || r.none || r.unanswered)
+    if (r.matched || r.none || r.unfinished || r.unanswered)
       report(
-        `album matches: ${r.matched} matched, ${r.none} with no release agreeing, ${r.unanswered} unanswered${r.ended ? ` (ended: ${r.ended})` : ""}`,
+        `album matches: ${r.matched} matched, ${r.none} with no release agreeing, ${r.unfinished} left for a later session, ${r.unanswered} unanswered${r.ended ? ` (ended: ${r.ended})` : ""}`,
       );
   } catch {
     // the next pass asks again

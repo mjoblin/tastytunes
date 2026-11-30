@@ -1,6 +1,12 @@
 import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
 import { nameKey } from "@shared/keys";
-import { matchOf, setMatch, type AlbumMatch, type MatchHow } from "../data/albumMatches";
+import {
+  MATCHER_VERSION,
+  matchOf,
+  setMatch,
+  type AlbumMatch,
+  type MatchHow,
+} from "../data/albumMatches";
 import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
 import { albumSearchTitle, cachedAlbumInfo } from "./albumInfo";
 import { fileTagsAt, type FileTags } from "./fileTags";
@@ -9,6 +15,8 @@ import { keepRelease, releaseAnswer } from "./releaseAnswers";
 import {
   asksFor,
   candidatesOf,
+  listedTracks,
+  titleCore,
   trackListAgrees,
   type CopyTrack,
   type MbReleaseAnswer,
@@ -26,13 +34,23 @@ import {
  * when someone is looking, the quiet lane for the background pass.
  */
 
-/** The most releases asked for in full for one copy, whatever the asks: a release group of many
- *  pressings is narrowed by track count and title first, so this is rarely reached. */
-const FULL_ASKS = 4;
-/** The most requests one copy's match may make, its listings and searches counted with the
- *  releases asked in full. Past it the asks stop: what was not compared is not ruled out, so the
- *  copy keeps nothing (asked again in a later session), and is "none" for this one. */
-const ASKS_MAX = 8;
+/**
+ * What one copy's match may ask, in two shares. The tags' share (a release id's release, an
+ * ISRC's recording and its pages of releases, the barcode's and the catalog number's searches,
+ * and the releases they name, asked in full) can never spend the album's own group's share (its
+ * search, its listing and two of its releases), so the ask every copy gets is always made. A
+ * share spent leaves what it didn't compare uncompared: the copy keeps nothing then ("none" for
+ * this session, asked again in a later one). A release already kept costs nothing.
+ */
+const SHARES = {
+  tags: { asks: 6, full: 3 },
+  group: { asks: 4, full: 2 },
+} as const;
+/** Pages of an ISRC's releases read at most: a hundred a page, oldest first, so a much-released
+ *  single's later pressings are on the later pages (241 releases for one, asked 2026-11-30). */
+const ISRC_PAGES = 3;
+/** The recordings of one ISRC followed (a code can name two recordings). */
+const ISRC_RECORDINGS = 2;
 /** A release search's hits read. */
 const SEARCH_HITS = 25;
 
@@ -81,9 +99,14 @@ export function onMatchKept(hear: (album: MediaNode, tracks: readonly MediaNode[
   hearers.push(hear);
 }
 
-/** Matches this session could not finish within ASKS_MAX, by copy key: "none" for the session,
+/** Matches this session could not finish within a share, by copy key: "none" for the session,
  *  never kept, so a later session asks again. */
 const unfinished = new Map<string, AlbumMatch>();
+
+/** Forgets a copy's unfinished match of this session (a person's pick, or matching again). */
+export function forgetUnfinished(copyKey: string): void {
+  unfinished.delete(copyKey);
+}
 
 /** The matches being made, by copy key: a second look at a copy while its match is being made
  *  (the Track tab and an export, two tracks of one album) waits for that one. */
@@ -131,42 +154,79 @@ async function makeMatch(
   const copyTracks: CopyTrack[] = tracks.map((t) => ({ title: t.title, secs: t.durationSecs }));
   const tags = await Promise.all(tagged(tracks).map((t) => deps.readTags(t)));
   let unanswered = false;
-  let fullAsks = 0;
-  let spent = 0;
-  /** An ask or a release left uncompared because the budget ran out. */
-  let cut = false;
+  type Share = keyof typeof SHARES;
+  /** The share the ask in hand spends. */
+  let share: Share = "tags";
+  const spent = { tags: 0, group: 0 };
+  const full = { tags: 0, group: 0 };
+  /** A share that ran out before everything it named was compared. */
+  const cut = { tags: false, group: false };
   const tried = new Set<string>();
-  /** Every request this match makes, counted against ASKS_MAX (a release already kept asks
-   *  nothing, and costs nothing). */
+  /** Every request this match makes, counted against the share in hand. */
   const ask = (url: string, urgent: boolean): Promise<Fetched> => {
-    spent++;
+    spent[share]++;
     return deps.ask(url, urgent);
   };
   const room = (): boolean => {
-    if (spent < ASKS_MAX) return true;
-    cut = true;
+    if (spent[share] < SHARES[share].asks) return true;
+    cut[share] = true;
     return false;
   };
 
   /** A release asked for in full and compared; the answer when it is this copy. */
   const tryRelease = async (id: string): Promise<MbReleaseAnswer | null> => {
     if (tried.has(id)) return null;
-    if (fullAsks >= FULL_ASKS || !room()) {
-      cut = true;
+    if (full[share] >= SHARES[share].full || !room()) {
+      cut[share] = true;
       return null;
     }
     tried.add(id);
-    fullAsks++;
+    full[share]++;
     const answer = await releaseAnswer(id, opts.urgent, ask);
     if (answer === undefined) unanswered = true;
     return answer && trackListAgrees(copyTracks, answer) ? answer : null;
   };
+  /** The releases worth asking for in full from a listing, best first: a tag's listing tries those
+   *  titled as the album first and at most one other (a compilation under another name is not
+   *  this album); the group's are all the album's. */
+  const candidates = (rows: readonly MbReleaseListed[]): string[] =>
+    share === "tags"
+      ? candidatesOf(rows, tracks.length, album.title, SHARES.tags.full, 1)
+      : candidatesOf(rows, tracks.length, album.title, SHARES.group.full);
   /** The listed releases an ask names, best first. */
   const listed = async (url: string): Promise<string[]> => {
     if (!room()) return [];
     const got = await ask(url, opts.urgent);
     if (got.kind === "error") unanswered = true;
-    return got.kind === "ok" ? candidatesOf(listedIn(got.body), tracks.length, album.title) : [];
+    return got.kind === "ok" ? candidates(listedIn(got.body)) : [];
+  };
+  /** An ISRC's releases: each recording it names (up to ISRC_RECORDINGS), its pages read while
+   *  MusicBrainz says there are more and none yet has the copy's count and title. */
+  const isrcReleases = async (isrc: string): Promise<string[]> => {
+    if (!room()) return [];
+    const got = await ask(`${MB}/ws/2/isrc/${encodeURIComponent(isrc)}?fmt=json`, opts.urgent);
+    if (got.kind === "error") unanswered = true;
+    const recordings = got.kind === "ok" ? recordingsIn(got.body).slice(0, ISRC_RECORDINGS) : [];
+    const rows: MbReleaseListed[] = [];
+    const want = titleCore(album.title);
+    for (const recording of recordings)
+      for (let page = 0; page < ISRC_PAGES; page++) {
+        if (!room()) break;
+        const listing = await ask(
+          `${MB}/ws/2/release?recording=${encodeURIComponent(recording)}&inc=media&fmt=json&limit=100&offset=${page * 100}`,
+          opts.urgent,
+        );
+        if (listing.kind === "error") unanswered = true;
+        if (listing.kind !== "ok") break;
+        const found = listedIn(listing.body);
+        rows.push(...found);
+        const count = (listing.body as { "release-count"?: number })["release-count"] ?? 0;
+        const fits = found.some(
+          (r) => listedTracks(r) === tracks.length && titleCore(r.title) === want,
+        );
+        if (fits || (page + 1) * 100 >= count) break;
+      }
+    return candidates(rows);
   };
   const searchFor = (field: string, value: string): string =>
     `${MB}/ws/2/release?query=${encodeURIComponent(`${field}:${JSON.stringify(value)}`)}&fmt=json&limit=${SEARCH_HITS}`;
@@ -176,20 +236,8 @@ async function makeMatch(
     switch (next.kind) {
       case "release":
         return [next.id];
-      case "isrc": {
-        // the ISRC's recording, then the releases that hold it, each with its media's counts
-        if (!room()) return [];
-        const got = await ask(
-          `${MB}/ws/2/isrc/${encodeURIComponent(next.isrc)}?fmt=json`,
-          opts.urgent,
-        );
-        if (got.kind === "error") unanswered = true;
-        const recording = got.kind === "ok" ? recordingsIn(got.body)[0] : undefined;
-        if (!recording) return [];
-        return listed(
-          `${MB}/ws/2/release?recording=${encodeURIComponent(recording)}&inc=media&fmt=json&limit=100`,
-        );
-      }
+      case "isrc":
+        return isrcReleases(next.isrc);
       case "barcode":
         return listed(searchFor("barcode", next.barcode));
       case "catalog":
@@ -214,22 +262,30 @@ async function makeMatch(
     group: "tracklist",
   };
   for (const next of asksFor(tags)) {
-    if (cut) break;
+    share = next.kind === "group" ? "group" : "tags";
+    // a spent share skips its own asks; the group's always gets its turn
+    if (cut[share]) continue;
     for (const id of await releasesOf(next)) {
       const answer = await tryRelease(id);
       if (!answer) continue;
       keepRelease(answer);
-      const match: AlbumMatch = { release: answer.id, how: HOW[next.kind], at: Date.now() };
+      const match: AlbumMatch = {
+        release: answer.id,
+        how: HOW[next.kind],
+        at: Date.now(),
+        v: MATCHER_VERSION,
+      };
       if (setMatch(copyKey, match)) for (const hear of hearers) hear(album, tracks);
       return match;
     }
   }
   if (unanswered) return null;
-  const none: AlbumMatch = { release: null, how: "none", at: Date.now() };
-  // the budget ran out before every ask was compared: none for now, and kept nowhere
-  if (cut) {
-    unfinished.set(copyKey, none);
-    return none;
+  const none: AlbumMatch = { release: null, how: "none", at: Date.now(), v: MATCHER_VERSION };
+  // a share ran out before everything it named was compared: none for now, and kept nowhere
+  if (cut.tags || cut.group) {
+    const left: AlbumMatch = { ...none, unfinished: true };
+    unfinished.set(copyKey, left);
+    return left;
   }
   setMatch(copyKey, none);
   return none;

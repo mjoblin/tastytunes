@@ -81,7 +81,7 @@ export function listedTracks(r: MbReleaseListed): number {
 
 /** A title without what an edition adds to it ("Song 2 (2012 Remaster)", "Song 2 [Live]",
  *  "Song 2 - Remastered"), as a key. */
-const titleCore = (t: string | null | undefined): string =>
+export const titleCore = (t: string | null | undefined): string =>
   nameKey((t ?? "").replace(/\s*(?:[([].*|\s-\s.*)$/, "") || (t ?? ""));
 
 /** Within this many seconds, or this share of the track, two lengths are one recording's. */
@@ -175,8 +175,11 @@ export function candidatesOf(
   tracks: number,
   albumTitle: string | null,
   max = 3,
+  /** Of the releases titled otherwise than the album, how many at most. */
+  othersMax = Infinity,
 ): string[] {
   const want = titleCore(albumTitle);
+  let others = 0;
   const rank = (r: MbReleaseListed): number[] => [
     listedTracks(r) === tracks ? 1 : 0,
     want && titleCore(r.title) === want ? 1 : 0,
@@ -190,6 +193,7 @@ export function candidatesOf(
       for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
       return (a.date || "9999").localeCompare(b.date || "9999");
     })
+    .filter((r) => (want && titleCore(r.title) === want) || others++ < othersMax)
     .slice(0, max)
     .map((r) => r.id);
 }

@@ -13,7 +13,7 @@ import { nameKey } from "@shared/keys";
 import { clearMatch, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
-import { groupOf, matchAlbum, matchDeps } from "./albumMatch";
+import { forgetUnfinished, groupOf, matchAlbum, matchDeps } from "./albumMatch";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { keepRelease, keptRelease, releaseAnswer } from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
@@ -189,6 +189,8 @@ export async function pickFor(
   pick: AlbumReleasePick,
   deps: ChoiceDeps,
 ): Promise<{ ok: true; state: AlbumReleaseState } | { ok: false; why: string }> {
+  // a pick replaces whatever this session left unfinished for the copy
+  forgetUnfinished(c.key);
   if ("release" in pick) {
     const id = releaseIdIn(pick.release);
     if (!id) return { ok: false, why: "That isn't a MusicBrainz release link." };
@@ -205,7 +207,8 @@ export async function pickFor(
     const had = matchOf(c.key);
     clearMatch(c.key);
     const made = await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
-    if (!made && had) {
+    // not kept (MusicBrainz didn't answer, or a share of the asks ran out): the old one stands
+    if ((!made || made.unfinished) && had) {
       setMatch(c.key, had);
       return {
         ok: false,

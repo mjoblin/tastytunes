@@ -173,8 +173,8 @@ describe("matching a copy to its release", () => {
     expect(asked.some((u) => u.includes("/release/single"))).toBe(false);
   });
 
-  it("stops at its budget and keeps nothing, none for this session only", async () => {
-    // every ask names releases that are never this copy: four ISRCs' worth of listings
+  it("stops a share when it is spent, the group still asked, and keeps nothing", async () => {
+    // every tag names releases of the copy's count that are never it
     const many = (url: string): Promise<Fetched> => {
       asked.push(url);
       if (url.includes("/isrc/"))
@@ -182,6 +182,7 @@ describe("matching a copy to its release", () => {
       if (url.includes("/release?recording="))
         return Promise.resolve(
           ok({
+            "release-count": 3,
             releases: [1, 2, 3].map((n) => ({
               id: `other-${asked.length}-${n}`,
               title: "Other",
@@ -199,10 +200,17 @@ describe("matching a copy to its release", () => {
       album,
       tracks,
       { urgent: false },
-      { ask: many, readTags: () => Promise.resolve(tags({ isrcs: ["A", "B"], barcode: "123" })) },
+      {
+        ask: many,
+        readTags: () => Promise.resolve(tags({ isrcs: ["A", "B"], barcode: "123" })),
+      },
     );
-    expect(m).toMatchObject({ release: null, how: "none" });
-    expect(asked.length).toBeLessThanOrEqual(8);
+    expect(m).toMatchObject({ release: null, how: "none", unfinished: true });
+    // the tags' share (six) spent; the group's search still made
+    expect(asked.length).toBeLessThanOrEqual(10);
+    expect(asked.some((u) => u.includes("/release-group?"))).toBe(true);
+    // of each tag listing, one release titled otherwise is asked at most
+    expect(asked.filter((u) => u.includes("/release/other-")).length).toBeLessThanOrEqual(2);
     expect(store.allMatches()).toEqual({});
     asked = [];
     await matchAlbum(
@@ -212,6 +220,96 @@ describe("matching a copy to its release", () => {
       { ask: many, readTags: () => Promise.resolve(null) },
     );
     expect(asked).toHaveLength(0);
+  });
+
+  it("finds a release on a later page of an ISRC's releases", async () => {
+    const paged = (url: string): Promise<Fetched> => {
+      asked.push(url);
+      if (url.includes(`/release/${release.id}?`)) return Promise.resolve(ok(release));
+      if (url.includes("/isrc/")) return Promise.resolve(ok({ recordings: [{ id: "rec-x" }] }));
+      if (url.includes("/release?recording=rec-x") && url.includes("offset=0"))
+        return Promise.resolve(
+          ok({
+            "release-count": 150,
+            releases: Array.from({ length: 100 }, (_, n) => ({
+              id: `early-${n}`,
+              title: "Song 2",
+              media: [{ "track-count": 2 }],
+            })),
+          }),
+        );
+      if (url.includes("/release?recording=rec-x") && url.includes("offset=100"))
+        return Promise.resolve(
+          ok({
+            "release-count": 150,
+            releases: [
+              {
+                id: release.id,
+                title: release.title,
+                status: "Official",
+                media: [{ "track-count": 18 }],
+              },
+            ],
+          }),
+        );
+      return Promise.resolve({ kind: "missing" });
+    };
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: paged, readTags: () => Promise.resolve(tags({ isrcs: ["GBAYE1200348"] })) },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "isrc", v: 2 });
+    expect(asked.some((u) => u.includes("offset=100"))).toBe(true);
+  });
+
+  it("asks the album's group even after a noisy ISRC, and matches by its track list", async () => {
+    const noisy = (url: string): Promise<Fetched> => {
+      if (url.includes("/isrc/")) {
+        asked.push(url);
+        return Promise.resolve(ok({ recordings: [{ id: "rec-n" }] }));
+      }
+      if (url.includes("/release?recording=rec-n")) {
+        asked.push(url);
+        return Promise.resolve(
+          ok({
+            "release-count": 3,
+            releases: [1, 2, 3].map((n) => ({
+              id: `noise-${n}`,
+              title: release.title,
+              media: [{ "track-count": 18 }],
+            })),
+          }),
+        );
+      }
+      if (url.includes("/release/noise-")) {
+        asked.push(url);
+        return Promise.resolve(
+          ok({ ...release, id: url.split("/release/")[1].split("?")[0], media: [] }),
+        );
+      }
+      return mb()(url);
+    };
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: noisy, readTags: () => Promise.resolve(tags({ isrcs: ["A", "B"] })) },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+  });
+
+  it("asks again about a none an earlier matcher made or that has stood 30 days, never a chosen one", () => {
+    const key = "the artist|the album|18|flac|44100|16";
+    store.setMatch(key, { release: null, how: "none", at: Date.now() });
+    expect(store.matchOf(key)).toBeUndefined();
+    store.setMatch(key, { release: null, how: "none", at: Date.now() - 31 * 864e5, v: 2 });
+    expect(store.matchOf(key)).toBeUndefined();
+    store.setMatch(key, { release: null, how: "none", at: Date.now(), v: 2 });
+    expect(store.matchOf(key)).toMatchObject({ how: "none" });
+    store.setMatch(key, { release: null, how: "none", at: 1, chosen: true });
+    expect(store.matchOf(key)).toMatchObject({ chosen: true });
   });
 
   it("finds it by its release group's track lists with no tags at all", async () => {

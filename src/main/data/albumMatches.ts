@@ -24,6 +24,25 @@ export interface AlbumMatch {
   at: number;
   /** A person chose it: replaced only by another choice, or cleared. */
   chosen?: true;
+  /** The matcher's version that made it (MATCHER_VERSION); absent: the first. */
+  v?: number;
+  /** Made this session and kept nowhere: a share of the asks ran out (lookups/albumMatch). Never
+   *  saved. */
+  unfinished?: true;
+}
+
+/** The matcher's version, raised when it learns to find what it couldn't (2: an ISRC's releases
+ *  reached, 0.18.0), so a "none" an earlier one made is asked about again. */
+export const MATCHER_VERSION = 2;
+/** How long a "none" the matcher made stands before the copy is asked about again: MusicBrainz
+ *  gains releases. A "none" a person chose stands for good. */
+const NONE_STANDS_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether a kept match still stands: a release or a person's choice always; the matcher's
+ *  "none" for 30 days, and only when the matcher that made it is the current one. */
+export function stands(m: AlbumMatch, now = Date.now()): boolean {
+  if (m.release !== null || m.chosen) return true;
+  return (m.v ?? 1) >= MATCHER_VERSION && now - m.at < NONE_STANDS_MS;
 }
 
 const HOWS = new Set<MatchHow>([
@@ -49,6 +68,7 @@ export function isAlbumMatch(v: unknown): v is AlbumMatch {
     HOWS.has(how as MatchHow) &&
     typeof at === "number" &&
     (chosen === undefined || chosen === true) &&
+    (v.v === undefined || typeof v.v === "number") &&
     (how === "none") === (release === null)
   );
 }
@@ -86,9 +106,11 @@ const store = jsonFileStore<Record<string, AlbumMatch>>({
   },
 });
 
-/** A copy's match, by its copy key; undefined when it has none yet. */
+/** A copy's match, by its copy key; undefined when it has none yet, or its "none" no longer
+ *  stands (stands: it is asked about again). */
 export function matchOf(copyKey: string): AlbumMatch | undefined {
-  return store.get()[copyKey];
+  const m = store.get()[copyKey];
+  return m && stands(m) ? m : undefined;
 }
 
 /** Every copy's match. */
@@ -101,7 +123,8 @@ export function allMatches(): Readonly<Record<string, AlbumMatch>> {
 export function setMatch(copyKey: string, match: AlbumMatch): boolean {
   const all = store.get();
   if (all[copyKey]?.chosen && !match.chosen) return false;
-  store.set({ ...all, [copyKey]: match });
+  const { unfinished: _never, ...kept } = match;
+  store.set({ ...all, [copyKey]: kept });
   return true;
 }
 
