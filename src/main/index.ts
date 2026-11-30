@@ -11,7 +11,7 @@ import { syncMediaKeys, watchMediaKeys } from "./app/mediaKeys";
 import { nowPlayingPush, nowPlayingRecalled } from "./app/nowPlaying";
 import { displayServer, displayStreamerConnected, syncDisplay } from "./app/display";
 import { installAppMenu } from "./app/menu";
-import { deviceManager, mcpBridge } from "./app/runtime";
+import { connectedHost, deviceManager, mcpBridge } from "./app/runtime";
 import { catchUpOnResume, noteSuspend, startScheduler } from "./app/scheduler";
 import { hasTray, refreshTrayMenu, syncTray, trayWantsRefresh } from "./app/tray";
 import { startUpdater } from "./app/updater";
@@ -35,12 +35,13 @@ import { LOGIN_ARG, openedAtLogin, startsInTray } from "./app/loginItem";
 import { listeningRecord } from "./data/listeningRecord";
 import { registerIpc } from "./ipc";
 import { artistPrefetchAfterIndex, startArtistPrefetch } from "./lookups/artistPrefetch";
+import { albumMatchPassAfterIndex, startAlbumMatchPass } from "./lookups/albumMatchPass";
 import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
 import * as mediaIndex from "./media/mediaIndex";
 import { deviceLaneReset, refreshServers } from "./media/upnpBrowser";
-import { stopDemoStreamer } from "./servers/demoStreamer";
+import { demoHost, stopDemoStreamer } from "./servers/demoStreamer";
 
 // The main process's lifecycle: the single-instance lock, startup in whenReady, the device's
 // pushes that main itself acts on, sleep and wake, and quitting. The windows live in
@@ -180,10 +181,22 @@ if (!gotLock) {
       lateStep("links", () => serveUrlActions());
       lateStep("schedules", () => startScheduler(deviceManager));
       lateStep("artist pictures", () => startArtistPrefetch());
+      // every album matched to its release, quietly; the files' tags read through the connected
+      // streamer, never the built-in demo's library
+      lateStep("album matches", () =>
+        startAlbumMatchPass(
+          () => {
+            const host = connectedHost();
+            return host && host !== demoHost() ? host : null;
+          },
+          (text) => deviceManager.log("info", "matches", text),
+        ),
+      );
       lateStep("the library index", () =>
         mediaIndex.init((statuses) => {
           deviceManager.setMediaIndex(statuses);
           artistPrefetchAfterIndex();
+          albumMatchPassAfterIndex();
         }),
       );
 

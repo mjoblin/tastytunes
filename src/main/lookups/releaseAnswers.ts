@@ -13,10 +13,13 @@ import { RELEASE_INC, releaseTracks, type MbReleaseAnswer } from "./releaseMatch
  * reads more of it asks again, and nothing is ever matched twice. Only a matched release's answer
  * is kept; a candidate that didn't agree is read and let go.
  */
+/** The most answers kept: a library of more albums than this asks again by id for the oldest. */
+const RELEASES_MAX = 5000;
+
 const store = new EntryStore<MbReleaseAnswer, { tracks: number; title: string }>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "releases",
-  cap: 5000,
+  cap: RELEASES_MAX,
   gzip: true,
   summarize: (r) => ({ tracks: releaseTracks(r).length, title: r.title ?? "" }),
 });
@@ -29,6 +32,13 @@ export const releaseUrl = (id: string): string =>
 /** A kept release's answer, asking nothing; null when it isn't kept. */
 export function keptRelease(id: string): MbReleaseAnswer | null {
   return store.get(id);
+}
+
+/** Whether the store has room for the quiet pass's next answers (lookups/albumMatchPass): it
+ *  stops short of the cap, so a very large library never pushes out its own answers, and leaves
+ *  the rest for the albums someone opens. */
+export function releasesHaveRoom(): boolean {
+  return store.stats().entries < RELEASES_MAX * 0.9;
 }
 
 /** Keeps a matched release's answer. */
