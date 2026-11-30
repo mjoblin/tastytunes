@@ -120,7 +120,7 @@ describe("another recording than the song's original", () => {
   const remake = info("2012", 2015, "Blur", { songYear: 1997 });
 
   it("is not a single released the year after its album: it keeps its video and its album", () => {
-    expect(recordingVideo(single, 264)?.id).toBe("SSbBvKaM6sk");
+    expect(recordingVideo(single, 125)?.id).toBe("SSbBvKaM6sk");
     expect(firstRelease(single, "Greatest Hits")).toEqual({
       year: 1991,
       album: "Blood Sugar Sex Magik",
@@ -142,6 +142,22 @@ describe("the song's video", () => {
     expect(songVideo([a, b], 121)?.id).toBe("bbbbbbbbbbb");
     expect(songVideo([a, b], null)?.id).toBe("aaaaaaaaaaa");
     expect(songVideo([], 121)).toBeNull();
+  });
+
+  it("is none whose length is past half or twice the track's: another cut of the song", () => {
+    const live = { id: "lllllllllll", secs: 1240, preferred: false };
+    const edit = { id: "eeeeeeeeeee", secs: 95, preferred: false };
+    const untimed = { id: "uuuuuuuuuuu", secs: null, preferred: false };
+    // a 10-minute live set and a 1:35 edit for a 4:01 track: neither
+    expect(songVideo([live], 241)).toBeNull();
+    expect(songVideo([edit], 241)).toBeNull();
+    // a long music video with an intro is still the song's (548 s against 708 s)
+    expect(songVideo([{ id: "jjjjjjjjjjj", secs: 708, preferred: false }], 548)?.id).toBe(
+      "jjjjjjjjjjj",
+    );
+    // with none near, one whose length isn't known; a preferred one whatever its length
+    expect(songVideo([live, untimed], 241)?.id).toBe("uuuuuuuuuuu");
+    expect(songVideo([{ ...live, preferred: true }], 241)?.id).toBe("lllllllllll");
   });
 
   it("links YouTube's page for it", () => {

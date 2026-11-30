@@ -15,24 +15,35 @@ export const youtubeUrl = (id: string): string =>
 export const youtubeSearchUrl = (artist: string, title: string): string =>
   `https://www.youtube.com/results?search_query=${encodeURIComponent(`${artist} ${title}`)}`;
 
+/** How far a video's length may be from the track's and still be its video: a music video adds an
+ *  intro or a scene, so up to twice the track or down to half; past that it is another cut of the
+ *  song (a live set, a documentary, an edit). */
+const VIDEO_LENGTH_RATIO = 2;
+
 /** The video to link among a song's: the one Wikidata prefers, else the one whose length is
- *  nearest the track's, else the first. */
+ *  nearest the track's among those within VIDEO_LENGTH_RATIO of it, else one whose length isn't
+ *  known; with every length known and none near, none (the Track tab then offers a search). With
+ *  no track length to judge by, the first. */
 export function songVideo(
   videos: readonly SongVideo[],
   durationSecs: number | null,
 ): SongVideo | null {
   const preferred = videos.find((v) => v.preferred);
   if (preferred) return preferred;
-  if (durationSecs != null) {
-    const timed = videos.filter((v) => v.secs != null);
-    if (timed.length)
-      return timed.reduce((best, v) =>
-        Math.abs((v.secs as number) - durationSecs) < Math.abs((best.secs as number) - durationSecs)
-          ? v
-          : best,
-      );
-  }
-  return videos[0] ?? null;
+  if (durationSecs == null || durationSecs <= 0) return videos[0] ?? null;
+  const near = videos.filter(
+    (v) =>
+      v.secs != null &&
+      v.secs <= durationSecs * VIDEO_LENGTH_RATIO &&
+      v.secs >= durationSecs / VIDEO_LENGTH_RATIO,
+  );
+  if (near.length)
+    return near.reduce((best, v) =>
+      Math.abs((v.secs as number) - durationSecs) < Math.abs((best.secs as number) - durationSecs)
+        ? v
+        : best,
+    );
+  return videos.find((v) => v.secs == null) ?? null;
 }
 
 type SongYears = Pick<TrackInfo, "firstReleased" | "performance" | "wikidataFacts">;
