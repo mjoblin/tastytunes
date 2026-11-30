@@ -84,6 +84,23 @@ export interface ArtistLogo {
 
 /** What MusicBrainz's own artist answer says (0.17.0-rc.5): the facts line's second source, for
  *  an artist Wikidata says less about, read from the request the lookup makes anyway. */
+/** One stint of a member in a band, as MusicBrainz's "member of band" relation says it. */
+export interface BandMember {
+  name: string;
+  /** Their MusicBrainz id, when the answer gives one. */
+  id: string | null;
+  /** When they joined and left, as MusicBrainz dates them ("1992-02-14", "1993"); end null while
+   *  they're in the band, or when it doesn't know. */
+  begin: string | null;
+  end: string | null;
+  /** They left, whether or not MusicBrainz knows when. */
+  ended: boolean;
+  /** Their instruments and voice as MusicBrainz names them ("lead vocals", "drums (drum set)"). */
+  roles: string[];
+  /** An additional member: on tour, or alongside the band rather than in it. */
+  additional: boolean;
+}
+
 export interface MbArtistFacts {
   /** A group (Group, Orchestra, Choir) or a person, when MusicBrainz types it so. */
   kind: "group" | "person" | null;
@@ -95,6 +112,11 @@ export interface MbArtistFacts {
   beginArea: string | null;
   /** A group's members, the current ones (all of them when none is current), in its order. */
   members: string[];
+  /** A group's whole lineup over the years (0.18.0, the Liner Notes band chart): every member's
+   *  stints with their dates and instruments, the band first by when they joined, additional
+   *  members after; empty for a person. Absent on an answer saved before it was read: asked again
+   *  when someone looks. */
+  lineup?: BandMember[];
   /** Its links by kind: the official homepage and its Bandcamp page. */
   website: string | null;
   bandcamp: string | null;

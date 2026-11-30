@@ -20,25 +20,15 @@ import { ArtImage } from "@/components/media/ArtImage";
  * missing one's from the Cover Art Archive by its release group, only with Missing album art on,
  * else a plain sleeve.
  */
-export function ArtistRun({ name }: { name: string }): React.JSX.Element | null {
-  const albums = useArtistAlbums(name);
+export function ArtistRun({
+  albums,
+}: {
+  /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
+  albums: ArtistAlbum[] | null;
+}): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const saveSettings = useStore((s) => s.saveSettings);
-  const saved = useStore((s) => s.settings.linerAlbumKinds);
-  const present = useMemo(
-    () => KINDS.filter(([k]) => albums?.some((a) => a.kind === k)).map(([k]) => k),
-    [albums],
-  );
+  const { present, shown, toggle } = useAlbumKinds(albums);
   if (!albums?.length) return null;
-  // the kinds kept, of those this artist has; none of them here shows everything they have
-  const chosen = present.filter((k) => saved.includes(k));
-  const shown = chosen.length > 0 ? chosen : present;
-  const toggle = (k: AlbumKind): void => {
-    const next = shown.includes(k) ? shown.filter((x) => x !== k) : [...shown, k];
-    // the kinds this artist lacks keep their place in the choice
-    const kept = saved.filter((x) => !present.includes(x));
-    void saveSettings({ linerAlbumKinds: [...kept, ...next] });
-  };
   const list = albums.filter((a) => shown.includes(a.kind));
   const have = list.filter((a) => a.copy).length;
   const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
@@ -170,10 +160,37 @@ function PlainSleeve({ title }: { title: string }): React.JSX.Element {
   );
 }
 
+/**
+ * The kinds of album shown, the same for the shelf and the band chart: the kinds kept in settings
+ * of those this artist has, or all they have when none of those (the choice stays as it was for
+ * the next artist); a toggle keeps the kinds this artist lacks in the choice.
+ */
+export function useAlbumKinds(albums: ArtistAlbum[] | null): {
+  present: AlbumKind[];
+  shown: AlbumKind[];
+  toggle(k: AlbumKind): void;
+} {
+  const saveSettings = useStore((s) => s.saveSettings);
+  const saved = useStore((s) => s.settings.linerAlbumKinds);
+  const present = useMemo(
+    () => KINDS.filter(([k]) => albums?.some((a) => a.kind === k)).map(([k]) => k),
+    [albums],
+  );
+  const chosen = present.filter((k) => saved.includes(k));
+  const shown = chosen.length > 0 ? chosen : present;
+  const toggle = (k: AlbumKind): void => {
+    const next = shown.includes(k) ? shown.filter((x) => x !== k) : [...shown, k];
+    const kept = saved.filter((x) => !present.includes(x));
+    void saveSettings({ linerAlbumKinds: [...kept, ...next] });
+  };
+  return { present, shown, toggle };
+}
+
 /** The artist's albums from main, asked once a name (main keeps them across sessions). */
-function useArtistAlbums(name: string): ArtistAlbum[] | null {
+export function useArtistAlbums(name: string): ArtistAlbum[] | null {
   const [got, setGot] = useState<{ name: string; albums: ArtistAlbum[] | null } | null>(null);
   useEffect(() => {
+    if (!name) return;
     let live = true;
     void tt
       .artistAlbums(name)

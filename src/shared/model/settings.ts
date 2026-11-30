@@ -574,6 +574,9 @@ export interface AppSettings {
   /** The kinds of album the Liner Notes screen's artist albums show (0.18.0), the same for every
    *  artist: studio albums at first. */
   linerAlbumKinds: AlbumKind[];
+  /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
+   *  players in turn. */
+  linerBandChartBy: "member" | "instrument";
   /** Last-selected Device-screen tab (tabs appear only on tone-capable streamers). */
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
@@ -747,6 +750,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   diagnosticsTab: "smoip",
   diagnosticsHeight: 288,
   linerAlbumKinds: ["studio"],
+  linerBandChartBy: "member",
   deviceTab: "streamer",
   panelWidth: 400,
   miniBounds: null,

@@ -15,7 +15,8 @@ import {
 import { TrackMeasures } from "./TrackMeasures";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
-import { ArtistRun } from "./ArtistRun";
+import { ArtistRun, useArtistAlbums } from "./ArtistRun";
+import { BandChart } from "./BandChart";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
@@ -170,6 +171,7 @@ export function TheArtist({
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
+  const albums = useArtistAlbums(name ?? "");
   if (!name || status !== "ready" || !info) return null;
   const own = artistNotes(info);
   return (
@@ -194,7 +196,8 @@ export function TheArtist({
           </NotesLinkChips>
         </LinkRow>
       )}
-      <ArtistRun name={name} />
+      <ArtistRun albums={albums} />
+      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
       <WorkedWith name={name} />
     </Part>
   );

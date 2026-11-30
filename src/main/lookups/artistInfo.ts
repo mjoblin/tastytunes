@@ -6,7 +6,7 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames, type ArtistInfo, type MbArtistFacts } from "@shared/model";
+import { creditNames, type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import {
   MB,
@@ -48,9 +48,56 @@ interface MbArtistAnswer {
     MbRelation & {
       direction?: string;
       ended?: boolean;
-      artist?: { name?: string };
+      begin?: string | null;
+      end?: string | null;
+      attributes?: string[];
+      artist?: { id?: string; name?: string };
     }
   >;
+}
+
+/** The attributes of a membership that aren't instruments: whether they were there from the
+ *  start, and whether they were an additional member. */
+const NOT_ROLES = new Set(["original", "additional", "founder"]);
+
+/**
+ * A GROUP'S LINEUP OVER THE YEARS (0.18.0, the Liner Notes band chart): its "member of band"
+ * relations pointing back at it, one stint each. MusicBrainz answers a relation per instrument
+ * (Rivers Cuomo's lead vocals, guitar and keyboard are three), so relations of one person with
+ * the same dates are one stint with every instrument; a person who left and came back has two.
+ * The band first by when they joined (undated last), additional members after.
+ */
+export function lineupOf(body: MbArtistAnswer): BandMember[] {
+  const stints = new Map<string, BandMember>();
+  for (const r of body.relations ?? []) {
+    if (r.type !== "member of band" || r.direction !== "backward" || !r.artist?.name) continue;
+    const attrs = (r.attributes ?? []).map((a) => a.trim()).filter(Boolean);
+    const additional = attrs.includes("additional");
+    const begin = r.begin?.trim() || null;
+    const end = r.end?.trim() || null;
+    const key = [r.artist.id ?? r.artist.name, begin, end, additional].join("|");
+    const roles = attrs.filter((a) => !NOT_ROLES.has(a));
+    const was = stints.get(key);
+    if (was) {
+      for (const role of roles) if (!was.roles.includes(role)) was.roles.push(role);
+      was.ended ||= r.ended === true || end != null;
+    } else
+      stints.set(key, {
+        name: r.artist.name,
+        id: r.artist.id ?? null,
+        begin,
+        end,
+        ended: r.ended === true || end != null,
+        roles,
+        additional,
+      });
+  }
+  return [...stints.values()].sort(
+    (a, b) =>
+      Number(a.additional) - Number(b.additional) ||
+      (a.begin ?? "9999").localeCompare(b.begin ?? "9999") ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
@@ -81,6 +128,7 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
     end: text(body["life-span"]?.end),
     beginArea: text(body["begin-area"]?.name),
     members: kind === "group" ? members : [],
+    lineup: kind === "group" ? lineupOf(body) : [],
     website: link("official homepage"),
     bandcamp: link("bandcamp"),
   };
@@ -186,9 +234,15 @@ export async function fetchArtistInfo(
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's
- *  facts or the Wikidata entry were read. The one test the lookup and the export share. */
+ *  facts, the Wikidata entry or the lineup were read. The one test the lookup and the export
+ *  share. */
 export function artistBehind(a: ArtistInfo): boolean {
-  return a.wikidata === undefined || a.musicbrainzFacts === undefined;
+  return (
+    a.wikidata === undefined ||
+    a.musicbrainzFacts === undefined ||
+    // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
+    (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined)
+  );
 }
 
 /** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or

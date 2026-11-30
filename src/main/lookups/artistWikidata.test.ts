@@ -185,7 +185,10 @@ describe("MusicBrainz's own artist answer", () => {
     const body = JSON.parse(
       readFileSync(join(__dirname, "__fixtures__", "musicbrainz-artist-blur.json"), "utf8"),
     ) as Parameters<typeof mbArtistFacts>[0];
-    expect(mbArtistFacts(body)).toEqual({
+    const { lineup, ...facts } = mbArtistFacts(body);
+    // the lineup over the years has its own tests (lineup.test.ts)
+    expect(lineup?.length).toBeGreaterThan(0);
+    expect(facts).toEqual({
       kind: "group",
       begin: "1990",
       end: null,

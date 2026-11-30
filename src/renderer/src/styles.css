@@ -194,6 +194,14 @@
   /* neutral overlay tints that flip with the theme (hover washes, tracks) */
   --color-veil: rgb(255 255 255 / 0.05);
   --color-veil2: rgb(255 255 255 / 0.1);
+  /* the band chart's instruments (0.18.0, Liner Notes): Wikipedia's members-chart hues, muted to
+     sit on the faceplate (light deepens them, below) */
+  --color-role-voc: #d4685f;
+  --color-role-drm: #d99a48;
+  --color-role-bass: #5f93d6;
+  --color-role-gtr: #78b36c;
+  --color-role-key: #a883d4;
+  --color-role-other: #9c9486;
 }
 
 /* light theme: warm paper + aluminum faceplate */
@@ -218,6 +226,12 @@
   --color-bg: #f2eee6;
   --color-panel: #eae5da;
   --color-raised: #e0dacc;
+  --color-role-voc: #b84a40;
+  --color-role-drm: #b5761f;
+  --color-role-bass: #3a6fb5;
+  --color-role-gtr: #4c8e40;
+  --color-role-key: #8458b8;
+  --color-role-other: #6f685a;
   /* Firmer ink and edges: paper offers no glow to carry definition. */
   --color-edge: rgb(30 20 5 / 0.14);
   --color-edge2: rgb(30 20 5 / 0.26);
@@ -1364,4 +1378,13 @@ img {
   .display-page [data-controls-shown] [data-display-clock] {
     opacity: 0;
   }
+}
+
+/* the band chart's additional members (0.18.0, Liner Notes): their bar hatched over its color */
+.band-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(0 0 0 / 0.38) 0 2px,
+    transparent 2px 5px
+  ) !important;
 }
