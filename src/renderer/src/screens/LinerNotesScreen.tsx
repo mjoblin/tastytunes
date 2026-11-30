@@ -139,7 +139,7 @@ function Leaves({
             className="hidden @min-[56rem]:block bg-edge2 shadow-[0_0_22px_6px_rgb(0_0_0/0.28)]"
           />
           <Leaf side="right" label="The notes">
-            {!subject.held && <ThisTrack subject={subject} />}
+            {!subject.held && <ThisTrack subject={subject} copy={copy} />}
             {subject.held !== "artist" && (
               <TheAlbum subject={subject} copy={copy} settled={settled} />
             )}

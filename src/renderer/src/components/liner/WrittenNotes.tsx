@@ -19,6 +19,7 @@ import { ArtistRun } from "./ArtistRun";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
+import { YouMayNotKnow } from "./YouMayNotKnow";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -63,7 +64,14 @@ function useAskedNames(subject: LinerSubject): LinerSubject["notes"] | null {
   return on && !subject.isRadio ? subject.notes : null;
 }
 
-export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Element {
+export function ThisTrack({
+  subject,
+  copy,
+}: {
+  subject: LinerSubject;
+  /** The copy the track is on, its place among the tracks (for one thing you may not know). */
+  copy: TrackOnCopy | null;
+}): React.JSX.Element {
   const names = useAskedNames(subject);
   const query = names ? notesQueryOf(names) : null;
   const track = useTrackNotes(query, { active: query != null, refresh: 0 });
@@ -93,6 +101,7 @@ export function ThisTrack({ subject }: { subject: LinerSubject }): React.JSX.Ele
       )}
       {leading.open}
       {info && <Lineage info={info} />}
+      {copy && subject.playing && <YouMayNotKnow copy={copy} />}
       {live && <LyricsFollowing />}
       {hasLinks(links) && (
         <LinkRow>
