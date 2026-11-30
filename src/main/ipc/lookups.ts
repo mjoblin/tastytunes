@@ -246,7 +246,7 @@ export function registerLookupsIpc(): void {
     getSettings().artistInfo &&
     typeof query?.artist === "string" &&
     typeof query?.title === "string"
-      ? fetchTrackInfo(query, !!force)
+      ? fetchTrackInfo(query, !!force, connectedHost())
       : null,
   );
   // an album's cover when its own is missing or failed: the same album in another library first

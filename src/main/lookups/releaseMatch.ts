@@ -30,6 +30,8 @@ export interface MbReleaseTrack {
     length?: number | null;
     isrcs?: string[];
     "first-release-date"?: string;
+    /** Its credits, its song with the song's own links, and its own links (trackInfo reads them). */
+    relations?: Array<Record<string, unknown>>;
   };
 }
 
@@ -45,6 +47,8 @@ export interface MbReleaseAnswer {
   "label-info"?: Array<{ "catalog-number"?: string | null; label?: { name?: string } | null }>;
   "release-group"?: { id: string; "first-release-date"?: string };
   media?: Array<{ position?: number; format?: string | null; tracks?: MbReleaseTrack[] }>;
+  /** What the Cover Art Archive holds for it. */
+  "cover-art-archive"?: { artwork?: boolean; count?: number; back?: boolean };
 }
 
 /** A release as a search or a release group's listing names it: enough to choose which to ask. */
@@ -87,6 +91,10 @@ const LENGTH_SLACK_SHARE = 0.02;
 const LENGTHS_AGREE = 0.8;
 const TITLES_AGREE = 0.6;
 
+/** Whether a release track's length (ms) and a copy track's (seconds) are one recording's. */
+const sameLength = (ms: number, secs: number): boolean =>
+  Math.abs(ms / 1000 - secs) <= Math.max(LENGTH_SLACK_SECS, secs * LENGTH_SLACK_SHARE);
+
 /** Whether a release's track list is this copy's: the same count, and most of the lengths known
  *  on both sides agreeing, and most titles too (where no length is known, the titles alone). */
 export function trackListAgrees(copy: readonly CopyTrack[], release: MbReleaseAnswer): boolean {
@@ -100,8 +108,7 @@ export function trackListAgrees(copy: readonly CopyTrack[], release: MbReleaseAn
     const ms = t.length ?? t.recording?.length ?? null;
     if (ms != null && c.secs != null) {
       known++;
-      if (Math.abs(ms / 1000 - c.secs) <= Math.max(LENGTH_SLACK_SECS, c.secs * LENGTH_SLACK_SHARE))
-        lengths++;
+      if (sameLength(ms, c.secs)) lengths++;
     }
     if (titleCore(c.title) === titleCore(t.title ?? t.recording?.title)) titles++;
   });
@@ -109,6 +116,28 @@ export function trackListAgrees(copy: readonly CopyTrack[], release: MbReleaseAn
   if (known === 0) return titlesAgree;
   // every length agreeing is the copy, whatever its titles say (a foreign-language edition)
   return lengths === known || (lengths / known >= LENGTHS_AGREE && titlesAgree);
+}
+
+/** Whether a copy's track and a release's track at its place are one: the length agreeing, or
+ *  with either length unknown the title. */
+function sameTrack(c: CopyTrack, t: MbReleaseTrack): boolean {
+  const ms = t.length ?? t.recording?.length ?? null;
+  if (ms != null && c.secs != null) return sameLength(ms, c.secs);
+  return titleCore(c.title) === titleCore(t.title ?? t.recording?.title);
+}
+
+/** The release's track at a copy's track's place (the copy matched to the release, so the two run
+ *  in one order), when the two agree; null when they don't, or the place is past the release's
+ *  end. */
+export function releaseTrackAt(
+  copy: readonly CopyTrack[],
+  at: number,
+  release: MbReleaseAnswer,
+): MbReleaseTrack | null {
+  const tracks = releaseTracks(release);
+  if (at < 0 || at >= copy.length || tracks.length !== copy.length) return null;
+  const t = tracks[at];
+  return t.recording && sameTrack(copy[at], t) ? t : null;
 }
 
 /** What to ask MusicBrainz, strongest first. */

@@ -37,16 +37,18 @@ export function keepRelease(answer: MbReleaseAnswer): void {
 }
 
 /**
- * A release's answer: the kept one, else asked (on the urgent lane when someone is looking).
- * null when MusicBrainz knows no such release; undefined when it didn't answer (asked again
- * later). An answer asked here is not kept: the match keeps the one it takes.
+ * A release's answer: the kept one, else asked (on the urgent lane when someone is looking);
+ * `fresh` asks whatever is kept (a look asked again). null when MusicBrainz knows no such
+ * release; undefined when it didn't answer (asked again later). An answer asked here is not
+ * kept: whoever takes it keeps it.
  */
 export async function releaseAnswer(
   id: string,
   urgent: boolean,
   ask: (url: string, urgent: boolean) => ReturnType<typeof mbFetch> = mbFetch,
+  fresh = false,
 ): Promise<MbReleaseAnswer | null | undefined> {
-  const kept = store.get(id);
+  const kept = fresh ? null : store.get(id);
   if (kept) return kept;
   const got = await ask(releaseUrl(id), urgent);
   if (got.kind === "missing") return null;

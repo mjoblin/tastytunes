@@ -5,6 +5,7 @@ import type { FileTags } from "./fileTags";
 import {
   asksFor,
   candidatesOf,
+  releaseTrackAt,
   releaseTracks,
   trackListAgrees,
   type CopyTrack,
@@ -64,6 +65,27 @@ describe("whether a release is this copy", () => {
     // an edition's suffix is the same title
     const remastered = copy.map((c) => ({ ...c, title: `${c.title} (2012 Remaster)`, secs: null }));
     expect(trackListAgrees(remastered, release)).toBe(true);
+  });
+});
+
+describe("a track at its place on the release", () => {
+  it("takes the release's track at the copy's track's place, its length agreeing", () => {
+    expect(releaseTrackAt(copy, 1, release)?.title).toBe("Song 2");
+  });
+
+  it("refuses a place whose length disagrees, past either end, or another count", () => {
+    const long = copy.map((c, i) => (i === 1 ? { ...c, secs: (c.secs ?? 0) + 240 } : c));
+    expect(releaseTrackAt(long, 1, release)).toBeNull();
+    expect(releaseTrackAt(copy, -1, release)).toBeNull();
+    expect(releaseTrackAt(copy, 18, release)).toBeNull();
+    expect(releaseTrackAt(copy.slice(1), 1, release)).toBeNull();
+  });
+
+  it("takes the title where a length isn't known", () => {
+    const untimed = copy.map((c) => ({ ...c, secs: null }));
+    expect(releaseTrackAt(untimed, 1, release)?.title).toBe("Song 2");
+    const renamed = untimed.map((c, i) => (i === 1 ? { ...c, title: "Song 3" } : c));
+    expect(releaseTrackAt(renamed, 1, release)).toBeNull();
   });
 });
 

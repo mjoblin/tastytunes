@@ -17,6 +17,7 @@ import { getPlaylists } from "../../data/playlists";
 import { listeningRecord } from "../../data/listeningRecord";
 import { choiceOf, pickedPath, resolveChoice } from "../../data/artistChoices";
 import { pools as indexPools } from "../../media/mediaIndex";
+import { keptMatchOf } from "../../lookups/albumMatch";
 import { audioRes, refreshServers } from "../../media/upnpBrowser";
 import { albumDrMap, audioAnalysisGet } from "../../lookups/audioAnalysis";
 import { artHostTrust, fetchPicture } from "../../lookups/artFetch";
@@ -223,7 +224,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         getSettings().artistInfo,
         fill,
         () => cachedTrackInfo(q),
-        () => fetchTrackInfo(q),
+        () => fetchTrackInfo(q, false, host()),
         trackNeedsLook,
       );
     },
@@ -253,8 +254,11 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
       ),
     // the archive is asked only with Missing album art on, as for a missing cover (the switch
     // that names it), and its release group comes from Liner notes' answer
-    releaseArt: (group, tracks, fill) =>
-      getSettings().artistInfo && !getSettings().albumArtLookup
+    releaseArt: (group, tracks, fill, album) => {
+      // the copy's own pressing, when it is matched to one: the match the tracks' credits made or
+      // read (asked before the scans), never one made for the scans
+      const matched = album ? (keptMatchOf(album, indexPools())?.release ?? null) : null;
+      return getSettings().artistInfo && !getSettings().albumArtLookup
         ? Promise.resolve({
             kind: "cannot",
             why: "Missing album art is switched off in Settings › Connections, so the Cover Art Archive isn't asked.",
@@ -264,9 +268,10 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         : lookup(
             getSettings().artistInfo,
             fill,
-            () => cachedReleaseArt(group, tracks),
-            () => fetchReleaseArt(group, tracks),
-          ),
+            () => cachedReleaseArt(group, tracks, matched),
+            () => fetchReleaseArt(group, tracks, matched),
+          );
+    },
     artistPictures: async (artist, fill, late = false) => {
       const offers: ArtistPictureOffer[] = [];
       const online = getSettings().artistInfo;

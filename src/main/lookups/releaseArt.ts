@@ -1,6 +1,8 @@
 import { DiskCache } from "./diskCache";
 import { MB, getJson, mbFetch } from "./mb";
 import { CAA } from "./coverArt";
+import { keptRelease } from "./releaseAnswers";
+import { releaseTracks } from "./releaseMatch";
 
 /**
  * ONE RELEASE'S SCANS ON THE COVER ART ARCHIVE (0.17.0, export for an agent, under fill): the back
@@ -12,6 +14,10 @@ import { CAA } from "./coverArt";
  * agent waits), then the chosen release's listing from the archive. The pictures themselves are
  * fetched by the export through the app's one picture path; this keeps only the listing,
  * a settled none included (a transient failure never is).
+ * A COPY MATCHED TO ITS RELEASE (0.18.0, Liner Notes step 1) is its own pressing: its scans are
+ * asked for first, one request to the archive and none to MusicBrainz (the match kept the
+ * release's answer). When the archive holds none of that pressing, another of the album's is
+ * chosen as above, and named.
  */
 
 export interface ReleaseImage {
@@ -118,27 +124,59 @@ export function imagesOf(listing: { images?: CaaImage[] }): ReleaseImage[] {
 }
 
 const cache = new DiskCache<ReleaseArt>("releaseart", 200);
-const keyOf = (releaseGroup: string, tracks: number | null): string =>
-  `${releaseGroup}|${tracks ?? ""}`;
+/** `matched`: the copy's own release, when it is matched to one. */
+const keyOf = (releaseGroup: string, tracks: number | null, matched: string | null): string =>
+  `${releaseGroup}|${tracks ?? ""}${matched ? `|${matched}` : ""}`;
 
 /** The cache's answer without asking anyone: the scans, null for a settled none, or undefined
  *  when nothing is known (an export without fill reads only this). */
 export function cachedReleaseArt(
   releaseGroup: string,
   tracks: number | null,
+  matched: string | null = null,
 ): ReleaseArt | null | undefined {
-  const key = keyOf(releaseGroup, tracks);
+  const key = keyOf(releaseGroup, tracks, matched);
   return cache.has(key) ? (cache.get(key) ?? null) : undefined;
 }
 
-/** The chosen release's scans for a release group, null when it has none (settled), or
- *  "unreachable" when MusicBrainz or the archive didn't answer. */
+/** The matched release's own scans: null when the archive holds none of it, "unreachable" when
+ *  it didn't answer. Its country, date and formats from its kept answer, which the match kept. */
+async function matchedScans(id: string): Promise<ReleaseArt | null | "unreachable"> {
+  const answer = keptRelease(id);
+  // the release's answer says what the archive holds, so a pressing with none isn't asked
+  if (answer?.["cover-art-archive"] && !answer["cover-art-archive"].count) return null;
+  const scans = await getJson("caa", `${CAA}/release/${encodeURIComponent(id)}`);
+  if (scans.kind === "error") return "unreachable";
+  const images = scans.kind === "ok" ? imagesOf(scans.body as { images?: CaaImage[] }) : [];
+  if (images.length === 0) return null;
+  return {
+    release: `https://musicbrainz.org/release/${id}`,
+    country: answer?.country ?? null,
+    date: answer?.date || null,
+    formats: (answer?.media ?? []).flatMap((m) => (m.format ? [m.format] : [])),
+    tracks: answer ? releaseTracks(answer).length || null : null,
+    images,
+  };
+}
+
+/** The scans for an album: its own pressing's when it is matched to one (`matched`) and the
+ *  archive holds them, else the chosen release's for its release group; null when there are none
+ *  (settled), or "unreachable" when MusicBrainz or the archive didn't answer. */
 export async function fetchReleaseArt(
   releaseGroup: string,
   tracks: number | null,
+  matched: string | null = null,
 ): Promise<ReleaseArt | null | "unreachable"> {
-  const key = keyOf(releaseGroup, tracks);
+  const key = keyOf(releaseGroup, tracks, matched);
   if (cache.has(key)) return cache.get(key) ?? null;
+  if (matched) {
+    const own = await matchedScans(matched);
+    if (own === "unreachable") return own;
+    if (own) {
+      cache.set(key, own);
+      return own;
+    }
+  }
   const listed = await mbFetch(
     `${MB}/ws/2/release?release-group=${encodeURIComponent(releaseGroup)}&inc=media&fmt=json&limit=100`,
     true,

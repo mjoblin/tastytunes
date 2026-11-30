@@ -1,4 +1,7 @@
-// Track context: who is actually ON the playing recording. MusicBrainz
+// Track context: who is actually ON the playing recording. A track the library holds on an album
+// copy matched to its release (0.18.0, lookups/releaseTrack) is read from the release's kept
+// answer, which holds every track's recording, credits and song: no MusicBrainz call (the first
+// track of a copy not yet matched makes its match). Any other track: MusicBrainz
 // recording search -> recording lookup (performer + production relationships)
 // -> linked work lookup (composer/lyricist). Three calls through mb.ts's
 // 1 rps gate, so a lookup takes a few seconds cold; results cache per
@@ -17,6 +20,7 @@ import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
+import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
@@ -149,7 +153,8 @@ interface MbArtistRel {
   "target-type"?: string;
   attributes?: string[];
   artist?: { name?: string };
-  work?: { id?: string };
+  /** The song; a release's answer carries the song's own links with it. */
+  work?: { id?: string; relations?: MbArtistRel[] };
 }
 
 // MB relationship types -> the drawer's three groups. Instruments and vocal
@@ -243,9 +248,82 @@ export function trackNeedsLook(a: TrackInfo): boolean {
   return factsUnfilled(a.wikidata, a.wikidataFacts);
 }
 
+/**
+ * Fills a recording's answer from its links: its credits, how it performs its song, and the
+ * song's writers, summary and facts. A medley links several songs: the first's writers are read
+ * (one hop is the budget this tab has), and no summary, since the first song is one part of it.
+ * `songLinks` are the song's own links, asked for (the search path) or read from the release's
+ * answer; null when they didn't answer. Whether every answer came.
+ */
+async function fillFromLinks(
+  result: TrackInfo,
+  rels: MbArtistRel[],
+  songLinks: (workId: string) => Promise<MbArtistRel[] | null>,
+): Promise<boolean> {
+  const seen = new Set<string>();
+  collect(
+    rels.filter((r) => r["target-type"] === "artist" || r.artist),
+    result,
+    seen,
+  );
+  const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
+  result.performance = performanceOf(rels, workIds);
+  if (!workIds[0]) return true;
+  const workRels = await songLinks(workIds[0]);
+  if (workRels == null) return false;
+  collect(
+    workRels.filter((r) => WRITING_TYPES.has(r.type?.toLowerCase() ?? "")),
+    result,
+    seen,
+  );
+  if (workIds.length !== 1) return true;
+  // the song's Wikidata entry is the work's, read with it (the tab is someone looking); its
+  // Wikipedia summary costs no MusicBrainz call (0.17.0)
+  const wiki = await wikipediaFromRels(workRels, { readEntity: true });
+  result.summary = wiki.summary;
+  result.wikipediaUrl = wiki.wikipediaUrl;
+  result.wikidata = wiki.wikidata;
+  result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readSongFacts);
+  return wiki.definitive;
+}
+
+/** A track's answer read from its copy's release (lookups/releaseTrack): the release's recording
+ *  at the track's place, its credits and its song as the release's answer holds them, and the
+ *  album's year as its release group's first. Whether every answer came. */
+async function fromRelease(
+  { release, track }: MatchedTrack,
+  title: string,
+): Promise<{ result: TrackInfo; definitive: boolean }> {
+  const rec = track.recording!;
+  const recTitle = rec.title ?? track.title ?? title;
+  const result: TrackInfo = {
+    title: nameKey(recTitle) === nameKey(title) ? recTitle : title,
+    performers: [],
+    production: [],
+    writing: [],
+    musicbrainzUrl: `https://musicbrainz.org/recording/${rec.id}`,
+    summary: null,
+    wikipediaUrl: null,
+    wikidata: null,
+    wikidataFacts: null,
+    performance: [],
+    firstReleased: rec["first-release-date"] || null,
+    albumYear: yearOf(release["release-group"]?.["first-release-date"]) ?? yearOf(release.date),
+  };
+  const rels = (rec.relations ?? []) as MbArtistRel[];
+  const definitive = await fillFromLinks(result, rels, (id) =>
+    Promise.resolve(rels.find((r) => r.work?.id === id)?.work?.relations ?? []),
+  );
+  return { result, definitive };
+}
+
+/** The track's answer: held, read from its copy's release, or looked up by its names (see the
+ *  file's note). `force` bypasses what is held (the panel's refresh); `host` is the connected
+ *  streamer, through which a copy's first match reads its files' tags. */
 export async function fetchTrackInfo(
   query: TrackInfoQuery,
-  force = false,
+  force: boolean,
+  host: string | null,
 ): Promise<TrackInfo | null> {
   const artist = query.artist.trim();
   const title = query.title.trim();
@@ -258,6 +336,15 @@ export async function fetchTrackInfo(
     const hit = cache.get(key) ?? null;
     if (!hit) return null;
     return lookedAt(cache, key, hit, readSongFacts);
+  }
+
+  // a track on a matched copy: read from its release, asking MusicBrainz nothing
+  const onRelease = await matchedTrackOf(query, force, host).catch(() => null);
+  if (onRelease) {
+    const read = await fromRelease(onRelease, title);
+    const result = await withFacts(read.result, readSongFacts);
+    if (read.definitive) cache.set(key, result);
+    return result;
   }
 
   let result: TrackInfo | null = null;
@@ -296,49 +383,18 @@ export async function fetchTrackInfo(
       firstReleased: match["first-release-date"] || null,
       albumYear: albumYearOf(match, album),
     };
-    const seen = new Set<string>();
-
     const recGot = await ask(`${MB}/ws/2/recording/${match.id}?inc=artist-rels+work-rels&fmt=json`);
     if (recGot.kind !== "ok") {
       definitive = false; // credit state unknown — show the match, retry later
     } else {
+      // writers live on the WORK, one hop away: its own lookup
       const rels = (recGot.body as { relations?: MbArtistRel[] }).relations ?? [];
-      collect(
-        rels.filter((r) => r["target-type"] === "artist" || r.artist),
-        result,
-        seen,
-      );
-
-      // Writers live on the WORK, one hop away. Medleys can link several
-      // works; the first linked work covers the common case, and one hop is
-      // the budget this tab has. The same call brings the work's links, so the
-      // song's Wikipedia summary costs no MusicBrainz call (0.17.0); a medley's
-      // first work is one part of it, so only a recording of ONE work gets one.
-      const workIds = [...new Set(rels.flatMap((r) => (r.work?.id ? [r.work.id] : [])))];
-      const workId = workIds[0];
-      result.performance = performanceOf(rels, workIds);
-      if (workId) {
+      definitive = await fillFromLinks(result, rels, async (workId) => {
         const workGot = await ask(`${MB}/ws/2/work/${workId}?inc=artist-rels+url-rels&fmt=json`);
-        if (workGot.kind !== "ok") {
-          definitive = false;
-        } else {
-          const workRels = (workGot.body as { relations?: MbArtistRel[] }).relations ?? [];
-          collect(
-            workRels.filter((r) => WRITING_TYPES.has(r.type?.toLowerCase() ?? "")),
-            result,
-            seen,
-          );
-          if (workIds.length === 1) {
-            // the song's Wikidata entry is the work's, read with it (the tab is someone looking)
-            const wiki = await wikipediaFromRels(workRels, { readEntity: true });
-            result.summary = wiki.summary;
-            result.wikipediaUrl = wiki.wikipediaUrl;
-            result.wikidata = wiki.wikidata;
-            result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readSongFacts);
-            if (!wiki.definitive) definitive = false;
-          }
-        }
-      }
+        return workGot.kind === "ok"
+          ? ((workGot.body as { relations?: MbArtistRel[] }).relations ?? [])
+          : null;
+      });
     }
   }
   // no match / low score with an OK search: an answer — cache the null

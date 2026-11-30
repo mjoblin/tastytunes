@@ -1,11 +1,10 @@
-import { albumCopyOf, type MediaNode } from "@shared/model";
+import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { matchOf, setMatch, type AlbumMatch, type MatchHow } from "../data/albumMatches";
 import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
 import { albumSearchTitle, cachedAlbumInfo } from "./albumInfo";
 import { fileTagsAt, type FileTags } from "./fileTags";
 import { audioResUrl } from "../media/upnpBrowser";
-import { connectedHost } from "../app/runtime";
 import { keepRelease, releaseAnswer } from "./releaseAnswers";
 import {
   asksFor,
@@ -40,15 +39,16 @@ export interface MatchDeps {
   readTags(track: MediaNode): Promise<FileTags | null>;
 }
 
-const defaults: MatchDeps = {
+/** MusicBrainz, and the files read through the streamer at `host` (its media browser gives a
+ *  track's address); with no streamer connected, no tags are read. */
+export const matchDeps = (host: string | null): MatchDeps => ({
   ask: mbFetch,
   readTags: async (track) => {
-    const host = connectedHost();
     if (!host || !track.serverUdn) return null;
     const url = await audioResUrl(host, track.serverUdn, track.id).catch(() => null);
     return url ? fileTagsAt(url).catch(() => null) : null;
   },
-};
+});
 
 /** The tracks whose tags are read: the first, and one from the middle (an ISRC of a second
  *  recording narrows a compilation's many releases). */
@@ -64,20 +64,49 @@ function listedIn(body: unknown): MbReleaseListed[] {
   return [...(b?.releases ?? []), ...(b?.recordings ?? []).flatMap((r) => r.releases ?? [])];
 }
 
+/** The matches being made, by copy key: a second look at a copy while its match is being made
+ *  (the Track tab and an export, two tracks of one album) waits for that one. */
+const making = new Map<string, Promise<AlbumMatch | null>>();
+
 /**
  * A copy's release: its kept match, else one made now and kept. null when a request went
- * unanswered (nothing kept; asked again later).
+ * unanswered (nothing kept; asked again later). `tracks` are the copy's own, in running order.
  */
 export async function matchAlbum(
   album: MediaNode,
   tracks: readonly MediaNode[],
   opts: { urgent: boolean },
-  deps: MatchDeps = defaults,
+  deps: MatchDeps,
 ): Promise<AlbumMatch | null> {
   const copy = album.copy ?? albumCopyOf(album, tracks);
   const kept = matchOf(copy.key);
   if (kept) return kept;
   if (tracks.length === 0) return null;
+  const going = making.get(copy.key);
+  if (going) return going;
+  const made = makeMatch(album, tracks, copy.key, opts, deps).finally(() =>
+    making.delete(copy.key),
+  );
+  making.set(copy.key, made);
+  return made;
+}
+
+/** The kept match of an album the indexes hold (by its copy), asking nothing; null with none. */
+export function keptMatchOf(
+  album: Pick<MediaNode, "id" | "serverUdn"> & { copy?: AlbumCopy },
+  pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
+): AlbumMatch | null {
+  const copy = copyOfNode(album, pools);
+  return (copy && matchOf(copy.key)) ?? null;
+}
+
+async function makeMatch(
+  album: MediaNode,
+  tracks: readonly MediaNode[],
+  copyKey: string,
+  opts: { urgent: boolean },
+  deps: MatchDeps,
+): Promise<AlbumMatch | null> {
   const copyTracks: CopyTrack[] = tracks.map((t) => ({ title: t.title, secs: t.durationSecs }));
   const tags = await Promise.all(tagged(tracks).map((t) => deps.readTags(t)));
   let unanswered = false;
@@ -139,13 +168,13 @@ export async function matchAlbum(
       if (!answer) continue;
       keepRelease(answer);
       const match: AlbumMatch = { release: answer.id, how: HOW[ask.kind], at: Date.now() };
-      setMatch(copy.key, match);
+      setMatch(copyKey, match);
       return match;
     }
   }
   if (unanswered) return null;
   const none: AlbumMatch = { release: null, how: "none", at: Date.now() };
-  setMatch(copy.key, none);
+  setMatch(copyKey, none);
   return none;
 }
 
