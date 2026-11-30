@@ -55,6 +55,11 @@ export const TIPS: readonly Tip[] = [
     pieces: ["Press ", { key: "O" }, " to open Liner Notes for the album that's playing."],
   },
   {
+    id: "liner-notes-pages",
+    group: "around",
+    pieces: ["Open any album or artist in Liner Notes from its page, while the music plays on."],
+  },
+  {
     id: "second-screen",
     group: "around",
     pieces: [
