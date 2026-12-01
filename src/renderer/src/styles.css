@@ -165,6 +165,10 @@
 .liner-arrives > :not(:first-child) {
   animation: art-fade-in 0.25s ease-out;
 }
+/* a band chart cover's card (BandChart's AlbumPeek): after the tips' dwell, as a tip shows */
+.band-peek {
+  animation: art-fade-in 0.12s ease 0.45s both;
+}
 /* the album page's compact bar arriving in its trail (AlbumHeader's AlbumCompactVerbs) */
 .compact-in {
   animation: art-fade-in 0.15s ease-out;

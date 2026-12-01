@@ -147,6 +147,14 @@ const KINDS: ReadonlyArray<readonly [AlbumKind, string]> = [
   ["demo", "Demos"],
   ["other", "Other"],
 ];
+/** One album of a kind, as a cover's card names it (BandChart); "other" names none. */
+export const KIND_ONE: Record<AlbumKind, string | null> = {
+  studio: "Studio album",
+  live: "Live album",
+  compilation: "Compilation",
+  demo: "Demo",
+  other: null,
+};
 const NOUN: Record<AlbumKind, string> = {
   studio: "studio albums",
   live: "live albums",

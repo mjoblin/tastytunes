@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, BandMember, MbArtistFacts } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -7,7 +7,8 @@ import { artSrc } from "@/lib/artSrc";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
-import { useAlbumKinds } from "./ArtistRun";
+import { KIND_ONE, useAlbumKinds } from "./ArtistRun";
+import { fitName, sharedSurnames } from "./bandNames";
 
 /**
  * WHO PLAYED, AND WHEN (0.18.0, Liner Notes; Wikipedia's members chart, from the band chart
@@ -32,6 +33,9 @@ export function BandChart({
   const setLinerHold = useStore((s) => s.setLinerHold);
   const { shown } = useAlbumKinds(albums);
   const [attach, width] = useWidth();
+  // the cover under the pointer or reached by Tab, its card shown (AlbumPeek)
+  const [peek, setPeek] = useState<string | null>(null);
+  const measure = useNameMeasure();
   const lineup = useMemo(() => facts?.lineup ?? [], [facts]);
   const dated = lineup.filter((m) => m.begin && (m.end || !m.ended));
   const undated = lineup.filter((m) => !dated.includes(m));
@@ -53,6 +57,8 @@ export function BandChart({
   const rows =
     dated.length === 0 ? [] : by === "instrument" ? byInstrument(dated) : byMember(dated);
   const plotW = Number.isFinite(width) ? width : 600;
+  // surnames two people share, so each is told apart by an initial (fitName)
+  const shared = sharedSurnames(dated);
   const tiers = coverTiers(
     list.map((a) => (x(a.year as number) / 100) * plotW),
     COVER + 3,
@@ -177,11 +183,24 @@ export function BandChart({
                         style={{ bottom: 1 + i * 3.5, background: `var(--color-role-${o})` }}
                       />
                     ))}
-                    {by === "instrument" && (
-                      <span className="absolute inset-y-0 left-1.5 flex items-center text-[10.5px] font-semibold text-bg whitespace-nowrap">
-                        {m.name}
-                      </span>
-                    )}
+                    {by === "instrument" &&
+                      (() => {
+                        // as much of the name as the bar holds, never cut (its tip says it whole)
+                        const fit = fitName(
+                          m.name,
+                          ((x(e) - x(b)) / 100) * plotW - LABEL_INSET,
+                          measure,
+                          shared,
+                        );
+                        return fit ? (
+                          <span
+                            className="absolute inset-y-0 left-1.5 flex items-center text-[10.5px] font-semibold text-bg whitespace-nowrap"
+                            data-liner-band-name={fit}
+                          >
+                            {fit}
+                          </span>
+                        ) : null;
+                      })()}
                   </span>
                 );
               }),
@@ -211,9 +230,15 @@ export function BandChart({
                       ? setLinerHold({ album: albumNodeOf(a.copy) })
                       : void tt.openExternal(`https://musicbrainz.org/release-group/${a.id}`)
                   }
+                  onPointerEnter={() => setPeek(a.id)}
+                  onPointerLeave={() => setPeek((p) => (p === a.id ? null : p))}
+                  // reached by Tab, as a tip shows on keyboard focus; a click's focus shows none
+                  onFocus={() => {
+                    if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
+                  }}
+                  onBlur={() => setPeek((p) => (p === a.id ? null : p))}
                   aria-label={`${named}, ${a.year}${own ? ", in your library" : ", open on MusicBrainz"}`}
-                  data-tip={`${named} · ${a.year}`}
-                  className="tip-bottom absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
+                  className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
                   style={{ left, top: coverTop, width: COVER, height: COVER }}
                 >
                   <span className={cx("block w-full h-full", !own && "grayscale opacity-[0.38]")}>
@@ -225,6 +250,15 @@ export function BandChart({
                     />
                   </span>
                 </button>
+                {peek === a.id && (
+                  <AlbumPeek
+                    album={a}
+                    named={named}
+                    own={own}
+                    at={x(a.year as number)}
+                    top={coverTop + COVER + 8}
+                  />
+                )}
               </div>
             );
           })}
@@ -243,7 +277,87 @@ export function BandChart({
 /** A bar's height, the gap between rows, a cover's side. */
 const BAR = 15;
 const ROW_GAP = 8;
-const COVER = 26;
+const COVER = 30;
+/** A bar's room around its name: the inset before it (left-1.5) and a little after. */
+const LABEL_INSET = 10;
+/** The card's width, and its cover's side. */
+const PEEK_W = 152;
+const PEEK_COVER = 132;
+
+/**
+ * A cover's card, shown under it after the tips' pause while the pointer is on it (or Tab has
+ * reached it): the cover larger, the album's title and year, its kind, and whether it is in the
+ * library (a click holds the screen on it) or not (a click opens it on MusicBrainz). Kept inside
+ * the chart: centered under its cover, or held to the cover's edge near either end.
+ */
+function AlbumPeek({
+  album,
+  named,
+  own,
+  at,
+  top,
+}: {
+  album: ArtistAlbum;
+  named: string;
+  own: boolean;
+  /** The cover's place across the chart, in percent. */
+  at: number;
+  top: number;
+}): React.JSX.Element {
+  const kind = KIND_ONE[album.kind];
+  const align =
+    at < 20
+      ? { left: `calc(${at}% - ${COVER / 2}px)` }
+      : at > 80
+        ? { right: `calc(${100 - at}% - ${COVER / 2}px)` }
+        : { left: `calc(${at}% - ${PEEK_W / 2}px)` };
+  return (
+    <div
+      aria-hidden
+      className="band-peek pointer-events-none absolute z-20 flex flex-col gap-2 rounded-lg bg-raised p-2.5 ring-1 ring-edge2 shadow-[0_8px_24px_rgb(0_0_0/0.35)]"
+      style={{ ...align, top, width: PEEK_W }}
+      data-liner-band-peek={album.title}
+    >
+      <span
+        className="block overflow-hidden rounded-[4px] bg-panel"
+        style={{ width: PEEK_COVER, height: PEEK_COVER }}
+      >
+        <ArtImage
+          src={artSrc(album.cover, PEEK_COVER)}
+          className="h-full w-full object-cover"
+          fallback={<span className="block h-full w-full bg-panel" />}
+        />
+      </span>
+      <span className="flex flex-col gap-0.5">
+        <span className="text-[12.5px] font-semibold leading-snug text-ink">{named}</span>
+        <span className="text-[11px] text-dim">
+          {[album.year, kind].filter((p) => p != null).join(" · ")}
+        </span>
+        <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
+          {own ? "In your library" : "Not in your library"}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/** How wide a name is in a bar's face, measured once a text (a canvas's measure; an estimate
+ *  where there is none). */
+function useNameMeasure(): (text: string) => number {
+  const cache = useRef(new Map<string, number>());
+  return useMemo(() => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    const family = getComputedStyle(document.documentElement).getPropertyValue("--font-sans");
+    if (ctx) ctx.font = `600 10.5px ${family || "sans-serif"}`;
+    return (text: string): number => {
+      const held = cache.current.get(text);
+      if (held != null) return held;
+      const w = ctx ? ctx.measureText(text).width : text.length * 6.2;
+      cache.current.set(text, w);
+      return w;
+    };
+  }, []);
+}
 
 type RoleKey = "voc" | "drm" | "bass" | "gtr" | "key" | "other";
 /** The instruments, in the order that picks a member's main one, and how each reads. */
