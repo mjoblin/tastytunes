@@ -115,6 +115,9 @@ export interface LibrarySpot {
 export interface NavEntry {
   screen: Screen;
   library?: LibrarySpot;
+  /** Liner Notes as it was left (0.18.0): its tab and what it held, so Back walks its tabs and the
+   *  albums and artists it was held on. */
+  liner?: { tab: LinerTab; hold: LinerHold | null };
 }
 
 /** A Library destination planted by another screen (Favorites "open album"):
@@ -532,6 +535,9 @@ interface TTState {
   openLinerNotes: (hold: LinerHold | null) => void;
   /** Holds Liner Notes where it is, or (null) has it follow the music again. */
   setLinerHold: (hold: LinerHold | null) => void;
+  /** The screen letting go of a hold on its own (the album held began playing): no history step,
+   *  the tab kept. */
+  releaseLinerHold: () => void;
   setLinerTab: (tab: LinerTab) => void;
   setDiagnosticsOpen: (open: boolean) => void;
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
@@ -581,14 +587,28 @@ interface TTState {
   applyMenu: (command: MenuCommand) => void;
 }
 
-/** The spot being left right now, as a history entry (the Library's snapshot rides along). */
-const leaving = (s: { screen: Screen; libraryLocation: LibrarySpot | null }): NavEntry =>
+/** The spot being left right now, as a history entry (the Library's snapshot rides along, and
+ *  Liner Notes' tab and hold). */
+const leaving = (s: {
+  screen: Screen;
+  libraryLocation: LibrarySpot | null;
+  linerTab: LinerTab;
+  linerHold: LinerHold | null;
+}): NavEntry =>
   s.screen === "library" && s.libraryLocation
     ? { screen: "library", library: s.libraryLocation }
-    : { screen: s.screen };
+    : s.screen === "liner-notes"
+      ? { screen: "liner-notes", liner: { tab: s.linerTab, hold: s.linerHold } }
+      : { screen: s.screen };
 /** History push for a navigation to `screen` from state `s` — nothing for a same-screen re-invoke. */
 const navTo = (
-  s: { screen: Screen; navBackStack: NavEntry[]; libraryLocation: LibrarySpot | null },
+  s: {
+    screen: Screen;
+    navBackStack: NavEntry[];
+    libraryLocation: LibrarySpot | null;
+    linerTab: LinerTab;
+    linerHold: LinerHold | null;
+  },
   screen: Screen,
 ): Partial<{ navBackStack: NavEntry[]; navForwardStack: NavEntry[]; arrivedByHistory: boolean }> =>
   screen === s.screen
@@ -598,6 +618,25 @@ const navTo = (
         navForwardStack: [],
         arrivedByHistory: false,
       };
+/** A step inside Liner Notes (another tab, another hold) as history, while the screen shows. */
+const linerStep = (s: {
+  screen: Screen;
+  navBackStack: NavEntry[];
+  libraryLocation: LibrarySpot | null;
+  linerTab: LinerTab;
+  linerHold: LinerHold | null;
+}): Partial<{
+  navBackStack: NavEntry[];
+  navForwardStack: NavEntry[];
+  arrivedByHistory: boolean;
+}> =>
+  s.screen === "liner-notes"
+    ? {
+        navBackStack: [...s.navBackStack, leaving(s)],
+        navForwardStack: [],
+        arrivedByHistory: false,
+      }
+    : {};
 let navRestoreSeq = 0;
 
 // The pointer-vs-readout disagreement (lib/playingEntry) must PERSIST before
@@ -656,6 +695,7 @@ export const useStore = create<TTState>((set, get) => ({
       screen: entry.screen,
       arrivedByHistory: true,
       navRestore: entry.library ? { nonce: ++navRestoreSeq, spot: entry.library } : null,
+      ...(entry.liner ? { linerTab: entry.liner.tab, linerHold: entry.liner.hold } : {}),
     });
   },
   goForward: () => {
@@ -668,6 +708,7 @@ export const useStore = create<TTState>((set, get) => ({
       screen: entry.screen,
       arrivedByHistory: true,
       navRestore: entry.library ? { nonce: ++navRestoreSeq, spot: entry.library } : null,
+      ...(entry.liner ? { linerTab: entry.liner.tab, linerHold: entry.liner.hold } : {}),
     });
   },
   clearNavRestore: () => set({ navRestore: null }),
@@ -906,8 +947,16 @@ export const useStore = create<TTState>((set, get) => ({
       linerHold,
       linerTab: linerTabOf(linerHold),
     })),
-  setLinerHold: (linerHold) => set({ linerHold, linerTab: linerTabOf(linerHold) }),
-  setLinerTab: (linerTab) => set({ linerTab }),
+  // a change of tab or of what the screen holds is a step Back retraces, as a screen is
+  setLinerHold: (linerHold) =>
+    set((s) => ({
+      ...linerStep(s),
+      linerHold,
+      linerTab: linerTabOf(linerHold),
+    })),
+  setLinerTab: (linerTab) =>
+    set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),
+  releaseLinerHold: () => set({ linerHold: null }),
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

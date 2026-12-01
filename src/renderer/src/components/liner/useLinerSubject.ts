@@ -82,7 +82,7 @@ export function useLinerSubject(): {
     [now],
   );
   const hold = useStore((s) => s.linerHold);
-  const setLinerHold = useStore((s) => s.setLinerHold);
+  const releaseLinerHold = useStore((s) => s.releaseLinerHold);
   const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
   // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
   const playingCopy = useMemo(() => {
@@ -106,8 +106,8 @@ export function useLinerSubject(): {
     playingCopy?.album.copy?.key != null &&
     playingCopy.album.copy.key === heldCopy.album.copy?.key;
   useEffect(() => {
-    if (heldPlaying) setLinerHold(null);
-  }, [heldPlaying, setLinerHold]);
+    if (heldPlaying) releaseLinerHold();
+  }, [heldPlaying, releaseLinerHold]);
   const held = useMemo(() => (hold ? heldSubject(hold) : null), [hold]);
   if (held && !heldPlaying) return { subject: held, copy: heldCopy };
   return { subject, copy: playingCopy };
