@@ -15,7 +15,12 @@ import type { FileTags } from "./fileTags";
  *  ISRCs, its credits, its song and the song's links), the labels with their catalog numbers, the
  *  barcode and the release group. About 200 KB for an 18-track album. */
 export const RELEASE_INC =
-  "recordings+artist-credits+recording-level-rels+work-rels+work-level-rels+artist-rels+url-rels+labels+release-groups+isrcs";
+  "recordings+artist-credits+recording-level-rels+work-rels+work-level-rels+artist-rels+url-rels+place-rels+labels+release-groups+isrcs";
+
+/** What an answer asked with RELEASE_INC knows, marked on it as it is asked (the request grows): 2
+ *  (0.18.0) adds the places a release and its recordings were made at. A kept answer marked lower
+ *  is asked again by its id when someone looks (releaseChoices recordFor). */
+export const RELEASE_READ = 2;
 
 /** A track of a release as that request answers it, what the match reads. */
 export interface MbReleaseTrack {
@@ -39,6 +44,8 @@ export interface MbReleaseTrack {
  *  answer is kept as it came (lookups/releaseAnswers). */
 export interface MbReleaseAnswer {
   id: string;
+  /** What the request that answered it asked for (RELEASE_READ), marked as it was asked. */
+  ttRead?: number;
   title?: string;
   status?: string | null;
   date?: string | null;

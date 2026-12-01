@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useState } from "react";
 import {
   pressingKnown,
   type AlbumRecord,
@@ -6,11 +6,10 @@ import {
   type TrackOnCopy,
 } from "@shared/model";
 import { tt } from "@/api";
-import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { LinerSubject } from "./useLinerSubject";
-import { releaseRefOf } from "./useLinerRecord";
+import { useMatchedAsk } from "./useMatchedAsk";
 
 /**
  * THIS PRESSING (0.18.0, with the reader's own Discogs token): the copy's own release as Discogs
@@ -25,30 +24,7 @@ export function usePressing(
   copy: TrackOnCopy,
   record: AlbumRecord | null,
 ): DiscogsPressing | null {
-  const notesOn = useStore((s) => s.settings.artistInfo);
-  const match = record?.state.match ?? null;
-  const release = match?.release && pressingKnown(match) ? match.release : null;
-  const [got, setGot] = useState<{ of: string; pressing: DiscogsPressing | null } | null>(null);
-  const latest = useRef({ subject, copy });
-  // kept current before the ask below runs (effects run in the order they're declared)
-  useEffect(() => {
-    latest.current = { subject, copy };
-  });
-  useEffect(() => {
-    const ref = releaseRefOf(latest.current.subject, latest.current.copy);
-    if (!release || !notesOn || !ref) return;
-    let stale = false;
-    void tt
-      .discogsPressing(ref)
-      .then((pressing) => {
-        if (!stale) setGot({ of: release, pressing });
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  }, [release, notesOn]);
-  return got?.of === release ? got.pressing : null;
+  return useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown);
 }
 
 /** "Mastered By" as a row's label: "Mastered by". */

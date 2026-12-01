@@ -318,6 +318,25 @@ export interface AlbumCreditGrid {
   }>;
 }
 
+/** WHERE IT WAS MADE (0.18.0, the Album and Track tabs): the places a release and its recordings
+ *  were made at, as MusicBrainz links them, each once a role. */
+export interface AlbumPlaces {
+  /** How many tracks the release has (a place on all of them names no tracks). */
+  tracks: number;
+  places: Array<{
+    /** MusicBrainz's link, as words: "Recorded at", "Mixed at", "Mastered at". */
+    role: string;
+    place: string;
+    /** Its area (a city or a neighborhood), when MusicBrainz says. */
+    area: string | null;
+    /** When, as MusicBrainz dates it ("1993-08"), each end when known. */
+    begin: string | null;
+    end: string | null;
+    /** The tracks made there (by place on the release), in order. */
+    on: number[];
+  }>;
+}
+
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
  *  what is stamped on it, for an album whose match names its pressing. Its text only: no
  *  pictures, no marketplace or community figures. */

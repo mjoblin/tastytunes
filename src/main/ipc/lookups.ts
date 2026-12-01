@@ -298,6 +298,9 @@ export function registerLookupsIpc(): void {
       ? chooser.record(ref, getSettings().albumArtLookup)
       : null,
   );
+  handle(IPC.albumPlaces, (_e, ref: AlbumReleaseRef) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.places(ref) : null,
+  );
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );

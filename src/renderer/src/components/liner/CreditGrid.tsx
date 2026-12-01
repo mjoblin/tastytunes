@@ -1,10 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
-import type { AlbumCreditGrid, AlbumRecord, TrackOnCopy } from "@shared/model";
+import { Fragment, useState } from "react";
+import type { AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
-import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
-import { releaseRefOf } from "./useLinerRecord";
+import { useMatchedAsk } from "./useMatchedAsk";
 
 /**
  * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab, from the architecture calls; the classic liner
@@ -23,7 +22,7 @@ export function CreditGrid({
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
 }): React.JSX.Element | null {
-  const grid = useAlbumCredits(subject, copy, record);
+  const grid = useMatchedAsk(subject, copy, record, tt.albumCredits);
   const [all, setAll] = useState(false);
   if (!grid) return null;
   const n = grid.tracks.length;
@@ -127,34 +126,3 @@ const KINDS = [
   ["writing", "Writing"],
   ["production", "Production"],
 ] as const;
-
-/** The grid from main, asked once a matched release. */
-function useAlbumCredits(
-  subject: LinerSubject,
-  copy: TrackOnCopy | null,
-  record: AlbumRecord | null | undefined,
-): AlbumCreditGrid | null {
-  const notesOn = useStore((s) => s.settings.artistInfo);
-  const release = record?.state.match?.release ?? null;
-  const [got, setGot] = useState<{ of: string; grid: AlbumCreditGrid | null } | null>(null);
-  const latest = useRef({ subject, copy });
-  // kept current before the ask below runs (effects run in the order they're declared)
-  useEffect(() => {
-    latest.current = { subject, copy };
-  });
-  useEffect(() => {
-    const ref = releaseRefOf(latest.current.subject, latest.current.copy);
-    if (!release || !notesOn || !ref) return;
-    let stale = false;
-    void tt
-      .albumCredits(ref)
-      .then((grid) => {
-        if (!stale) setGot({ of: release, grid });
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  }, [release, notesOn]);
-  return got?.of === release ? got.grid : null;
-}

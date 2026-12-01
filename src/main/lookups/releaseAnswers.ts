@@ -3,7 +3,7 @@ import { app } from "electron";
 import { EntryStore } from "./entryStore";
 import { registerCache } from "./diskCache";
 import { MB, mbFetch } from "./mb";
-import { RELEASE_INC, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { RELEASE_INC, RELEASE_READ, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { matchOf } from "../data/albumMatches";
 
 /**
@@ -96,5 +96,11 @@ export async function releaseAnswer(
   if (got.kind === "missing") return null;
   if (got.kind !== "ok") return undefined;
   const body = got.body as MbReleaseAnswer;
-  return body?.id ? body : null;
+  if (!body?.id) return null;
+  body.ttRead = RELEASE_READ;
+  return body;
 }
+
+/** Whether a kept answer was asked for all a look now reads (RELEASE_READ). */
+export const releaseReadNow = (answer: MbReleaseAnswer): boolean =>
+  (answer.ttRead ?? 1) >= RELEASE_READ;

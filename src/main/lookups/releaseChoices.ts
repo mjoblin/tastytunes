@@ -7,6 +7,7 @@ import {
   type AlbumReleaseRef,
   type AlbumReleaseState,
   type AlbumCreditGrid,
+  type AlbumPlaces,
   type DiscogsPressing,
   type MediaIndexPools,
   type MediaNode,
@@ -19,11 +20,18 @@ import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
 import { forgetUnfinished, groupOf, matchAlbum, matchDeps } from "./albumMatch";
 import { MB, mbFetch, type Fetched } from "./mb";
-import { keepRelease, keptRelease, matchedGroupOf, releaseAnswer } from "./releaseAnswers";
+import {
+  keepRelease,
+  keptRelease,
+  matchedGroupOf,
+  releaseAnswer,
+  releaseReadNow,
+} from "./releaseAnswers";
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
 import { creditGrid } from "./albumCredits";
+import { placesOf } from "./albumPlaces";
 import { fetchReleaseArt } from "./releaseArt";
 import { forgetAlbumTracks } from "./trackInfo";
 
@@ -250,8 +258,10 @@ export async function recordFor(
   // a match whose release's answer is no longer kept (the notes cleared in Settings, or past the
   // store's cap) asks for it again by its id, as a Track tab look does, and keeps it
   const named = matchOf(c.key)?.release;
-  if (named && !keptRelease(named)) {
-    const answer = await releaseAnswer(named, true, deps.ask).catch(() => undefined);
+  // ... and one kept from a narrower request (the places, 0.18.0) is asked again once, fresh
+  const kept = named ? keptRelease(named) : null;
+  if (named && (!kept || !releaseReadNow(kept))) {
+    const answer = await releaseAnswer(named, true, deps.ask, kept != null).catch(() => undefined);
     if (answer) keepRelease(answer);
   }
   const state = stateOf(c);
@@ -306,6 +316,13 @@ export const releaseChooser = (host: () => string | null) => {
       const release = c ? matchOf(c.key)?.release : null;
       const answer = release ? keptRelease(release) : null;
       return c && answer ? creditGrid(answer, c.album.artist ?? null) : null;
+    },
+    // where it was made, from the same kept answer
+    places: (ref: AlbumReleaseRef): AlbumPlaces | null => {
+      const c = find(ref);
+      const release = c ? matchOf(c.key)?.release : null;
+      const answer = release ? keptRelease(release) : null;
+      return answer ? placesOf(answer) : null;
     },
     pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
       const c = find(ref);

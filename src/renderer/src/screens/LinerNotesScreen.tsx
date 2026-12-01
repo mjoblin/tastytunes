@@ -14,6 +14,7 @@ import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
+import { WhereMade } from "@/components/liner/WhereMade";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
@@ -155,7 +156,12 @@ function Pages({
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-10" data-liner-page={tab}>
       <div className="max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]">
-        {tab === "track" && <ThisTrack subject={subject} copy={copy} />}
+        {tab === "track" && (
+          <>
+            <ThisTrack subject={subject} copy={copy} />
+            <WhereMade subject={subject} copy={copy} record={record} track />
+          </>
+        )}
         {tab === "album" && (
           <RecordLeaf
             subject={subject}
@@ -167,6 +173,7 @@ function Pages({
               <>
                 <AlbumLoudness subject={subject} copy={copy} />
                 <CreditGrid subject={subject} copy={copy} record={record} />
+                <WhereMade subject={subject} copy={copy} record={record} />
               </>
             }
           />
