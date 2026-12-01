@@ -241,7 +241,9 @@ export function artistBehind(a: ArtistInfo): boolean {
     a.wikidata === undefined ||
     a.musicbrainzFacts === undefined ||
     // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
-    (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined)
+    (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined) ||
+    // and the influences (0.18.0) from the same entry
+    (a.wikidataFacts != null && a.wikidataFacts.influences === undefined)
   );
 }
 

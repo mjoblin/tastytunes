@@ -1,0 +1,76 @@
+import { Fragment, useEffect, useState } from "react";
+import type { ArtistInfluences } from "@shared/model";
+import { tt } from "@/api";
+import { useStore } from "@/store";
+
+/**
+ * INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab, from the architecture calls): who the artist
+ * names as an influence (their Wikidata entry) and who names them (Wikidata's query service, asked
+ * once an artist and kept), the ones your library has first and each a way to hold the screen on
+ * them; a long list of followers cut to a few with how many more. Nothing when Wikidata knows
+ * neither.
+ */
+export function Influences({ name }: { name: string }): React.JSX.Element | null {
+  const notesOn = useStore((s) => s.settings.artistInfo);
+  const setLinerHold = useStore((s) => s.setLinerHold);
+  const [got, setGot] = useState<{ of: string; value: ArtistInfluences | null } | null>(null);
+  useEffect(() => {
+    if (!notesOn) return;
+    let live = true;
+    void tt
+      .artistInfluences(name)
+      .then((value) => {
+        if (live) setGot({ of: name, value });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [name, notesOn]);
+  const found = got?.of === name ? got.value : null;
+  if (!found || (found.influences.length === 0 && found.followers.length === 0)) return null;
+  const names = (list: ArtistInfluences["influences"], cap: number): React.JSX.Element => {
+    const ordered = [...list.filter((p) => p.inLibrary), ...list.filter((p) => !p.inLibrary)];
+    const shown = ordered.slice(0, cap);
+    const more = ordered.length - shown.length;
+    return (
+      <>
+        {shown.map((p, i) => (
+          <Fragment key={p.qid}>
+            {i > 0 && ", "}
+            {p.inLibrary ? (
+              <button
+                type="button"
+                onClick={() => setLinerHold({ artist: p.name })}
+                className="text-ink underline decoration-edge2 underline-offset-[3px] hover:decoration-accent"
+                data-liner-influence={p.name}
+              >
+                {p.name}
+              </button>
+            ) : (
+              <span className="text-ink">{p.name}</span>
+            )}
+          </Fragment>
+        ))}
+        {more > 0 && <span className="text-dim">{`, and ${more} more`}</span>}
+      </>
+    );
+  };
+  return (
+    <section className="flex flex-col gap-2 pt-2" data-liner-influences>
+      <div className="microlabel text-dim">Influences</div>
+      {found.influences.length > 0 && (
+        <p className="text-[13px] leading-relaxed" data-liner-influenced-by>
+          <span className="text-dim">Influenced by </span>
+          {names(found.influences, 16)}
+        </p>
+      )}
+      {found.followers.length > 0 && (
+        <p className="text-[13px] leading-relaxed" data-liner-followers>
+          <span className="text-dim">Named as an influence by </span>
+          {names(found.followers, 12)}
+        </p>
+      )}
+    </section>
+  );
+}

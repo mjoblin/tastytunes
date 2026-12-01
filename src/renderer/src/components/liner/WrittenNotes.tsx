@@ -20,6 +20,7 @@ import { ArtistRun, useArtistAlbums } from "./ArtistRun";
 import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
 import { YourListening } from "./YourListening";
+import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
@@ -269,6 +270,7 @@ export function TheArtist({
       )}
       <YourListening artist={name} />
       <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
+      <Influences name={name} />
       <WorkedWith name={name} />
     </Part>
   );

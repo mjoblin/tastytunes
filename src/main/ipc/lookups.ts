@@ -1,3 +1,4 @@
+import { followersOf } from "../lookups/influences";
 import { yearOf } from "@shared/songNotes";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
@@ -10,6 +11,7 @@ import type {
   LyricsQuery,
   MediaIndexPools,
   TrackInfoQuery,
+  WdRef,
 } from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken } from "../data/persist";
@@ -320,6 +322,23 @@ export function registerLookupsIpc(): void {
   handle(IPC.albumVersions, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.versions(ref) : null,
   );
+  // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
+  // them, asked once an artist and kept, each marked when the library has them
+  handle(IPC.artistInfluences, async (_e, name: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const info = await fetchArtistInfoForCredit(name, false);
+    const qid = info?.wikidata;
+    if (!qid) return null;
+    const followers = (await followersOf(qid)) ?? [];
+    const library = new Set(
+      mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))),
+    );
+    const mark = (refs: readonly WdRef[]) =>
+      refs.flatMap((r) =>
+        r.name ? [{ name: r.name, qid: r.id, inLibrary: library.has(nameKey(r.name)) }] : [],
+      );
+    return { influences: mark(info.wikidataFacts?.influences ?? []), followers: mark(followers) };
+  });
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );

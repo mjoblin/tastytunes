@@ -39,7 +39,7 @@ export const SERVICES = {
   wikidata: {
     where: "internet",
     hosts: ["wikidata.org"],
-    sent: "an artist's or album's MusicBrainz link",
+    sent: "an artist's or album's MusicBrainz link, and an artist's Wikidata identifier when the Liner Notes screen asks who names them as an influence",
   },
   wikipedia: { where: "internet", hosts: ["wikipedia.org"], sent: "an article's title" },
   commons: {

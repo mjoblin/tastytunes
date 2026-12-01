@@ -40,6 +40,9 @@ export interface ArtistFacts {
   bandcamp: string | null;
   /** The logo (P154): a file on Wikimedia Commons, by its name. */
   logo: string | null;
+  /** Who the entry says influenced them (P737), in its order (0.18.0). Absent on facts read
+   *  before it was: asked again when someone looks. */
+  influences?: WdRef[];
 }
 
 /** What an album's Wikidata entry says (0.17.0-rc.5). */
@@ -356,6 +359,13 @@ export interface AlbumVersions {
       current: boolean;
     }
   >;
+}
+
+/** INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab): who an artist names as an influence and who
+ *  names them, each marked when the library has them. */
+export interface ArtistInfluences {
+  influences: Array<{ name: string; qid: string; inLibrary: boolean }>;
+  followers: Array<{ name: string; qid: string; inLibrary: boolean }>;
 }
 
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
