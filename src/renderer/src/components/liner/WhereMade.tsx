@@ -31,7 +31,10 @@ export function WhereMade({
     at == null ? found.places : at < 0 ? [] : found.places.filter((p) => p.on.includes(at));
   if (places.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-where-made={places.length}>
+    <section
+      className="liner-arrives flex flex-col gap-2 pt-2"
+      data-liner-where-made={places.length}
+    >
       <div className="microlabel text-dim">Where it was made</div>
       <ul className="flex flex-col gap-1.5 text-[13px] leading-snug">
         {places.map((p) => {

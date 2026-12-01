@@ -7,6 +7,7 @@ import { albumNodeOf } from "@/lib/mediaRef";
 import { releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
+import { Asking } from "./Arriving";
 
 /**
  * EVERY VERSION OF THE ALBUM (0.18.0, the Album tab, from the architecture calls): its pressings and
@@ -27,6 +28,7 @@ export function AlbumVersions({
   const found = useMatchedAsk(subject, copy, record, tt.albumVersions);
   const drOf = useAlbumDrOf();
   const [all, setAll] = useState(false);
+  if (found === undefined) return <Asking label="Every version" />;
   if (!found || found.versions.length < 2) return null;
   const yours = found.versions.filter((v) => v.yours.length > 0 || v.current);
   const rest = found.versions.filter((v) => !yours.includes(v));
@@ -65,7 +67,10 @@ export function AlbumVersions({
     </li>
   );
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-versions={found.versions.length}>
+    <section
+      className="liner-arrives flex flex-col gap-2 pt-2"
+      data-liner-versions={found.versions.length}
+    >
       <div className="microlabel text-dim">Every version</div>
       <div className="text-[12.5px] text-dim">{`${found.versions.length} versions${span}.`}</div>
       <ul className="flex flex-col divide-y divide-edge">

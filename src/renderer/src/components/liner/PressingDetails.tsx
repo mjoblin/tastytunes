@@ -29,7 +29,9 @@ export function usePressing(
   record: AlbumRecord | null,
 ): DiscogsPressing | null {
   // Discogs's terms: its text shows six hours from when it was read at most
-  return useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown, discogsUntil);
+  return (
+    useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown, discogsUntil) ?? null
+  );
 }
 
 /** "Mastered By" as a row's label: "Mastered by". */
@@ -86,7 +88,7 @@ export function PressingDetails({ pressing }: { pressing: DiscogsPressing }): Re
   const notes = pressing.notes;
   const long = notes != null && (notes.length > NOTES_SHORT || notes.split("\n").length > 4);
   return (
-    <section className="flex flex-col gap-2 pt-3" data-liner-pressing>
+    <section className="liner-arrives flex flex-col gap-2 pt-3" data-liner-pressing>
       <div className="flex flex-col gap-0.5">
         <div className="microlabel text-dim">This pressing</div>
         {head && <div className="text-[12px] text-dim">{head}</div>}

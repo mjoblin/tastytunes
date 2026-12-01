@@ -78,7 +78,7 @@ export function YourListening({
   const months = byMonth(plays);
   const peak = Math.max(...months.map((m) => m.n));
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-listening={plays.length}>
+    <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-listening={plays.length}>
       <div className="microlabel text-dim">Your listening</div>
       <div className="text-[13px] text-dim leading-snug">{words.join(" ")}</div>
       {months.length > 1 && (

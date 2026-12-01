@@ -70,7 +70,10 @@ export function BandChart({
   const ticks = yearTicks(t0, t1);
   const solo = rows.length === 0;
   return (
-    <section className="flex flex-col gap-3 pt-2" data-liner-band={solo ? "albums" : by}>
+    <section
+      className="liner-arrives flex flex-col gap-3 pt-2"
+      data-liner-band={solo ? "albums" : by}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="microlabel text-dim">
           {solo ? "The albums over time" : "Who played, and when"}

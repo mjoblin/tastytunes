@@ -9,6 +9,7 @@ import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
+import { Asking } from "./Arriving";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
@@ -30,12 +31,16 @@ export function ArtistRun({
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const { present, shown, toggle } = useAlbumKinds(albums);
+  if (albums === undefined)
+    return (
+      <Asking label="What you have, and what you're missing" className="flex flex-col gap-3 pt-2" />
+    );
   if (!albums?.length) return null;
   const list = albums.filter((a) => shown.includes(a.kind));
   const have = list.filter((a) => a.copy).length;
   const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
   return (
-    <section className="flex flex-col gap-3 pt-2" data-liner-run={list.length}>
+    <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
       <div className="microlabel text-dim">What you have, and what you're missing</div>
       {present.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of album">

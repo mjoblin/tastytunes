@@ -322,6 +322,7 @@ export function ArtistNotesText({
   logo,
   head,
   links,
+  arrives = false,
   quiet = false,
 }: {
   info: ArtistInfo;
@@ -331,6 +332,9 @@ export function ArtistNotesText({
   head?: React.ReactNode;
   /** Set between the facts and the summary, so the two runs of text don't read as one. */
   links?: React.ReactNode;
+  /** What follows the name eases in as it lands (the Liner Notes screen's, its name already
+   *  drawn while the artist was asked). */
+  arrives?: boolean;
   quiet?: boolean;
 }): React.JSX.Element {
   return (
@@ -343,12 +347,15 @@ export function ArtistNotesText({
           className="mb-2"
         />
         {head}
-        <ArtistFactLines info={info} className="text-dim pt-1" />
+        <ArtistFactLines info={info} className={cx("text-dim pt-1", arrives && "liner-arrive")} />
       </div>
-      {links}
+      {links && <div className={cx(arrives && "liner-arrive")}>{links}</div>}
       {info.summary ? (
         <p
-          className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+          className={cx(
+            "text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap",
+            arrives && "liner-arrive",
+          )}
           data-artist-summary
         >
           {info.summary}

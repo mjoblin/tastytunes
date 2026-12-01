@@ -4,6 +4,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
+import { Asking } from "./Arriving";
 
 /**
  * INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab, from the architecture calls): who the artist
@@ -25,6 +26,7 @@ export function Influences({
   const found = useSettledAsk<ArtistInfluences>(subject, notesOn ? name : null, () =>
     tt.artistInfluences(name),
   );
+  if (found === undefined) return <Asking label="Influences" />;
   if (!found || (found.influences.length === 0 && found.followers.length === 0)) return null;
   const names = (list: ArtistInfluences["influences"], cap: number): React.JSX.Element => {
     const ordered = [...list.filter((p) => p.inLibrary), ...list.filter((p) => !p.inLibrary)];
@@ -54,7 +56,7 @@ export function Influences({
     );
   };
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-influences>
+    <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-influences>
       <div className="microlabel text-dim">Influences</div>
       {found.influences.length > 0 && (
         <p className="text-[13px] leading-relaxed" data-liner-influenced-by>

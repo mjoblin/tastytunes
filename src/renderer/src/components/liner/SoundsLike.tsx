@@ -50,7 +50,10 @@ export function SoundsLike({
   const found = got?.of === key ? got.near : null;
   if (!found || found.near.length === 0) return null;
   return (
-    <section className="flex flex-col gap-3 pt-2" data-liner-sounds-like={found.near.length}>
+    <section
+      className="liner-arrives flex flex-col gap-3 pt-2"
+      data-liner-sounds-like={found.near.length}
+    >
       <div className="flex flex-col gap-0.5">
         <div className="microlabel text-dim">Sounds like, in your library</div>
         <div className="text-[12px] text-faint">

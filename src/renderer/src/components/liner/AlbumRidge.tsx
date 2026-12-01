@@ -40,7 +40,7 @@ export function AlbumRidge({
     void playTrackAt(copy.album, copy.tracks[i], frac, i === playing);
   };
   return (
-    <section className="flex flex-col gap-[11px] pt-3" data-liner-ridge>
+    <section className="liner-arrives flex flex-col gap-[11px] pt-3" data-liner-ridge>
       <div className="microlabel text-dim">The album, track by track</div>
       <div className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)] gap-x-2.5">
         <div style={{ paddingTop: TOP + ROW - 13 }}>

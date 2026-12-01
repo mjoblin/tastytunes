@@ -7,7 +7,8 @@ import { useSubjectSettled } from "./useSubjectSettled";
  * albums with the screen open must not set off a lookup for each (the settle, useSubjectSettled),
  * and the settle is this hook's, not a step each asker must remember. Asked once a key (the album's
  * copy, the artist's name) after the subject has stood; the answer kept for the key it was asked
- * for, so another album's never shows. undefined while asked, null when main had none.
+ * for, so another album's never shows. undefined while asked (Arriving's placeholder), null when
+ * main had none or there is nothing to ask (no key).
  */
 export function useSettledAsk<T>(
   subject: LinerSubject | null,
@@ -34,5 +35,6 @@ export function useSettledAsk<T>(
       live = false;
     };
   }, [key, settled]);
-  return key && got?.key === key ? got.value : undefined;
+  if (!key) return null;
+  return got?.key === key ? got.value : undefined;
 }

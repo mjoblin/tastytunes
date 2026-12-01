@@ -10,7 +10,9 @@ import { releaseRefOf } from "./useLinerRecord";
  * says, the pressing needing one that names the pressing), again when the match changes, nothing
  * with Liner notes off; the answer kept for the release it was asked for, so another album's never
  * shows. An answer that may show only so long (`until`: Discogs's six hours) is dropped then and
- * asked again while it is still on screen.
+ * asked again while it is still on screen. undefined while asked (the record itself still on its
+ * way, or its release asked and not yet answered: Arriving's placeholder), null when there is
+ * nothing to ask or nothing came back (a failed ask included).
  */
 export function useMatchedAsk<T>(
   subject: LinerSubject,
@@ -20,7 +22,7 @@ export function useMatchedAsk<T>(
   when: (match: NonNullable<AlbumRecord["state"]["match"]>) => boolean = () => true,
   /** When an answer stops being shown (ms since the epoch); null to keep it. */
   until: (value: T) => number | null = () => null,
-): T | null {
+): T | null | undefined {
   const notesOn = useStore((s) => s.settings.artistInfo);
   const match = record?.state.match ?? null;
   const release = match?.release && when(match) ? match.release : null;
@@ -41,12 +43,16 @@ export function useMatchedAsk<T>(
       .then((value) => {
         if (!stale) setGot({ of: release, value });
       })
-      .catch(() => {});
+      .catch(() => {
+        // said as none, so the placeholder doesn't stand for good
+        if (!stale) setGot({ of: release, value: null });
+      });
     return () => {
       stale = true;
     };
   }, [release, notesOn, again]);
-  const value = got?.of === release ? got.value : null;
+  const answered = got?.of === release;
+  const value = answered ? got.value : null;
   const ends = value != null ? latest.current.until(value) : null;
   useEffect(() => {
     if (ends == null) return;
@@ -62,5 +68,6 @@ export function useMatchedAsk<T>(
     const t = setTimeout(drop, wait);
     return () => clearTimeout(t);
   }, [ends]);
-  return value;
+  if (!notesOn) return null;
+  return record === undefined || (release != null && !answered) ? undefined : value;
 }

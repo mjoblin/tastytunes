@@ -4,6 +4,7 @@ import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { cx } from "@/lib/format";
 import { fromNode } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
@@ -32,6 +33,7 @@ import { Lineage } from "./Lineage";
 import { YouMayNotKnow } from "./YouMayNotKnow";
 import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
+import { AskingLine } from "./Arriving";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -47,14 +49,21 @@ const NO_TRACKS: never[] = [];
  *  is, and its first lines name it. */
 function Part({
   children,
+  arrives = false,
   ...data
 }: {
   children: React.ReactNode;
+  /** Its parts after the first ease in as they land (Arriving), none of them a placeholder's
+   *  heading: the Track tab's, its notes, measures and lyrics coming in under its head. */
+  arrives?: boolean;
   [data: `data-${string}`]: string | boolean | undefined;
 }): React.JSX.Element {
   return (
     <section
-      className="flex flex-col gap-3 not-first:pt-5 not-first:mt-6 not-first:border-t not-first:border-edge"
+      className={cx(
+        "flex flex-col gap-3 not-first:pt-5 not-first:mt-6 not-first:border-t not-first:border-edge",
+        arrives && "liner-arrives",
+      )}
       {...data}
     >
       {children}
@@ -145,7 +154,7 @@ export function ThisTrack({
   const leading = useLeadingNames(info, subject.album);
   const live = subject.playing && !subject.isRadio;
   return (
-    <Part data-liner-track>
+    <Part data-liner-track arrives>
       <TrackHead
         subject={subject}
         copy={copy}
@@ -157,6 +166,8 @@ export function ThisTrack({
           ) : null
         }
       />
+      {/* the line under the head while the track's notes are asked (Arriving) */}
+      {query && track.status === "loading" && <AskingLine data-liner-track-asking />}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
       {info && (
@@ -208,9 +219,12 @@ export function AlbumAbout({
     release,
   });
   const info = asked.status === "ready" ? asked.info : null;
+  // the line where the notes will be, while they are asked (Arriving)
+  if (asked.status === "loading" && names?.artist && names.album)
+    return <AskingLine className="pt-3" data-liner-album-asking />;
   if (!info) return null;
   return (
-    <div className="flex flex-col gap-3 pt-2" data-liner-album>
+    <div className="liner-arrive flex flex-col gap-3 pt-2" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
       {(info.wikipediaUrl || info.musicbrainzUrl) && (
         <LinkRow>
@@ -243,6 +257,9 @@ export function AlbumLoudness({
   );
 }
 
+/** The artist's name as the Artist tab heads it, the same while they are asked. */
+const ARTIST_NAME = "font-display font-bold text-[30px] leading-[1.08] tracking-tight";
+
 export function TheArtist({
   subject,
   settled,
@@ -267,10 +284,12 @@ export function TheArtist({
     [albums],
   );
   if (!name || status === "none") return <>{fallback ?? null}</>;
+  // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
-      <div className="text-[12.5px] text-faint" data-liner-artist-asking>
-        {`Looking up ${name}…`}
+      <div className="flex flex-col gap-3" data-liner-artist-asking>
+        <div className={ARTIST_NAME}>{name}</div>
+        <AskingLine />
       </div>
     );
   const own = artistNotes(info);
@@ -281,8 +300,9 @@ export function TheArtist({
         name={name}
         quiet
         logo={{ height: 30, maxWidth: 260 }}
+        arrives
         head={
-          <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
+          <div className={ARTIST_NAME}>
             {/* names navigate (decision 0012): the artist's to their page in the Library */}
             <NameLink
               kind="artist"

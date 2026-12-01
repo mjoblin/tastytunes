@@ -212,7 +212,7 @@ function Stage({
     <div className="relative w-full max-w-[250px]" data-liner-sleeve>
       {withDisc && (
         <div
-          className="absolute right-0 top-1/2 aspect-square w-[82%] -translate-y-1/2"
+          className="liner-arrive absolute right-0 top-1/2 aspect-square w-[82%] -translate-y-1/2"
           data-liner-disc
         >
           <ArtImage
@@ -222,7 +222,13 @@ function Stage({
           />
         </div>
       )}
-      <div className={cx("relative", withDisc && "w-[82%]")}>
+      {/* the cover eases aside as its disc arrives, rather than jumping (Arriving) */}
+      <div
+        className={cx(
+          "relative motion-safe:transition-[width] motion-safe:duration-500 ease-out",
+          withDisc ? "w-[82%]" : "w-full",
+        )}
+      >
         {onOpen ? (
           <button
             type="button"

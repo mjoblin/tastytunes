@@ -60,7 +60,7 @@ export function ArtistShelf({
         </div>
       )}
       {albums.length > 0 && (
-        <section className="flex flex-col gap-3" data-liner-shelf={albums.length}>
+        <section className="liner-arrives flex flex-col gap-3" data-liner-shelf={albums.length}>
           <div className="microlabel text-dim">{label}</div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4">
             {albums.map((a) => (

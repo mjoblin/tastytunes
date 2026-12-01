@@ -158,6 +158,13 @@
 .art-in {
   animation: art-fade-in 0.15s ease-out;
 }
+/* What arrives on the Liner Notes screen (components/liner/Arriving): a placeholder eases in as a
+   whole, and a part that lands eases in its body, every child after its heading, so a heading
+   that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. */
+.liner-arrive,
+.liner-arrives > :not(:first-child) {
+  animation: art-fade-in 0.25s ease-out;
+}
 /* the album page's compact bar arriving in its trail (AlbumHeader's AlbumCompactVerbs) */
 .compact-in {
   animation: art-fade-in 0.15s ease-out;

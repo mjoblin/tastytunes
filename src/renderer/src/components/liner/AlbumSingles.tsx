@@ -4,6 +4,7 @@ import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useSettledAsk } from "./useSettledAsk";
+import { Asking } from "./Arriving";
 
 /**
  * THE SINGLES FROM IT (0.18.0, the Album tab, from the architecture calls): which of the album's
@@ -25,9 +26,11 @@ export function AlbumSingles({
     const ref = releaseRefOf(subject, copy);
     return ref ? tt.albumSingles(ref) : Promise.resolve(null);
   });
-  if (!copy || !singles?.length) return null;
+  if (!copy) return null;
+  if (singles === undefined) return <Asking label="The singles" />;
+  if (!singles?.length) return null;
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-singles={singles.length}>
+    <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-singles={singles.length}>
       <div className="microlabel text-dim">The singles</div>
       <ul className="flex flex-col gap-1 text-[13px] leading-snug">
         {singles.map((s) => (

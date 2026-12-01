@@ -4,6 +4,7 @@ import { tt } from "@/api";
 import { cx } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
+import { Asking } from "./Arriving";
 
 /**
  * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab, from the architecture calls; the classic liner
@@ -24,6 +25,7 @@ export function CreditGrid({
 }): React.JSX.Element | null {
   const grid = useMatchedAsk(subject, copy, record, tt.albumCredits);
   const [all, setAll] = useState(false);
+  if (grid === undefined) return <Asking label="Who played on which track" />;
   if (!grid) return null;
   const n = grid.tracks.length;
   // the playing track's column, when the copy's tracks are the release's one for one
@@ -31,7 +33,10 @@ export function CreditGrid({
   const shown = all ? grid.people : grid.people.slice(0, ROWS);
   const more = grid.people.length - shown.length;
   return (
-    <section className="flex flex-col gap-2 pt-2" data-liner-credit-grid={grid.people.length}>
+    <section
+      className="liner-arrives flex flex-col gap-2 pt-2"
+      data-liner-credit-grid={grid.people.length}
+    >
       <div className="microlabel text-dim">Who played on which track</div>
       <div className="overflow-x-auto -mx-1 px-1 pb-1">
         <table className="border-separate border-spacing-0 text-[12px]">
