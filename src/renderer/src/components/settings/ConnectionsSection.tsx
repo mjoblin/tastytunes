@@ -41,7 +41,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="Missing album art"
-          hint="Fills in album art your media server doesn't have. For internet radio, it also finds the song's cover. Sends the artist and the album or song title to MusicBrainz, and gets the picture from the Cover Art Archive."
+          hint="Fills in album art your media server doesn't have, and shows an album's booklet and the covers of an artist's other albums on the Liner Notes screen. For internet radio, it also finds the song's cover. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
           checked={settings.albumArtLookup}
           onChange={(albumArtLookup) => void save({ albumArtLookup })}
         />
