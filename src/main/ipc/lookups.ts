@@ -33,7 +33,13 @@ import {
   fetchArtistInfoForCredit,
   knownArtistImage,
 } from "../lookups/artistInfo";
-import { checkFanartKey, fetchFanartPhotos } from "../lookups/fanart";
+import {
+  checkFanartKey,
+  fanartKeySaved,
+  fetchFanartExtras,
+  fetchFanartPhotos,
+  mbidOf,
+} from "../lookups/fanart";
 import { checkDiscogsToken, forgetDiscogs } from "../lookups/discogs";
 import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
@@ -391,6 +397,23 @@ export function registerLookupsIpc(): void {
   handle(IPC.pictureCredit, (_e, url: unknown) =>
     typeof url === "string" && getSettings().artistInfo ? pictureCredit(url) : null,
   );
+  // WHAT A FANART.TV KEY ADDS (0.18.0, step 6): an artist's backdrop, and a copy's disc art by its
+  // matched release group, from the artist's answer the photos and logos come in
+  handle(IPC.artistBackdrop, async (_e, name: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    if (!(await fanartKeySaved())) return null;
+    const mbid = mbidOf((await fetchArtistInfoForCredit(name, false))?.musicbrainzUrl);
+    return mbid ? ((await fetchFanartExtras(mbid))?.backdrops[0] ?? null) : null;
+  });
+  handle(IPC.albumDiscArt, async (_e, ref: AlbumReleaseRef) => {
+    if (!getSettings().artistInfo || !isReleaseRef(ref) || !(await fanartKeySaved())) return null;
+    const c = copyOfRef(ref, mediaIndex.pools());
+    const group = matchedGroupOfRef(ref);
+    const artist = c?.album.artist?.trim();
+    if (!group || !artist) return null;
+    const mbid = mbidOf((await fetchArtistInfoForCredit(artist, false))?.musicbrainzUrl);
+    return mbid ? ((await fetchFanartExtras(mbid))?.discs[group]?.[0] ?? null) : null;
+  });
   handle(IPC.chooseAlbumRelease, (_e, ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
     if (!getSettings().artistInfo)
       return {

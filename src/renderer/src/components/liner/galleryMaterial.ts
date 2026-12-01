@@ -15,6 +15,7 @@ import { useLinerRecord } from "./useLinerRecord";
 import { useSubjectSettled } from "./useSubjectSettled";
 import { useAlbumLoudness } from "./AlbumRidge";
 import { useArtistAlbums } from "./ArtistRun";
+import { useArtistBackdrop, useDiscArt } from "./useDiscArt";
 import { useMayNotKnow } from "./YouMayNotKnow";
 
 /** Scans the booklet moment turns through (BOOKLET_PAGES: what it draws in its time), and their
@@ -97,6 +98,18 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     useMemo(() => (credit && photoUrl ? [photoUrl] : []), [credit, photoUrl]),
     PHOTO_PX,
   );
+  // with a fanart.tv key: the backdrop where no Commons photo with its credit is, and the disc
+  const backdrop = useArtistBackdrop(on ? subject : null, on ? name : null);
+  const backdropUrl = !photoPicture && !credit ? (backdrop?.url ?? null) : null;
+  const [backdropPicture] = usePictures(
+    useMemo(() => (backdropUrl ? [backdropUrl] : []), [backdropUrl]),
+    PHOTO_PX,
+  );
+  const discUrl = useDiscArt(on ? subject : null, on ? copy : null);
+  const [disc] = usePictures(
+    useMemo(() => (discUrl ? [discUrl] : []), [discUrl]),
+    SCAN_PX,
+  );
   const albums = useArtistAlbums(on ? subject : null, on ? name : null);
   const covers = usePictures(
     useMemo(() => (albums ?? []).map((a) => a.copy?.artUrl ?? ""), [albums]),
@@ -136,6 +149,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       present(mark ?? null),
       aboutLine,
       present(photoPicture ?? null),
+      present(backdropPicture ?? null),
+      present(disc ?? null),
       wall.map((w) => present(w.cover)).join(""),
       facts[0] ?? "",
     ].join("|");
@@ -152,7 +167,19 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       at: subject.playing && copy ? copy.at : -1,
       mark: mark ?? null,
       about: aboutLine,
-      photo: photoPicture && credit ? { picture: photoPicture, credit } : null,
+      photo:
+        photoPicture && credit
+          ? { picture: photoPicture, credit }
+          : backdropPicture
+            ? {
+                picture: backdropPicture,
+                credit: {
+                  by: backdrop?.credit ? `${backdrop.credit}, from fanart.tv` : "From fanart.tv",
+                  license: null,
+                },
+              }
+            : null,
+      disc: disc ?? null,
       wall,
       fact: facts[0] ?? null,
     };
@@ -169,6 +196,9 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     aboutLine,
     photoPicture,
     credit,
+    backdropPicture,
+    backdrop,
+    disc,
     albums,
     covers,
     facts,

@@ -187,6 +187,19 @@ export class Gallery implements Scene {
     // the subject's own cover; the deck's art only when the subject is what plays
     const live = !l || l.playing;
     const art = l?.cover ?? (live ? f.deck.art : null);
+    // its disc half out of the sleeve, turning slowly while it plays (still with reduced motion)
+    const disc = l?.disc ?? null;
+    if (disc) {
+      const r = S * 0.47;
+      const cx = x0 + S * 0.5 + S * 0.42;
+      const cy = y0 + S / 2;
+      const turn = live && f.playing && !f.reduced ? ((f.now / 1000) * Math.PI * 2) / 14 : 0;
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(turn);
+      ctx.drawImage(disc, -r, -r, r * 2, r * 2);
+      ctx.restore();
+    }
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = S * 0.08;
@@ -195,7 +208,8 @@ export class Gallery implements Scene {
     ctx.fillRect(x0, y0, S, S);
     ctx.restore();
     if (art) ctx.drawImage(art, x0, y0, S, S);
-    const tx = x0 + S + w * 0.05;
+    // the words past the disc, when it is out
+    const tx = x0 + S * (disc ? 1.45 : 1) + w * 0.05;
     const tw = w - tx - w * 0.06;
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "left";
@@ -391,7 +405,7 @@ export class Gallery implements Scene {
     ctx: CanvasRenderingContext2D,
     f: SceneFrame,
     l: SceneLiner,
-    photo: { picture: ScenePicture; credit: { by: string; license: string } },
+    photo: { picture: ScenePicture; credit: { by: string; license: string | null } },
   ): void {
     const { w, h } = f;
     const p = photo.picture;
@@ -425,7 +439,7 @@ export class Gallery implements Scene {
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.textAlign = "right";
     // the license whole; only the author's name gives way to the room
-    const license = `, ${photo.credit.license}`;
+    const license = photo.credit.license ? `, ${photo.credit.license}` : "";
     const room = Math.max(w * 0.4, ctx.measureText(license).width + w * 0.08);
     const by = ellipsize(ctx, photo.credit.by, room - ctx.measureText(license).width);
     ctx.fillText(`${by}${license}`, w * 0.97, h * 0.97);

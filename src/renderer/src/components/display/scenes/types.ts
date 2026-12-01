@@ -144,9 +144,12 @@ export interface SceneLiner {
    *  are ("Formed 1988 in London"). */
   mark: ScenePicture | null;
   about: string | null;
-  /** Their photo, shown large only with its whole credit (its author and its license; the license
-   *  never shortened); null without a chosen or checked picture that has both. */
-  photo: { picture: ScenePicture; credit: { by: string; license: string } } | null;
+  /** Their photo, shown large only with its whole credit (a Commons photo's author and license, the
+   *  license never shortened; a fanart.tv backdrop's source, and its copyright when known); null
+   *  without one. */
+  photo: { picture: ScenePicture; credit: { by: string; license: string | null } } | null;
+  /** The album's disc art (fanart.tv), drawn out of the sleeve; null without it. */
+  disc: ScenePicture | null;
   /** Their albums as MusicBrainz lists them, the library's cover where it has one. */
   wall: ReadonlyArray<{
     title: string;

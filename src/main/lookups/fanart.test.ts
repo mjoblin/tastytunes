@@ -1,5 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { logosOf, mbidOf, photosOf } from "./fanart";
+import { extrasOf, logosOf, mbidOf, photosOf } from "./fanart";
 
 describe("fanart.tv's artist photos", () => {
   it("are looked up by the MusicBrainz id at the end of the artist's MusicBrainz page", () => {
@@ -56,5 +58,38 @@ describe("fanart.tv's artist logos", () => {
     ]);
     expect(logosOf({ artistthumb: [] })).toEqual([]);
     expect(logosOf(null)).toEqual([]);
+  });
+});
+
+describe("what a fanart.tv key adds: backdrops and disc art", () => {
+  // fanart.tv's answer for Weezer (asked 2026-11-30 with the owner's own key; no key in it): 19
+  // backdrops, and disc art for 15 of its 73 albums by release group
+  const weezer = JSON.parse(
+    readFileSync(join(__dirname, "__fixtures__", "fanart-artist-weezer.json"), "utf8"),
+  ) as unknown;
+
+  it("keeps the backdrops most liked first, a copyright named only when fanart.tv knows it", () => {
+    const { backdrops } = extrasOf(weezer);
+    expect(backdrops).toHaveLength(19);
+    expect(backdrops.every((b) => b.url.startsWith("https://assets.fanart.tv/"))).toBe(true);
+    expect(backdrops.some((b) => b.credit === "Unknown")).toBe(false);
+    const likes = (u: string): number =>
+      Number(
+        (
+          weezer as { artistbackground: Array<{ url: string; likes: string }> }
+        ).artistbackground.find((b) => b.url === u)?.likes ?? 0,
+      );
+    expect(likes(backdrops[0].url)).toBeGreaterThanOrEqual(likes(backdrops[1].url));
+  });
+
+  it("keeps each album's disc art by its release group, disc 1 most liked first", () => {
+    const { discs } = extrasOf(weezer);
+    expect(Object.keys(discs)).toHaveLength(15);
+    // Pinkerton's, of its two
+    expect(discs["385f30e2-0483-355d-aded-23e66aa20f87"]?.[0]).toBe(
+      "https://assets.fanart.tv/fanart/pinkerton-4e7db962a5697.png",
+    );
+    // the Blue Album has none there
+    expect(discs["c7b245c9-8099-32ea-af95-893acedde2cf"]).toBeUndefined();
   });
 });

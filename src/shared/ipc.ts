@@ -577,6 +577,13 @@ export interface TastyTunesApi {
   /** A Wikimedia picture's author and license, asked when the Gallery shows it and kept; null for a
    *  picture from elsewhere, one with no credit, or with Liner notes off. */
   pictureCredit(url: string): Promise<PictureCredit | null>;
+  /** An artist's backdrop at fanart.tv (0.18.0, step 6), the most liked, with who holds its
+   *  copyright when fanart.tv knows; null with no fanart.tv key saved, none there, or Liner notes
+   *  off. */
+  artistBackdrop(name: string): Promise<{ url: string; credit: string | null } | null>;
+  /** A copy's disc art at fanart.tv (0.18.0, step 6): its matched release group's, disc 1's most
+   *  liked; null with no key saved, no match, none there, or Liner notes off. */
+  albumDiscArt(ref: AlbumReleaseRef): Promise<string | null>;
   /** A person's pick of the copy's release (a release, none, or matching again), kept as a
    *  choice that stands; the state after it, or why it couldn't be kept. */
   chooseAlbumRelease(
@@ -869,6 +876,8 @@ export const IPC = {
   albumsOfPeople: "tt:albumsOfPeople",
   trackLineage: "tt:trackLineage",
   pictureCredit: "tt:pictureCredit",
+  artistBackdrop: "tt:artistBackdrop",
+  albumDiscArt: "tt:albumDiscArt",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",
@@ -960,6 +969,7 @@ export const INVOKE_METHODS = (Object.keys(IPC) as Array<keyof typeof IPC>).filt
  * the same switches as in the window. Nothing else is answered there.
  */
 export const PAGE_READS = [
+  "albumDiscArt",
   "albumRecord",
   "albumCredits",
   "albumPlaces",
@@ -968,6 +978,7 @@ export const PAGE_READS = [
   "albumsOfPeople",
   "albumDrMap",
   "artistAlbums",
+  "artistBackdrop",
   "artistChoices",
   "artistInfluences",
   "artistLogo",

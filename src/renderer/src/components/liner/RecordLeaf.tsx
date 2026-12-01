@@ -38,6 +38,7 @@ import { countryName, formatsOf } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
+import { useDiscArt } from "./useDiscArt";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2; the Album tab since the architecture calls): the
@@ -88,6 +89,8 @@ export function RecordLeaf({
   }, [readerAsk, scans]);
   const album = copy?.album ?? null;
   const albumRef = useMemo(() => (album ? fromNode(album) : null), [album]);
+  // with a fanart.tv key: the album's disc, behind the cover
+  const disc = useDiscArt(subject, copy);
   const year = album?.year ?? null;
   const artist = album?.artist ?? subject.artist;
   return (
@@ -99,6 +102,7 @@ export function RecordLeaf({
             subject={subject}
             scan={scans && shown >= 0 ? scans[shown] : null}
             onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
+            disc={disc}
           />
           {scans && (
             <ScanStrip
@@ -173,10 +177,13 @@ function Stage({
   subject,
   scan,
   onOpen,
+  disc,
 }: {
   subject: LinerSubject;
   scan: ReleaseScan | null;
   onOpen: (() => void) | null;
+  /** The album's disc art, peeking out behind the cover (not behind a scan). */
+  disc: string | null;
 }): React.JSX.Element {
   const cover = useLinerCover(subject);
   const scanArt = useScanPicture(scan?.url ?? null);
@@ -200,21 +207,37 @@ function Stage({
       />
     </div>
   );
+  // with its disc, the cover gives the disc room within the column, the disc behind it
+  const withDisc = disc != null && !scan;
   return (
-    <div className="w-full max-w-[250px]" data-liner-sleeve>
-      {onOpen ? (
-        <button
-          type="button"
-          onClick={onOpen}
-          aria-label="Open the scans"
-          data-tip="Open the scans"
-          className="tip-bottom block w-full rounded-xl cursor-zoom-in"
+    <div className="relative w-full max-w-[250px]" data-liner-sleeve>
+      {withDisc && (
+        <div
+          className="absolute right-0 top-1/2 aspect-square w-[82%] -translate-y-1/2"
+          data-liner-disc
         >
-          {box}
-        </button>
-      ) : (
-        box
+          <ArtImage
+            src={artSrc(disc, 250)}
+            className="h-full w-full object-contain drop-shadow-[0_8px_18px_rgb(0_0_0/0.45)]"
+            fallback={<span />}
+          />
+        </div>
       )}
+      <div className={cx("relative", withDisc && "w-[82%]")}>
+        {onOpen ? (
+          <button
+            type="button"
+            onClick={onOpen}
+            aria-label="Open the scans"
+            data-tip="Open the scans"
+            className="tip-bottom block w-full rounded-xl cursor-zoom-in"
+          >
+            {box}
+          </button>
+        ) : (
+          box
+        )}
+      </div>
     </div>
   );
 }
