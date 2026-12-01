@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
-import { albumKind, artistAlbums, artistIdIn, groupRows, libraryCopies } from "./artistAlbums";
+import {
+  albumKind,
+  albumSingles,
+  artistAlbums,
+  artistIdIn,
+  groupRows,
+  libraryCopies,
+} from "./artistAlbums";
 
 // An artist's albums and which the library has: the listing read in order, a copy known by its
 // matched release's group (so a title MusicBrainz spells otherwise is still the one you have), a
@@ -270,5 +277,41 @@ describe("artistAlbums", () => {
       ask: () => Promise.resolve(listing()),
     };
     expect(await artistAlbums("Nobody", deps)).toBe(null);
+  });
+});
+
+describe("the singles from an album", () => {
+  const single = (n: number, title: string, date: string) =>
+    [id(n), title, date] as [string, string, string];
+
+  it("are the artist's singles that are the album's tracks, either side of a double A-side, near its year, in date order", async () => {
+    const singles = await albumSingles(
+      "Weezer",
+      {
+        year: 1994,
+        tracks: ["My Name Is Jonas", "Buddy Holly", "Undone – The Sweater Song", "Say It Ain’t So"],
+      },
+      {
+        artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(600)}`),
+        ask: (url: string) => {
+          expect(url).toContain("type=single");
+          return Promise.resolve(
+            listing(
+              single(61, "Undone – The Sweater Song", "1994-08-15"),
+              single(62, "Buddy Holly / Jamie", "1994-09-07"),
+              single(63, "Say It Ain’t So", "1995-06-09"),
+              // a song not on the album, and one of its songs reissued decades on
+              single(64, "Hash Pipe", "2001-04-30"),
+              single(65, "Buddy Holly", "2019-01-01"),
+            ),
+          );
+        },
+      },
+    );
+    expect(singles?.map((s) => [s.title, s.track])).toEqual([
+      ["Undone – The Sweater Song", 2],
+      ["Buddy Holly / Jamie", 1],
+      ["Say It Ain’t So", 3],
+    ]);
   });
 });

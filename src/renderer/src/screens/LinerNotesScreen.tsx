@@ -16,6 +16,7 @@ import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
 import { YourListening } from "@/components/liner/YourListening";
+import { AlbumSingles } from "@/components/liner/AlbumSingles";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
@@ -172,6 +173,7 @@ function Pages({
             beside={<AlbumAbout subject={subject} copy={copy} settled={settled} />}
             after={
               <>
+                <AlbumSingles subject={subject} copy={copy} />
                 {(copy?.album.title ?? subject.album) && (
                   <YourListening
                     album={{

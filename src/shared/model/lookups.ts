@@ -337,6 +337,14 @@ export interface AlbumPlaces {
   }>;
 }
 
+/** A single from an album (0.18.0, the Album tab): its title as MusicBrainz lists it, when it came
+ *  out, and which of the album's tracks it is (by place on the copy). */
+export interface AlbumSingle {
+  title: string;
+  date: string | null;
+  track: number;
+}
+
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
  *  what is stamped on it, for an album whose match names its pressing. Its text only: no
  *  pictures, no marketplace or community figures. */

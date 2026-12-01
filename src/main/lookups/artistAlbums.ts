@@ -1,10 +1,17 @@
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
-import type { AlbumKind, ArtistAlbum, MediaIndexPools, MediaNode } from "@shared/model";
+import type {
+  AlbumKind,
+  AlbumSingle,
+  ArtistAlbum,
+  MediaIndexPools,
+  MediaNode,
+} from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { CAA } from "./coverArt";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchedGroupOf } from "./releaseAnswers";
+import { titleCore } from "./releaseMatch";
 
 /**
  * AN ARTIST'S ALBUMS, AND WHICH THE LIBRARY HAS (0.18.0, Liner Notes step 4): their discography as
@@ -69,6 +76,10 @@ export const artistIdIn = (url: string | null | undefined): string | null =>
 export const artistAlbumsUrl = (id: string, offset = 0): string =>
   `${MB}/ws/2/release-group?artist=${encodeURIComponent(id)}&type=album&release-group-status=website-default&fmt=json&limit=100&offset=${offset}`;
 
+/** The artist's singles as MusicBrainz lists them (0.18.0, the singles from an album). */
+export const artistSinglesUrl = (id: string, offset = 0): string =>
+  `${MB}/ws/2/release-group?artist=${encodeURIComponent(id)}&type=single&release-group-status=website-default&fmt=json&limit=100&offset=${offset}`;
+
 /** The listing's rows, oldest first (an undated one last, then by title). */
 export function groupRows(body: unknown): GroupRow[] {
   const groups =
@@ -107,19 +118,23 @@ export function groupRows(body: unknown): GroupRow[] {
 async function rowsOf(
   id: string,
   ask: (url: string, urgent: boolean) => Promise<Fetched>,
+  kind: "album" | "single" = "album",
 ): Promise<GroupRow[] | null | undefined> {
-  const kept = cache.get(id);
+  // the singles' listing kept beside the albums', under its own key
+  const key = kind === "album" ? id : `single:${id}`;
+  const listing = kind === "album" ? artistAlbumsUrl : artistSinglesUrl;
+  const kept = cache.get(key);
   if (kept === null) return null;
   if (kept && Date.now() - kept.at < LISTING_STANDS_MS) return kept.rows;
-  const pending = asking.get(id);
+  const pending = asking.get(key);
   if (pending) return pending;
   const p = (async (): Promise<GroupRow[] | null | undefined> => {
     const bodies: unknown[] = [];
     for (let page = 0; page < PAGES; page++) {
-      const got = await ask(artistAlbumsUrl(id, page * 100), true);
+      const got = await ask(listing(id, page * 100), true);
       if (got.kind === "error") return kept?.rows;
       if (got.kind !== "ok") {
-        cache.set(id, null);
+        cache.set(key, null);
         return null;
       }
       bodies.push(got.body);
@@ -130,15 +145,15 @@ async function rowsOf(
             (b) => (b as { "release-groups"?: unknown[] })["release-groups"] ?? [],
           ),
         });
-        cache.set(id, { rows, at: Date.now() });
+        cache.set(key, { rows, at: Date.now() });
         return rows;
       }
     }
     // more than PAGES pages: what's missing can't be said truly
-    cache.set(id, { rows: [], at: Date.now() });
+    cache.set(key, { rows: [], at: Date.now() });
     return [];
-  })().finally(() => asking.delete(id));
-  asking.set(id, p);
+  })().finally(() => asking.delete(key));
+  asking.set(key, p);
   return p;
 }
 
@@ -273,4 +288,37 @@ export async function artistAlbums(
       copy,
     };
   });
+}
+
+/**
+ * THE SINGLES FROM AN ALBUM (0.18.0, the Album tab, from the architecture calls): the artist's
+ * singles as MusicBrainz lists them (one request an artist, kept as their albums' listing is), each
+ * whose title is one of the album's tracks (either side of a double A-side, "Buddy Holly / Jamie")
+ * and that came out from a year before the album to three after (a hit reissued decades on is
+ * another story), in date order, with the track it is. null when MusicBrainz doesn't know the
+ * artist or didn't answer.
+ */
+export async function albumSingles(
+  artist: string,
+  album: { year: number | null; tracks: readonly string[] },
+  deps: Pick<ArtistAlbumsDeps, "artistUrl" | "ask">,
+): Promise<AlbumSingle[] | null> {
+  const id = artistIdIn(await deps.artistUrl(artist));
+  if (!id) return null;
+  const rows = await rowsOf(id, deps.ask ?? mbFetch, "single");
+  if (rows == null) return null;
+  const byTitle = new Map(album.tracks.map((t, i) => [titleCore(t), i] as const));
+  const out: AlbumSingle[] = [];
+  for (const r of rows) {
+    const track = r.title
+      .split(/\s+\/\s+/)
+      .map((side) => byTitle.get(titleCore(side)))
+      .find((i) => i != null);
+    if (track == null) continue;
+    const year = yearOf(r.date);
+    if (album.year != null && year != null && (year < album.year - 1 || year > album.year + 3))
+      continue;
+    out.push({ title: r.title, date: r.date, track });
+  }
+  return out;
 }

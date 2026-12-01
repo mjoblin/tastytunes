@@ -1,3 +1,4 @@
+import { yearOf } from "@shared/songNotes";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -43,8 +44,8 @@ import { fetchLyrics } from "../lookups/lyrics";
 import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
-import { matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
-import { artistAlbums } from "../lookups/artistAlbums";
+import { copyOfRef, matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
+import { albumSingles, artistAlbums } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
 import { pictureCredit } from "../lookups/pictureCredit";
@@ -301,6 +302,21 @@ export function registerLookupsIpc(): void {
   handle(IPC.albumPlaces, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.places(ref) : null,
   );
+  // THE SINGLES FROM AN ALBUM (0.18.0, lookups/artistAlbums): the copy's album artist's singles,
+  // asked once an artist and kept, matched to its tracks
+  handle(IPC.albumSingles, async (_e, ref: AlbumReleaseRef) => {
+    if (!getSettings().artistInfo || !isReleaseRef(ref)) return null;
+    const c = copyOfRef(ref, mediaIndex.pools());
+    const artist = c?.album.artist?.trim();
+    if (!c || !artist) return null;
+    return albumSingles(
+      artist,
+      { year: yearOf(c.album.year), tracks: c.tracks.map((t) => t.title) },
+      {
+        artistUrl: async (n) => (await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null,
+      },
+    );
+  });
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );
