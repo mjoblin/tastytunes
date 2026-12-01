@@ -111,7 +111,9 @@ export function NowPlayingScreen(): React.JSX.Element {
   const chipOn = meta.title != null;
   const tileStage: SceneId | null = chipOn && isAbstract(tileActive) ? tileActive : null;
   const tileNeeds = tileStage ? sceneNeeds(tileStage) : "analysis";
-  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen, tileStage === "gallery");
+  // the tile draws the Gallery's sleeve alone, from the deck: it gathers none of its material
+  // (the record, the scans, the artist's notes and photo, their albums), which it never draws
+  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen, false);
   const sceneAnalysis = usePlayingAnalysis(tileStage != null && tileNeeds === "analysis");
   // THE GATE HOLDS ACROSS A TRACK CHANGE: on a skip the playing track's identity is resolved
   // again and the analysis hook passes through absent, then loading, before the new record

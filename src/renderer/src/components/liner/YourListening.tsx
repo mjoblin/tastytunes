@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { nameKey } from "@shared/keys";
-import type { ListeningPlayEvent } from "@shared/model";
+import { playKey, type ListeningPlayEvent, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { fmtAgo } from "@/lib/format";
 
@@ -9,14 +9,18 @@ import { fmtAgo } from "@/lib/format";
  * you've played this album, or this artist, from the listening record as History reads it (every
  * year of it, loaded once): how many plays since when and the last, the most played (a track of
  * the album; the artist's album and track), and the plays month by month from the first to now.
- * Local, asking nothing; nothing with the record or its reading surfaces off, or with no plays.
+ * An album's plays are its copy's own tracks', by the key the play counts beside them use
+ * (playKey: each track's title, its own artist and its album), so a compilation's tracks, a
+ * guest's, and two albums of one title each count as they are. Local, asking nothing; nothing
+ * with the record or its reading surfaces off, or with no plays.
  */
 export function YourListening({
   album,
   artist,
 }: {
-  /** The album's plays: its title and its artist. */
-  album?: { title: string; artist: string | null };
+  /** The album's plays: its copy's tracks', else (no copy in the library) by its title and
+   *  artist. */
+  album?: { title: string; artist: string | null; tracks?: readonly MediaNode[] };
   /** Else the artist's plays, every album of theirs. */
   artist?: string;
 }): React.JSX.Element | null {
@@ -32,18 +36,32 @@ export function YourListening({
   }, [enabled, years, loaded, loadYears, loadYear]);
   const wantAlbum = album ? nameKey(album.title) : null;
   const wantArtist = nameKey(album ? album.artist : artist);
+  // the copy's own tracks, as the play counts beside them read them
+  const keys = useMemo(
+    () =>
+      album?.tracks?.length
+        ? new Set(
+            album.tracks.map((t) =>
+              playKey(t.title, t.artist ?? album.artist, t.album ?? album.title),
+            ),
+          )
+        : null,
+    [album?.tracks, album?.artist, album?.title],
+  );
   const plays = useMemo(
     () =>
       Object.values(loaded)
         .flat()
         .filter((e): e is ListeningPlayEvent => e.kind === "play")
         .filter((e) =>
-          wantAlbum != null
-            ? nameKey(e.album) === wantAlbum && (!wantArtist || nameKey(e.artist) === wantArtist)
-            : !!wantArtist && nameKey(e.artist) === wantArtist,
+          keys
+            ? keys.has(playKey(e.title, e.artist, e.album))
+            : wantAlbum != null
+              ? nameKey(e.album) === wantAlbum && (!wantArtist || nameKey(e.artist) === wantArtist)
+              : !!wantArtist && nameKey(e.artist) === wantArtist,
         )
         .sort((a, b) => a.at - b.at),
-    [loaded, wantAlbum, wantArtist],
+    [loaded, keys, wantAlbum, wantArtist],
   );
   if (!enabled || plays.length === 0) return null;
   const first = plays[0].at;

@@ -81,9 +81,11 @@ export class Gallery implements Scene {
 
   draw(ctx: CanvasRenderingContext2D, f: SceneFrame): void {
     const l = f.liner;
-    // a new track returns to the sleeve; the tab's next and previous step by hand
-    if (f.title !== this.title) {
-      this.title = f.title;
+    // a new subject returns to the sleeve (a new track, while it follows what plays; a held album
+    // stays put whatever plays); the tab's next and previous step by hand
+    const title = l ? l.title : f.title;
+    if (title !== this.title) {
+      this.title = title;
       this.go(0, f);
       this.from = null;
       this.fade = 1;
@@ -180,7 +182,9 @@ export class Gallery implements Scene {
     const S = Math.min(h * 0.6, w * 0.4);
     const x0 = w * 0.08;
     const y0 = (h - S) / 2 - h * 0.04;
-    const art = f.deck.art;
+    // the subject's own cover; the deck's art only when the subject is what plays
+    const live = !l || l.playing;
+    const art = l?.cover ?? (live ? f.deck.art : null);
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = S * 0.08;
@@ -195,23 +199,25 @@ export class Gallery implements Scene {
     ctx.textAlign = "left";
     let y = y0 + S * 0.22;
     const titlePx = Math.max(18, Math.min(h * 0.1, tw * 0.12));
-    const album = l?.album ?? f.deck.album;
-    if (album) {
+    const title = l ? l.title : f.title;
+    const album = l ? l.album : f.deck.album;
+    // a held album's name is its big line already
+    if (album && album !== title) {
       this.label(ctx, f, ellipsize(ctx, album, tw), tx, y, rgb(P.dim), Math.max(10, h * 0.022));
       // the title's own height below the label, and a breath
       y += titlePx * 1.15;
     }
     let px = sceneFont(ctx, f, titlePx, 700);
     ctx.fillStyle = rgb(P.ink);
-    for (const line of wrap(ctx, f.title ?? "", tw).slice(0, 2)) {
+    for (const line of wrap(ctx, title ?? "", tw).slice(0, 2)) {
       ctx.fillText(line, tx, y);
       y += px * 1.05;
     }
     px = sceneFont(ctx, f, Math.max(12, h * 0.036), 400);
     ctx.fillStyle = rgb(P.dim);
-    ctx.fillText(ellipsize(ctx, f.subtitle ?? "", tw), tx, y + px * 0.2);
+    ctx.fillText(ellipsize(ctx, (l ? l.artist : f.subtitle) ?? "", tw), tx, y + px * 0.2);
     y += px * 2.2;
-    if (f.lyric?.text) {
+    if (live && f.lyric?.text) {
       sceneFont(ctx, f, Math.max(12, h * 0.034), 500);
       ctx.fillStyle = rgb(P.gold);
       for (const line of wrap(ctx, f.lyric.text, tw).slice(0, 2)) {
@@ -220,7 +226,7 @@ export class Gallery implements Scene {
       }
     }
     // the song's own loudness along the foot, the part heard in gold
-    if (f.real && f.duration) {
+    if (live && f.real && f.duration) {
       const n = 160;
       const bx = x0;
       const bw = w - x0 * 2;
@@ -300,9 +306,9 @@ export class Gallery implements Scene {
     });
     const size = Math.max(10, h * 0.022);
     if (l.album) this.label(ctx, f, l.album, x0, h * 0.92, rgb(P.dim), size);
-    if (l.at >= 0 && f.title) {
+    if (l.playing && l.at >= 0 && l.title) {
       sceneFont(ctx, f, size, 500, { mono: true });
-      const text = `${l.at + 1} · ${f.title}`.toUpperCase();
+      const text = `${l.at + 1} · ${l.title}`.toUpperCase();
       ctx.textAlign = "right";
       this.label(ctx, f, text, x1, h * 0.92, rgb(P.gold), size);
       ctx.textAlign = "left";
@@ -383,7 +389,7 @@ export class Gallery implements Scene {
     ctx: CanvasRenderingContext2D,
     f: SceneFrame,
     l: SceneLiner,
-    photo: { picture: ScenePicture; credit: string },
+    photo: { picture: ScenePicture; credit: { by: string; license: string } },
   ): void {
     const { w, h } = f;
     const p = photo.picture;
@@ -416,7 +422,11 @@ export class Gallery implements Scene {
     sceneFont(ctx, f, Math.max(9, h * 0.016), 400);
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.textAlign = "right";
-    ctx.fillText(ellipsize(ctx, photo.credit, w * 0.4), w * 0.97, h * 0.97);
+    // the license whole; only the author's name gives way to the room
+    const license = `, ${photo.credit.license}`;
+    const room = Math.max(w * 0.4, ctx.measureText(license).width + w * 0.08);
+    const by = ellipsize(ctx, photo.credit.by, room - ctx.measureText(license).width);
+    ctx.fillText(`${by}${license}`, w * 0.97, h * 0.97);
     ctx.textAlign = "left";
   }
 
@@ -498,9 +508,9 @@ export class Gallery implements Scene {
       ctx.fillText(line, x, y);
       y += px * 1.18;
     }
-    const by = [f.title, l.artist].filter(Boolean).join(" · ");
+    const by = [l.title, l.artist].filter(Boolean).join(" · ");
     if (by) this.label(ctx, f, by, x, y + px * 0.6, rgb(P.dim), Math.max(10, h * 0.022));
-    const art = f.deck.art;
+    const art = l.cover ?? (l.playing ? f.deck.art : null);
     if (art) {
       const s = Math.min(h * 0.22, w * 0.16);
       ctx.drawImage(art, w * 0.9 - s, h * 0.88 - s, s, s);

@@ -81,7 +81,9 @@ export function useLinerSubject(): {
     () => now ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
     [now],
   );
-  const hold = useStore((s) => s.linerHold);
+  // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
+  // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
+  const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
   const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
   // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)

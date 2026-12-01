@@ -124,8 +124,15 @@ export type ScenePicture = ImageBitmap;
 export interface SceneLiner {
   /** Changes whenever any part does, so a scene can rebuild what it keeps. */
   key: string;
+  /** What the Gallery is about, as Liner Notes holds it (a held album, or what plays): its big
+   *  line (the track's title, or a held album's), its album and artist, and its cover (null while
+   *  it plays, when the deck's art is the same picture, or until it decodes). The lyric line, the
+   *  song's loudness and the track's place show only while it plays. */
+  title: string | null;
   album: string | null;
   artist: string | null;
+  cover: ScenePicture | null;
+  playing: boolean;
   /** The release's scans in reading order, and what each is ("Booklet · page 1"). */
   scans: readonly ScenePicture[];
   scanNames: readonly string[];
@@ -137,9 +144,9 @@ export interface SceneLiner {
    *  are ("Formed 1988 in London"). */
   mark: ScenePicture | null;
   about: string | null;
-  /** Their photo, shown large only with its credit (its author and license, as one line); null
-   *  without a chosen or checked picture that has one. */
-  photo: { picture: ScenePicture; credit: string } | null;
+  /** Their photo, shown large only with its whole credit (its author and its license; the license
+   *  never shortened); null without a chosen or checked picture that has both. */
+  photo: { picture: ScenePicture; credit: { by: string; license: string } } | null;
   /** Their albums as MusicBrainz lists them, the library's cover where it has one. */
   wall: ReadonlyArray<{
     title: string;

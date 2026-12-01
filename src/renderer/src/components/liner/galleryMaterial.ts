@@ -23,9 +23,9 @@ const MARK_PX = 600;
 /** A photo fills the moment: kept at most this wide or tall. */
 const PHOTO_PX = 1600;
 
-/** A credit as one line: "Photo by Jane Doe, CC BY-SA 4.0". */
-function creditLine(c: PictureCredit): string {
-  return [c.author ? `Photo by ${c.author}` : "Photo", c.license].filter(Boolean).join(", ");
+/** A credit as the scene draws it, both parts or none: "Photo by Jane Doe" and "CC BY-SA 4.0". */
+function creditOf(c: PictureCredit | null): { by: string; license: string } | null {
+  return c?.author && c.license ? { by: `Photo by ${c.author}`, license: c.license } : null;
 }
 
 /** A picture's credit from main, asked once an address. */
@@ -83,7 +83,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       : chosen === null && about.info?.image
         ? (wikiThumbAt(about.info.image, PHOTO_PX / 2) ?? about.info.image)
         : null;
-  const credit = usePictureCredit(on && settled ? photoUrl : null);
+  const picCredit = usePictureCredit(on && settled ? photoUrl : null);
+  const credit = useMemo(() => creditOf(picCredit), [picCredit]);
   const [photoPicture] = usePictures(
     useMemo(() => (credit && photoUrl ? [photoUrl] : []), [credit, photoUrl]),
     PHOTO_PX,
@@ -92,6 +93,14 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const covers = usePictures(
     useMemo(() => (albums ?? []).map((a) => a.copy?.artUrl ?? ""), [albums]),
     COVER_PX,
+  );
+  // the subject's own cover, while it isn't what plays (the deck's art is the playing one)
+  const [cover] = usePictures(
+    useMemo(
+      () => (on && !subject.playing && subject.artUrl ? [subject.artUrl] : []),
+      [on, subject],
+    ),
+    SCAN_PX,
   );
   const facts = useMayNotKnow(on ? copy : null);
   const aboutLine = about.info ? (artistFactLines(artistNotes(about.info)).life ?? null) : null;
@@ -107,7 +116,10 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     }));
     const present = (p: ScenePicture | null): number => (p ? 1 : 0);
     const key = [
+      subject.title,
       subject.album,
+      subject.playing,
+      present(cover ?? null),
       name,
       scans.map(present).join(""),
       lines?.length ?? 0,
@@ -120,15 +132,18 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     ].join("|");
     return {
       key,
+      title: subject.title,
       album: subject.album,
       artist: name ?? subject.artist,
+      cover: cover ?? null,
+      playing: subject.playing,
       scans: scans.filter((s): s is ScenePicture => s != null),
       scanNames: scanNames.filter((_, i) => scans[i] != null),
       lines: lines ?? [],
       at: subject.playing && copy ? copy.at : -1,
       mark: mark ?? null,
       about: aboutLine,
-      photo: photoPicture && credit ? { picture: photoPicture, credit: creditLine(credit) } : null,
+      photo: photoPicture && credit ? { picture: photoPicture, credit } : null,
       wall,
       fact: facts[0] ?? null,
     };
@@ -140,6 +155,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     lines,
     copy,
     name,
+    cover,
     mark,
     aboutLine,
     photoPicture,

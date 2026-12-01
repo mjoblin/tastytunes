@@ -19,12 +19,17 @@ import { useMatchedAsk } from "./useMatchedAsk";
  * and no prices, and "Data provided by Discogs." beside it, linked to the release's page there, as
  * Discogs asks.
  */
+/** How long Discogs's text may show from when it was read: six hours, its terms' most. */
+const DISCOGS_SHOWS_MS = 6 * 60 * 60 * 1000;
+const discogsUntil = (p: DiscogsPressing): number => p.readAt + DISCOGS_SHOWS_MS;
+
 export function usePressing(
   subject: LinerSubject,
   copy: TrackOnCopy,
   record: AlbumRecord | null,
 ): DiscogsPressing | null {
-  return useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown);
+  // Discogs's terms: its text shows six hours from when it was read at most
+  return useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown, discogsUntil);
 }
 
 /** "Mastered By" as a row's label: "Mastered by". */

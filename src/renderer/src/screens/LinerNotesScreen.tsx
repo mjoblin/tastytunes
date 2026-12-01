@@ -29,7 +29,7 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. A tab with nothing to show is not
  * offered: a held album has Album, Artist and Gallery, a held artist Artist and Gallery, a station
- * no Album.
+ * Track and Gallery alone.
  */
 
 const TAB_LABEL: Record<LinerTab, string> = {
@@ -42,10 +42,15 @@ const TAB_LABEL: Record<LinerTab, string> = {
 /** The tabs a subject has, broad to narrow as the Library goes (artist, album, track), then the
  *  Gallery. */
 function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
-  const artist = !!subject.artist && !subject.compilation;
+  // a station's song line is what it announces, not an artist or an album to look up
+  const artist = !!subject.artist && !subject.compilation && !subject.isRadio;
   const tabs: LinerTab[] = [];
   if (artist) tabs.push("artist");
-  if (subject.held !== "artist" && (subject.held === "album" || copy || subject.album))
+  if (
+    !subject.isRadio &&
+    subject.held !== "artist" &&
+    (subject.held === "album" || copy || subject.album)
+  )
     tabs.push("album");
   if (!subject.held) tabs.push("track");
   // a held artist always has their tab, even one named oddly enough to fail the test above
@@ -181,6 +186,7 @@ function Pages({
                     album={{
                       title: copy?.album.title ?? subject.album ?? "",
                       artist: copy?.album.artist ?? subject.artist,
+                      tracks: copy?.tracks,
                     }}
                   />
                 )}
