@@ -1,15 +1,19 @@
 import { useMemo } from "react";
 import { meanOf, STRIP_BAND_EDGES_HZ, toneOf } from "@shared/analysisCodec";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx, fmtTime } from "@/lib/format";
 import { usePlayingAnalysis, type Analysis } from "@/components/media/waveformAnalysis";
 import { drTone } from "@/components/media/Waveform";
+import { Slider } from "@/components/controls/Slider";
+import { useTransport } from "@/components/playback/Transport";
+import { usePlayhead } from "@/hooks/usePlayhead";
+import { useSeekScrub } from "@/hooks/useSeekScrub";
 
 /**
  * THE TRACK'S SHAPE AND ITS MEASURES (0.18.0, Liner Notes step 2), the right leaf's local part:
- * the song's own waveform with its loudest stretches shaded and the playhead on it, a click
- * jumping there; then the measured panel: loudness and its range, true peak, DR with the method
+ * the song's own waveform with its loudest stretches shaded and the playhead on it, a seek bar as
+ * the playback bar's is (its slider and its seek, the time shown where a click lands); then the
+ * measured panel: loudness and its range, true peak, DR with the method
  * named (never a DR alone as a verdict), the tonal balance across the strip's six bands, and the
  * stereo width. All from the file's own analysis, measured as it plays (or by Analyze audio).
  */
@@ -38,52 +42,47 @@ const H = 84;
 const LOUD_SHARE = 0.8;
 
 function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
-  const position = useStore((s) => s.playhead?.secs ?? null);
-  const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
+  // the playback bar's own seek: the time where a click lands on hover, a drag that scrubs, the
+  // keys after Tab, and the hold until the streamer's playhead catches up (useSeekScrub)
+  const { position, duration } = usePlayhead();
+  const t = useTransport(duration);
+  const { shownPosition, slider } = useSeekScrub(position, duration, t.seek);
   const { peakPath, rmsPath, loud } = useMemo(() => shapeOf(analysis), [analysis]);
-  const at = position != null && duration ? Math.min(position / duration, 1) : null;
-  const seek = (e: React.MouseEvent<HTMLDivElement>): void => {
-    if (!duration) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const f = Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1);
-    void tt.command({ type: "seek", positionSecs: f * duration });
-  };
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-shape>
-      <div className="microlabel text-dim">The shape of the song</div>
-      <div
-        className="relative h-[84px] cursor-pointer"
-        onClick={seek}
-        role="slider"
-        aria-label="Song position"
-        aria-valuemin={0}
-        aria-valuemax={duration ?? 0}
-        aria-valuenow={position ?? 0}
-        tabIndex={-1}
-      >
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          className="absolute inset-0 w-full h-full"
-        >
-          {loud.map(([a, b]) => (
-            <rect key={a} x={a} y={0} width={b - a} height={H} className="fill-accent/20" />
-          ))}
-          <path d={peakPath} className="fill-dim/35" />
-          <path d={rmsPath} className="fill-ink/70" />
-          {at != null && (
-            <line
-              x1={at * W}
-              x2={at * W}
-              y1={0}
-              y2={H}
-              className="stroke-accent"
-              strokeWidth={2}
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-        </svg>
-      </div>
+      <Slider
+        value={duration ? shownPosition / duration : 0}
+        disabled={!t.canSeek || !duration}
+        ariaLabel="Song position"
+        keysAfterTab
+        scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}
+        trackHeight="h-[84px]"
+        track={(shown) => (
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            className="absolute inset-0 w-full h-full"
+          >
+            {loud.map(([a, b]) => (
+              <rect key={a} x={a} y={0} width={b - a} height={H} className="fill-accent/20" />
+            ))}
+            <path d={peakPath} className="fill-dim/35" />
+            <path d={rmsPath} className="fill-ink/70" />
+            {duration != null && (
+              <line
+                x1={shown * W}
+                x2={shown * W}
+                y1={0}
+                y2={H}
+                className="stroke-accent"
+                strokeWidth={2}
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+          </svg>
+        )}
+        {...slider}
+      />
       {duration != null && (
         <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">
           <span>0:00</span>
@@ -91,9 +90,7 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
           <span>{fmtTime(duration)}</span>
         </div>
       )}
-      <div className="text-[12.5px] text-dim">
-        The shaded parts are the loudest. Click to jump there.
-      </div>
+      <div className="text-[12.5px] text-dim">The shaded parts are the loudest.</div>
     </section>
   );
 }

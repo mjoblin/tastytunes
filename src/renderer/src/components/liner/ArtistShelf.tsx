@@ -7,6 +7,7 @@ import { artSrc } from "@/lib/artSrc";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { ArtImage } from "@/components/media/ArtImage";
 import { ArtistLogoMark } from "@/components/media/ArtistAbout";
+import { NameLink } from "@/components/media/NameLine";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -48,7 +49,13 @@ export function ArtistShelf({
         <div className="flex flex-col gap-2 pt-1">
           <ArtistLogoMark name={name} height={34} maxWidth={250} />
           <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
-            {name}
+            {/* names navigate (decision 0012): the artist's to their page in the Library */}
+            <NameLink
+              kind="artist"
+              name={name}
+              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+              data-liner-name="artist"
+            />
           </div>
         </div>
       )}

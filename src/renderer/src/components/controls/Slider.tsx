@@ -32,6 +32,9 @@ interface SliderProps {
    *  the centerline never moves as coverage comes and goes — the plain line
    *  simply rests on the same center. */
   tall?: boolean;
+  /** A taller drawn track's height class (the Track tab's waveform, 0.18.0); the bar's h-8 by
+   *  default. */
+  trackHeight?: string;
   /** One arrow key's step, 0..1 (Page Up and Page Down take five). */
   step?: number;
   /** THE TRANSPORT'S SLIDERS (the playheads, the volume) take their keys only when Tab brought
@@ -110,6 +113,7 @@ export function Slider({
   scrubLabel,
   track,
   tall,
+  trackHeight = "h-8",
   step = 0.02,
   raiseBy,
   keysAfterTab = false,
@@ -137,8 +141,9 @@ export function Slider({
     // Anchor from the track's CENTER, not its top: the plain and waveform
     // tracks differ in height, and a top-anchored bubble floated higher above
     // the tall one, reading as detached. Center minus 18
-    // reproduces the plain track's exact gap on both.
-    setBubble({ left: x, top: rect.top + rect.height / 2 - 18 });
+    // reproduces the plain track's exact gap on both. A taller drawn track
+    // (trackHeight) keeps the tall one's gap above its top, off the drawing.
+    setBubble({ left: x, top: rect.top + Math.min(rect.height / 2, 16) - 18 });
   }, []);
 
   // Claimed synchronously on pointerdown and released by whichever handler ends
@@ -240,7 +245,7 @@ export function Slider({
       }}
       className={cx(
         "group relative flex items-center no-drag",
-        track || tall ? "h-8" : "h-4",
+        track || tall ? trackHeight : "h-4",
         disabled ? "opacity-35 pointer-events-none" : "cursor-pointer",
       )}
       onPointerDown={(e) => {
@@ -311,7 +316,7 @@ export function Slider({
       <div
         className={cx(
           "relative w-full overflow-visible",
-          track ? "h-8" : "h-[3px] rounded-full bg-veil2",
+          track ? trackHeight : "h-[3px] rounded-full bg-veil2",
         )}
       >
         {track ? (

@@ -1,7 +1,12 @@
 import { useMemo } from "react";
+import { Disc3, RadioTower } from "lucide-react";
 import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
+import { FACT_SEP } from "@/lib/mediaFacts";
+import { fromNode } from "@/lib/mediaRef";
+import { ArtImage } from "@/components/media/ArtImage";
+import { NameLine, NameLink } from "@/components/media/NameLine";
 import { useArtistAbout, OwnLinkChips } from "@/components/media/ArtistAbout";
 import { notesQueryOf, useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
 import {
@@ -25,6 +30,7 @@ import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { YouMayNotKnow } from "./YouMayNotKnow";
+import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -37,13 +43,12 @@ import type { LinerSubject } from "./useLinerSubject";
 
 const NO_TRACKS: never[] = [];
 
-/** A section of the leaf: its small heading, a rule above all but the leaf's first. */
+/** A section of the leaf, a rule above all but the leaf's first. No heading: a tab says whose it
+ *  is, and its first lines name it. */
 function Part({
-  label,
   children,
   ...data
 }: {
-  label: string;
   children: React.ReactNode;
   [data: `data-${string}`]: string | boolean | undefined;
 }): React.JSX.Element {
@@ -52,7 +57,6 @@ function Part({
       className="flex flex-col gap-3 not-first:pt-5 not-first:mt-6 not-first:border-t not-first:border-edge"
       {...data}
     >
-      <div className="microlabel text-dim">{label}</div>
       {children}
     </section>
   );
@@ -63,28 +67,52 @@ function LinkRow({ children }: { children: React.ReactNode }): React.JSX.Element
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">{children}</div>;
 }
 
-/** The track's artist and album under its title, each the way to its own tab. */
-function SubjectLinks({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
-  const setLinerTab = useStore((s) => s.setLinerTab);
-  const parts: Array<[string, "artist" | "album"]> = [];
-  if (subject.artist) parts.push([subject.artist, "artist"]);
-  if (subject.album) parts.push([subject.album, "album"]);
-  if (parts.length === 0) return null;
+/** The track's cover beside its title, its artist and album under it, the names going to their
+ *  Library pages as names do everywhere (decision 0012): the album to the track on it. */
+function TrackHead({
+  subject,
+  copy,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy | null;
+}): React.JSX.Element {
+  const cover = useLinerCover(subject);
+  const track = copy?.tracks[copy.at];
+  const ref = useMemo(() => (track ? fromNode(track) : null), [track]);
   return (
-    <div className="text-[12.5px] text-dim pt-1.5">
-      {parts.map(([name, tab], i) => (
-        <span key={tab}>
-          {i > 0 && " · "}
-          <button
-            type="button"
-            onClick={() => setLinerTab(tab)}
-            className="hover:text-ink underline decoration-edge2 underline-offset-[3px]"
-            data-liner-to={tab}
-          >
-            {name}
-          </button>
-        </span>
-      ))}
+    <div className="flex items-center gap-5 min-w-0">
+      <div
+        className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)]"
+        data-liner-track-cover
+      >
+        <ArtImage
+          src={cover}
+          className="w-full h-full object-cover"
+          fallback={
+            <div className="w-full h-full grid place-items-center">
+              {subject.isRadio ? (
+                <RadioTower size={34} strokeWidth={1} className="text-faint" />
+              ) : (
+                <Disc3 size={34} strokeWidth={1} className="text-faint" />
+              )}
+            </div>
+          }
+        />
+      </div>
+      <div className="flex flex-col gap-1.5 min-w-0">
+        <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight text-balance">
+          {subject.title}
+        </div>
+        {(subject.artist || subject.album) && (
+          <div className="text-[13px] text-dim" data-liner-track-names>
+            {subject.isRadio ? (
+              [subject.artist, subject.album].filter(Boolean).join(FACT_SEP)
+            ) : (
+              <NameLine artist={subject.artist} album={subject.album} ref={ref} />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -113,13 +141,8 @@ export function ThisTrack({
   const leading = useLeadingNames(info, subject.album);
   const live = subject.playing && !subject.isRadio;
   return (
-    <Part label="This track" data-liner-track>
-      <div>
-        <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight">
-          {subject.title}
-        </div>
-        <SubjectLinks subject={subject} />
-      </div>
+    <Part data-liner-track>
+      <TrackHead subject={subject} copy={copy} />
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
       {info && (
@@ -238,15 +261,23 @@ export function TheArtist({
     );
   const own = artistNotes(info);
   return (
-    <Part label="The artist" data-liner-artist>
+    <Part data-liner-artist>
       <ArtistNotesText
         info={info}
         name={name}
         quiet
         logo={{ height: 30, maxWidth: 260 }}
         head={
-          <div className="font-display font-bold text-[22px] leading-[1.15] tracking-tight">
-            {info.name}
+          <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
+            {/* names navigate (decision 0012): the artist's to their page in the Library */}
+            <NameLink
+              kind="artist"
+              name={name}
+              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+              data-liner-name="artist"
+            >
+              {info.name}
+            </NameLink>
           </div>
         }
       />
