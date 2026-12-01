@@ -14,6 +14,16 @@ const blur = JSON.parse(
   ),
 ) as MbReleaseAnswer;
 
+// Jeff Buckley's Grace as MusicBrainz answers it (asked 2026-11-30): a solo artist on their own
+// album, and two songs written by others ("Hallelujah", Leonard Cohen's; "Corpus Christi Carol",
+// Benjamin Britten's)
+const grace = JSON.parse(
+  readFileSync(
+    join(__dirname, "__fixtures__", "musicbrainz-release-jeff-buckley-grace.json"),
+    "utf8",
+  ),
+) as MbReleaseAnswer;
+
 const node = (over: Partial<MediaNode>): MediaNode => ({
   id: "x",
   parentId: null,
@@ -110,7 +120,7 @@ describe("the credits index", () => {
     const pools: MediaIndexPools[] = [
       { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [mine, theirs, solo] },
     ];
-    const across = await mod.albumsOfPeople(["Pat Producer", "Mo Member", "Nobody"], pools);
+    const across = await mod.albumsOfPeople([P, M, { name: "Nobody", id: null }], pools);
     expect(across["Pat Producer"].map((a) => [a.copy.title, a.roles])).toEqual([
       ["First", ["Producer"]],
       ["Other Record", ["Producer"]],
@@ -120,6 +130,55 @@ describe("the credits index", () => {
       ["Solo Turn", []],
     ]);
     expect(across["Nobody"]).toBeUndefined();
+  });
+
+  it("reads a real release's credits by kind and source, a sleeve's design and photography none", () => {
+    const credits = mod.creditsOf(grace);
+    const cohen = credits.filter((c) => c.name === "Leonard Cohen");
+    expect(cohen.length).toBeGreaterThan(0);
+    expect(cohen.every((c) => c.via === "song" && c.kind === "writing")).toBe(true);
+    expect(credits.some((c) => c.name === "Andy Wallace" && c.role === "Producer")).toBe(true);
+    expect(credits.some((c) => /photography|art direction|design/i.test(c.role))).toBe(false);
+    expect(mod.artistIdsOf(grace)).toEqual(["e6e879c0-3d56-4f12-b3c5-3ce459661a8e"]);
+  });
+
+  it("never joins two artists through the writer of a song one of them covered", async () => {
+    const buckley = album("g1", "Grace", "Jeff Buckley");
+    const cohen = album("c1", "Various Positions", "Leonard Cohen");
+    const lucas = album("l1", "Skeleton at the Feast", "Gary Lucas");
+    matched(buckley, grace);
+    const pools: MediaIndexPools[] = [
+      {
+        udn: "uuid:nas",
+        serverName: "NAS",
+        artists: [],
+        tracks: [],
+        albums: [buckley, cohen, lucas],
+      },
+    ];
+    const rows = await mod.workedWith("Jeff Buckley", pools);
+    // Gary Lucas played on Grace; Leonard Cohen only wrote a song on it
+    expect(rows.map((r) => r.artist)).toEqual(["Gary Lucas"]);
+    // and the artist's own credits on their own album are not someone they worked with
+    expect(rows.some((r) => r.people.some((p) => p.name === "Jeff Buckley"))).toBe(false);
+  });
+
+  it("finds a credited person by their id, never a namesake's album", async () => {
+    const buckley = album("g1", "Grace", "Jeff Buckley");
+    const namesake = album("w1", "Another Record", "Andy Wallace");
+    matched(buckley, grace);
+    matched(namesake, {
+      ...answer(3, []),
+      "artist-credit": [{ name: "Andy Wallace", artist: { id: rid(950), name: "Andy Wallace" } }],
+    } as unknown as MbReleaseAnswer);
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [buckley, namesake] },
+    ];
+    const wallace = mod
+      .creditsOf(grace)
+      .find((c) => c.name === "Andy Wallace" && c.role === "Producer");
+    const across = await mod.albumsOfPeople([{ name: "Andy Wallace", id: wallace!.id }], pools);
+    expect(across["Andy Wallace"].map((a) => a.copy.title)).toEqual(["Grace"]);
   });
 
   it("names no one for an artist with no matched album", async () => {

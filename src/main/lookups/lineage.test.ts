@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Fetched } from "./mb";
 import { lineageIn, recordingLineage } from "./lineage";
@@ -17,12 +19,44 @@ const link = (type: string, direction: "forward" | "backward", n: number, title:
 });
 
 describe("lineage", () => {
-  it("reads remixes, samples and mash-ups from the recording's side, where it comes from first", () => {
+  // MusicBrainz's own answer for Blur's "Song 2" (asked 2026-11-30): the original, so its remixes
+  // are remixed as, never a remix of, and the recordings that sample or mash it up are where it
+  // went
+  const song2 = JSON.parse(
+    readFileSync(
+      join(__dirname, "__fixtures__", "musicbrainz-recording-song-2-recording-rels.json"),
+      "utf8",
+    ),
+  ) as unknown;
+
+  it("reads a real recording's remixes, samples and mash-ups from its own side", () => {
+    const lines = lineageIn(song2);
+    expect(lines.some((l) => l.kind === "remix-of")).toBe(false);
+    expect(lines.filter((l) => l.kind === "remixed-as").map((l) => [l.title, l.artist])).toEqual([
+      ["Song 2", "Phil Mac & The Bellinis"],
+      ["Song 2", "Shakaboyd"],
+      ["Song 2 (Beatsmack Remix)", "Blur"],
+    ]);
+    // its twelve mash-ups come first in the answer and no longer crowd the rest out
+    expect(lines.map((l) => l.kind)).toEqual([
+      "remixed-as",
+      "remixed-as",
+      "remixed-as",
+      "sampled-in",
+      "mashed-up-in",
+      "mashed-up-in",
+      "mashed-up-in",
+      "mashed-up-in",
+    ]);
+  });
+
+  it("puts where a recording comes from first, each other recording once a kind", () => {
+    // the remix's own side: the link to its original points forward
     const lines = lineageIn({
       relations: [
         link("samples material", "backward", 2, "Later Hit"),
-        link("remix", "backward", 1, "Original"),
-        link("remix", "backward", 1, "Original"),
+        link("remix", "forward", 1, "Original"),
+        link("remix", "forward", 1, "Original"),
         { type: "producer", "target-type": "artist", artist: { name: "Someone" } },
       ],
     });
@@ -39,7 +73,7 @@ describe("lineage", () => {
       expect(url).toContain("inc=recording-rels+artist-credits");
       return Promise.resolve({
         kind: "ok",
-        body: { relations: [link("remix", "forward", 3, "Night Mix")] },
+        body: { relations: [link("remix", "backward", 3, "Night Mix")] },
       });
     };
     expect((await recordingLineage(id(10), ok))?.map((l) => l.kind)).toEqual(["remixed-as"]);

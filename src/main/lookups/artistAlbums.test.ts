@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
@@ -281,37 +283,48 @@ describe("artistAlbums", () => {
 });
 
 describe("the singles from an album", () => {
-  const single = (n: number, title: string, date: string) =>
-    [id(n), title, date] as [string, string, string];
+  // Weezer's singles as MusicBrainz lists them (asked 2026-11-30): "Say It Ain’t So" with a curved
+  // apostrophe, "Undone – The Sweater Song" with an en dash, and demos and live sides decades on
+  const weezer = "6fe07aa5-fec0-4eca-a456-f29bff451b04";
+  const singlesAnswer: Fetched = {
+    kind: "ok",
+    body: JSON.parse(
+      readFileSync(
+        join(__dirname, "__fixtures__", "musicbrainz-artist-weezer-singles.json"),
+        "utf8",
+      ),
+    ) as unknown,
+  };
+  // the Blue Album as a library's tags usually spell it: straight apostrophes, a hyphen
+  const blue = [
+    "My Name Is Jonas",
+    "No One Else",
+    "The World Has Turned and Left Me Here",
+    "Buddy Holly",
+    "Undone - The Sweater Song",
+    "Surf Wax America",
+    "Say It Ain't So",
+    "In the Garage",
+    "Holiday",
+    "Only in Dreams",
+  ];
 
-  it("are the artist's singles that are the album's tracks, either side of a double A-side, near its year, in date order", async () => {
+  it("are the artist's singles that are the album's tracks, however the tags spell them, near its first year, in date order", async () => {
     const singles = await albumSingles(
       "Weezer",
+      { year: 1994, tracks: blue.map((t) => [t]) },
       {
-        year: 1994,
-        tracks: ["My Name Is Jonas", "Buddy Holly", "Undone – The Sweater Song", "Say It Ain’t So"],
-      },
-      {
-        artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(600)}`),
+        artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${weezer}`),
         ask: (url: string) => {
           expect(url).toContain("type=single");
-          return Promise.resolve(
-            listing(
-              single(61, "Undone – The Sweater Song", "1994-08-15"),
-              single(62, "Buddy Holly / Jamie", "1994-09-07"),
-              single(63, "Say It Ain’t So", "1995-06-09"),
-              // a song not on the album, and one of its songs reissued decades on
-              single(64, "Hash Pipe", "2001-04-30"),
-              single(65, "Buddy Holly", "2019-01-01"),
-            ),
-          );
+          return Promise.resolve(singlesAnswer);
         },
       },
     );
-    expect(singles?.map((s) => [s.title, s.track])).toEqual([
-      ["Undone – The Sweater Song", 2],
-      ["Buddy Holly / Jamie", 1],
-      ["Say It Ain’t So", 3],
+    expect(singles?.map((s) => [s.title, s.date, s.track])).toEqual([
+      ["Undone – The Sweater Song", "1994-06-24", 4],
+      ["Buddy Holly", "1994-09-07", 3],
+      ["Say It Ain’t So", "1995-07-13", 6],
     ]);
   });
 });

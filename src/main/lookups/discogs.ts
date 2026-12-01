@@ -223,7 +223,7 @@ const IDENTIFIERS_MAX = 16;
 
 /** A Discogs release as the Liner Notes screen shows it, its text alone; null for one Discogs
  *  calls entirely incorrect. */
-export function pressingOf(body: unknown): DiscogsPressing | null {
+export function pressingOf(body: unknown, readAt = Date.now()): DiscogsPressing | null {
   if (!isRecord(body) || body.id == null) return null;
   if (body.data_quality === "Entirely Incorrect") return null;
   const list = (v: unknown): Record<string, unknown>[] =>
@@ -266,10 +266,17 @@ export function pressingOf(body: unknown): DiscogsPressing | null {
       })
       .slice(0, IDENTIFIERS_MAX),
     notes: text(body.notes),
+    readAt,
   };
 }
 
 const kept = new Map<string, { at: number; pressing: DiscogsPressing | null }>();
+
+/** Forgets every answer read more than six hours ago (Discogs's terms: nothing kept longer than
+ *  serving needs), each look sweeping the rest. */
+function forgetOld(now: number): void {
+  for (const [id, k] of kept) if (now - k.at >= KEEP_MS) kept.delete(id);
+}
 
 /** Forgets every answer (a token removed, or a test). */
 export function forgetDiscogs(): void {
@@ -286,10 +293,11 @@ export async function discogsPressingOf(
   token: string,
   ask: DiscogsAsk = askDiscogs,
 ): Promise<DiscogsPressing | null | undefined> {
+  forgetOld(Date.now());
   const was = kept.get(answer.id);
-  if (was && Date.now() - was.at < KEEP_MS) return was.pressing;
+  if (was) return was.pressing;
   const keep = (pressing: DiscogsPressing | null): DiscogsPressing | null => {
-    kept.set(answer.id, { at: Date.now(), pressing });
+    kept.set(answer.id, { at: pressing?.readAt ?? Date.now(), pressing });
     return pressing;
   };
   let id = discogsIdIn(answer);

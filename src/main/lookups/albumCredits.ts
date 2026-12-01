@@ -8,9 +8,10 @@ import { creditRole } from "./trackInfo";
  * matched release's credits as a grid, its tracks across and its people down, read from the
  * release's kept answer (its recordings' players and producers, their songs' writers, and the
  * release's own credits, which are on every track), asking nothing. One row a person a kind of
- * credit (playing, writing, production), most tracks first; the album's own artist is its artist
- * credit, not a row. Nothing when no recording names anyone: a grid of album-wide credits alone
- * says no more than the album's notes.
+ * credit (playing, writing, production), most tracks first. A band credited as the album's artist
+ * is not a row (its members are); a solo artist's own credits are (their singing, playing and
+ * writing on their own record). Nothing when no recording names anyone: a grid of album-wide
+ * credits alone says no more than the album's notes.
  */
 
 interface Rel {
@@ -22,19 +23,33 @@ interface Rel {
 
 const KIND_ORDER = { performers: 0, writing: 1, production: 2 } as const;
 
-export function creditGrid(
-  answer: MbReleaseAnswer,
-  albumArtist: string | null,
-): AlbumCreditGrid | null {
+/** The groups credited as the release's own artist, by MusicBrainz id (and by name for one
+ *  without an id). */
+function creditedGroups(answer: MbReleaseAnswer): { ids: Set<string>; names: Set<string> } {
+  const credit =
+    (
+      answer as {
+        "artist-credit"?: Array<{ artist?: { id?: string; name?: string; type?: string } }>;
+      }
+    )["artist-credit"] ?? [];
+  const groups = credit.flatMap((c) => (c.artist?.type === "Group" ? [c.artist] : []));
+  return {
+    ids: new Set(groups.flatMap((g) => (g.id ? [g.id] : []))),
+    names: new Set(groups.flatMap((g) => (g.id ? [] : [nameKey(g.name)]))),
+  };
+}
+
+export function creditGrid(answer: MbReleaseAnswer): AlbumCreditGrid | null {
   const tracks = releaseTracks(answer);
   if (tracks.length === 0) return null;
-  const own = nameKey(albumArtist);
+  const band = creditedGroups(answer);
   type Row = AlbumCreditGrid["people"][number] & { key: string };
   const rows = new Map<string, Row>();
   let byRecording = false;
   const add = (rel: Rel, at: number[]): boolean => {
     const name = rel.artist?.name;
-    if (!name || (own && nameKey(name) === own)) return false;
+    const id = rel.artist?.id;
+    if (!name || (id ? band.ids.has(id) : band.names.has(nameKey(name)))) return false;
     const credit = creditRole(rel);
     if (!credit) return false;
     const key = `${rel.artist?.id ?? nameKey(name)}|${credit.kind}`;

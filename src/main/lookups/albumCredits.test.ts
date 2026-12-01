@@ -14,7 +14,7 @@ const bestOf = JSON.parse(
 ) as MbReleaseAnswer;
 
 describe("who played on which track", () => {
-  const grid = creditGrid(bestOf, "Blur");
+  const grid = creditGrid(bestOf);
 
   it("has the release's tracks across, numbered and titled in running order", () => {
     expect(grid?.tracks).toHaveLength(18);
@@ -35,8 +35,27 @@ describe("who played on which track", () => {
     expect(grid?.people.some((p) => p.name === "John Smith" && p.kind === "production")).toBe(true);
   });
 
-  it("leaves out the album's own artist, a row for its credit line", () => {
+  it("leaves out a band credited as the album's artist, its members kept", () => {
     expect(grid?.people.some((p) => p.name === "Blur")).toBe(false);
+    expect(grid?.people.some((p) => p.name === "Graham Coxon")).toBe(true);
+  });
+
+  it("keeps a solo artist's own credits on their own album", () => {
+    // Jeff Buckley's Grace as MusicBrainz answers it (asked 2026-11-30): a person, not a band
+    const grace = JSON.parse(
+      readFileSync(
+        join(__dirname, "__fixtures__", "musicbrainz-release-jeff-buckley-grace.json"),
+        "utf8",
+      ),
+    ) as MbReleaseAnswer;
+    const g = creditGrid(grace);
+    const jeff = g?.people.filter((p) => p.name === "Jeff Buckley").map((p) => p.kind);
+    expect(jeff).toEqual(expect.arrayContaining(["performers", "writing"]));
+    // "Grace" was co-written: its writers are both of them, not the co-writer alone
+    const grace2 = g?.people.filter((p) => p.kind === "writing" && p.on.some((c) => c.track === 1));
+    expect(grace2?.map((p) => p.name)).toEqual(
+      expect.arrayContaining(["Gary Lucas", "Jeff Buckley"]),
+    );
   });
 
   it("puts the release's own credits on every track, and is nothing when no recording names anyone", () => {
@@ -57,7 +76,7 @@ describe("who played on which track", () => {
       relations: [producer],
       media: [{ position: 1, tracks: [track(1, [player]), track(2), track(3, [player])] }],
     } as unknown as MbReleaseAnswer;
-    const g = creditGrid(answer, "Band");
+    const g = creditGrid(answer);
     expect(g?.people.find((p) => p.name === "Bassist")?.on.map((c) => c.track)).toEqual([0, 2]);
     expect(g?.people.find((p) => p.name === "The Producer")?.on.map((c) => c.track)).toEqual([
       0, 1, 2,
@@ -66,6 +85,6 @@ describe("who played on which track", () => {
       ...answer,
       media: [{ position: 1, tracks: [track(1), track(2)] }],
     } as unknown as MbReleaseAnswer;
-    expect(creditGrid(bare, "Band")).toBeNull();
+    expect(creditGrid(bare)).toBeNull();
   });
 });

@@ -236,10 +236,22 @@ describe("the Track tab's answer for a library track", () => {
       albumYear: 2000,
       summary: "A song by Blur.",
     });
-    expect(got?.performers).toContainEqual({ role: "Lead vocals", name: "Damon Albarn" });
-    expect(got?.production).toContainEqual({ role: "Producer", name: "Stephen Street" });
-    expect(got?.writing).toContainEqual({ role: "Composer", name: "Graham Coxon" });
-    expect(got?.writing).toContainEqual({ role: "Lyricist", name: "Damon Albarn" });
+    expect(got?.performers).toContainEqual(
+      expect.objectContaining({ role: "Lead vocals", name: "Damon Albarn" }),
+    );
+    expect(got?.production).toContainEqual(
+      expect.objectContaining({ role: "Producer", name: "Stephen Street" }),
+    );
+    expect(got?.writing).toContainEqual(
+      expect.objectContaining({ role: "Composer", name: "Graham Coxon" }),
+    );
+    expect(got?.writing).toContainEqual(
+      expect.objectContaining({ role: "Lyricist", name: "Damon Albarn" }),
+    );
+    // each credit carries its person's MusicBrainz id, so a name leads to them, not a namesake
+    expect(got?.performers.find((c) => c.name === "Damon Albarn")?.id).toBe(
+      "7d7a5fdd-0d04-4c36-8bee-906feeae239c",
+    );
   });
 
   it("matches a copy on its first track's look, and asks nothing for its next track", async () => {

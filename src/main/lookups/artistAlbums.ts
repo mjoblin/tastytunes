@@ -1,5 +1,6 @@
 import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
+import { isCompilation } from "@shared/model";
 import type {
   AlbumKind,
   AlbumSingle,
@@ -10,8 +11,9 @@ import type {
 import { DiskCache } from "./diskCache";
 import { CAA } from "./coverArt";
 import { MB, mbFetch, type Fetched } from "./mb";
-import { matchedGroupOf } from "./releaseAnswers";
-import { titleCore } from "./releaseMatch";
+import { matchOf } from "../data/albumMatches";
+import { keptRelease, matchedGroupOf } from "./releaseAnswers";
+import { releaseTracks, titleCore } from "./releaseMatch";
 
 /**
  * AN ARTIST'S ALBUMS, AND WHICH THE LIBRARY HAS (0.18.0, Liner Notes step 4): their discography as
@@ -290,29 +292,87 @@ export async function artistAlbums(
   });
 }
 
+/** What a copy's singles are matched against: the year its album first came out (its matched
+ *  release group's first date, else the copy's tags') and each track's titles, MusicBrainz's
+ *  spelling beside the copy's own when the matched release has the same tracks. null for a
+ *  compilation (a various-artists album, or a group MusicBrainz files as one): its songs' singles
+ *  are other albums'. */
+export function singlesQuery(copy: {
+  album: MediaNode;
+  tracks: readonly MediaNode[];
+  key: string;
+}): { year: number | null; tracks: string[][] } | null {
+  if (isCompilation(copy.album)) return null;
+  const release = matchOf(copy.key)?.release;
+  const answer = release ? keptRelease(release) : null;
+  const group = answer?.["release-group"] as
+    { "first-release-date"?: string; "secondary-types"?: string[] } | undefined;
+  if (group?.["secondary-types"]?.includes("Compilation")) return null;
+  const theirs = answer ? releaseTracks(answer) : [];
+  const same = theirs.length === copy.tracks.length;
+  return {
+    year: yearOf(group?.["first-release-date"]) ?? yearOf(copy.album.year),
+    tracks: copy.tracks.map((t, i) => {
+      const spelled = same ? theirs[i]?.title : undefined;
+      return spelled ? [t.title, spelled] : [t.title];
+    }),
+  };
+}
+
+/** A title as the singles are matched by: curved quotes and apostrophes straight, every dash a
+ *  hyphen (MusicBrainz writes "Say It Ain’t So" and "Undone – The Sweater Song"; a library's tags
+ *  usually don't), as a key. */
+const plainTitle = (t: string): string =>
+  nameKey(
+    t
+      .replace(/[\u2018\u2019\u201a\u201b\u02bc\u0060\u00b4]/g, "'")
+      .replace(/[\u201c\u201d\u201e\u201f]/g, '"')
+      .replace(/[\u2010-\u2015\u2212]/g, "-"),
+  );
+
 /**
  * THE SINGLES FROM AN ALBUM (0.18.0, the Album tab, from the architecture calls): the artist's
  * singles as MusicBrainz lists them (one request an artist, kept as their albums' listing is), each
- * whose title is one of the album's tracks (either side of a double A-side, "Buddy Holly / Jamie")
- * and that came out from a year before the album to three after (a hit reissued decades on is
- * another story), in date order, with the track it is. null when MusicBrainz doesn't know the
- * artist or didn't answer.
+ * whose title is one of the album's tracks (either side of a double A-side, "Buddy Holly / Jamie";
+ * the whole title first, then without what an edition adds, quotes and dashes alike) and that came
+ * out from a year before the album first did to three after (a hit reissued decades on is another
+ * story), in date order, with the track it is (a title repeated, a deluxe's live take, is its first
+ * place). null when MusicBrainz doesn't know the artist or didn't answer.
  */
 export async function albumSingles(
   artist: string,
-  album: { year: number | null; tracks: readonly string[] },
+  album: {
+    /** The year the album first came out: its matched release group's, else the copy's tags'. */
+    year: number | null;
+    /** Each track's titles to match by: the copy's own, and MusicBrainz's spelling of it when the
+     *  copy is matched to a release with the same tracks. */
+    tracks: ReadonlyArray<readonly string[]>;
+  },
   deps: Pick<ArtistAlbumsDeps, "artistUrl" | "ask">,
 ): Promise<AlbumSingle[] | null> {
   const id = artistIdIn(await deps.artistUrl(artist));
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch, "single");
   if (rows == null) return null;
-  const byTitle = new Map(album.tracks.map((t, i) => [titleCore(t), i] as const));
+  const whole = new Map<string, number>();
+  const core = new Map<string, number>();
+  album.tracks.forEach((titles, i) => {
+    for (const t of titles) {
+      const k = plainTitle(t);
+      if (k && !whole.has(k)) whole.set(k, i);
+      const c = titleCore(k);
+      if (c && !core.has(c)) core.set(c, i);
+    }
+  });
+  const trackOf = (side: string): number | undefined => {
+    const k = plainTitle(side);
+    return whole.get(k) ?? core.get(titleCore(k));
+  };
   const out: AlbumSingle[] = [];
   for (const r of rows) {
     const track = r.title
       .split(/\s+\/\s+/)
-      .map((side) => byTitle.get(titleCore(side)))
+      .map(trackOf)
       .find((i) => i != null);
     if (track == null) continue;
     const year = yearOf(r.date);

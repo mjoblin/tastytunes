@@ -247,7 +247,9 @@ describe("asking Discogs for a matched release's pressing", () => {
     const down = fake({ [SEARCH]: { kind: "error", status: 503 } });
     expect(await discogsPressingOf(mbRelease({}), "tok", down.ask)).toBeUndefined();
     const up = fake({ [SEARCH]: ok(search), "/releases/475375": ok(release) });
-    expect(await discogsPressingOf(mbRelease({}), "tok", up.ask)).not.toBeNull();
+    const read = await discogsPressingOf(mbRelease({}), "tok", up.ask);
+    // it says when it was read, so a screen left up drops it at six hours
+    expect(read?.readAt).toBe(Date.now());
     expect(up.asked).toHaveLength(2);
     vi.advanceTimersByTime(6 * 60 * 60 * 1000 - 1000);
     await discogsPressingOf(mbRelease({}), "tok", up.ask);

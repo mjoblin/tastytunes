@@ -402,6 +402,9 @@ export interface DiscogsPressing {
   /** What is printed or stamped on it: its matrix and run-out, SID codes, barcode. */
   identifiers: { type: string; value: string; description: string | null }[];
   notes: string | null;
+  /** When it was read from Discogs (ms since the epoch): its terms let it show six hours at most,
+   *  so a screen left up drops it then and asks again. */
+  readAt: number;
 }
 
 /** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
@@ -475,6 +478,8 @@ export interface TrackCredit {
   /** Human role: an instrument name, "Lead vocals", "Producer", "Composer"… */
   role: string;
   name: string;
+  /** Their MusicBrainz id (0.18.0), so a name leads to the same person, never a namesake. */
+  id?: string | null;
 }
 
 /**

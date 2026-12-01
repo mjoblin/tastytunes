@@ -34,7 +34,9 @@ const MIN_MATCH_SCORE = 75;
 // version 3 (0.17.0-rc.5): the search saw five hits and exact titles only, so a song MusicBrainz
 // titles by its movements was matched to a later mix of it (its date, its credits, no video);
 // those answers are set aside once and looked up again on their next look
-const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 3);
+// version 4 (0.18.0): a credit carries its person's MusicBrainz id, so a name leads to them and
+// not a namesake; the answers kept before carry none
+const cache = new DiskCache<TrackInfo>("track", CACHE_MAX, 4);
 /** The hits the search answers with, MusicBrainz's most: a song's most released recording comes
  *  last (A Day in the Life's 47th of 55), past its later mixes, editions, live takes and copies;
  *  still one request (under 700 KB for most songs, 1.5 MB at the most measured). */
@@ -153,7 +155,7 @@ interface MbArtistRel {
   url?: { resource?: string };
   "target-type"?: string;
   attributes?: string[];
-  artist?: { name?: string };
+  artist?: { id?: string; name?: string };
   /** The song; a release's answer carries the song's own links with it. */
   work?: { id?: string; relations?: MbArtistRel[] };
 }
@@ -163,7 +165,16 @@ interface MbArtistRel {
 // beat the bare type as the shown role. Anything unrecognised lands in
 // production with its type capitalised, so new MB vocabulary degrades to
 // "shown under a plain name", never to "silently dropped".
-const PERFORMER_TYPES = new Set(["instrument", "vocal", "performer", "conductor", "orchestra"]);
+const PERFORMER_TYPES = new Set([
+  "instrument",
+  "vocal",
+  "performer",
+  "conductor",
+  "orchestra",
+  "performing orchestra",
+  "chorus master",
+  "concertmaster",
+]);
 const WRITING_TYPES = new Set([
   "composer",
   "lyricist",
@@ -171,6 +182,9 @@ const WRITING_TYPES = new Set([
   "librettist",
   "translator",
   "arranger",
+  "instrument arranger",
+  "vocal arranger",
+  "orchestrator",
 ]);
 const PRODUCTION_LABELS: Record<string, string> = {
   producer: "Producer",
@@ -181,6 +195,10 @@ const PRODUCTION_LABELS: Record<string, string> = {
   programming: "Programming",
   editor: "Editing",
   "sound effects": "Sound effects",
+  sound: "Sound",
+  audio: "Audio",
+  balance: "Balance",
+  remixer: "Remixing",
 };
 
 function labelOf(rel: MbArtistRel): string {
@@ -191,7 +209,8 @@ function labelOf(rel: MbArtistRel): string {
 
 /** A credit's kind and its shown role, from MusicBrainz's link to an artist (one home: the Track
  *  tab's credits and the library's index of who is on what, lookups/creditIndex); null for a link
- *  that names no role. */
+ *  that names no role, or one that is not about making the music (a sleeve's design or photography,
+ *  "samples from artist", a booking). */
 export function creditRole(
   rel: Pick<MbArtistRel, "type" | "attributes">,
 ): { kind: "performers" | "production" | "writing"; role: string } | null {
@@ -205,10 +224,10 @@ export function creditRole(
   } else if (WRITING_TYPES.has(type)) {
     kind = "writing";
     role = labelOf({ type });
-  } else {
+  } else if (type in PRODUCTION_LABELS) {
     kind = "production";
-    role = PRODUCTION_LABELS[type] ?? labelOf({ type });
-  }
+    role = PRODUCTION_LABELS[type];
+  } else return null;
   return role ? { kind, role } : null;
 }
 
@@ -224,7 +243,7 @@ function collect(
     const key = `${credit.role}|${name}`.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    into[credit.kind].push({ role: credit.role, name });
+    into[credit.kind].push({ role: credit.role, name, id: rel.artist?.id ?? null });
   }
 }
 

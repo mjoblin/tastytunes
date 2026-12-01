@@ -374,7 +374,7 @@ export const releaseChooser = (host: () => string | null) => {
       const c = find(ref);
       const release = c ? matchOf(c.key)?.release : null;
       const answer = release ? keptRelease(release) : null;
-      return c && answer ? creditGrid(answer, c.album.artist ?? null) : null;
+      return c && answer ? creditGrid(answer) : null;
     },
     versions: async (ref: AlbumReleaseRef): Promise<AlbumVersions | null> => {
       const c = find(ref);

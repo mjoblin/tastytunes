@@ -565,9 +565,12 @@ export interface TastyTunesApi {
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
-  /** For each name (a track's credits), the library's albums that person is on or made, by the
-   *  name as asked; names on nothing are left out; null with Liner notes off. */
-  albumsOfPeople(names: string[]): Promise<Record<string, PersonAlbum[]> | null>;
+  /** For each person (a track's credits: the name as credited and their MusicBrainz id, which
+   *  finds them rather than a namesake), the library's albums they are on or made, by the name as
+   *  asked; names on nothing are left out; null with Liner notes off. */
+  albumsOfPeople(
+    people: Array<{ name: string; id: string | null }>,
+  ): Promise<Record<string, PersonAlbum[]> | null>;
   /** A recording's lineage (remixes, samples, mash-ups), by its MusicBrainz id, asked when someone
    *  looks and kept; null when it couldn't be asked, or Liner notes is off. */
   trackLineage(recording: string): Promise<LineageLine[] | null>;

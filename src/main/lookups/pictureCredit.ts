@@ -10,7 +10,8 @@ import { COMMONS, wikimediaFile } from "./commons";
  * the Gallery shows it, kept. A picture from anywhere else has none, and is not shown large.
  */
 
-const cache = new DiskCache<PictureCredit>("pictureCredit", 2000);
+// version 2 (0.18.0): a credit is its author and license both; the half credits kept before go
+const cache = new DiskCache<PictureCredit>("pictureCredit", 2000, 2);
 const asking = new Map<string, Promise<PictureCredit | null>>();
 const WIKIMEDIA = /^https?:\/\/(upload|commons)\.wikimedia\.org\//;
 
@@ -28,7 +29,8 @@ function text(html: unknown): string | null {
   return t || null;
 }
 
-/** The credit an answer gives: its author and license, null when it names neither. */
+/** The credit an answer gives: its author and its license, null without both (a photo is shown
+ *  large only with the whole credit its license asks for). */
 export function creditIn(body: unknown): PictureCredit | null {
   const pages =
     (
@@ -44,7 +46,7 @@ export function creditIn(body: unknown): PictureCredit | null {
   const meta = Object.values(pages)[0]?.imageinfo?.[0]?.extmetadata;
   const author = text(meta?.["Artist"]?.value);
   const license = text(meta?.["LicenseShortName"]?.value);
-  return author || license ? { author, license } : null;
+  return author && license ? { author, license } : null;
 }
 
 /** A Wikimedia picture's credit: kept, else asked. null for a picture from elsewhere, one with no

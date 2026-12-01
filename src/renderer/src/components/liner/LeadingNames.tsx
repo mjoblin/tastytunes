@@ -9,7 +9,8 @@ import { albumNodeOf } from "@/lib/mediaRef";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
- * whose person is on another album in the library (credited on it, or it is theirs) is a button,
+ * whose person (by their MusicBrainz id, never a namesake) is on another album in the library
+ * (credited on it, or it is theirs) is a button,
  * opening those albums under the credits, each holding the screen on it. Read by main from the
  * library's matched albums' credits, asking nothing. Returns how to draw a name, and the open
  * name's albums.
@@ -19,11 +20,16 @@ export function useLeadingNames(
   /** The album shown, left out of where a name leads. */
   album: string | null,
 ): { name: (name: string) => React.ReactNode; open: React.ReactNode } {
-  const names = useMemo(
-    () => (info ? creditGroups(info).flatMap((g) => g.credits.map((c) => c.name)) : []),
+  const people = useMemo(
+    () =>
+      info
+        ? creditGroups(info).flatMap((g) =>
+            g.credits.map((c) => ({ name: c.name, id: c.id ?? null })),
+          )
+        : [],
     [info],
   );
-  const across = useAlbumsOfPeople(names, album);
+  const across = useAlbumsOfPeople(people, album);
   const [open, setOpen] = useState<string | null>(null);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const name = (n: string): React.ReactNode =>
@@ -67,20 +73,20 @@ export function useLeadingNames(
   };
 }
 
-/** The albums of each credited name, the album shown left out, asked once a set of names. */
+/** The albums of each credited person, the album shown left out, asked once a set of them. */
 function useAlbumsOfPeople(
-  names: readonly string[],
+  people: ReadonlyArray<{ name: string; id: string | null }>,
   album: string | null,
 ): Record<string, PersonAlbum[]> {
-  const sig = names.join("\u0000");
+  const sig = JSON.stringify(people);
   const [got, setGot] = useState<{ sig: string; across: Record<string, PersonAlbum[]> } | null>(
     null,
   );
   useEffect(() => {
-    if (!sig) return;
+    if (sig === "[]") return;
     let live = true;
     void tt
-      .albumsOfPeople(sig.split("\u0000"))
+      .albumsOfPeople(JSON.parse(sig) as Array<{ name: string; id: string | null }>)
       .catch(() => null)
       .then((across) => {
         if (live) setGot({ sig, across: across ?? {} });

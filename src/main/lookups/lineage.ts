@@ -12,11 +12,25 @@ import { MB, mbFetch, type Fetched } from "./mb";
 
 /** Recordings kept. */
 const CACHE_MAX = 2000;
-const cache = new DiskCache<LineageLine[]>("lineage", CACHE_MAX);
+/** The cache's version: 2 since the remix link's direction was read the right way round (the
+ *  lines kept before it carry the wrong kind). */
+const CACHE_VERSION = 2;
+const cache = new DiskCache<LineageLine[]>("lineage", CACHE_MAX, CACHE_VERSION);
 /** One ask at a time per recording. */
 const asking = new Map<string, Promise<LineageLine[] | null>>();
-/** Lines kept a recording (a much-sampled song is linked by hundreds). */
+/** Lines kept a recording (a much-sampled song is linked by hundreds), and of any one kind, so a
+ *  song mashed up a dozen times still shows its remixes and samples. */
 const LINES_MAX = 12;
+const KIND_MAX = 4;
+/** The kinds in the order shown: where it comes from, then where it went. */
+const ORDER: LineageLine["kind"][] = [
+  "remix-of",
+  "samples",
+  "mashes-up",
+  "remixed-as",
+  "sampled-in",
+  "mashed-up-in",
+];
 
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -31,15 +45,17 @@ interface MbRecordingLink {
   };
 }
 
-/** The kinds read, each by its direction from this recording's side. */
+/** The kinds read, each by its direction from this recording's side. MusicBrainz's link points
+ *  from the newer recording to the one it draws on: a remix is a remix of the original (so the
+ *  original lists its remixes backward), and a recording samples, or mashes up, the earlier one. */
 const KINDS: Record<string, { forward: LineageLine["kind"]; backward: LineageLine["kind"] }> = {
-  remix: { forward: "remixed-as", backward: "remix-of" },
+  remix: { forward: "remix-of", backward: "remixed-as" },
   "samples material": { forward: "samples", backward: "sampled-in" },
   "mashes up": { forward: "mashes-up", backward: "mashed-up-in" },
 };
 
-/** The lines a recording's answer gives: the kinds above, each other recording once a kind, the
- *  ones it comes from first. */
+/** The lines a recording's answer gives: the kinds above, each other recording once a kind, in
+ *  ORDER, four of a kind at most. */
 export function lineageIn(body: unknown): LineageLine[] {
   const links = (body as { relations?: MbRecordingLink[] } | null)?.relations ?? [];
   const out: LineageLine[] = [];
@@ -60,8 +76,7 @@ export function lineageIn(body: unknown): LineageLine[] {
         .trim() || null;
     out.push({ kind, title: r.title, artist, recording: r.id });
   }
-  const from = new Set<LineageLine["kind"]>(["remix-of", "samples", "mashes-up"]);
-  return [...out.filter((l) => from.has(l.kind)), ...out.filter((l) => !from.has(l.kind))].slice(
+  return ORDER.flatMap((k) => out.filter((l) => l.kind === k).slice(0, KIND_MAX)).slice(
     0,
     LINES_MAX,
   );

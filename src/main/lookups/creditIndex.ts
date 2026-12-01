@@ -17,7 +17,8 @@ import { creditRole } from "./trackInfo";
 /**
  * WHO IS ON WHAT, ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): the people credited on each
  * matched copy (its recordings' players and producers, its songs' writers, the release's own
- * credits), read from the release answers step 1 keeps, asking nothing. The library's albums by
+ * credits; MusicBrainz's special-purpose artists left out), read from the release answers step 1
+ * keeps, asking nothing. The library's albums by
  * their match are the index: a producer on one artist's album and on another's is found by their
  * MusicBrainz id, whatever either album is called. Built once a session, a few answers a tick so
  * the main thread never stalls, and grown as each copy is matched.
@@ -29,6 +30,11 @@ export interface Credit {
   id: string | null;
   name: string;
   role: string;
+  kind: "performers" | "production" | "writing";
+  /** Where it is from: the release's own links, a recording's, or a song's writers. A song's
+   *  writers say who wrote what was recorded (a cover's writer among them), never that they worked
+   *  with whoever recorded it. */
+  via: "release" | "recording" | "song";
 }
 
 interface Rel {
@@ -38,33 +44,50 @@ interface Rel {
   work?: { relations?: Rel[] };
 }
 
+const VARIOUS_ARTISTS = "89ad4ac3-39f7-470e-963a-56509c546377";
+
+/** One of MusicBrainz's special-purpose artists ("Various Artists", and the bracketed ones:
+ *  "[unknown]", "[anonymous]", "[traditional]" and the rest): no one anyone worked with. */
+export const specialArtist = (a: { id?: string | null; name?: string | null }): boolean =>
+  a.id === VARIOUS_ARTISTS || /^\[.*\]$/.test(a.name?.trim() ?? "");
+
 /** The people credited on a release, each once a role: its own credits, its recordings' players
  *  and producers, and its songs' writers (the release's own artists are its artist credit, not
  *  here). */
 export function creditsOf(answer: MbReleaseAnswer): Credit[] {
   const out = new Map<string, Credit>();
-  const add = (rel: Rel): void => {
+  const add = (rel: Rel, via: Credit["via"]): void => {
     const a = rel.artist;
-    if (!a?.name) return;
+    if (!a?.name || specialArtist(a)) return;
     const c = creditRole(rel);
     if (!c) return;
     const key = `${a.id ?? nameKey(a.name)}|${c.role}`;
-    if (!out.has(key)) out.set(key, { id: a.id ?? null, name: a.name, role: c.role });
+    if (!out.has(key))
+      out.set(key, { id: a.id ?? null, name: a.name, role: c.role, kind: c.kind, via });
   };
-  for (const rel of (answer as { relations?: Rel[] }).relations ?? []) add(rel);
+  for (const rel of (answer as { relations?: Rel[] }).relations ?? []) add(rel, "release");
   for (const medium of answer.media ?? [])
     for (const track of medium.tracks ?? [])
       for (const rel of (track.recording?.relations ?? []) as Rel[]) {
-        if (rel.artist) add(rel);
-        for (const w of rel.work?.relations ?? []) if (w.artist) add(w);
+        if (rel.artist) add(rel, "recording");
+        for (const w of rel.work?.relations ?? []) if (w.artist) add(w, "song");
       }
   return [...out.values()];
 }
 
-/** A copy in the index: its album, and who is credited on it. */
+/** The release's own artists' MusicBrainz ids (its artist credit). */
+export function artistIdsOf(answer: MbReleaseAnswer): string[] {
+  const credit = (answer as { "artist-credit"?: Array<{ artist?: { id?: string } }> })[
+    "artist-credit"
+  ];
+  return (credit ?? []).flatMap((c) => (c.artist?.id ? [c.artist.id] : []));
+}
+
+/** A copy in the index: its album, who is credited on it, and whose it is by MusicBrainz's ids. */
 interface Entry {
   album: MediaNode;
   credits: Credit[];
+  artistIds: string[];
 }
 
 /** How long an index stands before it is made again (a copy matched since is added at once). */
@@ -80,7 +103,7 @@ const copyKeyOf = (a: MediaNode): string | null => a.copy?.key ?? null;
 function entryOf(album: MediaNode, key: string): Entry | null {
   const release = matchOf(key)?.release;
   const answer = release ? keptRelease(release) : null;
-  return answer ? { album, credits: creditsOf(answer) } : null;
+  return answer ? { album, credits: creditsOf(answer), artistIds: artistIdsOf(answer) } : null;
 }
 
 /** The index: kept for the session, else made from the pools' matched copies a few at a tick. */
@@ -139,11 +162,33 @@ const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
 /** The most other artists named. */
 const WORKED_WITH_MAX = 8;
 
+/** A person asked about: their name as credited and their MusicBrainz id, when known. */
+export interface Person {
+  name: string;
+  id: string | null;
+}
+
+/** Whether a credit is this person's: by id when both have one, else by the name as spelled. */
+const isPerson = (c: Credit, p: Person): boolean =>
+  p.id && c.id ? c.id === p.id : nameKey(c.name) === nameKey(p.name);
+
+/** Whether a library album is this person's own: a matched copy by its release's artist ids
+ *  (a namesake's album is not theirs), an unmatched one by its album artist's name, all there is
+ *  to go by. */
+function ownAlbum(album: MediaNode, p: Person, entries: ReadonlyMap<string, Entry>): boolean {
+  if (nameKey(album.artist) !== nameKey(p.name)) return false;
+  const key = copyKeyOf(album);
+  const entry = key ? entries.get(key) : undefined;
+  return !p.id || !entry || entry.artistIds.length === 0 || entry.artistIds.includes(p.id);
+}
+
 /**
  * WHO ELSE THEY'VE WORKED WITH, IN THE LIBRARY: the other artists whose albums share a person
- * with this artist's (a producer, a player, a writer), and the people on this artist's albums
- * whose own albums the library has (a member's solo record). Each with who links them, and the
- * linked albums. Matched copies only for the credits; a compilation is no one's.
+ * with this artist's (a producer, a player, a credited writer of the release), and the people on
+ * this artist's albums whose own albums the library has (a member's solo record). Each with who
+ * links them, and the linked albums. Matched copies only for the credits, joined by MusicBrainz's
+ * ids; a song's writers never join two artists (a cover's writer worked with neither); a
+ * compilation is no one's.
  */
 export async function workedWith(
   artist: string,
@@ -151,12 +196,19 @@ export async function workedWith(
 ): Promise<WorkedWith[]> {
   const entries = await creditIndex(pools);
   const want = nameKey(artist);
-  const personKey = (c: Credit): string => c.id ?? nameKey(c.name);
-  // the people on the artist's own albums, but the artist themself
-  const people = new Map<string, string>();
+  const personKey = (c: { id: string | null; name: string }): string => c.id ?? nameKey(c.name);
+  // the artist's own ids, from their matched albums
+  const selfIds = new Set<string>();
+  for (const e of entries.values())
+    if (nameKey(e.album.artist) === want) for (const id of e.artistIds) selfIds.add(id);
+  const isSelf = (c: Credit): boolean =>
+    (c.id != null && selfIds.has(c.id)) || nameKey(c.name) === want;
+  // the people on the artist's own albums who worked on them, but the artist themself
+  const people = new Map<string, Person>();
   for (const e of entries.values())
     if (nameKey(e.album.artist) === want)
-      for (const c of e.credits) if (nameKey(c.name) !== want) people.set(personKey(c), c.name);
+      for (const c of e.credits)
+        if (c.via !== "song" && !isSelf(c)) people.set(personKey(c), { name: c.name, id: c.id });
   if (people.size === 0) return [];
   const rows = new Map<
     string,
@@ -175,11 +227,12 @@ export async function workedWith(
     }
     return row;
   };
-  // another artist's album with one of those people on it
+  // another artist's album with one of those people working on it
   for (const [key, e] of entries) {
     const owner = e.album.artist?.trim();
     if (!owner || nameKey(owner) === want || isCompilation(e.album)) continue;
     for (const c of e.credits) {
+      if (c.via === "song") continue;
       const pk = personKey(c);
       if (!people.has(pk)) continue;
       const row = rowOf(owner);
@@ -187,16 +240,17 @@ export async function workedWith(
       row.albums.set(key, e.album);
     }
   }
-  // one of those people's own albums (by the album artist, matched or not)
-  const names = new Map([...people.values()].map((n) => [nameKey(n), n]));
-  for (const pool of pools)
-    for (const album of pool.albums) {
-      const own = names.get(nameKey(album.artist));
-      if (!own || nameKey(own) === want) continue;
-      const row = rowOf(album.artist ?? own);
-      row.people.set(`own:${nameKey(own)}`, { name: own, role: null });
-      row.albums.set(copyKeyOf(album) ?? `${album.serverUdn ?? ""}|${album.id}`, album);
-    }
+  // one of those people's own albums (by the album artist: a matched copy by its ids)
+  for (const p of people.values()) {
+    if (nameKey(p.name) === want) continue;
+    for (const pool of pools)
+      for (const album of pool.albums) {
+        if (!ownAlbum(album, p, entries)) continue;
+        const row = rowOf(album.artist ?? p.name);
+        row.people.set(`own:${personKey(p)}`, { name: p.name, role: null });
+        row.albums.set(copyKeyOf(album) ?? `${album.serverUdn ?? ""}|${album.id}`, album);
+      }
+  }
   return [...rows.values()]
     .sort((a, b) => b.albums.size - a.albums.size || a.artist.localeCompare(b.artist))
     .slice(0, WORKED_WITH_MAX)
@@ -214,18 +268,18 @@ export async function workedWith(
 const PERSON_ALBUMS_MAX = 12;
 
 /**
- * NAMES THAT LEAD ACROSS THE LIBRARY: for each name asked (a track's credits), the library's albums
- * that person is credited on (with their roles there) and the albums that are theirs (roles
- * empty), by the name as the credits spell it. The index's matched copies for the credits, every
- * album for a person's own. A name on nothing else is left out.
+ * NAMES THAT LEAD ACROSS THE LIBRARY: for each person asked (a track's credits), the library's
+ * albums they are credited on (with their roles there, a song's writer among them) and the albums
+ * that are theirs (roles empty), keyed by the name as asked. A person is found by their
+ * MusicBrainz id where the credit carries one, so a namesake's albums are not theirs; by the name
+ * as spelled where it doesn't. A name on nothing else is left out.
  */
 export async function albumsOfPeople(
-  names: readonly string[],
+  asked: readonly Person[],
   pools: readonly MediaIndexPools[],
 ): Promise<Record<string, PersonAlbum[]>> {
-  const wanted = new Map(names.map((n) => [nameKey(n), n]));
-  wanted.delete("");
-  if (wanted.size === 0) return {};
+  const wanted = asked.filter((p) => nameKey(p.name) !== "" && !specialArtist(p));
+  if (wanted.length === 0) return {};
   const entries = await creditIndex(pools);
   const found = new Map<string, Map<string, { album: MediaNode; roles: Set<string> }>>();
   const add = (name: string, key: string, album: MediaNode, role: string | null): void => {
@@ -236,16 +290,14 @@ export async function albumsOfPeople(
     if (!at) albums.set(key, (at = { album, roles: new Set() }));
     if (role) at.roles.add(role);
   };
-  for (const [key, e] of entries)
-    for (const c of e.credits) {
-      const name = wanted.get(nameKey(c.name));
-      if (name) add(name, key, e.album, c.role);
-    }
-  for (const pool of pools)
-    for (const album of pool.albums) {
-      const name = wanted.get(nameKey(album.artist));
-      if (name) add(name, copyKeyOf(album) ?? `${album.serverUdn ?? ""}|${album.id}`, album, null);
-    }
+  for (const p of wanted) {
+    for (const [key, e] of entries)
+      for (const c of e.credits) if (isPerson(c, p)) add(p.name, key, e.album, c.role);
+    for (const pool of pools)
+      for (const album of pool.albums)
+        if (ownAlbum(album, p, entries))
+          add(p.name, copyKeyOf(album) ?? `${album.serverUdn ?? ""}|${album.id}`, album, null);
+  }
   const out: Record<string, PersonAlbum[]> = {};
   for (const [name, albums] of found) {
     const list = [...albums.values()].flatMap(({ album, roles }) => {
