@@ -50,7 +50,7 @@ export const SERVICES = {
   fanart: {
     where: "internet",
     hosts: ["fanart.tv"],
-    sent: "an artist's MusicBrainz identifier, with your key, when you open their page or the Artist tab, or look for a picture of them",
+    sent: "an artist's MusicBrainz identifier, with your key, when you open their page, the Artist tab or the Liner Notes screen on one of their albums, or look for a picture of them",
   },
   discogs: {
     where: "internet",
