@@ -368,6 +368,22 @@ export interface ArtistInfluences {
   followers: Array<{ name: string; qid: string; inLibrary: boolean }>;
 }
 
+/** An album's sound as measured (0.18.0, "sounds like, in your library"): the means of its
+ *  measured tracks' dynamic range, loudness, loudness range, tonal balance and stereo width. */
+export interface AlbumSound {
+  dr: number;
+  lufs: number | null;
+  lra: number | null;
+  tone: number[];
+  width: number | null;
+}
+
+/** The library's albums closest in sound to one (0.18.0, the Album tab). */
+export interface SoundsLike {
+  self: AlbumSound;
+  near: Array<{ copy: NonNullable<ArtistAlbum["copy"]>; sound: AlbumSound }>;
+}
+
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
  *  what is stamped on it, for an album whose match names its pressing. Its text only: no
  *  pictures, no marketplace or community figures. */

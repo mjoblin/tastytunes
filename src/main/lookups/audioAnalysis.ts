@@ -18,6 +18,7 @@ import {
   tempoBpm,
 } from "@shared/model";
 import { isRecord } from "@shared/guards";
+import { storedWidth, toneOf, unb64 } from "@shared/analysisCodec";
 import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
 import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
@@ -39,7 +40,17 @@ interface Summary {
   key?: string | null;
   sv?: number;
   kv?: number;
+  /** Its sound for the albums compared by it (0.18.0, "sounds like, in your library"): the tonal
+   *  balance, the stereo width and the loudness range; `tv` the version they were made under (a
+   *  summary made before is remade in the background, refreshAnalysisSummaries). */
+  tone?: number[] | null;
+  width?: number | null;
+  lra?: number | null;
+  tv?: number;
 }
+
+/** The sound summaries' version: 1, tone, width and loudness range (0.18.0). */
+const TONE_VERSION = 1;
 const tracks = new EntryStore<AudioAnalysis, Summary>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "analysis",
@@ -53,6 +64,10 @@ const tracks = new EntryStore<AudioAnalysis, Summary>({
       key: keyName(keyFromStored(f)),
       sv: FEATURES_VERSION,
       kv: KEY_VERSION,
+      tone: a.strip ? toneOf(unb64(a.strip.bands))?.map((v) => Math.round(v * 1000) / 1000) : null,
+      width: storedWidth(f?.stereo),
+      lra: a.lra ?? null,
+      tv: TONE_VERSION,
     };
   },
   // the single-file cache before 0.11.0, read once into entry files and left in place
@@ -115,7 +130,9 @@ export function audioStatsMany(keys: string[]): Record<string, KnownStats> {
  *  key version, in the background; resolves to how many changed (the rows then read again: main's
  *  analysisStats push). */
 export function refreshAnalysisSummaries(): Promise<number> {
-  return tracks.refreshSummaries((s) => s.sv !== FEATURES_VERSION || s.kv !== KEY_VERSION);
+  return tracks.refreshSummaries(
+    (s) => s.sv !== FEATURES_VERSION || s.kv !== KEY_VERSION || s.tv !== TONE_VERSION,
+  );
 }
 
 export function albumDrPut(key: string, entry: unknown): void {
@@ -149,4 +166,18 @@ export function recordAlbumDrsFromTracks(
 
 export function albumDrMap(): Record<string, AlbumDr> {
   return Object.fromEntries(albums.snapshot());
+}
+
+/** A track's sound as its summary holds it (the albums compared by it): null until measured with
+ *  its strip, or before its summary was remade. */
+export function trackSound(key: string): {
+  dr: number;
+  lufs: number | null;
+  lra: number | null;
+  tone: number[];
+  width: number | null;
+} | null {
+  const s = tracks.summary(key);
+  if (!s || s.dr <= 0 || !s.tone?.length) return null;
+  return { dr: s.dr, lufs: s.lufs, lra: s.lra ?? null, tone: s.tone, width: s.width ?? null };
 }

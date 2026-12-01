@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { albumCopyOf, audioAnalysisKey, type MediaIndexPools, type MediaNode } from "@shared/model";
+import { albumSound, soundsLike, type TrackSound } from "./soundsLike";
+
+// The library's albums closest in measured sound: each album's sound the means of its measured
+// tracks' figures (once most are measured), the closest near in all five at once.
+const node = (over: Partial<MediaNode>): MediaNode => ({
+  id: "x",
+  parentId: null,
+  title: "x",
+  upnpClass: "object.item.audioItem.musicTrack",
+  isContainer: false,
+  artUrl: null,
+  artist: "Artist",
+  album: null,
+  year: null,
+  trackNumber: null,
+  durationSecs: 200,
+  serverUdn: "uuid:nas",
+  ...over,
+});
+const album = (id: string, title: string, artist: string): MediaNode =>
+  node({
+    id,
+    title,
+    artist,
+    upnpClass: "object.container.album.musicAlbum",
+    isContainer: true,
+    durationSecs: null,
+  });
+const track = (alb: MediaNode, n: number): MediaNode =>
+  node({
+    id: `${alb.id}-${n}`,
+    parentId: alb.id,
+    title: `${alb.title} ${n}`,
+    album: alb.title,
+    artist: alb.artist,
+    trackNumber: n,
+  });
+
+describe("sounds like, in your library", () => {
+  const warm = album("a", "Warm Record", "One");
+  const warmToo = album("b", "Also Warm", "Two");
+  const bright = album("c", "Bright Record", "Three");
+  const albums = [warm, warmToo, bright];
+  const tracks = albums.flatMap((a) => [track(a, 1), track(a, 2)]);
+  const pools: MediaIndexPools[] = [
+    { udn: "uuid:nas", serverName: "NAS", artists: [], albums, tracks },
+  ];
+  const figures: Record<string, { dr: number; lufs: number; tone: number[]; width: number }> = {
+    a: { dr: 11, lufs: -12, tone: [1, 0.9, 0.7, 0.5, 0.3, 0.2], width: 0.4 },
+    b: { dr: 10, lufs: -11, tone: [1, 0.85, 0.7, 0.45, 0.3, 0.2], width: 0.42 },
+    c: { dr: 6, lufs: -7, tone: [0.4, 0.5, 0.7, 0.9, 1, 0.9], width: 0.7 },
+  };
+  const byKey = new Map(tracks.map((t) => [audioAnalysisKey(t), figures[t.parentId as string]]));
+  const soundOf: TrackSound = (k) => {
+    const f = byKey.get(k);
+    return f ? { dr: f.dr, lufs: f.lufs, lra: 6, tone: f.tone, width: f.width } : null;
+  };
+
+  it("is an album's tracks' means, once most of its tracks are measured", () => {
+    expect(albumSound(tracks.slice(0, 2), soundOf)).toMatchObject({
+      dr: 11,
+      lufs: -12,
+      width: 0.4,
+    });
+    expect(albumSound([track(album("z", "Unmeasured", "Z"), 1)], soundOf)).toBeNull();
+  });
+
+  it("names the warm album nearest the warm one, the bright one after", () => {
+    const key = albumKeyOf(warm, tracks);
+    const near = soundsLike(key, pools, soundOf);
+    expect(near?.near.map((n) => n.copy.title)).toEqual(["Also Warm", "Bright Record"]);
+  });
+});
+
+const albumKeyOf = (alb: MediaNode, all: readonly MediaNode[]): string =>
+  albumCopyOf(
+    alb,
+    all.filter((t) => t.parentId === alb.id),
+  ).key;

@@ -18,6 +18,7 @@ import { WhereMade } from "@/components/liner/WhereMade";
 import { YourListening } from "@/components/liner/YourListening";
 import { AlbumSingles } from "@/components/liner/AlbumSingles";
 import { AlbumVersions } from "@/components/liner/AlbumVersions";
+import { SoundsLike } from "@/components/liner/SoundsLike";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
@@ -187,6 +188,7 @@ function Pages({
                 <CreditGrid subject={subject} copy={copy} record={record} />
                 <WhereMade subject={subject} copy={copy} record={record} />
                 <AlbumVersions subject={subject} copy={copy} record={record} />
+                <SoundsLike subject={subject} copy={copy} />
               </>
             }
           />

@@ -34,6 +34,32 @@ export const b64 = (u8: Uint8Array): string => {
 };
 export const unb64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
+/** A track's tonal balance (one home: the Liner Notes track card and the albums compared by their
+ *  sound, 0.18.0): each strip band's mean level over the track, in the strip's own scale (decibels
+ *  above its floor, a byte a frame), as a share of the loudest band's. A picture of the balance,
+ *  not a linear energy share: a band 20 dB down draws at about half the height. */
+export function toneOf(bands: ArrayLike<number> | null | undefined): number[] | null {
+  if (!bands || bands.length === 0) return null;
+  const k = STRIP_BAND_EDGES_HZ.length - 1;
+  const sums = new Array<number>(k).fill(0);
+  const frames = Math.floor(bands.length / k);
+  for (let f = 0; f < frames; f++) for (let b = 0; b < k; b++) sums[b] += bands[f * k + b];
+  const top = Math.max(...sums);
+  return top > 0 ? sums.map((v) => v / top) : null;
+}
+
+/** The mean of a track's frames (its stereo width, 0 mono to 1 wide); null with none. */
+export function meanOf(values: ArrayLike<number> | null | undefined): number | null {
+  if (!values || values.length === 0) return null;
+  let sum = 0;
+  for (let i = 0; i < values.length; i++) sum += values[i];
+  return sum / values.length;
+}
+
+/** A stored track's stereo width, decoded from its stored features alone. */
+export const storedWidth = (stereo: { width: string } | null | undefined): number | null =>
+  stereo ? meanOf(from01(unb64(stereo.width))) : null;
+
 export const stripToStored = (s: Strip): AnalysisStrip => ({
   fps: s.fps,
   bands: b64(s.bands),

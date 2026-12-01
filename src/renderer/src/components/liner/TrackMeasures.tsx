@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { STRIP_BAND_EDGES_HZ } from "@shared/analysisCodec";
+import { meanOf, STRIP_BAND_EDGES_HZ, toneOf } from "@shared/analysisCodec";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx, fmtTime } from "@/lib/format";
@@ -231,25 +231,8 @@ function Card({
   );
 }
 
-/** The tonal balance: each band's mean level over the track, in the strip's own scale (decibels
- *  above its floor, a byte a frame), as a share of the loudest band's. A picture of the balance,
- *  not a linear energy share: a band 20 dB down draws at about half the height. */
-function bandBalance(a: Analysis): number[] | null {
-  const s = a.strip;
-  if (!s || s.bands.length === 0) return null;
-  const k = STRIP_BAND_EDGES_HZ.length - 1;
-  const sums = new Array<number>(k).fill(0);
-  const frames = Math.floor(s.bands.length / k);
-  for (let f = 0; f < frames; f++) for (let b = 0; b < k; b++) sums[b] += s.bands[f * k + b];
-  const top = Math.max(...sums);
-  return top > 0 ? sums.map((v) => v / top) : null;
-}
+/** The track's tonal balance (shared/analysisCodec toneOf, one home with the album comparison). */
+const bandBalance = (a: Analysis): number[] | null => toneOf(a.strip?.bands);
 
 /** The track's stereo width, 0 mono to 1 wide, averaged over its frames. */
-function stereoWidth(a: Analysis): number | null {
-  const w = a.features?.stereo?.width;
-  if (!w || w.length === 0) return null;
-  let sum = 0;
-  for (const v of w) sum += v;
-  return sum / w.length;
-}
+const stereoWidth = (a: Analysis): number | null => meanOf(a.features?.stereo?.width);

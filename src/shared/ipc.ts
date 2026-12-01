@@ -87,6 +87,7 @@ import type {
   AlbumVersions,
   ArtistAlbum,
   ArtistInfluences,
+  SoundsLike,
   WorkedWith,
   PersonAlbum,
   LineageLine,
@@ -554,6 +555,9 @@ export interface TastyTunesApi {
   /** Who an artist names as an influence and who names them (0.18.0), the library's marked; null
    *  when Wikidata doesn't know them, or Liner notes is off. */
   artistInfluences(name: string): Promise<ArtistInfluences | null>;
+  /** The library's albums closest in measured sound to the copy's (0.18.0), from the analysis
+   *  store alone; null when the copy has too few tracks measured. */
+  soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
@@ -856,6 +860,7 @@ export const IPC = {
   albumSingles: "tt:albumSingles",
   albumVersions: "tt:albumVersions",
   artistInfluences: "tt:artistInfluences",
+  soundsLike: "tt:soundsLike",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",

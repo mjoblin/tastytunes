@@ -1,3 +1,5 @@
+import { soundsLike } from "../lookups/soundsLike";
+import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf } from "../lookups/influences";
 import { yearOf } from "@shared/songNotes";
 import { BrowserWindow, session } from "electron";
@@ -338,6 +340,13 @@ export function registerLookupsIpc(): void {
         r.name ? [{ name: r.name, qid: r.id, inLibrary: library.has(nameKey(r.name)) }] : [],
       );
     return { influences: mark(info.wikidataFacts?.influences ?? []), followers: mark(followers) };
+  });
+  // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries alone,
+  // asking nothing; not behind Liner notes, since nothing leaves the machine
+  handle(IPC.soundsLike, (_e, ref: AlbumReleaseRef) => {
+    if (!isReleaseRef(ref)) return null;
+    const c = copyOfRef(ref, mediaIndex.pools());
+    return c ? soundsLike(c.key, mediaIndex.pools(), trackSound) : null;
   });
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
