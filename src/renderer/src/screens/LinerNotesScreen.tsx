@@ -96,6 +96,7 @@ export function LinerNotesScreen(): React.JSX.Element {
         {subject && (
           <Segmented<LinerTab>
             className="w-fit"
+            even
             value={tab}
             onChange={setLinerTab}
             options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
@@ -118,20 +119,17 @@ export function LinerNotesScreen(): React.JSX.Element {
 }
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
- *  artist from their page, the way back to following. */
+ *  artist from their page, the way back to following. Following is a quiet status beside the
+ *  tabs, words and a dot; held, it is a button, standing as the header's controls do. */
 function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const chip = "microlabel inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 ring-1";
   if (subject.held)
     return (
       <button
         type="button"
         onClick={() => setLinerHold(null)}
         data-liner-following="held"
-        className={cx(
-          chip,
-          "ring-edge2 text-dim hover:text-ink hover:ring-accent/50 transition-colors",
-        )}
+        className="no-drag inline-flex h-8 items-center rounded-lg bg-panel/70 px-3 text-[12px] text-dim ring-1 ring-edge transition-colors hover:text-ink hover:ring-accent/50"
       >
         Follow what's playing
       </button>
@@ -139,9 +137,12 @@ function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
   return (
     <span
       data-liner-following={subject.playing ? "playing" : "last"}
-      className={cx(chip, subject.playing ? "ring-accent/50 text-accent" : "ring-edge2 text-dim")}
+      className={cx(
+        "inline-flex items-center gap-1.5 text-[12px]",
+        subject.playing ? "text-accent" : "text-dim",
+      )}
     >
-      {subject.playing && <span className="w-[7px] h-[7px] rounded-full bg-accent" />}
+      {subject.playing && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
       {subject.playing ? "Following what's playing" : "Last played"}
     </span>
   );
