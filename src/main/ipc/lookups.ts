@@ -317,6 +317,9 @@ export function registerLookupsIpc(): void {
       },
     );
   });
+  handle(IPC.albumVersions, (_e, ref: AlbumReleaseRef) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.versions(ref) : null,
+  );
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );

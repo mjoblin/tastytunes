@@ -8,6 +8,7 @@ import {
   type AlbumReleaseState,
   type AlbumCreditGrid,
   type AlbumPlaces,
+  type AlbumVersions,
   type DiscogsPressing,
   type MediaIndexPools,
   type MediaNode,
@@ -31,6 +32,7 @@ import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatc
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
 import { creditGrid } from "./albumCredits";
+import { DiskCache } from "./diskCache";
 import { placesOf } from "./albumPlaces";
 import { fetchReleaseArt } from "./releaseArt";
 import { forgetAlbumTracks } from "./trackInfo";
@@ -283,6 +285,63 @@ export async function recordFor(
   };
 }
 
+/** A release group's releases as rows, kept a while (every version of an album, 0.18.0). */
+const versionsCache = new DiskCache<{ rows: ReleaseChoice[]; at: number }>("albumVersions", 2000);
+/** How long a group's releases stand before they are asked again: pressings are added slowly. */
+const VERSIONS_STAND_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * EVERY VERSION OF THE ALBUM (0.18.0, the Album tab, from the architecture calls): the release
+ * group of the copy's matched release, its releases as the chooser words them (asked with the
+ * chooser's own request, so a look and the chooser share one answer, and kept 30 days), each with
+ * the library's copies matched to it (whose measurements the screen shows beside it) and the one the
+ * copy was matched to marked. null with no match, no kept answer, or no answer from MusicBrainz.
+ */
+export async function versionsFor(
+  c: CopyOnRef,
+  deps: ChoiceDeps,
+  pools: readonly MediaIndexPools[],
+): Promise<AlbumVersions | null> {
+  const match = matchOf(c.key);
+  const group = match?.release ? keptRelease(match.release)?.["release-group"]?.id : null;
+  if (!match?.release || !group) return null;
+  let rows = versionsCache.get(group);
+  if (!rows || Date.now() - rows.at > VERSIONS_STAND_MS) {
+    const got = await deps.ask(
+      `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100`,
+      true,
+    );
+    if (got.kind !== "ok") return rows ? withYours(rows.rows, match.release, pools) : null;
+    const listed = (got.body as { releases?: MbReleaseRow[] }).releases ?? [];
+    rows = { rows: listed.map((r) => choiceOf(r, c.tracks.length)), at: Date.now() };
+    versionsCache.set(group, rows);
+  }
+  return withYours(rows.rows, match.release, pools);
+}
+
+/** The rows with the library's copies matched to each, the copy's own marked, by date. */
+function withYours(
+  rows: readonly ReleaseChoice[],
+  current: string,
+  pools: readonly MediaIndexPools[],
+): AlbumVersions {
+  const ids = new Set(rows.map((r) => r.id));
+  const yours = new Map<string, AlbumVersions["versions"][number]["yours"]>();
+  for (const pool of pools)
+    for (const a of pool.albums) {
+      const release = a.copy ? matchOf(a.copy.key)?.release : null;
+      if (!release || !ids.has(release) || !a.serverUdn) continue;
+      const list = yours.get(release) ?? [];
+      list.push({ serverUdn: a.serverUdn, id: a.id, title: a.title, artist: a.artist ?? null });
+      yours.set(release, list);
+    }
+  return {
+    versions: [...rows]
+      .sort((a, b) => (a.date || "9999").localeCompare(b.date || "9999"))
+      .map((r) => ({ ...r, yours: yours.get(r.id) ?? [], current: r.id === current })),
+  };
+}
+
 /** The chooser's three calls as the IPC answers them, the copy found in the ready indexes. */
 export const releaseChooser = (host: () => string | null) => {
   const deps = defaults(host);
@@ -316,6 +375,10 @@ export const releaseChooser = (host: () => string | null) => {
       const release = c ? matchOf(c.key)?.release : null;
       const answer = release ? keptRelease(release) : null;
       return c && answer ? creditGrid(answer, c.album.artist ?? null) : null;
+    },
+    versions: async (ref: AlbumReleaseRef): Promise<AlbumVersions | null> => {
+      const c = find(ref);
+      return c ? versionsFor(c, deps, indexPools()) : null;
     },
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {

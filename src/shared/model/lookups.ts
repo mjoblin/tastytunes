@@ -345,6 +345,19 @@ export interface AlbumSingle {
   track: number;
 }
 
+/** EVERY VERSION OF THE ALBUM (0.18.0, the Album tab): its release group's releases, each with the
+ *  library's copies matched to it and whether it is the one the screen's copy was matched to. */
+export interface AlbumVersions {
+  versions: Array<
+    ReleaseChoice & {
+      /** The library's copies matched to this release, by server and id. */
+      yours: Array<{ serverUdn: string; id: string; title: string; artist: string | null }>;
+      /** The release the screen's copy was matched to. */
+      current: boolean;
+    }
+  >;
+}
+
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
  *  what is stamped on it, for an album whose match names its pressing. Its text only: no
  *  pictures, no marketplace or community figures. */

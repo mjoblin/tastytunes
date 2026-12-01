@@ -84,6 +84,7 @@ import type {
   AlbumCreditGrid,
   AlbumPlaces,
   AlbumSingle,
+  AlbumVersions,
   ArtistAlbum,
   WorkedWith,
   PersonAlbum,
@@ -546,6 +547,9 @@ export interface TastyTunesApi {
   /** The singles from the copy's album (0.18.0): the artist's singles that are its tracks, near its
    *  year; null when MusicBrainz doesn't know the artist, didn't answer, or Liner notes is off. */
   albumSingles(ref: AlbumReleaseRef): Promise<AlbumSingle[] | null>;
+  /** Every version of the copy's album (0.18.0): its matched release's group's releases, the
+   *  library's copies of each; null with no match, no answer, or Liner notes off. */
+  albumVersions(ref: AlbumReleaseRef): Promise<AlbumVersions | null>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
@@ -846,6 +850,7 @@ export const IPC = {
   albumCredits: "tt:albumCredits",
   albumPlaces: "tt:albumPlaces",
   albumSingles: "tt:albumSingles",
+  albumVersions: "tt:albumVersions",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",
