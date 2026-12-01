@@ -3,6 +3,7 @@ import type { MediaRef } from "@/lib/mediaRef";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useInListKeys } from "@/hooks/useListKeys";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
  * The "artist — album" line of a row, with each NAME a link (ruled
@@ -52,6 +53,8 @@ export function NameLink({
 }): React.JSX.Element {
   // in a keyed list the row is the stop, and Go to album and Go to artist are in its More (K1)
   const inList = useInListKeys();
+  // a second screen's page has no Library to go to: the name, as words
+  if (onDisplayPage()) return <span className={className}>{children ?? name}</span>;
   return (
     <button
       {...data}

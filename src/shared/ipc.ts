@@ -953,6 +953,48 @@ export type MethodOf<C extends string> = C extends `tt:${infer M}` ? M : never;
 export const INVOKE_METHODS = (Object.keys(IPC) as Array<keyof typeof IPC>).filter(
   (k): k is InvokeMethod => k !== "push" && k !== "displayModeReport",
 );
+/**
+ * THE LINER NOTES SCREEN'S READS, AS A SECOND SCREEN MAY ASK THEM (0.18.0, step 6): the questions
+ * the screen and the Gallery ask the app, none of which changes anything, answered for a page on
+ * the network by the window's own handlers through the display server (/api/read), each behind
+ * the same switches as in the window. Nothing else is answered there.
+ */
+export const PAGE_READS = [
+  "albumRecord",
+  "albumCredits",
+  "albumPlaces",
+  "albumVersions",
+  "albumSingles",
+  "albumsOfPeople",
+  "albumDrMap",
+  "artistAlbums",
+  "artistChoices",
+  "artistInfluences",
+  "artistLogo",
+  "artistWorkedWith",
+  "audioStatsMany",
+  "discogsPressing",
+  "fetchAlbumInfo",
+  "fetchArtistInfo",
+  "fetchTrackInfo",
+  "libraryArtByKeys",
+  "listeningYear",
+  "listeningYears",
+  "mediaIndexPools",
+  "pictureCredit",
+  "playStats",
+  "soundsLike",
+  "trackLineage",
+] as const satisfies readonly InvokeMethod[];
+export type PageRead = (typeof PAGE_READS)[number];
+/** A read's refresh argument, by its place: a page's ask is never a refresh (it asks what the
+ *  window would, from what is kept). */
+export const PAGE_READ_FORCE: Partial<Record<PageRead, number>> = {
+  fetchTrackInfo: 1,
+  fetchAlbumInfo: 2,
+  fetchArtistInfo: 1,
+};
+
 // the table and the API name the same methods: a method without a channel, or a channel
 // without a method, fails to compile here
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

@@ -1,4 +1,10 @@
-import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
+import {
+  INVOKE_METHODS,
+  PAGE_READS,
+  type PushMessage,
+  type Snapshot,
+  type TastyTunesApi,
+} from "@shared/ipc";
 import type {
   AppSettings,
   AudioAnalysis,
@@ -48,12 +54,19 @@ function dataUrlOf(bytes: Uint8Array, type: string): string {
 
 /** THE COVER, as the window's fetchArt gives it: the scenes take their colors from its pixels
  *  (components/display/palette) and the Turntable draws it (feed), each from a data URL so the
- *  cathode finish can read their canvases back. Same origin, the server's /art/<id> only, capped
- *  as the window caps it; anything else is null. */
+ *  cathode finish can read their canvases back. Same origin, the server's /art/<id>, or (0.18.0,
+ *  step 6) a picture a Liner Notes read named, by its address through /api/picture, which the
+ *  server serves only for an address it handed out; capped as the window caps it; anything else
+ *  is null. */
 export async function pageArt(url: string): Promise<{ dataUrl: string } | null> {
-  if (!OWN_ART.test(url)) return null;
+  const path = OWN_ART.test(url)
+    ? url
+    : /^https?:\/\//i.test(url)
+      ? `/api/picture?u=${encodeURIComponent(url)}`
+      : null;
+  if (!path) return null;
   try {
-    const res = await fetch(url, { credentials: "same-origin" });
+    const res = await fetch(path, { credentials: "same-origin" });
     if (!res.ok) return null;
     const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
     const length = Number(res.headers.get("content-length") ?? NaN);
@@ -149,11 +162,42 @@ export function webBridge(): TastyTunesApi {
     radioCover: (artist: string, song: string) => pageCover({ artist, song }),
     recentCover: (key: string) => pageCover({ key }),
     command: () => Promise.resolve(),
+    // a link out opens in this browser (the Liner Notes screen's sources, Discogs's notice), from
+    // the touch that asked for it
+    openExternal: (url: string) => {
+      if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener");
+      return Promise.resolve();
+    },
   };
+  // THE LINER NOTES SCREEN'S READS (0.18.0, step 6): answered by the app through the display
+  // server (/api/read), the window's own handlers behind the same switches; a read that fails
+  // answers empty, as the rest do
+  const reads = Object.fromEntries(
+    PAGE_READS.map((m) => [
+      m,
+      async (...args: unknown[]): Promise<unknown> => {
+        try {
+          const res = await fetch(
+            `/api/read?m=${m}&a=${encodeURIComponent(JSON.stringify(args))}`,
+            { credentials: "same-origin" },
+          );
+          if (res.ok) return (await res.json()) as unknown;
+        } catch {
+          // answered empty below
+        }
+        return LISTS.has(m) ? [] : null;
+      },
+    ]),
+  );
   // EVERY method, written out from the channel table as the preload does, since the window's
   // wrapper (@/api) copies the methods it is given: the ones above answer, the rest answer empty
   const nothing = Object.fromEntries(
     INVOKE_METHODS.map((m) => [m, () => Promise.resolve(LISTS.has(m) ? [] : null)]),
   );
-  return { ...nothing, reportDisplayMode: () => {}, ...known } as unknown as TastyTunesApi;
+  return {
+    ...nothing,
+    reportDisplayMode: () => {},
+    ...reads,
+    ...known,
+  } as unknown as TastyTunesApi;
 }

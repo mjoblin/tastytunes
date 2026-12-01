@@ -14,7 +14,7 @@ import {
   type DisplayVerbArgs,
 } from "@shared/displayControl";
 import { splitRadioTitle } from "@shared/elsewhere";
-import type { PushMessage, Snapshot } from "@shared/ipc";
+import { PAGE_READS, type PushMessage, type Snapshot } from "@shared/ipc";
 import type { ArtTier } from "../lookups/artThumbs";
 import {
   audioAnalysisKey,
@@ -106,6 +106,9 @@ export interface DisplayDeps {
   failed?(message: string): void;
   /** Where a screen stands and what it may see of the controls, by its id. */
   controlFor(screen: string | null): DisplayControl;
+  /** One of the Liner Notes screen's read-only questions (PAGE_READS), answered as the window's
+   *  ask is (app/guard pageRead). */
+  read(method: string, args: readonly unknown[]): Promise<unknown>;
   /** A screen's verb, past the route's checks: what the app did with it. */
   steer(
     screen: string,
@@ -135,6 +138,9 @@ export const VOLUME_RATE = { count: 4, ms: 1_000 } as const;
 export const MAX_ART_IDS = 2 * LINE_PICTURES_MAX + 1;
 /** The covers past the streamer's picture kept addressable: a page holds its last few songs'. */
 export const MAX_COVER_IDS = 24;
+/** The addresses reads handed pages, kept to serve their pictures: a library's every cover (the
+ *  index's pools) and then some. */
+export const MAX_READ_IDS = 50_000;
 
 /** A picture the app holds as a data URL (a radio song's cover, the log's copy): its bytes. */
 export function dataPicture(url: string): { bytes: Buffer; type: string } | null {
@@ -341,6 +347,9 @@ export class DisplayServer {
   /** The covers past the streamer's picture a page was handed (a radio song's own, the log's copy),
    *  by id: apart from the line's pictures, so a long list never pushes the playing cover out. */
   private readonly coverIds = new Map<string, string>();
+  /** THE ADDRESSES A READ HANDED A PAGE (0.18.0, step 6), by their id: the pictures a page may
+   *  then ask for (/api/picture), and no other address; the oldest let go past the cap. */
+  private readonly readIds = new Map<string, string>();
   private readonly trackKeys = new Set<string>();
   private readonly kept = new Map<string, { bytes: Buffer; type: string }>();
   private readonly fetching = new Map<string, Promise<{ bytes: Buffer; type: string } | null>>();
@@ -555,6 +564,8 @@ export class DisplayServer {
       if (path === "/api/track") return await this.track(res, url);
       if (path === "/api/analysis") return this.storedAnalysis(res, url);
       if (path === "/api/cover") return await this.cover(res, url);
+      if (path === "/api/read") return await this.read(res, url);
+      if (path === "/api/picture") return await this.readPicture(res, url);
       const art = /^\/art\/([0-9a-f]{24})$/.exec(path);
       if (art) return await this.picture(res, art[1], url.searchParams.get("size"));
       if (path.startsWith("/assets/"))
@@ -801,9 +812,56 @@ export class DisplayServer {
     return `/art/${id}`;
   }
 
+  /**
+   * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): one of the screen's read-only
+   * questions (PAGE_READS, by name, its arguments as JSON), answered by the window's own handler,
+   * behind the same switches. Each web address in the answer is noted, so the page may then ask for
+   * that picture (/api/picture), and for nothing else.
+   */
+  private async read(res: ServerResponse, url: URL): Promise<void> {
+    const method = url.searchParams.get("m") ?? "";
+    if (!(PAGE_READS as readonly string[]).includes(method)) return this.refuse(res, 404);
+    let args: unknown;
+    try {
+      args = JSON.parse(url.searchParams.get("a") ?? "[]");
+    } catch {
+      return this.refuse(res, 400);
+    }
+    if (!Array.isArray(args)) return this.refuse(res, 400);
+    const got = await this.deps.read(method, args);
+    this.noteAddresses(got);
+    this.json(res, got ?? null);
+  }
+
+  /** Notes each web address an answer holds, walking it whole. */
+  private noteAddresses(v: unknown, depth = 0): void {
+    if (depth > 12 || v == null) return;
+    if (typeof v === "string") {
+      if (!/^https?:\/\//i.test(v)) return;
+      const id = artIdOf(v);
+      this.readIds.delete(id);
+      this.readIds.set(id, v);
+      while (this.readIds.size > MAX_READ_IDS)
+        this.readIds.delete(this.readIds.keys().next().value!);
+      return;
+    }
+    if (Array.isArray(v)) for (const x of v) this.noteAddresses(x, depth + 1);
+    else if (typeof v === "object")
+      for (const x of Object.values(v as Record<string, unknown>)) this.noteAddresses(x, depth + 1);
+  }
+
+  /** A picture a read handed the page, by its address: its small copy at a list's tier, else as
+   *  it is; an address no read handed out is not served. */
+  private async readPicture(res: ServerResponse, url: URL): Promise<void> {
+    const address = url.searchParams.get("u") ?? "";
+    const id = artIdOf(address);
+    if (this.readIds.get(id) !== address) return this.refuse(res, 404);
+    return this.picture(res, id, url.searchParams.get("size"));
+  }
+
   /** A picture by the id handed out: its small copy when a list asks for one, else as it is. */
   private async picture(res: ServerResponse, id: string, size: string | null): Promise<void> {
-    const url = this.artIds.get(id) ?? this.coverIds.get(id);
+    const url = this.artIds.get(id) ?? this.coverIds.get(id) ?? this.readIds.get(id);
     const got = !url
       ? null
       : isTier(size)

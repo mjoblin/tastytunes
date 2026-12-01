@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, Settings2 } from "lucide-react";
 import { useStore } from "@/store";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { SyncRow } from "@/components/display/ScenePicker";
@@ -21,23 +22,27 @@ export function GalleryTab(): React.JSX.Element {
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const round = "grid h-9 w-9 place-items-center motion-safe:active:scale-90";
   const [lookAt, setLookAt] = useState<{ x: number; y: number } | null>(null);
+  const page = onDisplayPage();
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 flex flex-col gap-3" data-liner-gallery>
       <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden border border-edge">
         <SceneCanvas scene="gallery" feed={feed} className="absolute inset-0" />
-        <HeaderChip
-          shape="full"
-          onClick={(e) => {
-            const r = e.currentTarget.getBoundingClientRect();
-            setLookAt({ x: r.right - 380, y: r.bottom + 8 });
-          }}
-          aria-label="The look"
-          data-tip="The look"
-          className={`tip-bottom absolute top-3 right-3 ${round}`}
-          data-gallery-look-open
-        >
-          <Settings2 size={15} />
-        </HeaderChip>
+        {/* a second screen keeps its own look in its own panel, and is full screen already */}
+        {!page && (
+          <HeaderChip
+            shape="full"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              setLookAt({ x: r.right - 380, y: r.bottom + 8 });
+            }}
+            aria-label="The look"
+            data-tip="The look"
+            className={`tip-bottom absolute top-3 right-3 ${round}`}
+            data-gallery-look-open
+          >
+            <Settings2 size={15} />
+          </HeaderChip>
+        )}
       </div>
       {lookAt && (
         <PopoverCard
@@ -72,16 +77,18 @@ export function GalleryTab(): React.JSX.Element {
         >
           <ChevronRight size={16} />
         </HeaderChip>
-        <HeaderChip
-          onClick={() => {
-            void saveSettings({ displayScene: "gallery" });
-            setDisplayMode(true);
-          }}
-          className="microlabel flex items-center gap-1.5 px-3 py-2 ml-2 motion-safe:active:scale-95"
-          data-gallery-full
-        >
-          <Maximize2 size={11} /> Full screen
-        </HeaderChip>
+        {!page && (
+          <HeaderChip
+            onClick={() => {
+              void saveSettings({ displayScene: "gallery" });
+              setDisplayMode(true);
+            }}
+            className="microlabel flex items-center gap-1.5 px-3 py-2 ml-2 motion-safe:active:scale-95"
+            data-gallery-full
+          >
+            <Maximize2 size={11} /> Full screen
+          </HeaderChip>
+        )}
       </div>
     </div>
   );

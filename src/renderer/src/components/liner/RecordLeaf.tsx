@@ -12,6 +12,7 @@ import {
 import { pressingKnown, type AlbumRecord, type ReleaseScan, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
@@ -76,6 +77,15 @@ export function RecordLeaf({
     setShown(-1);
     setReading(null);
   }, [scansKey]);
+  // the reader asked for (a second screen's Booklet button): opened at the first scan once the
+  // scans are there (after the reset above, so it holds)
+  const readerAsk = useStore((s) => s.linerReaderAsk);
+  const answered = useRef(readerAsk);
+  useEffect(() => {
+    if (readerAsk === answered.current || !scans?.length) return;
+    answered.current = readerAsk;
+    setReading(0);
+  }, [readerAsk, scans]);
   const album = copy?.album ?? null;
   const albumRef = useMemo(() => (album ? fromNode(album) : null), [album]);
   const year = album?.year ?? null;
@@ -135,7 +145,8 @@ export function RecordLeaf({
           {album && copy && (
             <>
               <AlbumChips copy={copy} />
-              <AlbumActions copy={copy} subject={subject} />
+              {/* a second screen only looks: no play, heart, playlist, preset or chooser there */}
+              {!onDisplayPage() && <AlbumActions copy={copy} subject={subject} />}
               <EtchedLine copy={copy} record={record ?? null} />
             </>
           )}

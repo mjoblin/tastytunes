@@ -6,6 +6,7 @@ import { analyzedKeys } from "@/lib/audioAnalysis";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { playTrackAt } from "@/lib/mediaActions";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -32,6 +33,8 @@ export function AlbumRidge({
   const H = TOP + n * ROW + AMP / 2;
   const { lo, hi } = range(lines);
   const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
+    // a second screen only looks (decision 0018): a line plays nothing there
+    if (onDisplayPage()) return;
     const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
     const frac = r ? Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) : 0;
     void playTrackAt(copy.album, copy.tracks[i], frac, i === playing);

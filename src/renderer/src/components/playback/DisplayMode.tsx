@@ -11,6 +11,7 @@ import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadedText, useLyrics } from "@/hooks/useLyrics";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { cx, deriveNowPlaying } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { DisplayWaveform } from "@/components/media/Waveform";
 import { tt } from "@/api";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -38,7 +39,7 @@ const FROSTED = "rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur";
 const SCENE_CHIP = cx(FROSTED, "px-3 py-0.5");
 
 /** Display mode drawn by the page on another screen (display/page), not in the app's window. */
-const onPage = (): boolean => document.documentElement.classList.contains("display-page");
+const onPage = onDisplayPage;
 
 /**
  * Full-screen "display mode" (Roon display mode / Volumio now-playing kiosk):

@@ -7,6 +7,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
 import { playAlbumFrom } from "@/lib/mediaActions";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { drTone } from "@/components/media/Waveform";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
@@ -127,6 +128,8 @@ function TrackList({
         <li key={t.id}>
           <button
             type="button"
+            // a second screen only looks (decision 0018): its rows play nothing
+            disabled={onDisplayPage()}
             onClick={() => void playAlbumFrom(copy.album, t)}
             data-liner-track-row={i}
             data-playing={i === playing || undefined}

@@ -8,6 +8,7 @@ import { Slider } from "@/components/controls/Slider";
 import { useTransport } from "@/components/playback/Transport";
 import { usePlayhead } from "@/hooks/usePlayhead";
 import { useSeekScrub } from "@/hooks/useSeekScrub";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
  * THE TRACK'S SHAPE AND ITS MEASURES (0.18.0, Liner Notes step 2), the right leaf's local part:
@@ -52,7 +53,8 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
     <section className="flex flex-col gap-1 pt-4" data-liner-shape>
       <Slider
         value={duration ? shownPosition / duration : 0}
-        disabled={!t.canSeek || !duration}
+        // a second screen only looks (decision 0018): no seek from its page
+        disabled={!t.canSeek || !duration || onDisplayPage()}
         ariaLabel="Song position"
         keysAfterTab
         scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}

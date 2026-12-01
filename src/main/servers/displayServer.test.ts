@@ -67,6 +67,7 @@ async function rig(
   writeFileSync(join(page, "apple-touch-icon.png"), "png");
   writeFileSync(join(tmpdir(), "outside.txt"), "outside");
   const fetched: string[] = [];
+  const reads: string[] = [];
   const thumbs: string[] = [];
   const asked: string[] = [];
   const covers: string[] = [];
@@ -147,6 +148,15 @@ async function rig(
     token: opts.token ?? (() => Promise.resolve(token)),
     pageDir: page,
     log: (text) => logged.push(text),
+    // the Liner Notes screen's reads: one answered here, with a picture's address in it
+    read: (method, args) => {
+      reads.push(`${method} ${JSON.stringify(args)}`);
+      return Promise.resolve(
+        method === "albumRecord"
+          ? { scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }] }
+          : null,
+      );
+    },
     controlFor: () => control.now,
     steer: (screen, name, verb, { id, secs, playlist, minutes }) => {
       steered.push({
@@ -260,7 +270,20 @@ async function rig(
       req.on("error", (e) => (e.message === "socket hang up" ? undefined : reject(e)));
       req.end();
     });
-  return { get, live, steer, fetched, thumbs, asked, covers, logged, steered, control, server };
+  return {
+    get,
+    live,
+    steer,
+    fetched,
+    thumbs,
+    asked,
+    covers,
+    logged,
+    steered,
+    control,
+    server,
+    reads,
+  };
 }
 
 const cookie = `tt_display=${TOKEN}`;
@@ -691,6 +714,38 @@ describe("Display on other screens' server", () => {
     expect(pic.status).toBe(200);
     expect(pic.headers["content-type"]).toBe("image/jpeg");
     expect(fetched).toEqual(["http://192.168.1.5/a.jpg"]);
+  });
+
+  it("answers the Liner Notes screen's reads alone, and serves only the pictures they named", async () => {
+    const { get, reads, fetched } = await rig();
+    const ref = encodeURIComponent(
+      JSON.stringify([{ album: { serverUdn: "uuid:nas-1", id: "a" } }]),
+    );
+    const ok = await get(`/api/read?m=albumRecord&a=${ref}`, { cookie });
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body)).toEqual({
+      scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }],
+    });
+    // a call that changes something is no read
+    expect((await get("/api/read?m=setSettings&a=[]", { cookie })).status).toBe(404);
+    expect((await get("/api/read?m=command&a=[]", { cookie })).status).toBe(404);
+    expect((await get("/api/read?m=albumRecord&a=not-json", { cookie })).status).toBe(400);
+    expect(reads).toEqual([`albumRecord ${decodeURIComponent(ref)}`]);
+    // the picture the answer named is served; an address it didn't name never fetched
+    const scan = await get(
+      `/api/picture?u=${encodeURIComponent("https://archive.org/scan-1.jpg")}`,
+      {
+        cookie,
+      },
+    );
+    expect(scan.status).toBe(200);
+    const other = await get(`/api/picture?u=${encodeURIComponent("http://evil.example/a.jpg")}`, {
+      cookie,
+    });
+    expect(other.status).toBe(404);
+    expect(fetched).toEqual(["https://archive.org/scan-1.jpg"]);
+    // and nothing is read without the screen's cookie
+    expect((await get(`/api/read?m=albumRecord&a=${ref}`)).status).toBe(401);
   });
 
   it("serves the built page's files and nothing outside it", async () => {

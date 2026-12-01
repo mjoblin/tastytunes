@@ -15,6 +15,7 @@ import {
 } from "@shared/displayControl";
 import { isDeviceArt } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
+import { pageRead } from "./guard";
 import type { DisplayStatus } from "@shared/ipc";
 import { playlistTotalSecs, type AppSettings } from "@shared/model";
 import { activeSourceId, isCbusMode, isPreAmpMode } from "@shared/smoip";
@@ -385,6 +386,8 @@ const PORT_RANGE = [1024, 65535] as const;
 
 export const displayServer = new DisplayServer({
   snapshot: () => deviceManager.snapshot(),
+  // the Liner Notes screen's reads, answered by the window's own handlers (app/guard)
+  read: pageRead,
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,
   picture: (url) =>

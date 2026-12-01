@@ -23,10 +23,9 @@ describe("the page's cover, for the scenes' colors", () => {
     expect(asked).toEqual([ID]);
   });
 
-  it("asks for nothing but the server's own /art/<id>", async () => {
+  it("asks its own server alone: /art/<id>, or an address a read named through /api/picture", async () => {
     const asked = serve(new Uint8Array([1]));
     for (const url of [
-      "http://10.0.0.5:9790/aa/1/cover.jpg",
       "//evil.example/art/0123456789abcdef01234567",
       "/art/../api/snapshot",
       "/art/0123456789abcdef01234567?x=1",
@@ -34,6 +33,12 @@ describe("the page's cover, for the scenes' colors", () => {
     ])
       expect(await pageArt(url)).toBeNull();
     expect(asked).toEqual([]);
+    // a picture a Liner Notes read named: asked of the page's own server, never of the address
+    // (the server serves it only when a read handed it out)
+    await pageArt("http://10.0.0.5:9790/aa/1/cover.jpg");
+    expect(asked).toEqual([
+      `/api/picture?u=${encodeURIComponent("http://10.0.0.5:9790/aa/1/cover.jpg")}`,
+    ]);
   });
 
   it("refuses what isn't a picture, and a picture past the window's cap", async () => {
