@@ -165,15 +165,15 @@ function Page(): React.JSX.Element {
   const openLiner = (booklet: boolean): void => {
     const s = useStore.getState();
     s.setScreen("liner-notes");
-    if (booklet) {
-      s.setLinerTab("album");
-      s.openLinerReader();
-    }
+    if (booklet) s.setLinerTab("album");
+    s.askLinerReader(booklet);
     closeBoth();
     setLinerOpen(true);
   };
   const closeLiner = (): void => {
     setLinerOpen(false);
+    // a booklet asked for before its scans arrived isn't opened later by itself
+    useStore.getState().askLinerReader(false);
     useStore.getState().setScreen("now-playing");
   };
   useEffect(() => {

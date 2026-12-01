@@ -4,6 +4,7 @@ import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { useStore, type LinerTab } from "@/store";
 import { onScreenKey } from "@/lib/keyboardOwner";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
@@ -88,7 +89,9 @@ export function LinerNotesScreen(): React.JSX.Element {
       data-liner-tab={tab}
       data-liner-tabs={tabs.join(" ")}
     >
-      <header className={`drag-region flex flex-wrap items-center ${GAP_BETWEEN} px-8 pt-8 pb-4`}>
+      <header
+        className={cx("drag-region flex flex-wrap items-center pt-8 pb-4", GAP_BETWEEN, gutter())}
+      >
         <ScreenTitle>Liner Notes</ScreenTitle>
         {subject && (
           <Segmented<LinerTab>
@@ -165,7 +168,7 @@ function Pages({
   const measuring = useMeasureOnOpen(copy, settled);
   const notesOn = useStore((s) => s.settings.artistInfo);
   return (
-    <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-10" data-liner-page={tab}>
+    <div className={cx("flex-1 min-h-0 overflow-y-auto pb-10", gutter())} data-liner-page={tab}>
       <div className="max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]">
         {tab === "track" && (
           <>
@@ -233,3 +236,8 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
     </>
   );
 }
+
+/** The screen's sides: the window's gutter, and on a second screen (wider than the window's
+ *  column, read from further away) the same column centered, the header over it, rather than the
+ *  text stretched to lines too long to read. */
+const gutter = (): string => (onDisplayPage() ? "px-[max(2rem,calc((100%_-_820px)/2))]" : "px-8");

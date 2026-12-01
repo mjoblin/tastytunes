@@ -78,15 +78,14 @@ export function RecordLeaf({
     setShown(-1);
     setReading(null);
   }, [scansKey]);
-  // the reader asked for (a second screen's Booklet button): opened at the first scan once the
-  // scans are there (after the reset above, so it holds)
-  const readerAsk = useStore((s) => s.linerReaderAsk);
-  const answered = useRef(readerAsk);
+  // the reader asked for (a second screen's Booklet button, asked before this tab mounts): opened
+  // at the first scan once the scans are there (after the reset above, so it holds), and taken
+  const readerAsked = useStore((s) => s.linerReaderAsked);
   useEffect(() => {
-    if (readerAsk === answered.current || !scans?.length) return;
-    answered.current = readerAsk;
+    if (!readerAsked || !scans?.length) return;
+    useStore.getState().askLinerReader(false);
     setReading(0);
-  }, [readerAsk, scans]);
+  }, [readerAsked, scans]);
   const album = copy?.album ?? null;
   const albumRef = useMemo(() => (album ? fromNode(album) : null), [album]);
   // with a fanart.tv key: the album's disc, behind the cover
