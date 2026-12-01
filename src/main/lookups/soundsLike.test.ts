@@ -72,6 +72,33 @@ describe("sounds like, in your library", () => {
     const near = soundsLike(key, pools, soundOf);
     expect(near?.near.map((n) => n.copy.title)).toEqual(["Also Warm", "Bright Record"]);
   });
+
+  it("names an album once however many copies of it there are, a twin's picture kept", () => {
+    // another edition (a bonus track) on another server, so another copy, with a picture where the
+    // first has none
+    const withArt = {
+      ...album("e", "Also Warm", "Two"),
+      serverUdn: "uuid:pi",
+      artUrl: "http://pi/e.jpg",
+    };
+    const its = [1, 2, 3].map((n) => ({ ...track(withArt, n), serverUdn: "uuid:pi" }));
+    const all = [...tracks, ...its];
+    const twinPools: MediaIndexPools[] = [
+      ...pools,
+      { udn: "uuid:pi", serverName: "Pi", artists: [], albums: [withArt], tracks: its },
+    ];
+    const of = (id: string): string => (id === "a" || id === "c" ? id : "b");
+    const twinFigures = new Map(
+      all.map((t) => [audioAnalysisKey(t), figures[of(t.parentId as string)]]),
+    );
+    const twinSound: TrackSound = (k) => {
+      const f = twinFigures.get(k);
+      return f ? { dr: f.dr, lufs: f.lufs, lra: 6, tone: f.tone, width: f.width } : null;
+    };
+    const near = soundsLike(albumKeyOf(warm, all), twinPools, twinSound);
+    expect(near?.near.map((n) => n.copy.title)).toEqual(["Also Warm", "Bright Record"]);
+    expect(near?.near[0].copy.artUrl).toBe("http://pi/e.jpg");
+  });
 });
 
 const albumKeyOf = (alb: MediaNode, all: readonly MediaNode[]): string =>

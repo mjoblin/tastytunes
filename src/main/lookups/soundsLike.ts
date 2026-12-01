@@ -15,7 +15,8 @@ import { nameKey } from "@shared/keys";
  * alone (nothing opened, nothing asked): an album's sound is the means of its measured tracks'
  * dynamic range, loudness, loudness range, tonal balance and stereo width, an album counted once
  * most of its tracks are measured. Close is near in all five at once, each measure scaled by how
- * much it varies across the library, the tonal balance weighted as the other four together.
+ * much it varies across the library, the tonal balance weighted as the other four together. An
+ * album is named once however many copies of it the library holds.
  */
 
 /** A track's sound as the store's summary holds it; null when not measured with its strip. */
@@ -119,21 +120,32 @@ export function soundsLike(
       t * 40
     );
   };
+  // an album named once: its copies (two servers, two editions) are one album to the reader, the
+  // nearest copy kept, its picture taken from a twin when it has none
+  const near: Array<{ a: (typeof all)[number]; artUrl: string | null }> = [];
+  const at = new Map<string, number>();
+  for (const { a } of others.map((a) => ({ a, d: distance(a.sound) })).sort((p, q) => p.d - q.d)) {
+    const name = `${nameKey(a.album.artist)}|${nameKey(a.album.title)}`;
+    const was = at.get(name);
+    if (was != null) {
+      near[was].artUrl ??= a.album.artUrl ?? null;
+      continue;
+    }
+    if (near.length === NEAR_MAX) continue;
+    at.set(name, near.length);
+    near.push({ a, artUrl: a.album.artUrl ?? null });
+  }
   return {
     self: self.sound,
-    near: others
-      .map((a) => ({ a, d: distance(a.sound) }))
-      .sort((p, q) => p.d - q.d)
-      .slice(0, NEAR_MAX)
-      .map(({ a }) => ({
-        copy: {
-          serverUdn: a.album.serverUdn as string,
-          id: a.album.id,
-          title: a.album.title,
-          artist: a.album.artist ?? null,
-          artUrl: a.album.artUrl ?? null,
-        },
-        sound: a.sound,
-      })),
+    near: near.map(({ a, artUrl }) => ({
+      copy: {
+        serverUdn: a.album.serverUdn as string,
+        id: a.album.id,
+        title: a.album.title,
+        artist: a.album.artist ?? null,
+        artUrl,
+      },
+      sound: a.sound,
+    })),
   };
 }
