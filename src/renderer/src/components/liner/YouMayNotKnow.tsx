@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { audioAnalysisKey, type MediaNode, type TrackOnCopy } from "@shared/model";
-import { fmtTime } from "@/lib/format";
+import { ChevronRight } from "lucide-react";
+import { cx, fmtTime } from "@/lib/format";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
@@ -9,32 +10,58 @@ import { usePlayingDr } from "@/components/media/waveformAnalysis";
  * ONE THING YOU MAY NOT KNOW (0.18.0, Liner Notes step 4): a line about the track playing, built
  * from facts the app already holds and the leaf doesn't already say, never written prose: your
  * most played track on the album, its most or least dynamic, its shortest or longest, its opening
- * or closing track. Personal first, then the measured, then the plain. A click shows another.
- * Nothing when none applies.
+ * or closing track. Personal first, then the measured, then the plain. With more than one, "1 of
+ * 3" with its arrow shows the next, and Show all lists them in place. Nothing when none applies.
  */
 export function YouMayNotKnow({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
   const lines = useMayNotKnow(copy);
   const [at, setAt] = useState(0);
+  const [all, setAll] = useState(false);
   if (lines.length === 0) return null;
-  const line = lines[at % lines.length];
+  const i = at % lines.length;
+  const quiet = "text-[11.5px] text-faint hover:text-ink transition-colors";
   return (
     <section
-      className="flex items-baseline gap-2.5 rounded-xl ring-1 ring-edge bg-veil px-3 py-2.5"
+      className="flex flex-col gap-1.5 rounded-lg ring-1 ring-edge bg-veil px-3 py-2"
       data-liner-may-not-know
     >
-      <span className="microlabel text-dim whitespace-nowrap">You may not know</span>
-      {lines.length > 1 ? (
-        <button
-          type="button"
-          onClick={() => setAt((n) => n + 1)}
-          data-tip="Another"
-          aria-label={`${line}. Another`}
-          className="tip-bottom text-left text-[13px] text-ink hover:text-accent transition-colors"
-        >
-          {line}
-        </button>
-      ) : (
-        <span className="text-[13px] text-ink">{line}</span>
+      <div className="flex items-baseline gap-2.5 min-w-0">
+        <span className="text-[12px] text-faint whitespace-nowrap">You may not know</span>
+        {!all && (
+          <span className="min-w-0 text-[13px] text-ink" data-liner-may-not-know-line>
+            {lines[i]}
+          </span>
+        )}
+        {lines.length > 1 && (
+          <span className="ml-auto flex shrink-0 items-baseline gap-3 pl-2">
+            {!all && (
+              <button
+                type="button"
+                onClick={() => setAt((n) => n + 1)}
+                aria-label={`The next of ${lines.length}`}
+                className={cx(quiet, "inline-flex items-center gap-0.5 tabular-nums")}
+              >
+                {`${i + 1} of ${lines.length}`}
+                <ChevronRight size={12} className="self-center" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setAll((a) => !a)}
+              aria-expanded={all}
+              className={quiet}
+            >
+              {all ? "Show one" : "Show all"}
+            </button>
+          </span>
+        )}
+      </div>
+      {all && (
+        <ul className="flex flex-col gap-1 text-[13px] text-ink" data-liner-may-not-know-all>
+          {lines.map((l) => (
+            <li key={l}>{l}</li>
+          ))}
+        </ul>
       )}
     </section>
   );

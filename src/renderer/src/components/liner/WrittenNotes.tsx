@@ -72,15 +72,18 @@ function LinkRow({ children }: { children: React.ReactNode }): React.JSX.Element
 function TrackHead({
   subject,
   copy,
+  links,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** Its links out, under the names: to hand at the top, and a line's height. */
+  links?: React.ReactNode;
 }): React.JSX.Element {
   const cover = useLinerCover(subject);
   const track = copy?.tracks[copy.at];
   const ref = useMemo(() => (track ? fromNode(track) : null), [track]);
   return (
-    <div className="flex items-center gap-5 min-w-0">
+    <div className="flex items-start gap-5 min-w-0">
       <div
         className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)]"
         data-liner-track-cover
@@ -112,6 +115,7 @@ function TrackHead({
             )}
           </div>
         )}
+        {links}
       </div>
     </div>
   );
@@ -142,7 +146,17 @@ export function ThisTrack({
   const live = subject.playing && !subject.isRadio;
   return (
     <Part data-liner-track>
-      <TrackHead subject={subject} copy={copy} />
+      <TrackHead
+        subject={subject}
+        copy={copy}
+        links={
+          hasLinks(links) ? (
+            <LinkRow>
+              <NotesLinkChips links={links} />
+            </LinkRow>
+          ) : null
+        }
+      />
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
       {info && (
@@ -157,11 +171,6 @@ export function ThisTrack({
       {info && <Lineage info={info} />}
       {copy && subject.playing && <YouMayNotKnow copy={copy} />}
       {live && <LyricsFollowing />}
-      {hasLinks(links) && (
-        <LinkRow>
-          <NotesLinkChips links={links} />
-        </LinkRow>
-      )}
     </Part>
   );
 }
@@ -202,7 +211,7 @@ export function AlbumAbout({
   if (!info) return null;
   return (
     <div className="flex flex-col gap-3 pt-2" data-liner-album>
-      <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />
+      {/* its links first, to hand at the top as on every tab */}
       {(info.wikipediaUrl || info.musicbrainzUrl) && (
         <LinkRow>
           <NotesLinkChips
@@ -210,6 +219,7 @@ export function AlbumAbout({
           />
         </LinkRow>
       )}
+      <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />
     </div>
   );
 }
@@ -272,28 +282,31 @@ export function TheArtist({
         quiet
         logo={{ height: 30, maxWidth: 260 }}
         head={
-          <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
-            {/* names navigate (decision 0012): the artist's to their page in the Library */}
-            <NameLink
-              kind="artist"
-              name={name}
-              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-              data-liner-name="artist"
-            >
-              {info.name}
-            </NameLink>
+          <div className="flex flex-col gap-2">
+            <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
+              {/* names navigate (decision 0012): the artist's to their page in the Library */}
+              <NameLink
+                kind="artist"
+                name={name}
+                className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                data-liner-name="artist"
+              >
+                {info.name}
+              </NameLink>
+            </div>
+            {/* its links under the name, to hand at the top as on every tab */}
+            {(info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
+              <LinkRow>
+                <NotesLinkChips
+                  links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                >
+                  <OwnLinkChips info={info} />
+                </NotesLinkChips>
+              </LinkRow>
+            )}
           </div>
         }
       />
-      {(info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
-        <LinkRow>
-          <NotesLinkChips
-            links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-          >
-            <OwnLinkChips info={info} />
-          </NotesLinkChips>
-        </LinkRow>
-      )}
       <ArtistRun albums={albums} />
       {albums !== undefined && (
         <ArtistShelf
