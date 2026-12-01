@@ -600,6 +600,12 @@ const leaving = (s: {
     : s.screen === "liner-notes"
       ? { screen: "liner-notes", liner: { tab: s.linerTab, hold: s.linerHold } }
       : { screen: s.screen };
+/** The steps Back keeps: the oldest go past this many. */
+const NAV_MAX = 100;
+/** The back stack with one more step, the oldest let go past NAV_MAX. */
+const withStep = (stack: readonly NavEntry[], entry: NavEntry): NavEntry[] =>
+  [...stack, entry].slice(-NAV_MAX);
+
 /** History push for a navigation to `screen` from state `s` — nothing for a same-screen re-invoke. */
 const navTo = (
   s: {
@@ -614,7 +620,7 @@ const navTo = (
   screen === s.screen
     ? {}
     : {
-        navBackStack: [...s.navBackStack, leaving(s)],
+        navBackStack: withStep(s.navBackStack, leaving(s)),
         navForwardStack: [],
         arrivedByHistory: false,
       };
@@ -632,7 +638,7 @@ const linerStep = (s: {
 }> =>
   s.screen === "liner-notes"
     ? {
-        navBackStack: [...s.navBackStack, leaving(s)],
+        navBackStack: withStep(s.navBackStack, leaving(s)),
         navForwardStack: [],
         arrivedByHistory: false,
       }
@@ -682,7 +688,7 @@ export const useStore = create<TTState>((set, get) => ({
   navRestore: null,
   arrivedByHistory: false,
   navPush: (entry) =>
-    set((s) => ({ navBackStack: [...s.navBackStack, entry], navForwardStack: [] })),
+    set((s) => ({ navBackStack: withStep(s.navBackStack, entry), navForwardStack: [] })),
   libraryLocation: null,
   setLibraryLocation: (spot) => set({ libraryLocation: spot }),
   goBack: () => {
@@ -704,7 +710,7 @@ export const useStore = create<TTState>((set, get) => ({
     if (!entry) return;
     set({
       navForwardStack: s.navForwardStack.slice(0, -1),
-      navBackStack: [...s.navBackStack, leaving(s)],
+      navBackStack: withStep(s.navBackStack, leaving(s)),
       screen: entry.screen,
       arrivedByHistory: true,
       navRestore: entry.library ? { nonce: ++navRestoreSeq, spot: entry.library } : null,
@@ -930,6 +936,11 @@ export const useStore = create<TTState>((set, get) => ({
       // …and records the spot being left (history); a same-screen re-invoke
       // of the Library is its front-door reset, not a navigation
       ...navTo(s, screen),
+      // the screen's own letter on a held Liner Notes follows the music again as a step Back
+      // retraces, as any change of what it holds is
+      ...(screen === "liner-notes" && (s.linerHold != null || s.linerTab !== "track")
+        ? linerStep(s)
+        : {}),
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
@@ -956,7 +967,15 @@ export const useStore = create<TTState>((set, get) => ({
     })),
   setLinerTab: (linerTab) =>
     set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),
-  releaseLinerHold: () => set({ linerHold: null }),
+  // the screen letting go of a hold leaves no step, and takes back one that would now be the
+  // screen as it is (held on the album that then began playing): Back never does nothing
+  releaseLinerHold: () =>
+    set((s) => {
+      const top = s.navBackStack[s.navBackStack.length - 1];
+      const same =
+        top?.screen === "liner-notes" && top.liner?.hold == null && top.liner?.tab === s.linerTab;
+      return { linerHold: null, ...(same ? { navBackStack: s.navBackStack.slice(0, -1) } : {}) };
+    }),
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { nameKey } from "@shared/keys";
 import { TRACK_SETTLE_MS } from "@/components/notes/useNotes";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -8,13 +9,15 @@ import type { LinerSubject } from "./useLinerSubject";
  * stack a match, notes and listings for each behind MusicBrainz's one a second (the track's notes
  * already wait out a skip, TRACK_SETTLE_MS; this is the same wait for the rest). The first album
  * the screen shows, and an album or artist held from a page, ask at once; a change of album while
- * the screen is shown waits. A track change within the album changes nothing.
+ * the screen is shown waits. The album alone is what changes it: a track change within the album
+ * (its tracks naming different artists among them), or a held album beginning to play, changes
+ * nothing.
  */
 export function useSubjectSettled(subject: LinerSubject | null): boolean {
   const id = subject
-    ? subject.held
-      ? `held:${subject.held}:${subject.artist ?? ""}|${subject.album ?? ""}`
-      : `${subject.artist ?? ""}|${subject.album ?? ""}`
+    ? subject.held === "artist"
+      ? `artist:${nameKey(subject.artist)}`
+      : `album:${nameKey(subject.album)}`
     : null;
   const held = subject?.held != null;
   const [settled, setSettled] = useState(id);

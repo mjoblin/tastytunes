@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ArtistAlbum, PictureCredit } from "@shared/model";
+import type { PictureCredit } from "@shared/model";
 import { wikiThumbAt } from "@shared/artUrl";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
@@ -8,15 +8,18 @@ import { useArtistAbout, useArtistLogo } from "@/components/media/ArtistAbout";
 import { useArtistChoice } from "@/lib/artistPictures";
 import { galleryPicture } from "@/components/display/galleryPictures";
 import type { SceneLiner, ScenePicture } from "@/components/display/scenes/types";
+import { BOOKLET_PAGES } from "@/components/display/scenes/gallery";
 import { scanName } from "./scans";
 import { useLinerSubject } from "./useLinerSubject";
 import { useLinerRecord } from "./useLinerRecord";
 import { useSubjectSettled } from "./useSubjectSettled";
 import { useAlbumLoudness } from "./AlbumRidge";
+import { useArtistAlbums } from "./ArtistRun";
 import { useMayNotKnow } from "./YouMayNotKnow";
 
-/** Scans the booklet moment turns through at most, and their size; the wall's covers'. */
-const SCANS_MAX = 8;
+/** Scans the booklet moment turns through (BOOKLET_PAGES: what it draws in its time), and their
+ *  size; the wall's covers'. */
+const SCANS_MAX = BOOKLET_PAGES;
 const SCAN_PX = 1100;
 const COVER_PX = 320;
 const MARK_PX = 600;
@@ -58,10 +61,15 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const on = enabled && subject != null && !subject.isRadio;
   const settled = useSubjectSettled(on ? subject : null);
   const record = useLinerRecord(on ? subject : null, on ? copy : null, settled);
-  const scanUrls = useMemo(
-    () => (record?.scans ?? []).slice(0, SCANS_MAX).map((s) => s.url),
+  // the booklet: the scans but the front cover, which the sleeve already shows
+  const booklet = useMemo(
+    () =>
+      (record?.scans ?? [])
+        .filter((s) => !(s.types.length === 1 && s.types[0] === "Front"))
+        .slice(0, SCANS_MAX),
     [record],
   );
+  const scanUrls = useMemo(() => booklet.map((s) => s.url), [booklet]);
   const scans = usePictures(scanUrls, SCAN_PX);
   const lines = useAlbumLoudness(on && copy ? copy.tracks : NO_TRACKS);
   const name = on && !subject.compilation ? (subject.notes.artist ?? subject.artist) : null;
@@ -89,7 +97,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     useMemo(() => (credit && photoUrl ? [photoUrl] : []), [credit, photoUrl]),
     PHOTO_PX,
   );
-  const albums = useArtistAlbums(on && settled ? name : null);
+  const albums = useArtistAlbums(on ? subject : null, on ? name : null);
   const covers = usePictures(
     useMemo(() => (albums ?? []).map((a) => a.copy?.artUrl ?? ""), [albums]),
     COVER_PX,
@@ -106,7 +114,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const aboutLine = about.info ? (artistFactLines(artistNotes(about.info)).life ?? null) : null;
   return useMemo(() => {
     if (!on || !subject) return null;
-    const scanNames = (record?.scans ?? []).slice(0, SCANS_MAX).map(scanName);
+    const scanNames = booklet.map(scanName);
     const wall = (albums ?? []).map((a, i) => ({
       title: a.title,
       year: a.year,
@@ -122,7 +130,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       present(cover ?? null),
       name,
       scans.map(present).join(""),
-      lines?.length ?? 0,
+      // the measured lines, not the track count: a line measured while it shows draws at once
+      (lines ?? []).filter((l) => l != null).length,
       copy?.at ?? -1,
       present(mark ?? null),
       aboutLine,
@@ -150,7 +159,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   }, [
     on,
     subject,
-    record,
+    booklet,
     scans,
     lines,
     copy,
@@ -197,20 +206,3 @@ function usePictures(urls: readonly string[], px: number): Array<ScenePicture | 
 }
 
 /** The artist's albums from main (step 4's listing), asked once a name. */
-function useArtistAlbums(name: string | null): ArtistAlbum[] | null {
-  const [got, setGot] = useState<{ name: string; albums: ArtistAlbum[] | null } | null>(null);
-  useEffect(() => {
-    if (!name) return;
-    let live = true;
-    void tt
-      .artistAlbums(name)
-      .catch(() => null)
-      .then((albums) => {
-        if (live) setGot({ name, albums });
-      });
-    return () => {
-      live = false;
-    };
-  }, [name]);
-  return name && got?.name === name ? got.albums : null;
-}

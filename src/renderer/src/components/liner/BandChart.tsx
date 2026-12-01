@@ -267,14 +267,26 @@ interface Row {
   lanes: Array<Array<{ m: BandMember; key: RoleKey; others: RoleKey[] }>>;
 }
 
-/** A row a member (a person's stints share it), the band first. */
+/** A stint into a row's first lane it doesn't overlap, a new lane when it overlaps them all (one
+ *  rule for both views: a member's drums and later lead vocals as well, two players of one
+ *  instrument at once). */
+function placeInLane(lanes: Row["lanes"], item: Row["lanes"][number][number], now: number): void {
+  const b = at(item.m.begin);
+  const e = until(item.m, now);
+  let lane = lanes.findIndex((ln) => ln.every((p) => e <= at(p.m.begin) || b >= until(p.m, now)));
+  if (lane < 0) lane = lanes.push([]) - 1;
+  lanes[lane].push(item);
+}
+
+/** A row a member (a person's stints share it, overlapping ones in lanes), the band first. */
 function byMember(members: readonly BandMember[]): Row[] {
+  const now = yearsOf(new Date());
   const rows = new Map<string, Row>();
   for (const m of members) {
     const k = `${m.id ?? m.name}|${m.additional}`;
     const [key, ...others] = rolesOf(m);
-    const row = rows.get(k) ?? { label: m.name, additional: m.additional, lanes: [[]] };
-    row.lanes[0].push({ m, key, others: others.slice(0, 3) });
+    const row = rows.get(k) ?? { label: m.name, additional: m.additional, lanes: [] };
+    placeInLane(row.lanes, { m, key, others: others.slice(0, 3) }, now);
     rows.set(k, row);
   }
   return [...rows.values()];
@@ -288,15 +300,7 @@ function byInstrument(members: readonly BandMember[]): Row[] {
     const players = members.filter((m) => rolesOf(m)[0] === key);
     if (players.length === 0) continue;
     const lanes: Row["lanes"] = [];
-    for (const m of players) {
-      const b = at(m.begin);
-      const e = until(m, now);
-      let lane = lanes.findIndex((ln) =>
-        ln.every((p) => e <= at(p.m.begin) || b >= until(p.m, now)),
-      );
-      if (lane < 0) lane = lanes.push([]) - 1;
-      lanes[lane].push({ m, key, others: [] });
-    }
+    for (const m of players) placeInLane(lanes, { m, key, others: [] }, now);
     out.push({ label, additional: players.every((m) => m.additional), lanes });
   }
   return out;

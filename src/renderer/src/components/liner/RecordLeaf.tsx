@@ -69,7 +69,13 @@ export function RecordLeaf({
   // -1: the library's cover; a scan's place otherwise
   const [shown, setShown] = useState(-1);
   const [reading, setReading] = useState<number | null>(null);
-  useEffect(() => setShown(-1), [scans]);
+  // new scans (another album, or the record gone for a moment) close the reader and show the
+  // cover: a reader left open must not come back by itself on an album nobody asked to read
+  const scansKey = scans?.map((s) => s.url).join("\n") ?? "";
+  useEffect(() => {
+    setShown(-1);
+    setReading(null);
+  }, [scansKey]);
   const album = copy?.album ?? null;
   const albumRef = useMemo(() => (album ? fromNode(album) : null), [album]);
   const year = album?.year ?? null;

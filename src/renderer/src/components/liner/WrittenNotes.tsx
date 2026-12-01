@@ -172,11 +172,14 @@ export function AlbumAbout({
   subject,
   copy,
   settled,
+  release,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
+  /** The copy's matched release, so its notes are asked again by its group once it lands. */
+  release?: string | null;
 }): React.JSX.Element | null {
   const names = useAskedNames(subject);
   // the copy shown, so a matched one's notes are its release group's (main reads them so)
@@ -193,6 +196,7 @@ export function AlbumAbout({
     refresh: 0,
     ref,
     copy: copy?.album.copy?.key ?? "",
+    release,
   });
   const info = asked.status === "ready" ? asked.info : null;
   if (!info) return null;
@@ -245,7 +249,7 @@ export function TheArtist({
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
-  const albums = useArtistAlbums(name ?? "");
+  const albums = useArtistAlbums(subject, name);
   // the library's copies the discography already shows (by server and id), left off the shelf
   const shown = useMemo(
     () =>
@@ -301,7 +305,7 @@ export function TheArtist({
       )}
       <YourListening artist={name} />
       <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
-      <Influences name={name} />
+      <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
     </Part>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Disc3 } from "lucide-react";
 import type { AlbumKind, ArtistAlbum } from "@shared/model";
 import { tt } from "@/api";
@@ -7,6 +7,8 @@ import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
+import type { LinerSubject } from "./useLinerSubject";
+import { useSettledAsk } from "./useSettledAsk";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
@@ -187,21 +189,11 @@ export function useAlbumKinds(albums: ArtistAlbum[] | null | undefined): {
 }
 
 /** The artist's albums from main, asked once a name (main keeps them across sessions). */
-export function useArtistAlbums(name: string): ArtistAlbum[] | null | undefined {
-  const [got, setGot] = useState<{ name: string; albums: ArtistAlbum[] | null } | null>(null);
-  useEffect(() => {
-    if (!name) return;
-    let live = true;
-    void tt
-      .artistAlbums(name)
-      .catch(() => null)
-      .then((albums) => {
-        if (live) setGot({ name, albums });
-      });
-    return () => {
-      live = false;
-    };
-  }, [name]);
-  // undefined while asked, null when MusicBrainz lists none
-  return got?.name === name ? got.albums : undefined;
+export function useArtistAlbums(
+  subject: LinerSubject | null,
+  name: string | null,
+): ArtistAlbum[] | null | undefined {
+  // asked once the subject has settled (useSettledAsk); undefined while asked, null when
+  // MusicBrainz lists none
+  return useSettledAsk(subject, name || null, () => tt.artistAlbums(name ?? ""));
 }

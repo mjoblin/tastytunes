@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 import type { ArtistInfluences } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import type { LinerSubject } from "./useLinerSubject";
+import { useSettledAsk } from "./useSettledAsk";
 
 /**
  * INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab, from the architecture calls): who the artist
@@ -10,24 +12,19 @@ import { useStore } from "@/store";
  * them; a long list of followers cut to a few with how many more. Nothing when Wikidata knows
  * neither.
  */
-export function Influences({ name }: { name: string }): React.JSX.Element | null {
+export function Influences({
+  name,
+  subject,
+}: {
+  name: string;
+  /** What the screen shows: asked once it has settled (useSettledAsk). */
+  subject: LinerSubject;
+}): React.JSX.Element | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const [got, setGot] = useState<{ of: string; value: ArtistInfluences | null } | null>(null);
-  useEffect(() => {
-    if (!notesOn) return;
-    let live = true;
-    void tt
-      .artistInfluences(name)
-      .then((value) => {
-        if (live) setGot({ of: name, value });
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [name, notesOn]);
-  const found = got?.of === name ? got.value : null;
+  const found = useSettledAsk<ArtistInfluences>(subject, notesOn ? name : null, () =>
+    tt.artistInfluences(name),
+  );
   if (!found || (found.influences.length === 0 && found.followers.length === 0)) return null;
   const names = (list: ArtistInfluences["influences"], cap: number): React.JSX.Element => {
     const ordered = [...list.filter((p) => p.inLibrary), ...list.filter((p) => !p.inLibrary)];

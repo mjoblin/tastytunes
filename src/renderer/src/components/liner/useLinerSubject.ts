@@ -1,9 +1,16 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { nameKey } from "@shared/keys";
 import { albumOnCopy, isCompilation, playingCopyOf, type TrackOnCopy } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
-import { playingNotesNames, usePlayFacts, type NotesNames } from "@/components/notes/useNotes";
+import {
+  playFactsOf,
+  playingNotesNames,
+  usePlayFacts,
+  type NotesNames,
+  type PlayFacts,
+} from "@/components/notes/useNotes";
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
@@ -37,8 +44,73 @@ export interface LinerSubject {
   compilation?: boolean;
 }
 
-/** The last subject seen playing this session: what the screen shows once nothing plays. */
+/** The subject for what plays, from what the play state says of it; null with nothing titled. */
+function playingSubject(
+  m: {
+    title: string | null | undefined;
+    subtitle: string | null | undefined;
+    album: string | null | undefined;
+    artUrl: string | null | undefined;
+    isRadio: boolean;
+    disc: boolean;
+    duration: number | null;
+  },
+  play: PlayFacts,
+): LinerSubject | null {
+  const title = m.title?.trim() || null;
+  if (!title) return null;
+  return {
+    title,
+    artist: m.subtitle?.trim() || null,
+    album: m.album?.trim() || null,
+    artUrl: m.artUrl ?? null,
+    isRadio: m.isRadio,
+    duration: m.duration,
+    playing: true,
+    held: null,
+    notes: playingNotesNames(
+      {
+        isRadio: m.isRadio,
+        disc: m.disc,
+        subtitle: m.subtitle ?? null,
+        album: m.album ?? null,
+        title: m.title ?? null,
+      },
+      play,
+      true,
+    ),
+  };
+}
+
+/** The last subject seen playing this session: what the screen shows once nothing plays. Kept
+ *  from the app's start by a subscription, not the screen's mount, so a record played with the
+ *  screen closed is the one it opens on. */
 let lastPlayed: LinerSubject | null = null;
+let lastSeen: { ps: unknown; np: unknown } = { ps: undefined, np: undefined };
+useStore.subscribe((s) => {
+  if (s.playState === lastSeen.ps && s.nowPlaying === lastSeen.np) return;
+  lastSeen = { ps: s.playState, np: s.nowPlaying };
+  const meta = deriveNowPlaying(s.playState, s.nowPlaying);
+  const md = s.playState?.metadata;
+  const now = playingSubject(
+    {
+      title: meta.title,
+      subtitle: meta.subtitle,
+      album: meta.album,
+      artUrl: meta.artUrl,
+      isRadio: meta.isRadio,
+      disc: !!meta.disc,
+      duration: meta.isRadio ? null : (md?.duration ?? null),
+    },
+    playFactsOf({
+      art: md?.art_url ?? null,
+      duration: md?.duration ?? null,
+      rate: md?.sample_rate ?? null,
+      bits: md?.bit_depth ?? null,
+    }),
+  );
+  if (now) lastPlayed = now;
+});
 
 export function useLinerSubject(): {
   subject: LinerSubject | null;
@@ -49,34 +121,17 @@ export function useLinerSubject(): {
   const nowPlaying = useStore((s) => s.nowPlaying);
   const meta = deriveNowPlaying(playState, nowPlaying);
   const duration = meta.isRadio ? null : (playState?.metadata?.duration ?? null);
-  const title = meta.title?.trim() || null;
   const { subtitle, album, artUrl, isRadio } = meta;
   const stoppedDisc = !!meta.disc;
   const play = usePlayFacts();
   const now = useMemo(
     (): LinerSubject | null =>
-      title
-        ? {
-            title,
-            artist: subtitle?.trim() || null,
-            album: album?.trim() || null,
-            artUrl: artUrl ?? null,
-            isRadio,
-            duration,
-            playing: true,
-            held: null,
-            notes: playingNotesNames(
-              { isRadio, disc: stoppedDisc, subtitle, album, title: meta.title },
-              play,
-              true,
-            ),
-          }
-        : null,
-    [title, subtitle, album, artUrl, isRadio, stoppedDisc, duration, meta.title, play],
+      playingSubject(
+        { title: meta.title, subtitle, album, artUrl, isRadio, disc: stoppedDisc, duration },
+        play,
+      ),
+    [meta.title, subtitle, album, artUrl, isRadio, stoppedDisc, duration, play],
   );
-  useEffect(() => {
-    if (now) lastPlayed = now;
-  }, [now]);
   const subject = useMemo(
     () => now ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
     [now],
@@ -87,7 +142,7 @@ export function useLinerSubject(): {
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
   const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
   // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
-  const playingCopy = useMemo(() => {
+  const foundCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
     const query = {
       artist: subject.artist,
@@ -97,6 +152,21 @@ export function useLinerSubject(): {
     };
     return playingCopyOf({ ...query, facts: subject.notes.facts }, pools);
   }, [subject, pools]);
+  // A TRACK CHANGE ARRIVES IN STAGES (the new title a beat before its length, the old length
+  // riding with it): for that beat the track is on no copy, and everything the copy carries would
+  // go and come back. While the album is the same, the copy last found stands, the track's place
+  // on it by its title.
+  const [lastCopy, setLastCopy] = useState<TrackOnCopy | null>(null);
+  useEffect(() => {
+    if (foundCopy) setLastCopy(foundCopy);
+  }, [foundCopy]);
+  const playingCopy = useMemo(() => {
+    if (foundCopy) return foundCopy;
+    if (!lastCopy || !subject || subject.isRadio || !subject.album) return null;
+    if (nameKey(lastCopy.album.title) !== nameKey(subject.album)) return null;
+    const at = lastCopy.tracks.findIndex((t) => nameKey(t.title) === nameKey(subject.title));
+    return at >= 0 ? { ...lastCopy, at } : null;
+  }, [foundCopy, lastCopy, subject]);
   const heldCopy = useMemo(
     () => (hold && "album" in hold && pools ? albumOnCopy(hold.album, pools) : null),
     [hold, pools],

@@ -75,13 +75,26 @@ export function usePlayFacts(): PlayFacts {
   const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
   const rate = useStore((s) => s.playState?.metadata?.sample_rate ?? null);
   const bits = useStore((s) => s.playState?.metadata?.bit_depth ?? null);
-  return useMemo(
-    () => ({
-      duration,
-      facts: playingFacts({ art_url: art, duration, sample_rate: rate, bit_depth: bits }),
+  return useMemo(() => playFactsOf({ art, duration, rate, bits }), [art, duration, rate, bits]);
+}
+
+/** The play's facts from what the play state says (usePlayFacts' rule, for a reader outside a
+ *  component). */
+export function playFactsOf(m: {
+  art: string | null;
+  duration: number | null;
+  rate: number | null;
+  bits: number | null;
+}): PlayFacts {
+  return {
+    duration: m.duration,
+    facts: playingFacts({
+      art_url: m.art,
+      duration: m.duration,
+      sample_rate: m.rate,
+      bit_depth: m.bits,
     }),
-    [art, duration, rate, bits],
-  );
+  };
 }
 
 export type NotesStatus = "loading" | "ready" | "none";
@@ -180,7 +193,9 @@ export function useTrackNotes(
 /** An album's notes: its summary, kind, label, neighbors and credits. `ref` names the copy the
  *  asker shows (a page's album, or the playing track's copy): main reads a matched copy's notes by
  *  its release group, the rest by the names. A track change within the album asks nothing more;
- *  `copy` (the copy's key, when the asker knows it) asks again once it is known. */
+ *  `copy` (the copy's key, when the asker knows it) asks again once it is known, and so do the
+ *  copy's match landing or changing (`release`, the matched release's id when the asker knows it)
+ *  and a release chosen in the chooser (the store's releaseNonce), so the notes follow the match. */
 export function useAlbumNotes(
   artist: string | null,
   album: string | null,
@@ -189,13 +204,21 @@ export function useAlbumNotes(
     refresh,
     ref,
     copy = "",
-  }: { active: boolean; refresh: number; ref?: AlbumReleaseRef; copy?: string },
+    release = "",
+  }: {
+    active: boolean;
+    refresh: number;
+    ref?: AlbumReleaseRef;
+    copy?: string;
+    release?: string | null;
+  },
 ): Notes<AlbumInfo> {
+  const releaseNonce = useStore((s) => s.releaseNonce);
   const key = artist && album ? `${artist}|${album}` : null;
   return useNotesAsk(
     key,
     (force) =>
       artist && album ? tt.fetchAlbumInfo(artist, album, force, ref) : Promise.resolve(null),
-    { active, refresh, again: copy },
+    { active, refresh, again: `${copy}|${release ?? ""}|${releaseNonce}` },
   );
 }

@@ -32,6 +32,8 @@ const MOMENTS: readonly Moment[] = ["sleeve", "poster", "booklet", "artist", "wa
 const HOLD = 14;
 const FADE = 1.2;
 const TURN = 5;
+/** The booklet's pages drawn in its moment: a spread each turn (its material fetches no more). */
+export const BOOKLET_PAGES = Math.ceil(HOLD / TURN) * 2;
 
 /** Whether a moment has anything to show. */
 function shows(m: Moment, l: SceneLiner | null): boolean {

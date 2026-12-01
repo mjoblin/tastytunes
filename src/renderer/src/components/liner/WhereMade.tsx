@@ -1,6 +1,7 @@
 import type { AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import type { LinerSubject } from "./useLinerSubject";
+import { tracksWords } from "./tracksWords";
 import { useMatchedAsk } from "./useMatchedAsk";
 
 /**
@@ -35,7 +36,8 @@ export function WhereMade({
       <ul className="flex flex-col gap-1.5 text-[13px] leading-snug">
         {places.map((p) => {
           const date = whenWords(p.begin, p.end);
-          const some = at == null && p.on.length < found.tracks ? tracksWords(p.on) : null;
+          const some =
+            at == null && p.on.length < found.tracks ? tracksWords(p.on, found.discs) : null;
           return (
             <li
               key={`${p.role}|${p.place}|${p.begin ?? ""}|${p.end ?? ""}`}
@@ -87,23 +89,4 @@ export function whenWords(begin: string | null, end: string | null): string | nu
   if (!e || (b.year === e.year && b.month === e.month)) return one(b);
   if (b.year === e.year) return b.month && e.month ? `${b.month} to ${e.month} ${b.year}` : b.year;
   return `${one(b)} to ${one(e)}`;
-}
-
-/** Tracks by their places as words: "track 7", "tracks 1 to 4 and 7". */
-export function tracksWords(on: readonly number[]): string {
-  const runs: string[] = [];
-  for (let i = 0; i < on.length; i++) {
-    let j = i;
-    while (j + 1 < on.length && on[j + 1] === on[j] + 1) j++;
-    runs.push(
-      j > i + 1
-        ? `${on[i] + 1} to ${on[j] + 1}`
-        : j === i + 1
-          ? `${on[i] + 1}, ${on[j] + 1}`
-          : `${on[i] + 1}`,
-    );
-    i = j;
-  }
-  const words = runs.length > 1 ? `${runs.slice(0, -1).join(", ")} and ${runs.at(-1)}` : runs[0];
-  return `${on.length === 1 ? "track" : "tracks"} ${words}`;
 }

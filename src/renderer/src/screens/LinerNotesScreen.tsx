@@ -74,6 +74,8 @@ export function LinerNotesScreen(): React.JSX.Element {
         if (t?.closest("input, textarea, select, [contenteditable='true']")) return;
         if (tabs.length < 2) return;
         e.preventDefault();
+        // a key held down turns one page, not a step of history for every repeat
+        if (e.repeat) return;
         const at = tabs.indexOf(tab);
         setLinerTab(tabs[(at + (e.key === "]" ? 1 : tabs.length - 1)) % tabs.length]);
       }),
@@ -177,7 +179,14 @@ function Pages({
             copy={copy}
             record={record}
             measuring={measuring}
-            beside={<AlbumAbout subject={subject} copy={copy} settled={settled} />}
+            beside={
+              <AlbumAbout
+                subject={subject}
+                copy={copy}
+                settled={settled}
+                release={record?.state.match?.release}
+              />
+            }
             after={
               <>
                 <AlbumSingles subject={subject} copy={copy} />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { audioAnalysisKey, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { unb64 } from "@shared/analysisCodec";
 import { tt } from "@/api";
+import { analyzedKeys } from "@/lib/audioAnalysis";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { playTrackAt } from "@/lib/mediaActions";
@@ -155,6 +156,10 @@ export function ridgeDrawn(
   return !!copy && copy.tracks.length >= 2 && !!lines && lines.some((l) => l != null);
 }
 
+/** Each measured track's loudness line, by its analysis key: a measured track's line doesn't
+ *  change, so it is read once a session (and let go once the track is no longer measured). */
+const loudLines = new Map<string, Float32Array>();
+
 export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Array | null> | null {
   const epoch = useStore((s) => s.analysisStatsEpoch);
   const sweeping = useStore((s) => s.analysisProgress != null);
@@ -167,16 +172,31 @@ export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Arr
     // no album (an artist held, a stream): nothing to read
     if (!sig) return;
     let stale = false;
-    void Promise.all(
-      sig.split("\u0000").map((k) =>
-        tt
-          .audioAnalysisGet(k)
-          .then((a) => (a?.strip?.loud ? downsample(unb64(a.strip.loud)) : null))
-          .catch(() => null),
-      ),
-    ).then((lines) => {
-      if (!stale) setGot({ sig, lines });
-    });
+    const list = sig.split("\u0000");
+    // which tracks are measured, from the store's index alone (analyzedKeys); a track's whole
+    // analysis is read only the first time it is (a track measured as the album plays read every
+    // one again)
+    void analyzedKeys(list)
+      .then((measured) => {
+        const known = new Set(measured);
+        return Promise.all(
+          list.map(async (k): Promise<Float32Array | null> => {
+            if (!known.has(k)) {
+              loudLines.delete(k);
+              return null;
+            }
+            const held = loudLines.get(k);
+            if (held) return held;
+            const a = await tt.audioAnalysisGet(k).catch(() => null);
+            const line = a?.strip?.loud ? downsample(unb64(a.strip.loud)) : null;
+            if (line) loudLines.set(k, line);
+            return line;
+          }),
+        );
+      })
+      .then((lines) => {
+        if (!stale) setGot({ sig, lines });
+      });
     return () => {
       stale = true;
     };

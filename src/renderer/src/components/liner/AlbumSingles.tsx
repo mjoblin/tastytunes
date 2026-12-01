@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from "react";
 import type { AlbumSingle, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
+import { useSettledAsk } from "./useSettledAsk";
 
 /**
  * THE SINGLES FROM IT (0.18.0, the Album tab, from the architecture calls): which of the album's
@@ -19,28 +19,12 @@ export function AlbumSingles({
   copy: TrackOnCopy | null;
 }): React.JSX.Element | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
-  const key = copy?.album.copy?.key ?? null;
-  const [got, setGot] = useState<{ of: string; singles: AlbumSingle[] | null } | null>(null);
-  const latest = useRef({ subject, copy });
-  // kept current before the ask below runs (effects run in the order they're declared)
-  useEffect(() => {
-    latest.current = { subject, copy };
+  const key = notesOn ? (copy?.album.copy?.key ?? null) : null;
+  // asked once the album has settled (useSettledAsk), so a skip through albums asks nothing
+  const singles = useSettledAsk<AlbumSingle[]>(subject, key, () => {
+    const ref = releaseRefOf(subject, copy);
+    return ref ? tt.albumSingles(ref) : Promise.resolve(null);
   });
-  useEffect(() => {
-    const ref = releaseRefOf(latest.current.subject, latest.current.copy);
-    if (!key || !notesOn || !ref) return;
-    let stale = false;
-    void tt
-      .albumSingles(ref)
-      .then((singles) => {
-        if (!stale) setGot({ of: key, singles });
-      })
-      .catch(() => {});
-    return () => {
-      stale = true;
-    };
-  }, [key, notesOn]);
-  const singles = got?.of === key ? got.singles : null;
   if (!copy || !singles?.length) return null;
   return (
     <section className="flex flex-col gap-2 pt-2" data-liner-singles={singles.length}>
