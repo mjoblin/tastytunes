@@ -15,6 +15,7 @@ import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/li
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
+import { YourListening } from "@/components/liner/YourListening";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
@@ -171,6 +172,14 @@ function Pages({
             beside={<AlbumAbout subject={subject} copy={copy} settled={settled} />}
             after={
               <>
+                {(copy?.album.title ?? subject.album) && (
+                  <YourListening
+                    album={{
+                      title: copy?.album.title ?? subject.album ?? "",
+                      artist: copy?.album.artist ?? subject.artist,
+                    }}
+                  />
+                )}
                 <AlbumLoudness subject={subject} copy={copy} />
                 <CreditGrid subject={subject} copy={copy} record={record} />
                 <WhereMade subject={subject} copy={copy} record={record} />
@@ -183,12 +192,23 @@ function Pages({
             <TheArtist
               subject={subject}
               settled={settled}
-              fallback={subject.artist && <ArtistShelf name={subject.artist} />}
+              fallback={subject.artist && <LocalArtist name={subject.artist} />}
             />
           ) : (
-            subject.artist && <ArtistShelf name={subject.artist} />
+            subject.artist && <LocalArtist name={subject.artist} />
           ))}
       </div>
     </div>
+  );
+}
+
+/** The artist as the app knows them without asking anyone: their albums in the library and your
+ *  listening (Liner notes off, or nothing known of them). */
+function LocalArtist({ name }: { name: string }): React.JSX.Element {
+  return (
+    <>
+      <ArtistShelf name={name} />
+      <YourListening artist={name} />
+    </>
   );
 }

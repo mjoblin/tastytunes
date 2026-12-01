@@ -19,6 +19,7 @@ import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistAlbums } from "./ArtistRun";
 import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
+import { YourListening } from "./YourListening";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
@@ -258,7 +259,6 @@ export function TheArtist({
         </LinkRow>
       )}
       <ArtistRun albums={albums} />
-      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
       {albums !== undefined && (
         <ArtistShelf
           name={name}
@@ -267,6 +267,8 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
+      <YourListening artist={name} />
+      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
       <WorkedWith name={name} />
     </Part>
   );
