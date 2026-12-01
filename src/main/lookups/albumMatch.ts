@@ -2,6 +2,7 @@ import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared
 import { nameKey } from "@shared/keys";
 import {
   heldByLater,
+  keptMatchFor,
   MATCHER_VERSION,
   matchOf,
   setMatch,
@@ -109,6 +110,11 @@ export function onMatchKept(hear: (album: MediaNode, tracks: readonly MediaNode[
   hearers.push(hear);
 }
 
+/** Tells the hearers of a match kept elsewhere (a person's pick in the release chooser). */
+export function matchKept(album: MediaNode, tracks: readonly MediaNode[]): void {
+  for (const hear of hearers) hear(album, tracks);
+}
+
 /** A copy as this session's maps know it: its key and its length (two copies may share a key). */
 const sessionKey = (copy: MatchCopy): string => `${copy.key}|${copy.secs ?? ""}`;
 
@@ -145,6 +151,10 @@ export async function matchAlbum(
   if (heldByLater(copy)) return null;
   const kept = matchOf(copy) ?? unfinished.get(sessionKey(copy));
   if (kept && !(opts.retag && kept.untagged && !kept.chosen)) return kept;
+  // a "none" past its 30 days (or an earlier matcher's) is asked about again by the library's
+  // quiet pass (choice B), not by a look on the urgent lane: a look shows it as it stands
+  const aged = opts.urgent ? keptMatchFor(copy) : undefined;
+  if (aged && aged.release === null && !aged.chosen) return aged;
   if (tracks.length === 0) return null;
   const at = sessionKey(copy);
   const going = making.get(at);
@@ -308,7 +318,7 @@ async function makeMatch(
         // a release the tags named outright is as strong as any could be
         ...(unread && next.kind !== "release" ? { untagged: true as const } : {}),
       };
-      if (setMatch(copy, match)) for (const hear of hearers) hear(album, tracks);
+      if (setMatch(copy, match)) matchKept(album, tracks);
       return match;
     }
   }

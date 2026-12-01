@@ -73,6 +73,34 @@ describe("sounds like, in your library", () => {
     expect(near?.near.map((n) => n.copy.title)).toEqual(["Also Warm", "Bright Record"]);
   });
 
+  it("leaves out the album's own other editions, never another artist's album of its title", () => {
+    const deluxe = album("dx", "Warm Record (Deluxe Edition)", "One");
+    const namesake = album("ns", "Warm Record", "Someone Else");
+    const more = [deluxe, namesake];
+    const all = [...tracks, ...more.flatMap((a) => [track(a, 1), track(a, 2)])];
+    const morePools: MediaIndexPools[] = [
+      {
+        udn: "uuid:nas",
+        serverName: "NAS",
+        artists: [],
+        albums: [...albums, ...more],
+        tracks: all,
+      },
+    ];
+    const like = new Map(all.map((t) => [audioAnalysisKey(t), figures.a]));
+    for (const t of all)
+      if (t.parentId === "b" || t.parentId === "c")
+        like.set(audioAnalysisKey(t), figures[t.parentId]);
+    const sound: TrackSound = (k) => {
+      const f = like.get(k);
+      return f ? { dr: f.dr, lufs: f.lufs, lra: 6, tone: f.tone, width: f.width } : null;
+    };
+    const near = soundsLike(albumKeyOf(warm, all), morePools, sound);
+    const titles = near?.near.map((n) => `${n.copy.title} · ${n.copy.artist}`) ?? [];
+    expect(titles).not.toContain("Warm Record (Deluxe Edition) · One");
+    expect(titles).toContain("Warm Record · Someone Else");
+  });
+
   it("names an album once however many copies of it there are, a twin's picture kept", () => {
     // another edition (a bonus track) on another server, so another copy, with a picture where the
     // first has none

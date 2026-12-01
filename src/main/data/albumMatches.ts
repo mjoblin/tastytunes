@@ -147,6 +147,12 @@ export function matchOf(copy: MatchCopy): AlbumMatch | undefined {
   return m && stands(m) ? m : undefined;
 }
 
+/** A copy's kept match whether or not it still stands: a "none" past its time is still what a
+ *  look shows until the library's pass asks again (choice B: the quiet pass, not a look). */
+export function keptMatchFor(copy: MatchCopy): AlbumMatch | undefined {
+  return forCopy(listOf(store.get()[copy.key]), copy);
+}
+
 /** Whether a later version of the app keeps this copy's match, in a shape this one doesn't read:
  *  settled, so nothing here matches it again or chooses for it. */
 export function heldByLater(copy: Pick<MatchCopy, "key">): boolean {

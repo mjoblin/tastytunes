@@ -8,6 +8,7 @@ import {
   type SoundsLike,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
+import { titleCore } from "./releaseMatch";
 
 /**
  * SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, the Album tab, from the architecture calls): the library's
@@ -32,6 +33,9 @@ export type TrackSound = (key: string) => {
 const MEASURED_SHARE = 0.6;
 /** The albums named. */
 const NEAR_MAX = 6;
+/** What a figure missing on one side costs: the expected squared difference of two albums'
+ *  standardized figures. */
+const MISSING_TERM = 2;
 
 const mean = (xs: readonly number[]): number | null =>
   xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -87,9 +91,13 @@ export function soundsLike(
   const all = soundsOf(pools, soundOf);
   const self = all.find((a) => a.key === key);
   if (!self) return null;
-  const others = all.filter(
-    (a) => a.key !== key && nameKey(a.album.title) !== nameKey(self.album.title),
-  );
+  // the album itself, in any edition (its other copies, "Rumours (Deluxe Edition)" for
+  // "Rumours"), by its artist and its title without what an edition adds; another artist's album
+  // of the same title ("Greatest Hits") is another album
+  const same = (a: (typeof all)[number]): boolean =>
+    nameKey(a.album.artist) === nameKey(self.album.artist) &&
+    titleCore(a.album.title) === titleCore(self.album.title);
+  const others = all.filter((a) => a.key !== key && !same(a));
   if (others.length === 0) return { self: self.sound, near: [] };
   const sDr = spread(
     all.map((a) => a.sound.dr),
@@ -107,8 +115,10 @@ export function soundsLike(
     all.flatMap((a) => (a.sound.width != null ? [a.sound.width] : [])),
     0.02,
   );
+  // a figure missing on either side costs what two albums drawn at random differ by on average
+  // (2, in units of the spread), so a half-measured album is neither nearer nor farther for it
   const term = (a: number | null, b: number | null, s: number): number =>
-    a != null && b != null ? ((a - b) / s) ** 2 : 1;
+    a != null && b != null ? ((a - b) / s) ** 2 : MISSING_TERM;
   const distance = (x: AlbumSound): number => {
     const t = self.sound.tone.reduce((sum, v, i) => sum + (v - (x.tone[i] ?? 0)) ** 2, 0);
     return (

@@ -174,6 +174,30 @@ describe("the releases a copy could be", () => {
     expect(asked.some((u) => u.includes("/release-group?"))).toBe(false);
   });
 
+  it("reads every version page by page, as many as MusicBrainz says there are", async () => {
+    matched();
+    const pages: string[] = [];
+    const paged = (url: string): Promise<Fetched> => {
+      pages.push(url);
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0);
+      const n = offset === 0 ? 100 : 50;
+      return Promise.resolve({
+        kind: "ok",
+        body: {
+          "release-count": 150,
+          releases: Array.from({ length: n }, (_, i) => ({
+            id: `v${offset + i}`,
+            title: "Blur: The Best Of",
+            media: [{ "track-count": 18 }],
+          })),
+        },
+      });
+    };
+    const got = await rc.versionsFor(copy(), { ask: paged, host: () => null }, pools);
+    expect(got?.versions).toHaveLength(150);
+    expect(pages).toHaveLength(2);
+  });
+
   it("says MusicBrainz didn't answer, as null", async () => {
     down = true;
     expect(await rc.choicesFor(copy(), deps())).toBeNull();

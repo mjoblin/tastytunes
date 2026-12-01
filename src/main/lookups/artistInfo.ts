@@ -134,15 +134,37 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
   };
 }
 
+/** The lookups under way, by artist and lane: the Artist tab, the singles, the listing and the
+ *  influences can each need one artist at once, and the gate shares only MusicBrainz's half of the
+ *  chain; a second ask joins the first instead of running Wikidata's and Wikipedia's again. A
+ *  refresh (force) runs its own. */
+const asking = new Map<string, Promise<ArtistInfo | null>>();
+
 /**
  * An artist looked up because someone asked (the panel's tab, an opened row, an agent) takes the
  * gate's urgent lane; the photos fetched ahead of time (artistPrefetch, 0.13.0) take the
  * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
  */
-export async function fetchArtistInfo(
+export function fetchArtistInfo(
   artist: string,
   force = false,
   lane: "urgent" | "background" = "urgent",
+): Promise<ArtistInfo | null> {
+  if (force) return lookUpArtist(artist, true, lane);
+  const at = `${nameKey(artist)}|${lane}`;
+  const going = asking.get(at);
+  if (going) return going;
+  const p = lookUpArtist(artist, false, lane).finally(() => {
+    if (asking.get(at) === p) asking.delete(at);
+  });
+  asking.set(at, p);
+  return p;
+}
+
+async function lookUpArtist(
+  artist: string,
+  force: boolean,
+  lane: "urgent" | "background",
 ): Promise<ArtistInfo | null> {
   const urgent = lane === "urgent";
   const ask = (url: string): Promise<Fetched> => mbFetch(url, lane);

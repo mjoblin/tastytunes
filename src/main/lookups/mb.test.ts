@@ -110,6 +110,31 @@ describe("mbFetch shares what it asks", () => {
     expect(sent("/again")).toBe(2);
   });
 
+  it("keeps none of the background lane's answers to share (the pass's whole releases)", async () => {
+    const ask = async (lane: boolean | "background"): Promise<void> => {
+      const got = mbFetch("http://mb/pass", lane);
+      await vi.runAllTimersAsync();
+      await got;
+    };
+    await ask("background");
+    await ask(true);
+    // the pass's answer was not kept: the look asked again, and its own answer is shared
+    expect(sent("/pass")).toBe(2);
+    await ask(true);
+    expect(sent("/pass")).toBe(2);
+  });
+
+  it("never drops the album pass's background request to make room for covers", async () => {
+    void mbFetch("http://mb/hold", true);
+    const pass = mbFetch("http://mb/pass-release", "background");
+    const covers = Array.from({ length: 12 }, (_, i) => mbFetch(`http://mb/cover${i}`));
+    await vi.runAllTimersAsync();
+    expect((await pass).kind).toBe("ok");
+    // the oldest covers were dropped, the newest eight kept
+    const got = await Promise.all(covers);
+    expect(got.filter((g) => g.kind === "error").length).toBe(4);
+  });
+
   it("keeps no refusal: an address refused twice is asked again by the next ask", async () => {
     plan = (u) => (u.endsWith("/busy") ? 503 : 200);
     const first = mbFetch("http://mb/busy");

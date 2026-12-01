@@ -272,6 +272,23 @@ describe("artistAlbums", () => {
     expect(urls).toHaveLength(4);
   });
 
+  it("asks no more than the first page when it says there are more than three pages", async () => {
+    let asked = 0;
+    const deps = {
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(77)}`),
+      pools: () => [],
+      ask: (): Promise<Fetched> => {
+        asked++;
+        return Promise.resolve({
+          kind: "ok",
+          body: { "release-group-count": 301, "release-groups": [] },
+        });
+      },
+    };
+    expect(await artistAlbums("Most Prolific", deps)).toBeNull();
+    expect(asked).toBe(1);
+  });
+
   it("is nothing for an artist MusicBrainz doesn't know", async () => {
     const deps = {
       artistUrl: () => Promise.resolve(null),

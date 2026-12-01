@@ -1,6 +1,6 @@
 import { nameKey } from "@shared/keys";
 import type { AlbumPlaces } from "@shared/model";
-import { releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { audioMedia, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 
 /**
  * WHERE IT WAS MADE (0.18.0, the Album and Track tabs): the studios and rooms a matched release and
@@ -66,5 +66,10 @@ export function placesOf(answer: MbReleaseAnswer): AlbumPlaces | null {
         a.place.localeCompare(b.place),
     )
     .map(({ type: _type, ...p }) => ({ ...p, on: p.on.sort((x, y) => x - y) }));
-  return { tracks: tracks.length, places };
+  const media = audioMedia(answer);
+  return {
+    tracks: tracks.length,
+    ...(media.length > 1 ? { discs: media.map((m) => m.tracks?.length ?? 0) } : {}),
+    places,
+  };
 }

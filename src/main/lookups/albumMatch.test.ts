@@ -366,6 +366,18 @@ describe("matching a copy to its release", () => {
     expect(store.matchOf(key)).toMatchObject({ chosen: true });
   });
 
+  it("leaves an aged none to the quiet pass: a look shows it, asking nothing; the pass asks again", async () => {
+    const copy = albumCopyOf(album, tracks);
+    store.setMatch(copy, { release: null, how: "none", at: Date.now() - 31 * 864e5, v: 2 });
+    asked = [];
+    expect(await matchAlbum(album, tracks, { urgent: true }, deps(null))).toMatchObject({
+      how: "none",
+    });
+    expect(asked).toHaveLength(0);
+    const again = await matchAlbum(album, tracks, { urgent: false }, deps(null));
+    expect(again).toMatchObject({ release: release.id, how: "tracklist" });
+  });
+
   it("finds it by its release group's track lists with no tags at all", async () => {
     const m = await matchAlbum(album, tracks, { urgent: false }, deps(null));
     expect(m).toMatchObject({ release: release.id, how: "tracklist" });

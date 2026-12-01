@@ -20,7 +20,10 @@ import { yearOf } from "@shared/songNotes";
 import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
-import { forgetUnfinished, groupOf, matchAlbum, matchDeps } from "./albumMatch";
+import { forgetUnfinished, groupOf, matchAlbum, matchDeps, matchKept } from "./albumMatch";
+// loaded with the chooser: its forgetting of an album's Track answers hears every kept match,
+// a pick's too (trackInfo's onMatchKept)
+import "./trackInfo";
 import { MB, mbFetch, type Fetched } from "./mb";
 import {
   keepRelease,
@@ -36,7 +39,6 @@ import { creditGrid } from "./albumCredits";
 import { DiskCache } from "./diskCache";
 import { placesOf } from "./albumPlaces";
 import { fetchReleaseArt } from "./releaseArt";
-import { forgetAlbumTracks } from "./trackInfo";
 
 /**
  * CHOOSING A COPY'S RELEASE (0.18.0, Liner Notes step 1): "Wrong album? Choose the right one". A
@@ -253,7 +255,9 @@ export async function pickFor(
       };
     }
   }
-  forgetAlbumTracks(c.album, c.tracks);
+  // every listener of a kept match hears a pick too (the Track tab's answers forgotten, the
+  // library's credit index brought up to date)
+  matchKept(c.album, c.tracks);
   return { ok: true, state: stateOf(c) };
 }
 
@@ -320,17 +324,31 @@ export async function versionsFor(
   if (!match?.release || !group) return null;
   let rows = versionsCache.get(group);
   if (!rows || Date.now() - rows.at > VERSIONS_STAND_MS) {
-    const got = await deps.ask(
-      `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100`,
-      true,
-    );
-    if (got.kind !== "ok") return rows ? withYours(rows.rows, match.release, pools) : null;
-    const listed = (got.body as { releases?: MbReleaseRow[] }).releases ?? [];
+    // a hundred a page (the first the chooser's own request, so a look and the chooser share it),
+    // as many as MusicBrainz says there are, up to VERSIONS_PAGES
+    const listed: MbReleaseRow[] = [];
+    for (let page = 0; page < VERSIONS_PAGES; page++) {
+      const got = await deps.ask(
+        `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100${page ? `&offset=${page * 100}` : ""}`,
+        true,
+      );
+      if (got.kind !== "ok") {
+        if (page === 0) return rows ? withYours(rows.rows, match.release, pools) : null;
+        break;
+      }
+      const body = got.body as { releases?: MbReleaseRow[]; "release-count"?: number };
+      listed.push(...(body.releases ?? []));
+      if ((page + 1) * 100 >= (body["release-count"] ?? 0)) break;
+    }
     rows = { rows: listed.map((r) => choiceOf(r, c.tracks.length)), at: Date.now() };
     versionsCache.set(group, rows);
   }
   return withYours(rows.rows, match.release, pools);
 }
+
+/** Pages of a group's releases read for every version: five hundred, past any album but the most
+ *  reissued few. */
+const VERSIONS_PAGES = 5;
 
 /** The rows with the library's copies matched to each, the copy's own marked, by date. */
 function withYours(

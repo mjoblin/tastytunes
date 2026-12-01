@@ -169,7 +169,8 @@ export function albumDrMap(): Record<string, AlbumDr> {
 }
 
 /** A track's sound as its summary holds it (the albums compared by it): null until measured with
- *  its strip, or before its summary was remade. */
+ *  its strip, or before its summary was remade. Read without counting a use: a comparison sweeps
+ *  every stored analysis, and must not make them all equally young. */
 export function trackSound(key: string): {
   dr: number;
   lufs: number | null;
@@ -177,7 +178,7 @@ export function trackSound(key: string): {
   tone: number[];
   width: number | null;
 } | null {
-  const s = tracks.summary(key);
+  const s = tracks.peekSummary(key);
   if (!s || s.dr <= 0 || !s.tone?.length) return null;
   return { dr: s.dr, lufs: s.lufs, lra: s.lra ?? null, tone: s.tone, width: s.width ?? null };
 }

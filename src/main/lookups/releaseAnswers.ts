@@ -37,7 +37,19 @@ const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
     group: r["release-group"]?.id ?? null,
   }),
 });
-registerCache(store);
+/** The last few answers read, parsed: opening the Album tab reads one release for its record,
+ *  credits, places, versions and pressing at once, and each read was a file unzipped and parsed
+ *  again. Read-only to every reader; set aside with the store. */
+const RECENT_MAX = 4;
+const recent = new Map<string, MbReleaseAnswer>();
+registerCache({
+  stats: () => store.stats(),
+  clear: () => {
+    recent.clear();
+    store.clear();
+  },
+  flush: () => store.flush(),
+});
 
 /** The release request for an id. */
 export const releaseUrl = (id: string): string =>
@@ -45,7 +57,28 @@ export const releaseUrl = (id: string): string =>
 
 /** A kept release's answer, asking nothing; null when it isn't kept. */
 export function keptRelease(id: string): MbReleaseAnswer | null {
-  return store.get(id);
+  const held = recent.get(id);
+  // still in the store (and its use counted, as a read from its file would be)
+  if (held && store.summary(id) !== undefined) {
+    recent.delete(id);
+    recent.set(id, held);
+    return held;
+  }
+  const answer = store.get(id);
+  if (answer) {
+    recent.set(id, answer);
+    for (const old of recent.keys()) {
+      if (recent.size <= RECENT_MAX) break;
+      recent.delete(old);
+    }
+  } else recent.delete(id);
+  return answer;
+}
+
+/** A kept release's answer for a sweep over every matched album (the credit index): read without
+ *  counting a use, so the sweep never makes the whole store equally young. */
+export function peekRelease(id: string): MbReleaseAnswer | null {
+  return store.peek(id);
 }
 
 /** Whether the store has room for the quiet pass's next answers (lookups/albumMatchPass): it
@@ -75,6 +108,7 @@ export function matchedGroupOf(copy: MatchCopy): string | null {
 
 /** Keeps a matched release's answer. */
 export function keepRelease(answer: MbReleaseAnswer): void {
+  recent.delete(answer.id);
   store.set(answer.id, answer);
 }
 

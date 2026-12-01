@@ -126,8 +126,20 @@ const MB_SHARED_MAX = 200;
 const mbQueue: MbJob[] = [];
 /** The addresses waiting or being asked, by address. */
 const mbAsking = new Map<string, MbJob>();
-/** The real answers of the last minute, by address, oldest first. */
+/** The real answers of the last minute, by address, oldest first: an answer leaves when it is a
+ *  minute old, at most 200 stay, and the background lane's are not kept (the album pass asks whole
+ *  releases, ~200 KB of parsed JSON each, which the release store keeps anyway). */
 const mbAnswered = new Map<string, { at: number; got: Fetched }>();
+
+/** Forgets the answers past their minute: the oldest are first, so the sweep stops at the first
+ *  still fresh. */
+function forgetAnswered(now: number): void {
+  for (const [url, a] of mbAnswered) {
+    if (now - a.at < MB_SHARED_MS) break;
+    mbAnswered.delete(url);
+  }
+}
+
 let mbPumping = false;
 let mbLastAt = 0;
 let mbBackoff = 0;
@@ -153,6 +165,7 @@ function queueJob(job: MbJob): void {
  *  on their behalf they may never wait on (a cover on screen), or the background lane. */
 export function mbFetch(url: string, urgent: boolean | MbLane = false): Promise<Fetched> {
   const lane: MbLane = urgent === true ? "urgent" : urgent === false ? "speculative" : urgent;
+  forgetAnswered(Date.now());
   const answered = mbAnswered.get(url);
   if (answered && Date.now() - answered.at < MB_SHARED_MS)
     return Promise.resolve(shared(answered.got));
@@ -174,8 +187,10 @@ export function mbFetch(url: string, urgent: boolean | MbLane = false): Promise<
     const job: MbJob = { url, lane, seq: mbSeq++, resolvers: [resolve] };
     mbAsking.set(url, job);
     queueJob(job);
-    if (lane !== "urgent") {
-      const waiting = mbQueue.filter((j) => j.lane !== "urgent").sort((a, b) => a.seq - b.seq);
+    // the covers on screen are capped, the oldest dropped; the album pass's background requests
+    // never are (it asks one at a time, and one dropped could end it)
+    if (lane === "speculative") {
+      const waiting = mbQueue.filter((j) => j.lane === "speculative").sort((a, b) => a.seq - b.seq);
       while (waiting.length > MB_SPECULATIVE_MAX) {
         const stale = waiting.shift() as MbJob;
         mbQueue.splice(mbQueue.indexOf(stale), 1);
@@ -249,7 +264,8 @@ async function pumpMb(): Promise<void> {
       }
       if (job.lane === "urgent") mbUrgentAt = Date.now();
       mbAsking.delete(job.url);
-      if (got.kind !== "error") {
+      forgetAnswered(Date.now());
+      if (got.kind !== "error" && job.lane !== "background") {
         mbAnswered.delete(job.url);
         mbAnswered.set(job.url, { at: Date.now(), got: shared(got) });
         for (const old of mbAnswered.keys()) {

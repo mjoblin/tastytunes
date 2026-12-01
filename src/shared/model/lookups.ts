@@ -329,6 +329,9 @@ export interface AlbumCreditGrid {
 export interface AlbumPlaces {
   /** How many tracks the release has (a place on all of them names no tracks). */
   tracks: number;
+  /** A set's discs, each's track count in order, when it has more than one: a place's tracks are
+   *  then named by disc, as each disc's own numbers begin at 1. */
+  discs?: number[];
   places: Array<{
     /** MusicBrainz's link, as words: "Recorded at", "Mixed at", "Mastered at". */
     role: string;

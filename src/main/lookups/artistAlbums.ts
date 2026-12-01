@@ -142,6 +142,8 @@ async function rowsOf(
       }
       bodies.push(got.body);
       const count = (got.body as { "release-group-count"?: number })["release-group-count"] ?? 0;
+      // more than PAGES pages: the first page says so, so nothing more is asked
+      if (count > PAGES * 100) break;
       if ((page + 1) * 100 >= count) {
         const rows = groupRows({
           "release-groups": bodies.flatMap(

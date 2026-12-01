@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { placesOf } from "./albumPlaces";
 import type { MbReleaseAnswer } from "./releaseMatch";
@@ -18,6 +20,41 @@ const track = (n: number, relations: unknown[]) => ({
   position: n,
   title: `Song ${n}`,
   recording: { id: `r${n}`, relations },
+});
+
+describe("where it was made, from a real answer", () => {
+  // MusicBrainz's answer for the Blue Album's 2004 deluxe edition (asked 2026-11-30): two discs,
+  // recorded and mixed at Electric Lady Studios in Greenwich Village, mastered at Sterling Sound
+  const deluxe = JSON.parse(
+    readFileSync(
+      join(__dirname, "__fixtures__", "musicbrainz-release-weezer-blue-album-2004-deluxe.json"),
+      "utf8",
+    ),
+  ) as MbReleaseAnswer;
+
+  it("names its places with their areas and dates, and a set's discs", () => {
+    const got = placesOf(deluxe)!;
+    expect(got.tracks).toBe(24);
+    expect(got.discs).toEqual([10, 14]);
+    // the earliest recording is disc 2's live takes, at Loyola Marymount University (1993-04-15);
+    // the album proper at Electric Lady
+    expect(got.places.find((p) => p.role === "Recorded at")?.place).toBe(
+      "Loyola Marymount University",
+    );
+    const recorded = got.places.find(
+      (p) => p.role === "Recorded at" && p.place === "Electric Lady Studios",
+    );
+    expect(recorded).toMatchObject({
+      place: "Electric Lady Studios",
+      area: "Greenwich Village",
+      begin: "1993-08",
+    });
+    // the release's own link is on every track
+    expect(got.places.find((p) => p.place === "Sterling Sound")?.on).toHaveLength(24);
+    // recorded before mixed before mastered
+    const order = got.places.map((p) => p.role);
+    expect(order.indexOf("Recorded at")).toBeLessThan(order.indexOf("Mastered at"));
+  });
 });
 
 describe("where it was made", () => {

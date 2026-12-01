@@ -112,6 +112,17 @@ describe("the background artist pass", () => {
   });
 });
 
+describe("two asks at once", () => {
+  it("share one lookup: the Artist tab, the singles and the listing asking one artist run one chain", async () => {
+    links = "both";
+    const one = fetchArtistInfo("Both At Once");
+    const two = fetchArtistInfo("Both At Once");
+    await vi.runAllTimersAsync();
+    expect((await one)?.name).toBe((await two)?.name);
+    expect(kinds()).toEqual(["search", "links", "entry", "summary", "names"]);
+  });
+});
+
 describe("someone looking", () => {
   it("reads the entry with a direct article link too, and names its references once", async () => {
     links = "both";

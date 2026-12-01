@@ -154,6 +154,18 @@ export class EntryStore<T, S> {
     return this.load().get(key)?.s;
   }
 
+  /** The entry, read from its file WITHOUT counting a use: for a sweep over every entry (the
+   *  library's credit index), which must not make the whole store equally young. */
+  peek(key: string): T | null {
+    if (!this.load().has(key)) return null;
+    try {
+      const raw = this.readEntry(key);
+      return raw.key === key && raw.v != null ? raw.v : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The entry, read from its file; null when there is none (or its file is gone). Bumps the LRU. */
   get(key: string): T | null {
     const entry = this.load().get(key);
