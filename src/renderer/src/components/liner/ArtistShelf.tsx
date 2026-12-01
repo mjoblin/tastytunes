@@ -12,30 +12,49 @@ import { ArtistLogoMark } from "@/components/media/ArtistAbout";
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
  * library as sleeves, oldest first; a sleeve holds the screen on that album. An album is theirs by
  * its album artist, in every ready index (a copy on two servers is two sleeves, as it is two
- * copies). What they made that the library lacks is step 4's.
+ * copies). What they made that the library lacks is step 4's. On the Artist tab under the
+ * discography, the copies it doesn't already show ("Also in your library"), or every one when
+ * MusicBrainz lists none; its own head only when nothing else is known of them.
  */
-export function ArtistShelf({ name }: { name: string }): React.JSX.Element {
+export function ArtistShelf({
+  name,
+  head = true,
+  exclude,
+  label = "In your library",
+}: {
+  name: string;
+  /** Their mark and name above the sleeves (the Artist tab's own head, with nothing else known). */
+  head?: boolean;
+  /** Copies already shown (the discography's, by server and id): only the rest are sleeves here. */
+  exclude?: ReadonlySet<string>;
+  label?: string;
+}): React.JSX.Element | null {
   const pools = useIndexPools(true);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const albums = useMemo(() => {
     const want = nameKey(name);
     const out: MediaNode[] = [];
     for (const p of pools ?? [])
-      for (const a of p.albums) if (nameKey(a.artist) === want) out.push(a);
+      for (const a of p.albums)
+        if (nameKey(a.artist) === want && !exclude?.has(`${a.serverUdn ?? ""}|${a.id}`))
+          out.push(a);
     const year = (a: MediaNode): number => Number(a.year?.slice(0, 4)) || 9999;
     return out.sort((a, b) => year(a) - year(b) || a.title.localeCompare(b.title));
-  }, [pools, name]);
+  }, [pools, name, exclude]);
+  if (!head && albums.length === 0) return null;
   return (
     <>
-      <div className="flex flex-col gap-2 pt-1">
-        <ArtistLogoMark name={name} height={34} maxWidth={250} />
-        <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
-          {name}
+      {head && (
+        <div className="flex flex-col gap-2 pt-1">
+          <ArtistLogoMark name={name} height={34} maxWidth={250} />
+          <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
+            {name}
+          </div>
         </div>
-      </div>
+      )}
       {albums.length > 0 && (
         <section className="flex flex-col gap-3" data-liner-shelf={albums.length}>
-          <div className="microlabel text-dim">In your library</div>
+          <div className="microlabel text-dim">{label}</div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4">
             {albums.map((a) => (
               <button

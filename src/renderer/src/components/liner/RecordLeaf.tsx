@@ -26,7 +26,8 @@ import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 
 /**
- * THE RECORD IN HAND (0.18.0, Liner Notes step 2), the left leaf's top: the cover, the matched
+ * THE RECORD IN HAND (0.18.0, Liner Notes step 2; the Album tab since the architecture calls): the
+ * cover, beside it where the window has room the album's facts and notes, the matched
  * release's scans as a strip under it (a scan shown on the stage when picked, the stage opening the
  * reader), the album's name and facts, its format, DR and loudness, its actions, and the etched
  * line, the copy's label, catalog number, year, source, format, DR and track count, as a record's
@@ -38,52 +39,81 @@ export function RecordLeaf({
   copy,
   record,
   measuring,
+  beside,
+  after,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
   measuring: { at: number; of: number } | null;
+  /** What sits beside the cover under the album's facts, where the window has room (its notes). */
+  beside?: React.ReactNode;
+  /** What follows the tracks, before this pressing (the loudness track by track). */
+  after?: React.ReactNode;
 }): React.JSX.Element {
   const scans = record?.scans ?? null;
   // -1: the library's cover; a scan's place otherwise
   const [shown, setShown] = useState(-1);
   const [reading, setReading] = useState<number | null>(null);
+  const setLinerTab = useStore((s) => s.setLinerTab);
   useEffect(() => setShown(-1), [scans]);
   const album = copy?.album ?? null;
   const year = album?.year ?? null;
-  const facts = [year != null ? String(year) : null, album?.artist ?? subject.artist]
-    .filter((p): p is string => !!p)
-    .join(FACT_SEP);
+  const artist = album?.artist ?? subject.artist;
   return (
     <>
-      <Stage
-        subject={subject}
-        scan={scans && shown >= 0 ? scans[shown] : null}
-        onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
-      />
-      {scans && (
-        <ScanStrip
-          scans={scans}
-          shown={shown}
-          onShow={setShown}
-          whose={scansWhose(record ?? null)}
-        />
-      )}
-      <div className="flex flex-col gap-1">
-        <div className="font-display font-bold text-[22px] leading-[1.15] tracking-tight">
-          {album?.title ?? subject.album ?? subject.title}
+      {/* the cover and its scans, the album's facts beside them where the window has room */}
+      <div className="grid gap-5 @min-[44rem]:grid-cols-[minmax(0,250px)_minmax(0,1fr)] items-start">
+        <div className="flex flex-col gap-3 min-w-0">
+          <Stage
+            subject={subject}
+            scan={scans && shown >= 0 ? scans[shown] : null}
+            onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
+          />
+          {scans && (
+            <ScanStrip
+              scans={scans}
+              shown={shown}
+              onShow={setShown}
+              whose={scansWhose(record ?? null)}
+            />
+          )}
         </div>
-        {facts && <div className="text-[12.5px] text-dim">{facts}</div>}
+        <div className="flex flex-col gap-3 min-w-0">
+          <div className="flex flex-col gap-1">
+            <div className="font-display font-bold text-[26px] leading-[1.12] tracking-tight">
+              {album?.title ?? subject.album ?? subject.title}
+            </div>
+            {(year != null || artist) && (
+              <div className="text-[12.5px] text-dim">
+                {year != null && String(year)}
+                {year != null && artist && FACT_SEP}
+                {artist && (
+                  <button
+                    type="button"
+                    onClick={() => setLinerTab("artist")}
+                    className="hover:text-ink underline decoration-edge2 underline-offset-[3px]"
+                    data-liner-to="artist"
+                  >
+                    {artist}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          {album && copy && (
+            <>
+              <AlbumChips copy={copy} />
+              <AlbumActions copy={copy} />
+              <EtchedLine copy={copy} record={record ?? null} subject={subject} />
+            </>
+          )}
+          {beside}
+        </div>
       </div>
-      {album && copy && (
-        <>
-          <AlbumChips copy={copy} />
-          <AlbumActions copy={copy} />
-          <EtchedLine copy={copy} record={record ?? null} subject={subject} />
-          <LinerTracks subject={subject} copy={copy} measuring={measuring} />
-          <ThisPressing subject={subject} copy={copy} record={record ?? null} />
-        </>
-      )}
+      {album && copy && <LinerTracks subject={subject} copy={copy} measuring={measuring} />}
+      {after}
+      {album && copy && <ThisPressing subject={subject} copy={copy} record={record ?? null} />}
       {scans && reading != null && (
         <ScanReader
           scans={scans}
@@ -138,7 +168,7 @@ function Stage({
     </div>
   );
   return (
-    <div className="self-center w-full max-w-[250px]" data-liner-sleeve>
+    <div className="w-full max-w-[250px]" data-liner-sleeve>
       {onOpen ? (
         <button
           type="button"
@@ -337,8 +367,8 @@ function EtchedLine({
   ].filter((p): p is string => !!p);
   const ref = releaseRefOf(subject, copy);
   return (
-    <div className="flex flex-col items-center gap-1.5 pt-1" data-liner-etched>
-      <div className="font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint text-center">
+    <div className="flex flex-col items-start gap-1.5 pt-1" data-liner-etched>
+      <div className="font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint">
         {parts.join(FACT_SEP)}
       </div>
       {ref && notesOn && (

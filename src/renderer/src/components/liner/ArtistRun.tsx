@@ -24,7 +24,7 @@ export function ArtistRun({
   albums,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
-  albums: ArtistAlbum[] | null;
+  albums: ArtistAlbum[] | null | undefined;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const { present, shown, toggle } = useAlbumKinds(albums);
@@ -165,7 +165,7 @@ function PlainSleeve({ title }: { title: string }): React.JSX.Element {
  * of those this artist has, or all they have when none of those (the choice stays as it was for
  * the next artist); a toggle keeps the kinds this artist lacks in the choice.
  */
-export function useAlbumKinds(albums: ArtistAlbum[] | null): {
+export function useAlbumKinds(albums: ArtistAlbum[] | null | undefined): {
   present: AlbumKind[];
   shown: AlbumKind[];
   toggle(k: AlbumKind): void;
@@ -187,7 +187,7 @@ export function useAlbumKinds(albums: ArtistAlbum[] | null): {
 }
 
 /** The artist's albums from main, asked once a name (main keeps them across sessions). */
-export function useArtistAlbums(name: string): ArtistAlbum[] | null {
+export function useArtistAlbums(name: string): ArtistAlbum[] | null | undefined {
   const [got, setGot] = useState<{ name: string; albums: ArtistAlbum[] | null } | null>(null);
   useEffect(() => {
     if (!name) return;
@@ -202,5 +202,6 @@ export function useArtistAlbums(name: string): ArtistAlbum[] | null {
       live = false;
     };
   }, [name]);
-  return got?.name === name ? got.albums : null;
+  // undefined while asked, null when MusicBrainz lists none
+  return got?.name === name ? got.albums : undefined;
 }

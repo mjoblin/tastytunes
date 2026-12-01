@@ -65,6 +65,15 @@ import { tt } from "./api";
 /** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
 export type LinerHold = { album: MediaNode } | { artist: string };
 
+/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the song playing, its album, the
+ *  artist, and the Gallery. */
+export type LinerTab = "song" | "album" | "artist" | "gallery";
+
+/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, or the
+ *  music it follows). */
+export const linerTabOf = (hold: LinerHold | null): LinerTab =>
+  hold == null ? "song" : "album" in hold ? "album" : "artist";
+
 export type Screen =
   | "now-playing"
   | "liner-notes"
@@ -353,6 +362,8 @@ interface TTState {
   /** What the Liner Notes screen holds on, opened from an album's or an artist's page; null = it
    *  follows what is playing. Any plain navigation follows again (setScreen). */
   linerHold: LinerHold | null;
+  /** The Liner Notes tab shown: set by what opened the screen, then by the tab chosen. */
+  linerTab: LinerTab;
   paletteOpen: boolean;
   displayMode: boolean;
   /** Lyrics drawer on the Now Playing screen (ephemeral, not persisted). */
@@ -521,6 +532,7 @@ interface TTState {
   openLinerNotes: (hold: LinerHold | null) => void;
   /** Holds Liner Notes where it is, or (null) has it follow the music again. */
   setLinerHold: (hold: LinerHold | null) => void;
+  setLinerTab: (tab: LinerTab) => void;
   setDiagnosticsOpen: (open: boolean) => void;
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
   adoptFrames: (frames: FrameEntry[]) => void;
@@ -703,6 +715,7 @@ export const useStore = create<TTState>((set, get) => ({
   releaseChooser: null,
   releaseNonce: 0,
   linerHold: null,
+  linerTab: "song",
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
@@ -879,12 +892,22 @@ export const useStore = create<TTState>((set, get) => ({
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
-      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music
+      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on
+      // the song's tab
       linerHold: null,
+      linerTab: "song",
     })),
+  // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
+  // from inside the screen (a sleeve, a name) shows its tab too
   openLinerNotes: (linerHold) =>
-    set((s) => ({ ...navTo(s, "liner-notes"), screen: "liner-notes", linerHold })),
-  setLinerHold: (linerHold) => set({ linerHold }),
+    set((s) => ({
+      ...navTo(s, "liner-notes"),
+      screen: "liner-notes",
+      linerHold,
+      linerTab: linerTabOf(linerHold),
+    })),
+  setLinerHold: (linerHold) => set({ linerHold, linerTab: linerTabOf(linerHold) }),
+  setLinerTab: (linerTab) => set({ linerTab }),
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),

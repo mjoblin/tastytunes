@@ -58,6 +58,7 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
         SCREENS.map((s) => s.key).join(" "),
         "Now Playing · Liner nOtes · Queue · Search · lIbrary · Presets · plAylists · faVorites · Radio · History · Device · sEttings",
       ],
+      ["[ / ]", "In Liner Notes, the tab before or after"],
       ["F", "Full-screen display mode"],
       ["Tab", "Next scene, in full-screen display mode (⇧Tab steps back)"],
       [

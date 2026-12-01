@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
@@ -17,6 +18,7 @@ import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistAlbums } from "./ArtistRun";
 import { BandChart } from "./BandChart";
+import { ArtistShelf } from "./ArtistShelf";
 import { WorkedWith } from "./WorkedWith";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
@@ -24,8 +26,8 @@ import { YouMayNotKnow } from "./YouMayNotKnow";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
- * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3), the right leaf: the track, then the
- * album, then the artist, each as Now Playing's Liner notes panel words it and from the same
+ * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
+ * the track, the album and the artist, each as Now Playing's Liner notes panel words it and from the same
  * saved answer (components/notes: one asking home, one wording home, the panel's own rule for the
  * names asked by), between the parts the app measures itself. A fact that is missing shows
  * nothing here, not even a line saying so; with Liner notes off, only what the app holds.
@@ -59,6 +61,32 @@ function LinkRow({ children }: { children: React.ReactNode }): React.JSX.Element
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">{children}</div>;
 }
 
+/** The track's artist and album under its title, each the way to its own tab. */
+function SubjectLinks({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
+  const setLinerTab = useStore((s) => s.setLinerTab);
+  const parts: Array<[string, "artist" | "album"]> = [];
+  if (subject.artist) parts.push([subject.artist, "artist"]);
+  if (subject.album) parts.push([subject.album, "album"]);
+  if (parts.length === 0) return null;
+  return (
+    <div className="text-[12.5px] text-dim pt-1.5">
+      {parts.map(([name, tab], i) => (
+        <span key={tab}>
+          {i > 0 && " · "}
+          <button
+            type="button"
+            onClick={() => setLinerTab(tab)}
+            className="hover:text-ink underline decoration-edge2 underline-offset-[3px]"
+            data-liner-to={tab}
+          >
+            {name}
+          </button>
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** The names asked by: the subject's, with Liner notes on. */
 function useAskedNames(subject: LinerSubject): LinerSubject["notes"] | null {
   const on = useStore((s) => s.settings.artistInfo);
@@ -88,7 +116,7 @@ export function ThisTrack({
         <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight">
           {subject.title}
         </div>
-        {subject.artist && <div className="text-[12.5px] text-dim pt-1.5">{subject.artist}</div>}
+        <SubjectLinks subject={subject} />
       </div>
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
@@ -113,7 +141,9 @@ export function ThisTrack({
   );
 }
 
-export function TheAlbum({
+/** What is written about the album, beside its cover on the Album tab: its summary and facts, its
+ *  links; nothing until there is something to say. */
+export function AlbumAbout({
   subject,
   copy,
   settled,
@@ -140,39 +170,70 @@ export function TheAlbum({
     copy: copy?.album.copy?.key ?? "",
   });
   const info = asked.status === "ready" ? asked.info : null;
-  const lines = useAlbumLoudness(copy?.tracks ?? NO_TRACKS);
-  const ridge = ridgeDrawn(copy, lines);
-  // nothing written and nothing measured yet: no section, not a heading alone
-  if (!info && !ridge) return null;
+  if (!info) return null;
   return (
-    <Part label="The album" data-liner-album>
-      {info && <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />}
-      {info && (info.wikipediaUrl || info.musicbrainzUrl) && (
+    <div className="flex flex-col gap-3 pt-2" data-liner-album>
+      <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />
+      {(info.wikipediaUrl || info.musicbrainzUrl) && (
         <LinkRow>
           <NotesLinkChips
             links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
           />
         </LinkRow>
       )}
-      {copy && ridge && <AlbumRidge subject={subject} copy={copy} lines={lines} />}
-    </Part>
+    </div>
+  );
+}
+
+/** The album's loudness track by track, after its tracks on the Album tab; nothing until a
+ *  track is measured. */
+export function AlbumLoudness({
+  subject,
+  copy,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy | null;
+}): React.JSX.Element | null {
+  const lines = useAlbumLoudness(copy?.tracks ?? NO_TRACKS);
+  const ridge = ridgeDrawn(copy, lines);
+  if (!copy || !ridge) return null;
+  return (
+    <div className="pt-2" data-liner-album-loudness>
+      <AlbumRidge subject={subject} copy={copy} lines={lines} />
+    </div>
   );
 }
 
 export function TheArtist({
   subject,
   settled,
+  fallback,
 }: {
   subject: LinerSubject;
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
+  /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
+   *  the Artist tab's their albums in the library. */
+  fallback?: React.ReactNode;
 }): React.JSX.Element | null {
   const names = useAskedNames(subject);
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
   const albums = useArtistAlbums(name ?? "");
-  if (!name || status !== "ready" || !info) return null;
+  // the library's copies the discography already shows (by server and id), left off the shelf
+  const shown = useMemo(
+    () =>
+      new Set((albums ?? []).flatMap((a) => (a.copy ? [`${a.copy.serverUdn}|${a.copy.id}`] : []))),
+    [albums],
+  );
+  if (!name || status === "none") return <>{fallback ?? null}</>;
+  if (status !== "ready" || !info)
+    return (
+      <div className="text-[12.5px] text-faint" data-liner-artist-asking>
+        {`Looking up ${name}…`}
+      </div>
+    );
   const own = artistNotes(info);
   return (
     <Part label="The artist" data-liner-artist>
@@ -198,6 +259,14 @@ export function TheArtist({
       )}
       <ArtistRun albums={albums} />
       <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
+      {albums !== undefined && (
+        <ArtistShelf
+          name={name}
+          head={false}
+          exclude={shown}
+          label={albums?.length ? "Also in your library" : "In your library"}
+        />
+      )}
       <WorkedWith name={name} />
     </Part>
   );

@@ -24,7 +24,7 @@ export function BandChart({
   albums,
   facts,
 }: {
-  albums: ArtistAlbum[] | null;
+  albums: ArtistAlbum[] | null | undefined;
   facts: MbArtistFacts | null;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
