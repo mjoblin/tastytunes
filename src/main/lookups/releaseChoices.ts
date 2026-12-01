@@ -6,6 +6,7 @@ import {
   type AlbumReleasePick,
   type AlbumReleaseRef,
   type AlbumReleaseState,
+  type AlbumCreditGrid,
   type DiscogsPressing,
   type MediaIndexPools,
   type MediaNode,
@@ -22,6 +23,7 @@ import { keepRelease, keptRelease, matchedGroupOf, releaseAnswer } from "./relea
 import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
+import { creditGrid } from "./albumCredits";
 import { fetchReleaseArt } from "./releaseArt";
 import { forgetAlbumTracks } from "./trackInfo";
 
@@ -297,6 +299,13 @@ export const releaseChooser = (host: () => string | null) => {
         return null;
       const answer = keptRelease(match.release);
       return answer ? discogsPressingFor(answer) : null;
+    },
+    // who played on which track, from the matched release's kept answer, asking nothing
+    credits: (ref: AlbumReleaseRef): AlbumCreditGrid | null => {
+      const c = find(ref);
+      const release = c ? matchOf(c.key)?.release : null;
+      const answer = release ? keptRelease(release) : null;
+      return c && answer ? creditGrid(answer, c.album.artist ?? null) : null;
     },
     pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
       const c = find(ref);

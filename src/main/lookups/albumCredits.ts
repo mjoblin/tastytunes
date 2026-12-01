@@ -1,0 +1,73 @@
+import { nameKey } from "@shared/keys";
+import type { AlbumCreditGrid } from "@shared/model";
+import { releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { creditRole } from "./trackInfo";
+
+/**
+ * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab; the classic liner notes' credits page): a
+ * matched release's credits as a grid, its tracks across and its people down, read from the
+ * release's kept answer (its recordings' players and producers, their songs' writers, and the
+ * release's own credits, which are on every track), asking nothing. One row a person a kind of
+ * credit (playing, writing, production), most tracks first; the album's own artist is its artist
+ * credit, not a row. Nothing when no recording names anyone: a grid of album-wide credits alone
+ * says no more than the album's notes.
+ */
+
+interface Rel {
+  type?: string;
+  attributes?: string[];
+  artist?: { id?: string; name?: string };
+  work?: { relations?: Rel[] };
+}
+
+const KIND_ORDER = { performers: 0, writing: 1, production: 2 } as const;
+
+export function creditGrid(
+  answer: MbReleaseAnswer,
+  albumArtist: string | null,
+): AlbumCreditGrid | null {
+  const tracks = releaseTracks(answer);
+  if (tracks.length === 0) return null;
+  const own = nameKey(albumArtist);
+  type Row = AlbumCreditGrid["people"][number] & { key: string };
+  const rows = new Map<string, Row>();
+  let byRecording = false;
+  const add = (rel: Rel, at: number[]): boolean => {
+    const name = rel.artist?.name;
+    if (!name || (own && nameKey(name) === own)) return false;
+    const credit = creditRole(rel);
+    if (!credit) return false;
+    const key = `${rel.artist?.id ?? nameKey(name)}|${credit.kind}`;
+    let row = rows.get(key);
+    if (!row) rows.set(key, (row = { key, name, kind: credit.kind, roles: [], on: [] }));
+    if (!row.roles.includes(credit.role)) row.roles.push(credit.role);
+    for (const t of at) {
+      let cell = row.on.find((c) => c.track === t);
+      if (!cell) row.on.push((cell = { track: t, roles: [] }));
+      if (!cell.roles.includes(credit.role)) cell.roles.push(credit.role);
+    }
+    return true;
+  };
+  tracks.forEach((t, i) => {
+    for (const rel of (t.recording?.relations ?? []) as Rel[]) {
+      if (rel.artist && add(rel, [i])) byRecording = true;
+      for (const w of rel.work?.relations ?? []) if (w.artist && add(w, [i])) byRecording = true;
+    }
+  });
+  if (!byRecording) return null;
+  const every = tracks.map((_, i) => i);
+  for (const rel of ((answer as { relations?: Rel[] }).relations ?? []).filter((r) => r.artist))
+    add(rel, every);
+  const people = [...rows.values()]
+    .map(({ key: _key, ...row }) => ({ ...row, on: row.on.sort((a, b) => a.track - b.track) }))
+    .sort(
+      (a, b) =>
+        KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
+        b.on.length - a.on.length ||
+        a.name.localeCompare(b.name),
+    );
+  return {
+    tracks: tracks.map((t, i) => ({ number: t.number ?? String(i + 1), title: t.title ?? "" })),
+    people,
+  };
+}

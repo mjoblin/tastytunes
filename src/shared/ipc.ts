@@ -81,6 +81,7 @@ import type {
   TrackInfoQuery,
   AlbumRecord,
   DiscogsPressing,
+  AlbumCreditGrid,
   ArtistAlbum,
   WorkedWith,
   PersonAlbum,
@@ -533,6 +534,10 @@ export interface TastyTunesApi {
    *  that doesn't name the pressing, none at Discogs that is surely it, no answer, or Liner notes
    *  off. */
   discogsPressing(ref: AlbumReleaseRef): Promise<DiscogsPressing | null>;
+  /** Who played on which track (0.18.0): the copy's matched release's credits as a grid, read
+   *  from its kept answer; null with no match, no kept answer, no recording credited, or Liner
+   *  notes off. */
+  albumCredits(ref: AlbumReleaseRef): Promise<AlbumCreditGrid | null>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
@@ -830,6 +835,7 @@ export const IPC = {
   chooseAlbumRelease: "tt:chooseAlbumRelease",
   albumRecord: "tt:albumRecord",
   discogsPressing: "tt:discogsPressing",
+  albumCredits: "tt:albumCredits",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",

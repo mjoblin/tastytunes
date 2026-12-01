@@ -13,6 +13,7 @@ import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
+import { CreditGrid } from "@/components/liner/CreditGrid";
 
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
@@ -162,7 +163,12 @@ function Pages({
             record={record}
             measuring={measuring}
             beside={<AlbumAbout subject={subject} copy={copy} settled={settled} />}
-            after={<AlbumLoudness subject={subject} copy={copy} />}
+            after={
+              <>
+                <AlbumLoudness subject={subject} copy={copy} />
+                <CreditGrid subject={subject} copy={copy} record={record} />
+              </>
+            }
           />
         )}
         {tab === "artist" &&

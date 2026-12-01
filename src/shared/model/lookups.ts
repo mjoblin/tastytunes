@@ -303,6 +303,21 @@ export interface AlbumRecord {
   scansOf?: { own: boolean; date: string | null; country: string | null; formats: string[] } | null;
 }
 
+/** WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab): a matched release's credits as a grid, the
+ *  release's tracks across, the people down, read from the release's kept answer. */
+export interface AlbumCreditGrid {
+  /** The release's tracks in running order: their number on it and their title. */
+  tracks: Array<{ number: string; title: string }>;
+  /** Each person once a kind of credit (playing, writing, production), their roles, and the
+   *  tracks they're on (by place in `tracks`) with what they did on each. */
+  people: Array<{
+    name: string;
+    kind: "performers" | "writing" | "production";
+    roles: string[];
+    on: Array<{ track: number; roles: string[] }>;
+  }>;
+}
+
 /** A pressing as Discogs lists it (0.18.0, with the reader's own Discogs token): who made it and
  *  what is stamped on it, for an album whose match names its pressing. Its text only: no
  *  pictures, no marketplace or community figures. */
