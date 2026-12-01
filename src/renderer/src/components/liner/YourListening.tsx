@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { nameKey } from "@shared/keys";
 import { playKey, type ListeningPlayEvent, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
-import { fmtAgo } from "@/lib/format";
+import { cx, fmtAgo } from "@/lib/format";
 
 /**
  * YOUR LISTENING, OVER TIME (0.18.0, the Album and Artist tabs, from the architecture calls): when
@@ -83,17 +83,27 @@ export function YourListening({
       <div className="text-[13px] text-dim leading-snug">{words.join(" ")}</div>
       {months.length > 1 && (
         <div className="flex flex-col gap-1 pt-1" aria-hidden>
-          <div className="flex items-end gap-[2px] h-12">
+          {/* the months spread from the first to now over one baseline, so the last bar stands
+              over the last month's name and the space between bars is time, never a gap in the
+              plays; a month without one is a flat mark on the line */}
+          <div
+            className="flex items-end justify-between gap-[2px] h-12 border-b border-edge2"
+            data-liner-listening-months={months.length}
+          >
             {months.map((m) => (
               <span
                 key={m.key}
                 data-tip={`${m.label}: ${m.n === 0 ? "no plays" : times(m.n)}`}
-                className="tip-top flex-1 min-w-[3px] max-w-[18px] rounded-t-[2px] bg-accent/70"
-                style={{
-                  height: m.n === 0 ? 1 : `${Math.max(8, (m.n / peak) * 100)}%`,
-                  opacity: m.n === 0 ? 0.25 : 1,
-                }}
-              />
+                className="tip-top flex h-full flex-1 min-w-[3px] max-w-[18px] items-end"
+              >
+                <span
+                  className={cx(
+                    "w-full rounded-t-[2px]",
+                    m.n === 0 ? "h-[2px] bg-faint/60" : "bg-accent/70",
+                  )}
+                  style={m.n === 0 ? undefined : { height: `${Math.max(8, (m.n / peak) * 100)}%` }}
+                />
+              </span>
             ))}
           </div>
           <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">

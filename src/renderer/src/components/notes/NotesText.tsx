@@ -313,13 +313,15 @@ export function AlbumNotesText({
 /**
  * An artist's notes under the surface's own heading: their logo above it (asked by the name the
  * notes were looked up by, so one lookup), the lines of facts under it (formed or born, the
- * members), and their summary. With no summary linked, a line saying so unless quiet.
+ * members), the surface's links, if it gives them, between the facts and the prose, and their
+ * summary. With no summary linked, a line saying so unless quiet.
  */
 export function ArtistNotesText({
   info,
   name,
   logo,
   head,
+  links,
   quiet = false,
 }: {
   info: ArtistInfo;
@@ -327,6 +329,8 @@ export function ArtistNotesText({
   name: string;
   logo: { height: number; maxWidth: number };
   head?: React.ReactNode;
+  /** Set between the facts and the summary, so the two runs of text don't read as one. */
+  links?: React.ReactNode;
   quiet?: boolean;
 }): React.JSX.Element {
   return (
@@ -341,6 +345,7 @@ export function ArtistNotesText({
         {head}
         <ArtistFactLines info={info} className="text-dim pt-1" />
       </div>
+      {links}
       {info.summary ? (
         <p
           className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"

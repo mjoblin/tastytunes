@@ -282,29 +282,30 @@ export function TheArtist({
         quiet
         logo={{ height: 30, maxWidth: 260 }}
         head={
-          <div className="flex flex-col gap-2">
-            <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
-              {/* names navigate (decision 0012): the artist's to their page in the Library */}
-              <NameLink
-                kind="artist"
-                name={name}
-                className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-                data-liner-name="artist"
-              >
-                {info.name}
-              </NameLink>
-            </div>
-            {/* its links under the name, to hand at the top as on every tab */}
-            {(info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
-              <LinkRow>
-                <NotesLinkChips
-                  links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-                >
-                  <OwnLinkChips info={info} />
-                </NotesLinkChips>
-              </LinkRow>
-            )}
+          <div className="font-display font-bold text-[30px] leading-[1.08] tracking-tight">
+            {/* names navigate (decision 0012): the artist's to their page in the Library */}
+            <NameLink
+              kind="artist"
+              name={name}
+              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+              data-liner-name="artist"
+            >
+              {info.name}
+            </NameLink>
           </div>
+        }
+        // its links between the facts and the summary, near the top as on every tab, and parting
+        // the two runs of text
+        links={
+          (info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
+            <LinkRow>
+              <NotesLinkChips
+                links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+              >
+                <OwnLinkChips info={info} />
+              </NotesLinkChips>
+            </LinkRow>
+          )
         }
       />
       <ArtistRun albums={albums} />

@@ -59,6 +59,16 @@
   --signal-lossless: #5aa9ff;
   --signal-lossy: #9d968a;
   --signal-unknown: #4a453d;
+  /* the band chart's instruments (0.18.0, Liner Notes): Wikipedia's members-chart hues, muted to
+     sit on the faceplate (light deepens them, under :root.light). Here, not in @theme: the chart
+     reads them by name (var(--color-role-<key>)), no class uses them, and Tailwind leaves out a
+     theme variable no class uses, so in @theme the dark ones never reached the stylesheet. */
+  --color-role-voc: #d4685f;
+  --color-role-drm: #d99a48;
+  --color-role-bass: #5f93d6;
+  --color-role-gtr: #78b36c;
+  --color-role-key: #a883d4;
+  --color-role-other: #9c9486;
 }
 
 /* Optical-size match: scale every display-font element by the chosen face's
@@ -194,14 +204,6 @@
   /* neutral overlay tints that flip with the theme (hover washes, tracks) */
   --color-veil: rgb(255 255 255 / 0.05);
   --color-veil2: rgb(255 255 255 / 0.1);
-  /* the band chart's instruments (0.18.0, Liner Notes): Wikipedia's members-chart hues, muted to
-     sit on the faceplate (light deepens them, below) */
-  --color-role-voc: #d4685f;
-  --color-role-drm: #d99a48;
-  --color-role-bass: #5f93d6;
-  --color-role-gtr: #78b36c;
-  --color-role-key: #a883d4;
-  --color-role-other: #9c9486;
 }
 
 /* light theme: warm paper + aluminum faceplate */
