@@ -65,14 +65,14 @@ import { tt } from "./api";
 /** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
 export type LinerHold = { album: MediaNode } | { artist: string };
 
-/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the song playing, its album, the
- *  artist, and the Gallery. */
-export type LinerTab = "song" | "album" | "artist" | "gallery";
+/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
+ *  playing, and the Gallery. */
+export type LinerTab = "artist" | "album" | "track" | "gallery";
 
 /** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, or the
  *  music it follows). */
 export const linerTabOf = (hold: LinerHold | null): LinerTab =>
-  hold == null ? "song" : "album" in hold ? "album" : "artist";
+  hold == null ? "track" : "album" in hold ? "album" : "artist";
 
 export type Screen =
   | "now-playing"
@@ -715,7 +715,7 @@ export const useStore = create<TTState>((set, get) => ({
   releaseChooser: null,
   releaseNonce: 0,
   linerHold: null,
-  linerTab: "song",
+  linerTab: "track",
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
@@ -893,9 +893,9 @@ export const useStore = create<TTState>((set, get) => ({
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
       // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on
-      // the song's tab
+      // the track's tab
       linerHold: null,
-      linerTab: "song",
+      linerTab: "track",
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too

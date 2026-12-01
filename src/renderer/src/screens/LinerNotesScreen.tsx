@@ -17,7 +17,7 @@ import { ArtistShelf } from "@/components/liner/ArtistShelf";
 /**
  * THE LINER NOTES SCREEN (0.18.0, Liner Notes step 2; a tab a subject since the architecture
  * calls): what is known of the music, a tab each for the song, its album, the artist and the
- * Gallery, in the Library's order (artist, album, song), each one column at the screen's left (no
+ * Gallery, in the Library's order (artist, album, track), each one column at the screen's left (no
  * wider than reads well). It
  * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
  * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
@@ -27,13 +27,13 @@ import { ArtistShelf } from "@/components/liner/ArtistShelf";
  */
 
 const TAB_LABEL: Record<LinerTab, string> = {
-  song: "Song",
+  track: "Track",
   album: "Album",
   artist: "Artist",
   gallery: "Gallery",
 };
 
-/** The tabs a subject has, broad to narrow as the Library goes (artist, album, song), then the
+/** The tabs a subject has, broad to narrow as the Library goes (artist, album, track), then the
  *  Gallery. */
 function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
   const artist = !!subject.artist && !subject.compilation;
@@ -41,7 +41,7 @@ function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
   if (artist) tabs.push("artist");
   if (subject.held !== "artist" && (subject.held === "album" || copy || subject.album))
     tabs.push("album");
-  if (!subject.held) tabs.push("song");
+  if (!subject.held) tabs.push("track");
   // a held artist always has their tab, even one named oddly enough to fail the test above
   if (subject.held === "artist" && !tabs.includes("artist")) tabs.unshift("artist");
   tabs.push("gallery");
@@ -53,7 +53,7 @@ export function LinerNotesScreen(): React.JSX.Element {
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
-  const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "song");
+  const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
   // [ and ] step through the tabs, as a reader turns pages
   useEffect(
     () =>
@@ -132,7 +132,7 @@ function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
 }
 
 /**
- * The artist's, the album's and the song's pages: one column from the left, as wide as reads well, the whole
+ * The artist's, the album's and the track's pages: one column from the left, as wide as reads well, the whole
  * screen scrolling. What the screen asks once for all of them (the settle, the record, the
  * measuring on opening) is asked here, so a change of tab asks nothing again.
  */
@@ -154,7 +154,7 @@ function Pages({
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-8 pb-10" data-liner-page={tab}>
       <div className="max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]">
-        {tab === "song" && <ThisTrack subject={subject} copy={copy} />}
+        {tab === "track" && <ThisTrack subject={subject} copy={copy} />}
         {tab === "album" && (
           <RecordLeaf
             subject={subject}
