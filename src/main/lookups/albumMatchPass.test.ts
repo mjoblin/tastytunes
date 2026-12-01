@@ -69,7 +69,7 @@ describe("the albums a pass matches, in its order", () => {
     const order = matchOrder(
       [],
       [poolOf("uuid:a", [blur, cure, empty]), poolOf("uuid:b", [twin])],
-      (key) => key === cure.album.copy.key,
+      (copy) => copy.key === cure.album.copy.key,
     );
     expect(order.map((m) => `${m.album.serverUdn} ${m.album.title}`)).toEqual(["uuid:a Parklife"]);
   });
@@ -87,7 +87,7 @@ function passDeps(over: Partial<MatchPassDeps> = {}, answers: Array<AlbumMatch |
     on: () => true,
     host: () => "192.0.2.1",
     room: () => true,
-    matched: (key) => kept.has(key),
+    matched: (copy) => kept.has(copy.key),
     match: (m: ToMatch) => {
       asked.push(m.album.title);
       const got = i < answers.length ? answers[i++] : { release: "r", how: "tags" as const, at: 1 };
@@ -126,7 +126,7 @@ describe("a pass", () => {
   it("skips an album a look matched while the pass was under way", async () => {
     const looked = new Set<string>();
     const { deps, asked } = passDeps({
-      matched: (key) => looked.has(key),
+      matched: (copy) => looked.has(copy.key),
       match: (m) => {
         asked.push(m.album.title);
         looked.add(cure.album.copy.key);

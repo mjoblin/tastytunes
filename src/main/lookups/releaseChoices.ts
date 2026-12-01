@@ -2,6 +2,7 @@ import {
   albumCopyOf,
   albumTracksOf,
   pressingKnown,
+  type AlbumCopy,
   type AlbumRecord,
   type AlbumReleasePick,
   type AlbumReleaseRef,
@@ -16,7 +17,7 @@ import {
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/songNotes";
-import { clearMatch, matchOf, setMatch } from "../data/albumMatches";
+import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumSearchTitle } from "./albumInfo";
 import { forgetUnfinished, groupOf, matchAlbum, matchDeps } from "./albumMatch";
@@ -106,11 +107,13 @@ export function releaseIdIn(text: string): string | null {
   return id && MBID.test(id) ? id.toLowerCase() : null;
 }
 
-/** An album copy: the album and its own tracks, in running order. */
+/** An album copy: the album and its own tracks, in running order, and the copy it is (its key
+ *  and length, which its match is kept by). */
 export interface CopyOnRef {
   album: MediaNode;
   tracks: MediaNode[];
   key: string;
+  copy: AlbumCopy;
 }
 
 /** The copy a ref names: a library album by its server and id, or the playing track's album
@@ -121,29 +124,31 @@ export function copyOfRef(
 ): CopyOnRef | null {
   if ("playing" in ref) {
     const on = copyForTrack(ref.playing, pools);
-    return on ? { album: on.album, tracks: on.tracks, key: keyOf(on.album, on.tracks) } : null;
+    return on ? onRef(on.album, on.tracks) : null;
   }
   const pool = pools.find((p) => p.udn === ref.album.serverUdn);
   const album = pool?.albums.find((a) => a.id === ref.album.id);
   if (!pool || !album) return null;
   const tracks = albumTracksOf(album, pool);
-  return tracks.length ? { album, tracks, key: keyOf(album, tracks) } : null;
+  return tracks.length ? onRef(album, tracks) : null;
 }
 
-const keyOf = (album: MediaNode, tracks: readonly MediaNode[]): string =>
-  (album.copy ?? albumCopyOf(album, tracks)).key;
+const onRef = (album: MediaNode, tracks: MediaNode[]): CopyOnRef => {
+  const copy = album.copy ?? albumCopyOf(album, tracks);
+  return { album, tracks, key: copy.key, copy };
+};
 
 /** The release group of the copy a ref names, by its match (a page's album, or the copy a play's
  *  track is on), asking nothing; null with no copy, no release, or no kept answer. */
 export function matchedGroupOfRef(ref: AlbumReleaseRef): string | null {
   const c = copyOfRef(ref, indexPools());
-  return c ? matchedGroupOf(c.key) : null;
+  return c ? matchedGroupOf(c.copy) : null;
 }
 
 /** What the chooser opens on, asking nothing: the copy, its match, and the matched release's
  *  row from its kept answer. */
 export function stateOf(c: CopyOnRef): AlbumReleaseState {
-  const match = matchOf(c.key) ?? null;
+  const match = matchOf(c.copy) ?? null;
   const kept = match?.release ? keptRelease(match.release) : null;
   return {
     title: c.album.title,
@@ -152,6 +157,7 @@ export function stateOf(c: CopyOnRef): AlbumReleaseState {
     match: match ? { release: match.release, how: match.how, chosen: match.chosen === true } : null,
     release: kept ? choiceOf(kept, c.tracks.length) : null,
     firstYear: yearOf(kept?.["release-group"]?.["first-release-date"]),
+    ...(heldByLater(c.copy) ? { later: true } : {}),
   };
 }
 
@@ -169,7 +175,9 @@ const defaults = (host: () => string | null): ChoiceDeps => ({ ask: mbFetch, hos
  * MusicBrainz answered none of the asks.
  */
 export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<ReleaseChoice[] | null> {
-  const match = matchOf(c.key);
+  // a later version's match is settled: nothing to choose from here
+  if (heldByLater(c.copy)) return [];
+  const match = matchOf(c.copy);
   const kept = match?.release ? keptRelease(match.release) : null;
   const group = kept?.["release-group"]?.id ?? (await groupOf(c.album, true, deps));
   const want = nameKey(albumSearchTitle(c.album.title));
@@ -213,8 +221,13 @@ export async function pickFor(
   pick: AlbumReleasePick,
   deps: ChoiceDeps,
 ): Promise<{ ok: true; state: AlbumReleaseState } | { ok: false; why: string }> {
+  if (heldByLater(c.copy))
+    return {
+      ok: false,
+      why: "A later version of TastyTunes matched this album, so it stays as it is.",
+    };
   // a pick replaces whatever this session left unfinished for the copy
-  forgetUnfinished(c.key);
+  forgetUnfinished(c.copy);
   if ("release" in pick) {
     const id = releaseIdIn(pick.release);
     if (!id) return { ok: false, why: "That isn't a MusicBrainz release link." };
@@ -222,18 +235,18 @@ export async function pickFor(
     if (answer === null) return { ok: false, why: "MusicBrainz has no release at that link." };
     if (answer === undefined) return { ok: false, why: "MusicBrainz didn't answer." };
     keepRelease(answer);
-    setMatch(c.key, { release: answer.id, how: "chosen", at: Date.now(), chosen: true });
+    setMatch(c.copy, { release: answer.id, how: "chosen", at: Date.now(), chosen: true });
   } else if ("none" in pick) {
-    setMatch(c.key, { release: null, how: "none", at: Date.now(), chosen: true });
+    setMatch(c.copy, { release: null, how: "none", at: Date.now(), chosen: true });
   } else {
     // the match it had, a choice included, stands until a new one is made: MusicBrainz not
     // answering puts it back rather than leaving the copy with nothing
-    const had = matchOf(c.key);
-    clearMatch(c.key);
+    const had = matchOf(c.copy);
+    clearMatch(c.copy);
     const made = await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host()));
     // not kept (MusicBrainz didn't answer, or a share of the asks ran out): the old one stands
     if ((!made || made.unfinished) && had) {
-      setMatch(c.key, had);
+      setMatch(c.copy, had);
       return {
         ok: false,
         why: "MusicBrainz didn't answer, so the album keeps the release it had.",
@@ -255,11 +268,11 @@ export async function recordFor(
   scansOn: boolean,
   deps: ChoiceDeps,
 ): Promise<AlbumRecord> {
-  if (!matchOf(c.key))
+  if (!matchOf(c.copy))
     await matchAlbum(c.album, c.tracks, { urgent: true }, matchDeps(deps.host())).catch(() => null);
   // a match whose release's answer is no longer kept (the notes cleared in Settings, or past the
   // store's cap) asks for it again by its id, as a Track tab look does, and keeps it
-  const named = matchOf(c.key)?.release;
+  const named = matchOf(c.copy)?.release;
   // ... and one kept from a narrower request (the places, 0.18.0) is asked again once, fresh
   const kept = named ? keptRelease(named) : null;
   if (named && (!kept || !releaseReadNow(kept))) {
@@ -302,7 +315,7 @@ export async function versionsFor(
   deps: ChoiceDeps,
   pools: readonly MediaIndexPools[],
 ): Promise<AlbumVersions | null> {
-  const match = matchOf(c.key);
+  const match = matchOf(c.copy);
   const group = match?.release ? keptRelease(match.release)?.["release-group"]?.id : null;
   if (!match?.release || !group) return null;
   let rows = versionsCache.get(group);
@@ -329,7 +342,7 @@ function withYours(
   const yours = new Map<string, AlbumVersions["versions"][number]["yours"]>();
   for (const pool of pools)
     for (const a of pool.albums) {
-      const release = a.copy ? matchOf(a.copy.key)?.release : null;
+      const release = a.copy ? matchOf(a.copy)?.release : null;
       if (!release || !ids.has(release) || !a.serverUdn) continue;
       const list = yours.get(release) ?? [];
       list.push({ serverUdn: a.serverUdn, id: a.id, title: a.title, artist: a.artist ?? null });
@@ -363,7 +376,7 @@ export const releaseChooser = (host: () => string | null) => {
     // the recordings' codes name only the album, and another pressing's details would be wrong)
     pressing: async (ref: AlbumReleaseRef): Promise<DiscogsPressing | null> => {
       const c = find(ref);
-      const match = c ? matchOf(c.key) : null;
+      const match = c ? matchOf(c.copy) : null;
       if (!match?.release || !pressingKnown({ how: match.how, chosen: match.chosen === true }))
         return null;
       const answer = keptRelease(match.release);
@@ -372,7 +385,7 @@ export const releaseChooser = (host: () => string | null) => {
     // who played on which track, from the matched release's kept answer, asking nothing
     credits: (ref: AlbumReleaseRef): AlbumCreditGrid | null => {
       const c = find(ref);
-      const release = c ? matchOf(c.key)?.release : null;
+      const release = c ? matchOf(c.copy)?.release : null;
       const answer = release ? keptRelease(release) : null;
       return c && answer ? creditGrid(answer) : null;
     },
@@ -383,7 +396,7 @@ export const releaseChooser = (host: () => string | null) => {
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {
       const c = find(ref);
-      const release = c ? matchOf(c.key)?.release : null;
+      const release = c ? matchOf(c.copy)?.release : null;
       const answer = release ? keptRelease(release) : null;
       return answer ? placesOf(answer) : null;
     },

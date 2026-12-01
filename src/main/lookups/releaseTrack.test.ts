@@ -133,9 +133,9 @@ beforeEach(async () => {
 
 const song2 = { artist: "Blur", title: "Song 2", album: "Blur: The Best Of", duration: 122 };
 /** The copy matched to the fixture's release, its answer kept. */
-const matched = (key = album.copy!.key) => {
+const matched = (copy = album.copy!) => {
   answers.keepRelease(release);
-  matches.setMatch(key, { release: release.id, how: "tags", at: 1 });
+  matches.setMatch(copy, { release: release.id, how: "tags", at: 1 });
 };
 
 describe("finding a track on its album's copy", () => {
@@ -155,7 +155,7 @@ describe("finding a track on its album's copy", () => {
 describe("a track read from its copy's release", () => {
   const deps = () => ({
     pools: () => pools,
-    match: (a: MediaNode) => Promise.resolve(matches.matchOf(a.copy!.key) ?? null),
+    match: (a: MediaNode) => Promise.resolve(matches.matchOf(a.copy!) ?? null),
     ask: answer,
   });
 
@@ -186,7 +186,7 @@ describe("a track read from its copy's release", () => {
     }));
     const cd = albumOf(cdTracks);
     pools = [poolOf([cd], cdTracks), poolOf([hires], hiresTracks, "uuid:other")];
-    matched(hires.copy!.key);
+    matched(hires.copy);
     // the hi-res copy playing: its match read
     const hi = await rt.matchedTrackOf(
       { ...song2, facts: { rate: 96000, bits: 24 } },
@@ -206,14 +206,14 @@ describe("a track read from its copy's release", () => {
   });
 
   it("reads nothing for a copy no release agreed with, or a place the release disagrees with", async () => {
-    matches.setMatch(album.copy!.key, { release: null, how: "none", at: 1 });
+    matches.setMatch(album.copy!, { release: null, how: "none", at: 1 });
     expect(await rt.matchedTrackOf(song2, false, null, deps())).toBeNull();
     // a choice the copy's lengths don't bear out: its second track four minutes longer
     const long = tracksOf((i, ms) => (i === 1 ? 362 : Math.round(ms / 1000)));
     const longAlbum = albumOf(long);
     pools = [poolOf([longAlbum], long)];
     answers.keepRelease(release);
-    matches.setMatch(longAlbum.copy!.key, {
+    matches.setMatch(longAlbum.copy!, {
       release: release.id,
       how: "chosen",
       at: 1,

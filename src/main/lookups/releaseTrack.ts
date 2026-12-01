@@ -76,6 +76,6 @@ export async function matchedTrackOf(
   if (!release) return null;
   if (release !== kept) keepRelease(release);
   const copy = on.tracks.map((t) => ({ title: t.title, secs: t.durationSecs }));
-  const track = releaseTrackAt(copy, on.at, release);
+  const track = releaseTrackAt(copy, on.at, release, match.medium);
   return track ? { release, track } : null;
 }

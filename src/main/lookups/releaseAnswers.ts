@@ -4,7 +4,7 @@ import { EntryStore } from "./entryStore";
 import { registerCache } from "./diskCache";
 import { MB, mbFetch } from "./mb";
 import { RELEASE_INC, RELEASE_READ, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
-import { matchOf } from "../data/albumMatches";
+import { matchOf, type MatchCopy } from "../data/albumMatches";
 
 /**
  * A MATCHED RELEASE'S WHOLE ANSWER (0.18.0, Liner Notes step 1): the one request a release is asked
@@ -68,8 +68,8 @@ export function keptGroupOf(id: string): string | null {
 
 /** A copy's matched release's group, asking nothing; null when it has no release (yet), or the
  *  release's answer isn't kept. */
-export function matchedGroupOf(copyKey: string): string | null {
-  const release = matchOf(copyKey)?.release;
+export function matchedGroupOf(copy: MatchCopy): string | null {
+  const release = matchOf(copy)?.release;
   return release ? keptGroupOf(release) : null;
 }
 

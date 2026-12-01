@@ -43,7 +43,7 @@ const album = node({
   isContainer: true,
   durationSecs: null,
 });
-const key = albumCopyOf(album, tracks).key;
+const copy = albumCopyOf(album, tracks);
 
 let mod: typeof import("./artistAlbums");
 let matches: typeof import("../data/albumMatches");
@@ -63,28 +63,28 @@ beforeEach(async () => {
 describe("the singles' query", () => {
   it("is the album's first year and MusicBrainz's spellings, from the matched release", () => {
     answers.keepRelease(deluxe);
-    matches.setMatch(key, { release: deluxe.id, how: "tags", at: Date.now() });
-    const q = mod.singlesQuery({ album, tracks, key });
+    matches.setMatch(copy, { release: deluxe.id, how: "tags", at: Date.now() });
+    const q = mod.singlesQuery({ album, tracks, copy });
     expect(q?.year).toBe(1994);
     expect(q?.tracks[6]).toEqual(["Say It Ain't So", "Say It Ain’t So"]);
     expect(q?.tracks).toHaveLength(24);
   });
 
   it("is the tags' year and titles for a copy not matched", () => {
-    const q = mod.singlesQuery({ album, tracks, key });
+    const q = mod.singlesQuery({ album, tracks, copy });
     expect(q?.year).toBe(2004);
     expect(q?.tracks[6]).toEqual(["Say It Ain't So"]);
   });
 
   it("is nothing for a compilation", () => {
     const va = { ...album, artist: "Various Artists" };
-    expect(mod.singlesQuery({ album: va, tracks, key })).toBeNull();
+    expect(mod.singlesQuery({ album: va, tracks, copy })).toBeNull();
   });
 
   it("names a repeated title's first place, not a deluxe's later take", async () => {
     answers.keepRelease(deluxe);
-    matches.setMatch(key, { release: deluxe.id, how: "tags", at: Date.now() });
-    const q = mod.singlesQuery({ album, tracks, key })!;
+    matches.setMatch(copy, { release: deluxe.id, how: "tags", at: Date.now() });
+    const q = mod.singlesQuery({ album, tracks, copy })!;
     const singles = await mod.albumSingles("Weezer", q, {
       artistUrl: () =>
         Promise.resolve("https://musicbrainz.org/artist/6fe07aa5-fec0-4eca-a456-f29bff451b04"),

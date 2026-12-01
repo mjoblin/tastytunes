@@ -2,7 +2,7 @@ import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MediaNode } from "@shared/model";
+import { albumCopyOf, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
 import type { FileTags } from "./fileTags";
 import type { MbReleaseAnswer } from "./releaseMatch";
@@ -173,7 +173,56 @@ describe("matching a copy to its release", () => {
     expect(asked.some((u) => u.includes("/release/single"))).toBe(false);
   });
 
-  it("stops a share when it is spent, the group still asked, and keeps nothing", async () => {
+  // MusicBrainz's own answers (asked 2026-11-30): Song 2's ISRC names its one recording, whose
+  // releases' first page lists a dozen 18-track pressings of the Best Of; its barcode is on seven
+  // of them (Europe, Australia, Canada, Taiwan), told apart by their catalog numbers
+  const real = (name: string): unknown =>
+    JSON.parse(readFileSync(join(__dirname, "__fixtures__", name), "utf8")) as unknown;
+  const realMb = (url: string): Promise<Fetched> => {
+    asked.push(url);
+    if (url.includes(`/release/${release.id}?`)) return Promise.resolve(ok(release));
+    if (url.includes("/isrc/GBAYE1200348"))
+      return Promise.resolve(ok(real("musicbrainz-isrc-GBAYE1200348.json")));
+    if (url.includes("/release?recording=b39b7227-c271-4ab8-912b-cb1fe2fc0e5e"))
+      return Promise.resolve(ok(real("musicbrainz-releases-of-recording-song-2-page-1.json")));
+    if (url.includes("query=barcode"))
+      return Promise.resolve(ok(real("musicbrainz-search-barcode-724352986828.json")));
+    return Promise.resolve({ kind: "missing" });
+  };
+
+  it("asks the barcode before an ISRC, so a copy's own barcode names its pressing", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      {
+        ask: realMb,
+        readTags: () =>
+          Promise.resolve(
+            tags({
+              isrcs: ["GBAYE1200348"],
+              barcode: "724352986828",
+              catalogNumber: "7243 5 29871 2 2",
+            }),
+          ),
+      },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "barcode" });
+    expect(asked[0]).toContain("query=barcode");
+    expect(asked.some((u) => u.includes("/isrc/"))).toBe(false);
+  });
+
+  it("finds it by the real ISRC's listing when the tags name nothing stronger", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: realMb, readTags: () => Promise.resolve(tags({ isrcs: ["GBAYE1200348"] })) },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "isrc" });
+  });
+
+  it("stops a share when it is spent, the group still asked, and keeps a dated none", async () => {
     // every tag names releases of the copy's count that are never it
     const many = (url: string): Promise<Fetched> => {
       asked.push(url);
@@ -205,13 +254,18 @@ describe("matching a copy to its release", () => {
         readTags: () => Promise.resolve(tags({ isrcs: ["A", "B"], barcode: "123" })),
       },
     );
-    expect(m).toMatchObject({ release: null, how: "none", unfinished: true });
+    expect(m).toMatchObject({ release: null, how: "none" });
+    expect(m?.unfinished).toBeUndefined();
     // the tags' share (six) spent; the group's search still made
     expect(asked.length).toBeLessThanOrEqual(10);
     expect(asked.some((u) => u.includes("/release-group?"))).toBe(true);
     // of each tag listing, one release titled otherwise is asked at most
     expect(asked.filter((u) => u.includes("/release/other-")).length).toBeLessThanOrEqual(2);
-    expect(store.allMatches()).toEqual({});
+    // the group was compared in full, so the none is kept, dated, to stand its 30 days: the same
+    // tags would spend the same asks at every launch
+    expect(store.allMatches()).toEqual([
+      expect.objectContaining({ release: null, how: "none", v: 2 }),
+    ]);
     asked = [];
     await matchAlbum(
       album,
@@ -301,7 +355,7 @@ describe("matching a copy to its release", () => {
   });
 
   it("asks again about a none an earlier matcher made or that has stood 30 days, never a chosen one", () => {
-    const key = "the artist|the album|18|flac|44100|16";
+    const key = { key: "the artist|the album|18|flac|44100|16", secs: 3600, tracks: 18 };
     store.setMatch(key, { release: null, how: "none", at: Date.now() });
     expect(store.matchOf(key)).toBeUndefined();
     store.setMatch(key, { release: null, how: "none", at: Date.now() - 31 * 864e5, v: 2 });
@@ -337,7 +391,7 @@ describe("matching a copy to its release", () => {
       deps(tags({ releaseId: release.id }), true),
     );
     expect(m).toBeNull();
-    expect(store.allMatches()).toEqual({});
+    expect(store.allMatches()).toEqual([]);
   });
 
   it("lets a person's choice stand: asked nothing, and not replaced by a match that isn't one", async () => {
@@ -347,7 +401,7 @@ describe("matching a copy to its release", () => {
       { urgent: true },
       deps(tags({ releaseId: release.id })),
     );
-    const key = Object.keys(store.allMatches())[0];
+    const key = albumCopyOf(album, tracks);
     const chosen = {
       release: "11111111-1111-4111-8111-111111111111",
       how: "chosen" as const,
@@ -359,8 +413,77 @@ describe("matching a copy to its release", () => {
     asked = [];
     expect(
       await matchAlbum(album, tracks, { urgent: true }, deps(tags({ releaseId: release.id }))),
-    ).toEqual(chosen);
+    ).toMatchObject(chosen);
     expect(asked).toHaveLength(0);
+  });
+
+  it("matches one disc of a set kept as its own album to that medium of the release its tags name", async () => {
+    // Grace's legacy edition as MusicBrainz answers it (asked 2026-11-30): its second CD alone
+    const legacy = real("musicbrainz-release-jeff-buckley-grace-legacy.json") as MbReleaseAnswer;
+    const disc2 = (legacy.media ?? [])
+      .filter((m) => m.position === 2)
+      .flatMap((m) => m.tracks ?? [])
+      .map((t, i) =>
+        node({
+          id: `d2-${i}`,
+          title: t.title ?? "",
+          durationSecs: Math.round((t.length ?? 0) / 1000),
+          trackNumber: i + 1,
+        }),
+      );
+    const disc2Album = node({
+      id: "d2",
+      title: "Grace (Legacy Edition) Disc 2",
+      upnpClass: "object.container.album.musicAlbum",
+      isContainer: true,
+    });
+    const m = await matchAlbum(
+      disc2Album,
+      disc2,
+      { urgent: true },
+      {
+        ask: (url) =>
+          Promise.resolve(
+            url.includes(`/release/${legacy.id}?`) ? ok(legacy) : { kind: "missing" as const },
+          ),
+        readTags: () => Promise.resolve(tags({ releaseId: legacy.id })),
+      },
+    );
+    expect(m).toMatchObject({ release: legacy.id, how: "tags", medium: 2 });
+  });
+
+  it("marks a match made while a file couldn't be read, keeps no none then, and the pass makes it again", async () => {
+    // the first track's file unread (a server slow to answer), the other's read and untagged
+    let n = 0;
+    const flaky = { ask: mb(), readTags: () => Promise.resolve(n++ === 0 ? undefined : null) };
+    const m = await matchAlbum(album, tracks, { urgent: true }, flaky);
+    expect(m).toMatchObject({ release: release.id, how: "tracklist", untagged: true });
+    // a look shows it as it is, asking nothing
+    asked = [];
+    expect(await matchAlbum(album, tracks, { urgent: true }, deps(null))).toMatchObject({
+      untagged: true,
+    });
+    expect(asked).toHaveLength(0);
+    // the library's pass reads the tags and makes it again, outright now
+    const again = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false, retag: true },
+      deps(tags({ releaseId: release.id })),
+    );
+    expect(again).toMatchObject({ release: release.id, how: "tags" });
+    expect(again?.untagged).toBeUndefined();
+    // and no release agreeing, with a file unread, keeps nothing: asked again later
+    store.clearMatch(albumCopyOf(album, tracks));
+    n = 0;
+    const nothing = await matchAlbum(
+      album,
+      tracks,
+      { urgent: true },
+      { ask: mb(true), readTags: () => Promise.resolve(n++ === 0 ? undefined : null) },
+    );
+    expect(nothing).toBeNull();
+    expect(store.allMatches()).toEqual([]);
   });
 
   it("tells who listens of each match kept, and of no none", async () => {

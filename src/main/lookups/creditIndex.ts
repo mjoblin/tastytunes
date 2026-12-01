@@ -2,6 +2,7 @@ import { nameKey } from "@shared/keys";
 import {
   albumCopyOf,
   isCompilation,
+  type AlbumCopy,
   type ArtistAlbum,
   type MediaIndexPools,
   type MediaNode,
@@ -100,8 +101,8 @@ let building: Promise<Map<string, Entry>> | null = null;
 
 const copyKeyOf = (a: MediaNode): string | null => a.copy?.key ?? null;
 
-function entryOf(album: MediaNode, key: string): Entry | null {
-  const release = matchOf(key)?.release;
+function entryOf(album: MediaNode, copy: AlbumCopy): Entry | null {
+  const release = matchOf(copy)?.release;
   const answer = release ? keptRelease(release) : null;
   return answer ? { album, credits: creditsOf(answer), artistIds: artistIdsOf(answer) } : null;
 }
@@ -117,8 +118,8 @@ export function creditIndex(pools: readonly MediaIndexPools[]): Promise<Map<stri
     const step = (): void => {
       for (const album of albums.slice(at, at + PER_TICK)) {
         const key = copyKeyOf(album);
-        if (!key || entries.has(key)) continue;
-        const entry = entryOf(album, key);
+        if (!key || !album.copy || entries.has(key)) continue;
+        const entry = entryOf(album, album.copy);
         if (entry) entries.set(key, entry);
       }
       at += PER_TICK;
@@ -138,9 +139,9 @@ export function creditIndex(pools: readonly MediaIndexPools[]): Promise<Map<stri
 // a copy matched since the index was made joins it at once
 onMatchKept((album, tracks) => {
   if (!index) return;
-  const key = album.copy?.key ?? albumCopyOf(album, tracks).key;
-  const entry = entryOf(album, key);
-  if (entry) index.entries.set(key, entry);
+  const copy = album.copy ?? albumCopyOf(album, tracks);
+  const entry = entryOf(album, copy);
+  if (entry) index.entries.set(copy.key, entry);
 });
 
 /** Forgets the index (a test, or the notes cleared). */

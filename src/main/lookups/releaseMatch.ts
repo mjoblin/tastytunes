@@ -35,6 +35,8 @@ export interface MbReleaseTrack {
     length?: number | null;
     isrcs?: string[];
     "first-release-date"?: string;
+    /** A video, not a recording to hear (a DVD's films and clips). */
+    video?: boolean;
     /** Its credits, its song with the song's own links, and its own links (trackInfo reads them). */
     relations?: Array<Record<string, unknown>>;
   };
@@ -66,7 +68,14 @@ export interface MbReleaseListed {
   date?: string | null;
   "track-count"?: number;
   media?: Array<{ "track-count"?: number }>;
+  /** A search's listing names each label's catalog number (a browse's needs inc=labels). */
+  "label-info"?: Array<{ "catalog-number"?: string | null }> | null;
 }
+
+/** A catalog number as compared: its letters and digits alone ("7243 5 29871 2 2" is
+ *  "724352987122"). */
+const catalogKey = (c: string | null | undefined): string =>
+  (c ?? "").toLowerCase().replace(/[^0-9a-z]/g, "");
 
 /** A copy's track as the match compares it, in its running order. */
 export interface CopyTrack {
@@ -74,11 +83,34 @@ export interface CopyTrack {
   secs: number | null;
 }
 
-/** A release's tracks in running order, every medium's in turn. */
-export function releaseTracks(r: MbReleaseAnswer): MbReleaseTrack[] {
+type MbMedium = NonNullable<MbReleaseAnswer["media"]>[number];
+
+/** A medium of videos alone (a DVD's or a Blu-ray's films and clips): no copy in a library of
+ *  music holds its tracks. */
+const videoMedium = (m: MbMedium): boolean =>
+  (m.tracks?.length ?? 0) > 0 && (m.tracks ?? []).every((t) => t.recording?.video === true);
+
+/** A release's media of music, in order (its video media left out). */
+export function audioMedia(r: MbReleaseAnswer): MbMedium[] {
   return [...(r.media ?? [])]
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-    .flatMap((m) => [...(m.tracks ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)));
+    .filter((m) => !videoMedium(m));
+}
+
+const tracksOfMedium = (m: MbMedium): MbReleaseTrack[] =>
+  [...(m.tracks ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+
+/** A release's tracks in running order, every medium of music's in turn (a CD and DVD edition's
+ *  videos left out, which a rip of it never holds). */
+export function releaseTracks(r: MbReleaseAnswer): MbReleaseTrack[] {
+  return audioMedia(r).flatMap(tracksOfMedium);
+}
+
+/** The release's tracks a copy is: its whole music, or the one medium its match names. */
+export function copyTracksOf(r: MbReleaseAnswer, medium?: number | null): MbReleaseTrack[] {
+  if (medium == null) return releaseTracks(r);
+  const m = (r.media ?? []).find((x) => x.position === medium);
+  return m ? tracksOfMedium(m) : [];
 }
 
 /** How many tracks a listed release has. */
@@ -105,7 +137,19 @@ const sameLength = (ms: number, secs: number): boolean =>
 /** Whether a release's track list is this copy's: the same count, and most of the lengths known
  *  on both sides agreeing, and most titles too (where no length is known, the titles alone). */
 export function trackListAgrees(copy: readonly CopyTrack[], release: MbReleaseAnswer): boolean {
-  const tracks = releaseTracks(release);
+  return listAgrees(copy, releaseTracks(release));
+}
+
+/** The one medium of a release of several that a copy is (a disc of a set kept as its own album),
+ *  by its position; null when the release has one medium of music, or none or two agree. */
+export function mediumAgrees(copy: readonly CopyTrack[], release: MbReleaseAnswer): number | null {
+  const media = audioMedia(release);
+  if (media.length < 2) return null;
+  const agree = media.filter((m) => listAgrees(copy, tracksOfMedium(m)));
+  return agree.length === 1 ? (agree[0].position ?? null) : null;
+}
+
+function listAgrees(copy: readonly CopyTrack[], tracks: readonly MbReleaseTrack[]): boolean {
   if (copy.length === 0 || tracks.length !== copy.length) return false;
   let known = 0;
   let lengths = 0;
@@ -140,8 +184,10 @@ export function releaseTrackAt(
   copy: readonly CopyTrack[],
   at: number,
   release: MbReleaseAnswer,
+  /** The medium the copy is, when its match names one. */
+  medium?: number | null,
 ): MbReleaseTrack | null {
-  const tracks = releaseTracks(release);
+  const tracks = copyTracksOf(release, medium);
   if (at < 0 || at >= copy.length || tracks.length !== copy.length) return null;
   const t = tracks[at];
   return t.recording && sameTrack(copy[at], t) ? t : null;
@@ -156,27 +202,30 @@ export type ReleaseAsk =
   | { kind: "group" };
 
 /** The asks a copy's tags lead to, strongest first, each once: a release id the tags agree on,
- *  ISRCs (a few: one track's may belong to many releases), the barcode, the catalog number, and
- *  last the release group's releases by their track lists. */
-export function asksFor(tags: ReadonlyArray<FileTags | null>, isrcs = 2): ReleaseAsk[] {
+ *  the barcode, the catalog number, then ISRCs (a few: one track's recording is on every pressing
+ *  and compilation that holds it, so it finds the album but never names the pressing, and it is
+ *  asked only when what does name it found nothing), and last the release group's releases by
+ *  their track lists. */
+export function asksFor(tags: ReadonlyArray<FileTags | null | undefined>, isrcs = 2): ReleaseAsk[] {
   const read = tags.filter((t): t is FileTags => t != null);
   const out: ReleaseAsk[] = [];
   const releaseIds = [...new Set(read.flatMap((t) => (t.releaseId ? [t.releaseId] : [])))];
   if (releaseIds.length === 1) out.push({ kind: "release", id: releaseIds[0] });
-  for (const isrc of [...new Set(read.flatMap((t) => t.isrcs))].slice(0, isrcs))
-    out.push({ kind: "isrc", isrc });
   const barcode = read.find((t) => t.barcode)?.barcode;
   if (barcode) out.push({ kind: "barcode", barcode });
   const catalog = read.find((t) => t.catalogNumber)?.catalogNumber;
   if (catalog) out.push({ kind: "catalog", catalog });
+  for (const isrc of [...new Set(read.flatMap((t) => t.isrcs))].slice(0, isrcs))
+    out.push({ kind: "isrc", isrc });
   out.push({ kind: "group" });
   return out;
 }
 
 /** The listed releases worth asking for in full, best first: the copy's track count, then the
- *  album's own title, then an official one, then the earliest. A release of another count is
- *  never this copy, so it is not asked; one whose count the answer doesn't give is asked after
- *  those whose count agrees. */
+ *  catalog number its tags name (one barcode is often on several countries' pressings, which
+ *  their catalog numbers tell apart), then the album's own title, then an official one, then the
+ *  earliest. A release of another count is never this copy, so it is not asked; one whose count
+ *  the answer doesn't give is asked after those whose count agrees. */
 export function candidatesOf(
   listed: readonly MbReleaseListed[],
   tracks: number,
@@ -184,11 +233,15 @@ export function candidatesOf(
   max = 3,
   /** Of the releases titled otherwise than the album, how many at most. */
   othersMax = Infinity,
+  /** The catalog number the copy's tags name, when they do. */
+  catalog: string | null = null,
 ): string[] {
   const want = titleCore(albumTitle);
+  const catno = catalogKey(catalog);
   let others = 0;
   const rank = (r: MbReleaseListed): number[] => [
     listedTracks(r) === tracks ? 1 : 0,
+    catno && (r["label-info"] ?? []).some((l) => catalogKey(l["catalog-number"]) === catno) ? 1 : 0,
     want && titleCore(r.title) === want ? 1 : 0,
     r.status === "Official" ? 1 : 0,
   ];

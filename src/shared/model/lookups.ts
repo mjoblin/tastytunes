@@ -272,6 +272,9 @@ export interface AlbumReleaseState {
   release: ReleaseChoice | null;
   /** The year the album first came out (its release group's), from the same answer. */
   firstYear?: number | null;
+  /** A later version of the app keeps this copy's match in a shape this one doesn't read: it is
+   *  settled, and this version neither matches nor chooses for it. */
+  later?: boolean;
 }
 
 /** Whether a match names the pressing itself, not only the album: a release id in the files'

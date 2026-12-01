@@ -32,6 +32,7 @@ const MB_RELEASE = "https://musicbrainz.org/release/";
 
 /** What the chooser says above the list, for the copy's match. */
 export function matchSentence(s: AlbumReleaseState): string {
+  if (s.later) return "A later version of TastyTunes matched this album, so it stays as it is.";
   const m = s.match;
   if (!m) return "Not matched yet. Choose its release, or TastyTunes will match it on its own.";
   if (!m.release)
@@ -216,7 +217,7 @@ export function AlbumReleaseDialog({
         </p>
       )}
 
-      {state !== null && (
+      {state !== null && !state?.later && (
         <>
           <div className="mt-3 min-h-0 flex-1 overflow-y-auto -mx-1 px-1">
             {listing.kind === "loading" && (

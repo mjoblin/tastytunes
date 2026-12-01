@@ -82,8 +82,8 @@ describe("artistAlbums", () => {
     const pools: MediaIndexPools[] = [
       { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [own, plain, other] },
     ];
-    const { byGroup, byTitle } = libraryCopies("Blur", pools, (key) =>
-      key === own.copy?.key ? id(13) : null,
+    const { byGroup, byTitle } = libraryCopies("Blur", pools, (copy: { key: string }) =>
+      copy.key === own.copy?.key ? id(13) : null,
     );
     expect(byGroup.get(id(13))?.id).toBe("a1");
     expect(byTitle.get("parklife")?.[0]?.id).toBe("a2");
@@ -101,7 +101,7 @@ describe("artistAlbums", () => {
     const deps = {
       artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(100)}`),
       pools: () => pools,
-      groupOf: (key: string) => (key === own.copy?.key ? id(13) : null),
+      groupOf: (copy: { key: string }) => (copy.key === own.copy?.key ? id(13) : null),
       ask: (url: string) => {
         asked++;
         expect(url).toContain(`artist=${id(100)}`);

@@ -197,13 +197,14 @@ export function id3Values(tag: Uint8Array): Map<string, string[]> {
 }
 
 /** What a file's tags say, read from its head (and, where a block lies past it, exactly that
- *  block): null for a format not read (MP4, WAV) or a file not answered. `read` is the ranged read
- *  of the file (lookups/audioBlocks readRange, or a fake in a test). */
+ *  block): null for a format not read (MP4, WAV), the file read and no tags there to find;
+ *  undefined when a read went unanswered (the server slow or gone), so the file was never read.
+ *  `read` is the ranged read of the file (lookups/audioBlocks readRange, or a fake in a test). */
 export async function readFileTags(
   read: (start: number, end: number) => Promise<Uint8Array | null>,
-): Promise<FileTags | null> {
+): Promise<FileTags | null | undefined> {
   const head = await read(0, WINDOW - 1);
-  if (!head) return null;
+  if (!head) return undefined;
   if (isFlac(head)) {
     // the comment block is usually second, but a large picture can come first: follow the headers
     let blocks = flacBlocks(head);
@@ -216,14 +217,14 @@ export async function readFileTags(
           found.body + found.length <= head.length
             ? head.subarray(found.body, found.body + found.length)
             : await read(found.body, found.body + found.length - 1);
-        return body ? normalized(vorbisComments(body)) : null;
+        return body ? normalized(vorbisComments(body)) : undefined;
       }
       const last = blocks.at(-1);
       if (!last || last.last) return normalized(new Map());
       // the next header lies past what is held: read the four bytes there
       at = last.body + last.length;
       const header = await read(at, at + 3);
-      if (!header || header.length < 4) return null;
+      if (!header || header.length < 4) return undefined;
       const length = (header[1] << 16) | (header[2] << 8) | header[3];
       blocks = [{ type: header[0] & 0x7f, body: at + 4, length, last: (header[0] & 0x80) !== 0 }];
     }
@@ -233,12 +234,12 @@ export async function readFileTags(
     const size = id3TagSize(head) ?? 0;
     const tag =
       size > head.length ? await read(0, Math.min(size, TAG_MAX) - 1) : head.subarray(0, size);
-    return tag ? normalized(id3Values(tag)) : null;
+    return tag ? normalized(id3Values(tag)) : undefined;
   }
   return null;
 }
 
 /** A file's tags by its address on its media server, read as a track's file for its tags. */
-export function fileTagsAt(url: string): Promise<FileTags | null> {
+export function fileTagsAt(url: string): Promise<FileTags | null | undefined> {
   return readFileTags((start, end) => readRange("media-tags", url, start, end));
 }

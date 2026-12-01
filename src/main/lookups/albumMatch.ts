@@ -1,10 +1,12 @@
 import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import {
+  heldByLater,
   MATCHER_VERSION,
   matchOf,
   setMatch,
   type AlbumMatch,
+  type MatchCopy,
   type MatchHow,
 } from "../data/albumMatches";
 import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
@@ -17,6 +19,7 @@ import {
   candidatesOf,
   listedTracks,
   titleCore,
+  mediumAgrees,
   trackListAgrees,
   type CopyTrack,
   type MbReleaseAnswer,
@@ -57,8 +60,10 @@ const SEARCH_HITS = 25;
 /** What a match leans on, so a test can stand in for the network and the files. */
 export interface MatchDeps {
   ask(url: string, urgent: boolean): Promise<Fetched>;
-  /** A track's file's tags; null when the file can't be read (the streamer's own drive, MP4). */
-  readTags(track: MediaNode): Promise<FileTags | null>;
+  /** A track's file's tags: null when the file was read and holds none this reads (the
+   *  streamer's own drive, MP4); undefined when it couldn't be read now (no streamer connected, a
+   *  server slow to answer), so a match made without it is marked and made again later. */
+  readTags(track: MediaNode): Promise<FileTags | null | undefined>;
 }
 
 /** MusicBrainz, and the files read through the streamer at `host` (its media browser gives a
@@ -70,11 +75,12 @@ export const matchDeps = (
 ): MatchDeps => ({
   ask: background ? (url, urgent) => mbFetch(url, urgent || "background") : mbFetch,
   readTags: async (track) => {
-    if (!host || !track.serverUdn) return null;
+    if (!track.serverUdn) return null;
+    if (!host) return undefined;
     // the streamer's own drive hands out no address to read from: its copies go by their tracks
     if (await onStreamerDrive(host, track.serverUdn)) return null;
     const url = await audioResUrl(host, track.serverUdn, track.id).catch(() => null);
-    return url ? fileTagsAt(url).catch(() => null) : null;
+    return url ? fileTagsAt(url).catch(() => undefined) : undefined;
   },
 });
 
@@ -103,17 +109,20 @@ export function onMatchKept(hear: (album: MediaNode, tracks: readonly MediaNode[
   hearers.push(hear);
 }
 
-/** Matches this session could not finish within a share, by copy key: "none" for the session,
- *  never kept, so a later session asks again. */
+/** A copy as this session's maps know it: its key and its length (two copies may share a key). */
+const sessionKey = (copy: MatchCopy): string => `${copy.key}|${copy.secs ?? ""}`;
+
+/** Matches this session could not finish within a share, by copy: "none" for the session, never
+ *  kept, so a later session asks again. */
 const unfinished = new Map<string, AlbumMatch>();
 
 /** Forgets a copy's unfinished match of this session (a person's pick, or matching again). */
-export function forgetUnfinished(copyKey: string): void {
-  unfinished.delete(copyKey);
+export function forgetUnfinished(copy: MatchCopy): void {
+  unfinished.delete(sessionKey(copy));
 }
 
-/** The matches being made, by copy key: a second look at a copy while its match is being made
- *  (the Track tab and an export, two tracks of one album) waits for that one. */
+/** The matches being made, by copy: a second look at a copy while its match is being made (the
+ *  Track tab and an export, two tracks of one album) waits for that one. */
 const making = new Map<string, Promise<AlbumMatch | null>>();
 
 /**
@@ -123,19 +132,25 @@ const making = new Map<string, Promise<AlbumMatch | null>>();
 export async function matchAlbum(
   album: MediaNode,
   tracks: readonly MediaNode[],
-  opts: { urgent: boolean },
+  opts: {
+    urgent: boolean;
+    /** Match again a copy whose match was made without its tags (the library's pass, which reads
+     *  them); a look shows that match as it is. */
+    retag?: boolean;
+  },
   deps: MatchDeps,
 ): Promise<AlbumMatch | null> {
   const copy = album.copy ?? albumCopyOf(album, tracks);
-  const kept = matchOf(copy.key) ?? unfinished.get(copy.key);
-  if (kept) return kept;
+  // a later version keeps this copy's match: settled, asked nothing
+  if (heldByLater(copy)) return null;
+  const kept = matchOf(copy) ?? unfinished.get(sessionKey(copy));
+  if (kept && !(opts.retag && kept.untagged && !kept.chosen)) return kept;
   if (tracks.length === 0) return null;
-  const going = making.get(copy.key);
+  const at = sessionKey(copy);
+  const going = making.get(at);
   if (going) return going;
-  const made = makeMatch(album, tracks, copy.key, opts, deps).finally(() =>
-    making.delete(copy.key),
-  );
-  making.set(copy.key, made);
+  const made = makeMatch(album, tracks, copy, opts, deps).finally(() => making.delete(at));
+  making.set(at, made);
   return made;
 }
 
@@ -145,13 +160,13 @@ export function keptMatchOf(
   pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
 ): AlbumMatch | null {
   const copy = copyOfNode(album, pools);
-  return (copy && matchOf(copy.key)) ?? null;
+  return (copy && matchOf(copy)) ?? null;
 }
 
 async function makeMatch(
   album: MediaNode,
   tracks: readonly MediaNode[],
-  copyKey: string,
+  copy: MatchCopy,
   opts: { urgent: boolean },
   deps: MatchDeps,
 ): Promise<AlbumMatch | null> {
@@ -177,8 +192,11 @@ async function makeMatch(
     return false;
   };
 
-  /** A release asked for in full and compared; the answer when it is this copy. */
-  const tryRelease = async (id: string): Promise<MbReleaseAnswer | null> => {
+  /** A release asked for in full and compared; the answer when it is this copy (its whole audio,
+   *  or one of its media). */
+  const tryRelease = async (
+    id: string,
+  ): Promise<{ answer: MbReleaseAnswer; medium: number | null } | null> => {
     if (tried.has(id)) return null;
     if (full[share] >= SHARES[share].full || !room()) {
       cut[share] = true;
@@ -188,15 +206,20 @@ async function makeMatch(
     full[share]++;
     const answer = await releaseAnswer(id, opts.urgent, ask);
     if (answer === undefined) unanswered = true;
-    return answer && trackListAgrees(copyTracks, answer) ? answer : null;
+    if (!answer) return null;
+    if (trackListAgrees(copyTracks, answer)) return { answer, medium: null };
+    // one disc of a set, kept as its own album: one medium of the release, when the tags name it
+    const medium = share === "tags" ? mediumAgrees(copyTracks, answer) : null;
+    return medium != null ? { answer, medium } : null;
   };
   /** The releases worth asking for in full from a listing, best first: a tag's listing tries those
    *  titled as the album first and at most one other (a compilation under another name is not
    *  this album); the group's are all the album's. */
+  const catalog = tags.find((t) => t?.catalogNumber)?.catalogNumber ?? null;
   const candidates = (rows: readonly MbReleaseListed[]): string[] =>
     share === "tags"
-      ? candidatesOf(rows, tracks.length, album.title, SHARES.tags.full, 1)
-      : candidatesOf(rows, tracks.length, album.title, SHARES.group.full);
+      ? candidatesOf(rows, tracks.length, album.title, SHARES.tags.full, 1, catalog)
+      : candidatesOf(rows, tracks.length, album.title, SHARES.group.full, Infinity, catalog);
   /** The listed releases an ask names, best first. */
   const listed = async (url: string): Promise<string[]> => {
     if (!room()) return [];
@@ -265,33 +288,41 @@ async function makeMatch(
     catalog: "catalog",
     group: "tracklist",
   };
+  // a file that couldn't be read now (not one read and holding no tags): what its tags would
+  // have named was never asked, so a match is marked, and a none is not kept
+  const unread = tags.some((t) => t === undefined);
   for (const next of asksFor(tags)) {
     share = next.kind === "group" ? "group" : "tags";
     // a spent share skips its own asks; the group's always gets its turn
     if (cut[share]) continue;
     for (const id of await releasesOf(next)) {
-      const answer = await tryRelease(id);
-      if (!answer) continue;
-      keepRelease(answer);
+      const found = await tryRelease(id);
+      if (!found) continue;
+      keepRelease(found.answer);
       const match: AlbumMatch = {
-        release: answer.id,
+        release: found.answer.id,
         how: HOW[next.kind],
         at: Date.now(),
         v: MATCHER_VERSION,
+        ...(found.medium != null ? { medium: found.medium } : {}),
+        // a release the tags named outright is as strong as any could be
+        ...(unread && next.kind !== "release" ? { untagged: true as const } : {}),
       };
-      if (setMatch(copyKey, match)) for (const hear of hearers) hear(album, tracks);
+      if (setMatch(copy, match)) for (const hear of hearers) hear(album, tracks);
       return match;
     }
   }
-  if (unanswered) return null;
+  if (unanswered || unread) return null;
   const none: AlbumMatch = { release: null, how: "none", at: Date.now(), v: MATCHER_VERSION };
-  // a share ran out before everything it named was compared: none for now, and kept nowhere
-  if (cut.tags || cut.group) {
+  // the group's share ran out before everything it named was compared: none for now, kept nowhere.
+  // One cut only in the tags' share keeps its none, dated (the group was compared in full, and the
+  // same tags would spend the same asks at every launch); it stands its 30 days, then is asked again
+  if (cut.group) {
     const left: AlbumMatch = { ...none, unfinished: true };
-    unfinished.set(copyKey, left);
+    unfinished.set(sessionKey(copy), left);
     return left;
   }
-  setMatch(copyKey, none);
+  setMatch(copy, none);
   return none;
 }
 

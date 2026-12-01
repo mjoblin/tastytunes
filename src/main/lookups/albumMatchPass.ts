@@ -1,13 +1,14 @@
 import {
   albumCopyOf,
   albumsWithOwnTracks,
+  type AlbumCopy,
   type MediaIndexPools,
   type MediaNode,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { getSettings } from "../data/persist";
 import { listeningRecord } from "../data/listeningRecord";
-import { matchOf, type AlbumMatch } from "../data/albumMatches";
+import { heldByLater, matchOf, type AlbumMatch } from "../data/albumMatches";
 import * as mediaIndex from "../media/mediaIndex";
 import { matchAlbum, matchDeps } from "./albumMatch";
 import { releasesHaveRoom } from "./releaseAnswers";
@@ -48,6 +49,7 @@ export interface ToMatch {
   album: MediaNode;
   tracks: MediaNode[];
   key: string;
+  copy: AlbumCopy;
 }
 
 /**
@@ -58,7 +60,7 @@ export interface ToMatch {
 export function matchOrder(
   events: ReadonlyArray<{ kind: string; artist?: unknown; album?: unknown }>,
   pools: readonly MediaIndexPools[],
-  matched: (copyKey: string) => boolean,
+  matched: (copy: AlbumCopy) => boolean,
 ): ToMatch[] {
   const plays = new Map<string, number>();
   for (const e of events) {
@@ -71,11 +73,13 @@ export function matchOrder(
   for (const pool of pools)
     for (const { album, own } of albumsWithOwnTracks(pool)) {
       if (own.length === 0) continue;
-      const key = (album.copy ?? albumCopyOf(album, own)).key;
-      if (seen.has(key) || matched(key)) continue;
-      seen.add(key);
+      const copy = album.copy ?? albumCopyOf(album, own);
+      // a copy by its key and length: two albums may share a key
+      const id = `${copy.key}|${copy.secs ?? ""}`;
+      if (seen.has(id) || matched(copy)) continue;
+      seen.add(id);
       const k = `${nameKey(album.artist)}|${nameKey(album.title)}`;
-      out.push({ album, tracks: own, key, plays: plays.get(k) ?? 0 });
+      out.push({ album, tracks: own, key: copy.key, copy, plays: plays.get(k) ?? 0 });
     }
   // a stable sort: the unplayed keep the indexes' order
   return out.sort((a, b) => b.plays - a.plays).map(({ plays: _plays, ...m }) => m);
@@ -91,7 +95,9 @@ export interface MatchPassDeps {
   host(): string | null;
   /** The release answers' store has room for more. */
   room(): boolean;
-  matched(copyKey: string): boolean;
+  /** The copy needs no match from the pass: matched (with its tags read), settled, or kept by a
+   *  later version. */
+  matched(copy: AlbumCopy): boolean;
   match(m: ToMatch, host: string): Promise<AlbumMatch | null>;
   sleep(ms: number): Promise<void>;
 }
@@ -125,7 +131,7 @@ export async function runMatchPass(deps: MatchPassDeps): Promise<MatchPassResult
     if (!host) return { ...result, ended: "no streamer" };
     if (!deps.room()) return { ...result, ended: "full" };
     // a look may have matched it since the pass began
-    if (deps.matched(m.key)) continue;
+    if (deps.matched(m.copy)) continue;
     const got = await deps.match(m, host).catch(() => null);
     if (got == null) {
       result.unanswered++;
@@ -158,9 +164,19 @@ const deps: MatchPassDeps = {
   on: () => getSettings().artistInfo,
   host: () => hostOf(),
   room: releasesHaveRoom,
-  matched: (key) => matchOf(key) !== undefined,
+  // a match made without its files' tags is made again here, where they are read
+  matched: (copy) => {
+    if (heldByLater(copy)) return true;
+    const m = matchOf(copy);
+    return m !== undefined && !(m.untagged && !m.chosen);
+  },
   match: (m, host) =>
-    matchAlbum(m.album, m.tracks, { urgent: false }, matchDeps(host, { background: true })),
+    matchAlbum(
+      m.album,
+      m.tracks,
+      { urgent: false, retag: true },
+      matchDeps(host, { background: true }),
+    ),
   sleep,
 };
 

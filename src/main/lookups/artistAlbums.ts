@@ -2,6 +2,7 @@ import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
 import { isCompilation } from "@shared/model";
 import type {
+  AlbumCopy,
   AlbumKind,
   AlbumSingle,
   ArtistAlbum,
@@ -13,7 +14,7 @@ import { CAA } from "./coverArt";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchOf } from "../data/albumMatches";
 import { keptRelease, matchedGroupOf } from "./releaseAnswers";
-import { releaseTracks, titleCore } from "./releaseMatch";
+import { copyTracksOf, titleCore } from "./releaseMatch";
 
 /**
  * AN ARTIST'S ALBUMS, AND WHICH THE LIBRARY HAS (0.18.0, Liner Notes step 4): their discography as
@@ -165,7 +166,7 @@ async function rowsOf(
 export function libraryCopies(
   artist: string,
   pools: readonly MediaIndexPools[],
-  groupOf: (copyKey: string) => string | null,
+  groupOf: (copy: AlbumCopy) => string | null,
 ): { byGroup: Map<string, MediaNode>; byTitle: Map<string, MediaNode[]> } {
   const want = nameKey(artist);
   const byGroup = new Map<string, MediaNode>();
@@ -173,7 +174,7 @@ export function libraryCopies(
   for (const pool of pools)
     for (const album of pool.albums) {
       if (nameKey(album.artist) !== want) continue;
-      const group = album.copy ? groupOf(album.copy.key) : null;
+      const group = album.copy ? groupOf(album.copy) : null;
       if (group) {
         if (!byGroup.has(group)) byGroup.set(group, album);
       } else {
@@ -256,7 +257,7 @@ export interface ArtistAlbumsDeps {
   artistUrl(name: string): Promise<string | null>;
   pools(): readonly MediaIndexPools[];
   ask?: (url: string, urgent: boolean) => Promise<Fetched>;
-  groupOf?: (copyKey: string) => string | null;
+  groupOf?: (copy: AlbumCopy) => string | null;
   /** Missing album art is on: an album the library lacks shows the Cover Art Archive's cover. */
   covers?: boolean;
 }
@@ -300,15 +301,15 @@ export async function artistAlbums(
 export function singlesQuery(copy: {
   album: MediaNode;
   tracks: readonly MediaNode[];
-  key: string;
+  copy: AlbumCopy;
 }): { year: number | null; tracks: string[][] } | null {
   if (isCompilation(copy.album)) return null;
-  const release = matchOf(copy.key)?.release;
-  const answer = release ? keptRelease(release) : null;
+  const match = matchOf(copy.copy);
+  const answer = match?.release ? keptRelease(match.release) : null;
   const group = answer?.["release-group"] as
     { "first-release-date"?: string; "secondary-types"?: string[] } | undefined;
   if (group?.["secondary-types"]?.includes("Compilation")) return null;
-  const theirs = answer ? releaseTracks(answer) : [];
+  const theirs = answer ? copyTracksOf(answer, match?.medium) : [];
   const same = theirs.length === copy.tracks.length;
   return {
     year: yearOf(group?.["first-release-date"]) ?? yearOf(copy.album.year),

@@ -139,7 +139,7 @@ const ref = { album: { serverUdn: "uuid:server", id: "al" } };
 const copy = () => rc.copyOfRef(ref, pools)!;
 const matched = () => {
   answers.keepRelease(release);
-  matches.setMatch(album.copy.key, { release: release.id, how: "tracklist", at: 1 });
+  matches.setMatch(album.copy, { release: release.id, how: "tracklist", at: 1 });
 };
 
 describe("a release's link", () => {
@@ -197,9 +197,7 @@ describe("a person's pick", () => {
     });
     expect(info.cachedTrackInfo(song2)).toBeUndefined();
     // the matcher's verdict no longer replaces it
-    expect(matches.setMatch(album.copy.key, { release: release.id, how: "tags", at: 2 })).toBe(
-      false,
-    );
+    expect(matches.setMatch(album.copy, { release: release.id, how: "tags", at: 2 })).toBe(false);
   });
 
   it("says why a pick couldn't be kept", async () => {

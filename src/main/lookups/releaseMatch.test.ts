@@ -5,11 +5,13 @@ import type { FileTags } from "./fileTags";
 import {
   asksFor,
   candidatesOf,
+  mediumAgrees,
   releaseTrackAt,
   releaseTracks,
   trackListAgrees,
   type CopyTrack,
   type MbReleaseAnswer,
+  type MbReleaseListed,
 } from "./releaseMatch";
 
 // MusicBrainz's answer to the one release request (RELEASE_INC) for "Blur: The Best Of", 18 tracks,
@@ -90,17 +92,19 @@ describe("a track at its place on the release", () => {
 });
 
 describe("what to ask, strongest first", () => {
-  it("asks the release the tags name, then ISRCs, the barcode, the catalog number, the group", () => {
+  it("asks the release the tags name, the barcode, the catalog number, then ISRCs, the group", () => {
+    // an ISRC finds the album but never names the pressing (the real listing for Song 2's names
+    // a dozen 18-track pressings of the Best Of): it comes after what does
     const asks = asksFor([
       tags({ releaseId: release.id, isrcs: ["GBAYE1200348"], barcode: "724352986828" }),
       tags({ releaseId: release.id, isrcs: ["GBAYE9600015"], catalogNumber: "7243 5 29871 2 2" }),
     ]);
     expect(asks).toEqual([
       { kind: "release", id: release.id },
-      { kind: "isrc", isrc: "GBAYE1200348" },
-      { kind: "isrc", isrc: "GBAYE9600015" },
       { kind: "barcode", barcode: "724352986828" },
       { kind: "catalog", catalog: "7243 5 29871 2 2" },
+      { kind: "isrc", isrc: "GBAYE1200348" },
+      { kind: "isrc", isrc: "GBAYE9600015" },
       { kind: "group" },
     ]);
   });
@@ -112,6 +116,58 @@ describe("what to ask, strongest first", () => {
     ]);
     expect(asks).toEqual([{ kind: "group" }]);
     expect(asksFor([null, null])).toEqual([{ kind: "group" }]);
+  });
+});
+
+describe("a copy that is part of a release", () => {
+  // MusicBrainz's answer for Grace's legacy edition (asked 2026-11-30): two CDs of 10 and 12
+  // tracks and a DVD of seven videos
+  const legacy = JSON.parse(
+    readFileSync(
+      join(__dirname, "__fixtures__", "musicbrainz-release-jeff-buckley-grace-legacy.json"),
+      "utf8",
+    ),
+  ) as MbReleaseAnswer;
+  const disc = (n: number): CopyTrack[] =>
+    (legacy.media ?? [])
+      .filter((m) => m.position === n)
+      .flatMap((m) => m.tracks ?? [])
+      .map((t) => ({ title: t.title ?? "", secs: Math.round((t.length ?? 0) / 1000) }));
+
+  it("is compared with the release's music, its videos left out", () => {
+    expect(releaseTracks(legacy)).toHaveLength(22);
+    expect(trackListAgrees([...disc(1), ...disc(2)], legacy)).toBe(true);
+  });
+
+  it("is one disc of the set, kept as its own album: that medium, and its tracks read there", () => {
+    expect(trackListAgrees(disc(2), legacy)).toBe(false);
+    expect(mediumAgrees(disc(2), legacy)).toBe(2);
+    expect(releaseTrackAt(disc(2), 0, legacy, 2)?.title).toBe("Forget Her");
+    // the whole release's music is not one medium of it
+    expect(mediumAgrees([...disc(1), ...disc(2)], legacy)).toBeNull();
+  });
+});
+
+describe("which of a barcode's pressings to ask first", () => {
+  // MusicBrainz's search for the Best Of's barcode (asked 2026-11-30): seven 18-track pressings,
+  // the European 7243 5 29871 2 2 among those numbered 7243 5 29868 2 8
+  const listing = (
+    JSON.parse(
+      readFileSync(
+        join(__dirname, "__fixtures__", "musicbrainz-search-barcode-724352986828.json"),
+        "utf8",
+      ),
+    ) as { releases: MbReleaseListed[] }
+  ).releases;
+
+  it("is the one with the catalog number the copy's tags name", () => {
+    const first = (catalog: string | null): string | undefined =>
+      candidatesOf(listing, 18, "Blur: The Best Of", 3, 1, catalog)[0];
+    expect(first("7243 5 29871 2 2")).toBe("74286052-ba85-4b70-950c-d9ab013ad329");
+    const other = listing.find((r) => r.id === first("7243 5 29868 2 8"));
+    expect(other?.["label-info"]?.some((l) => l["catalog-number"] === "7243 5 29868 2 8")).toBe(
+      true,
+    );
   });
 });
 

@@ -172,7 +172,10 @@ export function albumCopyOf(
 
 /** Whether a value kept with a copy's length is this copy's: the lengths within the slack, or
  *  either not known. */
-export function sameCopyLength(kept: number | null | undefined, copy: AlbumCopy): boolean {
+export function sameCopyLength(
+  kept: number | null | undefined,
+  copy: Pick<AlbumCopy, "secs" | "tracks">,
+): boolean {
   return (
     kept == null || copy.secs == null || Math.abs(kept - copy.secs) <= COPY_SECS_SLACK * copy.tracks
   );

@@ -71,7 +71,7 @@ beforeEach(async () => {
 
 const matched = (a: MediaNode, r: MbReleaseAnswer): void => {
   answers.keepRelease(r);
-  matches.setMatch(a.copy!.key, { release: r.id, how: "tags", at: Date.now() });
+  matches.setMatch(a.copy!, { release: r.id, how: "tags", at: Date.now() });
 };
 
 describe("the credits index", () => {
