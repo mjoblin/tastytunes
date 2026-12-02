@@ -1,5 +1,5 @@
 // Album context: MusicBrainz release-group search -> release-group lookup
-// (genre tags + Wikipedia via url-rels) -> earliest release lookup (label +
+// (genres + Wikipedia via url-rels) -> earliest release lookup (label +
 // release-level credits). Shares mb.ts's 1 rps MusicBrainz gate. Results
 // cache per artist+album in a bounded disk-persisted LRU (diskCache.ts),
 // including DEFINITIVE misses; transient failures return the best partial
@@ -112,7 +112,19 @@ interface MbCreditRel {
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its secondary
  *  types or its Wikidata entry were read. The one test the lookup and the export share. */
 export function albumBehind(a: AlbumInfo): boolean {
-  return a.wikidata === undefined || a.secondaryTypes === undefined;
+  return (
+    a.wikidata === undefined || a.secondaryTypes === undefined || a.genresCurated === undefined
+  );
+}
+
+/** An answer's genres: MusicBrainz's curated genres, most voted first, never its free tags (which
+ *  carry anyone's words: "alternativealternative", "offizielle charts"). */
+export function genresOf(body: { genres?: MbTag[] }): string[] {
+  return (body.genres ?? [])
+    .filter((t) => t.name && (t.count ?? 0) > 0)
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+    .slice(0, MAX_GENRES)
+    .map((t) => t.name as string);
 }
 
 /** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
@@ -136,19 +148,31 @@ async function toppedUp(
 ): Promise<AlbumInfo> {
   const id = mbIdIn(held.musicbrainzUrl, "release-group");
   const got = id
-    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels&fmt=json`)
+    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels+genres&fmt=json`)
     : ({ kind: "missing" } as const);
   if (got.kind === "error") return held;
   let next: AlbumInfo;
   if (got.kind === "missing") {
-    next = { ...held, secondaryTypes: [], wikidata: null, wikidataFacts: null };
+    next = {
+      ...held,
+      secondaryTypes: [],
+      wikidata: null,
+      wikidataFacts: null,
+      genresCurated: true,
+    };
   } else {
-    const body = got.body as { "secondary-types"?: string[]; relations?: MbRelation[] };
+    const body = got.body as {
+      "secondary-types"?: string[];
+      relations?: MbRelation[];
+      genres?: MbTag[];
+    };
     const qid = wikidataIdIn(body.relations ?? []);
     const entity = qid ? await wikidataEntity(qid) : null;
     next = {
       ...held,
       secondaryTypes: body["secondary-types"] ?? [],
+      genres: genresOf(body),
+      genresCurated: true,
       wikidata: qid,
       wikidataFacts: factsOfEntry(qid, entity, readAlbumFacts),
     };
@@ -158,9 +182,9 @@ async function toppedUp(
   return next;
 }
 
-/** A release group's own lookup: its links, its tags and its releases. */
+/** A release group's own lookup: its links, its genres and its releases. */
 const groupLookupUrl = (id: string): string =>
-  `${MB}/ws/2/release-group/${encodeURIComponent(id)}?inc=url-rels+tags+releases&fmt=json`;
+  `${MB}/ws/2/release-group/${encodeURIComponent(id)}?inc=url-rels+genres+releases&fmt=json`;
 
 /** An answer's start from a release group as a search or its own lookup names it. */
 function baseOf(g: MbReleaseGroup): AlbumInfo {
@@ -171,6 +195,7 @@ function baseOf(g: MbReleaseGroup): AlbumInfo {
     secondaryTypes: g["secondary-types"] ?? [],
     label: null,
     genres: [],
+    genresCurated: true,
     credits: [],
     summary: null,
     wikipediaUrl: null,
@@ -196,14 +221,10 @@ async function filledFrom(
   let definitive = true;
   const body = lookupGot.body as {
     relations?: MbRelation[];
-    tags?: MbTag[];
+    genres?: MbTag[];
     releases?: MbRelease[];
   };
-  result.genres = (body.tags ?? [])
-    .filter((t) => t.name && (t.count ?? 0) > 0)
-    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
-    .slice(0, MAX_GENRES)
-    .map((t) => t.name as string);
+  result.genres = genresOf(body);
 
   const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
   result.summary = wiki.summary;

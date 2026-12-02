@@ -34,6 +34,15 @@ function answer(url: string): { status: number; body: unknown } {
             relations: [
               { type: "wikidata", url: { resource: "https://www.wikidata.org/wiki/Q785415" } },
             ],
+            // the group's curated genres as MusicBrainz answers them (asked 2026-12-01)
+            genres: [
+              { name: "alternative rock", count: 5 },
+              { name: "art rock", count: 1 },
+              { name: "britpop", count: 5 },
+              { name: "indie rock", count: 2 },
+              { name: "pop", count: 1 },
+              { name: "rock", count: 2 },
+            ],
           },
         }
       : { status: byIdStatus, body: {} };
@@ -108,7 +117,9 @@ describe("an album saved before rc.5", () => {
     expect(a).toMatchObject({
       label: "EMI Music Group Australasia",
       summary: "A greatest hits album, as saved.",
-      genres: ["britpop"],
+      // the saved tags' genres made the curated ones
+      genres: ["alternative rock", "britpop", "indie rock", "rock"],
+      genresCurated: true,
       secondaryTypes: ["Compilation"],
       wikidata: "Q785415",
     });
@@ -148,7 +159,7 @@ describe("a matched album's notes, by its release group", () => {
     const { fetchAlbumInfoOfGroup } = await import("./albumInfo");
     const a = await settle(fetchAlbumInfoOfGroup(RG));
     expect(searched()).toBe(false);
-    expect(asked[0]).toContain(`/ws/2/release-group/${RG}?inc=url-rels+tags+releases`);
+    expect(asked[0]).toContain(`/ws/2/release-group/${RG}?inc=url-rels+genres+releases`);
     expect(a?.musicbrainzUrl).toBe(`https://musicbrainz.org/release-group/${RG}`);
     expect(a?.secondaryTypes).toEqual(["Compilation"]);
     // kept: a second look asks MusicBrainz nothing more

@@ -204,6 +204,9 @@ export interface AlbumInfo {
   label: string | null;
   /** MusicBrainz genre tags, most-voted first. */
   genres: string[];
+  /** The genres are MusicBrainz's curated ones (its free tags before). Absent on an answer saved
+   *  before: asked again when someone looks. */
+  genresCurated?: boolean;
   /** Release-level relationship credits (producer etc.), when MB has them. */
   credits: Array<{ role: string; name: string }>;
   /** Wikipedia summary extract, when the chain resolved one. */
