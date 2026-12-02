@@ -8,6 +8,7 @@ import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome"
 import { cx } from "@/lib/format";
 import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
 // artist page took the same block): the lookup and its session cache, and the clamped
@@ -77,6 +78,7 @@ export function useArtistAbout(
       // cache it, so keeping that null here turned one bad second into
       // "Nothing found" for the session.
       if (info == null) aboutCache.delete(name);
+      remember("artist-about", name, info);
       if (live) setGot({ name, info });
     });
     return () => {
@@ -84,7 +86,12 @@ export function useArtistAbout(
     };
   }, [name, wanted, enabled, round]);
   if (!enabled) return { status: "off", info: null };
-  if (!got || got.name !== name) return { status: "loading", info: null };
+  if (!got || got.name !== name) {
+    // notes had before show in the first frame a view is drawn (lib/rememberedAnswers), not a
+    // frame after: a page shown again draws whole at once
+    const had = wanted ? recall<ArtistInfo>("artist-about", name) : undefined;
+    return had ? { status: "ready", info: had } : { status: "loading", info: null };
+  }
   return { status: got.info ? "ready" : "none", info: got.info };
 }
 
@@ -102,13 +109,18 @@ export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
       logoCache.set(name, p);
     }
     void p.then((logo) => {
+      remember("artist-logo", name, logo);
       if (live) setGot({ name, logo });
     });
     return () => {
       live = false;
     };
   }, [name, ready, round]);
-  return got && got.name === name ? got.logo : null;
+  return got && got.name === name
+    ? got.logo
+    : ready
+      ? (recall<ArtistLogo>("artist-logo", name) ?? null)
+      : null;
 }
 
 /**

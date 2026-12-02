@@ -227,8 +227,10 @@ export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): 
 /**
  * A track of an index album played from a moment in it (the Liner Notes screen's ridgeline): the
  * playing track seeks there; another is played from the album and seeks once the streamer says it
- * is playing (within a few seconds, else it plays from its start). `frac` is the share of the
- * track's length.
+ * is playing it AND takes a seek again (within a few seconds, else it plays from its start). A
+ * start passes through a buffering beat that names the new title while seek is gone from the
+ * controls (docs/streamer.md): a seek sent then is dropped, and the track played from its start.
+ * `frac` is the share of the track's length.
  */
 export async function playTrackAt(
   album: MediaNode,
@@ -247,8 +249,12 @@ export async function playTrackAt(
     // the track by its title, its album and its length (each where known): a live take or another
     // album's song of the same title, playing when the click came, is not the one asked for
     const playingIt = (): boolean => {
-      const md = useStore.getState().playState?.metadata;
+      const { playState, nowPlaying } = useStore.getState();
+      const md = playState?.metadata;
       if (!md || md.title !== track.title) return false;
+      // past the buffering beat: playing, and seek offered again
+      if (playState?.state !== "play" || !(nowPlaying?.controls ?? []).includes("seek"))
+        return false;
       if (md.album && nameKey(md.album) !== nameKey(track.album ?? album.title)) return false;
       return (
         md.duration == null ||

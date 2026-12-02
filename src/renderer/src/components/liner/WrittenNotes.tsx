@@ -20,6 +20,8 @@ import {
   trackLinks,
 } from "@/components/notes/NotesText";
 import { TrackMeasures } from "./TrackMeasures";
+import { LINER_TITLE } from "./titles";
+import { AlbumRun } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistAlbums } from "./ArtistRun";
@@ -112,9 +114,7 @@ function TrackHead({
         />
       </div>
       <div className="flex flex-col gap-1.5 min-w-0">
-        <div className="font-display font-bold text-[34px] leading-[1.05] tracking-tight text-balance">
-          {subject.title}
-        </div>
+        <div className={LINER_TITLE}>{subject.title}</div>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
             {subject.isRadio ? (
@@ -233,12 +233,24 @@ export function AlbumAbout({
           />
         </LinkRow>
       )}
-      <AlbumNotesText info={info} artist={names?.artist ?? null} quiet />
+      {/* the year and label are the etched line's, the albums around it the run's (AlbumRun) */}
+      <AlbumNotesText
+        info={info}
+        artist={names?.artist ?? null}
+        quiet
+        facts={false}
+        neighbors={false}
+      />
+      <AlbumRun
+        subject={subject}
+        info={info}
+        copy={copy ? { serverUdn: copy.album.serverUdn ?? null, id: copy.album.id } : null}
+      />
     </div>
   );
 }
 
-/** The album's loudness track by track, after its tracks on the Album tab; nothing until a
+/** The shape of every track (each one's loudness), after its tracks on the Album tab; nothing until a
  *  track is measured. */
 export function AlbumLoudness({
   subject,
@@ -256,9 +268,6 @@ export function AlbumLoudness({
     </div>
   );
 }
-
-/** The artist's name as the Artist tab heads it, the same while they are asked. */
-const ARTIST_NAME = "font-display font-bold text-[30px] leading-[1.08] tracking-tight";
 
 export function TheArtist({
   subject,
@@ -288,7 +297,7 @@ export function TheArtist({
   if (status !== "ready" || !info)
     return (
       <div className="flex flex-col gap-3" data-liner-artist-asking>
-        <div className={ARTIST_NAME}>{name}</div>
+        <div className={LINER_TITLE}>{name}</div>
         <AskingLine />
       </div>
     );
@@ -302,7 +311,7 @@ export function TheArtist({
         logo={{ height: 30, maxWidth: 260 }}
         arrives
         head={
-          <div className={ARTIST_NAME}>
+          <div className={LINER_TITLE}>
             {/* names navigate (decision 0012): the artist's to their page in the Library */}
             <NameLink
               kind="artist"

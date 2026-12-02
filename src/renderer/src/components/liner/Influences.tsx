@@ -23,7 +23,7 @@ export function Influences({
 }): React.JSX.Element | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const found = useSettledAsk<ArtistInfluences>(subject, notesOn ? name : null, () =>
+  const found = useSettledAsk<ArtistInfluences>("influences", subject, notesOn ? name : null, () =>
     tt.artistInfluences(name),
   );
   if (found === undefined) return <Asking label="Influences" />;

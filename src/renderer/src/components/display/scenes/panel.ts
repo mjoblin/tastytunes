@@ -34,7 +34,7 @@ export const PANEL_KEY: SceneKey = {
     { shows: "The dotted row", means: "Track position." },
   ],
   honesty: [
-    "Lyrics are timed by the line, so a long line turns its page halfway, not word by word.",
+    "Lyrics are timed by the line, not by the word, so a long line turns its page halfway.",
   ],
 };
 

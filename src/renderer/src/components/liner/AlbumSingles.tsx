@@ -22,7 +22,7 @@ export function AlbumSingles({
   const notesOn = useStore((s) => s.settings.artistInfo);
   const key = notesOn ? (copy?.album.copy?.key ?? null) : null;
   // asked once the album has settled (useSettledAsk), so a skip through albums asks nothing
-  const singles = useSettledAsk<AlbumSingle[]>(subject, key, () => {
+  const singles = useSettledAsk<AlbumSingle[]>("album-singles", subject, key, () => {
     const ref = releaseRefOf(subject, copy);
     return ref ? tt.albumSingles(ref) : Promise.resolve(null);
   });

@@ -3,12 +3,18 @@ import type { AlbumRecord, AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
+import { nameKey } from "@shared/keys";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2): the subject's album copy as main knows it, its
  * release (matched on the look when it has none) and that release's scans. undefined while asked,
  * null when the subject is no library copy (a station, a stream) or Liner notes is off. A choice of
- * release (the store's releaseNonce) asks again.
+ * release (the store's releaseNonce) asks again. The record had before for the copy
+ * (lib/rememberedAnswers) shows at once while it is asked again; while another copy of the same
+ * album is asked (a play's facts can name the other copy for a beat), or a choice is read, the
+ * record shown stands until the new one lands, rather than everything it carries going and coming
+ * back (and the page's height with it).
  */
 export function useLinerRecord(
   subject: LinerSubject | null,
@@ -17,40 +23,40 @@ export function useLinerRecord(
   settled = true,
 ): AlbumRecord | null | undefined {
   const releaseNonce = useStore((s) => s.releaseNonce);
-  const [record, setRecord] = useState<AlbumRecord | null | undefined>(undefined);
   // the record is the album's: asked once a copy, the playing track only naming which copy
   const key = copy?.album.copy?.key ?? null;
-  const latest = useRef({ subject, copy });
+  // the album by name: another copy of it keeps the record shown while its own is asked
+  const album = copy ? nameKey(copy.album.title) : "";
+  const [got, setGot] = useState<{ key: string; album: string; record: AlbumRecord | null } | null>(
+    null,
+  );
+  const latest = useRef({ subject, copy, album });
   // kept current before the ask below runs (effects run in the order they're declared)
   useEffect(() => {
-    latest.current = { subject, copy };
+    latest.current = { subject, copy, album };
   });
   useEffect(() => {
     const ref = releaseRefOf(latest.current.subject, latest.current.copy);
-    if (!key || !ref) {
-      setRecord(null);
-      return;
-    }
     // a skip through albums: shown as asked for, asked once it settles
-    if (!settled) {
-      setRecord(undefined);
-      return;
-    }
+    if (!key || !ref || !settled) return;
     let stale = false;
-    setRecord(undefined);
+    const of = latest.current.album;
     void tt
       .albumRecord(ref)
+      .catch(() => null)
       .then((r) => {
-        if (!stale) setRecord(r);
-      })
-      .catch(() => {
-        if (!stale) setRecord(null);
+        remember("album-record", key, r);
+        if (!stale) setGot({ key, album: of, record: r });
       });
     return () => {
       stale = true;
     };
   }, [key, releaseNonce, settled]);
-  return record;
+  if (!key || !releaseRefOf(subject, copy)) return null;
+  if (got?.key === key) return got.record;
+  const had = recall<AlbumRecord>("album-record", key);
+  if (had !== undefined) return had;
+  return got != null && album !== "" && got.album === album ? got.record : undefined;
 }
 
 /** How main is asked about the subject's album copy: the copy the screen shows, by its server and

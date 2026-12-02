@@ -160,10 +160,20 @@
 }
 /* What arrives on the Liner Notes screen (components/liner/Arriving): a placeholder eases in as a
    whole, and a part that lands eases in its body, every child after its heading, so a heading
-   that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. */
+   that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. Its own
+   name, so a page shown again can finish exactly these before its first frame (LinerNotesScreen's
+   Pages: what it already has is simply there). */
+@keyframes liner-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 .liner-arrive,
 .liner-arrives > :not(:first-child) {
-  animation: art-fade-in 0.25s ease-out;
+  animation: liner-arrive 0.25s ease-out;
 }
 /* a band chart cover's card (BandChart's AlbumPeek): after the tips' dwell, as a tip shows */
 .band-peek {

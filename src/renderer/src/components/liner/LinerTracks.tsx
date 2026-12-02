@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { audioAnalysisKey, playKey, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAgo, fmtTime, SIGNAL_LABELS, signalQuality } from "@/lib/format";
-import { SignalDot } from "@/components/device/SignalLamp";
+import { SignalLamp } from "@/components/device/SignalLamp";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
@@ -14,7 +14,7 @@ import type { LinerSubject } from "./useLinerSubject";
 
 /**
  * THE COPY'S TRACKS (0.18.0, Liner Notes step 2), the left leaf's lower half: its dynamic range
- * track by track as a row of bars (the database's bands' colors, the playing one ringed), then the
+ * for each track as a row of bars (the database's bands' colors, the playing one marked), then the
  * track list, a row playing the album from there; the playing track's plays as a line with a mark
  * for each; and the signal in one line with one lamp, from the file to what the streamer does.
  */
@@ -83,7 +83,7 @@ function DrBars({
   if (known === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-liner-dr-bars>
-      <div className="microlabel text-dim">Dynamic range, track by track</div>
+      <div className="microlabel text-dim">Dynamic range by track</div>
       <div className="flex items-end gap-[3px] h-[46px] mt-2">
         {tracks.map((t, i) => {
           const dr = drs[keys[i]];
@@ -94,10 +94,8 @@ function DrBars({
                 dr != null ? `${i + 1}. ${t.title}${FACT_SEP}DR${dr}` : `${i + 1}. ${t.title}`
               }
               className={cx(
-                "tip-top flex-1 min-w-0 rounded-t-[2px]",
-                i === playing
-                  ? "opacity-100 outline outline-[1.5px] outline-offset-1 outline-ink"
-                  : "opacity-80",
+                "tip-top flex-1 min-w-0 rounded-t-[2px] transition-opacity",
+                i === playing ? "opacity-100" : "opacity-60 hover:opacity-90",
               )}
               style={{
                 height: dr != null ? `${Math.max(8, Math.min(dr / DR_TOP, 1) * 100)}%` : "4%",
@@ -106,6 +104,17 @@ function DrBars({
             />
           );
         })}
+      </div>
+      {/* the playing track: its bar at full strength and a short accent line under it, as the
+          track list's row says it in the accent (no box drawn round a bar) */}
+      <div className="flex gap-[3px] h-[2px] mt-[3px]" aria-hidden>
+        {tracks.map((t, i) => (
+          <span
+            key={t.id}
+            className={cx("flex-1 min-w-0 rounded-full", i === playing && "bg-accent")}
+            data-liner-dr-playing={i === playing || undefined}
+          />
+        ))}
       </div>
     </div>
   );
@@ -254,14 +263,17 @@ function SignalLine({ track }: { track: MediaNode }): React.JSX.Element | null {
   ]
     .filter(Boolean)
     .join(FACT_SEP);
-  const box = "font-normal text-ink ring-1 ring-edge2 rounded-md px-[7px] py-1 bg-veil";
+  const box = "font-normal text-ink ring-1 ring-edge2 rounded-md px-2 py-[5px] bg-veil";
   return (
     <div
-      className="flex flex-wrap items-center gap-1.5 font-mono text-[10.5px] leading-[1.3] uppercase tracking-[0.1em] text-dim"
+      className="flex flex-wrap items-center gap-x-2 gap-y-2 pt-1 font-mono text-[10.5px] leading-[1.3] uppercase tracking-[0.1em] text-dim"
       data-liner-signal={quality}
     >
-      <SignalDot quality={quality} className="h-2 w-2 flex-none" />
-      <span>{SIGNAL_LABELS[quality]}</span>
+      {/* the transport bar's own lamp: a click shows the whole chain and what each color means */}
+      <span className="flex items-center">
+        <SignalLamp className="-my-2 -ml-2" />
+        <span>{SIGNAL_LABELS[quality]}</span>
+      </span>
       {file && <b className={box}>{file}</b>}
       <span className="text-faint">→</span>
       <b className={box}>{got}</b>

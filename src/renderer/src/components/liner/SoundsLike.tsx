@@ -8,6 +8,7 @@ import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, the Album tab, from the architecture calls): the library's
@@ -40,6 +41,7 @@ export function SoundsLike({
     void tt
       .soundsLike(ref)
       .then((near) => {
+        remember("sounds-like", key, near);
         if (!stale) setGot({ of: key, near });
       })
       .catch(() => {});
@@ -47,7 +49,8 @@ export function SoundsLike({
       stale = true;
     };
   }, [key, analysisEpoch]);
-  const found = got?.of === key ? got.near : null;
+  // had before (lib/rememberedAnswers): drawn at once while asked again
+  const found = got?.of === key ? got.near : (recall<Near>("sounds-like", key) ?? null);
   if (!found || found.near.length === 0) return null;
   return (
     <section

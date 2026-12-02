@@ -208,5 +208,5 @@ export function useArtistAlbums(
 ): ArtistAlbum[] | null | undefined {
   // asked once the subject has settled (useSettledAsk); undefined while asked, null when
   // MusicBrainz lists none
-  return useSettledAsk(subject, name || null, () => tt.artistAlbums(name ?? ""));
+  return useSettledAsk("artist-albums", subject, name || null, () => tt.artistAlbums(name ?? ""));
 }

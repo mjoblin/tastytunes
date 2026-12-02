@@ -4,7 +4,7 @@ import { unb64 } from "@shared/analysisCodec";
 import { tt } from "@/api";
 import { analyzedKeys } from "@/lib/audioAnalysis";
 import { useStore } from "@/store";
-import { cx } from "@/lib/format";
+import { cx, fmtTime } from "@/lib/format";
 import { playTrackAt } from "@/lib/mediaActions";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
@@ -14,7 +14,8 @@ import type { LinerSubject } from "./useLinerSubject";
  * THE ALBUM AS A RIDGELINE (0.18.0, Liner Notes step 2): each track's loudness from start to
  * finish as one line, the album's tracks stacked in order, the playing one in the accent. A track
  * mastered flat and loud shows as a slab; one with room in it rises and falls. A click on a line
- * plays that track from that moment. Read from each track's stored analysis (its feature strip's
+ * plays that track from that moment; under the pointer, a line at that moment with its time says
+ * where a click would start it. Read from each track's stored analysis (its feature strip's
  * loudness, a byte a frame); a track not measured yet is a dashed line until it is.
  */
 export function AlbumRidge({
@@ -28,20 +29,26 @@ export function AlbumRidge({
   lines: Array<Float32Array | null> | null;
 }): React.JSX.Element | null {
   const playing = subject.playing ? copy.at : -1;
+  // where a click would start: the row and the share of its track under the pointer
+  const [hover, setHover] = useState<{ row: number; frac: number } | null>(null);
   if (!ridgeDrawn(copy, lines)) return null;
   const n = copy.tracks.length;
   const H = TOP + n * ROW + AMP / 2;
   const { lo, hi } = range(lines);
-  const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
-    // a second screen only looks (decision 0018): a line plays nothing there
-    if (onDisplayPage()) return;
+  // a second screen only looks (decision 0018): a line plays nothing there, so offers nothing
+  const plays = !onDisplayPage();
+  const fracAt = (e: React.MouseEvent<SVGRectElement>): number => {
     const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
-    const frac = r ? Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) : 0;
-    void playTrackAt(copy.album, copy.tracks[i], frac, i === playing);
+    return r ? Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) : 0;
   };
+  const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
+    if (!plays) return;
+    void playTrackAt(copy.album, copy.tracks[i], fracAt(e), i === playing);
+  };
+  const hovered = hover && plays ? copy.tracks[hover.row] : null;
   return (
     <section className="liner-arrives flex flex-col gap-[11px] pt-3" data-liner-ridge>
-      <div className="microlabel text-dim">The album, track by track</div>
+      <div className="microlabel text-dim">The shape of every track</div>
       <div className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)] gap-x-2.5">
         <div style={{ paddingTop: TOP + ROW - 13 }}>
           {copy.tracks.map((t, i) => (
@@ -49,7 +56,11 @@ export function AlbumRidge({
               key={t.id}
               className={cx(
                 "h-[17px] flex items-end gap-[7px] text-[11.5px] leading-none whitespace-nowrap overflow-hidden",
-                i === playing ? "text-accent" : "text-dim",
+                i === playing
+                  ? "text-accent"
+                  : hovered && hover?.row === i
+                    ? "text-ink"
+                    : "text-dim",
               )}
             >
               <em className="not-italic font-mono text-[9.5px] text-faint w-3.5 text-right flex-none">
@@ -59,69 +70,95 @@ export function AlbumRidge({
             </div>
           ))}
         </div>
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          preserveAspectRatio="none"
-          className="w-full block"
-          style={{ height: H }}
-          role="img"
-          aria-label="Each track's loudness from start to finish"
-        >
-          {lines.map((l, i) => {
-            const base = TOP + (i + 1) * ROW;
-            const on = i === playing;
-            if (!l)
+        <div className="relative min-w-0">
+          <svg
+            viewBox={`0 0 ${W} ${H}`}
+            preserveAspectRatio="none"
+            className="w-full block"
+            style={{ height: H }}
+            role="img"
+            aria-label="Each track's loudness from start to finish"
+          >
+            {lines.map((l, i) => {
+              const base = TOP + (i + 1) * ROW;
+              const on = i === playing;
+              const near = !on && hovered != null && hover?.row === i;
+              if (!l)
+                return (
+                  <line
+                    key={i}
+                    x1={0}
+                    x2={W}
+                    y1={base}
+                    y2={base}
+                    strokeDasharray="4 6"
+                    vectorEffect="non-scaling-stroke"
+                    className="stroke-faint/50"
+                  />
+                );
+              const pts = Array.from(l, (v, j) => {
+                const x = (j / (l.length - 1)) * W;
+                const y = base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
+                return `${x.toFixed(1)} ${y.toFixed(1)}`;
+              });
               return (
-                <line
-                  key={i}
-                  x1={0}
-                  x2={W}
-                  y1={base}
-                  y2={base}
-                  strokeDasharray="4 6"
-                  vectorEffect="non-scaling-stroke"
-                  className="stroke-faint/50"
-                />
+                <g key={i}>
+                  <path
+                    d={`M0 ${base} L${pts.join(" L")} L${W} ${base} Z`}
+                    className="fill-ink/[0.035]"
+                  />
+                  <path
+                    d={`M${pts.join(" L")}`}
+                    fill="none"
+                    vectorEffect="non-scaling-stroke"
+                    strokeWidth={on || near ? 1.8 : 1.1}
+                    className={on ? "stroke-accent" : near ? "stroke-ink" : "stroke-dim/70"}
+                  />
+                </g>
               );
-            const pts = Array.from(l, (v, j) => {
-              const x = (j / (l.length - 1)) * W;
-              const y = base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
-              return `${x.toFixed(1)} ${y.toFixed(1)}`;
-            });
-            return (
-              <g key={i}>
-                <path
-                  d={`M0 ${base} L${pts.join(" L")} L${W} ${base} Z`}
-                  className="fill-ink/[0.035]"
-                />
-                <path
-                  d={`M${pts.join(" L")}`}
-                  fill="none"
-                  vectorEffect="non-scaling-stroke"
-                  strokeWidth={on ? 1.8 : 1.1}
-                  className={on ? "stroke-accent" : "stroke-dim/70"}
-                />
-              </g>
-            );
-          })}
-          {copy.tracks.map((t, i) => (
-            <rect
-              key={t.id}
-              x={0}
-              y={TOP + i * ROW}
-              width={W}
-              height={ROW}
-              fill="transparent"
-              className="cursor-pointer"
-              onClick={(e) => pick(i, e)}
-              data-liner-ridge-row={i}
-            />
-          ))}
-        </svg>
+            })}
+            {copy.tracks.map((t, i) => (
+              <rect
+                key={t.id}
+                x={0}
+                y={TOP + i * ROW}
+                width={W}
+                height={ROW}
+                fill="transparent"
+                className={plays ? "cursor-pointer" : undefined}
+                onClick={(e) => pick(i, e)}
+                onMouseMove={plays ? (e) => setHover({ row: i, frac: fracAt(e) }) : undefined}
+                onMouseLeave={() => setHover(null)}
+                data-liner-ridge-row={i}
+              />
+            ))}
+          </svg>
+          {hover && hovered && (
+            <div
+              className="pointer-events-none absolute w-px bg-accent/80"
+              style={{
+                left: `${hover.frac * 100}%`,
+                top: TOP + (hover.row + 1) * ROW - AMP,
+                height: AMP + 3,
+              }}
+              data-liner-ridge-at={hover.row}
+            >
+              <span
+                className="absolute bottom-full mb-1 rounded-md bg-raised px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink ring-1 ring-edge2 tabular-nums whitespace-nowrap"
+                style={{
+                  transform: `translateX(${hover.frac < 0.08 ? "0" : hover.frac > 0.92 ? "-100%" : "-50%"})`,
+                }}
+              >
+                {fmtTime(Math.round((hovered.durationSecs ?? 0) * hover.frac))}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
       <div className="text-[12.5px] text-dim">
-        Each line is one track's loudness from start to finish. Click a line to play that track from
-        there.
+        {plays
+          ? "Each line is one track's loudness from start to finish. Click anywhere on a line to play that track from that point."
+          : "Each line is one track's loudness from start to finish."}
       </div>
     </section>
   );

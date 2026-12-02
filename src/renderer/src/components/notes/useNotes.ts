@@ -10,6 +10,7 @@ import {
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
@@ -114,9 +115,12 @@ export const TRACK_SETTLE_MS = 2000;
  * Ask while active, for the thing named by key. A change of key while shown waits settleMs (a
  * skip); becoming active asks at once. A new refresh count asks past main's cache, once, by the
  * view that is showing; again asks once more without counting as a change (a length arriving
- * after the title, a release chosen).
+ * after the title, a release chosen), the notes shown standing while it does. Notes had before
+ * for the key (lib/rememberedAnswers, under `kind`) show at once while they are asked again.
  */
 function useNotesAsk<T>(
+  /** What is asked, naming its answers in the screen's memory ("album-notes"). */
+  kind: string,
   key: string | null,
   ask: (force: boolean) => Promise<T | null>,
   {
@@ -131,7 +135,13 @@ function useNotesAsk<T>(
     again?: string;
   },
 ): Notes<T> {
-  const [got, setGot] = useState<{ key: string; status: NotesStatus; info: T | null } | null>(null);
+  const [got, setGot] = useState<{
+    key: string;
+    status: NotesStatus;
+    info: T | null;
+    /** Asked past main's cache: says it is asking, rather than showing the notes had before. */
+    forced?: boolean;
+  } | null>(null);
   const askRef = useRef(ask);
   askRef.current = ask;
   const shownKey = useRef<string | null>(null);
@@ -149,11 +159,18 @@ function useNotesAsk<T>(
     const force = seenRefresh.current !== refresh;
     seenRefresh.current = refresh;
     let stale = false;
-    setGot({ key, status: "loading", info: null });
+    // asked again for the notes shown (a length, a release): they stand while it is; a refresh
+    // asked for says it is asking
+    setGot((g) =>
+      !force && g?.key === key && g.status === "ready"
+        ? g
+        : { key, status: "loading", info: null, forced: force },
+    );
     const timer = window.setTimeout(() => {
       void askRef
         .current(force)
         .then((info) => {
+          remember(kind, key, info);
           if (!stale) setGot({ key, status: info ? "ready" : "none", info });
         })
         .catch(() => {
@@ -164,10 +181,12 @@ function useNotesAsk<T>(
       stale = true;
       window.clearTimeout(timer);
     };
-  }, [key, active, refresh, settleMs, again]);
+  }, [kind, key, active, refresh, settleMs, again]);
   if (!key) return { status: "none", info: null };
-  if (!got || got.key !== key) return { status: "loading", info: null };
-  return { status: got.status, info: got.info };
+  if (got?.key === key && got.status !== "loading") return { status: got.status, info: got.info };
+  // asking: a refresh says so; otherwise the notes had before, where there were any
+  const had = got?.key === key && got.forced ? undefined : recall<T>(kind, key);
+  return had !== undefined ? { status: "ready", info: had } : { status: "loading", info: null };
 }
 
 /** A track's notes: its summary, first release, credits and video, by its names and length. A
@@ -179,6 +198,7 @@ export function useTrackNotes(
   const releaseNonce = useStore((s) => s.releaseNonce);
   const key = query ? `${query.artist}|${query.album ?? ""}|${query.title}` : null;
   return useNotesAsk(
+    "track-notes",
     key,
     (force) => (query ? tt.fetchTrackInfo(query, force) : Promise.resolve(null)),
     {
@@ -216,6 +236,7 @@ export function useAlbumNotes(
   const releaseNonce = useStore((s) => s.releaseNonce);
   const key = artist && album ? `${artist}|${album}` : null;
   return useNotesAsk(
+    "album-notes",
     key,
     (force) =>
       artist && album ? tt.fetchAlbumInfo(artist, album, force, ref) : Promise.resolve(null),

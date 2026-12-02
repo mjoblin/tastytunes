@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { LineageLine, TrackInfo } from "@shared/model";
 import { tt } from "@/api";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's credits: where the
@@ -63,11 +64,14 @@ function useLineage(id: string | null): LineageLine[] | null {
       .trackLineage(id)
       .catch(() => null)
       .then((lines) => {
+        remember("lineage", id, lines);
         if (live) setGot({ id, lines });
       });
     return () => {
       live = false;
     };
   }, [id]);
-  return id && got?.id === id ? got.lines : null;
+  if (!id) return null;
+  // had before (lib/rememberedAnswers): drawn at once while asked again
+  return got?.id === id ? got.lines : (recall<LineageLine[]>("lineage", id) ?? null);
 }

@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
@@ -168,8 +169,28 @@ function Pages({
   // its tracks measured on opening, so every figure arrives (the pass while it plays, or a sweep)
   const measuring = useMeasureOnOpen(copy, settled);
   const notesOn = useStore((s) => s.settings.artistInfo);
+  const page = useRef<HTMLDivElement>(null);
+  // A PAGE SHOWN AGAIN DRAWS WHOLE AT ONCE (back to an artist from one of their albums, a tab
+  // turned back to): what it already has (lib/rememberedAnswers) is there in its first frame, so
+  // the arrivals' easing (Arriving: .liner-arrive, .liner-arrives, their own keyframes) is
+  // finished before that frame is painted; only what lands afterwards eases in.
+  const shown = [
+    tab,
+    subject.held ?? "following",
+    nameKey(subject.artist ?? ""),
+    nameKey(subject.album ?? ""),
+    tab === "track" ? nameKey(subject.title ?? "") : "",
+  ].join("|");
+  useLayoutEffect(() => {
+    for (const a of page.current?.getAnimations?.({ subtree: true }) ?? [])
+      if (a instanceof CSSAnimation && a.animationName === "liner-arrive") a.finish();
+  }, [shown]);
   return (
-    <div className={cx("flex-1 min-h-0 overflow-y-auto pb-10", gutter())} data-liner-page={tab}>
+    <div
+      ref={page}
+      className={cx("flex-1 min-h-0 overflow-y-auto pb-10", gutter())}
+      data-liner-page={tab}
+    >
       <div className="max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]">
         {tab === "track" && (
           <>

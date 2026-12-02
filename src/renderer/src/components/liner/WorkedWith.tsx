@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { WorkedWith as WorkedWithRow } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4), under the artist's albums: the other
@@ -58,11 +59,13 @@ function useWorkedWith(name: string): WorkedWithRow[] | null {
       .artistWorkedWith(name)
       .catch(() => null)
       .then((rows) => {
+        remember("worked-with", name, rows);
         if (live) setGot({ name, rows });
       });
     return () => {
       live = false;
     };
   }, [name]);
-  return got?.name === name ? got.rows : null;
+  // had before (lib/rememberedAnswers): drawn at once while asked again
+  return got?.name === name ? got.rows : (recall<WorkedWithRow[]>("worked-with", name) ?? null);
 }

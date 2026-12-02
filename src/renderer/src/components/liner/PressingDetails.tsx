@@ -30,7 +30,15 @@ export function usePressing(
 ): DiscogsPressing | null {
   // Discogs's terms: its text shows six hours from when it was read at most
   return (
-    useMatchedAsk(subject, copy, record, tt.discogsPressing, pressingKnown, discogsUntil) ?? null
+    useMatchedAsk(
+      "discogs-pressing",
+      subject,
+      copy,
+      record,
+      tt.discogsPressing,
+      pressingKnown,
+      discogsUntil,
+    ) ?? null
   );
 }
 

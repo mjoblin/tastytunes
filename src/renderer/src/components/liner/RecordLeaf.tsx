@@ -39,6 +39,7 @@ import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
+import { LINER_TITLE } from "./titles";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2; the Album tab since the architecture calls): the
@@ -64,7 +65,7 @@ export function RecordLeaf({
   measuring: { at: number; of: number } | null;
   /** What sits beside the cover under the album's facts, where the window has room (its notes). */
   beside?: React.ReactNode;
-  /** What follows the tracks, before this pressing (the loudness track by track). */
+  /** What follows the tracks, before this pressing (the shape of every track). */
   after?: React.ReactNode;
 }): React.JSX.Element {
   const scans = record?.scans ?? null;
@@ -103,7 +104,7 @@ export function RecordLeaf({
             onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
             disc={disc}
           />
-          {scans && (
+          {scans && !loneFront(scans) && (
             <ScanStrip
               scans={scans}
               shown={shown}
@@ -114,7 +115,7 @@ export function RecordLeaf({
         </div>
         <div className="flex flex-col gap-3 min-w-0">
           <div className="flex flex-col gap-1">
-            <div className="font-display font-bold text-[26px] leading-[1.12] tracking-tight">
+            <div className={LINER_TITLE}>
               {/* names navigate (decision 0012): the album's to its page in the Library */}
               {albumRef ? (
                 <NameLink
@@ -257,7 +258,7 @@ function ScanStrip({
   scans: readonly ReleaseScan[];
   shown: number;
   onShow(at: number): void;
-  /** Whose scans these are, as words: "this release", or a pressing said by its facts. */
+  /** Whose scans these are: "this pressing", or the pressing's facts; empty with none known. */
   whose: string;
 }): React.JSX.Element {
   const which = shown >= 0 ? scans[shown] : null;
@@ -283,7 +284,9 @@ function ScanStrip({
       <div className="microlabel text-dim">
         {which
           ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length} scans`
-          : `${scans.length} ${scans.length === 1 ? "scan" : "scans"} of ${whose}`}
+          : [`${scans.length} ${scans.length === 1 ? "scan" : "scans"}`, whose]
+              .filter(Boolean)
+              .join(FACT_SEP)}
       </div>
     </div>
   );
@@ -435,7 +438,7 @@ function AlbumActions({
 }
 
 /** The etched line: the copy's label and catalog number (its matched release's), year, the
- *  release's format, the files' format, its DR and track count. */
+ *  release's format and track count (the files' format and the DR are the chips above it). */
 function EtchedLine({
   copy,
   record,
@@ -443,8 +446,6 @@ function EtchedLine({
   copy: TrackOnCopy;
   record: AlbumRecord | null;
 }): React.JSX.Element {
-  const drOf = useAlbumDrOf();
-  const dr = drOf(copy.album);
   const release = record?.state.release ?? null;
   // a match that names the pressing (its tags, its barcode or catalog number, a choice) gives the
   // pressing's own facts; one by the track list or the recordings' codes, the album's alone
@@ -463,8 +464,6 @@ function EtchedLine({
     known ? (release?.catalog ?? null) : null,
     year,
     source,
-    ...albumFormatChips(copy.tracks).slice(1),
-    dr != null && dr.dr > 0 ? `DR${dr.dr}` : null,
     `${copy.tracks.length} ${copy.tracks.length === 1 ? "track" : "tracks"}`,
   ].filter((p): p is string => !!p);
   return (
@@ -477,19 +476,23 @@ function EtchedLine({
   );
 }
 
-/** Whose scans the strip shows, as words: the copy's own pressing, named as such only when the
- *  match names the pressing; else the pressing they are of, by its year, country and format. */
+/** Whose scans the strip shows: the copy's own pressing, named so only when the match names the
+ *  pressing; else the pressing they are of by its facts as the chooser lists them (year, country,
+ *  media), the same facts the etched line gives the copy's. */
 function scansWhose(record: AlbumRecord | null): string {
   const of = record?.scansOf ?? null;
   const match = record?.state.match ?? null;
-  if (of?.own && match && pressingKnown(match)) return "this release";
-  const facts = [
+  if (of?.own && match && pressingKnown(match)) return "this pressing";
+  return [
     of?.date?.slice(0, 4) ?? null,
     countryName(of?.country ?? null),
     formatsOf(of?.formats ?? []),
   ]
     .filter((p): p is string => !!p)
-    .join(", ");
-  const which = of?.own ? "the pressing it was matched to" : "another pressing";
-  return facts ? `${which} (${facts})` : which;
+    .join(FACT_SEP);
+}
+
+/** One scan alone, the front: the cover above already shows it, so no strip says so again. */
+function loneFront(scans: readonly ReleaseScan[]): boolean {
+  return scans.length === 1 && (scans[0].types[0] ?? "Front") === "Front";
 }

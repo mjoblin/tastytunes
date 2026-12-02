@@ -23,7 +23,7 @@ export function CreditGrid({
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
 }): React.JSX.Element | null {
-  const grid = useMatchedAsk(subject, copy, record, tt.albumCredits);
+  const grid = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
   const [all, setAll] = useState(false);
   if (grid === undefined) return <Asking label="Who played on which track" />;
   if (!grid) return null;

@@ -3,6 +3,8 @@ import type { AlbumRecord, AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
+import { nameKey } from "@shared/keys";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * ONE WAY TO ASK MAIN ABOUT THE MATCHED RELEASE (0.18.0; the pressing, who played on which track and
@@ -10,11 +12,17 @@ import { releaseRefOf } from "./useLinerRecord";
  * says, the pressing needing one that names the pressing), again when the match changes, nothing
  * with Liner notes off; the answer kept for the release it was asked for, so another album's never
  * shows. An answer that may show only so long (`until`: Discogs's six hours) is dropped then and
- * asked again while it is still on screen. undefined while asked (the record itself still on its
- * way, or its release asked and not yet answered: Arriving's placeholder), null when there is
- * nothing to ask or nothing came back (a failed ask included).
+ * asked again while it is still on screen. The answer had before for the release
+ * (lib/rememberedAnswers, under `kind`) shows at once while it is asked again, and while another
+ * copy of the same album is asked (its play's facts naming the other copy for a beat) the answer
+ * shown stands until the new one lands, rather than the part going and coming back. undefined
+ * while asked with nothing to show (the record itself still on its way, or its release asked and
+ * not yet answered: Arriving's placeholder), null when there is nothing to ask or nothing came
+ * back (a failed ask included).
  */
 export function useMatchedAsk<T>(
+  /** What is asked, naming its answers in the screen's memory ("album-credits"). */
+  kind: string,
   subject: LinerSubject,
   copy: TrackOnCopy | null,
   record: AlbumRecord | null | undefined,
@@ -26,33 +34,49 @@ export function useMatchedAsk<T>(
   const notesOn = useStore((s) => s.settings.artistInfo);
   const match = record?.state.match ?? null;
   const release = match?.release && when(match) ? match.release : null;
-  const [got, setGot] = useState<{ of: string; value: T | null } | null>(null);
+  // the album it was asked for, by name: another copy of it keeps the answer shown while asked
+  const album = nameKey(copy?.album.title ?? subject.album ?? "");
+  const [got, setGot] = useState<{ of: string; album: string; value: T | null } | null>(null);
   // a turn of this asks again (an answer past its time)
   const [again, setAgain] = useState(0);
-  const latest = useRef({ subject, copy, ask, until });
+  const latest = useRef({ subject, copy, ask, until, album });
   // kept current before the ask below runs (effects run in the order they're declared)
   useEffect(() => {
-    latest.current = { subject, copy, ask, until };
+    latest.current = { subject, copy, ask, until, album };
   });
   useEffect(() => {
     const ref = releaseRefOf(latest.current.subject, latest.current.copy);
     if (!release || !notesOn || !ref) return;
     let stale = false;
+    const of = latest.current.album;
     void latest.current
       .ask(ref)
       .then((value) => {
-        if (!stale) setGot({ of: release, value });
+        remember(kind, release, value);
+        if (!stale) setGot({ of: release, album: of, value });
       })
       .catch(() => {
         // said as none, so the placeholder doesn't stand for good
-        if (!stale) setGot({ of: release, value: null });
+        if (!stale) setGot({ of: release, album: of, value: null });
       });
     return () => {
       stale = true;
     };
-  }, [release, notesOn, again]);
+  }, [kind, release, notesOn, again]);
   const answered = got?.of === release;
-  const value = answered ? got.value : null;
+  // not answered yet: the answer had for this release, else the same album's shown so far
+  const had = !answered && release != null ? recall<T>(kind, release) : undefined;
+  const fresh = (v: T): boolean => {
+    const end = latest.current.until(v);
+    return end == null || end > Date.now();
+  };
+  const held =
+    had !== undefined && fresh(had)
+      ? had
+      : !answered && release != null && got != null && got.album === album && got.album !== ""
+        ? got.value
+        : undefined;
+  const value = answered ? got.value : (held ?? null);
   const ends = value != null ? latest.current.until(value) : null;
   useEffect(() => {
     if (ends == null) return;
@@ -69,5 +93,6 @@ export function useMatchedAsk<T>(
     return () => clearTimeout(t);
   }, [ends]);
   if (!notesOn) return null;
+  if (held !== undefined) return held;
   return record === undefined || (release != null && !answered) ? undefined : value;
 }

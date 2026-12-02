@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
 import { albumNodeOf } from "@/lib/mediaRef";
+import { recall, remember } from "@/lib/rememberedAnswers";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
@@ -89,17 +90,21 @@ function useAlbumsOfPeople(
       .albumsOfPeople(JSON.parse(sig) as Array<{ name: string; id: string | null }>)
       .catch(() => null)
       .then((across) => {
+        remember("albums-of-people", sig, across);
         if (live) setGot({ sig, across: across ?? {} });
       });
     return () => {
       live = false;
     };
   }, [sig]);
+  // had before (lib/rememberedAnswers): drawn at once while asked again
+  const had =
+    got?.sig === sig ? got.across : recall<Record<string, PersonAlbum[]>>("albums-of-people", sig);
   return useMemo(() => {
-    if (!got || got.sig !== sig) return {};
+    if (!had) return {};
     const here = album ? nameKey(album) : null;
     const out: Record<string, PersonAlbum[]> = {};
-    for (const [n, list] of Object.entries(got.across)) {
+    for (const [n, list] of Object.entries(had)) {
       // one line an album: two copies of it (a CD rip and a download) are one place to go
       const seen = new Set<string>();
       const elsewhere = list.filter((a) => {
@@ -111,5 +116,5 @@ function useAlbumsOfPeople(
       if (elsewhere.length) out[n] = elsewhere;
     }
     return out;
-  }, [got, sig, album]);
+  }, [had, album]);
 }

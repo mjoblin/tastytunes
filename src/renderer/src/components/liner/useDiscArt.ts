@@ -14,7 +14,7 @@ export function useDiscArt(subject: LinerSubject | null, copy: TrackOnCopy | nul
   const notesOn = useStore((s) => s.settings.artistInfo);
   const key = notesOn && subject ? (copy?.album.copy?.key ?? null) : null;
   return (
-    useSettledAsk<string>(subject, key, () => {
+    useSettledAsk<string>("disc-art", subject, key, () => {
       const ref = subject ? releaseRefOf(subject, copy) : null;
       return ref ? tt.albumDiscArt(ref) : Promise.resolve(null);
     }) ?? null
@@ -28,5 +28,9 @@ export function useArtistBackdrop(
   name: string | null,
 ): { url: string; credit: string | null } | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
-  return useSettledAsk(subject, notesOn ? name : null, () => tt.artistBackdrop(name ?? "")) ?? null;
+  return (
+    useSettledAsk("artist-backdrop", subject, notesOn ? name : null, () =>
+      tt.artistBackdrop(name ?? ""),
+    ) ?? null
+  );
 }

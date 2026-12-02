@@ -25,7 +25,7 @@ export function AlbumVersions({
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
 }): React.JSX.Element | null {
-  const found = useMatchedAsk(subject, copy, record, tt.albumVersions);
+  const found = useMatchedAsk("album-versions", subject, copy, record, tt.albumVersions);
   const drOf = useAlbumDrOf();
   const [all, setAll] = useState(false);
   if (found === undefined) return <Asking label="Every version" />;
@@ -45,24 +45,27 @@ export function AlbumVersions({
       data-liner-version={v.id}
       data-current={v.current || undefined}
     >
-      <span className={cx("text-[13px]", v.current ? "text-accent" : "text-ink")}>
-        {releaseLine(v)}
+      {/* the copies you have of it at the end of its first line, each chip whole */}
+      <span className="flex items-baseline gap-3">
+        <span className={cx("flex-1 min-w-0 text-[13px]", v.current ? "text-accent" : "text-ink")}>
+          {releaseLine(v)}
+        </span>
+        {v.yours.map((c) => {
+          const dr = drOf(albumNodeOf({ ...c, artUrl: null }));
+          return (
+            <span
+              key={`${c.serverUdn}|${c.id}`}
+              className="badge shrink-0 whitespace-nowrap"
+              data-liner-version-copy
+            >
+              {v.current ? "This copy" : "Yours"}
+              {dr != null && dr.dr > 0 ? ` · DR${dr.dr}` : ""}
+            </span>
+          );
+        })}
       </span>
       {releaseLabelLine(v) && (
         <span className="text-[11.5px] text-faint">{releaseLabelLine(v)}</span>
-      )}
-      {v.yours.length > 0 && (
-        <span className="flex flex-wrap gap-1.5 pt-0.5">
-          {v.yours.map((c) => {
-            const dr = drOf(albumNodeOf({ ...c, artUrl: null }));
-            return (
-              <span key={`${c.serverUdn}|${c.id}`} className="badge" data-liner-version-copy>
-                {v.current ? "This copy" : "Yours"}
-                {dr != null && dr.dr > 0 ? ` · DR${dr.dr}` : ""}
-              </span>
-            );
-          })}
-        </span>
       )}
     </li>
   );
