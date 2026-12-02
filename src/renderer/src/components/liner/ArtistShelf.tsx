@@ -10,6 +10,7 @@ import { ArtistLogoMark } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
 import { LINER_TITLE } from "./titles";
+import { ArtistPortrait } from "./ArtistPortrait";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -49,7 +50,8 @@ export function ArtistShelf({
     <>
       {head && (
         // their logo at the tab's top right, beside the name, as the Artist tab's notes have it
-        <div className="flex items-start gap-4 pt-1">
+        <div className="flex items-start gap-5 pt-1">
+          <ArtistPortrait name={name} />
           <div className={cx(LINER_TITLE, "flex-1 min-w-0")}>
             {/* names navigate (decision 0012): the artist's to their page in the Library */}
             <NameLink

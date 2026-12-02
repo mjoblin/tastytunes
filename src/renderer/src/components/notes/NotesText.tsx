@@ -330,6 +330,7 @@ export function ArtistNotesText({
   links,
   arrives = false,
   quiet = false,
+  picture,
 }: {
   info: ArtistInfo;
   /** The name the notes were asked by. */
@@ -338,6 +339,9 @@ export function ArtistNotesText({
    *  the surface (the Liner Notes Artist tab), the name staying the title. */
   logo: { height: number; maxWidth: number; beside?: boolean };
   head?: React.ReactNode;
+  /** Their picture at the left, the name, the logo and the facts beside it (the Liner Notes
+   *  Artist tab, as its Track tab sets the cover beside the title). */
+  picture?: React.ReactNode;
   /** Set between the facts and the summary, so the two runs of text don't read as one. */
   links?: React.ReactNode;
   /** What follows the name eases in as it lands (the Liner Notes screen's, its name already
@@ -345,32 +349,42 @@ export function ArtistNotesText({
   arrives?: boolean;
   quiet?: boolean;
 }): React.JSX.Element {
+  const top = (
+    <div>
+      {logo.beside ? (
+        <div className="flex items-start gap-4">
+          <div className="flex-1 min-w-0">{head}</div>
+          <ArtistLogoMark
+            name={name}
+            height={logo.height}
+            maxWidth={logo.maxWidth}
+            className="shrink-0 mt-1"
+          />
+        </div>
+      ) : (
+        <>
+          <ArtistLogoMark
+            name={name}
+            height={logo.height}
+            maxWidth={logo.maxWidth}
+            className="mb-2"
+          />
+          {head}
+        </>
+      )}
+      <ArtistFactLines info={info} className={cx("text-dim pt-1", arrives && "liner-arrive")} />
+    </div>
+  );
   return (
     <>
-      <div>
-        {logo.beside ? (
-          <div className="flex items-start gap-4">
-            <div className="flex-1 min-w-0">{head}</div>
-            <ArtistLogoMark
-              name={name}
-              height={logo.height}
-              maxWidth={logo.maxWidth}
-              className="shrink-0 mt-1"
-            />
-          </div>
-        ) : (
-          <>
-            <ArtistLogoMark
-              name={name}
-              height={logo.height}
-              maxWidth={logo.maxWidth}
-              className="mb-2"
-            />
-            {head}
-          </>
-        )}
-        <ArtistFactLines info={info} className={cx("text-dim pt-1", arrives && "liner-arrive")} />
-      </div>
+      {picture ? (
+        <div className="flex items-start gap-5 min-w-0">
+          {picture}
+          <div className="flex-1 min-w-0">{top}</div>
+        </div>
+      ) : (
+        top
+      )}
       {links && <div className={cx(arrives && "liner-arrive")}>{links}</div>}
       {info.summary ? (
         <p

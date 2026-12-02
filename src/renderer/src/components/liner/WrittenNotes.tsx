@@ -21,6 +21,7 @@ import {
 } from "@/components/notes/NotesText";
 import { TrackMeasures } from "./TrackMeasures";
 import { LINER_TITLE } from "./titles";
+import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
@@ -296,9 +297,12 @@ export function TheArtist({
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
-      <div className="flex flex-col gap-3" data-liner-artist-asking>
-        <div className={LINER_TITLE}>{name}</div>
-        <AskingLine />
+      <div className="flex items-start gap-5 min-w-0" data-liner-artist-asking>
+        <ArtistPortrait name={name} />
+        <div className="flex flex-col gap-3 flex-1 min-w-0">
+          <div className={LINER_TITLE}>{name}</div>
+          <AskingLine />
+        </div>
       </div>
     );
   const own = artistNotes(info);
@@ -308,8 +312,10 @@ export function TheArtist({
         info={info}
         name={name}
         quiet
-        // their logo at the tab's top right, beside the name, which stays the title
+        // their logo at the tab's top right, beside the name, which stays the title; their picture
+        // at the left, as the Track tab's cover
         logo={{ height: 36, maxWidth: 220, beside: true }}
+        picture={<ArtistPortrait name={name} />}
         arrives
         head={
           <div className={LINER_TITLE} data-liner-artist-name>
