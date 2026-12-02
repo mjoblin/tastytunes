@@ -17,7 +17,9 @@ import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
  *   seek to a point in the playing track (step four, its seconds), a volume step up or down,
  *   playing a track already in the queue (the queue view, step two: view and select), and with
  *   their own switch the controls that start music (step three): a preset, one of the app's
- *   playlists (and stopping one on its way into the queue), Wake, picking up where it left off;
+ *   playlists (and stopping one on its way into the queue), an album of the library from the Liner
+ *   Notes Album tab (0.18.0: the window's Play, or from one of its tracks), Wake, picking up where
+ *   it left off;
  *   and under that switch, standby and the app's own sleep timer (one of the window's lengths or
  *   the end of the track, the action and the fade the app's own settings).
  *   Nothing else is reachable: no level, no queue, preset or playlist edits, no settings.
@@ -40,6 +42,7 @@ export const DISPLAY_VERBS = [
   "playPreset",
   "playPlaylist",
   "stopPlaylist",
+  "playAlbum",
   "wake",
   "resume",
   "standby",
@@ -53,13 +56,41 @@ export const isDisplayVerb = (v: unknown): v is DisplayVerb =>
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length. */
+ *  timer's length; `album`, the album to play (playAlbum). */
 export interface DisplayVerbArgs {
   id?: number;
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;
+  album?: DisplayAlbumAsk;
 }
+
+/** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
+ *  holds it, and `from`, the track to start at by its place on the album (1 the first), else the
+ *  album from its start. Main plays only an album its index knows. */
+export interface DisplayAlbumAsk {
+  server: string;
+  id: string;
+  from?: number;
+}
+
+/** An album ask as a screen may send it: a server and an id of plain text of a sane length, and a
+ *  place a whole number from 1. */
+export const isAlbumAsk = (v: unknown): v is DisplayAlbumAsk => {
+  if (typeof v !== "object" || v == null) return false;
+  const a = v as Record<string, unknown>;
+  const text = (x: unknown, max: number): boolean =>
+    typeof x === "string" &&
+    x.length > 0 &&
+    x.length <= max &&
+    ![...x].some((c) => c.charCodeAt(0) < 32);
+  return (
+    text(a.server, 256) &&
+    text(a.id, 1024) &&
+    (a.from === undefined ||
+      (typeof a.from === "number" && Number.isSafeInteger(a.from) && a.from >= 1 && a.from <= 999))
+  );
+};
 
 /** A sleep timer's length as a screen may ask for it: one of the window's (SLEEP_DURATIONS), in
  *  minutes, or "track" for the end of the playing track. */
@@ -100,6 +131,10 @@ export interface DisplayControl {
   /** The app's playlists, under the same switch, while the streamer is on (loading one doesn't
    *  wake it); null otherwise. */
   playlists: DisplayPlaylistRow[] | null;
+  /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
+   *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
+   *  otherwise. */
+  albums?: boolean;
   /** With Presets, playlists and power on, while the streamer isn't playing for the page: "ready", the app is
    *  connected to a streamer in standby, so Wake works; "unreachable", the app isn't connected (in
    *  Cambridge's default Eco standby the streamer leaves the network), so the screen says so and

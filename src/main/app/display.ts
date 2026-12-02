@@ -18,7 +18,7 @@ import { isDeviceArt } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus } from "@shared/ipc";
-import { playlistTotalSecs, type AppSettings } from "@shared/model";
+import { orderTracks, playlistTotalSecs, type AppSettings } from "@shared/model";
 import { activeSourceId, isCbusMode, isPreAmpMode } from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
@@ -36,7 +36,10 @@ import { DisplayServer } from "../servers/displayServer";
 import { ScreenBook, storedScreens } from "../servers/displayScreens";
 import { lanAddress } from "../servers/lanAddress";
 import { alsoHearSettings, broadcastDisplayScreens, broadcastDisplayStatus } from "./broadcast";
-import { connectedHost, deviceManager } from "./runtime";
+import { connectedHost, deviceManager, streamerHost } from "./runtime";
+import { pools } from "../media/mediaIndex";
+import { browseChildrenOf } from "../media/upnpBrowser";
+import { freshObjectId } from "../servers/mcp/toolkit";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -235,6 +238,9 @@ function controlFor(screen: string | null): DisplayControl {
     queue: queueHere(),
     presets: starts ? presetsHere() : null,
     playlists: starts ? playlistsHere() : null,
+    // an album from the Liner Notes Album tab, under the same switch, while there is a streamer to
+    // play it (a play wakes it, as the window's does)
+    albums: starts && deviceManager.connectionNow.phase === "connected",
     wake: !starts
       ? null
       : wakeCanWork()
@@ -249,12 +255,34 @@ function controlFor(screen: string | null): DisplayControl {
 
 const log = (text: string): void => deviceManager.log("info", "display", text);
 
+/**
+ * AN ALBUM PLAYED FOR A SCREEN (0.18.0, the Liner Notes Album tab): as the agents' play_media plays
+ * one, its own browse giving the ids (one rotted by a re-mounted drive found again first), from the
+ * track at `from` on it or from its first; the streamer woken first, as the window's queue write
+ * does; a large album's ask taken as no (a screen has nothing to confirm it with).
+ */
+async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
+  await deviceManager.ensureAwake();
+  const fresh = await freshObjectId(streamerHost(), udn, id);
+  if ("error" in fresh) throw new Error(fresh.error);
+  const listed = await browseChildrenOf(streamerHost(), udn, fresh.id);
+  const tracks = orderTracks(
+    (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),
+  );
+  const target = tracks[(from ?? 1) - 1] ?? tracks[0];
+  if (target)
+    await deviceManager.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id, {
+      confirmLarge: false,
+    });
+  else await deviceManager.queueAdd(udn, fresh.id, "REPLACE", undefined, { confirmLarge: false });
+}
+
 /** A screen's verb, past the route's checks. */
 function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -313,10 +341,34 @@ function steer(
     verb === "playPreset" ||
     verb === "playPlaylist" ||
     verb === "stopPlaylist" ||
+    verb === "playAlbum" ||
     verb === "wake" ||
     verb === "resume"
   ) {
     if (!s.displayControlPresets) return { refused: "presets" };
+    if (verb === "playAlbum") {
+      // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
+      // row's, from there); only one the index knows, never an id the page made up
+      const known = album
+        ? (pools()
+            .find((p) => p.udn === album.server)
+            ?.albums.find((a) => a.id === album.id) ?? null)
+        : null;
+      const why = !known
+        ? "nothing to do (not an album of the library)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      const at = album?.from != null ? ` from track ${album.from}` : "";
+      log(
+        `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
+      );
+      if (why || !known || !album) return { refused: "nothing" };
+      void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
+        log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
+      );
+      return { done: true };
+    }
     if (verb === "stopPlaylist") {
       // a playlist on its way into the queue, stopped: the window's Stop loading (what is already
       // in the queue stays, as there)

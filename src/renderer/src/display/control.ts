@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  DisplayAlbumAsk,
   DisplayControl,
   DisplayControlAnswer,
   DisplayVerb,
@@ -75,7 +76,7 @@ export const POST_MS = 4_000;
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
  *  playlist, which carries its own id (playPlaylist), and the sleep timer, its length (sleepIn). */
-export type ButtonVerb = Exclude<DisplayVerb, "seek" | "playPlaylist" | "sleep">;
+export type ButtonVerb = Exclude<DisplayVerb, "seek" | "playPlaylist" | "playAlbum" | "sleep">;
 
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
   post({ verb, ...(id != null ? { id } : {}) });
@@ -88,6 +89,11 @@ export const seekTo = (secs: number): Promise<DisplayControlAnswer | null> =>
 /** One of the app's playlists, by its id: the window's Play, which replaces the queue. */
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playPlaylist", id });
+
+/** An album of the library, from the Liner Notes Album tab: the window's Play, from its first track
+ *  or from the one at `from` (its place on the album, 1 the first). */
+export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playAlbum", album: ask });
 
 /** The app's sleep timer, for one of the window's lengths or to the end of the track: its action
  *  and its fade are the app's own settings. */
@@ -103,6 +109,7 @@ async function post(what: {
   id?: number | string;
   secs?: number;
   minutes?: SleepChoice;
+  album?: DisplayAlbumAsk;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

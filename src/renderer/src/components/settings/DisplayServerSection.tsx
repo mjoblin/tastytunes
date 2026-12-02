@@ -233,7 +233,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
           )}
           <Toggle
             label="Presets, playlists and power"
-            hint="Play presets and playlists from these screens, set the sleep timer, and put the streamer in standby or wake it."
+            hint="Play presets, playlists and albums from these screens, set the sleep timer, and put the streamer in standby or wake it."
             checked={settings.displayControlPresets}
             onChange={(displayControlPresets) => void save({ displayControlPresets })}
           />

@@ -8,6 +8,7 @@ import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
 import { playAlbumFrom } from "@/lib/mediaActions";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { useAlbumPlayHere } from "@/lib/pageAlbumPlay";
 import { drTone } from "@/components/media/Waveform";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
@@ -131,15 +132,20 @@ function TrackList({
   keys: readonly string[];
   playing: number;
 }): React.JSX.Element {
+  // a second screen plays only where the app lets it start music (lib/pageAlbumPlay, decisions/
+  // 0018): there a row plays the album from its place, else it plays nothing
+  const pagePlay = useAlbumPlayHere();
+  const page = onDisplayPage();
   return (
     <ol className="flex flex-col" data-liner-tracks>
       {copy.tracks.map((t, i) => (
         <li key={t.id}>
           <button
             type="button"
-            // a second screen only looks (decision 0018): its rows play nothing
-            disabled={onDisplayPage()}
-            onClick={() => void playAlbumFrom(copy.album, t)}
+            disabled={page && !pagePlay}
+            onClick={() =>
+              page ? pagePlay?.(copy.album, i + 1) : void playAlbumFrom(copy.album, t)
+            }
             data-liner-track-row={i}
             data-playing={i === playing || undefined}
             className={cx(

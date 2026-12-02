@@ -23,7 +23,8 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, useControl } from "./control";
+import { hearControl, playAlbum, useControl } from "./control";
+import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { followApp } from "./live";
 import {
   drawsScenes,
@@ -188,6 +189,23 @@ function Page(): React.JSX.Element {
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
   const [locked] = useLocked();
+  // an album played from the Liner Notes Album tab, where the app lets this screen start music
+  // (lib/pageAlbumPlay: the screen's components read the offer, never the page's control)
+  useEffect(() => {
+    offerAlbumPlay(
+      control.albums && !locked
+        ? (album, from) => {
+            if (!album.serverUdn) return;
+            void playAlbum({
+              server: album.serverUdn,
+              id: album.id,
+              ...(from != null ? { from } : {}),
+            });
+          }
+        : null,
+    );
+    return () => offerAlbumPlay(null);
+  }, [control.albums, locked]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");

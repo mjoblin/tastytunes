@@ -3,6 +3,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 import {
+  isAlbumAsk,
   isDisplayVerb,
   isPlaylistId,
   isSleepChoice,
@@ -126,8 +127,9 @@ const SCREEN_COOKIE = "tt_screen";
 /** The one write route, and the header its requests carry (a form can't send one). */
 export const CONTROL_PATH = "/api/control";
 export const CONTROL_HEADER = "x-tastytunes";
-/** A verb's body is a few bytes; anything longer isn't one. */
-const MAX_CONTROL_BODY = 512;
+/** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred; anything
+ *  longer isn't one. */
+const MAX_CONTROL_BODY = 2048;
 /** At most this many commands from one screen in a few seconds, volume steps fewer: a screen's
  *  runaway repeat stops here as well as on the page. */
 export const CONTROL_RATE = { count: 8, ms: 4_000 } as const;
@@ -627,6 +629,7 @@ export class DisplayServer {
       id?: unknown;
       secs?: unknown;
       minutes?: unknown;
+      album?: unknown;
       touch?: unknown;
     } | null;
     if (!body || !isDisplayVerb(body.verb)) return this.refuse(res, 400);
@@ -648,6 +651,10 @@ export class DisplayServer {
     // other verb takes one
     const minutes = verb === "sleep" && isSleepChoice(body.minutes) ? body.minutes : undefined;
     if (verb === "sleep" && minutes === undefined) return this.refuse(res, 400);
+    // an album is played by its server and index id (and the place of a track to start at), and
+    // no other verb takes one; main plays only an album its index knows
+    const album = verb === "playAlbum" && isAlbumAsk(body.album) ? body.album : undefined;
+    if (verb === "playAlbum" && album === undefined) return this.refuse(res, 400);
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -655,6 +662,7 @@ export class DisplayServer {
       secs: verb === "seek" ? secs : undefined,
       playlist,
       minutes,
+      album: album && { server: album.server, id: album.id, from: album.from },
     });
     this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)

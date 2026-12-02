@@ -40,6 +40,7 @@ import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_TITLE } from "./titles";
+import { useAlbumPlayHere } from "@/lib/pageAlbumPlay";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2; the Album tab since the architecture calls): the
@@ -141,8 +142,13 @@ export function RecordLeaf({
           {album && copy && (
             <>
               <AlbumChips copy={copy} />
-              {/* a second screen only looks: no play, heart, playlist, preset or chooser there */}
-              {!onDisplayPage() && <AlbumActions copy={copy} subject={subject} />}
+              {/* a second screen only looks, but for Play where the app lets it start music: no
+                  heart, playlist, preset or chooser there */}
+              {onDisplayPage() ? (
+                <PageAlbumPlay copy={copy} />
+              ) : (
+                <AlbumActions copy={copy} subject={subject} />
+              )}
               <EtchedLine copy={copy} record={record ?? null} />
             </>
           )}
@@ -299,6 +305,24 @@ function AlbumChips({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
       ))}
       {dr != null && dr.dr > 0 && <DrChip dr={dr.dr} of="album" />}
       {dr?.lufs != null && <LufsChip lufs={dr.lufs} />}
+    </div>
+  );
+}
+
+/** A second screen's Play, where the app lets it start music (lib/pageAlbumPlay): the album from
+ *  its first track, a finger's size. Nothing where it may not. */
+function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
+  const play = useAlbumPlayHere();
+  if (!play) return null;
+  return (
+    <div className="flex" data-liner-page-play>
+      <button
+        type="button"
+        onClick={() => play(copy.album, null)}
+        className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-semibold text-bg motion-safe:active:scale-95"
+      >
+        <Play size={16} fill="currentColor" /> Play album
+      </button>
     </div>
   );
 }

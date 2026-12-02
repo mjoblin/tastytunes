@@ -80,6 +80,7 @@ async function rig(
     secs?: number;
     playlist?: string;
     minutes?: number | "track";
+    album?: { server: string; id: string; from?: number };
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -158,7 +159,7 @@ async function rig(
       );
     },
     controlFor: () => control.now,
-    steer: (screen, name, verb, { id, secs, playlist, minutes }) => {
+    steer: (screen, name, verb, { id, secs, playlist, minutes, album }) => {
       steered.push({
         screen,
         name,
@@ -167,6 +168,7 @@ async function rig(
         ...(secs !== undefined ? { secs } : {}),
         ...(playlist !== undefined ? { playlist } : {}),
         ...(minutes !== undefined ? { minutes } : {}),
+        ...(album !== undefined ? { album } : {}),
       });
       return { done: true };
     },
@@ -221,6 +223,7 @@ async function rig(
       id?: unknown;
       secs?: unknown;
       minutes?: unknown;
+      album?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -240,6 +243,7 @@ async function rig(
         ...("id" in opts ? { id: opts.id } : {}),
         ...("secs" in opts ? { secs: opts.secs } : {}),
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
+        ...("album" in opts ? { album: opts.album } : {}),
       }),
     });
   /** /api/live's first bytes, then whether the stream ended. */
@@ -548,6 +552,31 @@ describe("Display on other screens' server", () => {
     expect(steered.map((x) => [x.verb, x.playlist, x.id])).toEqual([
       ["playPlaylist", id, undefined],
       ["stopPlaylist", undefined, undefined],
+    ]);
+  });
+
+  it("plays an album by its server and index id, from a track's place or its start; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const album = { server: "uuid:4d696e69-444c-164e-9d41-001c42b1d5f6", id: "1$12$3" };
+    expect((await steer("playAlbum")).status).toBe(400);
+    for (const bad of [
+      "1$12$3",
+      { server: "", id: "1" },
+      { server: album.server },
+      { ...album, from: 0 },
+      { ...album, from: 2.5 },
+      { ...album, from: "2" },
+      { ...album, id: "a\u0000b" },
+    ])
+      expect((await steer("playAlbum", { album: bad })).status).toBe(400);
+    expect((await steer("playAlbum", { album })).status).toBe(200);
+    expect((await steer("playAlbum", { album: { ...album, from: 4 } })).status).toBe(200);
+    // a playlist's verb never carries an album
+    await steer("playPlaylist", { id: "0b8e2c4a", album });
+    expect(steered.map((x) => [x.verb, x.album])).toEqual([
+      ["playAlbum", album],
+      ["playAlbum", { ...album, from: 4 }],
+      ["playPlaylist", undefined],
     ]);
   });
 

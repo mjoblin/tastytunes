@@ -9,8 +9,9 @@ import { usePlayingDr } from "@/components/media/waveformAnalysis";
 /**
  * ONE THING YOU MAY NOT KNOW (0.18.0, Liner Notes step 4): a line about the track playing, built
  * from facts the app already holds and the leaf doesn't already say, never written prose: your
- * most played track on the album, its most or least dynamic, its shortest or longest, its opening
- * or closing track. Personal first, then the measured, then the plain. With more than one, "1 of
+ * most played track on the album, its most or least dynamic, its shortest or longest. Personal
+ * first, then the measured, then the plain; never what the track list says at a glance (the
+ * opening or the closing track). With more than one, "1 of
  * 3" with its arrow shows the next, and Show all lists them in place. Nothing when none applies.
  */
 export function YouMayNotKnow({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
@@ -109,15 +110,13 @@ export function useMayNotKnow(copy: TrackOnCopy | null): string[] {
     const least = onlyExtreme(drs, "min");
     if (most === at) out.push(`The most dynamic track on the album, DR${drs[at]}`);
     else if (least === at) out.push(`The least dynamic track on the album, DR${drs[at]}`);
-    // plain: the shortest or longest, the opening or closing
+    // plain: the shortest or longest (not the opening or the closing track: the list says so)
     const secs = tracks.map((t) => t.durationSecs ?? null);
     const longest = onlyExtreme(secs, "max");
     const shortest = onlyExtreme(secs, "min");
     if (longest === at) out.push(`The longest track on the album, at ${fmtTime(secs[at] ?? 0)}`);
     else if (shortest === at)
       out.push(`The shortest track on the album, at ${fmtTime(secs[at] ?? 0)}`);
-    if (at === 0) out.push(`The opening track, of ${tracks.length}`);
-    else if (at === tracks.length - 1) out.push(`The closing track, of ${tracks.length}`);
     return out;
   }, [copy, stats, drs]);
 }
