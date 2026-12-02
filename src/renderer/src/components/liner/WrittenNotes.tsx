@@ -234,12 +234,14 @@ export function AlbumAbout({
           />
         </LinkRow>
       )}
-      {/* the year and label are the etched line's, the albums around it the run's (AlbumRun) */}
+      {/* the year and label are the etched line's where there is a library copy to etch, the notes'
+          own line where there isn't (an album only played, not held); the albums around it the
+          run's (AlbumRun) */}
       <AlbumNotesText
         info={info}
         artist={names?.artist ?? null}
         quiet
-        facts={false}
+        facts={!copy}
         neighbors={false}
       />
       <AlbumRun
