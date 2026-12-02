@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { app, dialog, nativeImage, type BrowserWindow, type NativeImage } from "electron";
 import { PICKED_ART } from "@shared/artUrl";
@@ -44,6 +45,29 @@ export function pickedPath(file: string): string | null {
   if (!FILE_NAME.test(file)) return null;
   const path = join(pickedDir(), file);
   return existsSync(path) ? path : null;
+}
+
+/** A picked file's media types, by its extension. */
+const PICKED_TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".svg": "image/svg+xml",
+};
+
+/** A picked picture's bytes and type by its address (tt-art://picked/<file>), read only from the
+ *  folder the app copied it into, by a name the app made; null for anything else. The window's
+ *  scheme (app/artProtocol) and a second screen's pictures (app/display) both read it here. */
+export async function readPicked(url: string): Promise<{ bytes: Buffer; type: string } | null> {
+  if (!url.startsWith(PICKED_ART)) return null;
+  const path = pickedPath(decodeURIComponent(url.slice(PICKED_ART.length)));
+  if (!path) return null;
+  try {
+    return { bytes: await readFile(path), type: PICKED_TYPES[extname(path)] ?? "image/jpeg" };
+  } catch {
+    return null;
+  }
 }
 
 /** Whether something sent from a window is a choice the app could have made. */

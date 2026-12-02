@@ -1261,16 +1261,29 @@ export function SleepControls({
   const bottom = "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)";
   return (
     <>
+      {/* THE MARK AND WHY, ALWAYS: a screen come back to after a while says what is going on
+          without a touch (the streamer asleep, out of reach, the app unheard), dimmer until a
+          touch brings the buttons; the page's rest dims it further and drifts it, as it does any
+          still picture (display/rest) */}
       <div
-        aria-hidden
         data-page-sleep-mark
         className={cx(
-          "pointer-events-none absolute inset-0 grid place-items-center",
-          shown ? "opacity-100" : "opacity-0",
+          "pointer-events-none absolute inset-0 grid place-items-center px-4",
+          shown ? "opacity-100" : "opacity-70",
         )}
         style={{ transition: shown ? DIM_IN : DIM_OUT }}
       >
-        <TtMark className="text-[64px] text-ink opacity-40" />
+        <div className="flex flex-col items-center gap-5">
+          <span aria-hidden>
+            <TtMark className="text-[64px] text-ink opacity-40" />
+          </span>
+          <p
+            data-page-dark-line
+            className="max-w-[min(36rem,90vw)] text-center text-[15px] leading-snug text-dim"
+          >
+            {line}
+          </p>
+        </div>
       </div>
       {presets && presetsFade.mounted && (
         <ListPanel
@@ -1293,12 +1306,6 @@ export function SleepControls({
         )}
         style={{ bottom }}
       >
-        <p
-          data-page-dark-line
-          className="mb-1 max-w-[min(36rem,90vw)] text-center text-[15px] leading-snug text-dim"
-        >
-          {line}
-        </p>
         {resume && (
           <button
             type="button"

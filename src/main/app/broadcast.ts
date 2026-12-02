@@ -1,6 +1,6 @@
 import { BrowserWindow } from "electron";
 import type { DisplayScreens } from "@shared/displayControl";
-import { IPC, type DisplayStatus } from "@shared/ipc";
+import { IPC, type DisplayStatus, type PushMessage } from "@shared/ipc";
 import type { AlbumDr, AppSettings } from "@shared/model";
 import { listeningRecord } from "../data/listeningRecord";
 
@@ -77,4 +77,19 @@ export function wireListeningPushes(): void {
     for (const w of BrowserWindow.getAllWindows())
       w.webContents.send(IPC.push, { kind: "playEvent", event });
   });
+}
+
+/** Beyond the windows, whatever else hears main's own pushes (Display on other screens' open pages,
+ *  app/display, which passes on what a page may hear): wired once, where it is made. */
+const pushesHeard: Array<(msg: PushMessage) => void> = [];
+export function alsoHearPushes(hear: (msg: PushMessage) => void): void {
+  pushesHeard.push(hear);
+}
+
+/** An artist's picture changed (chosen, reset, its chosen copy kept): every window and every second
+ *  screen asks for it again, so a choice made in one place shows in every other. */
+export function broadcastArtistPicture(name: string): void {
+  const msg: PushMessage = { kind: "artistPicture", name };
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
+  for (const hear of pushesHeard) hear(msg);
 }

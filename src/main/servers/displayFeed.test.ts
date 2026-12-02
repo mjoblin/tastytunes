@@ -89,6 +89,11 @@ describe("what a screen on the network may see", () => {
     expect(JSON.stringify(conn)).not.toContain("10.0.0.2");
     const ps = displayPush({ kind: "playState", data: snap.playState! }, art);
     expect(JSON.stringify(ps)).not.toContain("192.168.1.5");
+    // an artist's picture changed: the name alone, so the page asks for it again
+    expect(displayPush({ kind: "artistPicture", name: "Keane" }, art)).toEqual({
+      kind: "artistPicture",
+      name: "Keane",
+    });
   });
 
   it("names every field it passes: one a firmware adds stays in the app", () => {

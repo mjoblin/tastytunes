@@ -14,7 +14,7 @@ import {
   type DisplayVerbArgs,
   type PowerFacts,
 } from "@shared/displayControl";
-import { isDeviceArt } from "@shared/artUrl";
+import { isDeviceArt, PICKED_ART } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus } from "@shared/ipc";
@@ -35,7 +35,13 @@ import { displayToken, getSettings, newDisplayToken } from "../data/persist";
 import { DisplayServer } from "../servers/displayServer";
 import { ScreenBook, storedScreens } from "../servers/displayScreens";
 import { lanAddress } from "../servers/lanAddress";
-import { alsoHearSettings, broadcastDisplayScreens, broadcastDisplayStatus } from "./broadcast";
+import {
+  alsoHearPushes,
+  alsoHearSettings,
+  broadcastDisplayScreens,
+  broadcastDisplayStatus,
+} from "./broadcast";
+import { readPicked } from "../data/artistChoices";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { pools } from "../media/mediaIndex";
 import { browseChildrenOf } from "../media/upnpBrowser";
@@ -444,12 +450,15 @@ export const displayServer = new DisplayServer({
   read: pageRead,
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,
+  // a picture chosen for an artist is the app's own copy, read from its folder; the rest fetched
   picture: (url) =>
-    fetchPicture(url, artHostTrust(connectedHost()), {
-      maxBytes: MAX_PICTURE_BYTES,
-      timeoutMs: 8_000,
-      logged: false,
-    }),
+    url.startsWith(PICKED_ART)
+      ? readPicked(url)
+      : fetchPicture(url, artHostTrust(connectedHost()), {
+          maxBytes: MAX_PICTURE_BYTES,
+          timeoutMs: 8_000,
+          logged: false,
+        }),
   // a list's row or card: the window's own thumbnail cache, keyed as the window's queue rows key
   // it (by the address), so a picture either drew is on disk for the other, and the streamer's
   // own art server is asked one picture at a time
@@ -483,6 +492,8 @@ export const displayServer = new DisplayServer({
 // a settings change reaches every open page as it reaches the windows (the theme, the accent,
 // the display font, the Lyrics switch)
 alsoHearSettings((settings) => displayServer.push({ kind: "settings", settings }));
+// and main's own pushes a page may hear (an artist's picture changed), passed on as it reduces them
+alsoHearPushes((msg) => displayServer.push(msg));
 // the controls' switch or the display's own turned off: nothing is asked about any more (each
 // screen hears "off" with the settings, or is let go, and the route refuses from now)
 alsoHearSettings((settings) => {

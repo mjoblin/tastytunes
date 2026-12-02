@@ -558,6 +558,9 @@ interface TTState {
   /** Bumped when main remade the stored analyses' summaries (the rows' measured facts read
    *  again: useKnownStats). */
   analysisStatsEpoch: number;
+  /** The last artist whose picture changed anywhere (main's artistPicture push), counted, so
+   *  lib/artistPictures asks for it again in every window and on every second screen. */
+  artistPictureChange: { name: string; n: number } | null;
   setAlbumDr: (map: Record<string, AlbumDr>) => void;
   setAlbumDrEntry: (key: string, entry: AlbumDr) => void;
   /** EXPERIMENT: the running sweep's position (null = idle). */
@@ -994,6 +997,7 @@ export const useStore = create<TTState>((set, get) => ({
   bumpReleaseNonce: () => set((s) => ({ releaseNonce: s.releaseNonce + 1 })),
   albumDr: {},
   analysisStatsEpoch: 0,
+  artistPictureChange: null,
   setAlbumDr: (albumDr) => set({ albumDr }),
   setAlbumDrEntry: (key, entry) => set((s) => ({ albumDr: { ...s.albumDr, [key]: entry } })),
   analysisProgress: null,
@@ -1234,6 +1238,11 @@ export const useStore = create<TTState>((set, get) => ({
           return { albumDr: { ...s.albumDr, [msg.key]: msg.entry } };
         case "analysisStats":
           return { analysisStatsEpoch: s.analysisStatsEpoch + 1 };
+        case "artistPicture":
+          // asked again by lib/artistPictures, which watches this
+          return {
+            artistPictureChange: { name: msg.name, n: (s.artistPictureChange?.n ?? 0) + 1 },
+          };
         case "listening":
           return { listeningStats: msg.data };
         case "playStats":

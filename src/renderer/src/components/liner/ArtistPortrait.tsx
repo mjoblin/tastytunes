@@ -17,7 +17,9 @@ export function ArtistPortrait({ name }: { name: string }): React.JSX.Element {
     <div className="w-full max-w-[250px]">
       <div className={LINER_SLEEVE} data-liner-artist-picture={picture ? "" : undefined}>
         <ArtImage
-          src={picture ? artSrc(picture, 250) : null}
+          // the app's 480 px copy (lib/artSrc's card tier): a photo from Wikimedia can be an
+          // original of many megabytes, more than a second screen is sent as it is
+          src={picture ? artSrc(picture, 240) : null}
           className="w-full h-full object-cover"
           portraitTop
           fallback={

@@ -189,6 +189,9 @@ export type PushMessage =
   /** An album's DR, recorded by main the moment its last track was measured (2026-10-12). */
   | { kind: "albumDr"; key: string; entry: AlbumDr }
   | { kind: "analysisStats" }
+  /** An artist's picture changed (chosen, reset, or its chosen copy kept): every window and every
+   *  second screen asks for it again (lib/artistPictures). */
+  | { kind: "artistPicture"; name: string }
   | { kind: "listening"; data: ListeningRecordStats }
   /** The record's aggregate, whole (after a clear) — the reading surfaces' seed. */
   | { kind: "playStats"; data: PlayStats }

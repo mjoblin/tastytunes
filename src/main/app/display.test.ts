@@ -33,6 +33,7 @@ vi.mock("./runtime", () => ({
   },
 }));
 vi.mock("./broadcast", () => ({
+  alsoHearPushes: () => {},
   alsoHearSettings: () => {},
   broadcastDisplayScreens: () => {},
   broadcastDisplayStatus: (s: DisplayStatus) => h.statuses.push(s),

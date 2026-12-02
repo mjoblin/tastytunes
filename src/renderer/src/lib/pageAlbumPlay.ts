@@ -8,7 +8,10 @@ import type { MediaNode } from "@shared/model";
  * never reach into the page's own control (display/control). In the window, and on a page not
  * allowed, there is no offer: null.
  */
-export type AlbumPlay = (album: MediaNode, from: number | null) => void;
+export type AlbumPlay = (album: MediaNode, from: number | null) => Promise<AlbumPlayHeard>;
+
+/** What came of a play: the app started it, said no, or never answered. */
+export type AlbumPlayHeard = "done" | "refused" | "unheard";
 
 let offered: AlbumPlay | null = null;
 const heard = new Set<() => void>();

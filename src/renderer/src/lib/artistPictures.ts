@@ -137,9 +137,20 @@ export function useArtistPicture(name: string | null | undefined): string | null
 
 /** Main's answer as it stands: undefined while it is being asked (the artist page waits for
  *  it rather than drawing a picture it may replace a moment later), null for none. */
+/** The last picture change heard (the store's count), so many hooks ask again once. */
+let seenChange = 0;
+
 export function useArtistPictureAnswer(name: string | null | undefined): string | null | undefined {
   const k = name ? nameKey(name) : null;
   const mediaIndex = useStore((s) => s.mediaIndex);
+  // a picture changed anywhere (chosen in another window, or on the computer while a second screen
+  // shows it): asked again, once however many rows watch
+  const change = useStore((s) => s.artistPictureChange);
+  useEffect(() => {
+    if (!change || seenChange === change.n) return;
+    seenChange = change.n;
+    refreshArtistPicture(change.name);
+  }, [change]);
   useEffect(() => {
     if (seenIndex === mediaIndex) return;
     const changed = seenIndex != null;

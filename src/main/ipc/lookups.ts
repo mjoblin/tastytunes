@@ -66,6 +66,7 @@ import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
 import { syncDisplay } from "../app/display";
+import { broadcastArtistPicture } from "../app/broadcast";
 
 /** Internet lookups, each behind its own switch: lyrics, ListenBrainz, artist, album, disc and track context, cover art, radio directories, embedded and fetched pictures, and the lookup caches. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 
@@ -158,6 +159,7 @@ export function registerLookupsIpc(): void {
     if (typeof name !== "string" || !name.trim() || name.length > 500) return false;
     if (choice === null) {
       setChoice(name, null);
+      broadcastArtistPicture(name);
       return true;
     }
     if (!isArtistChoice(choice)) return false;
@@ -166,11 +168,15 @@ export function registerLookupsIpc(): void {
       if (!(await offeredImages(name)).includes(choice.url)) return false;
     }
     setChoice(name, choice);
-    // the copy it draws from, kept in the background: the address draws until it is there
+    broadcastArtistPicture(name);
+    // the copy it draws from, kept in the background: the address draws until it is there, and
+    // every window and screen hears again once it is (its address changes)
     void keepChoiceCopy(name, {
       pools: mediaIndex.pools(),
       photos: getSettings().artistInfo,
       streamer: connectedHost(),
+    }).then((kept) => {
+      if (kept) broadcastArtistPicture(name);
     });
     return true;
   });

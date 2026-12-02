@@ -279,6 +279,9 @@ export function displayPush(msg: PushMessage, art: ArtRegistry): PushMessage | n
       return { kind: "settings", settings: displaySettings(msg.settings) };
     case "mediaIndex":
       return { kind: "mediaIndex", statuses: displayIndexes(msg.statuses) };
+    // a name alone: the page asks for the picture again through its read
+    case "artistPicture":
+      return { kind: "artistPicture", name: msg.name };
     default:
       return null;
   }

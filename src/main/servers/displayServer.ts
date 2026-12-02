@@ -14,6 +14,7 @@ import {
   type DisplayVerb,
   type DisplayVerbArgs,
 } from "@shared/displayControl";
+import { PICKED_ART } from "@shared/artUrl";
 import { splitRadioTitle } from "@shared/elsewhere";
 import { PAGE_READS, type PushMessage, type Snapshot } from "@shared/ipc";
 import type { ArtTier } from "../lookups/artThumbs";
@@ -654,7 +655,11 @@ export class DisplayServer {
     // an album is played by its server and index id (and the place of a track to start at), and
     // no other verb takes one; main plays only an album its index knows
     const album = verb === "playAlbum" && isAlbumAsk(body.album) ? body.album : undefined;
-    if (verb === "playAlbum" && album === undefined) return this.refuse(res, 400);
+    if (verb === "playAlbum" && album === undefined) {
+      // said in the log, unlike a malformed button's verb: an album ask carries what a page made
+      this.deps.log("an album to play from a screen refused: not a server, an id and a place");
+      return this.refuse(res, 400);
+    }
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -845,7 +850,8 @@ export class DisplayServer {
   private noteAddresses(v: unknown, depth = 0): void {
     if (depth > 12 || v == null) return;
     if (typeof v === "string") {
-      if (!/^https?:\/\//i.test(v)) return;
+      // a web address, or a picture chosen for an artist and kept by the app (its own address)
+      if (!/^https?:\/\//i.test(v) && !v.startsWith(PICKED_ART)) return;
       const id = artIdOf(v);
       this.readIds.delete(id);
       this.readIds.set(id, v);
@@ -867,12 +873,13 @@ export class DisplayServer {
     return this.picture(res, id, url.searchParams.get("size"));
   }
 
-  /** A picture by the id handed out: its small copy when a list asks for one, else as it is. */
+  /** A picture by the id handed out: its small copy when a list asks for one, else as it is (a
+   *  picture the app kept for an artist always as it is: it has no web address to shrink from). */
   private async picture(res: ServerResponse, id: string, size: string | null): Promise<void> {
     const url = this.artIds.get(id) ?? this.coverIds.get(id) ?? this.readIds.get(id);
     const got = !url
       ? null
-      : isTier(size)
+      : isTier(size) && !url.startsWith(PICKED_ART)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
     if (!got) {

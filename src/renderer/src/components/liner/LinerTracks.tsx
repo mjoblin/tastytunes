@@ -144,7 +144,7 @@ function TrackList({
             type="button"
             disabled={page && !pagePlay}
             onClick={() =>
-              page ? pagePlay?.(copy.album, i + 1) : void playAlbumFrom(copy.album, t)
+              page ? void pagePlay?.(copy.album, i + 1) : void playAlbumFrom(copy.album, t)
             }
             data-liner-track-row={i}
             data-playing={i === playing || undefined}

@@ -194,14 +194,14 @@ function Page(): React.JSX.Element {
   useEffect(() => {
     offerAlbumPlay(
       control.albums && !locked
-        ? (album, from) => {
-            if (!album.serverUdn) return;
-            void playAlbum({
-              server: album.serverUdn,
-              id: album.id,
-              ...(from != null ? { from } : {}),
-            });
-          }
+        ? (album, from) =>
+            album.serverUdn
+              ? playAlbum({
+                  server: album.serverUdn,
+                  id: album.id,
+                  ...(from != null ? { from } : {}),
+                }).then((a) => (a == null ? "unheard" : "done" in a ? "done" : "refused"))
+              : Promise.resolve("refused")
         : null,
     );
     return () => offerAlbumPlay(null);
