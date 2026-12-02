@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Lru } from "@/lib/lru";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
+import { blurPixels, saturatePixels } from "@/lib/washBlur";
 
 /**
  * The ambient wash's art, BLURRED ONCE INTO A SMALL BITMAP instead of blurred
@@ -26,8 +27,8 @@ import { fetchArtSoon } from "@/lib/fetchArtSoon";
  *
  * HOW: fetch the art through the main process (it answers with a data URL —
  * the same door `useArtAccent` uses, and the reason the canvas isn't
- * CORS-tainted), draw it small with the canvas's own blur, and hand back a
- * ~160px pre-blurred bitmap. The layer that renders it carries no filter at
+ * CORS-tainted), draw it small, blur and saturate its pixels (lib/washBlur: the
+ * canvas's own filter is ignored by Safari), and hand back a ~160px pre-blurred bitmap. The layer that renders it carries no filter at
  * all. One canvas pass per track change replaces a filter pass per frame,
  * and it helps EVERY machine rather than only the ones we could detect.
  */
@@ -73,8 +74,8 @@ export function useBlurredArt(src: string | null | undefined): string | null {
 }
 
 /**
- * Draw the cover into a small canvas through a real Gaussian blur. 160px is
- * chosen against the effect it replaces: a 100px blur over a ~1600px window
+ * Draw the cover into a small canvas through a Gaussian blur (three box passes,
+ * lib/washBlur). 160px is chosen against the effect it replaces: a 100px blur over a ~1600px window
  * leaves roughly sixteen distinguishable features across, so a bitmap of this
  * order carries every bit of structure the old wash had. The saturate is baked
  * in for the same reason the blur is — a live `saturate()` cost 3.2x on its own.
@@ -85,16 +86,26 @@ async function bake(dataUrl: string): Promise<string | null> {
   await img.decode();
 
   const size = 160;
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  // Inset the draw so the blur has real pixels to pull from at the edges;
-  // without it the kernel samples transparent black and the wash gets a dark
-  // frame around it.
-  ctx.filter = "blur(14px) saturate(1.4)";
+  // Drawn larger than the bitmap and blurred whole, then its middle kept, so the blur has real
+  // pixels to pull from at the edges (the canvas filter's inset draw, as it was).
   const pad = Math.round(size * 0.22);
-  ctx.drawImage(img, -pad, -pad, size + pad * 2, size + pad * 2);
-  return canvas.toDataURL("image/jpeg", 0.7);
+  const work = size + pad * 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = work;
+  canvas.height = work;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(img, 0, 0, work, work);
+  // the blur and saturation in the pixels (lib/washBlur): Safari's canvas ignores ctx.filter, and
+  // a second screen's wash on an iPad was the sharp cover
+  const pixels = ctx.getImageData(0, 0, work, work);
+  blurPixels(pixels.data, work, work, 14);
+  saturatePixels(pixels.data, 1.4);
+  const out = document.createElement("canvas");
+  out.width = size;
+  out.height = size;
+  const octx = out.getContext("2d");
+  if (!octx) return null;
+  octx.putImageData(pixels, -pad, -pad);
+  return out.toDataURL("image/jpeg", 0.7);
 }

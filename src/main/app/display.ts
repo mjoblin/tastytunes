@@ -6,6 +6,7 @@ import {
   powerVerb,
   queueWindow,
   screenCode,
+  twinned,
   type DisplayControl,
   type DisplayControlAnswer,
   type DisplayScreen,
@@ -208,8 +209,9 @@ function resumeHere(): DisplayControl["resume"] {
 function controlFor(screen: string | null): DisplayControl {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
-  // the short code the page shows while it asks, as the prompt and Settings show it
-  const code = screen ? screenCode(screen) : null;
+  // the short code the page shows while it asks, as the prompt and Settings show it: only where
+  // another screen shares its name (twinned), the one case it tells two apart
+  const code = screen && twinned(screen, screenBook.known()) ? screenCode(screen) : null;
   if (state !== "allowed")
     return {
       state,

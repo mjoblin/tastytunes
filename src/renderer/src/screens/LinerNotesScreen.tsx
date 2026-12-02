@@ -103,6 +103,8 @@ export function LinerNotesScreen(): React.JSX.Element {
           <Segmented<LinerTab>
             className="w-fit"
             even
+            // a finger's size on a tablet (44 px tall)
+            size={onDisplayPage() ? "touch" : "md"}
             value={tab}
             onChange={setLinerTab}
             options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
@@ -205,10 +207,23 @@ function Pages({
   return (
     <div
       ref={page}
-      className={cx("flex-1 min-h-0 overflow-y-auto pb-10", gutter())}
+      className={cx(
+        // on a second screen the panel scrolls inside its own rounded edges, the whole of it
+        // always in view; in the window the screen scrolls, the panel with it
+        onDisplayPage()
+          ? "flex-1 min-h-0 flex flex-col pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]"
+          : "flex-1 min-h-0 overflow-y-auto pb-10",
+        gutter(),
+      )}
       data-liner-page={tab}
     >
-      <div className="max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]">
+      <div
+        className={cx(
+          "max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]",
+          onDisplayPage() && "w-full min-h-0 overflow-y-auto overscroll-contain",
+        )}
+        data-liner-panel
+      >
         {tab === "track" && (
           <>
             <ThisTrack subject={subject} copy={copy} />

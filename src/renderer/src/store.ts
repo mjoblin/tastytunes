@@ -538,11 +538,6 @@ interface TTState {
   /** The screen letting go of a hold on its own (the album held began playing): no history step,
    *  the tab kept. */
   releaseLinerHold: () => void;
-  /** The booklet reader asked for (a second screen's Booklet button, 0.18.0): it waits, however
-   *  late the Album tab mounts, until the tab opens the reader at the first scan once the scans
-   *  are there and takes it; closing the screen takes it back. */
-  linerReaderAsked: boolean;
-  askLinerReader: (asked: boolean) => void;
   setLinerTab: (tab: LinerTab) => void;
   setDiagnosticsOpen: (open: boolean) => void;
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
@@ -972,9 +967,6 @@ export const useStore = create<TTState>((set, get) => ({
     })),
   setLinerTab: (linerTab) =>
     set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),
-  linerReaderAsked: false,
-  askLinerReader: (linerReaderAsked) =>
-    set((s) => (s.linerReaderAsked === linerReaderAsked ? {} : { linerReaderAsked })),
   // the screen letting go of a hold leaves no step, and takes back one that would now be the
   // screen as it is (held on the album that then began playing): Back never does nothing
   releaseLinerHold: () =>

@@ -285,13 +285,12 @@ export function AlbumNotesText({
           )}
         </div>
       )}
+      {/* the genres in the album's own light tint, no ring: words about the album, told apart
+          from the link chips above them, which are rings to press */}
       {info.genres.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5" data-album-genres>
           {info.genres.map((g) => (
-            <span
-              key={g}
-              className="microlabel px-2 py-0.5 rounded-full ring-1 ring-edge bg-panel/70 text-faint"
-            >
+            <span key={g} className="microlabel px-2 py-0.5 rounded-full bg-accent/[0.12] text-dim">
               {g}
             </span>
           ))}
@@ -335,7 +334,9 @@ export function ArtistNotesText({
   info: ArtistInfo;
   /** The name the notes were asked by. */
   name: string;
-  logo: { height: number; maxWidth: number };
+  /** Their logo's size, and where: above the name, or `beside` it at the right, the top right of
+   *  the surface (the Liner Notes Artist tab), the name staying the title. */
+  logo: { height: number; maxWidth: number; beside?: boolean };
   head?: React.ReactNode;
   /** Set between the facts and the summary, so the two runs of text don't read as one. */
   links?: React.ReactNode;
@@ -347,13 +348,27 @@ export function ArtistNotesText({
   return (
     <>
       <div>
-        <ArtistLogoMark
-          name={name}
-          height={logo.height}
-          maxWidth={logo.maxWidth}
-          className="mb-2"
-        />
-        {head}
+        {logo.beside ? (
+          <div className="flex items-start gap-4">
+            <div className="flex-1 min-w-0">{head}</div>
+            <ArtistLogoMark
+              name={name}
+              height={logo.height}
+              maxWidth={logo.maxWidth}
+              className="shrink-0 mt-1"
+            />
+          </div>
+        ) : (
+          <>
+            <ArtistLogoMark
+              name={name}
+              height={logo.height}
+              maxWidth={logo.maxWidth}
+              className="mb-2"
+            />
+            {head}
+          </>
+        )}
         <ArtistFactLines info={info} className={cx("text-dim pt-1", arrives && "liner-arrive")} />
       </div>
       {links && <div className={cx(arrives && "liner-arrive")}>{links}</div>}

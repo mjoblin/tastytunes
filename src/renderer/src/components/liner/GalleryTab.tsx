@@ -25,7 +25,10 @@ export function GalleryTab(): React.JSX.Element {
   const page = onDisplayPage();
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 flex flex-col gap-3" data-liner-gallery>
-      <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden border border-edge">
+      <div
+        className="relative flex-1 min-h-0 rounded-2xl overflow-hidden border border-edge"
+        data-liner-panel
+      >
         {/* drawn while Liner Notes covers a second screen's own scene, which that holds */}
         <SceneCanvas
           scene="gallery"

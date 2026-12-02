@@ -124,10 +124,12 @@ export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
 }
 
 /** The artist's logo as the mark draws it: once their notes are in and a logo came, else null.
- *  A name drawn under the mark reads it too, to step down to a caption where the mark heads the
- *  page (as apps that show a logo let it stand for the name), and stay the title where none is. */
+ *  Their page's name, drawn under the mark, reads it too, to step down to a caption there (as apps
+ *  that show a logo let it stand for the name) and stay the title where none is; the Liner Notes
+ *  Artist tab sets the mark beside the name instead, at its top right. */
 export function useShownLogo(name: string): ArtistLogo | null {
-  const { status } = useArtistAbout(name, true);
+  // no name, nothing asked (a compilation's tab has no artist)
+  const { status } = useArtistAbout(name, name !== "");
   const logo = useArtistLogo(name, status === "ready");
   return status === "ready" ? logo : null;
 }
@@ -136,8 +138,9 @@ export function useShownLogo(name: string): ArtistLogo | null {
  * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
  * mark in the text's own color, its picture's transparency the mask, so it reads on the light
  * theme and the dark one alike. The name stays below it as text (for a screen reader, for
- * search, and for an emblem that doesn't spell it), a caption's size under it rather than a second
- * title (useShownLogo); with no logo, nothing, and no room kept.
+ * search, and for an emblem that doesn't spell it), a caption's size under it on their page
+ * (useShownLogo), the title beside it on the Liner Notes Artist tab; with no logo, nothing, and no
+ * room kept.
  */
 export function ArtistLogoMark({
   name,

@@ -26,7 +26,7 @@ const OWN = {
   // the window's switch is Display mode's corner button, which the page doesn't draw: the page's
   // is a line of its own in Settings (ScenePicker's SyncRow)
   displayLyrics: isBool,
-  displayDrops: (v: unknown) => v === "loose" || v === "normal" || v === "strict",
+  displayDrops: (v: unknown) => v === "off" || v === "loose" || v === "normal" || v === "strict",
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;

@@ -417,8 +417,9 @@ export interface AppSettings {
    *  hits and words may sit a constant offset from what is heard. In-mode, remembered. */
   displaySyncMs: number;
   /** How much lull a DROP needs (lib/features DROP_TIERS): loose, normal (three seconds of
-   *  chill or one of near silence), strict. Taste and genre, so it is in-mode. */
-  displayDrops: "loose" | "normal" | "strict";
+   *  chill or one of near silence), strict; or off, no drops on any scene, for someone who
+   *  doesn't like how they look. Taste and genre, so it is in-mode. */
+  displayDrops: "off" | "loose" | "normal" | "strict";
   /** A finish over every display-mode scene: plain, or a cathode glass (scanlines, a slight
    *  curve, phosphor glow, a vignette). Taste, so it is in-mode; never on the picker's tiles.
    *  Cathode by default. */

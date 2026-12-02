@@ -551,13 +551,14 @@ export function SyncRow({
         <>
           <SettingLine
             label="Drops"
-            hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown.'
+            hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown, and "Off" shows none.'
             touch={touch}
           >
             <Segmented
               size={seg}
               value={drops}
               options={[
+                { value: "off", label: "Off" },
                 { value: "loose", label: "Loose" },
                 { value: "normal", label: "Normal" },
                 { value: "strict", label: "Strict" },

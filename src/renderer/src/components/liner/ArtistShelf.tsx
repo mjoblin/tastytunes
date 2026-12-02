@@ -6,9 +6,10 @@ import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { ArtImage } from "@/components/media/ArtImage";
-import { ArtistLogoMark, useShownLogo } from "@/components/media/ArtistAbout";
+import { ArtistLogoMark } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
-import { LINER_NAME_UNDER_LOGO, LINER_TITLE } from "./titles";
+import { cx } from "@/lib/format";
+import { LINER_TITLE } from "./titles";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -33,8 +34,6 @@ export function ArtistShelf({
 }): React.JSX.Element | null {
   const pools = useIndexPools(true);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  // with their logo heading the tab, the name under it is a caption
-  const logo = useShownLogo(name);
   const albums = useMemo(() => {
     const want = nameKey(name);
     const out: MediaNode[] = [];
@@ -49,9 +48,9 @@ export function ArtistShelf({
   return (
     <>
       {head && (
-        <div className="flex flex-col gap-2 pt-1">
-          <ArtistLogoMark name={name} height={34} maxWidth={250} />
-          <div className={logo ? LINER_NAME_UNDER_LOGO : LINER_TITLE}>
+        // their logo at the tab's top right, beside the name, as the Artist tab's notes have it
+        <div className="flex items-start gap-4 pt-1">
+          <div className={cx(LINER_TITLE, "flex-1 min-w-0")}>
             {/* names navigate (decision 0012): the artist's to their page in the Library */}
             <NameLink
               kind="artist"
@@ -60,6 +59,7 @@ export function ArtistShelf({
               data-liner-name="artist"
             />
           </div>
+          <ArtistLogoMark name={name} height={36} maxWidth={220} className="shrink-0 mt-1" />
         </div>
       )}
       {albums.length > 0 && (

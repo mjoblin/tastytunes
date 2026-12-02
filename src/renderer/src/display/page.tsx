@@ -39,6 +39,8 @@ import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { useTouchShown } from "./touch";
+import { ScanReader } from "@/components/liner/ScanReader";
+import type { ReleaseScan } from "@shared/model";
 
 /**
  * DISPLAY ON OTHER SCREENS, THE PAGE (0.17.0): the app's own Display mode, full screen, always on,
@@ -148,7 +150,13 @@ function Page(): React.JSX.Element {
   }, []);
   // a minute with nobody at the screen closes them (display/touch), the buttons going as after
   // any touch
-  const shown = useTouchShown(panelOpen || opened != null, closeBoth);
+  // THE LINER NOTES SCREEN over the page (display/PageLiner), open until closed, and THE BOOKLET,
+  // the playing album's scans in the reader on their own (the scans it opened with kept, so a new
+  // track never takes it away): someone reading either is at the screen, and the page's own buttons
+  // under them can't be seen, so no tap there is swallowed (display/touch, covered)
+  const [linerOpen, setLinerOpen] = useState(false);
+  const [booklet, setBooklet] = useState<{ scans: ReleaseScan[]; title: string } | null>(null);
+  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen || booklet != null);
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
   // carried into it would hold the buttons up all night
   useEffect(() => {
@@ -158,26 +166,24 @@ function Page(): React.JSX.Element {
     setPanelOpen(open);
     if (open) setOpened(null);
   };
-  // THE LINER NOTES SCREEN over the page (display/PageLiner), open until closed: someone reading
-  // it is at the screen; the page's store shows the screen while it is open (its hold this
-  // screen's alone), the booklet's button opening it on the album with the reader open
-  const [linerOpen, setLinerOpen] = useState(false);
-  const openLiner = (booklet: boolean): void => {
-    const s = useStore.getState();
-    s.setScreen("liner-notes");
-    if (booklet) s.setLinerTab("album");
-    s.askLinerReader(booklet);
+  // the page's store shows the Liner Notes screen while it is open (its hold this screen's alone)
+  const openLiner = (): void => {
+    useStore.getState().setScreen("liner-notes");
     closeBoth();
     setLinerOpen(true);
   };
   const closeLiner = (): void => {
     setLinerOpen(false);
-    // a booklet asked for before its scans arrived isn't opened later by itself
-    useStore.getState().askLinerReader(false);
     useStore.getState().setScreen("now-playing");
   };
+  const openBooklet = (scans: ReleaseScan[], title: string): void => {
+    closeBoth();
+    setBooklet({ scans, title });
+  };
   useEffect(() => {
-    if (!awake) setLinerOpen(false);
+    if (awake) return;
+    setLinerOpen(false);
+    setBooklet(null);
   }, [awake]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
@@ -202,14 +208,15 @@ function Page(): React.JSX.Element {
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
   const [panelInUse, setPanelInUse] = useState(false);
-  const inUse = panelInUse || shown || opened != null || linerOpen;
+  const inUse = panelInUse || shown || opened != null || linerOpen || booklet != null;
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
   // and its scene holds its last picture rather than drawing every frame behind the dimming, once
   // a light page's turn to dark has been drawn (a held scene keeps the picture it last drew)
-  // and while Liner Notes covers it, so a tablet draws one picture at a time
-  useEffect(() => holdStages(still || linerOpen), [still, linerOpen]);
+  // and while Liner Notes or the booklet covers it, so a tablet draws one picture at a time
+  const covered = linerOpen || booklet != null;
+  useEffect(() => holdStages(still || covered), [still, covered]);
   // a light page turns dark once its dimming is done (display/rest), and the black screen is dark
   // too, so its mark and its line read on black
   const theme = useTheme(dark || !awake ? "dark" : settings.theme);
@@ -275,8 +282,20 @@ function Page(): React.JSX.Element {
             onAwake={setPanelInUse}
             extra={<ControlsSetting />}
           />
-          <PageLinerButtons shown={shown && !panelOpen} onOpen={openLiner} />
+          <PageLinerButtons
+            shown={shown && !panelOpen}
+            onLiner={openLiner}
+            onBooklet={openBooklet}
+          />
           {linerOpen && <PageLiner onClose={closeLiner} />}
+          {booklet && (
+            <ScanReader
+              scans={booklet.scans}
+              start={0}
+              title={booklet.title}
+              onClose={() => setBooklet(null)}
+            />
+          )}
         </>
       ) : (
         <div data-display-asleep className="relative h-full w-full bg-black">

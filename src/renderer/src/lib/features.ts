@@ -1027,7 +1027,8 @@ export const DROP_TIERS = {
   normal: { chill: 3, breath: 1, cut: 0.15, cutChill: 1.5 },
   strict: { chill: 4, breath: 1.5, cut: 0.2, cutChill: 2 },
 } as const;
-export type DropTier = keyof typeof DROP_TIERS;
+/** A tier, or off: no drop clears (the scenes draw none). */
+export type DropTier = keyof typeof DROP_TIERS | "off";
 function clearsAny(chill: number, breath: number, cut: number): boolean {
   const t = DROP_TIERS.loose;
   return (
@@ -1037,6 +1038,7 @@ function clearsAny(chill: number, breath: number, cut: number): boolean {
   );
 }
 export function dropClears(d: Drops, i: number, tier: DropTier): boolean {
+  if (tier === "off") return false;
   const t = DROP_TIERS[tier] ?? DROP_TIERS.normal;
   const chill = d.chill[i] ?? 0;
   return (

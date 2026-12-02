@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { BookOpen, BookText, X } from "lucide-react";
+import type { ReleaseScan } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { AmbientArt } from "@/components/media/AmbientArt";
@@ -16,23 +17,29 @@ import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
  * server (display/webBridge's reads), and leaves out what would act on the app (lib/onDisplayPage).
  * Two round buttons at a touch, side by side at the top left, their pictures alone (each named by
  * what it opens, the screen's title and the reader's): Liner Notes, and the Booklet when the
- * playing album has scans, which opens the screen on the album with the reader open. Over the
+ * playing album has scans, which opens them in the reader on its own (display/page: it closes back
+ * to the page, and a new track leaves it open). Over the
  * page the screen sits on the window's wash (hooks/useWashArt, AmbientArt: one path, decisions/
- * 0008), and a sideways swipe steps back and forward through it as the window's Command-arrows do.
+ * 0008), and a sideways swipe steps back and forward through it as the window's Command-arrows do;
+ * a tap on the wash around the panel closes it.
  */
 export function PageLinerButtons({
   shown,
-  onOpen,
+  onLiner,
+  onBooklet,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
-  onOpen(booklet: boolean): void;
+  onLiner(): void;
+  /** The booklet on its own, the playing album's scans as they are now. */
+  onBooklet(scans: ReleaseScan[], title: string): void;
 }): React.JSX.Element {
   const { subject, copy } = useLinerSubject();
   // asked once the album has stood, as the screen asks it, so a skip through albums asks nothing
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
-  const scans = (record?.scans?.length ?? 0) > 0;
+  const scans = record?.scans?.length ? record.scans : null;
+  const title = copy?.album.title ?? subject?.album ?? "";
   const round =
     "grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90";
   return (
@@ -47,7 +54,7 @@ export function PageLinerButtons({
         type="button"
         aria-label="Liner Notes"
         data-page-liner-open
-        onClick={() => onOpen(false)}
+        onClick={onLiner}
         className={round}
       >
         <BookOpen size={19} />
@@ -57,7 +64,7 @@ export function PageLinerButtons({
           type="button"
           aria-label="Booklet"
           data-page-booklet-open
-          onClick={() => onOpen(true)}
+          onClick={() => onBooklet(scans, title)}
           className={round}
         >
           <BookText size={19} />
@@ -76,7 +83,21 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
   const page = useRef<HTMLDivElement>(null);
   const swipe = useSwipeHistory(page);
   return (
-    <div ref={page} data-page-liner className="absolute inset-0 z-[60] bg-bg" {...swipe}>
+    <div
+      ref={page}
+      data-page-liner
+      className="absolute inset-0 z-[60] bg-bg"
+      {...swipe}
+      // A TAP OUTSIDE THE PANEL CLOSES IT, as a sheet's backdrop does: on the wash around it, not
+      // on the panel, the header and its tabs, or any control (and never on what opens over the
+      // page, a card or the reader: not within this element)
+      onClick={(e) => {
+        const t = e.target as HTMLElement;
+        if (!page.current?.contains(t)) return;
+        if (t.closest("[data-liner-panel], header, button, a, input, [role=slider]")) return;
+        onClose();
+      }}
+    >
       <AmbientArt src={washOn ? (wash ?? null) : null} />
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
         {busy && <LinerNotesScreen />}

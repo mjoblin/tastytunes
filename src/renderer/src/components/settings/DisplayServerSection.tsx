@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
-import { screenCode, type DisplayScreen, type DisplayScreens } from "@shared/displayControl";
+import {
+  screenCode,
+  twinned,
+  type DisplayScreen,
+  type DisplayScreens,
+} from "@shared/displayControl";
 import type { DisplayStatus } from "@shared/ipc";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -239,7 +244,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
           <div className="text-[12px] text-dim">Screens</div>
           <div className="flex flex-col gap-2">
             {screens.map((s) => (
-              <ScreenRow key={s.id} screen={s} />
+              <ScreenRow key={s.id} screen={s} code={twinned(s.id, screens)} />
             ))}
           </div>
         </div>
@@ -248,7 +253,14 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
   );
 }
 
-function ScreenRow({ screen }: { screen: DisplayScreen }): React.JSX.Element {
+function ScreenRow({
+  screen,
+  code,
+}: {
+  screen: DisplayScreen;
+  /** Another screen shares its name: its short code tells the two apart (twinned). */
+  code: boolean;
+}): React.JSX.Element {
   return (
     <div
       data-display-screen={screen.id}
@@ -256,10 +268,11 @@ function ScreenRow({ screen }: { screen: DisplayScreen }): React.JSX.Element {
     >
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12.5px] text-ink">{screen.name}</div>
-        {/* the code its page showed while it asked, as the app's prompt showed it */}
+        {/* the code its page showed while it asked, as the app's prompt showed it, where another
+            screen shares its name */}
         <div className="text-[11.5px] text-faint">
-          {screen.allowed ? "Allowed" : "Not allowed"} · Code {screenCode(screen.id)} · First asked{" "}
-          {fmtRelative(screen.firstSeen)}
+          {screen.allowed ? "Allowed" : "Not allowed"}
+          {code && ` · Code ${screenCode(screen.id)}`} · First asked {fmtRelative(screen.firstSeen)}
         </div>
       </div>
       {!screen.allowed && (

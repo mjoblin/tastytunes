@@ -290,8 +290,16 @@ export interface DisplayScreens {
 /**
  * A screen's short code: three digits from its id, the same each time. The page shows it while the
  * screen asks, and the app's prompt and Settings' list show it beside the name, so two screens of
- * one kind (two iPads in Safari) can be told apart. A check by eye, not a secret, and not unique.
+ * one kind (two iPads in Safari) can be told apart: so only where another screen the app knows
+ * shares the name (twinned). A check by eye, not a secret, and not unique.
  */
+/** Whether another of these screens shares this one's name (two iPads in Safari): the one case its
+ *  short code tells anything, so the one case it is shown. */
+export function twinned(id: string, screens: readonly DisplayScreen[]): boolean {
+  const name = screens.find((s) => s.id === id)?.name;
+  return name != null && screens.some((s) => s.id !== id && s.name === name);
+}
+
 export function screenCode(id: string): string {
   const n = Number.parseInt(id.slice(0, 8), 16);
   return String(Number.isFinite(n) ? n % 1000 : 0).padStart(3, "0");
