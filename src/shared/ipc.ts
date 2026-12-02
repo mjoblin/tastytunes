@@ -986,6 +986,7 @@ export const PAGE_READS = [
   "artistChoices",
   "artistInfluences",
   "artistLogo",
+  "artistPictures",
   "artistWorkedWith",
   "audioLoudMany",
   "audioStatsMany",

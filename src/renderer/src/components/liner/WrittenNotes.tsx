@@ -20,7 +20,7 @@ import {
   trackLinks,
 } from "@/components/notes/NotesText";
 import { TrackMeasures } from "./TrackMeasures";
-import { LINER_TITLE } from "./titles";
+import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
@@ -297,9 +297,9 @@ export function TheArtist({
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
-      <div className="flex items-start gap-5 min-w-0" data-liner-artist-asking>
+      <div className={LINER_LEAF} data-liner-artist-asking>
         <ArtistPortrait name={name} />
-        <div className="flex flex-col gap-3 flex-1 min-w-0">
+        <div className="flex flex-col gap-3 min-w-0">
           <div className={LINER_TITLE}>{name}</div>
           <AskingLine />
         </div>
@@ -308,42 +308,47 @@ export function TheArtist({
   const own = artistNotes(info);
   return (
     <Part data-liner-artist>
-      <ArtistNotesText
-        info={info}
-        name={name}
-        quiet
-        // their logo at the tab's top right, beside the name, which stays the title; their picture
-        // at the left, as the Track tab's cover
-        logo={{ height: 36, maxWidth: 220, beside: true }}
-        picture={<ArtistPortrait name={name} />}
-        arrives
-        head={
-          <div className={LINER_TITLE} data-liner-artist-name>
-            {/* names navigate (decision 0012): the artist's to their page in the Library */}
-            <NameLink
-              kind="artist"
-              name={name}
-              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-              data-liner-name="artist"
-            >
-              {info.name}
-            </NameLink>
-          </div>
-        }
-        // its links between the facts and the summary, near the top as on every tab, and parting
-        // the two runs of text
-        links={
-          (info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
-            <LinkRow>
-              <NotesLinkChips
-                links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-              >
-                <OwnLinkChips info={info} />
-              </NotesLinkChips>
-            </LinkRow>
-          )
-        }
-      />
+      {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
+          of them beside it */}
+      <div className={LINER_LEAF}>
+        <ArtistPortrait name={name} />
+        <div className="flex flex-col gap-3 min-w-0">
+          <ArtistNotesText
+            info={info}
+            name={name}
+            quiet
+            // their logo at the top right, beside the name, which stays the title
+            logo={{ height: 36, maxWidth: 220, beside: true }}
+            arrives
+            head={
+              <div className={LINER_TITLE} data-liner-artist-name>
+                {/* names navigate (decision 0012): the artist's to their page in the Library */}
+                <NameLink
+                  kind="artist"
+                  name={name}
+                  className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                  data-liner-name="artist"
+                >
+                  {info.name}
+                </NameLink>
+              </div>
+            }
+            // its links between the facts and the summary, near the top as on every tab, and parting
+            // the two runs of text
+            links={
+              (info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
+                <LinkRow>
+                  <NotesLinkChips
+                    links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                  >
+                    <OwnLinkChips info={info} />
+                  </NotesLinkChips>
+                </LinkRow>
+              )
+            }
+          />
+        </div>
+      </div>
       <ArtistRun albums={albums} />
       {albums !== undefined && (
         <ArtistShelf

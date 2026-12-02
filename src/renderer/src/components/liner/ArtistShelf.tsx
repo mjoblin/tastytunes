@@ -9,7 +9,7 @@ import { ArtImage } from "@/components/media/ArtImage";
 import { ArtistLogoMark } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
-import { LINER_TITLE } from "./titles";
+import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 
 /**
@@ -50,18 +50,20 @@ export function ArtistShelf({
     <>
       {head && (
         // their logo at the tab's top right, beside the name, as the Artist tab's notes have it
-        <div className="flex items-start gap-5 pt-1">
+        <div className={cx(LINER_LEAF, "pt-1")}>
           <ArtistPortrait name={name} />
-          <div className={cx(LINER_TITLE, "flex-1 min-w-0")}>
-            {/* names navigate (decision 0012): the artist's to their page in the Library */}
-            <NameLink
-              kind="artist"
-              name={name}
-              className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-              data-liner-name="artist"
-            />
+          <div className="flex items-start gap-4 min-w-0">
+            <div className={cx(LINER_TITLE, "flex-1 min-w-0")}>
+              {/* names navigate (decision 0012): the artist's to their page in the Library */}
+              <NameLink
+                kind="artist"
+                name={name}
+                className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                data-liner-name="artist"
+              />
+            </div>
+            <ArtistLogoMark name={name} height={36} maxWidth={220} className="shrink-0 mt-1" />
           </div>
-          <ArtistLogoMark name={name} height={36} maxWidth={220} className="shrink-0 mt-1" />
         </div>
       )}
       {albums.length > 0 && (

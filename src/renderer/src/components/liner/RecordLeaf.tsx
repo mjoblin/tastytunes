@@ -39,7 +39,7 @@ import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
-import { LINER_TITLE } from "./titles";
+import { LINER_LEAF, LINER_SLEEVE, LINER_TITLE } from "./titles";
 import { useAlbumPlayHere } from "@/lib/pageAlbumPlay";
 
 /**
@@ -89,7 +89,7 @@ export function RecordLeaf({
   return (
     <>
       {/* the cover and its scans, the album's facts beside them where the window has room */}
-      <div className="grid gap-5 @min-[44rem]:grid-cols-[minmax(0,250px)_minmax(0,1fr)] items-start">
+      <div className={LINER_LEAF}>
         <div className="flex flex-col gap-3 min-w-0">
           <Stage
             subject={subject}
@@ -187,7 +187,7 @@ function Stage({
   const scanArt = useScanPicture(scan?.url ?? null);
   const art = scan ? scanArt : cover;
   const box = (
-    <div className="relative aspect-square rounded-xl overflow-hidden ring-1 ring-edge2 shadow-[0_16px_40px_rgb(0_0_0/0.4)] bg-raised">
+    <div className={LINER_SLEEVE}>
       <ArtImage
         src={art}
         className={cx("w-full h-full", scan ? "object-contain" : "object-cover")}

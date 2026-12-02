@@ -125,8 +125,9 @@ const EDGE_PX = 28;
  * BACK AND FORWARD BY A SWIPE (0.18.0): a quick sideways stroke over the screen steps through its
  * history as the window's Command-arrows do (a finger moving right goes back, left forward), within
  * the screen alone: nothing before its first page. Not a stroke begun at a side, across a row that
- * scrolls sideways, on the Gallery's picture or a slider, nor on what opens over the page (the
- * reader: not within this element), nor one more up and down than across.
+ * scrolls sideways or on a slider, nor on what opens over the page (the reader: not within this
+ * element), nor one more up and down than across. Over the Gallery's picture as anywhere (it takes
+ * no stroke of its own: its moments step by its buttons).
  */
 function useSwipeHistory(page: React.RefObject<HTMLDivElement | null>): {
   onTouchStart(e: React.TouchEvent): void;
@@ -142,7 +143,7 @@ function useSwipeHistory(page: React.RefObject<HTMLDivElement | null>): {
         page.current?.contains(target) &&
         t.clientX > EDGE_PX &&
         t.clientX < window.innerWidth - EDGE_PX &&
-        !target.closest("[data-liner-gallery], [role=slider], input") &&
+        !target.closest("[role=slider], input") &&
         !scrollsSideways(target, page.current);
       start.current = ok ? { fromX: t.clientX, fromY: t.clientY, at: e.timeStamp } : null;
     },
