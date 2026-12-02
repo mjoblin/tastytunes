@@ -1,14 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, BandMember, MbArtistFacts } from "@shared/model";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
-import { albumNodeOf } from "@/lib/mediaRef";
 import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
-import { KIND_ONE, useAlbumKinds } from "./ArtistRun";
+import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
+import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 
 /**
  * WHO PLAYED, AND WHEN (0.18.0, Liner Notes; Wikipedia's members chart, from the band chart
@@ -30,7 +29,8 @@ export function BandChart({
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
   const saveSettings = useStore((s) => s.saveSettings);
-  const setLinerHold = useStore((s) => s.setLinerHold);
+  // a cover opens its album (useAlbumOpen): the library's held, another's card
+  const { open: openAlbum, card: albumCard } = useAlbumOpen();
   const { shown } = useAlbumKinds(albums);
   const [attach, width] = useWidth();
   // the cover under the pointer or reached by Tab, its card shown (AlbumPeek)
@@ -225,11 +225,10 @@ export function BandChart({
                 />
                 <button
                   type="button"
-                  onClick={() =>
-                    own && a.copy
-                      ? setLinerHold({ album: albumNodeOf(a.copy) })
-                      : void tt.openExternal(`https://musicbrainz.org/release-group/${a.id}`)
-                  }
+                  onClick={(e) => {
+                    setPeek(null);
+                    openAlbum(a, e);
+                  }}
                   onPointerEnter={() => setPeek(a.id)}
                   onPointerLeave={() => setPeek((p) => (p === a.id ? null : p))}
                   // reached by Tab, as a tip shows on keyboard focus; a click's focus shows none
@@ -237,7 +236,7 @@ export function BandChart({
                     if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
                   }}
                   onBlur={() => setPeek((p) => (p === a.id ? null : p))}
-                  aria-label={`${named}, ${a.year}${own ? ", in your library" : ", open on MusicBrainz"}`}
+                  aria-label={`${named}, ${a.year}${own ? ", in your library" : ", not in your library"}`}
                   className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
                   style={{ left, top: coverTop, width: COVER, height: COVER }}
                 >
@@ -270,6 +269,7 @@ export function BandChart({
           {`Also in the band, years unknown: ${[...new Set(undated.map((m) => m.name))].join(", ")}`}
         </div>
       )}
+      {albumCard}
     </section>
   );
 }

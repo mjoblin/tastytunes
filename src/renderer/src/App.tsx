@@ -49,9 +49,7 @@ import { DeviceScreen } from "@/screens/DeviceScreen";
 import { SearchScreen } from "@/screens/SearchScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { AmbientArt } from "@/components/media/AmbientArt";
-import { useDecodedArt } from "@/hooks/useDecodedArt";
-import { useBestArt } from "@/lib/bestArt";
-import { useRadioCover } from "@/lib/radioCover";
+import { useWashArt } from "@/hooks/useWashArt";
 import { usePrefetchNextArt } from "@/hooks/usePrefetchNextArt";
 import { useFontScaleGuard } from "@/hooks/useFontScaleGuard";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -104,20 +102,9 @@ export default function App(): React.JSX.Element {
   const artActive = connected && !inStandby ? meta.artUrl : null;
   // A dead art URL must not leave the ambient wash/vignette up with no art.
   const artLoadable = useArtLoadable(artActive);
-  // The wash renders the last DECODED art, so a slow remote cover can't blank
-  // the window while it downloads (see useDecodedArt).
-  // the wash reads the same best-art rule as the hero (lib/bestArt), the song's own cover on
-  // the radio included (lib/radioCover)
-  const ambientBest = useRadioCover(
-    artActive ? meta : null,
-    useBestArt(
-      artActive,
-      !meta.isRadio && meta.title
-        ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-        : null,
-    ),
-  );
-  const { art: ambientArtUrl } = useDecodedArt(ambientBest);
+  // the wash's picture: the hero's best art, the last decoded (hooks/useWashArt, one home with a
+  // second screen's Liner Notes)
+  const ambientArtUrl = useWashArt(artActive);
   useAccentChoice(settings.accent);
   useArtAccent(settings.accent === "art" ? artActive : null, theme);
   useMotionPreference(settings.motion);

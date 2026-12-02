@@ -8,7 +8,7 @@ import { cx } from "@/lib/format";
 import { fromNode } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
-import { useArtistAbout, OwnLinkChips } from "@/components/media/ArtistAbout";
+import { useArtistAbout, useShownLogo, OwnLinkChips } from "@/components/media/ArtistAbout";
 import { notesQueryOf, useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
 import {
   AlbumNotesText,
@@ -20,7 +20,7 @@ import {
   trackLinks,
 } from "@/components/notes/NotesText";
 import { TrackMeasures } from "./TrackMeasures";
-import { LINER_TITLE } from "./titles";
+import { LINER_NAME_UNDER_LOGO, LINER_TITLE } from "./titles";
 import { AlbumRun } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
@@ -285,6 +285,8 @@ export function TheArtist({
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
+  // with their logo heading the tab, the name under it is a caption
+  const logo = useShownLogo(name ?? "");
   const albums = useArtistAlbums(subject, name);
   // the library's copies the discography already shows (by server and id), left off the shelf
   const shown = useMemo(
@@ -311,7 +313,7 @@ export function TheArtist({
         logo={{ height: 30, maxWidth: 260 }}
         arrives
         head={
-          <div className={LINER_TITLE}>
+          <div className={logo ? LINER_NAME_UNDER_LOGO : LINER_TITLE} data-liner-artist-name>
             {/* names navigate (decision 0012): the artist's to their page in the Library */}
             <NameLink
               kind="artist"

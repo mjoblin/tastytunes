@@ -100,6 +100,17 @@ export function audioAnalysisPut(key: string, analysis: unknown): void {
   if (isAnalysisShape(analysis)) tracks.set(key, analysis);
 }
 
+/** Each measured track's loudness strip (a byte a frame, base64), cache-only: all the Album tab's
+ *  shape of every track draws, so a second screen asks this rather than whole analyses. */
+export function audioLoudMany(keys: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of keys) {
+    const loud = tracks.get(k)?.strip?.loud;
+    if (loud) out[k] = loud;
+  }
+  return out;
+}
+
 /** The known DR per key — cache-only, for the album modal's coverage line. */
 export function audioDrMany(keys: string[]): Record<string, number> {
   const out: Record<string, number> = {};

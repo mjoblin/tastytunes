@@ -37,13 +37,39 @@ export function AlbumRidge({
   const { lo, hi } = range(lines);
   // a second screen only looks (decision 0018): a line plays nothing there, so offers nothing
   const plays = !onDisplayPage();
-  const fracAt = (e: React.MouseEvent<SVGRectElement>): number => {
-    const r = e.currentTarget.ownerSVGElement?.getBoundingClientRect();
+  const svgOf = (e: React.MouseEvent<SVGElement>): SVGSVGElement | null =>
+    e.currentTarget instanceof SVGSVGElement ? e.currentTarget : e.currentTarget.ownerSVGElement;
+  const fracAt = (e: React.MouseEvent<SVGElement>): number => {
+    const r = svgOf(e)?.getBoundingClientRect();
     return r ? Math.min(Math.max((e.clientX - r.left) / r.width, 0), 1) : 0;
+  };
+  // THE LINE UNDER THE POINTER, not the row: a line rises into the rows above its own (a
+  // ridgeline), so the one nearest the pointer at that moment is the one meant, within a row
+  const lineAt = (e: React.MouseEvent<SVGElement>): { row: number; frac: number } | null => {
+    const r = svgOf(e)?.getBoundingClientRect();
+    if (!r) return null;
+    const frac = fracAt(e);
+    const y = e.clientY - r.top;
+    let row = -1;
+    let dist = Infinity;
+    lines.forEach((l, i) => {
+      const base = TOP + (i + 1) * ROW;
+      const v = l ? l[Math.round(frac * (l.length - 1))] : null;
+      const at = v == null ? base : base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
+      const d = Math.abs(y - at);
+      // the later line drawn over the earlier where they meet
+      if (d <= dist) {
+        row = i;
+        dist = d;
+      }
+    });
+    return row >= 0 && dist <= ROW ? { row, frac } : null;
   };
   const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
     if (!plays) return;
-    void playTrackAt(copy.album, copy.tracks[i], fracAt(e), i === playing);
+    // the line under the pointer where one is, else the row clicked
+    const at = lineAt(e) ?? { row: i, frac: fracAt(e) };
+    void playTrackAt(copy.album, copy.tracks[at.row], at.frac, at.row === playing);
   };
   const hovered = hover && plays ? copy.tracks[hover.row] : null;
   return (
@@ -74,10 +100,12 @@ export function AlbumRidge({
           <svg
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="none"
-            className="w-full block"
+            className={cx("w-full block", hover && plays && "cursor-pointer")}
             style={{ height: H }}
             role="img"
             aria-label="Each track's loudness from start to finish"
+            onMouseMove={plays ? (e) => setHover(lineAt(e)) : undefined}
+            onMouseLeave={() => setHover(null)}
           >
             {lines.map((l, i) => {
               const base = TOP + (i + 1) * ROW;
@@ -125,10 +153,7 @@ export function AlbumRidge({
                 width={W}
                 height={ROW}
                 fill="transparent"
-                className={plays ? "cursor-pointer" : undefined}
                 onClick={(e) => pick(i, e)}
-                onMouseMove={plays ? (e) => setHover({ row: i, frac: fracAt(e) }) : undefined}
-                onMouseLeave={() => setHover(null)}
                 data-liner-ridge-row={i}
               />
             ))}
@@ -213,26 +238,23 @@ export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Arr
     if (!sig) return;
     let stale = false;
     const list = sig.split("\u0000");
-    // which tracks are measured, from the store's index alone (analyzedKeys); a track's whole
-    // analysis is read only the first time it is (a track measured as the album plays read every
-    // one again)
+    // which tracks are measured, from the store's index alone (analyzedKeys); a track's loudness
+    // strip is read only the first time it is (a track measured as the album plays read every one
+    // again), the strips alone in one ask (audioLoudMany, a second screen's read as well: its own
+    // analysis reads reach only the playing track, so the shape waited for each to play there)
     void analyzedKeys(list)
-      .then((measured) => {
+      .then(async (measured) => {
         const known = new Set(measured);
-        return Promise.all(
-          list.map(async (k): Promise<Float32Array | null> => {
-            if (!known.has(k)) {
-              loudLines.delete(k);
-              return null;
-            }
-            const held = loudLines.get(k);
-            if (held) return held;
-            const a = await tt.audioAnalysisGet(k).catch(() => null);
-            const line = a?.strip?.loud ? downsample(unb64(a.strip.loud)) : null;
-            if (line) loudLines.set(k, line);
-            return line;
-          }),
-        );
+        for (const k of list) if (!known.has(k)) loudLines.delete(k);
+        const wanted = list.filter((k) => known.has(k) && !loudLines.has(k));
+        const strips: Record<string, string> = wanted.length
+          ? await tt.audioLoudMany(wanted).catch(() => ({}))
+          : {};
+        for (const [k, loud] of Object.entries(strips)) {
+          const line = downsample(unb64(loud));
+          if (line) loudLines.set(k, line);
+        }
+        return list.map((k) => (known.has(k) ? (loudLines.get(k) ?? null) : null));
       })
       .then((lines) => {
         if (!stale) setGot({ sig, lines });

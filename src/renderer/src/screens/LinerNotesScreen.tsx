@@ -91,7 +91,12 @@ export function LinerNotesScreen(): React.JSX.Element {
       data-liner-tabs={tabs.join(" ")}
     >
       <header
-        className={cx("drag-region flex flex-wrap items-center pt-8 pb-4", GAP_BETWEEN, gutter())}
+        className={cx(
+          "drag-region flex flex-wrap items-center pt-8 pb-4",
+          GAP_BETWEEN,
+          // on a second screen, the page's close button stands at the top right
+          onDisplayPage() ? headerGutterOnPage : gutter(),
+        )}
       >
         <ScreenTitle>Liner Notes</ScreenTitle>
         {subject && (
@@ -103,7 +108,8 @@ export function LinerNotesScreen(): React.JSX.Element {
             options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
           />
         )}
-        {subject && <FollowChip subject={subject} />}
+        {/* at the right, over the column's edge */}
+        {subject && <FollowChip subject={subject} className="ml-auto" />}
       </header>
       {subject && tab === "gallery" ? (
         <GalleryTab />
@@ -120,17 +126,28 @@ export function LinerNotesScreen(): React.JSX.Element {
 }
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
- *  artist from their page, the way back to following. Following is a quiet status beside the
- *  tabs, words and a dot; held, it is a button, standing as the header's controls do. */
-function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
+ *  artist from their page, the way back to following. One small chip at the header's right, the
+ *  microlabels' voice: following, in the accent; held, a button back to following. */
+function FollowChip({
+  subject,
+  className,
+}: {
+  subject: LinerSubject;
+  className?: string;
+}): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
+  const chip = "microlabel microlabel-sm inline-flex items-center rounded-md px-2 py-1 ring-1";
   if (subject.held)
     return (
       <button
         type="button"
         onClick={() => setLinerHold(null)}
         data-liner-following="held"
-        className="no-drag inline-flex h-8 items-center rounded-lg bg-panel/70 px-3 text-[12px] text-dim ring-1 ring-edge transition-colors hover:text-ink hover:ring-accent/50"
+        className={cx(
+          chip,
+          "no-drag text-dim ring-edge2 transition-colors hover:text-ink hover:ring-accent/50",
+          className,
+        )}
       >
         Follow what's playing
       </button>
@@ -139,11 +156,11 @@ function FollowChip({ subject }: { subject: LinerSubject }): React.JSX.Element {
     <span
       data-liner-following={subject.playing ? "playing" : "last"}
       className={cx(
-        "inline-flex items-center gap-1.5 text-[12px]",
-        subject.playing ? "text-accent" : "text-dim",
+        chip,
+        subject.playing ? "text-accent ring-accent/40" : "text-dim ring-edge2",
+        className,
       )}
     >
-      {subject.playing && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
       {subject.playing ? "Following what's playing" : "Last played"}
     </span>
   );
@@ -263,3 +280,6 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
  *  column, read from further away) the same column centered, the header over it, rather than the
  *  text stretched to lines too long to read. */
 const gutter = (): string => (onDisplayPage() ? "px-[max(2rem,calc((100%_-_820px)/2))]" : "px-8");
+/** The header's on a second screen: the column's, with room at the right for the page's close. */
+const headerGutterOnPage =
+  "pl-[max(2rem,calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";

@@ -1,6 +1,9 @@
+import { useRef } from "react";
 import { BookOpen, BookText, X } from "lucide-react";
 import { useStore } from "@/store";
-import { cx } from "@/lib/format";
+import { cx, deriveNowPlaying } from "@/lib/format";
+import { AmbientArt } from "@/components/media/AmbientArt";
+import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
@@ -11,8 +14,11 @@ import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
  * the page's display, for an iPad on the table: its tabs, the album's booklet, the artist; a tap
  * on another album or artist holds it there, on this screen alone. It reads through the display
  * server (display/webBridge's reads), and leaves out what would act on the app (lib/onDisplayPage).
- * Two buttons at a touch, at the top left: Liner Notes, and the Booklet when the playing album has
- * scans, which opens the screen on the album with the reader open.
+ * Two round buttons at a touch, side by side at the top left, their pictures alone (each named by
+ * what it opens, the screen's title and the reader's): Liner Notes, and the Booklet when the
+ * playing album has scans, which opens the screen on the album with the reader open. Over the
+ * page the screen sits on the window's wash (hooks/useWashArt, AmbientArt: one path, decisions/
+ * 0008), and a sideways swipe steps back and forward through it as the window's Command-arrows do.
  */
 export function PageLinerButtons({
   shown,
@@ -27,43 +33,54 @@ export function PageLinerButtons({
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
   const scans = (record?.scans?.length ?? 0) > 0;
-  const corner =
-    // below the status bar where the page draws under it, as the scene panel's button is
-    "absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 flex h-11 items-center gap-2 rounded-full bg-panel/85 px-4 text-[13px] text-dim ring-1 ring-edge backdrop-blur transition-opacity duration-300 motion-safe:active:scale-95";
-  const showing = shown ? "opacity-100" : "pointer-events-none opacity-0";
+  const round =
+    "grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90";
   return (
-    <>
+    // below the status bar where the page draws under it, as the scene panel's button is
+    <div
+      className={cx(
+        "absolute left-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 flex gap-2 transition-opacity duration-300",
+        shown ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+    >
       <button
         type="button"
+        aria-label="Liner Notes"
         data-page-liner-open
         onClick={() => onOpen(false)}
-        className={cx(corner, "left-4", showing)}
+        className={round}
       >
-        <BookOpen size={17} /> Liner Notes
+        <BookOpen size={19} />
       </button>
       {scans && (
         <button
           type="button"
+          aria-label="Booklet"
           data-page-booklet-open
           onClick={() => onOpen(true)}
-          className={cx(corner, "left-[10.5rem]", showing)}
+          className={round}
         >
-          <BookText size={17} /> Booklet
+          <BookText size={19} />
         </button>
       )}
-    </>
+    </div>
   );
 }
 
 /** The screen over the page, with its close at the top right. */
 export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
   const busy = useStore((s) => s.screen === "liner-notes");
+  const washOn = useStore((s) => s.settings.ambientArt !== "off");
+  const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
+  const wash = useWashArt(washOn ? (artUrl ?? null) : null);
+  const page = useRef<HTMLDivElement>(null);
+  const swipe = useSwipeHistory(page);
   return (
-    <div
-      data-page-liner
-      className="absolute inset-0 z-[60] flex flex-col bg-bg pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
-    >
-      {busy && <LinerNotesScreen />}
+    <div ref={page} data-page-liner className="absolute inset-0 z-[60] bg-bg" {...swipe}>
+      <AmbientArt src={washOn ? (wash ?? null) : null} />
+      <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
+        {busy && <LinerNotesScreen />}
+      </div>
       <button
         type="button"
         aria-label="Close Liner Notes"
@@ -75,4 +92,60 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
       </button>
     </div>
   );
+}
+
+/** A sideways swipe's least travel, its most time, and the sides it may not start on (an iPad's
+ *  own edge gestures, Safari's back among them). */
+const SWIPE_PX = 70;
+const SWIPE_MS = 600;
+const EDGE_PX = 28;
+
+/**
+ * BACK AND FORWARD BY A SWIPE (0.18.0): a quick sideways stroke over the screen steps through its
+ * history as the window's Command-arrows do (a finger moving right goes back, left forward), within
+ * the screen alone: nothing before its first page. Not a stroke begun at a side, across a row that
+ * scrolls sideways, on the Gallery's picture or a slider, nor on what opens over the page (the
+ * reader: not within this element), nor one more up and down than across.
+ */
+function useSwipeHistory(page: React.RefObject<HTMLDivElement | null>): {
+  onTouchStart(e: React.TouchEvent): void;
+  onTouchEnd(e: React.TouchEvent): void;
+} {
+  const start = useRef<{ fromX: number; fromY: number; at: number } | null>(null);
+  return {
+    onTouchStart: (e) => {
+      const t = e.touches[0];
+      const target = e.target as HTMLElement;
+      const ok =
+        e.touches.length === 1 &&
+        page.current?.contains(target) &&
+        t.clientX > EDGE_PX &&
+        t.clientX < window.innerWidth - EDGE_PX &&
+        !target.closest("[data-liner-gallery], [role=slider], input") &&
+        !scrollsSideways(target, page.current);
+      start.current = ok ? { fromX: t.clientX, fromY: t.clientY, at: e.timeStamp } : null;
+    },
+    onTouchEnd: (e) => {
+      const from = start.current;
+      start.current = null;
+      const t = e.changedTouches[0];
+      if (!from || !t || e.timeStamp - from.at > SWIPE_MS) return;
+      const dx = t.clientX - from.fromX;
+      const dy = t.clientY - from.fromY;
+      if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const s = useStore.getState();
+      // within the screen: a step back to the page's own display is the close button's
+      if (dx > 0 && s.navBackStack.at(-1)?.screen === "liner-notes") s.goBack();
+      if (dx < 0 && s.navForwardStack.at(-1)?.screen === "liner-notes") s.goForward();
+    },
+  };
+}
+
+/** Whether the touch began in something that scrolls sideways (a strip of scans), below the page. */
+function scrollsSideways(el: HTMLElement | null, page: HTMLElement | null): boolean {
+  for (let n = el; n && n !== page; n = n.parentElement) {
+    const over = getComputedStyle(n).overflowX;
+    if ((over === "auto" || over === "scroll") && n.scrollWidth > n.clientWidth) return true;
+  }
+  return false;
 }

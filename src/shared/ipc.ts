@@ -644,6 +644,9 @@ export interface TastyTunesApi {
   audioDrMany(keys: string[]): Promise<Record<string, number>>;
   /** Cache-only DR and loudness for many content keys (the rows' cells and tooltips). */
   audioStatsMany(keys: string[]): Promise<Record<string, KnownStats>>;
+  /** Each measured track's loudness strip (base64, a byte a frame), cache-only: the Album tab's
+   *  shape of every track, on a second screen too (PAGE_READS). */
+  audioLoudMany(keys: string[]): Promise<Record<string, string>>;
   /** Art URLs from the library index for content keys (playKey) — the History
    *  Timeline's rows, which the record itself stores no art for. */
   libraryArtByKeys(keys: string[]): Promise<Record<string, string | null>>;
@@ -890,6 +893,7 @@ export const IPC = {
   albumDrPut: "tt:albumDrPut",
   audioDrMany: "tt:audioDrMany",
   audioStatsMany: "tt:audioStatsMany",
+  audioLoudMany: "tt:audioLoudMany",
   libraryArtByKeys: "tt:libraryArtByKeys",
   toggleMini: "tt:toggleMini",
   showMain: "tt:showMain",
@@ -983,6 +987,7 @@ export const PAGE_READS = [
   "artistInfluences",
   "artistLogo",
   "artistWorkedWith",
+  "audioLoudMany",
   "audioStatsMany",
   "discogsPressing",
   "fetchAlbumInfo",

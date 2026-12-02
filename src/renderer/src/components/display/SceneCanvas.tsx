@@ -52,10 +52,15 @@ export function SceneCanvas({
   feed,
   mini = false,
   words = !mini,
+  restsWithPage = true,
   className,
 }: {
   scene: SceneId;
   feed: SceneFeed;
+  /** Whether the page's holds still it (holdStages: a resting page, Liner Notes over the page's
+   *  scene). Not the Gallery tab's stage, which is what Liner Notes shows: held there, it drew
+   *  half a second and then neither moved nor stepped. */
+  restsWithPage?: boolean;
   mini?: boolean;
   /** Whether this canvas draws the lyric: the wall's default, never a thumbnail's, the Now
    *  Playing tile's own switch. Read each frame, so a toggle never rebuilds the scene. */
@@ -64,6 +69,8 @@ export function SceneCanvas({
 }): React.JSX.Element {
   const wordsRef = useRef(words);
   wordsRef.current = words;
+  const restsRef = useRef(restsWithPage);
+  restsRef.current = restsWithPage;
   const def = sceneDef(scene);
   const gl = def.kind === "gl" || def.kind === "three";
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -160,13 +167,13 @@ export function SceneCanvas({
         inst.resize?.(w, h);
       }
       awakeUntil = performance.now() + HELD_DRAW_MS;
-      if (held && !raf && !document.hidden) raf = requestAnimationFrame(loop);
+      if (held && restsRef.current && !raf && !document.hidden) raf = requestAnimationFrame(loop);
     };
     size();
     const ro = new ResizeObserver(size);
     ro.observe(wrap);
     function loop(now: number): void {
-      if (document.hidden || (held && performance.now() >= awakeUntil)) {
+      if (document.hidden || (held && restsRef.current && performance.now() >= awakeUntil)) {
         // the stage sleeps while the document is hidden (or the page rests): no frame is
         // scheduled, and wake below starts it with a fresh clock so the first frame back
         // does not carry the whole absence as its delta
@@ -228,7 +235,7 @@ export function SceneCanvas({
       }
     }
     const onVisibility = (): void => {
-      if (document.hidden || (held && performance.now() >= awakeUntil)) {
+      if (document.hidden || (held && restsRef.current && performance.now() >= awakeUntil)) {
         cancelAnimationFrame(raf);
         raf = 0;
         return;

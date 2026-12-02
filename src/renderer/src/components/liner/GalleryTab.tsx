@@ -26,7 +26,13 @@ export function GalleryTab(): React.JSX.Element {
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 flex flex-col gap-3" data-liner-gallery>
       <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden border border-edge">
-        <SceneCanvas scene="gallery" feed={feed} className="absolute inset-0" />
+        {/* drawn while Liner Notes covers a second screen's own scene, which that holds */}
+        <SceneCanvas
+          scene="gallery"
+          feed={feed}
+          restsWithPage={false}
+          className="absolute inset-0"
+        />
         {/* a second screen keeps its own look in its own panel, and is full screen already */}
         {!page && (
           <HeaderChip

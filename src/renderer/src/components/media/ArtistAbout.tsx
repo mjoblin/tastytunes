@@ -123,11 +123,21 @@ export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
       : null;
 }
 
+/** The artist's logo as the mark draws it: once their notes are in and a logo came, else null.
+ *  A name drawn under the mark reads it too, to step down to a caption where the mark heads the
+ *  page (as apps that show a logo let it stand for the name), and stay the title where none is. */
+export function useShownLogo(name: string): ArtistLogo | null {
+  const { status } = useArtistAbout(name, true);
+  const logo = useArtistLogo(name, status === "ready");
+  return status === "ready" ? logo : null;
+}
+
 /**
  * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
  * mark in the text's own color, its picture's transparency the mask, so it reads on the light
  * theme and the dark one alike. The name stays below it as text (for a screen reader, for
- * search, and for an emblem that doesn't spell it); with no logo, nothing, and no room kept.
+ * search, and for an emblem that doesn't spell it), a caption's size under it rather than a second
+ * title (useShownLogo); with no logo, nothing, and no room kept.
  */
 export function ArtistLogoMark({
   name,
@@ -142,9 +152,8 @@ export function ArtistLogoMark({
   /** Its spacing, on the mark itself, so no logo leaves no gap. */
   className?: string;
 }): React.JSX.Element | null {
-  const { status } = useArtistAbout(name, true);
-  const logo = useArtistLogo(name, status === "ready");
-  if (!logo || status !== "ready") return null;
+  const logo = useShownLogo(name);
+  if (!logo) return null;
   const width = Math.min(maxWidth, Math.round((height * logo.width) / logo.height));
   const mask = `url("${logo.src}") left center / contain no-repeat`;
   return (
@@ -307,7 +316,7 @@ export function ArtistFactLines({
   if (!life && !members) return null;
   return (
     <div className={cx("text-[12.5px]", className)} data-artist-about-facts>
-      {life && <div data-artist-life>{life}</div>}
+      {/* who they are before when they began: the members first */}
       {/* each name kept whole: the line wraps between names, never inside one */}
       {members && (
         <div data-artist-members aria-label={members}>
@@ -319,6 +328,7 @@ export function ArtistFactLines({
           ))}
         </div>
       )}
+      {life && <div data-artist-life>{life}</div>}
     </div>
   );
 }

@@ -5,11 +5,11 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
-import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
+import { useAlbumOpen } from "./AlbumCard";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
@@ -29,7 +29,8 @@ export function ArtistRun({
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
 }): React.JSX.Element | null {
-  const setLinerHold = useStore((s) => s.setLinerHold);
+  // a cover opens its album (useAlbumOpen): the library's held, another's card
+  const { open: openAlbum, card: albumCard } = useAlbumOpen();
   const { present, shown, toggle } = useAlbumKinds(albums);
   if (albums === undefined)
     return (
@@ -90,13 +91,9 @@ export function ArtistRun({
               </em>
               <button
                 type="button"
-                onClick={() =>
-                  owned && a.copy
-                    ? setLinerHold({ album: albumNodeOf(a.copy) })
-                    : void tt.openExternal(`https://musicbrainz.org/release-group/${a.id}`)
-                }
-                aria-label={`${named}${owned ? ", in your library" : ", open on MusicBrainz"}`}
-                data-tip={owned ? "In your library" : "Open on MusicBrainz"}
+                onClick={(e) => openAlbum(a, e)}
+                aria-label={`${named}${owned ? ", in your library" : ", not in your library"}`}
+                data-tip={owned ? "In your library" : "Not in your library"}
                 className="tip-bottom group block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
                 <span
@@ -135,6 +132,7 @@ export function ArtistRun({
       <div className="text-[12px] text-faint" data-liner-run-have={have}>
         {`${have} of ${list.length}${noun} in your library`}
       </div>
+      {albumCard}
     </section>
   );
 }
@@ -147,14 +145,6 @@ const KINDS: ReadonlyArray<readonly [AlbumKind, string]> = [
   ["demo", "Demos"],
   ["other", "Other"],
 ];
-/** One album of a kind, as a cover's card names it (BandChart); "other" names none. */
-export const KIND_ONE: Record<AlbumKind, string | null> = {
-  studio: "Studio album",
-  live: "Live album",
-  compilation: "Compilation",
-  demo: "Demo",
-  other: null,
-};
 const NOUN: Record<AlbumKind, string> = {
   studio: "studio albums",
   live: "live albums",

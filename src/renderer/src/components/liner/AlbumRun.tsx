@@ -2,14 +2,12 @@ import { useState } from "react";
 import { Disc3 } from "lucide-react";
 import type { AlbumInfo, ArtistAlbum } from "@shared/model";
 import { albumCoreKey } from "@shared/songNotes";
-import { tt } from "@/api";
-import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
-import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds, useArtistAlbums } from "./ArtistRun";
+import { useAlbumOpen } from "./AlbumCard";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -17,8 +15,8 @@ import type { LinerSubject } from "./useLinerSubject";
  * and after it): the artist's albums as the Artist tab's shelf lists them, oldest first and of the
  * kinds chosen there (this album's own kind always), as a row of small covers, this one larger
  * with the accent line under it. The pointer over another makes that one larger and names it, and
- * leaving the row returns to this one. One in the library holds the screen on it, as the shelf's
- * do; a missing one opens its page on MusicBrainz. Nothing until the albums are in, and nothing
+ * leaving the row returns to this one. A click opens another as the shelf's do (useAlbumOpen: one
+ * in the library held, one missing its card). Nothing until the albums are in, and nothing
  * when this album isn't among them (an EP, a single).
  */
 export function AlbumRun({
@@ -34,7 +32,8 @@ export function AlbumRun({
 }): React.JSX.Element | null {
   const albums = useArtistAlbums(subject, subject.artist);
   const { shown } = useAlbumKinds(albums);
-  const setLinerHold = useStore((s) => s.setLinerHold);
+  // a cover opens its album (useAlbumOpen): the library's held, another's card
+  const { open: openAlbum, card: albumCard } = useAlbumOpen();
   const [over, setOver] = useState<string | null>(null);
   // a compilation's artist is everyone on it: no run of theirs to place it in
   if (subject.compilation || !albums?.length) return null;
@@ -71,14 +70,8 @@ export function AlbumRun({
                 onMouseEnter={() => setOver(a.id)}
                 onFocus={() => setOver(a.id)}
                 onBlur={() => setOver(null)}
-                onClick={() =>
-                  mine
-                    ? undefined
-                    : a.copy
-                      ? setLinerHold({ album: albumNodeOf(a.copy) })
-                      : void tt.openExternal(`https://musicbrainz.org/release-group/${a.id}`)
-                }
-                aria-label={`${a.title}${a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : ", open on MusicBrainz"}`}
+                onClick={(e) => (mine ? undefined : openAlbum(a, e))}
+                aria-label={`${a.title}${a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : ", not in your library"}`}
                 className={cx(
                   "block aspect-square w-full rounded-[4px] overflow-hidden ring-1 ring-edge2 bg-raised",
                   mine ? "cursor-default" : "cursor-pointer",
@@ -106,6 +99,7 @@ export function AlbumRun({
       <div className="text-[12px] text-dim truncate" data-liner-album-run-words>
         {words.filter((w) => w != null && w !== "").join(FACT_SEP)}
       </div>
+      {albumCard}
     </section>
   );
 }

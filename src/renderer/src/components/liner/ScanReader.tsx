@@ -5,6 +5,7 @@ import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { ScreenTitle } from "@/components/chrome/Chrome";
 import { scanName, useScanPicture } from "./scans";
 
 /**
@@ -54,8 +55,10 @@ export function ScanReader({
           else if (e.key === "ArrowLeft") turn(-2);
         }}
       >
+        {/* named as Liner Notes is, by a title (a second screen's button for it is its picture) */}
         <div className="flex items-center gap-3 pb-3" data-scan-reader>
-          <div className="flex-1 min-w-0 microlabel text-dim truncate">
+          <ScreenTitle>Booklet</ScreenTitle>
+          <div className="flex-1 min-w-0 microlabel text-dim truncate pt-1">
             {pages.map((i) => scanName(scans[i])).join(" / ")}
             {FACT_SEP}
             {where} of {scans.length}

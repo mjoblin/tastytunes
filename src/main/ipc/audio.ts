@@ -11,6 +11,7 @@ import {
   audioAnalysisPut,
   audioDrMany,
   audioStatsMany,
+  audioLoudMany,
   refreshAnalysisSummaries,
   recordAlbumDrsFromTracks,
 } from "../lookups/audioAnalysis";
@@ -203,6 +204,11 @@ export function registerAudioIpc(): void {
       ? audioStatsMany(keys.filter((k): k is string => typeof k === "string"))
       : {};
   });
+  handle(IPC.audioLoudMany, (_e, keys: unknown) =>
+    Array.isArray(keys)
+      ? audioLoudMany(keys.filter((k): k is string => typeof k === "string"))
+      : {},
+  );
   handle(IPC.albumDrPut, (_e, key: unknown, entry: unknown) => {
     if (typeof key === "string") albumDrPut(key, entry);
   });

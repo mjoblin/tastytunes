@@ -4,6 +4,8 @@ import { useBestArt } from "@/lib/bestArt";
 import { useRadioCover } from "@/lib/radioCover";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
+import { artSrc } from "@/lib/artSrc";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -21,5 +23,8 @@ export function useLinerCover(subject: LinerSubject): string | null | undefined 
       ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
       : null;
   const playingArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
-  return useDecodedArt(subject.playing ? playingArt : subject.artUrl).art;
+  const art = subject.playing ? playingArt : subject.artUrl;
+  // on a second screen, a library picture comes through the app's display server (lib/artSrc), as
+  // every other cover there does: the library's own address may not be one the tablet can reach
+  return useDecodedArt(onDisplayPage() ? artSrc(art, 480) : art).art;
 }
