@@ -7,6 +7,7 @@ import { SyncRow } from "@/components/display/ScenePicker";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { ALL_SCENES_KEYS, ownSettings, type OwnKey } from "./pageSettings";
 import { PANEL_BODY, PageTabs } from "./PageTabs";
+import { CloseButton } from "@/components/controls/CloseButton";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
  *  null where it doesn't (a phone, a browser app that keeps the page in its frame). */
@@ -149,28 +150,34 @@ export function ScenePanel({
             data-page-scenes
             className="absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col rounded-2xl bg-panel/90 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none"
           >
-            {scenes && (
-              <div className="shrink-0 p-2 pb-0">
-                <PageTabs<Tab>
-                  tabs={[
-                    {
-                      id: "scene",
-                      label: "Scene",
-                      icon: <Sparkles size={15} />,
-                      attrs: { "data-page-scene-tab": "" },
-                    },
-                    {
-                      id: "settings",
-                      label: "Settings",
-                      icon: <SlidersHorizontal size={15} />,
-                      attrs: { "data-page-settings": "" },
-                    },
-                  ]}
-                  value={tab}
-                  onChange={setTab}
-                />
-              </div>
-            )}
+            {/* its tabs (or, with no scenes here, its one name) and its close, as the list's are */}
+            <div className="flex shrink-0 items-center gap-2 p-2 pb-0">
+              {scenes ? (
+                <div className="min-w-0 flex-1">
+                  <PageTabs<Tab>
+                    tabs={[
+                      {
+                        id: "scene",
+                        label: "Scene",
+                        icon: <Sparkles size={15} />,
+                        attrs: { "data-page-scene-tab": "" },
+                      },
+                      {
+                        id: "settings",
+                        label: "Settings",
+                        icon: <SlidersHorizontal size={15} />,
+                        attrs: { "data-page-settings": "" },
+                      },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                </div>
+              ) : (
+                <span className="flex-1 pl-3 text-[15px] font-medium text-ink">Settings</span>
+              )}
+              <CloseButton label="Close the scenes" onClick={() => onOpen(false)} />
+            </div>
             {/* its body fades at each end as the lists' do (PageTabs' PANEL_BODY) */}
             <div className={PANEL_BODY}>
               {showingTab === "scene" && (

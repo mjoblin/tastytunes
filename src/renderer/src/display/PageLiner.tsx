@@ -1,5 +1,6 @@
 import { useRef } from "react";
-import { BookOpen, BookText, X } from "lucide-react";
+import { BookOpen, BookText } from "lucide-react";
+import { CloseButton } from "@/components/controls/CloseButton";
 import type { ReleaseScan } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
@@ -103,15 +104,12 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
         {busy && <LinerNotesScreen />}
       </div>
-      <button
-        type="button"
-        aria-label="Close Liner Notes"
-        data-page-liner-close
+      <CloseButton
+        label="Close Liner Notes"
+        attrs={{ "data-page-liner-close": "" }}
         onClick={onClose}
-        className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90"
-      >
-        <X size={20} />
-      </button>
+        className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 z-10"
+      />
     </div>
   );
 }

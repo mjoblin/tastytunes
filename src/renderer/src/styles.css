@@ -1423,6 +1423,33 @@ html.display-page body {
     }
   }
 }
+/* a second screen's scroll bars are quieter than the window's: thinner and dimmer where a page can
+   style them (a computer's browser), and on a touch screen none, since a phone's or a tablet's
+   browser draws its own light bar over a dark page and a page can't dim it, only leave it out (the
+   panels' fading edges still say there is more) */
+.display-page ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.display-page ::-webkit-scrollbar-thumb {
+  background: var(--color-veil);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background-clip: content-box;
+}
+.display-page ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-veil2);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+@media (pointer: coarse) {
+  .display-page * {
+    scrollbar-width: none;
+  }
+  .display-page ::-webkit-scrollbar {
+    display: none;
+  }
+}
 /* a link out's card (display/leaving) is touched, not clicked: its buttons a finger's size */
 .display-page [data-page-leaving] button {
   min-height: 2.75rem;

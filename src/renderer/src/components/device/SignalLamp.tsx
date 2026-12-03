@@ -3,6 +3,7 @@ import { useStore } from "@/store";
 import { SIGNAL_COLORS, SIGNAL_LABELS, cx, fmtKHz, signalGlow, signalQuality } from "@/lib/format";
 import type { SignalQuality } from "@/lib/format";
 import { PopoverCard } from "@/components/chrome/Overlay";
+import { CloseButton } from "@/components/controls/CloseButton";
 
 /** The signal lamp's three colors and what each means, shown in the lamp's own popover. */
 const SIGNAL_LEGEND: [Exclude<SignalQuality, "unknown">, string, string][] = [
@@ -106,9 +107,10 @@ export function SignalLamp({
         <PopoverCard at={at} width="w-60" onClose={() => setAt(null)} className="p-3">
           <div className="flex items-center gap-2 mb-2.5">
             <SignalDot quality={quality} className="h-2 w-2" />
-            <span className={cx("microlabel")} style={{ color }}>
+            <span className={cx("microlabel flex-1")} style={{ color }}>
               {SIGNAL_LABELS[quality]}
             </span>
+            <CloseButton className="-my-1 -mr-1" onClick={() => setAt(null)} />
           </div>
           <div className="space-y-1.5">
             {rows.map(([label, value]) => (

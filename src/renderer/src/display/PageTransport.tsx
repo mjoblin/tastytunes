@@ -28,6 +28,7 @@ import { screenIcon } from "@/lib/screens";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { useStore } from "@/store";
 import { Switch } from "@/components/controls/Switch";
+import { CloseButton } from "@/components/controls/CloseButton";
 import { MediaRow } from "@/components/media/MediaRow";
 import { TtMark } from "@/components/chrome/TtMark";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -797,7 +798,10 @@ function SleepSheet({
           width: at?.width ?? "min(340px, calc(100% - 32px))",
         }}
       >
-        <div className="text-[15px] font-medium text-ink">Sleep timer</div>
+        <div className="-mr-2 -mt-2 flex items-center justify-between gap-2">
+          <div className="text-[15px] font-medium text-ink">Sleep timer</div>
+          <CloseButton label="Close the sleep timer" onClick={onClose} />
+        </div>
         {sleep.armed ? (
           <>
             <SleepCountdown key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
@@ -948,9 +952,7 @@ function ListPanel({
           >
             {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
           </button>
-          <button type="button" aria-label="Close the list" onClick={onClose} className={square}>
-            <X size={20} />
-          </button>
+          <CloseButton label="Close the list" onClick={onClose} />
         </div>
         {showing === "queue" && queue ? (
           <QueueRows key={`queue-${view}`} rows={queue} cards={view === "cards"} />

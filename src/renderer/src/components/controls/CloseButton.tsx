@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { cx } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
  * The one dismiss-a-surface control: a circular close "x" with the app's
@@ -12,6 +13,11 @@ import { cx } from "@/lib/format";
  *
  * `className` carries positioning/tooltip extras (e.g. `no-drag`, the
  * `tip-*` classes, absolute placement); `tip` sets the tooltip text.
+ *
+ * ON A SECOND SCREEN (0.18.0) it is touched, not clicked: a finger's size (44 px), a ringed disc
+ * that reads over a picture or inside a panel alike, the one close every surface there uses (the
+ * Liner Notes screen, the list, the scenes, the sleep timer, the booklet, a card), where three
+ * styles had grown.
  */
 export function CloseButton({
   onClick,
@@ -19,19 +25,39 @@ export function CloseButton({
   label = "Close",
   tip,
   className,
+  attrs,
 }: {
   onClick: () => void;
   size?: number;
   label?: string;
   tip?: string;
   className?: string;
+  /** Data attributes for a surface's own close (a test's handle). */
+  attrs?: Record<`data-${string}`, string>;
 }): React.JSX.Element {
+  if (onDisplayPage())
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        aria-label={label}
+        data-page-close
+        {...attrs}
+        className={cx(
+          "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]",
+          className,
+        )}
+      >
+        <X size={20} />
+      </button>
+    );
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       data-tip={tip}
+      {...attrs}
       className={cx(
         // NO transition — hover and press SNAP, like the palette's rows. This
         // control mounts inside backdrop-blurred surfaces (every ModalShell,

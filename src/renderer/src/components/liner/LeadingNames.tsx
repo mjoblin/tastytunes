@@ -7,6 +7,7 @@ import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { recall, remember } from "@/lib/rememberedAnswers";
+import { CloseButton } from "@/components/controls/CloseButton";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
@@ -56,7 +57,10 @@ export function useLeadingNames(
         className="flex flex-col gap-1.5 rounded-xl ring-1 ring-edge bg-veil px-3 py-2.5"
         data-liner-credit-albums={open}
       >
-        <div className="microlabel text-dim">{`${open} in your library`}</div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="microlabel text-dim">{`${open} in your library`}</div>
+          <CloseButton label={`Close ${open}`} onClick={() => setOpen(null)} />
+        </div>
         {list.map((a) => (
           <button
             key={`${a.copy.serverUdn}|${a.copy.id}`}

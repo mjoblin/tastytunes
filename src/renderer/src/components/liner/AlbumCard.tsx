@@ -6,6 +6,7 @@ import { artSrc } from "@/lib/artSrc";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NotesLinkChips } from "@/components/notes/NotesText";
+import { CloseButton } from "@/components/controls/CloseButton";
 
 /** One album of a kind, as an album's card names it (this one, the band chart's AlbumPeek);
  *  "other" names none. */
@@ -67,6 +68,10 @@ function AlbumCard({
       className="p-3 flex flex-col gap-2.5"
       data-liner-album-card={album.title}
     >
+      <span className="-mt-1 -mr-1 flex items-center justify-between gap-2">
+        <span className="text-[11.5px] text-faint">Not in your library</span>
+        <CloseButton label={`Close ${album.title}`} onClick={onClose} />
+      </span>
       <span
         className="block overflow-hidden rounded-[5px] bg-panel ring-1 ring-edge2"
         style={{ width: COVER, height: COVER }}
@@ -82,7 +87,6 @@ function AlbumCard({
           {album.note ? `${album.title} (${album.note})` : album.title}
         </span>
         {facts && <span className="text-[11.5px] text-dim">{facts}</span>}
-        <span className="text-[11.5px] text-faint">Not in your library</span>
       </span>
       <span className="flex flex-wrap gap-1.5">
         <NotesLinkChips
