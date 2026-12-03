@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  Hand,
   LayoutGrid,
   List,
   Minus,
@@ -333,14 +334,18 @@ export function PageTransport({
         ) : (
           <>
             {control.state === "ask" && (
-              // a screen not yet allowed has the buttons (its first tap asks), but the queue and
-              // the presets go only to an allowed one: it says so, where the next track will be
-              <div
+              // a screen not yet allowed asks out loud: this asks the app and nothing else (its
+              // buttons' first tap asks too, but a newcomer had no way to know), and becomes the
+              // waiting line in its place. The queue and the presets come once allowed
+              <button
+                type="button"
                 data-page-transport-allow
-                className="mb-1.5 max-w-[min(36rem,90vw)] truncate rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur"
+                onClick={() => void steer("ask")}
+                className="mb-1.5 inline-flex min-h-11 items-center gap-2 rounded-full bg-panel/90 px-4 text-[14px] text-ink ring-1 ring-accent/60 backdrop-blur transition-transform [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95"
               >
-                Allow this screen in TastyTunes to see the queue and presets.
-              </div>
+                <Hand size={16} className="text-accent" />
+                Ask to control playback
+              </button>
             )}
             {control.next && (
               // the next track's line opens the queue too: it grew out of it

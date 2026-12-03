@@ -27,8 +27,11 @@ import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
  *   so it draws only what it may do.
  */
 
-/** What a screen may ask for. Play and pause are a TV remote's own keys; the buttons send toggle. */
+/** What a screen may ask for. Play and pause are a TV remote's own keys; the buttons send toggle.
+ *  "ask" only asks the app to allow the screen (the page's Ask to control playback), changing
+ *  nothing; any other verb from a screen not yet allowed asks too, and is not done. */
 export const DISPLAY_VERBS = [
+  "ask",
   "toggle",
   "play",
   "pause",

@@ -299,6 +299,8 @@ function steer(
     return { refused: asked };
   }
   if (state !== "allowed") return { refused: state };
+  // an ask from a screen already allowed: nothing to do
+  if (verb === "ask") return { done: true };
   if (verb === "volumeUp" || verb === "volumeDown") {
     if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
     log(`volume ${verb === "volumeUp" ? "up" : "down"} from ${name}`);
