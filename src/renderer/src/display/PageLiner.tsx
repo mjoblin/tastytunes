@@ -81,7 +81,7 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
   const wash = useWashArt(washOn ? (artUrl ?? null) : null);
   const page = useRef<HTMLDivElement>(null);
-  const swipe = useSwipeHistory(page);
+  const swipe = useSwipeHistory(page, onClose);
   return (
     <div
       ref={page}
@@ -126,10 +126,14 @@ const EDGE_PX = 28;
  * history as the window's Command-arrows do (a finger moving right goes back, left forward), within
  * the screen alone: nothing before its first page. Not a stroke begun at a side, across a row that
  * scrolls sideways or on a slider, nor on what opens over the page (the reader: not within this
- * element), nor one more up and down than across. Over the Gallery's picture as anywhere (it takes
+ * element), nor one more up and down than across. Back from the screen's first page closes it, back
+ * to the display it opened over: a swipe back always leads back to where the touches began. Over the Gallery's picture as anywhere (it takes
  * no stroke of its own: its moments step by its buttons).
  */
-function useSwipeHistory(page: React.RefObject<HTMLDivElement | null>): {
+function useSwipeHistory(
+  page: React.RefObject<HTMLDivElement | null>,
+  onClose: () => void,
+): {
   onTouchStart(e: React.TouchEvent): void;
   onTouchEnd(e: React.TouchEvent): void;
 } {
@@ -156,8 +160,11 @@ function useSwipeHistory(page: React.RefObject<HTMLDivElement | null>): {
       const dy = t.clientY - from.fromY;
       if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const s = useStore.getState();
-      // within the screen: a step back to the page's own display is the close button's
-      if (dx > 0 && s.navBackStack.at(-1)?.screen === "liner-notes") s.goBack();
+      // within the screen, and back from its first page to the display it opened over
+      if (dx > 0) {
+        if (s.navBackStack.at(-1)?.screen === "liner-notes") s.goBack();
+        else onClose();
+      }
       if (dx < 0 && s.navForwardStack.at(-1)?.screen === "liner-notes") s.goForward();
     },
   };
