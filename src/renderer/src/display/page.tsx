@@ -23,8 +23,9 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, playAlbum, useControl } from "./control";
+import { hearControl, playAlbum, seekTo, useControl } from "./control";
 import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
+import { offerSeek } from "@/lib/pageSeek";
 import { followApp } from "./live";
 import {
   drawsScenes,
@@ -207,6 +208,12 @@ function Page(): React.JSX.Element {
     );
     return () => offerAlbumPlay(null);
   }, [control.albums, locked]);
+  // a lyric line touched goes to where it is sung, where the app lets this screen steer (the seek
+  // bar's own verb; lib/pageSeek)
+  useEffect(() => {
+    offerSeek(control.state === "allowed" && !locked ? (secs) => void seekTo(secs) : null);
+    return () => offerSeek(null);
+  }, [control.state, locked]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");

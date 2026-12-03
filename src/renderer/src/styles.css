@@ -1455,11 +1455,13 @@ html.display-page body {
 /* A PHONE HELD UPRIGHT (0.18.0): the Sleeve is laid out for a wide screen (a 46vmin cover, a
    phone's width), so upright on a phone the cover takes most of the width, and it and the details
    hung under it are centered together in the room above the lyric's band, never under the top
-   buttons (and the island). The clock goes (the phone shows its own) and the lyric takes the
-   width it left. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so !important. */
+   buttons (and the island). The lyric takes the width, and with the clock on it rises a band,
+   clear of the clock in its corner. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so
+   !important. */
 @media (max-width: 520px) and (orientation: portrait) {
   .display-page [data-display-stack] {
     --phone-details: 186px;
+    --phone-band: 150px;
     --display-art: min(80vw, 40dvh) !important;
     --display-lift: calc(
       50dvh - var(--display-art) / 2 -
@@ -1467,7 +1469,7 @@ html.display-page body {
           calc(env(safe-area-inset-top, 0px) + 72px),
           calc(
             (
-                100dvh - 150px - var(--display-art) - var(--phone-details) +
+                100dvh - var(--phone-band) - var(--display-art) - var(--phone-details) +
                   env(safe-area-inset-top, 0px) + 16px
               ) /
               2
@@ -1479,11 +1481,14 @@ html.display-page body {
   .display-page [data-display-details] {
     width: calc(100vw - 32px);
   }
-  .display-page [data-display-clock] {
-    display: none;
-  }
   .display-page [data-display-lyric] {
     padding-inline: 24px;
+  }
+  .display-page:has([data-display-clock]) [data-display-stack] {
+    --phone-band: 178px;
+  }
+  .display-page:has([data-display-clock]) [data-display-lyric] {
+    bottom: 5.75rem;
   }
   /* the booklet's spread, its two pages side by side, left each a sliver of an upright phone: the
      pages stack, one over the other, each the width */

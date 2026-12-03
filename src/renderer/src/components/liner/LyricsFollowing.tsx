@@ -4,6 +4,8 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { useLyrics } from "@/hooks/useLyrics";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
+import { onDisplayPage } from "@/lib/onDisplayPage";
+import { useSeekHere } from "@/lib/pageSeek";
 
 /** The window's height in lines, and where the sung line sits in it (a third of the way down). */
 const SHOWN = 6;
@@ -22,6 +24,8 @@ export function LyricsFollowing(): React.JSX.Element | null {
   const reduced = useMotionPreference(useStore((s) => s.settings.motion));
   const { status, result, synced, currentIndex } = useLyrics();
   const box = useRef<HTMLDivElement | null>(null);
+  const page = onDisplayPage();
+  const pageSeek = useSeekHere();
   const at = Math.max(currentIndex, 0);
   // the window follows the sung line: its top a couple of lines above it
   useEffect(() => {
@@ -48,14 +52,19 @@ export function LyricsFollowing(): React.JSX.Element | null {
             key={`${line.t}-${i}`}
             type="button"
             tabIndex={Math.abs(i - at) <= SHOWN ? 0 : -1}
-            onClick={() => void tt.command({ type: "seek", positionSecs: line.t })}
+            // the window seeks; a second screen where the app lets it steer (lib/pageSeek), and
+            // elsewhere on a page the lines are words
+            disabled={page && !pageSeek}
+            onClick={() =>
+              page ? pageSeek?.(line.t) : void tt.command({ type: "seek", positionSecs: line.t })
+            }
             data-lyric-line={i}
             data-current={i === currentIndex || undefined}
             className={cx(
               "block w-full truncate text-left text-[13.5px] rounded px-1.5 transition-colors",
               i === currentIndex
                 ? "text-accent font-medium"
-                : "text-dim hover:text-ink hover:bg-veil",
+                : "text-dim enabled:hover:text-ink enabled:hover:bg-veil",
             )}
             style={{ height: LINE_PX, lineHeight: `${LINE_PX}px` }}
           >
