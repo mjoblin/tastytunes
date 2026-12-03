@@ -1380,7 +1380,7 @@ html.display-page body {
    tablet they met the artist, or the title once the lyric line was off and the cover took the band
    back. The cover stays; the details fade with the class's own 300ms (DisplayMode) */
 @media not all and (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
-  @media not all and (orientation: landscape) and (max-height: 500px) {
+  @media not all and (orientation: landscape) and (max-height: 500px) and (min-width: 660px) {
     .display-page [data-controls-shown] [data-display-details] {
       opacity: 0;
     }
@@ -1402,7 +1402,9 @@ html.display-page body {
 .display-page:has([data-page-seek-live]) [data-display-scene-toast] {
   bottom: 16.5rem;
 }
-@media (max-width: 640px) {
+/* and on any upright screen too: a tablet's row of buttons reaches its corners (the power button
+   met the clock on an upright iPad) */
+@media (max-width: 640px), (orientation: portrait) {
   .display-page [data-display-caption],
   .display-page [data-display-clock] {
     transition: opacity 300ms ease;
@@ -1410,6 +1412,15 @@ html.display-page body {
   .display-page [data-controls-shown] [data-display-caption],
   .display-page [data-controls-shown] [data-display-clock] {
     opacity: 0;
+  }
+}
+/* the clock on, the lyric line keeps clear of its corner on every screen the Sleeve lays out for a
+   tablet (it shares the clock's band, centered; a long line reached the clock on a narrow one) */
+@media not all and (max-width: 520px) and (orientation: portrait) {
+  @media not all and (orientation: landscape) and (max-height: 500px) {
+    .display-page:has([data-display-clock]) [data-display-lyric] {
+      padding-inline: 6.5rem;
+    }
   }
 }
 /* a link out's card (display/leaving) is touched, not clicked: its buttons a finger's size */
@@ -1503,6 +1514,25 @@ html.display-page body {
     width: 1.75rem;
   }
 }
+/* a short upright screen (a small phone, or Safari's bars taking the room): under 680px tall the
+   buttons reach the cover, so it dims under them in place, as on a phone on its side; under 640px
+   the format chips go, so a lyric's two lines keep clear of the details */
+@media (max-width: 520px) and (orientation: portrait) and (max-height: 680px) {
+  .display-page [data-display-stack] > div > :first-child {
+    transition: opacity 300ms ease;
+  }
+  .display-page [data-controls-shown] [data-display-stack] > div > :first-child {
+    opacity: 0.3;
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) and (max-height: 640px) {
+  .display-page [data-display-stack] {
+    --phone-details: 130px;
+  }
+  .display-page [data-display-badges] {
+    display: none;
+  }
+}
 /* A PHONE ON ITS SIDE (0.18.0): too short for the cover over its details (the cover fell to 120px),
    so the cover stands at the left, sized by the height, and the details hang beside it from its
    top, the lyric line beside it at its foot, the whole centered across the screen */
@@ -1533,7 +1563,8 @@ html.display-page body {
     justify-content: flex-start;
     padding-top: 1rem;
   }
-  /* while the buttons show, the details beside the cover stay (they sit above the buttons), the
+  /* while the buttons show, the details beside the cover stay where the buttons are one row (660px
+     and wider; the media query near the top steps them back otherwise), the
      cover dims under them without moving, and the clock steps back with the lyric */
   .display-page [data-display-stack] > div > :first-child,
   .display-page [data-display-clock] {
@@ -1567,6 +1598,17 @@ html.display-page body {
     width: var(--phone-side);
     padding-inline: 0;
     text-align: left;
+  }
+  /* with the clock on, never lower than the band above it (a short screen's cover ends lower) */
+  .display-page:has([data-display-clock]) [data-display-lyric] {
+    bottom: max(calc(50% - var(--phone-art) / 2 + var(--phone-lift)), 5.75rem);
+  }
+}
+/* the shortest phones on their side (a small one with Safari's bars): the format chips go, so the
+   title, the artist and a lyric's two lines fit beside the cover */
+@media (orientation: landscape) and (max-height: 340px) {
+  .display-page [data-display-badges] {
+    display: none;
   }
 }
 /* a tall phone upright (a Home Screen app) has room for the title and the artist between the cover
