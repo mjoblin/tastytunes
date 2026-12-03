@@ -41,6 +41,7 @@ import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { useTouchShown } from "./touch";
 import { ScanReader } from "@/components/liner/ScanReader";
+import { LeavingCard } from "./leaving";
 import type { ReleaseScan } from "@shared/model";
 
 /**
@@ -306,6 +307,7 @@ function Page(): React.JSX.Element {
             onBooklet={openBooklet}
           />
           {linerOpen && <PageLiner onClose={closeLiner} />}
+          <LeavingCard />
           {booklet && (
             <ScanReader
               scans={booklet.scans}

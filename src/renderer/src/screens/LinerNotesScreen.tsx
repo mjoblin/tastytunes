@@ -317,18 +317,26 @@ function holdKey(hold: LinerHold | null): string {
 
 /** Where each spot was left, the most recent hundred. */
 const spotScrolls = new Lru<string, number>(100);
+/** The spot last shown, so the screen opened again on it returns to where it was left. */
+let lastSpot: string | null = null;
 /** How long a returned-to page keeps trying for its place while what it holds still arrives. */
 const RETURN_MS = 1500;
 
 /**
  * BACK TO WHERE IT WAS LEFT (0.18.0): each spot of the screen (a tab and what it holds) keeps how
  * far it was scrolled as it scrolls; arriving by Back or Forward (the window's Command-arrows, a
- * second screen's swipe) it is scrolled there again, and arriving any other way (a cover, a name, a
- * tab chosen) it starts at its top. What it holds may still be arriving, so it keeps trying for a
- * moment until the page is long enough. Both are layout effects, in this order: the last spot's
- * listener goes before this one is scrolled, so the move never writes over the place it left.
+ * second screen's swipe) it is scrolled there again, as it is when the screen is opened again on
+ * the spot it showed last; arriving any other way (a cover, a name, a tab chosen) it starts at its
+ * top. What it holds may still be arriving, so it keeps trying for a moment until the page is long
+ * enough. Both are layout effects, in this order: the last spot's listener goes before this one is
+ * scrolled, so the move never writes over the place it left. Every choice is read again on each run
+ * (StrictMode runs an effect twice on mount), never spent by the first.
  */
 function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string): void {
+  // the spot the screen opened on, the spot shown before it opened, and whether it has moved on
+  const openedAt = useRef(spot);
+  const shownBefore = useRef(lastSpot);
+  const movedOn = useRef(false);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -341,7 +349,13 @@ function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const want = useStore.getState().arrivedByHistory ? (spotScrolls.peek(spot) ?? 0) : 0;
+    if (spot !== openedAt.current) movedOn.current = true;
+    // back where it was by Back or Forward, or opened again on the spot it showed last (the screen
+    // left and come back to, a second screen's Liner Notes closed and reopened)
+    const reopened = !movedOn.current && spot === shownBefore.current;
+    const returning = useStore.getState().arrivedByHistory || reopened;
+    lastSpot = spot;
+    const want = returning ? (spotScrolls.peek(spot) ?? 0) : 0;
     el.scrollTop = want;
     if (want === 0 || el.scrollTop >= want - 1) return;
     const until = Date.now() + RETURN_MS;

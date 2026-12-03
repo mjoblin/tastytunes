@@ -14,6 +14,7 @@ import type {
 } from "@shared/model";
 import { listenPushes } from "./live";
 import { forThisPage, keepOwn, OWN_KEYS } from "./pageSettings";
+import { askToLeave } from "./leaving";
 
 /**
  * THE WINDOW'S API, AS A PAGE ON THE NETWORK HAS IT (0.17.0, Display on other screens). The
@@ -162,10 +163,10 @@ export function webBridge(): TastyTunesApi {
     radioCover: (artist: string, song: string) => pageCover({ artist, song }),
     recentCover: (key: string) => pageCover({ key }),
     command: () => Promise.resolve(),
-    // a link out opens in this browser (the Liner Notes screen's sources, Discogs's notice), from
-    // the touch that asked for it
+    // a link out (the Liner Notes screen's sources, Discogs's notice) opens in this browser only
+    // once asked and Opened (display/leaving): on a tablet's Home Screen app it leaves TastyTunes
     openExternal: (url: string) => {
-      if (/^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener");
+      askToLeave(url);
       return Promise.resolve();
     },
   };
