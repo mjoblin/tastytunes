@@ -3,7 +3,8 @@ import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
-import { useStore, type LinerTab } from "@/store";
+import { useStore, type LinerHold, type LinerTab } from "@/store";
+import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
@@ -204,6 +205,11 @@ function Pages({
     for (const a of page.current?.getAnimations?.({ subtree: true }) ?? [])
       if (a instanceof CSSAnimation && a.animationName === "liner-arrive") a.finish();
   }, [shown]);
+  // where each spot was left, the page back there on Back and Forward (useSpotScroll): the
+  // window's screen scrolls as a whole, a second screen's panel inside its own edges
+  const panel = useRef<HTMLDivElement>(null);
+  const hold = useStore((s) => s.linerHold);
+  useSpotScroll(onDisplayPage() ? panel : page, `${tab}|${holdKey(hold)}`);
   return (
     <div
       ref={page}
@@ -218,6 +224,7 @@ function Pages({
       data-liner-page={tab}
     >
       <div
+        ref={panel}
         className={cx(
           "max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]",
           onDisplayPage() && "w-full min-h-0 overflow-y-auto overscroll-contain",
@@ -298,3 +305,50 @@ const gutter = (): string => (onDisplayPage() ? "px-[max(2rem,calc((100%_-_820px
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
 const headerGutterOnPage =
   "pl-[max(2rem,calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
+
+/** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist held, or
+ *  the music followed. */
+function holdKey(hold: LinerHold | null): string {
+  if (!hold) return "following";
+  return "album" in hold
+    ? `album:${hold.album.serverUdn ?? ""}|${hold.album.id}`
+    : `artist:${nameKey(hold.artist)}`;
+}
+
+/** Where each spot was left, the most recent hundred. */
+const spotScrolls = new Lru<string, number>(100);
+/** How long a returned-to page keeps trying for its place while what it holds still arrives. */
+const RETURN_MS = 1500;
+
+/**
+ * BACK TO WHERE IT WAS LEFT (0.18.0): each spot of the screen (a tab and what it holds) keeps how
+ * far it was scrolled as it scrolls; arriving by Back or Forward (the window's Command-arrows, a
+ * second screen's swipe) it is scrolled there again, and arriving any other way (a cover, a name, a
+ * tab chosen) it starts at its top. What it holds may still be arriving, so it keeps trying for a
+ * moment until the page is long enough. Both are layout effects, in this order: the last spot's
+ * listener goes before this one is scrolled, so the move never writes over the place it left.
+ */
+function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string): void {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const keep = (): void => {
+      spotScrolls.set(spot, el.scrollTop);
+    };
+    el.addEventListener("scroll", keep, { passive: true });
+    return () => el.removeEventListener("scroll", keep);
+  }, [ref, spot]);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const want = useStore.getState().arrivedByHistory ? (spotScrolls.peek(spot) ?? 0) : 0;
+    el.scrollTop = want;
+    if (want === 0 || el.scrollTop >= want - 1) return;
+    const until = Date.now() + RETURN_MS;
+    const t = window.setInterval(() => {
+      el.scrollTop = want;
+      if (el.scrollTop >= want - 1 || Date.now() > until) window.clearInterval(t);
+    }, 100);
+    return () => window.clearInterval(t);
+  }, [ref, spot]);
+}
