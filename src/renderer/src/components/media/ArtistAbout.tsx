@@ -88,8 +88,10 @@ export function useArtistAbout(
   if (!enabled) return { status: "off", info: null };
   if (!got || got.name !== name) {
     // notes had before show in the first frame a view is drawn (lib/rememberedAnswers), not a
-    // frame after: a page shown again draws whole at once
-    const had = wanted ? recall<ArtistInfo>("artist-about", name) : undefined;
+    // frame after: a page shown again draws whole at once. Before the ask is wanted too: a screen
+    // back on the music it follows waits out a skip before it asks again (useSubjectSettled), and
+    // what it already knew drew as on its way for those two seconds
+    const had = recall<ArtistInfo>("artist-about", name);
     return had ? { status: "ready", info: had } : { status: "loading", info: null };
   }
   return { status: got.info ? "ready" : "none", info: got.info };
