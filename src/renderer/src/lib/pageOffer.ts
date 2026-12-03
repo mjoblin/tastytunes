@@ -7,7 +7,11 @@ import { useSyncExternalStore } from "react";
  * window, and on a page not allowed, there is no offer: null. One home for the mechanism; each
  * offer is its own module (lib/pageAlbumPlay, lib/pageSeek).
  */
-export function pageOffer<T>(): { offer(value: T | null): void; useHere(): T | null } {
+export function pageOffer<T>(): {
+  offer(value: T | null): void;
+  current(): T | null;
+  useHere(): T | null;
+} {
   let offered: T | null = null;
   const heard = new Set<() => void>();
   const subscribe = (l: () => void): (() => void) => {
@@ -16,6 +20,7 @@ export function pageOffer<T>(): { offer(value: T | null): void; useHere(): T | n
   };
   const now = (): T | null => offered;
   return {
+    current: now,
     offer(value) {
       if (offered === value) return;
       offered = value;
