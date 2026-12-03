@@ -59,7 +59,11 @@ export function useLeadingNames(
       >
         <div className="flex items-center justify-between gap-2">
           <div className="microlabel text-dim">{`${open} in your library`}</div>
-          <CloseButton label={`Close ${open}`} onClick={() => setOpen(null)} />
+          <CloseButton
+            label={`Close ${open}`}
+            onClick={() => setOpen(null)}
+            className="-my-1.5 -mr-1.5"
+          />
         </div>
         {list.map((a) => (
           <button
