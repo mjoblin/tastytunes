@@ -22,6 +22,7 @@ import {
 } from "./scenes";
 import type { SceneSettingDef } from "./scenes/types";
 import { useSceneSettings } from "./useSceneSettings";
+import { Path } from "@/components/chrome/KeyCaps";
 
 type Section = "reading" | "scene" | "display";
 /** Where the picker is: display mode's stage, or the Now Playing tile, which draws no words,
@@ -54,6 +55,7 @@ export function ScenePicker({
   art,
   host = "display",
   className,
+  otherScreens,
   onPick,
 }: {
   feed: SceneFeed;
@@ -61,6 +63,10 @@ export function ScenePicker({
   shuffled: Shuffleable;
   art: string | null;
   host?: PickerHost;
+  /** The window's display mode alone (never a second screen's own page, nor the Now Playing
+   *  tile): a line under All scenes that leads to Settings › Integrations' Second screen, for
+   *  anyone in display mode who would like it on a tablet. */
+  otherScreens?: { on: boolean; open(): void };
   /** The host's presence classes (useFadePresence): the picker fades in and out at the
    *  modals' and panels' beat rather than popping. */
   className?: string;
@@ -68,6 +74,10 @@ export function ScenePicker({
 }): React.JSX.Element {
   const shuffle = current === "shuffle";
   const chosenDef = sceneDef(current);
+  // a tile under the pointer or the focus names itself in the footer line, in view (its description
+  // was a system tooltip); the chosen scene's line comes back as it leaves
+  const [hovered, setHovered] = useState<DisplayScene | null>(null);
+  const lineDef = hovered ? sceneDef(hovered) : chosenDef;
   const shownDef = sceneDef(shuffle ? shuffled : current);
   // HONEST TILES (2026-09-15): with nothing real to draw — a station, a cast, a track still
   // being analyzed — the abstract tiles stand still as their icons on the plain well, dimmed,
@@ -146,7 +156,10 @@ export function ScenePicker({
               data-display-scene={s.id}
               data-active={active ? "true" : undefined}
               onClick={() => onPick(s.id)}
-              title={s.blurb}
+              onPointerEnter={() => setHovered(s.id)}
+              onPointerLeave={() => setHovered(null)}
+              onFocus={() => setHovered(s.id)}
+              onBlur={() => setHovered(null)}
               data-display-scene-default={s.id === "sleeve" ? "" : undefined}
               className={cx(
                 "group flex flex-col items-center gap-1.5 rounded-xl p-1.5 transition-colors hover:bg-veil",
@@ -203,9 +216,9 @@ export function ScenePicker({
         className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-edge px-1.5 pt-2 text-[11.5px]"
       >
         <div className="min-w-0 flex-1 truncate">
-          <span className="text-ink">{chosenDef.label}</span>
+          <span className="text-ink">{lineDef.label}</span>
           <span className="text-faint">{" · "}</span>
-          <span className="text-dim">{chosenDef.blurb}</span>
+          <span className="text-dim">{lineDef.blurb}</span>
         </div>
         <div className="flex items-center gap-1.5">
           {/* named by what they cover, not where they live ("Scene" beside
@@ -253,6 +266,7 @@ export function ScenePicker({
               aria-hidden={section !== "display" || undefined}
             >
               <SyncRow host={host} />
+              {otherScreens && <OtherScreensLine {...otherScreens} />}
             </div>
             {section === "reading" && (
               <div className="grid [grid-area:1/1]">
@@ -286,6 +300,22 @@ export function ScenePicker({
         </div>
       )}
     </div>
+  );
+}
+
+/** Display on other screens, from where someone wanting it already is: one quiet line, its place
+ *  in Settings a link (chrome/KeyCaps' Path) that leaves display mode for it. */
+function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JSX.Element {
+  return (
+    <p
+      data-display-other-screens
+      className="mt-2 border-t border-edge pt-2 text-[11.5px] text-faint"
+    >
+      {on
+        ? "Second screen is on. Its address is in "
+        : "To show this on a tablet or another computer, turn on Second screen in "}
+      <Path to={{ settings: "integrations" }} go={open} />.
+    </p>
   );
 }
 
@@ -348,7 +378,26 @@ function RangeSlider({
   );
 }
 
-function SyncRow({ host }: { host: PickerHost }): React.JSX.Element {
+/** The All scenes rows (the finish, the corners, the drops, the sync), also the page's on another
+ *  screen (display/ScenePanel), where a change stays on that screen. There they are sized for a
+ *  finger (`touch`): the same rows and words, each control on its own line under its label. */
+export function SyncRow({
+  host,
+  sleeveOnly = false,
+  touch = false,
+  lyrics = false,
+}: {
+  host: PickerHost;
+  /** A page on a screen that can't draw scenes: the Show row alone (the rest shape scenes). */
+  sleeveOnly?: boolean;
+  /** The page's Lyrics line, under Show, while lyrics are on in Settings: the window's switch for
+   *  the lyric line is Display mode's corner button, which the page doesn't draw. A line of its
+   *  own, since a fourth switch in Show wrapped onto a second line in a tablet's panel. */
+  lyrics?: boolean;
+  /** A page on a tablet: 44px controls, larger words, the glass's controls on a line of their
+   *  own (zoomed, the window's rows wrapped into each other in a tablet's panel). */
+  touch?: boolean;
+}): React.JSX.Element {
   const value = useStore((s) => s.settings.displaySyncMs ?? 0);
   const drops = useStore((s) => s.settings.displayDrops ?? "normal");
   const finish = useStore((s) => s.settings.displayFinish ?? "cathode");
@@ -356,9 +405,12 @@ function SyncRow({ host }: { host: PickerHost }): React.JSX.Element {
   const fill = useStore((s) => s.settings.displayCathodeFill ?? false);
   const saveSettings = useStore((s) => s.saveSettings);
   const cathode = finish === "cathode";
-  const flicker = useStore((s) => s.settings.displayCathodeFlicker ?? true);
+  const flicker = useStore((s) => s.settings.displayCathodeFlicker);
   const cornerTitle = useStore((s) => s.settings.displayCornerTitle ?? true);
   const cornerClock = useStore((s) => s.settings.displayCornerClock ?? true);
+  const progress = useStore((s) => s.settings.displayProgress ?? true);
+  const lyricsFound = useStore((s) => s.settings.lyrics);
+  const lyricLine = useStore((s) => s.settings.displayLyrics);
   // the slider is answered locally: a save is an IPC round trip to disk, and a controlled value
   // that waits for it drags behind the thumb
   const [sync, setSync] = useState(value);
@@ -370,13 +422,61 @@ function SyncRow({ host }: { host: PickerHost }): React.JSX.Element {
     if (final) void saveSettings({ displaySyncMs: v });
     else syncTimer.current = setTimeout(() => void saveSettings({ displaySyncMs: v }), 150);
   };
+  const seg = touch ? "touch" : "md";
+  const sw = touch ? "lg" : "sm";
+  const labelled = touch ? "flex items-center gap-2.5" : "flex items-center gap-1.5";
+  const curveRow = (
+    <>
+      <Segmented
+        size={seg}
+        value={curve}
+        options={[
+          { value: "gentle", label: "Gentle", disabled: !cathode },
+          { value: "deep", label: "Deep", disabled: !cathode },
+        ]}
+        onChange={(v) => void saveSettings({ displayCathodeCurve: v })}
+      />
+      <label className={cx(labelled, !cathode && "opacity-40")}>
+        <Switch
+          size={sw}
+          checked={fill}
+          disabled={!cathode}
+          onChange={(v) => void saveSettings({ displayCathodeFill: v })}
+        />
+        Fill
+      </label>
+      {/* the mains hum in the brightness, ten hertz: its own switch (2026-09-15, an
+          accessibility concern); off already under reduced motion */}
+      <label className={cx(labelled, !cathode && "opacity-40")}>
+        <Switch
+          size={sw}
+          checked={flicker}
+          disabled={!cathode}
+          onChange={(v) => void saveSettings({ displayCathodeFlicker: v })}
+        />
+        Flicker
+      </label>
+    </>
+  );
   return (
-    <div data-display-sync className="flex flex-col gap-y-2 text-[11.5px] text-dim">
+    <div
+      data-display-sync
+      className={
+        touch
+          ? "@container flex flex-col divide-y divide-edge text-[14px] text-dim"
+          : "flex flex-col gap-y-2 text-[11.5px] text-dim"
+      }
+    >
       {/* the glass is the fullscreen view's alone: the tile draws no cathode finish, so its
           picker shows the drops and the sync, which shape what the tile draws through the feed */}
-      {host === "display" && (
-        <SettingLine label="Finish" hint="A simulated cathode tube's glass over every scene.">
+      {host === "display" && !sleeveOnly && (
+        <SettingLine
+          label="Finish"
+          hint="A simulated cathode tube's glass over every scene."
+          touch={touch}
+        >
           <Segmented
+            size={seg}
             value={finish}
             options={[
               { value: "plain", label: "Plain" },
@@ -386,99 +486,121 @@ function SyncRow({ host }: { host: PickerHost }): React.JSX.Element {
           />
           {/* the glass's controls are always in the row, dimmed when Plain: a control that appears
               rearranges everything beside it */}
-          <span className={cx(!cathode && "opacity-40")}>Curve</span>
-          <Segmented
-            value={curve}
-            options={[
-              { value: "gentle", label: "Gentle", disabled: !cathode },
-              { value: "deep", label: "Deep", disabled: !cathode },
-            ]}
-            onChange={(v) => void saveSettings({ displayCathodeCurve: v })}
-          />
-          <label className={cx("flex items-center gap-1.5", !cathode && "opacity-40")}>
-            <Switch
-              size="sm"
-              checked={fill}
-              disabled={!cathode}
-              onChange={(v) => void saveSettings({ displayCathodeFill: v })}
-            />
-            Fill
-          </label>
-          {/* the mains hum in the brightness, ten hertz: its own switch (2026-09-15, an
-              accessibility concern); off already under reduced motion */}
-          <label className={cx("flex items-center gap-1.5", !cathode && "opacity-40")}>
-            <Switch
-              size="sm"
-              checked={flicker}
-              disabled={!cathode}
-              onChange={(v) => void saveSettings({ displayCathodeFlicker: v })}
-            />
-            Flicker
-          </label>
+          {!touch && (
+            <>
+              <span className={cx(!cathode && "opacity-40")}>Curve</span>
+              {curveRow}
+            </>
+          )}
+        </SettingLine>
+      )}
+      {touch && host === "display" && !sleeveOnly && (
+        <SettingLine touch label="Curve" dim={!cathode}>
+          {curveRow}
         </SettingLine>
       )}
       {host === "display" && (
         <SettingLine
-          label="Corners"
-          hint="The track's name at the bottom left and the time at the bottom right."
+          label="Show"
+          hint="The track's name, the time, and the track's progress along the bottom."
+          touch={touch}
         >
-          <label className="flex items-center gap-1.5">
+          <label className={labelled}>
             <Switch
-              size="sm"
+              size={sw}
               checked={cornerTitle}
               onChange={(v) => void saveSettings({ displayCornerTitle: v })}
             />
             Title
           </label>
-          <label className="flex items-center gap-1.5">
+          <label className={labelled}>
             <Switch
-              size="sm"
+              size={sw}
               checked={cornerClock}
               onChange={(v) => void saveSettings({ displayCornerClock: v })}
             />
             Clock
           </label>
+          <label className={labelled}>
+            <Switch
+              size={sw}
+              checked={progress}
+              onChange={(v) => void saveSettings({ displayProgress: v })}
+            />
+            Progress
+          </label>
         </SettingLine>
       )}
-      <SettingLine
-        label="Drops"
-        hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown.'
-      >
-        <Segmented
-          value={drops}
-          options={[
-            { value: "loose", label: "Loose" },
-            { value: "normal", label: "Normal" },
-            { value: "strict", label: "Strict" },
-          ]}
-          onChange={(v) => void saveSettings({ displayDrops: v })}
-        />
-      </SettingLine>
-      <SettingLine
-        label="Sync"
-        hint='Choose "early" if the flashes and lyrics appear after the sound.'
-      >
-        <RangeSlider
-          value={sync}
-          min={-1000}
-          max={1000}
-          step={10}
-          ariaLabel="Sync"
-          className="w-36"
-          onChange={(v, final) => nudge(v, final)}
-        />
-        <span className="w-24 text-right font-mono tabular-nums text-faint">
-          {sync === 0 ? "in step" : sync > 0 ? `${sync} ms early` : `${-sync} ms late`}
-        </span>
-        <HeaderChip
-          type="button"
-          onClick={() => nudge(0, true)}
-          disabled={sync === 0}
-          className="px-2 py-0.5 text-[11.5px] motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge"
+      {host === "display" && lyrics && lyricsFound && (
+        <SettingLine
+          label="Lyrics"
+          hint="Displays the line being sung, when the song's lyrics are found."
+          touch={touch}
         >
-          Reset
-        </HeaderChip>
-      </SettingLine>
+          <label data-page-lyrics className={labelled}>
+            <Switch
+              size={sw}
+              checked={lyricLine}
+              onChange={(v) => void saveSettings({ displayLyrics: v })}
+            />
+            <span className="sr-only">Lyrics</span>
+          </label>
+        </SettingLine>
+      )}
+      {!sleeveOnly && (
+        <>
+          <SettingLine
+            label="Drops"
+            hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown.'
+            touch={touch}
+          >
+            <Segmented
+              size={seg}
+              value={drops}
+              options={[
+                { value: "loose", label: "Loose" },
+                { value: "normal", label: "Normal" },
+                { value: "strict", label: "Strict" },
+              ]}
+              onChange={(v) => void saveSettings({ displayDrops: v })}
+            />
+          </SettingLine>
+          <SettingLine
+            label="Sync"
+            hint='Choose "early" if the flashes and lyrics appear after the sound.'
+            touch={touch}
+          >
+            <RangeSlider
+              value={sync}
+              min={-1000}
+              max={1000}
+              step={10}
+              ariaLabel="Sync"
+              className={touch ? "w-44" : "w-36"}
+              onChange={(v, final) => nudge(v, final)}
+            />
+            <span
+              className={cx(
+                "font-mono tabular-nums text-faint",
+                touch ? "w-28 text-[13px]" : "w-24 text-right",
+              )}
+            >
+              {sync === 0 ? "in step" : sync > 0 ? `${sync} ms early` : `${-sync} ms late`}
+            </span>
+            <HeaderChip
+              type="button"
+              onClick={() => nudge(0, true)}
+              disabled={sync === 0}
+              className={cx(
+                "motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge",
+                touch ? "h-11 px-4 text-[14px]" : "px-2 py-0.5 text-[11.5px]",
+              )}
+            >
+              Reset
+            </HeaderChip>
+          </SettingLine>
+        </>
+      )}
     </div>
   );
 }
@@ -488,16 +610,35 @@ function SyncRow({ host }: { host: PickerHost }): React.JSX.Element {
  *  read clearly enough). The sentence sits UNDER the control (beside it, the controls'
  *  differing widths left the sentences starting at different places with a run of whitespace
  *  before each; under, every row reads the same way, label, control, then what it does). The
- *  label is centred on the control's row. */
-function SettingLine({
+ *  label is centred on the control's row. On a tablet's page (`touch`) the rows are a list with
+ *  a rule between them and room for a finger, the label above the control where the panel is
+ *  narrow (a phone). */
+export function SettingLine({
   label,
   hint,
+  touch = false,
+  dim = false,
   children,
 }: {
   label: string;
-  hint: string;
+  hint?: string;
+  touch?: boolean;
+  /** The label dimmed with its controls (the glass's, while the finish is Plain). */
+  dim?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
+  if (touch)
+    return (
+      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-3.5 first:pt-1 last:pb-1 @max-[26rem]:grid-cols-1">
+        <span className={cx("text-ink", dim && "opacity-40")}>{label}</span>
+        <div className="flex min-h-11 flex-wrap items-center gap-x-5 gap-y-3">{children}</div>
+        {hint && (
+          <span className="col-start-2 text-[13px] leading-snug text-faint @max-[26rem]:col-start-1">
+            {hint}
+          </span>
+        )}
+      </div>
+    );
   return (
     <div className="grid grid-cols-[3rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1">
       <span>{label}</span>
@@ -564,82 +705,82 @@ function ShuffleRow(): React.JSX.Element {
     void saveSettings({ displayShuffleExclude: next });
   };
   return (
-    <div
-      data-display-shuffle-settings
-      className="flex min-h-8 flex-wrap items-center justify-end gap-x-5 gap-y-1.5 text-[11.5px] text-dim"
-    >
-      <label
-        className="flex items-center gap-1.5"
-        title="Sequential steps through the scenes in the picker's order. Random picks any other scene."
-      >
-        Order
-        <Segmented
-          value={order}
-          options={[
-            { value: "sequential", label: "Sequential" },
-            { value: "random", label: "Random" },
-          ]}
-          onChange={(v) => void saveSettings({ displayShuffleOrder: v })}
-        />
-      </label>
-      <label
-        className="flex items-center gap-1.5"
-        title="How many tracks a scene stays for. Album changes the scene when the album changes."
-      >
-        Change every
-        <Segmented
-          value={every}
-          options={[
-            { value: 1, label: "Track" },
-            { value: 2, label: "2" },
-            { value: 3, label: "3" },
-            { value: "album", label: "Album" },
-          ]}
-          onChange={(v) => void saveSettings({ displayShuffleEvery: v })}
-        />
-      </label>
+    <div className="space-y-1.5">
       <div
-        className="flex items-center gap-1.5"
-        title="The scenes in the rotation. Click one to leave it out or bring it back."
+        data-display-shuffle-settings
+        className="flex min-h-8 flex-wrap items-center justify-end gap-x-5 gap-y-1.5 text-[11.5px] text-dim"
       >
-        Include
-        <div className="no-drag flex h-8 items-center gap-0.5 rounded-lg bg-panel/70 p-0.5 ring-1 ring-edge">
-          {SCENES_ORDERED.filter((sc) => sc.id !== "shuffle").map((sc) => {
-            const In = sc.icon;
-            const included = !exclude.includes(sc.id);
-            return (
-              <button
-                key={sc.id}
-                type="button"
-                data-tip={sc.label}
-                aria-label={sc.label}
-                aria-pressed={included}
-                onClick={() => toggle(sc.id as Shuffleable)}
-                className={cx(
-                  "tip-top flex h-7 w-7 items-center justify-center rounded-md transition-colors",
-                  included ? "text-accent hover:bg-veil" : "text-faint opacity-50 hover:opacity-80",
-                )}
-              >
-                <In size={13} />
-              </button>
-            );
-          })}
+        <label className="flex items-center gap-1.5">
+          Order
+          <Segmented
+            value={order}
+            options={[
+              { value: "sequential", label: "Sequential" },
+              { value: "random", label: "Random" },
+            ]}
+            onChange={(v) => void saveSettings({ displayShuffleOrder: v })}
+          />
+        </label>
+        <label className="flex items-center gap-1.5">
+          Change every
+          <Segmented
+            value={every}
+            options={[
+              { value: 1, label: "Track" },
+              { value: 2, label: "2" },
+              { value: 3, label: "3" },
+              { value: "album", label: "Album" },
+            ]}
+            onChange={(v) => void saveSettings({ displayShuffleEvery: v })}
+          />
+        </label>
+        <div className="flex items-center gap-1.5">
+          Include
+          <div className="no-drag flex h-8 items-center gap-0.5 rounded-lg bg-panel/70 p-0.5 ring-1 ring-edge">
+            {SCENES_ORDERED.filter((sc) => sc.id !== "shuffle").map((sc) => {
+              const In = sc.icon;
+              const included = !exclude.includes(sc.id);
+              return (
+                <button
+                  key={sc.id}
+                  type="button"
+                  data-tip={sc.label}
+                  aria-label={sc.label}
+                  aria-pressed={included}
+                  onClick={() => toggle(sc.id as Shuffleable)}
+                  className={cx(
+                    "tip-top flex h-7 w-7 items-center justify-center rounded-md transition-colors",
+                    included
+                      ? "text-accent hover:bg-veil"
+                      : "text-faint opacity-50 hover:opacity-80",
+                  )}
+                >
+                  <In size={13} />
+                </button>
+              );
+            })}
+          </div>
         </div>
+        <HeaderChip
+          type="button"
+          onClick={() =>
+            void saveSettings({
+              displayShuffleOrder: "random",
+              displayShuffleEvery: 1,
+              displayShuffleExclude: ["sleeve"],
+            })
+          }
+          disabled={!dirty}
+          className="px-2 py-0.5 text-[11.5px] motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge"
+        >
+          Reset
+        </HeaderChip>
       </div>
-      <HeaderChip
-        type="button"
-        onClick={() =>
-          void saveSettings({
-            displayShuffleOrder: "random",
-            displayShuffleEvery: 1,
-            displayShuffleExclude: ["sleeve"],
-          })
-        }
-        disabled={!dirty}
-        className="px-2 py-0.5 text-[11.5px] motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge"
-      >
-        Reset
-      </HeaderChip>
+      {/* what the three controls do, in view (they were system tooltips) */}
+      <p data-display-shuffle-hint className="text-right text-[11px] text-faint">
+        Sequential follows the picker's order and Random picks any other scene. Click a scene under
+        Include to leave it out or bring it back.
+      </p>
     </div>
   );
 }

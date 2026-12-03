@@ -2,7 +2,8 @@
 // the local clock; each fires at most once per minute-instance. Honest scope:
 // alarms fire only while the app is running — the UI says so. A schedule that
 // matches while the streamer is disconnected retries on later ticks within
-// its minute (device may reconnect mid-minute) but is never fired late.
+// its minute (device may reconnect mid-minute) but is never fired late; the
+// log says so once its minute is out.
 //
 // CATCH-UP ON RESUME (2026-07-26). Node timers stall while the machine sleeps,
 // so a schedule whose minute passed during sleep used to be skipped in silence.
@@ -21,7 +22,8 @@
 //   · OFFER, DON'T FIRE — and only ONE. Music appearing unbidden on wake is
 //     startling even at four minutes late, so the miss raises a notification
 //     and the user decides. Exactly one offer per sleep: the latest missed
-//     schedule, never a queue of them.
+//     schedule, never a queue of them, and none when the latest wasn't missed
+//     (woken inside its minute, the tick runs it on time).
 import { Notification } from "electron";
 import { errorMessage } from "@shared/guards";
 import type { Schedule } from "@shared/model";
@@ -95,7 +97,10 @@ interface ScheduleTarget {
 async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | null> {
   const name = s.streamer?.name ?? "the streamer";
   if (isWindows(dm, s)) {
-    if (dm.connectionNow.phase !== "connected") return null;
+    if (dm.connectionNow.phase !== "connected") {
+      dm.log("warn", "schedule", `${name} isn't connected: the schedule at ${s.time} didn't run`);
+      return null;
+    }
     return {
       fireable: dm,
       playing: () => dm.streamerNow.playState?.state === "play",
@@ -200,7 +205,10 @@ export interface CatchUpPick {
  *
  * Returns the LATEST eligible miss or null. Latest rather than all: two
  * schedules minutes apart would otherwise recall one preset and then the other
- * seconds later, and the newer instruction is the one the user meant.
+ * seconds later, and the newer instruction is the one the user meant. So the
+ * latest counts though it was acted on: one the tick ran after the wake (still
+ * inside its minute) or one already offered leaves nothing to offer, never the
+ * earlier miss in its place.
  */
 export function pickCatchUp(
   schedules: readonly Schedule[],
@@ -209,6 +217,8 @@ export function pickCatchUp(
   const { now, sleptAt: slept, fired } = opts;
   if (slept == null) return null;
   let best: CatchUpPick | null = null;
+  /** When the latest instance already acted on was due. */
+  let actedOn = -Infinity;
   for (const s of schedules) {
     if (!s.enabled || s.action !== "on" || s.days.length === 0) continue;
     const [hh, mm] = s.time.split(":").map(Number);
@@ -227,11 +237,14 @@ export function pickCatchUp(
       // cause (the app was quit, the streamer was offline) and its own fix.
       if (dueAt <= slept) continue;
       const instance = instanceKey(d, s.time);
-      if (fired?.get(s.id) === instance) continue;
+      if (fired?.get(s.id) === instance) {
+        actedOn = Math.max(actedOn, dueAt);
+        continue;
+      }
       if (!best || dueAt > best.dueAt) best = { schedule: s, dueAt, instance };
     }
   }
-  return best;
+  return best && best.dueAt > actedOn ? best : null;
 }
 
 /** Record the moment the machine went to sleep (powerMonitor 'suspend'). */
@@ -253,19 +266,38 @@ export function catchUpOnResume(dm: DeviceManager): void {
 
   let waited = 0;
   const attempt = async (): Promise<void> => {
-    const pick = pickCatchUp(getSettings().schedules, {
-      now: Date.now(),
-      sleptAt: slept,
-      fired: lastFired,
-    });
+    const now = Date.now();
+    const pick = pickCatchUp(getSettings().schedules, { now, sleptAt: slept, fired: lastFired });
     if (!pick) return;
+    // Woken inside the schedule's own minute, it isn't missed: the tick runs it on time, as at
+    // any minute (music playing or not), and nothing here claims it. Looked at again once the
+    // minute is out: run by then, it leaves nothing to offer; not run (the tick came after the
+    // minute, or the streamer wasn't back in it), it is a miss like any other.
+    const minuteOut = pick.dueAt + 60_000;
+    if (now < minuteOut) {
+      setTimeout(() => void attempt(), minuteOut - now);
+      return;
+    }
     // the window's streamer waits for the window's reconnect; another is reached on its own
     if (isWindows(dm, pick.schedule) && dm.connectionNow.phase !== "connected") {
       waited += RECONNECT_POLL_MS;
-      if (waited > RECONNECT_GRACE_MS) return;
+      if (waited > RECONNECT_GRACE_MS) {
+        dm.log(
+          "warn",
+          "schedule",
+          `${pick.schedule.streamer?.name ?? "the streamer"} didn't reconnect after the wake: the missed schedule at ${pick.schedule.time} wasn't offered`,
+        );
+        return;
+      }
       setTimeout(() => void attempt(), RECONNECT_POLL_MS);
       return;
     }
+    // Claim the instance even though we only OFFER: the Map means "don't act
+    // on this firing again", and a second resume must not re-ask. Claimed
+    // before the streamer is reached, as the tick claims before it fires:
+    // reaching another streamer takes seconds, and a look still waiting from
+    // an earlier wake must find it taken in that gap.
+    lastFired.set(pick.schedule.id, pick.instance);
     // the checks and the offer read the streamer the schedule names (0.16.0: they read the
     // window's, so a schedule for another room was offered by the window's state and preset)
     const target = await targetOf(dm, pick.schedule);
@@ -273,9 +305,6 @@ export function catchUpOnResume(dm: DeviceManager): void {
     // Already listening? Then the offer is noise, and recalling a preset over
     // it would be worse — the state-guard idiom wake-on-intent uses.
     if (target.playing()) return;
-    // Claim the instance even though we only OFFERED: the Map means "don't act
-    // on this firing again", and a second resume must not re-ask.
-    lastFired.set(pick.schedule.id, pick.instance);
     // TWO SURFACES, one state. The notification is the loud one; the Schedules
     // tab is the one that still shows up under Do Not Disturb, or when the
     // banner has been swiped away. Acting on either clears both.
@@ -341,18 +370,37 @@ function offerCatchUp(
   n.show();
 }
 
+/** Instances that matched while the window's streamer was disconnected, by schedule id: said in
+ *  the log once their minute is out without a firing. */
+const waiting = new Map<string, { instance: string; schedule: Schedule }>();
+
 export function startScheduler(dm: DeviceManager): void {
   const check = (): void => {
     const now = new Date();
     const time = hhmm(now);
     const day = now.getDay();
+    // a schedule that waited for the window's connection all through its minute didn't run (one
+    // claimed meanwhile was acted on: fired later in its minute, or offered after a wake)
+    for (const [id, w] of waiting) {
+      if (w.instance === instanceKey(now, time)) continue;
+      waiting.delete(id);
+      if (lastFired.get(id) === w.instance) continue;
+      dm.log(
+        "warn",
+        "schedule",
+        `${w.schedule.streamer?.name ?? "the streamer"} wasn't connected: the schedule at ${w.schedule.time} didn't run`,
+      );
+    }
     for (const s of getSettings().schedules) {
       if (!s.enabled || s.time !== time || !s.days.includes(day)) continue;
       const instance = instanceKey(now, time);
       if (lastFired.get(s.id) === instance) continue;
       // one that names no other streamer waits for the window's connection, as always; one that
       // does is reached on its own (targetOf)
-      if (isWindows(dm, s) && dm.connectionNow.phase !== "connected") continue;
+      if (isWindows(dm, s) && dm.connectionNow.phase !== "connected") {
+        waiting.set(s.id, { instance, schedule: s });
+        continue;
+      }
       lastFired.set(s.id, instance);
       // commands throw on a half-dead socket — a missed schedule is a log
       // line, never an unhandled rejection

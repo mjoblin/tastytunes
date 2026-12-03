@@ -17,20 +17,24 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
 import { playingQueueEntry } from "@/lib/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
-import { trackMenuItems } from "@/lib/mediaMenus";
+import { playingSongItems, playingSongOf, trackMenuItems } from "@/lib/mediaMenus";
 import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { SignalLamp } from "@/components/device/SignalLamp";
+import { Key } from "@/components/chrome/KeyCaps";
+import { TipLine } from "@/components/playback/TipLine";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useBestArt } from "@/lib/bestArt";
+import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { LyricsPanel } from "@/components/overlays/LyricsPanel";
 import { LyricLine } from "@/components/playback/LyricLine";
@@ -170,6 +174,10 @@ export function NowPlayingScreen(): React.JSX.Element {
   const playingEntry = playingQueueEntry(queue, playState, effectivePlayId);
   const linkable = !displayMode && !meta.isRadio && playingEntry != null && queueSourceActive;
   const entryRef = linkable && playingEntry ? fromQueueItem(playingEntry) : null;
+  // a song from outside the library (radio, AirPlay, a streaming service, a CD) has a menu too,
+  // with only the verbs that need no library (its YouTube search, the search pivot)
+  const otherSong = !displayMode && !entryRef ? playingSongOf(meta) : null;
+  const hasArtMenu = entryRef != null || otherSong != null;
   const entryArtist = linkable ? (playingEntry?.metadata?.artist ?? null) : null;
 
   // Title/artist/album/badges render from a SETTLED snapshot and fade as one
@@ -186,6 +194,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   // reordering the queue), so it renders live and merely fades with the group.
   const liveTrackSig = `${meta.title ?? ""}␟${meta.subtitle ?? ""}␟${meta.album ?? ""}`;
   const { shown: shownTrack, visible: trackVisible } = useSettledSnapshot(liveTrackSig, () => ({
+    sig: liveTrackSig,
     title: meta.title,
     subtitle: meta.subtitle,
     album: meta.album,
@@ -234,10 +243,24 @@ export function NowPlayingScreen(): React.JSX.Element {
     !meta.isRadio && meta.title
       ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
       : null;
-  const heroArt = useBestArt(meta.artUrl, heroQuery, queueSourceActive);
+  // and on the radio, the song's own cover over the station's logo (lib/radioCover)
+  const heroArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
   const { art: tileArt } = useDecodedArt(heroArt);
-  // Live, not snapshotted — the queue moves independently of the track.
+  // Live, not snapshotted — the queue moves independently of the track. But while a track change
+  // is under way (the group fading out on the old track, or not yet back) the place holds with
+  // the title above it: live, it named the next track's place under the last track's title.
   const place = queuePlace(playState, nowPlaying);
+  const placeSettled = trackVisible && liveTrackSig === shownTrack.sig;
+  const placeIndex = place?.index ?? null;
+  const placeLength = place?.length ?? null;
+  const [heldPlace, setHeldPlace] = useState(place);
+  useEffect(() => {
+    if (!placeSettled) return;
+    setHeldPlace(
+      placeIndex == null || placeLength == null ? null : { index: placeIndex, length: placeLength },
+    );
+  }, [placeSettled, placeIndex, placeLength]);
+  const shownPlace = placeSettled ? place : heldPlace;
 
   // Only surface "buffering" once it has persisted a beat — brief buffers on a
   // seek or track change shouldn't flash a label. Other states show at once.
@@ -273,6 +296,11 @@ export function NowPlayingScreen(): React.JSX.Element {
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
   const drawersClosed = !lyricsOpen && !artistOpen;
+  // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
+  const clickAway = useSidePanelClickAway(!drawersClosed, () => {
+    setLyricsOpen(false);
+    setArtistOpen(false);
+  });
 
   // Titleless top band: preserves the header's vertical rhythm (and houses the
   // display-mode button) so the art/text sit where they did with a title.
@@ -298,7 +326,8 @@ export function NowPlayingScreen(): React.JSX.Element {
           icons and those are ringed chips, which already separate themselves.
           The aim is equal PERCEIVED separation, not equal pixels.
           While a drawer is open the header goes quiet entirely — the panel's
-          own ✕ (or Escape) is the one way out. */}
+          own ✕, Escape, or a click on the screen's empty area closes it
+          (Overlay's useSidePanelClickAway, 0.17.0). */}
       {drawersClosed && (playlistAvailable || heartAvailable) && (
         <div data-np-group="write" className="flex items-center">
           {playlistAvailable && (
@@ -442,12 +471,16 @@ export function NowPlayingScreen(): React.JSX.Element {
             ]}
           />
         </EmptyState>
+        {/* a tip at the foot, apart from the face's own words (playback/TipLine) */}
+        <div data-tip-foot className="shrink-0 flex justify-center px-8 pb-6">
+          <TipLine />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="relative h-full overflow-hidden flex flex-col">
+    <div className="relative h-full overflow-hidden flex flex-col" {...clickAway}>
       {pickerFade.mounted && (
         <ScenePicker
           className={cx(pickerFade.faded, !scenesOpen && "pointer-events-none")}
@@ -474,6 +507,14 @@ export function NowPlayingScreen(): React.JSX.Element {
             goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
             addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
           })}
+        />
+      )}
+      {artMenu && otherSong && (
+        <RowMenu
+          title={otherSong.title}
+          at={artMenu}
+          onClose={() => setArtMenu(null)}
+          items={playingSongItems(otherSong)}
         />
       )}
       {playlistAt && (
@@ -533,7 +574,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               className="group relative"
               style={{ width: art.size, height: art.size }}
               onContextMenu={(e) => {
-                if (!entryRef) return;
+                if (!hasArtMenu) return;
                 e.preventDefault();
                 setArtMenu(menuAt(e));
               }}
@@ -553,7 +594,13 @@ export function NowPlayingScreen(): React.JSX.Element {
                   src={tileArt}
                   className="w-full h-full object-cover rounded-2xl art-glow"
                   fallback={
-                    <div className="w-full h-full rounded-2xl bg-raised ring-1 ring-edge flex items-center justify-center">
+                    // an empty place while a station's song's first cover comes (lib/radioCover)
+                    <div
+                      className={cx(
+                        "w-full h-full rounded-2xl bg-raised ring-1 ring-edge flex items-center justify-center",
+                        quietPlace(meta) && "opacity-0",
+                      )}
+                    >
                       {meta.isRadio ? (
                         <RadioTower size={72} strokeWidth={1} className="text-faint" />
                       ) : (
@@ -604,7 +651,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                   <Sparkles size={16} />
                 </button>
               )}
-              {entryRef && (
+              {hasArtMenu && (
                 <button
                   onClick={(e) => {
                     const r = e.currentTarget.getBoundingClientRect();
@@ -627,7 +674,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               )}
               <CornerResizeHandle
                 corner={mirrored ? "bottom-left" : "bottom-right"}
-                compact={entryRef != null && !mirrored}
+                compact={hasArtMenu && !mirrored}
                 dragging={art.dragging}
                 snapped={art.snapped}
                 handleProps={art.handleProps}
@@ -719,7 +766,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                   </span>
                 ))}
                 <PlayingDrChip />
-                <SignalLamp />
+                <SignalLamp className="-my-2" />
               </div>
             )}
 
@@ -728,7 +775,7 @@ export function NowPlayingScreen(): React.JSX.Element {
             )}
 
             {/* a stopped disc names its size where a track names its place */}
-            {(meta.disc || place) && (
+            {(meta.disc || shownPlace) && (
               <div
                 data-np-place
                 className={cx(
@@ -738,7 +785,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               >
                 {meta.disc
                   ? `${meta.disc.tracks} ${meta.disc.tracks === 1 ? "track" : "tracks"}${FACT_SEP}${fmtDuration(meta.disc.secs)}`
-                  : place && `track ${place.index + 1} of ${place.length}`}
+                  : shownPlace && `track ${shownPlace.index + 1} of ${shownPlace.length}`}
               </div>
             )}
 
@@ -770,8 +817,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               >
                 {/* spaces between the pieces, which the flex row's gap lays out anyway, so the
                   note reads as one sentence aloud ("Press F for…", not "PressFfor…") */}
-                <span>Press</span> <kbd className="badge tracking-normal">F</kbd>{" "}
-                <span>for full-screen display mode</span>
+                <span>Press</span> <Key>F</Key> <span>for full-screen display mode</span>
                 <button
                   type="button"
                   aria-label="Dismiss"

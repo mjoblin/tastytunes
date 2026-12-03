@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mbidOf, photosOf } from "./fanart";
+import { logosOf, mbidOf, photosOf } from "./fanart";
 
 describe("fanart.tv's artist photos", () => {
   it("are looked up by the MusicBrainz id at the end of the artist's MusicBrainz page", () => {
@@ -30,5 +30,31 @@ describe("fanart.tv's artist photos", () => {
     ]);
     expect(photosOf({ albums: {} })).toEqual([]);
     expect(photosOf(null)).toEqual([]);
+  });
+});
+
+describe("fanart.tv's artist logos", () => {
+  it("are the HD ones first, then the standard, each in the reader's language first and most liked first, each once", () => {
+    const body = {
+      hdmusiclogo: [
+        { url: "https://assets.fanart.tv/fanart/hd-ja.png", likes: "9", lang: "ja" },
+        { url: "https://assets.fanart.tv/fanart/hd-a.png", likes: "1", lang: "en" },
+        { url: "https://assets.fanart.tv/fanart/hd-b.png", likes: "4", lang: "00" },
+      ],
+      musiclogo: [
+        { url: "https://assets.fanart.tv/fanart/std.png", likes: "20" },
+        { url: "https://assets.fanart.tv/fanart/hd-a.png", likes: "0" },
+        { url: "data:image/png;base64,AAAA", likes: "99" },
+      ],
+      artistthumb: [{ url: "https://assets.fanart.tv/fanart/photo.jpg", likes: "50" }],
+    };
+    expect(logosOf(body)).toEqual([
+      "https://assets.fanart.tv/fanart/hd-b.png",
+      "https://assets.fanart.tv/fanart/hd-a.png",
+      "https://assets.fanart.tv/fanart/hd-ja.png",
+      "https://assets.fanart.tv/fanart/std.png",
+    ]);
+    expect(logosOf({ artistthumb: [] })).toEqual([]);
+    expect(logosOf(null)).toEqual([]);
   });
 });

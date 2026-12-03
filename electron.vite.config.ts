@@ -12,7 +12,10 @@ import type { Plugin } from 'vite'
 const productionCsp = (): Plugin => ({
   name: 'production-csp',
   apply: 'build',
-  transformIndexHtml(html) {
+  transformIndexHtml(html, ctx) {
+    // the window's page only: display.html (Display on other screens) is served over HTTP, where
+    // the display server sends its own policy as a header
+    if (!ctx.filename.endsWith('index.html')) return html
     const swaps: Array<[string, string]> = [
       ["script-src 'self' 'unsafe-inline';", "script-src 'self';"],
       ["connect-src 'self' ws:", "connect-src 'self'; base-uri 'none'; form-action 'none'"]
@@ -51,6 +54,15 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react(), tailwindcss(), productionCsp()]
+    plugins: [react(), tailwindcss(), productionCsp()],
+    // two pages: the app's windows (index.html) and Display on other screens (display.html)
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/renderer/index.html'),
+          display: resolve('src/renderer/display.html')
+        }
+      }
+    }
   }
 })

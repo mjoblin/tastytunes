@@ -6,9 +6,22 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames, type ArtistInfo } from "@shared/model";
+import { creditNames, type ArtistInfo, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, WIKI, getJson, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import {
+  MB,
+  WIKI,
+  getJson,
+  mbFetch,
+  mbIdIn,
+  wikidataEntity,
+  wikidataIdIn,
+  wikipediaFromRels,
+  type Fetched,
+  type MbRelation,
+} from "./mb";
+import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
+import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
@@ -25,6 +38,54 @@ interface MbArtist {
   score?: number;
 }
 
+/** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
+ *  relations (the url ones, and with artist-rels its members). */
+interface MbArtistAnswer {
+  type?: string;
+  "life-span"?: { begin?: string | null; end?: string | null };
+  "begin-area"?: { name?: string } | null;
+  relations?: Array<
+    MbRelation & {
+      direction?: string;
+      ended?: boolean;
+      artist?: { name?: string };
+    }
+  >;
+}
+
+const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
+
+/** What an artist answer says, as the facts line's second source (0.17.0-rc.5). */
+export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
+  const type = body.type?.toLowerCase() ?? "";
+  const kind = GROUP_TYPES.has(type) ? "group" : type === "person" ? "person" : null;
+  const rels = body.relations ?? [];
+  // a link of a kind: a current one, never an archived copy of an old site
+  const link = (t: string): string | null =>
+    rels
+      .filter((r) => r.type === t && !r.ended)
+      .map((r) => r.url?.resource ?? "")
+      .find((u) => /^https?:\/\//i.test(u) && !/^https?:\/\/web\.archive\.org\//i.test(u)) ?? null;
+  // a group's members are its "member of band" relations pointing back at it
+  const membership = rels.filter(
+    (r) => r.type === "member of band" && r.direction === "backward" && r.artist?.name,
+  );
+  const current = membership.filter((r) => !r.ended);
+  const members = [
+    ...new Set((current.length ? current : membership).map((r) => r.artist?.name as string)),
+  ];
+  const text = (v: string | null | undefined): string | null => v?.trim() || null;
+  return {
+    kind,
+    begin: text(body["life-span"]?.begin),
+    end: text(body["life-span"]?.end),
+    beginArea: text(body["begin-area"]?.name),
+    members: kind === "group" ? members : [],
+    website: link("official homepage"),
+    bandcamp: link("bandcamp"),
+  };
+}
+
 /**
  * An artist looked up because someone asked (the panel's tab, an opened row, an agent) takes the
  * gate's urgent lane; the photos fetched ahead of time (artistPrefetch, 0.13.0) take the
@@ -35,6 +96,7 @@ export async function fetchArtistInfo(
   force = false,
   lane: "urgent" | "speculative" = "urgent",
 ): Promise<ArtistInfo | null> {
+  const urgent = lane === "urgent";
   const ask = (url: string): Promise<Fetched> => mbFetch(url, lane === "urgent");
   const key = nameKey(artist);
   if (!key) return null;
@@ -42,11 +104,20 @@ export async function fetchArtistInfo(
   if (force) mediaStale.add(key);
   // an answer cached before photos were read (0.11.0) is asked again, once; if that ask cannot
   // finish, the answer already held (its summary and links) is what the page shows, never none
-  // (the 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary)
+  // (the 0.11.0-rc.1 shots: The Cure's page came up bare beside a cached summary). One saved
+  // before the facts were read (0.17.0-rc.5) is topped up for them alone, by the id it holds,
+  // when someone looks (toppedUp). The background pass never reaches a held answer (it skips
+  // the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
   if (!force && cache.has(key)) {
     const hit = cache.get(key);
-    if (hit == null || hit.image !== undefined) return hit ?? null;
+    if (hit == null) return null;
+    if (hit.image !== undefined) {
+      if (!urgent) return hit;
+      return artistBehind(hit)
+        ? toppedUp(key, hit, ask)
+        : lookedAt(cache, key, hit, readArtistFacts);
+    }
     stale = hit;
   }
 
@@ -65,27 +136,103 @@ export async function fetchArtistInfo(
 
   if (match && (match.score ?? 0) >= MIN_MATCH_SCORE) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;
-    result = { name: match.name, summary: null, wikipediaUrl: null, musicbrainzUrl, image: null };
+    result = {
+      name: match.name,
+      summary: null,
+      wikipediaUrl: null,
+      musicbrainzUrl,
+      image: null,
+      wikidata: null,
+      wikidataFacts: null,
+      musicbrainzFacts: null,
+    };
 
-    const lookupGot = await ask(`${MB}/ws/2/artist/${match.id}?inc=url-rels&fmt=json`);
+    // the same one request brings the artist's facts and, with artist-rels, a group's members
+    const lookupGot = await ask(`${MB}/ws/2/artist/${match.id}?inc=url-rels+artist-rels&fmt=json`);
     if (lookupGot.kind !== "ok") {
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
-      const rels = (lookupGot.body as { relations?: MbRelation[] }).relations ?? [];
-      const wiki = await wikipediaFromRels(rels);
+      const body = lookupGot.body as MbArtistAnswer;
+      result.musicbrainzFacts = mbArtistFacts(body);
+      const rels: MbRelation[] = body.relations ?? [];
+      const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
       result.image = wiki.image;
+      result.wikidata = wiki.wikidata;
+      result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readArtistFacts);
       if (!wiki.definitive) definitive = false;
     }
   }
   // no match / low score with an OK search: an answer, cache the null (a held answer keeps its
   // words, marked as asked so it is not asked again)
-  const answer = result ?? (stale ? { ...stale, image: null } : null);
+  let answer =
+    result ??
+    (stale
+      ? {
+          ...stale,
+          image: stale.image ?? null,
+          wikidata: stale.wikidata ?? null,
+          wikidataFacts: stale.wikidataFacts ?? null,
+          musicbrainzFacts: stale.musicbrainzFacts ?? null,
+        }
+      : null);
+  // someone looking sees the facts' names (asked for once, then kept with the answer)
+  if (urgent && answer) answer = await withFacts(answer, readArtistFacts);
   if (definitive) cache.set(key, answer);
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;
   return answer;
+}
+
+/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's
+ *  facts or the Wikidata entry were read. The one test the lookup and the export share. */
+export function artistBehind(a: ArtistInfo): boolean {
+  return a.wikidata === undefined || a.musicbrainzFacts === undefined;
+}
+
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
+ *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
+ *  without. */
+export function artistNeedsLook(a: ArtistInfo): boolean {
+  return artistBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
+}
+
+/**
+ * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by the MusicBrainz id it holds, for what is
+ * new alone: one MusicBrainz request (its facts, its members, its Wikidata link), then the entry
+ * and the names. The name, summary, article and photo held are kept as they are (decision 0013: a
+ * photo changes only when asked; Refresh details asks for everything), the same artist by
+ * construction, and nothing asks Wikipedia. A request that fails keeps the held answer as it was
+ * (asked again on the next look); an id MusicBrainz no longer knows marks the new facts as none.
+ */
+async function toppedUp(
+  key: string,
+  held: ArtistInfo,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<ArtistInfo> {
+  const mbid = mbIdIn(held.musicbrainzUrl, "artist");
+  let next: ArtistInfo;
+  const got = mbid
+    ? await ask(`${MB}/ws/2/artist/${mbid}?inc=url-rels+artist-rels&fmt=json`)
+    : ({ kind: "missing" } as const);
+  if (got.kind === "error") return held;
+  if (got.kind === "missing") {
+    next = { ...held, wikidata: null, wikidataFacts: null, musicbrainzFacts: null };
+  } else {
+    const body = got.body as MbArtistAnswer;
+    const qid = wikidataIdIn(body.relations ?? []);
+    const entity = qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      musicbrainzFacts: mbArtistFacts(body),
+      wikidata: qid,
+      wikidataFacts: factsOfEntry(qid, entity, readArtistFacts),
+    };
+  }
+  next = await withFacts(next, readArtistFacts);
+  cache.set(key, next);
+  return next;
 }
 
 /** An artist's photo as already known, without asking anyone: the rows and cards read this
@@ -122,6 +269,21 @@ export async function fetchArtistInfoForCredit(
  *  nine in ten of the cap, so a library larger than it never churns its own photos. */
 export function artistCacheHasRoom(): boolean {
   return cache.stats().entries < CACHE_MAX * 0.9;
+}
+
+/** The cache's answer for a credit without asking anyone, as fetchArtistInfoForCredit would
+ *  find it: the whole credit's, then for a featured credit that is a settled miss, its lead
+ *  name's. Null is a settled none, undefined nothing known (an export without fill reads only
+ *  this: an answer from before photos is read as it is, never asked again). */
+export function cachedArtistInfoForCredit(credit: string): ArtistInfo | null | undefined {
+  const held = (name: string): ArtistInfo | null | undefined => {
+    const key = nameKey(name);
+    return key && cache.has(key) ? (cache.get(key) ?? null) : undefined;
+  };
+  const whole = held(credit);
+  if (whole !== null || !FEATURED.test(credit)) return whole;
+  const lead = creditNames(credit)[0];
+  return lead && nameKey(lead) !== nameKey(credit) ? held(lead) : null;
 }
 
 /** Whether the artist has been asked about and answered (a photo or a settled none). */

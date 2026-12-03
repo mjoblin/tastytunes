@@ -22,7 +22,8 @@ export function EmptyState({
    *  (the Library with no libraries: the doors' crate, empty). */
   art?: React.ReactNode;
   title: string;
-  caption?: string;
+  /** Usually a sentence; a node where it carries a place link (the Library's away state). */
+  caption?: React.ReactNode;
   /**
    * Panel scale. The screen sizes are tuned for a 1200px canvas, and in a
    * 380px window they read as a poster: a 56px glyph, a 24px headline, and

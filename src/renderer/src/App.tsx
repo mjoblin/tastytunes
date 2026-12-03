@@ -23,6 +23,7 @@ import { PlaybackBar } from "@/components/playback/PlaybackBar";
 import { ResumeCard } from "@/components/playback/ResumeCard";
 import { DiagnosticsDrawer } from "@/components/overlays/DiagnosticsDrawer";
 import { ShortcutsOverlay } from "@/components/overlays/ShortcutsOverlay";
+import { TipsOverlay } from "@/components/overlays/TipsOverlay";
 import { CommandPalette } from "@/components/overlays/CommandPalette";
 import { InfoModal } from "@/components/overlays/InfoModal";
 import { MediaInfoModal } from "@/components/overlays/MediaInfoModal";
@@ -31,6 +32,7 @@ import { useArtistChoicesKept } from "@/lib/artistPictures";
 import { useStopSkippedAnalysis } from "@/components/media/waveformAnalysis";
 import { useAnalyzeAlbumOnPlay } from "@/lib/albumOnPlay";
 import { LargeQueueConfirm } from "@/components/overlays/LargeQueueConfirm";
+import { DisplayAskPrompt } from "@/components/overlays/DisplayAskPrompt";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { NowPlayingScreen } from "@/screens/NowPlayingScreen";
@@ -47,6 +49,7 @@ import { SettingsScreen } from "@/screens/SettingsScreen";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { useBestArt } from "@/lib/bestArt";
+import { useRadioCover } from "@/lib/radioCover";
 import { usePrefetchNextArt } from "@/hooks/usePrefetchNextArt";
 import { useFontScaleGuard } from "@/hooks/useFontScaleGuard";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -71,6 +74,7 @@ export default function App(): React.JSX.Element {
   const pictureChooser = useStore((s) => s.pictureChooser);
   const paletteOpen = useStore((s) => s.paletteOpen);
   const shortcutsOpen = useStore((s) => s.shortcutsOpen);
+  const tipsOpen = useStore((s) => s.tipsOpen);
   const infoOpen = useStore((s) => s.infoOpen);
   const displayMode = useStore((s) => s.displayMode);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
@@ -99,12 +103,16 @@ export default function App(): React.JSX.Element {
   const artLoadable = useArtLoadable(artActive);
   // The wash renders the last DECODED art, so a slow remote cover can't blank
   // the window while it downloads (see useDecodedArt).
-  // the wash reads the same best-art rule as the hero (lib/bestArt)
-  const ambientBest = useBestArt(
-    artActive,
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null,
+  // the wash reads the same best-art rule as the hero (lib/bestArt), the song's own cover on
+  // the radio included (lib/radioCover)
+  const ambientBest = useRadioCover(
+    artActive ? meta : null,
+    useBestArt(
+      artActive,
+      !meta.isRadio && meta.title
+        ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
+        : null,
+    ),
   );
   const { art: ambientArtUrl } = useDecodedArt(ambientBest);
   useAccentChoice(settings.accent);
@@ -212,6 +220,9 @@ export default function App(): React.JSX.Element {
         <SurfaceBoundary surface="shortcuts" shape="quiet" resetKey={shortcutsOpen}>
           <ShortcutsOverlay />
         </SurfaceBoundary>
+        <SurfaceBoundary surface="tips" shape="quiet" resetKey={tipsOpen}>
+          <TipsOverlay />
+        </SurfaceBoundary>
         {paletteOpen && (
           <SurfaceBoundary surface="the command palette" shape="quiet">
             <CommandPalette />
@@ -228,6 +239,7 @@ export default function App(): React.JSX.Element {
         </SurfaceBoundary>
         <SurfaceBoundary surface="the large queue confirm" shape="quiet">
           <LargeQueueConfirm />
+          <DisplayAskPrompt />
         </SurfaceBoundary>
       </div>
     </div>
@@ -689,11 +701,11 @@ function StandbyGate({ busy }: { busy: boolean }): React.JSX.Element {
       <button
         onClick={() => void tt.command({ type: "power", power: "ON" })}
         className={cx(
-          "h-24 w-24 rounded-full ring-2 ring-accent/50 text-accent flex items-center justify-center",
+          "tip-bottom h-24 w-24 rounded-full ring-2 ring-accent/50 text-accent flex items-center justify-center",
           "hover:bg-accentdim hover:shadow-[0_0_40px_rgb(var(--accent-rgb)_/_0.35)] transition-all",
           busy && "motion-safe:animate-pulse bg-accentdim",
         )}
-        title="Power on"
+        data-tip="Power on"
       >
         <Power size={36} strokeWidth={1.8} />
       </button>

@@ -3,7 +3,13 @@ import { MoreHorizontal, UserRound } from "lucide-react";
 import type { MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { ArtistAbout, ArtistLinks, useArtistAbout } from "@/components/media/ArtistAbout";
+import {
+  ArtistAbout,
+  ArtistLinks,
+  ArtistLogoMark,
+  ArtistPageFacts,
+  useArtistAbout,
+} from "@/components/media/ArtistAbout";
 import { ArtImage } from "@/components/media/ArtImage";
 import { HeaderArt } from "@/components/library/HeaderArt";
 import { RowMenu } from "@/components/media/RowMenu";
@@ -194,6 +200,7 @@ export function ArtistHeader({
           edge from artist to artist and end where the words do; a long name wraps before it
           reaches them */}
       <div className="min-w-0 w-full max-w-xl pt-1 flex flex-col gap-1.5">
+        <ArtistLogoMark name={name} height={26} maxWidth={280} />
         <div className="space-y-0.5">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1 font-display font-bold text-[24px] tracking-tight leading-tight">
@@ -208,6 +215,7 @@ export function ArtistHeader({
               {factsLine}
             </div>
           )}
+          <ArtistPageFacts name={name} />
         </div>
         <ArtistAbout name={name} quiet header />
       </div>

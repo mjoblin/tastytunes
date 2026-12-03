@@ -11,8 +11,9 @@ export type Theme = "dark" | "light";
 export type ThemePreference = Theme | "system";
 
 /** The display face ("money font") — a curated, bundled set. The array is the
- *  single source of truth for valid ids (persist.ts coerces unknown values to
- *  the default; the renderer builds its labelled picker from the same ids). */
+ *  single source of truth for valid ids (persist.ts shows an unknown value as
+ *  the default, keeping it in the file; the renderer builds its labelled picker
+ *  from the same ids). */
 export const DISPLAY_FONT_IDS = [
   "fraunces",
   "unbounded",
@@ -26,8 +27,8 @@ export type DisplayFont = (typeof DISPLAY_FONT_IDS)[number];
 /** The accent, the color of what you click and choose (0.16.0; gold stays for the brand and what's
  *  playing): a curated three, sand by default, gold itself for one color throughout, or the playing
  *  album's own color. The array is the
- *  single source of truth for valid ids (persist.ts coerces unknown values to the default; the
- *  Appearance row is built from the same ids; styles.css draws each color). */
+ *  single source of truth for valid ids (persist.ts shows an unknown value as the default, keeping
+ *  it in the file; the Appearance row is built from the same ids; styles.css draws each color). */
 export const ACCENT_IDS = ["sand", "gold", "sage", "teal", "art"] as const;
 export type AccentChoice = (typeof ACCENT_IDS)[number];
 /** Display mode's SCENE: what fills the screen (0.8.0). Sleeve is the art
@@ -152,7 +153,18 @@ export interface AppSettings {
   /** Every streamer ever connected — see KnownDevice. */
   knownDevices: KnownDevice[];
   mediaKeys: boolean;
+  /** The media keys for another app's play on the streamer too (AirPlay, cast, Spotify Connect, a
+   *  streaming app): off, TastyTunes claims the Mac's Now Playing only for its own plays (the
+   *  queue, radio, a preset recalled from it), so the keys stay with the app driving the
+   *  streamer. On, for owners who cast from a phone and want the Mac's keys anyway. macOS, with
+   *  the Now Playing helper (main/app/nowPlaying). */
+  mediaKeysExternal: boolean;
   volumeLimitPercent: number | null;
+  /** A system notification on each track change while no window is in front (main/device/
+   *  trackNotifier): off by default (0.17.0), since a controller sits behind other windows most of
+   *  the time and an album would be a dozen of them; Now Playing in Control Center, the menu bar
+   *  panel and the mini player say what is playing more quietly. The scheduler's missed-alarm
+   *  notice is not this switch's. */
   notifications: boolean;
   /**
    * A TastyTunes icon in the system tray / menu bar, with a context menu that
@@ -176,6 +188,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** Where Now Playing's tip line is in its turn (playback/TipLine): the next showing's line, a
+   *  count the line reads modulo the rotation, so lines added later keep a place. */
+  tipNext: number;
   /** The held state (HeldState.at) whose offer on the standby face was dismissed: that
    *  standby's offer stays away across restarts, and the next standby brings a new one.
    *  Internal state, not a preference: there is no row for it. */
@@ -268,7 +283,8 @@ export interface AppSettings {
    * queries. The five below joined under that rule; anything similar added
    * later belongs here too.
    */
-  /** Albums lens sort (the native album grid above keeps librarySort). */
+  /** Albums lens sort (the native album grid above keeps librarySort), by title by default; by
+   *  artist, each artist's albums run earliest first. */
   lensAlbumsSort:
     | "title"
     | "artist"
@@ -381,6 +397,13 @@ export interface AppSettings {
   lyrics: boolean;
   /** Inline flavor: current synced line under the Now Playing track details. */
   lyricsLine: boolean;
+  /** The current lyric line beyond Now Playing, each place its own switch, off by default: a third
+   *  line under the title and artist in the playback bar (left empty on Now Playing, which shows
+   *  its own), in the mini player, and in the menu bar panel. While a place's switch is on, the
+   *  line's room is kept whether or not a lyric is showing, so nothing moves with the song. */
+  lyricsLineBar: boolean;
+  lyricsLineMini: boolean;
+  lyricsLinePanel: boolean;
   /** Current synced line in full-screen display mode (toggled from its chrome). */
   displayLyrics: boolean;
   /** Display mode's scene (its in-mode picker, Tab cycles). */
@@ -409,10 +432,15 @@ export interface AppSettings {
    *  beside Finish. The tile has no corners. */
   displayCornerTitle: boolean;
   displayCornerClock: boolean;
+  /** The track's progress along the bottom (the waveform, or the line where there is none): off
+   *  for a scene that should fill the screen alone. On by default. In-mode, beside the corners. */
+  displayProgress: boolean;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
-   *  sits in the band photosensitive people are warned about; its own switch, on by default,
-   *  off already under the system's reduced-motion setting. In-mode, in the Finish row. */
+   *  sits in the band photosensitive people are warned about; its own switch, off by default
+   *  (0.17.0: a second screen shows the finish all evening to people who chose nothing, so the
+   *  flicker is opted into), and off under the system's reduced-motion setting whatever it says.
+   *  In-mode, in the Finish row. */
   displayCathodeFlicker: boolean;
   /** Shuffle: the order it walks the scenes (sequential is the picker's alphabetical order,
    *  random, the default, never repeats the one before), how many tracks each scene stays for ("album"
@@ -446,6 +474,11 @@ export interface AppSettings {
    *  album, the Cover Art Archive supplies the image). Its own switch,
    *  independent of the context panel. */
   albumArtLookup: boolean;
+  /** Radio's big pictures show the playing song's own cover, the station having announced it
+   *  as "Artist - Song", in place of the station's logo; the small ones keep the logo, and a
+   *  song with no strict match keeps it everywhere (lookups/radioCover). Asked only with
+   *  albumArtLookup on, which governs whether any request goes out. */
+  radioCovers: boolean;
   /**
    * Look stations up in the radio-browser.info directory. OFF means the app
    * never contacts it — not from the Radio screen, not from unified search,
@@ -481,6 +514,25 @@ export interface AppSettings {
   queueSignatures: Record<string, string>;
   /** MCP server for local AI agents. */
   mcp: McpSettings;
+  /** Display on other screens (main/servers/displayServer): the app's Display mode served to any
+   *  browser on the local network, off by default, on its own port; the address carries a token
+   *  (the secrets store's displayToken). */
+  displayServer: { enabled: boolean; port: number };
+  /** Controls on the other screens (main/app/display, shared/displayControl): whether a screen
+   *  showing Display on other screens may steer what is playing (previous, play or pause, next),
+   *  each screen approved once in the app. Off by default, and apart from the switch above:
+   *  turning on viewing never grants control. */
+  displayControl: boolean;
+  /** Under displayControl: whether an allowed screen may also step the volume, one step a tap,
+   *  under the volume limit. Off by default. */
+  displayControlVolume: boolean;
+  /** Under displayControl: whether an allowed screen may play presets, wake the streamer from
+   *  standby and pick up where it left off, the controls that start music; and put it in standby
+   *  or set the sleep timer. Off by default. */
+  displayControlPresets: boolean;
+  /** Where the agent tools' exports go (main/app/exportsFolder): chosen in a dialog when the Exports
+   *  group is first switched on, null until then. Set only by that dialog. */
+  agentExportFolder: string | null;
   /** Last-visited Settings tab (id from the Settings screen's tab rail). */
   /** Media indexes build/rebuild themselves (off = only from the Libraries buttons). */
   mediaIndexAuto: boolean;
@@ -561,8 +613,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lastHost: null,
   knownDevices: [],
   mediaKeys: true,
+  mediaKeysExternal: false,
   volumeLimitPercent: null,
-  notifications: true,
+  notifications: false,
   // ON by default (once the panel feature-completed):
   // the panel is the app's reach-without-a-window face, and a default-off
   // switch buried mid-list meant most installs would never meet it. Existing
@@ -571,6 +624,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  tipNext: 0,
   resumeDismissedAt: null,
   theme: "dark",
   displayFont: "fraunces",
@@ -632,6 +686,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   waveformSeen: false,
   lyrics: true,
   lyricsLine: true,
+  lyricsLineBar: false,
+  lyricsLineMini: false,
+  lyricsLinePanel: false,
   displayLyrics: true,
   displayScene: "sleeve",
   displaySceneSettings: {},
@@ -642,7 +699,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCathodeFill: false,
   displayCornerTitle: true,
   displayCornerClock: true,
-  displayCathodeFlicker: true,
+  displayProgress: true,
+  displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,
   displayShuffleExclude: ["sleeve"],
@@ -653,12 +711,18 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lbEnabled: false,
   artistInfo: true,
   albumArtLookup: true,
+  radioCovers: true,
   radioDirectory: true,
   schedules: [],
   sleepFade: true,
   presetVolumes: {},
   presetVolumeNames: {},
   queueSignatures: {},
+  displayServer: { enabled: false, port: 8556 },
+  displayControl: false,
+  displayControlVolume: false,
+  displayControlPresets: false,
+  agentExportFolder: null,
   mcp: {
     enabled: false,
     bind: "localhost",

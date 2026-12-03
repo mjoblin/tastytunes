@@ -1,15 +1,5 @@
 import { useState } from "react";
-import {
-  AlarmClock,
-  ArrowUpCircle,
-  Plug,
-  Globe,
-  Heart,
-  History,
-  Library,
-  Palette,
-  SlidersHorizontal,
-} from "lucide-react";
+import { Heart } from "lucide-react";
 import { version } from "../../../../package.json";
 import { useStore } from "@/store";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
@@ -25,19 +15,10 @@ import { UpdatesSection } from "@/components/settings/UpdatesSection";
 import { SchedulesSection } from "@/components/settings/SchedulesSection";
 import { IntegrationsSection } from "@/components/settings/IntegrationsSection";
 import { type SectionProps } from "@/components/settings/SettingsKit";
+import { SETTINGS_TABS, type SettingsTab } from "@/components/settings/settingsTabs";
 
-// Updates last, where an app's updates are looked for, right above the version line that opens it
-const TABS = [
-  { id: "appearance", label: "Appearance", icon: Palette },
-  { id: "behavior", label: "Behavior", icon: SlidersHorizontal },
-  { id: "connections", label: "Connections", icon: Globe },
-  { id: "libraries", label: "Libraries", icon: Library },
-  { id: "history", label: "History", icon: History },
-  { id: "schedules", label: "Schedules", icon: AlarmClock },
-  { id: "integrations", label: "Integrations", icon: Plug },
-  { id: "updates", label: "Updates", icon: ArrowUpCircle },
-] as const;
-type SettingsTab = (typeof TABS)[number]["id"];
+// the tabs and their order live in components/settings/settingsTabs, with every pointer to a tab
+const TABS = SETTINGS_TABS;
 /** Tabs kept under an older id (0.16.0's settings diet: AI agents became Integrations). */
 const RENAMED_TABS: Partial<Record<string, SettingsTab>> = { agents: "integrations" };
 
@@ -131,7 +112,7 @@ export function SettingsScreen(): React.JSX.Element {
               where the version row and the check-now button already live. */}
           <button
             onClick={() => selectTab("updates")}
-            title="Open Updates"
+            data-tip="Open Updates"
             className="w-full px-3 pt-6 text-left font-mono text-[11px] text-faint hover:text-dim"
           >
             v{version}

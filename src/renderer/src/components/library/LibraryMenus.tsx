@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { MediaNode, MediaQueueAction } from "@shared/model";
 import { useStore } from "@/store";
-import { cx } from "@/lib/format";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
 import { fromNode } from "@/lib/mediaRef";
 import {
@@ -12,7 +11,8 @@ import {
   type MediaMenuItem,
 } from "@/lib/mediaMenus";
 import { PopoverCard } from "@/components/chrome/Overlay";
-import { useConfirmTap } from "@/hooks/useConfirmTap";
+import { ConfirmActions } from "@/components/chrome/Confirm";
+import { PresetFace } from "@/components/presets/PresetFace";
 import { ArtImage } from "@/components/media/ArtImage";
 
 // ------------------------------------------------------------------- ⋯ menu
@@ -87,10 +87,10 @@ export function ItemMenu({
       ? artistMenuItems(ref, { openArtistPage })
       : node.isContainer && !isAlbumClass(node.upnpClass)
         ? [
+            // as an album's: Play already replaces the queue, so no Replace queue beside it
             { label: "Play", run: () => onAction("PLAY") },
             { label: "Play next", run: () => onAction("PLAY_NEXT") },
             { label: "Add to end of queue", run: () => onAction("APPEND") },
-            { label: "Replace queue", run: () => onAction("REPLACE") },
             { label: "Save to preset…", run: onSavePreset },
             ...(onInfo ? [{ label: "Info…", run: onInfo }] : []),
           ]
@@ -142,11 +142,24 @@ export function ItemMenu({
 // -------------------------------------------------------------- preset picker
 
 /**
- * The one preset-save control, shared by the Library ⋯ menu (album/track →
- * preset) and the Queue screen (queue → preset). Optional name field, a
- * visual slot grid showing each occupied slot's art, and a two-tap overwrite
- * confirm. `onSave(slot, name)` does the entry-specific work and must throw on
- * failure (the panel then stays open); on success it closes its own wrapper.
+ * The one preset-save control, shared by every place that saves to a preset (the ⋯ menus, the
+ * Radio screen, the Queue's Save queue as preset). Optional name field, "Save to preset N" for the
+ * next free slot, then every slot the streamer has as rows in slot order (the keys 1 to 9 recall
+ * by it, and someone may want a particular number): an occupied slot shows its art, number and
+ * name, a free one its number and "Free". A free slot saves at one click.
+ *
+ * AN OCCUPIED SLOT ASKS IN THE PANEL ITSELF (0.17.0): its click gives the panel's lower part to the
+ * question and the app's own action row (Confirm's ConfirmActions: Cancel focused, the verb in
+ * red), since a preset slot is something with no undo (decision 0011). No second card is stacked
+ * on the popover or the Queue's modal it already sits in, and the question keeps the list's
+ * height, so nothing around it jumps; Cancel brings the list back where it was, the asked row
+ * focused. This retired the in-place two-tap, which had been kept here alone.
+ *
+ * `onSave(slot, name)` does the entry-specific work and must throw on failure (the panel then
+ * stays open, back on the list); on success it closes its own wrapper. No transition classes
+ * anywhere in it: it mounts inside the frosted ModalShell (save-queue), where animated hovers crawl
+ * on software rendering (lint frost-no-transition-preset-panel), so its action row is the modal
+ * one.
  */
 export function PresetSavePanel({
   title,
@@ -171,10 +184,26 @@ export function PresetSavePanel({
   const maxSlots = presets?.max_presets ?? 99;
   let nextFree = 1;
   while (occupied.has(nextFree) && nextFree < maxSlots) nextFree++;
-  const slotCount = Math.max(24, Math.min(maxSlots, (Math.max(0, ...occupied.keys()) || 0) + 6));
   const [name, setName] = useState("");
-  const overwrite = useConfirmTap<number>();
   const [busy, setBusy] = useState(false);
+  // the occupied slot being asked about; null shows the list. The list's place and the row asked
+  // about are kept, so Cancel brings back what was there.
+  const [asking, setAsking] = useState<number | null>(null);
+  // the list's height when a question replaced it: the question keeps it, so the panel (and the
+  // popover or modal around it) doesn't jump shorter and back
+  const [askHeight, setAskHeight] = useState(0);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const scrollAt = useRef(0);
+  const returnTo = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (asking != null || !list) return;
+    list.scrollTop = scrollAt.current;
+    if (returnTo.current != null) {
+      list.querySelector<HTMLButtonElement>(`[data-preset-slot="${returnTo.current}"]`)?.focus();
+      returnTo.current = null;
+    }
+  }, [asking]);
 
   const commit = async (slot: number): Promise<void> => {
     if (busy) return;
@@ -183,11 +212,18 @@ export function PresetSavePanel({
       await onSave(slot, name.trim() || null);
       // success → the wrapper has closed; leave state as-is
     } catch {
-      // failure was toasted upstream — reset so the user can retry
-      overwrite.disarm();
+      // failure was toasted upstream: back on the list, so the user can retry
+      setAsking(null);
       setBusy(false);
     }
   };
+  const ask = (slot: number): void => {
+    scrollAt.current = listRef.current?.scrollTop ?? 0;
+    setAskHeight(listRef.current?.offsetHeight ?? 0);
+    returnTo.current = slot;
+    setAsking(slot);
+  };
+  const asked = asking != null ? occupied.get(asking) : undefined;
 
   return (
     <div className="space-y-2.5">
@@ -195,66 +231,85 @@ export function PresetSavePanel({
         <div className="text-[13px] font-medium truncate">{title}</div>
         {subtitle && <div className="text-[11px] text-faint mt-0.5">{subtitle}</div>}
       </div>
-      <input
-        autoFocus={nameAutoFocus}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") void commit(nextFree);
-        }}
-        placeholder="Name (optional)"
-        className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
-      />
-      <button
-        onClick={() => void commit(nextFree)}
-        disabled={busy}
-        className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95"
-        data-preset-save-primary
-      >
-        Save to preset {nextFree}
-      </button>
-      <div className="grid grid-cols-6 gap-1.5 max-h-[168px] overflow-y-auto">
-        {Array.from({ length: slotCount }, (_, i) => i + 1).map((slot) => {
-          const occ = occupied.get(slot);
-          const taken = occ != null;
-          const confirming = overwrite.isArmed(slot);
-          return (
-            <button
-              key={slot}
-              onClick={() => {
-                // A free slot saves on the first click; an occupied one arms,
-                // then commits on the second (and disarms on a timer or on the
-                // focus leaving it — useConfirmTap's rule, app-wide).
-                if (!taken || overwrite.tap(slot)) void commit(slot);
-              }}
-              {...overwrite.blurProps}
-              data-tip={taken ? `Overwrite “${occ?.name}”` : `Preset ${slot}`}
-              className={cx(
-                // No transition — this grid mounts inside the frosted
-                // ModalShell (save-queue), where animated hovers crawl on
-                // software rendering; see the shell's doc comment.
-                "relative aspect-square rounded-md overflow-hidden ring-1 flex items-center justify-center text-[10.5px] font-mono",
-                confirming
-                  ? "ring-alert bg-alert text-white"
-                  : taken
-                    ? "ring-edge2 bg-panel text-dim hover:ring-alert/60"
-                    : "ring-edge bg-panel/60 text-faint hover:text-ink hover:ring-edge2",
-              )}
-            >
-              {confirming ? (
-                "sure?"
-              ) : taken && occ?.art ? (
-                <ArtImage src={occ.art} lazy fallback={<span>{slot}</span>} />
-              ) : (
-                slot
-              )}
-            </button>
-          );
-        })}
+      {/* inert while the question shows: one answer at a time, so neither the button nor Enter in
+          the name field can save to the next free slot under a question about another */}
+      <div data-preset-save-head inert={asking != null} className="space-y-2.5">
+        <input
+          autoFocus={nameAutoFocus}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void commit(nextFree);
+          }}
+          placeholder="Name (optional)"
+          className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
+        />
+        <button
+          onClick={() => void commit(nextFree)}
+          disabled={busy || asking != null}
+          className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95"
+          data-preset-save-primary
+        >
+          Save to preset {nextFree}
+        </button>
       </div>
-      <div className="text-[10.5px] text-faint leading-snug">
-        Occupied slots need a second click to overwrite.
-      </div>
+      {asking != null && asked ? (
+        <div
+          data-preset-ask={asking}
+          style={{ minHeight: askHeight }}
+          className="border-t border-edge pt-3"
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="w-10 h-10 shrink-0 rounded-md overflow-hidden ring-1 ring-edge bg-panel">
+              {asked.art && <ArtImage src={asked.art} lazy fallback={null} />}
+            </span>
+            <div className="min-w-0 text-[12.5px] leading-snug text-ink">
+              Replace “{asked.name}” in preset {asking}?
+            </div>
+          </div>
+          <ConfirmActions
+            verb="Replace"
+            onCancel={() => setAsking(null)}
+            onConfirm={() => void commit(asking)}
+            modal
+            busy={busy}
+          />
+        </div>
+      ) : (
+        <div
+          ref={listRef}
+          data-preset-slots
+          className="max-h-[248px] overflow-y-auto border-t border-edge pt-1.5 -mx-1 px-1 space-y-px"
+        >
+          {Array.from({ length: maxSlots }, (_, i) => i + 1).map((slot) => {
+            const occ = occupied.get(slot);
+            return occ ? (
+              <button
+                key={slot}
+                type="button"
+                data-preset-slot={slot}
+                data-preset-slot-taken
+                disabled={busy}
+                onClick={() => ask(slot)}
+                className="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-veil2 disabled:opacity-50"
+              >
+                <PresetFace slot={slot} name={occ.name} art={occ.art} />
+              </button>
+            ) : (
+              <button
+                key={slot}
+                type="button"
+                data-preset-slot={slot}
+                disabled={busy}
+                onClick={() => void commit(slot)}
+                className="w-full flex items-center gap-2.5 rounded-md px-1.5 py-0.5 text-left hover:bg-veil2 disabled:opacity-50"
+              >
+                <PresetFace slot={slot} name={null} />
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -272,7 +327,7 @@ export function PresetPicker({
   onSave(slot: number, name: string | null): Promise<void>;
 }): React.JSX.Element {
   return (
-    <PopoverCard at={picker} width="w-[272px]" onClose={onClose} className="p-3">
+    <PopoverCard at={picker} width="w-[300px]" onClose={onClose} className="p-3">
       <PresetSavePanel title={picker.node.title} onSave={onSave} />
     </PopoverCard>
   );

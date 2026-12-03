@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Loader2, RefreshCw, Trash2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 import { type AppSettings, type MediaIndexStatus } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { AWAY_NOW, INDEX_KEPT } from "@/lib/libraryAway";
 import { fmtCount } from "@/lib/format";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { PickerPill } from "@/components/controls/PickerPill";
@@ -87,42 +88,46 @@ export function LibrariesSection({ settings, save }: SectionProps): React.JSX.El
                     {`couldn't rebuild${FACT_SEP}${st.failure}`}
                   </span>
                 )}
+                {/* A SERVER THAT'S AWAY (not in the streamer's list right now: asleep, restarting,
+                    updating, or gone for good) is said plainly in the row's own type, with what
+                    matters most, that its index is kept; removing the index is the quiet second
+                    action, after the words, and Rebuild stays in its place, unavailable */}
                 {st.gone && (
-                  <span className="block font-mono text-[10.5px] text-faint">
-                    not on the network now
+                  <span
+                    data-library-away
+                    className="block mt-1.5 whitespace-normal text-[12px] leading-snug"
+                  >
+                    <span className="text-dim">{AWAY_NOW} </span>
+                    <span className="text-faint">{INDEX_KEPT}</span>
+                    <button
+                      type="button"
+                      data-library-remove
+                      onClick={(e) =>
+                        confirmRemove.ask(e, {
+                          question: `Remove the index of “${st.serverName}”? It can be built again if the server comes back.`,
+                          verb: "Remove",
+                          onConfirm: () => void tt.mediaIndexRemove(st.udn),
+                        })
+                      }
+                      className="block mt-1 text-[11.5px] text-faint underline-offset-2 hover:text-dim hover:underline"
+                    >
+                      Remove index
+                    </button>
                   </span>
                 )}
               </span>
-              {/* a server that's gone can't be rebuilt: its index can go (a searchable server that
-                  comes back builds anew on its own; a browse-only one, from its Build here) */}
-              {st.gone ? (
-                <HeaderChip
-                  onClick={(e) =>
-                    confirmRemove.ask(e, {
-                      question: `Remove the index of “${st.serverName}”? It can be built again if the server comes back.`,
-                      verb: "Remove",
-                      onConfirm: () => void tt.mediaIndexRemove(st.udn),
-                    })
-                  }
-                  className="shrink-0 flex items-center gap-1.5 text-[12px] px-3 py-1.5 motion-safe:active:scale-90"
-                >
-                  <Trash2 size={13} />
-                  Remove
-                </HeaderChip>
-              ) : (
-                <HeaderChip
-                  onClick={() => void tt.mediaIndexRebuild(st.udn)}
-                  disabled={st.state === "building"}
-                  className="shrink-0 flex items-center gap-1.5 text-[12px] px-3 py-1.5 motion-safe:active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
-                >
-                  {st.state === "building" ? (
-                    <Loader2 size={13} className="motion-safe:animate-spin" />
-                  ) : (
-                    <RefreshCw size={13} />
-                  )}
-                  {st.state === "ready" ? "Rebuild" : st.state === "failed" ? "Retry" : "Build"}
-                </HeaderChip>
-              )}
+              <HeaderChip
+                onClick={() => void tt.mediaIndexRebuild(st.udn)}
+                disabled={st.state === "building" || st.gone === true}
+                className="shrink-0 flex items-center gap-1.5 text-[12px] px-3 py-1.5 motion-safe:active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
+              >
+                {st.state === "building" ? (
+                  <Loader2 size={13} className="motion-safe:animate-spin" />
+                ) : (
+                  <RefreshCw size={13} />
+                )}
+                {st.state === "ready" ? "Rebuild" : st.state === "failed" ? "Retry" : "Build"}
+              </HeaderChip>
             </div>
             <RecentListRow st={st} chosen={settings.recentlyAddedLists[st.udn]} />
           </div>

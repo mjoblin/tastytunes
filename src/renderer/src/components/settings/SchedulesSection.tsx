@@ -1,5 +1,9 @@
-import { AlarmClock, Plus, Trash2, X } from "lucide-react";
+import { useState } from "react";
+import { AlarmClock, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { type Schedule } from "@shared/model";
+import type { PresetItem } from "@shared/smoip";
+import { PopoverCard } from "@/components/chrome/Overlay";
+import { PresetFace } from "@/components/presets/PresetFace";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
@@ -7,7 +11,6 @@ import { Switch } from "@/components/controls/Switch";
 import { HeaderChip, PrimaryButton } from "@/components/chrome/Chrome";
 import { NumberField, type SectionProps } from "@/components/settings/SettingsKit";
 import { Segmented } from "@/components/controls/Segmented";
-import { FACT_SEP } from "@/lib/mediaFacts";
 
 // The Schedules section, split out of SettingsScreen.tsx 2026-09-13 (the Settings split: the screen had held every
 // section and control at 2,142 lines); the shared rows and controls live in ./SettingsKit.
@@ -164,7 +167,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
               onChange={(e) => {
                 if (e.target.value) update(s.id, { time: e.target.value });
               }}
-              className="bg-bg rounded-lg ring-1 ring-edge px-2.5 py-1.5 text-[13px] font-mono outline-none focus:ring-edge2"
+              className="bg-bg rounded-lg ring-1 ring-edge px-2.5 py-1.5 text-[14px] font-mono outline-none focus:ring-edge2"
             />
             <Segmented<Schedule["action"]>
               value={s.action}
@@ -198,10 +201,10 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                 }
                 aria-label={`Day ${day}`}
                 className={cx(
-                  "w-7 h-7 rounded-full text-[11px] font-mono transition-colors",
+                  "w-8 h-8 rounded-full text-[12px] font-mono transition-colors",
                   s.days.includes(day)
                     ? "bg-accentdim text-accent ring-1 ring-accent/40"
-                    : "text-faint hover:text-dim ring-1 ring-edge",
+                    : "text-dim hover:text-ink ring-1 ring-edge2",
                 )}
               >
                 {label}
@@ -211,7 +214,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
 
           <div
             className={cx(
-              "text-[11.5px]",
+              "text-[12px]",
               s.enabled && s.days.length > 0 ? "text-dim" : "text-faint",
             )}
           >
@@ -219,71 +222,51 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
           </div>
 
           {s.action === "on" && (
-            <div className="flex items-center gap-6">
-              <label className="flex items-center gap-2.5 text-[12.5px] text-dim">
-                Preset
-                <select
-                  value={s.presetId ?? ""}
-                  onChange={(e) =>
-                    update(s.id, {
-                      presetId: e.target.value === "" ? null : Number(e.target.value),
-                    })
-                  }
-                  className="bg-bg rounded-lg ring-1 ring-edge px-2 py-1.5 text-[12.5px] outline-none focus:ring-edge2 max-w-56"
-                >
-                  <option value="">—</option>
-                  {(presets ?? [])
-                    .filter((p) => p.id != null)
-                    .map((p) => (
-                      <option key={p.id} value={p.id!}>
-                        {p.id}
-                        {FACT_SEP}
-                        {p.name ?? "Preset"}
-                      </option>
-                    ))}
-                  {/* a saved preset that isn't in the current list stays selectable */}
-                  {s.presetId != null && !(presets ?? []).some((p) => p.id === s.presetId) && (
-                    <option value={s.presetId}>{s.presetId}</option>
-                  )}
-                </select>
-              </label>
-              <label
-                className="flex items-center gap-2.5 text-[12.5px] text-dim"
-                title="Overrides the volume saved with the preset, if it has one."
-              >
-                Volume
-                <NumberField
-                  value={s.volumePercent}
-                  min={0}
-                  max={100}
-                  allowEmpty
-                  placeholder="—"
-                  widthClass="w-16"
-                  onCommit={(volumePercent) => update(s.id, { volumePercent })}
-                />
-              </label>
-              {/* Always visible; disabled until the schedule has a volume to
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div className="flex items-center gap-2.5 text-[12.5px] text-dim">
+                  Preset
+                  <PresetChoice
+                    presetId={s.presetId}
+                    presets={presets}
+                    onChoose={(presetId) => update(s.id, { presetId })}
+                  />
+                </div>
+                <label className="flex items-center gap-2.5 text-[12.5px] text-dim">
+                  Volume
+                  <NumberField
+                    value={s.volumePercent}
+                    min={0}
+                    max={100}
+                    allowEmpty
+                    placeholder="—"
+                    widthClass="w-16"
+                    onCommit={(volumePercent) => update(s.id, { volumePercent })}
+                  />
+                </label>
+                {/* Always visible; disabled until the schedule has a volume to
                   fade up to (the end-of-track pattern: a greyed switch
                   teaches the rule, a hidden one buries it). */}
-              <label
-                className={cx(
-                  "flex items-center gap-2 text-[12.5px] text-dim",
-                  s.volumePercent == null ? "opacity-40" : "cursor-pointer",
-                )}
-                title={
-                  s.volumePercent == null
-                    ? "Set a volume for this schedule to fade up to."
-                    : "Ramp up to the volume instead of jumping to it."
-                }
-              >
-                Fade in
-                <Switch
-                  size="sm"
-                  checked={s.fadeIn !== false}
-                  disabled={s.volumePercent == null}
-                  onChange={(fadeIn) => update(s.id, { fadeIn })}
-                />
-              </label>
+                <label
+                  className={cx(
+                    "flex items-center gap-2 text-[12.5px] text-dim",
+                    s.volumePercent == null ? "opacity-40" : "cursor-pointer",
+                  )}
+                >
+                  Fade in
+                  <Switch
+                    size="sm"
+                    checked={s.fadeIn !== false}
+                    disabled={s.volumePercent == null}
+                    onChange={(fadeIn) => update(s.id, { fadeIn })}
+                  />
+                </label>
+              </div>
+              {/* the volume's and the fade's explanation, in view (they were system tooltips) */}
+              <p data-schedule-hint className="text-[11.5px] text-faint">
+                A volume here overrides the one saved with the preset. Fade in ramps up to it
+                instead of jumping.
+              </p>
             </div>
           )}
         </div>
@@ -297,6 +280,98 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
         Add schedule
       </HeaderChip>
     </section>
+  );
+}
+
+/**
+ * A schedule's preset (0.17.0), in place of the window's only system dropdown: the chosen preset's
+ * own face (presets/PresetFace, the save panel's rows) on a button that opens the presets in slot
+ * order, None first. A saved preset that is no longer on the streamer stays chosen and listed.
+ */
+function PresetChoice({
+  presetId,
+  presets,
+  onChoose,
+}: {
+  presetId: number | null;
+  presets: PresetItem[] | null;
+  onChoose(presetId: number | null): void;
+}): React.JSX.Element {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const listed = (presets ?? []).filter((p) => p.id != null);
+  const chosen = presetId != null ? listed.find((p) => p.id === presetId) : undefined;
+  const nameOf = (p: PresetItem): string => p.name ?? `Preset ${p.id}`;
+  const artOf = (p: PresetItem): string | null => p.art_urls?.[0] ?? p.art_url ?? null;
+  const pick = (id: number | null): void => {
+    onChoose(id);
+    setAt(null);
+  };
+  const row =
+    "w-full flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-veil2 aria-[current=true]:bg-veil2";
+  return (
+    <>
+      <button
+        type="button"
+        data-schedule-preset={presetId ?? "none"}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 6 });
+        }}
+        className="flex w-72 shrink-0 items-center gap-2.5 rounded-lg ring-1 ring-edge bg-bg pl-1.5 pr-2.5 py-1 text-left hover:ring-edge2"
+      >
+        {presetId == null ? (
+          <span className="flex-1 px-1 py-1.5 text-[12.5px] text-faint">None</span>
+        ) : (
+          <PresetFace
+            slot={presetId}
+            name={chosen ? nameOf(chosen) : "Not on the streamer"}
+            art={chosen ? artOf(chosen) : null}
+          />
+        )}
+        <ChevronDown size={13} className="shrink-0 text-faint" />
+      </button>
+      {at && (
+        <PopoverCard at={at} width="w-[300px]" onClose={() => setAt(null)} className="p-1.5">
+          <div data-schedule-presets className="max-h-[320px] overflow-y-auto space-y-px">
+            <button
+              type="button"
+              data-schedule-preset-option="none"
+              aria-current={presetId == null}
+              onClick={() => pick(null)}
+              className={row}
+            >
+              <span className="w-8 h-8 shrink-0" />
+              <span className="w-5 shrink-0" />
+              <span className="flex-1 text-[12.5px] text-dim">None</span>
+            </button>
+            {listed.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                data-schedule-preset-option={p.id}
+                aria-current={p.id === presetId}
+                onClick={() => pick(p.id)}
+                className={row}
+              >
+                <PresetFace slot={p.id} name={nameOf(p)} art={artOf(p)} />
+              </button>
+            ))}
+            {presetId != null && !chosen && (
+              <button
+                type="button"
+                data-schedule-preset-option={presetId}
+                aria-current
+                onClick={() => pick(presetId)}
+                className={row}
+              >
+                <PresetFace slot={presetId} name="Not on the streamer" />
+              </button>
+            )}
+          </div>
+        </PopoverCard>
+      )}
+    </>
   );
 }
 

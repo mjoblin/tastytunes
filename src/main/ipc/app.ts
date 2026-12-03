@@ -1,9 +1,11 @@
 import { IPC } from "@shared/ipc";
-import { shell } from "electron";
+import { BrowserWindow, shell } from "electron";
 import { hasLocalNetworkPrivacy } from "../app/localNetwork";
 import { revealLog } from "../app/appLog";
 import { loginItemState, setOpenAtLogin } from "../app/loginItem";
 import { openAccessibilitySettings, refreshMediaKeys } from "../app/mediaKeys";
+import { displayStatus, newDisplayAddress, screenBook } from "../app/display";
+import { chooseExportFolder, exportFolderStatus, revealExportFolder } from "../app/exportsFolder";
 import { deviceManager, mcpBridge } from "../app/runtime";
 import { checkUpdatesOnDemand, downloadUpdate, installUpdate } from "../app/updater";
 import {
@@ -26,6 +28,30 @@ export function registerAppIpc(): void {
   // the media keys: bound again when they can be now, then where they stand (app/mediaKeys)
   handle(IPC.getMediaKeys, () => Promise.resolve(refreshMediaKeys()));
   handle(IPC.openAccessibilitySettings, () => openAccessibilitySettings());
+  // Display on other screens: its status and a new address (app/display)
+  handle(IPC.getDisplayStatus, () => displayStatus());
+  handle(IPC.displayNewAddress, async () => {
+    const made = await newDisplayAddress();
+    // the agents' token was in the same unreadable file: a running agents' server makes its own now
+    if (made.keysSetAside) mcpBridge.keysSetAside();
+    return made;
+  });
+  // the screens that may control playback (app/display's screenBook)
+  handle(IPC.getDisplayScreens, () => Promise.resolve(screenBook.list()));
+  handle(IPC.displayScreenAllow, (_e, id: unknown, allowed: unknown) => {
+    if (typeof id === "string" && typeof allowed === "boolean") screenBook.answer(id, allowed);
+    return Promise.resolve(screenBook.list());
+  });
+  handle(IPC.displayScreenRemove, (_e, id: unknown) => {
+    if (typeof id === "string") screenBook.remove(id);
+    return Promise.resolve(screenBook.list());
+  });
+  // where the agent tools' exports go: set only by this dialog (app/exportsFolder)
+  handle(IPC.getExportFolder, () => Promise.resolve(exportFolderStatus()));
+  handle(IPC.chooseExportFolder, (e) =>
+    chooseExportFolder(BrowserWindow.fromWebContents(e.sender)),
+  );
+  handle(IPC.revealExportFolder, () => revealExportFolder());
   handle(IPC.revealLogFile, () => {
     // a line first, so the file is there to show even before anything else was logged
     deviceManager.log("info", "app", "the log file was shown");
@@ -57,6 +83,7 @@ export function registerAppIpc(): void {
   handle(IPC.showMain, (_e, screen?: string) =>
     screen ? sendMenuCommand({ id: "screen", screen }) : showMainWindow(),
   );
+  handle(IPC.showLyrics, () => sendMenuCommand({ id: "lyrics" }));
   // the main window's top entry is the one Cmd+Z runs, so it alone names the Edit menu's Undo
   // (0.16.0: the tray panel's heart renamed it to an entry Cmd+Z then didn't run)
   handle(IPC.undoLabelSet, (e, label: string | null) => {

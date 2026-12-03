@@ -3,11 +3,10 @@ import type { LyricsResult } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
+import { parseLrc, type SyncedLine } from "@shared/lrc";
 
-export interface SyncedLine {
-  t: number;
-  text: string;
-}
+// the lines are read in shared (the export for an agent reads them too); kept here for callers
+export { parseLrc, type SyncedLine };
 
 /** "unreachable": lrclib.net didn't answer, asked again and still nothing (not "none", which is
  *  LRCLIB's own answer that it has no lyrics). */
@@ -19,32 +18,22 @@ export type LyricsStatus = "loading" | "ready" | "none" | "unreachable";
  *  ask. */
 const RETRY_SECS = [5, 15, 45];
 
-// "[mm:ss.xx] line" — repeated tags on one line share the text.
-export function parseLrc(lrc: string): SyncedLine[] {
-  const out: SyncedLine[] = [];
-  for (const raw of lrc.split("\n")) {
-    const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
-    if (tags.length === 0) continue;
-    const text = raw.replace(/\[\d+:\d+(?:\.\d+)?\]/g, "").trim();
-    for (const m of tags) out.push({ t: Number(m[1]) * 60 + Number(m[2]), text });
-  }
-  return out.sort((a, b) => a.t - b.t);
-}
-
 /**
  * Two-phase crossfade for a changing text line: fade the old text out
  * (~180ms), swap, fade the new in. Pure opacity — the kind of fade the
  * reduced-motion pass deliberately keeps.
  */
-export function useFadedText(text: string): { shown: string; visible: boolean } {
+export function useFadedText(text: string, fade = true): { shown: string; visible: boolean } {
   const [shown, setShown] = useState(text);
   const [visible, setVisible] = useState(true);
   useEffect(() => {
     if (text === shown) return;
     // Hidden window: timers are throttled to a crawl (Chromium intensive
     // throttling) — the fade's "show again" step would lag by minutes and the
-    // line would sit at opacity 0. Nobody's watching; swap instantly.
-    if (document.hidden) {
+    // line would sit at opacity 0. Nobody's watching; swap instantly. And a
+    // caller that wants no fade (the lyric line beyond Now Playing under
+    // reduced motion) swaps instantly too.
+    if (document.hidden || !fade) {
       setShown(text);
       setVisible(true);
       return;
@@ -55,7 +44,7 @@ export function useFadedText(text: string): { shown: string; visible: boolean } 
       setVisible(true);
     }, 180);
     return () => clearTimeout(t);
-  }, [text, shown]);
+  }, [text, shown, fade]);
   return { shown, visible };
 }
 

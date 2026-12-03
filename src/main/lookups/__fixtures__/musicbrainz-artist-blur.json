@@ -1,0 +1,175 @@
+{
+  "id": "ba853904-ae25-4ebb-89d6-c44cfbd71bd2",
+  "name": "Blur",
+  "type": "Group",
+  "life-span": {
+    "ended": false,
+    "begin": "1990",
+    "end": null
+  },
+  "begin-area": {
+    "sort-name": "London",
+    "type": null,
+    "disambiguation": "Greater London",
+    "id": "f03d09b3-39dc-4083-afd6-159e3f0d462f",
+    "type-id": null,
+    "name": "London"
+  },
+  "disambiguation": "UK alternative rock band",
+  "relations": [
+    {
+      "ended": false,
+      "end": null,
+      "source-credit": "",
+      "target-type": "artist",
+      "attributes": ["original"],
+      "artist": {
+        "id": "7d7a5fdd-0d04-4c36-8bee-906feeae239c",
+        "country": "GB",
+        "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+        "name": "Damon Albarn",
+        "sort-name": "Albarn, Damon",
+        "disambiguation": "",
+        "type": "Person"
+      },
+      "attribute-ids": {
+        "original": "4fd3b255-a7d7-4424-9a63-40fa543b601c"
+      },
+      "direction": "backward",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "attribute-values": {},
+      "begin": null,
+      "type": "member of band",
+      "target-credit": ""
+    },
+    {
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "direction": "backward",
+      "type": "member of band",
+      "target-credit": "",
+      "attribute-values": {},
+      "begin": null,
+      "target-type": "artist",
+      "attributes": ["original"],
+      "artist": {
+        "type": "Person",
+        "disambiguation": "",
+        "sort-name": "Coxon, Graham",
+        "name": "Graham Coxon",
+        "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+        "id": "fb56cc34-2ab1-4621-ac18-9bf2895e5f4f",
+        "country": "GB"
+      },
+      "ended": false,
+      "source-credit": "",
+      "end": null,
+      "attribute-ids": {
+        "original": "4fd3b255-a7d7-4424-9a63-40fa543b601c"
+      }
+    },
+    {
+      "direction": "backward",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "attribute-values": {},
+      "begin": null,
+      "type": "member of band",
+      "target-credit": "",
+      "end": null,
+      "source-credit": "",
+      "ended": false,
+      "attributes": ["original"],
+      "artist": {
+        "disambiguation": "UK bassist for Blur/Fat Les",
+        "type": "Person",
+        "sort-name": "James, Alex",
+        "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+        "name": "Alex James",
+        "country": "GB",
+        "id": "03f8ade0-201a-43ee-90b4-96c36dc591b0"
+      },
+      "target-type": "artist",
+      "attribute-ids": {
+        "original": "4fd3b255-a7d7-4424-9a63-40fa543b601c"
+      }
+    },
+    {
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "direction": "backward",
+      "type": "member of band",
+      "target-credit": "",
+      "begin": null,
+      "attribute-values": {},
+      "target-type": "artist",
+      "attributes": ["original"],
+      "artist": {
+        "country": "GB",
+        "id": "6fca9aa3-8e72-40c0-bac9-7c4b73c9786e",
+        "name": "Dave Rowntree",
+        "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+        "sort-name": "Rowntree, Dave",
+        "type": "Person",
+        "disambiguation": ""
+      },
+      "ended": false,
+      "end": null,
+      "source-credit": "",
+      "attribute-ids": {
+        "original": "4fd3b255-a7d7-4424-9a63-40fa543b601c"
+      }
+    },
+    {
+      "source-credit": "",
+      "url": {
+        "resource": "http://www.blur.co.uk/",
+        "id": "68005c33-f060-4329-ba5f-b6b49de4376b"
+      },
+      "end": null,
+      "ended": false,
+      "attributes": [],
+      "target-type": "url",
+      "attribute-ids": {},
+      "direction": "forward",
+      "type-id": "fe33d22f-c3b0-4d68-bd53-a856badf2b15",
+      "begin": null,
+      "attribute-values": {},
+      "target-credit": "",
+      "type": "official homepage"
+    },
+    {
+      "attribute-ids": {},
+      "target-type": "url",
+      "attributes": [],
+      "ended": true,
+      "end": null,
+      "source-credit": "",
+      "url": {
+        "id": "c57faf0b-fc0e-4dce-a992-77a43e25660e",
+        "resource": "https://web.archive.org/web/19961103054601/http://www.parlophone.co.uk/blur/"
+      },
+      "target-credit": "",
+      "type": "official homepage",
+      "attribute-values": {},
+      "begin": null,
+      "type-id": "fe33d22f-c3b0-4d68-bd53-a856badf2b15",
+      "direction": "forward"
+    },
+    {
+      "type-id": "689870a4-a1e4-4912-b17f-7b2664215698",
+      "direction": "forward",
+      "target-credit": "",
+      "type": "wikidata",
+      "attribute-values": {},
+      "begin": null,
+      "target-type": "url",
+      "attributes": [],
+      "ended": false,
+      "end": null,
+      "source-credit": "",
+      "url": {
+        "resource": "https://www.wikidata.org/wiki/Q485820",
+        "id": "780b82d1-d834-4689-975b-77e34943e537"
+      },
+      "attribute-ids": {}
+    }
+  ]
+}

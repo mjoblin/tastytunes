@@ -1,6 +1,6 @@
 {
   "name": "tastytunes",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "A desktop controller for Cambridge Audio StreamMagic streamers.",
   "repository": {
     "type": "git",
@@ -25,8 +25,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run test",
-    "dist:mac": "electron-vite build && electron-builder --mac",
-    "dist:win": "electron-vite build && node scripts/build-win.mjs",
+    "dist:mac": "electron-vite build && node scripts/build-nowplaying.mjs && electron-builder --mac",
+    "dist:win": "electron-vite build && node scripts/build-nowplaying-win.mjs && node scripts/build-win.mjs",
     "dist:linux": "electron-vite build && electron-builder --linux"
   },
   "dependencies": {
@@ -40,6 +40,7 @@
     "@types/three": "^0.185.4",
     "electron-updater": "^6.8.9",
     "fast-xml-parser": "^4.5.0",
+    "qrcode-generator": "2.0.4",
     "three": "^0.185.1",
     "ws": "^8.18.0",
     "zod": "^4.4.3"
@@ -57,7 +58,7 @@
     "@types/react-dom": "^19.0.0",
     "@types/ws": "^8.5.13",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^45.4.1",
+    "electron": "^45.5.0",
     "electron-builder": "^26.16.1",
     "electron-vite": "^3.0.0",
     "eslint": "^9.39.5",

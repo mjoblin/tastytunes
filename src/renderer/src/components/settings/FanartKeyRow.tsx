@@ -15,7 +15,7 @@ const FANART: SecretKeySpec = {
   id: "fanartKey",
   title: "fanart.tv key",
   noun: "key",
-  what: "fanart.tv has artist photos made by the community. With your key, they're among the choices in “Choose a picture” on an artist's page.",
+  what: "fanart.tv has artist photos and logos made by the community. With your key, many more artists' logos are shown above their names, and its photos are among the choices in “Choose a picture”.",
   getStep: "Sign in to fanart.tv (an account is free) and copy your personal API key.",
   getLabel: "Open fanart.tv",
   getUrl: "https://fanart.tv/get-an-api-key/",
@@ -25,12 +25,12 @@ const FANART: SecretKeySpec = {
       got === "works"
         ? {
             verdict: "works",
-            said: "The key works. fanart.tv's photos are now in “Choose a picture”.",
+            said: "The key works. fanart.tv's logos are now shown above artists' names, and its photos are in “Choose a picture”.",
           }
         : got === "unreachable"
           ? {
               verdict: "unreachable",
-              said: "Couldn't reach fanart.tv to check the key. It's saved, and it will be tried when you choose a picture.",
+              said: "Couldn't reach fanart.tv to check the key. It's saved, and it will be tried when you open an artist or choose a picture.",
             }
           : {
               verdict: "refused",
@@ -39,7 +39,7 @@ const FANART: SecretKeySpec = {
     ),
   remove: () => tt.setFanartKey(null).then(() => {}),
   removeQuestion:
-    "Remove your fanart.tv key? Its photos leave “Choose a picture” until you add it again.",
+    "Remove your fanart.tv key? Its logos and photos are no longer shown until you add it again.",
 };
 
 export function FanartKeyRow({ lookups }: { lookups: boolean }): React.JSX.Element {
@@ -57,7 +57,7 @@ export function FanartKeyRow({ lookups }: { lookups: boolean }): React.JSX.Eleme
   useEffect(() => refresh(), [refresh]);
   const hint = !lookups
     ? "Turn on Liner notes above to use a fanart.tv key."
-    : "Adds fanart.tv's artist photos to “Choose a picture” on an artist's page. Your key is kept encrypted on this computer.";
+    : "Adds fanart.tv's artist logos above their names, and its photos to “Choose a picture”. Your key is kept encrypted on this computer.";
   const kept =
     stored?.saved && !stored.encrypted
       ? " This system has no keyring, so the key is kept unencrypted in a file only your account can read."

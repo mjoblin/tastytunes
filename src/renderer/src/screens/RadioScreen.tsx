@@ -128,8 +128,10 @@ export function RadioScreen(): React.JSX.Element {
   // The default rail, fetched once per app session.
   const loadTop = async (): Promise<void> => {
     setTopFailed(false);
+    setTop(null);
     const stations = await tt.radioTop();
-    topCache = stations;
+    // an empty answer is the directory not answering: not kept, so coming back to Radio asks again
+    topCache = stations.length > 0 ? stations : null;
     setTop(stations);
     if (stations.length === 0) setTopFailed(true);
   };
@@ -350,25 +352,25 @@ export function RadioScreen(): React.JSX.Element {
             Open Settings
           </button>
         </EmptyState>
-      ) : shown == null ? (
-        topFailed && cat == null ? (
-          <EmptyState
-            icon={RadioTower}
-            title="Station directory unreachable"
-            caption="radio-browser.info didn't answer. Check the connection and try again."
+      ) : topFailed && cat == null && results == null ? (
+        // the directory didn't answer: its list comes back empty, so this is asked before the list is
+        // drawn (it had waited for no list at all, and an empty one read "No stations here right now.")
+        <EmptyState
+          icon={RadioTower}
+          title="Station directory unreachable"
+          caption="radio-browser.info didn't answer. Check the connection and try again."
+        >
+          <button
+            onClick={() => void loadTop()}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70 transition-all"
           >
-            <button
-              onClick={() => void loadTop()}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70 transition-all"
-            >
-              <RotateCw size={13} /> Retry
-            </button>
-          </EmptyState>
-        ) : (
-          <div className="px-9 pt-4 text-[13px] text-dim motion-safe:animate-pulse">
-            Loading stations…
-          </div>
-        )
+            <RotateCw size={13} /> Retry
+          </button>
+        </EmptyState>
+      ) : shown == null ? (
+        <div className="px-9 pt-4 text-[13px] text-dim motion-safe:animate-pulse">
+          Loading stations…
+        </div>
       ) : (
         <div ref={scrollRef} className={`flex-1 overflow-y-auto px-8 ${pageEdges()}`}>
           <div className="max-w-2xl">
@@ -468,7 +470,7 @@ function SaveStationPopover({
   onSave(slot: number, name: string | null): Promise<void>;
 }): React.JSX.Element {
   return (
-    <PopoverCard at={{ x, y }} width="w-[272px]" onClose={onClose} className="p-3">
+    <PopoverCard at={{ x, y }} width="w-[300px]" onClose={onClose} className="p-3">
       <PresetSavePanel
         title={station.name}
         subtitle="Saves what's playing on the streamer"

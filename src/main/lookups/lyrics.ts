@@ -56,11 +56,21 @@ async function getJson(url: string): Promise<Fetched> {
   }
 }
 
+const lyricsKey = (q: LyricsQuery): string =>
+  [q.artist, q.title, q.album ?? "", q.duration ?? ""].join("|").toLowerCase();
+
+/** The cache's answer without asking anyone: the lyrics, null for LRCLIB's settled none, or
+ *  undefined when nothing is known (an export without fill reads only this). */
+export function cachedLyrics(q: LyricsQuery): LyricsResult | null | undefined {
+  const key = lyricsKey(q);
+  return cache.has(key) ? (cache.get(key) ?? null) : undefined;
+}
+
 export function fetchLyrics(
   q: LyricsQuery,
   force = false,
 ): Promise<LyricsResult | null | "unreachable"> {
-  const key = [q.artist, q.title, q.album ?? "", q.duration ?? ""].join("|").toLowerCase();
+  const key = lyricsKey(q);
   const pending = force ? undefined : asking.get(key);
   if (pending) return pending;
   const run = lookUp(key, q, force).finally(() => {

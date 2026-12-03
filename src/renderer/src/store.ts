@@ -4,7 +4,8 @@ import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
 import { modalHasKeyboard } from "@/lib/keyboardOwner";
-import type { MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
+import type { DisplayScreens } from "@shared/displayControl";
+import type { DisplayStatus, MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
 import type {
   AppSettings,
   ConnectionState,
@@ -323,6 +324,8 @@ interface TTState {
 
   diagnosticsOpen: boolean;
   shortcutsOpen: boolean;
+  /** The Tips window (overlays/TipsOverlay). */
+  tipsOpen: boolean;
   infoOpen: boolean;
   /** The media Info modal's subject; null = closed. */
   mediaInfo: MediaInfoTarget | null;
@@ -417,6 +420,12 @@ interface TTState {
   lastStation: LastStation | null;
   /** MCP server state, mirrored from the main process. */
   mcpStatus: McpStatus;
+  /** Display on other screens' server (main/app/display): read when its card shows, then
+   *  pushed as it starts, stops or fails; null until read. */
+  displayStatus: DisplayStatus | null;
+  /** The screens that asked to control playback, and the one being asked about (main/app/display):
+   *  read when the prompt mounts, then pushed; null until read. */
+  displayScreens: DisplayScreens | null;
   /** A wake schedule missed while the computer slept — offered, never fired.
    *  The Schedules tab shows it; the OS notification is the other surface. */
   missedSchedule: MissedSchedule | null;
@@ -500,6 +509,7 @@ interface TTState {
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
   adoptFrames: (frames: FrameEntry[]) => void;
   setShortcutsOpen: (open: boolean) => void;
+  setTipsOpen: (open: boolean) => void;
   setInfoOpen: (open: boolean) => void;
   /** Opens (or closes, with null) the Info modal; a list makes it step (lib/infoSteps), and any
    *  open without one is a lone Info. */
@@ -664,6 +674,7 @@ export const useStore = create<TTState>((set, get) => ({
 
   diagnosticsOpen: false,
   shortcutsOpen: false,
+  tipsOpen: false,
   infoOpen: false,
   mediaInfo: null,
   mediaInfoList: null,
@@ -703,6 +714,8 @@ export const useStore = create<TTState>((set, get) => ({
   libraryTarget: null,
   lastStation: null,
   mcpStatus: { running: false, url: null, error: null },
+  displayStatus: null,
+  displayScreens: null,
   missedSchedule: null,
   mediaIndex: [],
   update: null,
@@ -849,6 +862,7 @@ export const useStore = create<TTState>((set, get) => ({
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
+  setTipsOpen: (tipsOpen) => set({ tipsOpen }),
   setInfoOpen: (infoOpen) => set({ infoOpen }),
   // replaces the page shown (a step, a lookup landing); closing empties the history
   setMediaInfo: (mediaInfo, list) =>
@@ -1137,6 +1151,10 @@ export const useStore = create<TTState>((set, get) => ({
           return { favorites: msg.data };
         case "mcpStatus":
           return { mcpStatus: msg.status };
+        case "displayStatus":
+          return { displayStatus: msg.status };
+        case "displayScreens":
+          return { displayScreens: msg.screens };
         case "scheduleMissed":
           return { missedSchedule: msg.missed };
         case "mediaIndex":
@@ -1196,6 +1214,9 @@ export const useStore = create<TTState>((set, get) => ({
       case "shortcuts":
         s.setShortcutsOpen(!s.shortcutsOpen);
         break;
+      case "tips":
+        s.setTipsOpen(!s.tipsOpen);
+        break;
       case "displayMode":
         s.setDisplayMode(!s.displayMode);
         break;
@@ -1214,6 +1235,10 @@ export const useStore = create<TTState>((set, get) => ({
         break;
       case "screen":
         s.setScreen(command.screen as Screen);
+        break;
+      case "lyrics":
+        s.setScreen("now-playing");
+        s.setLyricsOpen(true);
         break;
       // Settings › Updates, from the menus, the tray and the system's notice; Check for Updates…
       // also asks the feed (the section runs the check, so its outcome shows there)

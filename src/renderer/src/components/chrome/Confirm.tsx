@@ -24,28 +24,34 @@ export function ConfirmActions({
   tone = "alert",
   start,
   busy = false,
+  cancel = "Cancel",
+  focusCancel = true,
 }: {
   verb: string;
+  /** The safe answer's word ("Not now", where the question is a request, not a command). */
+  cancel?: string;
   onCancel(): void;
   onConfirm(): void;
   modal?: boolean;
   tone?: "alert" | "accent";
   start?: React.ReactNode;
   busy?: boolean;
+  /** Cancel takes the focus as the row appears; false where a field above it has it (a name). */
+  focusCancel?: boolean;
 }): React.JSX.Element {
   return (
     <div className="mt-2.5 flex items-center gap-1.5" data-confirm-actions>
       {start}
       <span className="flex-1" />
       <button
-        autoFocus
+        autoFocus={focusCancel}
         onClick={onCancel}
         className={cx(
           "px-2.5 py-1 rounded-lg text-[12px] ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
           !modal && "transition-colors",
         )}
       >
-        Cancel
+        {cancel}
       </button>
       <button
         onClick={onConfirm}
@@ -77,11 +83,11 @@ export function ConfirmActions({
  * Cancel takes initial focus so Enter is always the SAFE answer — the
  * destructive verb is a deliberate reach, exactly one click or Tab away.
  *
- * WHERE THE TWO-TAP SURVIVES: the preset-save slot grid (LibraryMenus) keeps
- * `useConfirmTap` — its cells are fixed squares, so the in-place arm shifts
- * nothing, and it lives inside a popover already, where stacking a second
- * card would fight the first. The rule that emerges: an in-place arm is fine
- * ONLY where the control's box cannot change; everywhere else, this popover.
+ * NO TWO-TAP REMAINS (0.17.0): its last place, the preset-save panel
+ * (LibraryMenus), already lives inside a popover or a modal, where stacking a
+ * second card would fight the first, so it asks in its own card instead: the
+ * panel's lower part gives way to the question and ConfirmActions, the same
+ * Cancel-focused pair and red verb as this popover.
  *
  * WHEN TO CONFIRM (the destructive-edit rule, restated after this comment had
  * drifted to "only what can't be undone" and the Recent list's Clear shipped

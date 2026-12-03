@@ -1,6 +1,7 @@
 import { IPC } from "@shared/ipc";
 import { unhurried } from "@shared/model";
 import { broadcastAlbumDrs, broadcastAnalysisStats, broadcastSettings } from "../app/broadcast";
+import { displayServer } from "../app/display";
 import { streamerHost } from "../app/runtime";
 import { getSettings, updateSettings } from "../data/persist";
 import {
@@ -16,6 +17,7 @@ import {
 import { pools } from "../media/mediaIndex";
 import { audioRes, audioResUrl } from "../media/upnpBrowser";
 import { windowsGone } from "../app/crashReload";
+import { windowAnalyzing } from "../app/analysisRuns";
 import { loggedFetch } from "../netlog";
 import { closeAudioStream, openAudioStream, readAudioStream } from "../media/audioStream";
 import { handle } from "../app/guard";
@@ -172,10 +174,14 @@ export function registerAudioIpc(): void {
     if (typeof key !== "string") return;
     audioAnalysisPut(key, analysis);
     noteWaveformSeen();
+    // a page on another screen showing this track draws it now, not from the next track
+    displayServer.analysisStored(key);
     // the album this track completes, if it does, gets its DR (as the sweep would give it),
     // and every window hears it
     broadcastAlbumDrs(recordAlbumDrsFromTracks(pools(), key));
   });
+  // the window's analysis queue, for an agent's export (app/analysisRuns)
+  handle(IPC.analyzingAlbums, (_e, albums: unknown) => windowAnalyzing(albums));
   // albums completed track by track before 2026-10-12 (or while the app was elsewhere)
   handle(IPC.albumDrMap, () => {
     broadcastAlbumDrs(recordAlbumDrsFromTracks(pools()));

@@ -95,13 +95,56 @@ export const ONE_HOME = [
     },
   },
   {
+    // a system tooltip is slow, unstyled and missing in full-screen display mode's chrome; the app's
+    // own (data-tip) names a control, a hint in view explains one, and a system title is kept for
+    // the whole of a value that may be cut off (a folder, a status, a preset's name in a narrow tab),
+    // which is always computed: fixed text in a title is a name or an explanation
+    id: "system-title-values-only",
+    was: "S248",
+    selector:
+      "JSXOpeningElement[name.name=/^[a-z]/] > JSXAttribute[name.name='title'] > :matches(Literal, JSXExpressionContainer > Literal, JSXExpressionContainer > TemplateLiteral)",
+    files: [`^${R}`],
+    message:
+      "A plain element's system title carries only a computed value that may be cut off: name a control with data-tip, and explain one with a hint in view",
+    bad: {
+      file: `${R}components/controls/SelectionBar.tsx`,
+      code: "const b = <button title='Esc'>Clear</button>;",
+    },
+  },
+  {
+    id: "library-away-words",
+    was: "S249",
+    selector: strings("/on the network right now/"),
+    files: [`^${R}`],
+    allow: [`^${R}lib/libraryAway\\.ts$`, `^${R}lib/libraryAway\\.test\\.ts$`],
+    message:
+      "A library that is away is said in one set of words, lib/libraryAway's, so Settings › Libraries and the Library agree",
+    bad: {
+      file: `${R}components/settings/LibrariesSection.tsx`,
+      code: "const w = 'Not on the network right now.';",
+    },
+  },
+  {
+    id: "wikidata-one-reader",
+    was: "S252",
+    selector: "MemberExpression[property.name='mainsnak']",
+    files: ["^src/"],
+    allow: ["^src/main/lookups/wikidataFacts\\.ts$"],
+    message:
+      "A Wikidata entry is read in one home, lookups/wikidataFacts (its ranks, precision and absent values handled once)",
+    bad: {
+      file: "src/main/lookups/commons.ts",
+      code: "const v = e.claims.P373[0].mainsnak.datavalue.value;",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:
       "ObjectExpression:has(> Property[key.name='minutes'][value.value=15]):has(> Property[key.name='label'][value.value='15 min'])",
-    files: [`^${R}`],
-    allow: ["playback/SleepTimer\\.tsx$"],
-    message: "The sleep durations are defined once, in SleepTimer (SLEEP_DURATIONS)",
+    files: ["^src/"],
+    allow: ["^src/shared/model/schedules\\.ts$"],
+    message: "The sleep durations are defined once, in shared/model (SLEEP_DURATIONS)",
     bad: {
       file: `${R}components/device/DeviceControls.tsx`,
       code: "const d = [{ minutes: 15, label: '15 min' }];",
@@ -542,6 +585,21 @@ export const ONE_HOME = [
     bad: { file: "src/main/lookups/commons.ts", code: "const key = artist.trim().toLowerCase();" },
   },
   {
+    id: "analysis-currency",
+    was: "S68 (a stored analysis re-measures once when a measurement predates it: respelled twice, then the rule moved to shared for the export, so converted)",
+    // a measurement's field compared with undefined: "this analysis predates it"
+    selector:
+      "BinaryExpression[operator=/^[!=]==?$/][left.type='MemberExpression'][left.property.name=/^(loudHist|strip|onsets|features)$/][right.type='Identifier'][right.name='undefined']",
+    files: ["^src/"],
+    allow: ["^src/shared/model/audio\\.ts$", "\\.test\\.tsx?$"],
+    message:
+      "Whether a stored analysis is current is shared/model's analysisOutdated (the window and the export read the one rule), never a field checked for undefined",
+    bad: {
+      file: `${R}components/media/waveformAnalysis.ts`,
+      code: "const old = (st: { strip?: unknown }): boolean => st.strip === undefined;",
+    },
+  },
+  {
     id: "card-hover",
     was: "none (0.15.0, the hygiene pass: a card's hover was written out in six places and its motion in two homes)",
     // the card's grow, as the hover or as its held look
@@ -596,6 +654,21 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "export-writes",
+    was: "none (0.17.0, export for an agent: a tool that writes where it is told is a hole, so an agent's writes have one home that keeps them inside the folder the owner chose)",
+    // a file-writing function of fs, or the whole module, imported where an agent's request runs
+    selector: String.raw`ImportDeclaration[source.value=/^(node:)?fs(\/promises)?$/] :matches(ImportSpecifier[imported.name=/^(writeFile|writeFileSync|appendFile|appendFileSync|createWriteStream|open|openSync|mkdir|mkdirSync|mkdtemp|mkdtempSync|rm|rmSync|rmdir|rmdirSync|unlink|unlinkSync|rename|renameSync|copyFile|copyFileSync|cp|cpSync|symlink|symlinkSync|link|linkSync|truncate|truncateSync|utimes|utimesSync|chmod|chmodSync)$/], ImportNamespaceSpecifier, ImportDefaultSpecifier)`,
+    files: ["^src/main/servers/mcp/", "^src/main/export/"],
+    // the unit tests make and clear their own temporary folders
+    allow: ["^src/main/export/exportFolder\\.ts$", "\\.test\\.ts$"],
+    message:
+      "The agent tools write files only through export/exportFolder's ExportWriter, which keeps every write inside the export folder the owner chose and holds it to a size cap",
+    bad: {
+      file: "src/main/servers/mcp/exportTools.ts",
+      code: 'import { writeFileSync } from "node:fs";',
+    },
+  },
+  {
     id: "upnp-shapes",
     was: "none (0.15.0, the hygiene pass: the demo and the tests' fake streamer each kept a copy of the media server's answers, and a live truth reached the second only if someone remembered)",
     // a SOAP envelope, a DIDL-Lite document or a ContentDirectory answer spelled out
@@ -616,8 +689,9 @@ export const ONE_HOME = [
     selector: strings(String.raw`/[a-z]-gold|--gold-rgb/`),
     files: [`^${R}`],
     allow: [
-      // TastyTunes itself: the wordmarks, the update dot and the version chip
+      // TastyTunes itself: the wordmarks, the "tt" mark, the update dot and the version chip
       "components/Nav\\.tsx$",
+      "chrome/TtMark\\.tsx$",
       "App\\.tsx$",
       "overlays/InfoModal\\.tsx$",
       "screens/SettingsScreen\\.tsx$",
@@ -628,7 +702,7 @@ export const ONE_HOME = [
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
-      "media/(MediaRow|StationRow|Eqbars)\\.tsx$",
+      "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",
       "device/(SourcesPanel|DeviceSwitcher)\\.tsx$",
@@ -643,7 +717,7 @@ export const ONE_HOME = [
       "display/palette\\.ts$",
       // the playback bar, which belongs to the music (styles.css .music-gold), and the mini player
       // and the tray panel beside it
-      "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer)\\.tsx$",
+      "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
     ],
     message:
       "Gold is TastyTunes and what's playing; what you click, select or are shown arriving takes the accent (styles.css, two colors, two meanings)",
@@ -678,6 +752,52 @@ export const ONE_HOME = [
     bad: {
       file: "src/main/app/mediaKeys.ts",
       code: "systemPreferences.isTrustedAccessibilityClient(true);",
+    },
+  },
+  {
+    id: "edge-tip-start",
+    was: "none (0.17.0: an album card's play button, pinned to the card's bottom-left, centered its tip under it, so on a card in the first column the tip ran past the scrollport's left edge and was cut off)",
+    // a class string with a tip above or below its control, the control pinned near a left edge,
+    // and no tip-start: the centered tip reaches left of the control by half its own width
+    selector: strings(
+      String.raw`/^(?=.*(?:^|\s)tip-(?:bottom|top)(?:\s|$))(?=.*(?:^|\s)left-(?:0|0\.5|1|1\.5|2|2\.5|3)(?:\s|$))(?!.*(?:^|\s)tip-start(?:\s|$))/`,
+    ),
+    files: [`^${R}`],
+    message:
+      "A control pinned near a left edge with its tip above or below takes tip-start, so the tip runs right from the control instead of past the edge (its scrollport would cut it off)",
+    bad: {
+      file: `${R}components/library/LibraryCards.tsx`,
+      code: "const x = <button className='tip-bottom absolute bottom-1.5 left-1.5' />;",
+    },
+  },
+  {
+    id: "new-secret-confirmed",
+    was: "S106's New token clause (respelled twice: the secrets store, then its error line), converted (0.17.0, with New address joining it)",
+    // a new agents' token or a new second-screen address ends every agent's setup or every
+    // screen's address at once, with no undo: it is made only from its confirm's onConfirm
+    selector:
+      "CallExpression[callee.object.name='tt'][callee.property.name=/^(mcpTokenNew|displayNewAddress)$/]:not(Property[key.name='onConfirm'] CallExpression)",
+    files: [`^${R}`],
+    message:
+      "A new agents' token or second-screen address is made only from its confirm (onConfirm): it ends every agent's setup or every screen's address, with no undo (decisions/0011)",
+    bad: {
+      file: `${R}components/settings/McpSection.tsx`,
+      code: "const x = () => void tt.mcpTokenNew();",
+    },
+  },
+  {
+    id: "list-screen-icons",
+    was: "none (0.17.0: the second screen's list tabs and the menu bar panel each imported the Queue, Presets and Playlists icons, and the panel's No playlists drew the Queue's)",
+    // the second screen and the menu bar panel draw the Queue, Presets and Playlists as the app's
+    // navigation panel does, from the screen registry, never from an icon import of their own
+    selector:
+      "ImportDeclaration[source.value='lucide-react'] > ImportSpecifier[imported.name=/^(ListMusic|ListOrdered|Radio)$/]",
+    files: [`^${R}display/`, "playback/TrayPanel(Tabs)?\\.tsx$"],
+    message:
+      "The second screen and the menu bar panel take the Queue, Presets and Playlists icons from screenIcon (lib/screens.ts), the app's own",
+    bad: {
+      file: `${R}display/PageTransport.tsx`,
+      code: 'import { ListMusic } from "lucide-react";',
     },
   },
 ];

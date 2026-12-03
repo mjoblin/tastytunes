@@ -39,7 +39,7 @@ export function OrderHandle({
       </span>
       <button
         aria-label={label}
-        title="Drag to reorder"
+        data-tip="Drag to reorder"
         {...attributes}
         {...listeners}
         tabIndex={inList ? -1 : attributes?.tabIndex}

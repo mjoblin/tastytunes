@@ -8,14 +8,15 @@ import type { MediaIndexPools, MediaIndexStatus, MediaNode } from "@shared/model
 import { useStore, type LibrarySpot } from "@/store";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { flashTarget, scrollToCentered } from "@/lib/scroll";
-import { isArtistClass } from "@/lib/media";
+import { isAlbumClass, isArtistClass } from "@/lib/media";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
-import { focusArtistsLens } from "@/components/library/LibraryLenses";
+import { focusAlbumsLens, focusArtistsLens } from "@/components/library/LibraryLenses";
 import { landingRowIndex, type LandingTrack } from "@/components/library/landing";
 import {
   ARTIST_PAGE_CRUMB_ID,
   LENS_ARTIST_CRUMB_ID,
   LENS_CRUMB_ID,
+  LENS_LABEL,
   lensNavigation,
   setLensReturn,
   type Lens,
@@ -273,34 +274,50 @@ export function useLibraryNavigation(d: {
           return;
         }
         const last = target.titlePath.length - 1;
+        const leaf = (title: string) => ({
+          id: target.objectId,
+          title,
+          // a stand-in album node so the header renders without a metadata
+          // re-fetch; the index's own entry replaces it as albumNode once the
+          // pools are in (its keys are the Albums lens's), and until then the
+          // tracks fill what it lacks (albumFromTracks)
+          node: standIn({
+            id: target.objectId,
+            parentId: null,
+            serverUdn: target.serverUdn,
+            title,
+            upnpClass: target.upnpClass ?? "object.container.album.musicAlbum",
+            isContainer: true,
+            artUrl: null,
+            artist: null,
+            album: null,
+            year: null,
+            trackNumber: null,
+            durationSecs: null,
+          }),
+        });
+        // AN ALBUM LANDS IN THE ALBUMS VIEW (0.17.0): an album's name, Open in Library (a
+        // track's lands on its album, the track flashed), a favorite album or one from another
+        // screen, when its server's index is ready (the view holds its albums): the trail is
+        // Library › Albums › the album, the crumb back to the view, as a click in the view
+        // gives. Without a ready index, the album's place under its server, as before; Search
+        // keeps its own trail, its crumb back to Search.
+        const inAlbums =
+          !target.fromSearch &&
+          (target.upnpClass == null || isAlbumClass(target.upnpClass)) &&
+          useStore
+            .getState()
+            .mediaIndex.some((x) => x.udn === target.serverUdn && x.state === "ready");
+        // and the view, opened by that crumb, shows the album in sight (focusAlbumsLens)
+        if (inAlbums) focusAlbumsLens({ serverUdn: target.serverUdn, id: target.objectId });
         landOn({
           udn: target.serverUdn,
-          path: target.titlePath.map((title, i) =>
-            i === last
-              ? {
-                  id: target.objectId,
-                  title,
-                  // a stand-in album node so the header renders without a metadata
-                  // re-fetch; the index's own entry replaces it as albumNode once the
-                  // pools are in (its keys are the Albums lens's), and until then the
-                  // tracks fill what it lacks (albumFromTracks)
-                  node: standIn({
-                    id: target.objectId,
-                    parentId: null,
-                    serverUdn: target.serverUdn,
-                    title,
-                    upnpClass: target.upnpClass ?? "object.container.album.musicAlbum",
-                    isContainer: true,
-                    artUrl: null,
-                    artist: null,
-                    album: null,
-                    year: null,
-                    trackNumber: null,
-                    durationSecs: null,
-                  }),
-                }
-              : { id: `__fav-crumb-${i}__`, title },
-          ),
+          path: inAlbums
+            ? [{ id: LENS_CRUMB_ID, title: LENS_LABEL.albums }, leaf(target.titlePath[last])]
+            : target.titlePath.map((title, i) =>
+                i === last ? leaf(title) : { id: `__fav-crumb-${i}__`, title },
+              ),
+          ...(inAlbums ? { returnTo: "albums" as const } : {}),
           track: target.track
             ? { title: target.track, id: target.trackId ?? null, secs: target.trackSecs ?? null }
             : null,

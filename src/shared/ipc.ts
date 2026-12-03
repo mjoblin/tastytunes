@@ -35,11 +35,13 @@ import type {
   ZonePosition,
   ZoneState,
 } from "./smoip";
+import type { DisplayScreens } from "./displayControl";
 import type {
   AlbumInfo,
   AppSettings,
   ArtistChoice,
   ArtistInfo,
+  ArtistLogo,
   ChosenPicture,
   ConnectionState,
   ContentRef,
@@ -125,6 +127,7 @@ export type MenuCommand =
   | { id: "palette" }
   | { id: "info" }
   | { id: "shortcuts" }
+  | { id: "tips" }
   | { id: "displayMode" }
   | { id: "displayModeOn" }
   | { id: "displayModeOff" }
@@ -132,6 +135,9 @@ export type MenuCommand =
   | { id: "navBack" }
   | { id: "navForward" }
   | { id: "screen"; screen: string }
+  /** Now Playing with its full lyrics open: a click on the current lyric line in the mini player or
+   *  the menu bar panel. */
+  | { id: "lyrics" }
   /** Settings › Updates, from the menus and the tray; check: and ask the feed now. */
   | { id: "updates"; check?: boolean }
   /** An agent's analyze_album: the album's Analyze audio, run in the window (analysis decodes
@@ -191,6 +197,10 @@ export type PushMessage =
   /** A preset recall came to nothing: main decided (main/device/recallWatch), the repair chip shows. */
   | { kind: "presetRecallDead"; id: number }
   | { kind: "mcpStatus"; status: McpStatus }
+  /** Display on other screens started, stopped or failed (main/app/display); windows only. */
+  | { kind: "displayStatus"; status: DisplayStatus }
+  /** The screens allowed to control, and the one being asked about (main/app/display). */
+  | { kind: "displayScreens"; screens: DisplayScreens }
   | { kind: "scheduleMissed"; missed: MissedSchedule | null }
   | { kind: "mediaIndex"; statuses: MediaIndexStatus[] }
   /** A menu command; `delivery` marks the copies of one click sent to a window still loading
@@ -340,6 +350,27 @@ export interface MediaKeysState {
   on: boolean;
   bound: boolean;
   needsPermission: boolean;
+  /** The Mac's own Now Playing carries the keys (main/app/nowPlaying): no shortcuts, no
+   *  permission, Control Center and a headset's buttons as well. */
+  system: boolean;
+}
+
+/** Display on other screens (main/app/display): whether it is serving, the address with its token
+ *  that Settings shows, and why it couldn't start. */
+export interface DisplayStatus {
+  running: boolean;
+  url: string | null;
+  error: string | null;
+  /** The saved address couldn't be read (data/secrets' unreadable): it is kept, the server waits,
+   *  and Settings offers New address beside the error. */
+  addressUnreadable: boolean;
+}
+
+/** Where the agent tools' exports go (main/app/exportsFolder): the folder chosen, and whether it
+ *  is still there. */
+export interface ExportFolderStatus {
+  folder: string | null;
+  usable: boolean;
 }
 
 export interface TastyTunesApi {
@@ -348,6 +379,9 @@ export interface TastyTunesApi {
   /** An album's cover from another library or the Cover Art Archive; `failed`, the album's own
    *  address that failed, is never offered back. */
   albumArt(artist: string, album: string, failed?: string | null): Promise<string | null>;
+  /** A radio song's own cover, the station having announced it as artist and song: null when
+   *  either switch is off, nothing matched strictly, or there is no cover (lookups/radioCover). */
+  radioCover(artist: string, song: string): Promise<string | null>;
   discover(): Promise<DiscoveredDevice[]>;
   connect(host: string): Promise<void>;
   disconnect(): Promise<void>;
@@ -372,6 +406,23 @@ export interface TastyTunesApi {
   getMediaKeys(): Promise<MediaKeysState>;
   /** macOS: System Settings' Accessibility pane, where the media keys' permission is given. */
   openAccessibilitySettings(): Promise<void>;
+  /** Display on other screens as it stands (main/app/display). */
+  getDisplayStatus(): Promise<DisplayStatus>;
+  /** A new address for Display on other screens: screens on the old one need the new one;
+   *  keysSetAside when the saved keys couldn't be read and were set aside to make it. */
+  displayNewAddress(): Promise<{ status: DisplayStatus; keysSetAside: boolean }>;
+  /** The screens that asked to control playback, and the one being asked about now. */
+  getDisplayScreens(): Promise<DisplayScreens>;
+  /** Allow a screen to control playback, or not now (the prompt, or Settings' list). */
+  displayScreenAllow(id: string, allowed: boolean): Promise<DisplayScreens>;
+  /** Forget a screen: its next tap asks again. */
+  displayScreenRemove(id: string): Promise<DisplayScreens>;
+  /** The folder the agent tools export into (main/app/exportsFolder). */
+  getExportFolder(): Promise<ExportFolderStatus>;
+  /** The folder dialog: the only way the export folder is set. */
+  chooseExportFolder(): Promise<ExportFolderStatus>;
+  /** Open the export folder in Finder or Explorer. */
+  revealExportFolder(): Promise<void>;
   /** Fetch album art via the main process (bypasses CORS) as a data URL. */
   fetchArt(url: string): Promise<{ dataUrl: string } | null>;
   /** The picture embedded in a track's audio file, for surfaces the server's
@@ -388,7 +439,8 @@ export interface TastyTunesApi {
   secretsStatus(): Promise<{
     encrypted: boolean;
     lbToken: { saved: boolean; ends: string | null };
-    mcpToken: { saved: boolean; ends: string | null };
+    /** `unreadable`: one is saved that couldn't be read (kept as it is; New token replaces it). */
+    mcpToken: { saved: boolean; ends: string | null; unreadable: boolean };
     fanartKey: { saved: boolean; ends: string | null };
   }>;
   /** Save a personal fanart.tv key once fanart.tv takes it (refused: not saved; unreachable:
@@ -396,6 +448,9 @@ export interface TastyTunesApi {
   setFanartKey(key: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
   /** An artist's photos at fanart.tv, for the picture chooser; empty with no key or Liner notes off. */
   artistFanart(name: string): Promise<string[]>;
+  /** An artist's logo to draw above their name (fanart.tv's with a key, else Wikidata's), asked
+   *  when the artist's page or the Artist tab is open; null with none, or Liner notes off. */
+  artistLogo(name: string): Promise<ArtistLogo | null>;
   /** Save the ListenBrainz token once ListenBrainz takes it (into the store, never settings):
    *  refused, not kept; unreachable, kept unchecked; or forget it (null). */
   setLbToken(
@@ -403,8 +458,9 @@ export interface TastyTunesApi {
   ): Promise<{ verdict: "works" | "refused" | "unreachable" | "removed"; userName: string | null }>;
   /** The MCP token itself, for a Copy the person pressed; nothing else asks for it. */
   mcpTokenReveal(): Promise<string>;
-  /** A new MCP token: agents using the old one stop working until they have this one. */
-  mcpTokenNew(): Promise<void>;
+  /** A new MCP token: agents using the old one stop working until they have this one;
+   *  keysSetAside when the saved keys couldn't be read and were set aside to make it. */
+  mcpTokenNew(): Promise<{ keysSetAside: boolean }>;
   /** Consent step 1: start downloading the offered update. */
   updateDownload(): Promise<void>;
   /** Consent step 2: restart into the downloaded update now. */
@@ -484,6 +540,9 @@ export interface TastyTunesApi {
   audioAnalysisGet(key: string): Promise<AudioAnalysis | null>;
   /** EXPERIMENT: persist a finished analysis under its content key. */
   audioAnalysisPut(key: string, analysis: AudioAnalysis): Promise<void>;
+  /** The albums the window has queued or is measuring now, said whenever that changes, so an
+   *  agent's export can tell a slow analysis from a finished one (main/app/analysisRuns). */
+  analyzingAlbums(albums: Array<{ serverUdn: string; albumId: string }>): Promise<void>;
   /** EXPERIMENT: the whole album-DR map (albumDrKey -> AlbumDr). */
   albumDrMap(): Promise<Record<string, AlbumDr>>;
   /** EXPERIMENT: record an album's DR (written only when complete). */
@@ -506,6 +565,8 @@ export interface TastyTunesApi {
    * MENU's items use; without the argument it's the plain "just show it".
    */
   showMain(screen?: string): Promise<void>;
+  /** The main window on Now Playing with its full lyrics open (the current lyric line's click). */
+  showLyrics(): Promise<void>;
   /** Arm or clear the sleep timer (lives in the main process). */
   setSleep(sleep: SleepTimer | null): Promise<void>;
   /** Act on a wake missed during sleep — runs it exactly as the tick would. */
@@ -658,6 +719,7 @@ export interface TastyTunesApi {
 export const IPC = {
   getSnapshot: "tt:getSnapshot",
   albumArt: "tt:albumArt",
+  radioCover: "tt:radioCover",
   discover: "tt:discover",
   connect: "tt:connect",
   disconnect: "tt:disconnect",
@@ -673,6 +735,14 @@ export const IPC = {
   setLoginItem: "tt:setLoginItem",
   getMediaKeys: "tt:getMediaKeys",
   openAccessibilitySettings: "tt:openAccessibilitySettings",
+  getDisplayStatus: "tt:getDisplayStatus",
+  displayNewAddress: "tt:displayNewAddress",
+  getDisplayScreens: "tt:getDisplayScreens",
+  displayScreenAllow: "tt:displayScreenAllow",
+  displayScreenRemove: "tt:displayScreenRemove",
+  getExportFolder: "tt:getExportFolder",
+  chooseExportFolder: "tt:chooseExportFolder",
+  revealExportFolder: "tt:revealExportFolder",
   fetchArt: "tt:fetchArt",
   embeddedArt: "tt:embeddedArt",
   fetchLyrics: "tt:fetchLyrics",
@@ -683,6 +753,7 @@ export const IPC = {
   mcpTokenNew: "tt:mcpTokenNew",
   setFanartKey: "tt:setFanartKey",
   artistFanart: "tt:artistFanart",
+  artistLogo: "tt:artistLogo",
   updateDownload: "tt:updateDownload",
   updateInstall: "tt:updateInstall",
   updateCheckNow: "tt:updateCheckNow",
@@ -703,6 +774,7 @@ export const IPC = {
   audioStreamClose: "tt:audioStreamClose",
   audioAnalysisGet: "tt:audioAnalysisGet",
   audioAnalysisPut: "tt:audioAnalysisPut",
+  analyzingAlbums: "tt:analyzingAlbums",
   albumDrMap: "tt:albumDrMap",
   albumDrPut: "tt:albumDrPut",
   audioDrMany: "tt:audioDrMany",
@@ -710,6 +782,7 @@ export const IPC = {
   libraryArtByKeys: "tt:libraryArtByKeys",
   toggleMini: "tt:toggleMini",
   showMain: "tt:showMain",
+  showLyrics: "tt:showLyrics",
   setSleep: "tt:setSleep",
   scheduleRunMissed: "tt:scheduleRunMissed",
   scheduleDismissMissed: "tt:scheduleDismissMissed",

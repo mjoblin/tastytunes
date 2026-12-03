@@ -8,6 +8,8 @@ import { denyPermissionsByDefault, keepNoCookies, logWindowPictures } from "./ap
 import { lateStep, startupFailed } from "./app/bootFailure";
 import { broadcastSettings, wireListeningPushes } from "./app/broadcast";
 import { syncMediaKeys, watchMediaKeys } from "./app/mediaKeys";
+import { nowPlayingPush, nowPlayingRecalled } from "./app/nowPlaying";
+import { displayServer, displayStreamerConnected, syncDisplay } from "./app/display";
 import { installAppMenu } from "./app/menu";
 import { deviceManager, mcpBridge } from "./app/runtime";
 import { catchUpOnResume, noteSuspend, startScheduler } from "./app/scheduler";
@@ -139,6 +141,16 @@ if (!gotLock) {
           else if (was !== "ON" && aheadHost) mediaIndex.scheduleHealAhead(aheadHost);
         }
         if (trayWantsRefresh(msg.kind)) refreshTrayMenu();
+        // the Mac's Now Playing follows the streamer (app/nowPlaying)
+        nowPlayingPush(msg);
+        // and every screen showing Display on other screens (app/display)
+        displayServer.push(msg);
+        // the agents' address and the second screen's, on the streamer's network once one
+        // connects (servers/mcpServer, app/display)
+        if (msg.kind === "connection" && msg.state.phase === "connected") {
+          mcpBridge.streamerConnected();
+          void displayStreamerConnected();
+        }
         // INDEX AT CONNECT: the media indexes used to
         // build only when the Library screen first listed servers, so on a
         // fresh install the Queue's album links and Open in Library could "not
@@ -157,9 +169,12 @@ if (!gotLock) {
             .catch(() => {});
         }
       };
+      // and every preset recall the app sends, the same preset again included (app/nowPlaying)
+      deviceManager.onRecallSent = (_presetId, lit, station) => nowPlayingRecalled(lit, station);
       // EACH LATE STEP IN ITS OWN TRY (app/bootFailure lateStep): with the window or the menu bar
       // icon up, a step that throws costs itself, never the steps after it
       lateStep("the agents' server", () => mcpBridge.sync(getSettings()));
+      lateStep("Second screen", () => void syncDisplay(getSettings()));
       lateStep("connecting", () => deviceManager.startup());
       // tastytunes:// URLs, those that arrived before ready first (app/urlInbox)
       lateStep("links", () => serveUrlActions());

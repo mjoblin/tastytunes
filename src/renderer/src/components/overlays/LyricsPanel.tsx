@@ -26,7 +26,7 @@ export function LyricsPanel({ className }: { className?: string }): React.JSX.El
   }, [currentIndex, hovered]);
 
   return (
-    <aside style={{ width }} className={cx(SIDE_PANEL, className)}>
+    <aside data-side-panel style={{ width }} className={cx(SIDE_PANEL, className)}>
       <PanelResizeHandle dragging={dragging} snapped={snapped} handleProps={handleProps} />
       <div className="flex items-center justify-between px-6 pt-5 pb-3">
         <div className="microlabel text-ink/80 flex items-center gap-2">
@@ -89,9 +89,9 @@ export function LyricsPanel({ className }: { className?: string }): React.JSX.El
                 key={`${line.t}-${i}`}
                 ref={i === currentIndex ? currentRef : undefined}
                 onClick={() => void tt.command({ type: "seek", positionSecs: line.t })}
-                title="Jump here"
+                data-tip="Jump here"
                 className={cx(
-                  "block w-full text-left text-[14px] leading-relaxed rounded px-1.5 py-0.5 transition-colors",
+                  "tip-top block w-full text-left text-[14px] leading-relaxed rounded px-1.5 py-0.5 transition-colors",
                   i === currentIndex
                     ? "text-gold font-medium"
                     : "text-dim hover:text-ink hover:bg-veil",

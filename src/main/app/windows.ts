@@ -8,6 +8,7 @@ import { currentUpdateState } from "./updater";
 import { homeWorkArea, isOnScreen } from "./windowPlacement";
 import { deviceManager } from "./runtime";
 import { reloadOnCrash } from "./crashReload";
+import { windowAnalysisGone } from "./analysisRuns";
 import { windowStuck } from "./bootFailure";
 import { devOverride } from "./devOverride";
 
@@ -128,11 +129,14 @@ export function createWindow(): void {
   // opt out and launch normally.
   mainWindow.on("ready-to-show", () => showMain());
   mainWindow.on("focus", () => deviceManager.healthCheck());
+  // a reload or a close takes the window's analysis queue with it (app/analysisRuns)
+  mainWindow.webContents.on("did-start-loading", windowAnalysisGone);
   // Null the handle when the window closes (macOS keeps the app alive) —
   // late callers (updater announce, second-instance) otherwise poke a
   // destroyed BrowserWindow and throw.
   mainWindow.on("closed", () => {
     mainWindow = null;
+    windowAnalysisGone();
     // The close-to-tray notice lives HERE, not on 'window-all-closed', because
     // the tray panel is itself a BrowserWindow: once it has been opened even
     // once, a hidden panel means 'window-all-closed' never fires again and the
@@ -193,6 +197,20 @@ export function createWindow(): void {
   }
 }
 
+/** The mini player's height: one line taller while its current lyric line is on, the room
+ *  following the switch, never the song (components/playback/CurrentLyric). */
+const miniHeight = (): number => {
+  const s = getSettings();
+  return 132 + (s.lyrics && s.lyricsLineMini ? 16 : 0);
+};
+
+/** A change to the mini player's lyric line resizes an open mini player at once. */
+export function fitMiniPlayer(): void {
+  if (!miniWindow || miniWindow.isDestroyed()) return;
+  const bounds = miniWindow.getBounds();
+  if (bounds.height !== miniHeight()) miniWindow.setBounds({ ...bounds, height: miniHeight() });
+}
+
 export function toggleMiniPlayer(): void {
   if (miniWindow) {
     miniWindow.close();
@@ -208,7 +226,7 @@ export function toggleMiniPlayer(): void {
     );
   miniWindow = new BrowserWindow({
     width: 360,
-    height: 132,
+    height: miniHeight(),
     ...(onScreen ? miniBounds : {}),
     frame: false,
     transparent: true,

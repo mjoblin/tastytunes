@@ -1,10 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ExternalLink, RotateCw } from "lucide-react";
-import type { ArtistInfo } from "@shared/model";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ExternalLink, Globe, RotateCw } from "lucide-react";
+import { FACT_SEP, type ArtistInfo, type ArtistLogo } from "@shared/model";
+import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome";
 import { cx } from "@/lib/format";
+import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
@@ -17,6 +19,8 @@ import { Lru } from "@/lib/lru";
 const aboutCache = new Lru<string, Promise<ArtistInfo | null>>(300);
 /** Every view of an artist hears a refresh of them (the artist page's header and its block). */
 const refreshed = new Set<(name: string) => void>();
+/** The logos asked this session (main keeps them across sessions). */
+const logoCache = new Lru<string, Promise<ArtistLogo | null>>(300);
 
 /**
  * Ask main again past its cache (the artist page's Refresh details, as Now Playing's panel has
@@ -31,16 +35,14 @@ export function refreshArtistAbout(name: string): Promise<ArtistInfo | null> {
     .catch(() => null)
     .then((info) => info ?? held);
   aboutCache.set(name, p);
+  logoCache.delete(name);
   for (const r of refreshed) r(name);
   return p;
 }
 
-export function useArtistAbout(
-  name: string,
-  wanted: boolean,
-): { status: "off" | "loading" | "ready" | "none"; info: ArtistInfo | null } {
-  const enabled = useStore((s) => s.settings.artistInfo);
-  const [got, setGot] = useState<{ name: string; info: ArtistInfo | null } | null>(null);
+/** A count that moves each time the artist is refreshed: every view of an artist that asks
+ *  something of main asks again on it. */
+function useRefreshRound(name: string): number {
   const [round, setRound] = useState(0);
   useEffect(() => {
     const hear = (n: string): void => {
@@ -51,6 +53,16 @@ export function useArtistAbout(
       refreshed.delete(hear);
     };
   }, [name]);
+  return round;
+}
+
+export function useArtistAbout(
+  name: string,
+  wanted: boolean,
+): { status: "off" | "loading" | "ready" | "none"; info: ArtistInfo | null } {
+  const enabled = useStore((s) => s.settings.artistInfo);
+  const [got, setGot] = useState<{ name: string; info: ArtistInfo | null } | null>(null);
+  const round = useRefreshRound(name);
   useEffect(() => {
     if (!wanted || !enabled) return;
     let live = true;
@@ -74,6 +86,64 @@ export function useArtistAbout(
   if (!enabled) return { status: "off", info: null };
   if (!got || got.name !== name) return { status: "loading", info: null };
   return { status: got.info ? "ready" : "none", info: got.info };
+}
+
+/** The artist's logo, asked once their notes are in (never before: the page's own lookup comes
+ *  first), and heard again on a refresh. */
+function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
+  const [got, setGot] = useState<{ name: string; logo: ArtistLogo | null } | null>(null);
+  const round = useRefreshRound(name);
+  useEffect(() => {
+    if (!ready) return;
+    let live = true;
+    let p = logoCache.get(name);
+    if (!p) {
+      p = tt.artistLogo(name).catch(() => null);
+      logoCache.set(name, p);
+    }
+    void p.then((logo) => {
+      if (live) setGot({ name, logo });
+    });
+    return () => {
+      live = false;
+    };
+  }, [name, ready, round]);
+  return got && got.name === name ? got.logo : null;
+}
+
+/**
+ * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
+ * mark in the text's own color, its picture's transparency the mask, so it reads on the light
+ * theme and the dark one alike. The name stays below it as text (for a screen reader, for
+ * search, and for an emblem that doesn't spell it); with no logo, nothing, and no room kept.
+ */
+export function ArtistLogoMark({
+  name,
+  height,
+  maxWidth,
+  className,
+}: {
+  name: string;
+  /** The mark's height in pixels; its width follows the logo's shape, up to maxWidth. */
+  height: number;
+  maxWidth: number;
+  /** Its spacing, on the mark itself, so no logo leaves no gap. */
+  className?: string;
+}): React.JSX.Element | null {
+  const { status } = useArtistAbout(name, true);
+  const logo = useArtistLogo(name, status === "ready");
+  if (!logo || status !== "ready") return null;
+  const width = Math.min(maxWidth, Math.round((height * logo.width) / logo.height));
+  const mask = `url("${logo.src}") left center / contain no-repeat`;
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      data-artist-logo={logo.source}
+      className={cx("block shrink-0 bg-current text-ink art-fade-in", className)}
+      style={{ height, width, mask, WebkitMask: mask }}
+    />
+  );
 }
 
 /** The artist's summary, as Now Playing's context panel has it: the name
@@ -203,8 +273,79 @@ export function ArtistAbout({
             musicbrainz <ExternalLink size={10} />
           </HeaderChip>
         )}
+        <OwnLinkChips info={info} />
       </div>
     </div>
+  );
+}
+
+/**
+ * THE ARTIST'S FACTS (0.17.0-rc.5): two plain lines under the name, as the Liner notes Artist tab
+ * and the artist's page both show them, "Formed 1988 in London" and the members, or "Born 1968 in
+ * London"; each line only when it has something to say (lib/artistFacts).
+ */
+export function ArtistFactLines({
+  info,
+  className,
+}: {
+  info: ArtistInfo;
+  className?: string;
+}): React.JSX.Element | null {
+  const { life, members, named, rest } = artistFactLines(artistNotes(info));
+  if (!life && !members) return null;
+  return (
+    <div className={cx("text-[12.5px]", className)} data-artist-about-facts>
+      {life && <div data-artist-life>{life}</div>}
+      {/* each name kept whole: the line wraps between names, never inside one */}
+      {members && (
+        <div data-artist-members aria-label={members}>
+          {[...named, ...(rest ? [rest] : [])].map((part, i) => (
+            <Fragment key={part}>
+              {i > 0 && FACT_SEP}
+              <span className="whitespace-nowrap">{part}</span>
+            </Fragment>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The artist's page's facts lines, from the page's own lookup (the same answer its summary
+ *  and links read). */
+export function ArtistPageFacts({ name }: { name: string }): React.JSX.Element | null {
+  const { status, info } = useArtistAbout(name, true);
+  if (status !== "ready" || !info) return null;
+  return <ArtistFactLines info={info} className="text-faint" />;
+}
+
+/** Their own links (the website and Bandcamp), each a chip as the summary's links out are, each
+ *  named by where it goes: the website by its address, a long one cut short. */
+export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element | null {
+  const { website, bandcamp } = artistNotes(info);
+  const chip = "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
+  return (
+    <>
+      {website && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(website)}
+          className={chip}
+          data-artist-own="website"
+        >
+          <span className="truncate max-w-[20ch]">{siteAddress(website)}</span>
+          <ExternalLink size={10} className="shrink-0" />
+        </HeaderChip>
+      )}
+      {bandcamp && (
+        <HeaderChip
+          onClick={() => void tt.openExternal(bandcamp)}
+          className={chip}
+          data-artist-own="bandcamp"
+        >
+          bandcamp <ExternalLink size={10} />
+        </HeaderChip>
+      )}
+    </>
   );
 }
 
@@ -221,6 +362,7 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
   const [refreshing, setRefreshing] = useState(false);
   if (status === "off") return null;
   const round = "tip-bottom tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90";
+  const own = info ? artistNotes(info) : null;
   return (
     <div className={cx("flex items-center", GAP_BETWEEN)} data-artist-links>
       <div className={cx("flex items-center empty:hidden", GAP_WITHIN)}>
@@ -246,6 +388,30 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
             className={round}
           >
             <span className="font-mono text-[10px] font-bold leading-none tracking-tight">MB</span>
+          </HeaderChip>
+        )}
+        {own?.website && (
+          <HeaderChip
+            shape="full"
+            onClick={() => void tt.openExternal(own.website ?? "")}
+            aria-label={`Open ${siteAddress(own.website ?? "")}`}
+            data-tip={`Open ${siteAddress(own.website ?? "")}`}
+            data-artist-link="website"
+            className={round}
+          >
+            <Globe size={14} />
+          </HeaderChip>
+        )}
+        {own?.bandcamp && (
+          <HeaderChip
+            shape="full"
+            onClick={() => void tt.openExternal(own.bandcamp ?? "")}
+            aria-label="Open on Bandcamp"
+            data-tip="Open on Bandcamp"
+            data-artist-link="bandcamp"
+            className={round}
+          >
+            <span className="font-mono text-[10px] font-bold leading-none tracking-tight">BC</span>
           </HeaderChip>
         )}
       </div>

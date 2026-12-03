@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { albumNotesOut, artistNotesOut } from "../../export/notesOut";
 import { EQ_GAIN_MAX, EQ_GAIN_MIN, brightnessOptions } from "@shared/smoip";
 import { creditNames } from "@shared/model";
 import { getSettings } from "../../data/persist";
@@ -157,12 +158,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
         const info = await fetchArtistInfoForCredit(name);
         if (!info)
           return err(`No artist found for "${name}". Pass artist with the artist's name alone.`);
-        return ok({
-          name: info.name,
-          summary: info.summary,
-          wikipedia: info.wikipediaUrl,
-          musicbrainz: info.musicbrainzUrl,
-        });
+        return ok(artistNotesOut(info));
       },
     }),
     get_album_info: defineTool({
@@ -189,17 +185,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
           return err(
             `No album found for "${album}" by ${artist}. Pass artist and album as the album credits them.`,
           );
-        return ok({
-          title: info.title,
-          year: info.year,
-          type: info.type,
-          label: info.label,
-          genres: info.genres,
-          credits: info.credits,
-          summary: info.summary,
-          wikipedia: info.wikipediaUrl,
-          musicbrainz: info.musicbrainzUrl,
-        });
+        return ok(albumNotesOut(info));
       },
     }),
   };

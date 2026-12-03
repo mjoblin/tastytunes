@@ -18,6 +18,7 @@ import {
   SettingsCard,
 } from "@/components/settings/SettingsKit";
 import { Segmented } from "@/components/controls/Segmented";
+import { ExportFolderRow } from "@/components/settings/ExportFolderRow";
 
 // The MCP section, split out of SettingsScreen.tsx 2026-09-13 (the Settings split: the screen had held every
 // section and control at 2,142 lines); the shared rows and controls live in ./SettingsKit.
@@ -32,10 +33,18 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
   // THE TOKEN STAYS OFF THE SCREEN (0.13.0 round 10, the secrets store): shown masked to its last
   // four characters, out of a screenshot's reach; a Copy asks main for it at that moment
   const [tokenEnds, setTokenEnds] = useState<string | null>(null);
+  // one saved that couldn't be read is kept as it is, never replaced unasked: the card says so
+  const [tokenUnreadable, setTokenUnreadable] = useState(false);
+  // what the last New token said in the card: refused (the saved secrets couldn't be set aside or
+  // written), or made once the saved keys, which couldn't be read, were set aside
+  const [newTokenSaid, setNewTokenSaid] = useState<"failed" | "set-aside" | null>(null);
   const readToken = (): void => {
     void tt
       .secretsStatus()
-      .then((s) => setTokenEnds(s.mcpToken.ends))
+      .then((s) => {
+        setTokenEnds(s.mcpToken.ends);
+        setTokenUnreadable(s.mcpToken.unreadable);
+      })
       .catch(() => {});
   };
   // read again once the server runs: its token is minted the first time it does (0.14.0)
@@ -50,6 +59,17 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
   };
   const clusterOn = (c: McpClusterInfo): boolean => mcpClusterEnabled(c, mcp);
   const toggleCluster = (c: McpClusterInfo, on: boolean): void => {
+    // EXPORTS ASK WHERE FIRST (0.17.0): switched on with no folder chosen, the folder dialog opens,
+    // and the group stays off if it is cancelled (main/app/exportsFolder)
+    if (c.id === "export" && on && !settings.agentExportFolder) {
+      void tt.chooseExportFolder().then((s) => {
+        if (s.folder) setCluster(c, true);
+      });
+      return;
+    }
+    setCluster(c, on);
+  };
+  const setCluster = (c: McpClusterInfo, on: boolean): void => {
     if (c.optIn) {
       // Opt-in clusters live in an explicit allow-list — absence means off.
       saveMcp({
@@ -129,6 +149,28 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
                 />
                 {/* on the local network an agent on another computer sends the token
                     (0.10.0); the snippets carry it so a copied setup works as pasted */}
+                {lan && tokenUnreadable && (
+                  <div data-mcp-token-unreadable className="text-[12px] text-dim">
+                    Couldn't read the saved token. Click New token to make a new one.
+                  </div>
+                )}
+                {/* the first token couldn't be saved as the server started (main says so) */}
+                {lan && status.tokenFailed && tokenEnds == null && newTokenSaid == null && (
+                  <div data-mcp-token-not-made className="text-[12px] text-dim">
+                    Couldn't make a token. Click New token to try again.
+                  </div>
+                )}
+                {lan && newTokenSaid === "failed" && (
+                  <div data-mcp-token-new-error className="text-[12px] text-dim">
+                    Couldn't make a new token. Try again.
+                  </div>
+                )}
+                {lan && newTokenSaid === "set-aside" && (
+                  <div data-mcp-token-set-aside className="text-[12px] text-dim">
+                    Made a new token. The saved keys couldn't be read, so any keys need to be
+                    entered again.
+                  </div>
+                )}
                 {lan && (
                   <div className="flex items-center gap-2" data-mcp-token>
                     <div className="min-w-0 flex-1">
@@ -148,7 +190,16 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
                           question:
                             "Make a new token? Agents using the current one stop working until they have the new one.",
                           verb: "New token",
-                          onConfirm: () => void tt.mcpTokenNew().then(readToken),
+                          onConfirm: () => {
+                            setNewTokenSaid(null);
+                            void tt
+                              .mcpTokenNew()
+                              .then(({ keysSetAside }) => {
+                                readToken();
+                                if (keysSetAside) setNewTokenSaid("set-aside");
+                              })
+                              .catch(() => setNewTokenSaid("failed"));
+                          },
                         })
                       }
                       data-tip="Agents using the old token stop working."
@@ -234,7 +285,8 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
               <div className="font-display font-bold text-[16px] tracking-tight">Tools</div>
               <div className="text-[11.5px] text-faint max-w-sm">
                 What connected agents are allowed to do. Switch off whole clusters, or click
-                individual tools to toggle them. Changes apply to the next agent request.
+                individual tools to toggle them. Changes apply to the next agent request. An agent
+                that's already connected may need to reconnect to see tools you turn on.
               </div>
             </div>
             {MCP_GROUPS.map((g) => {
@@ -261,6 +313,9 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
                             checked={on}
                             onChange={(v) => toggleCluster(cluster, v)}
                           />
+                          {cluster.id === "export" && on && (
+                            <ExportFolderRow folder={settings.agentExportFolder} />
+                          )}
                           {/* tools stay tucked away — one small line per cluster
                             instead of a wall of chips */}
                           <button

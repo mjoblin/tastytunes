@@ -39,8 +39,8 @@ export function SelectionBar({
         {children}
         <button
           onClick={onClear}
-          className="ml-auto text-faint hover:text-ink transition-colors"
-          title="Esc"
+          className="tip-top ml-auto text-faint hover:text-ink transition-colors"
+          data-tip="Esc"
         >
           Clear
         </button>

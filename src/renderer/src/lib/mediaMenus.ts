@@ -1,4 +1,8 @@
 import { useStore } from "@/store";
+import { tt } from "@/api";
+import { youtubeSearchUrl } from "@shared/songNotes";
+import type { NowPlayingMeta } from "@/lib/format";
+import { radioSongOf } from "@/lib/radioCover";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
@@ -18,8 +22,9 @@ import { artistChoiceNow, resetArtistPicture, type CoverOffer } from "@/lib/arti
  * Universal verbs live inside the builders: the HEART (derived from the live
  * favorites list via content identity; `heart` cap overrides for surfaces
  * that store richer favorites, e.g. the Library's titlePath), the SEARCH
- * PIVOT (artists pivot on their own name, albums/tracks on their artist) and
- * an artist's PICTURE verbs (artistPictureItems).
+ * PIVOT (artists pivot on their own name, albums/tracks on their artist), a
+ * track's YOUTUBE SEARCH (a link out, by its artist and title) and an artist's
+ * PICTURE verbs (artistPictureItems).
  * Surface-dependent verbs arrive as capabilities and are simply omitted when
  * a surface can't offer them.
  */
@@ -85,7 +90,11 @@ const pivotEntity = (ref: MediaRef): string =>
   ref.kind === "artist" ? ref.title : (ref.artist ?? ref.title);
 
 function pivotItem(ref: MediaRef): MediaMenuItem[] {
-  const entity = pivotEntity(ref).trim();
+  return pivotOn(pivotEntity(ref));
+}
+
+function pivotOn(name: string): MediaMenuItem[] {
+  const entity = name.trim();
   if (!entity) return [];
   return [
     {
@@ -115,6 +124,47 @@ function heartItem(ref: MediaRef, caps: MediaMenuCaps): MediaMenuItem[] {
   ];
 }
 
+/** A track's YouTube search: a link out in the browser, for a track with an artist and a title
+ *  (the Track tab links a song's known video; this finds one for any track). */
+function youtubeItem(ref: MediaRef): MediaMenuItem[] {
+  return ref.kind === "track" ? youtubeSearchItem(ref.artist ?? "", ref.title) : [];
+}
+
+function youtubeSearchItem(artistName: string, titleText: string): MediaMenuItem[] {
+  const title = titleText.trim();
+  const artist = artistName.trim();
+  if (!title || !artist) return [];
+  return [
+    {
+      label: "Search on YouTube",
+      run: () => void tt.openExternal(youtubeSearchUrl(artist, title)),
+    },
+  ];
+}
+
+/** The song playing from a source that isn't the library (radio, AirPlay, a streaming service, a
+ *  CD with names), as artist and title, or null: radio's from the song the station announces
+ *  (lib/radioCover radioSongOf), the rest from what the source sends. A stopped disc names its
+ *  album, no song. */
+export function playingSongOf(
+  meta: Pick<NowPlayingMeta, "isRadio" | "title" | "subtitle" | "disc">,
+): { artist: string; title: string } | null {
+  if (meta.isRadio) {
+    const song = radioSongOf(meta);
+    return song ? { artist: song.artist, title: song.song } : null;
+  }
+  if (meta.disc) return null;
+  const title = meta.title?.trim() ?? "";
+  const artist = meta.subtitle?.trim() ?? "";
+  return title && artist ? { artist, title } : null;
+}
+
+/** The menu of a song playing from outside the library (Now Playing's ⋯): only the verbs that
+ *  need no library, the search pivot on its artist and its YouTube search. */
+export function playingSongItems(song: { artist: string; title: string }): MediaMenuItem[] {
+  return [...pivotOn(song.artist), ...youtubeSearchItem(song.artist, song.title)];
+}
+
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
 
 /** Order everywhere: play verbs · navigate (go-to / open / pivot) · write
@@ -131,6 +181,7 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...cap("Go to artist", caps.goToArtist),
     ...cap("Open in Library", caps.openInLibrary),
     ...pivotItem(ref),
+    ...youtubeItem(ref),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),
     ...heartItem(ref, caps),
@@ -140,12 +191,13 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
   ];
 }
 
+/** An album's: no Replace queue, since Play already replaces the queue and starts at the first
+ *  track (a newcomer couldn't tell the two apart; 0.17.0). A track keeps it, where it differs. */
 export function albumMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMenuItem[] {
   return [
     ...cap("Play", caps.playNow),
     ...cap("Play next", caps.playNext),
     ...cap("Add to end of queue", caps.append),
-    ...cap("Replace queue", caps.replaceQueue),
     ...(caps.extraQueueVerbs ?? []),
     ...cap("Open in Library", caps.openInLibrary),
     ...(caps.extraNavVerbs ?? []),

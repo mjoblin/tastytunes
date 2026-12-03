@@ -7,7 +7,18 @@
 // the cache read for the panel's refresh.
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { MB, mbFetch, wikipediaFromRels, type Fetched, type MbRelation } from "./mb";
+import {
+  MB,
+  mbFetch,
+  mbIdIn,
+  wikidataEntity,
+  wikidataIdIn,
+  wikipediaFromRels,
+  type Fetched,
+  type MbRelation,
+} from "./mb";
+import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
+import { readAlbumFacts } from "./wikidataFacts";
 
 const CACHE_MAX = 500;
 const MIN_MATCH_SCORE = 75;
@@ -33,6 +44,13 @@ export function albumKey(artist: string, album: string): string {
  *  was an answer or a search that never happened (coverArt). */
 export function albumInfoKnown(artist: string, album: string): boolean {
   return cache.has(albumKey(artist, album));
+}
+
+/** The cache's answer without asking anyone: the notes, null for a settled none, or undefined
+ *  when nothing is known. */
+export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null | undefined {
+  const key = albumKey(artist, album);
+  return cache.has(key) ? (cache.get(key) ?? null) : undefined;
 }
 const MAX_GENRES = 4;
 const MAX_CREDITS = 6;
@@ -91,6 +109,55 @@ interface MbCreditRel {
   artist?: { name?: string };
 }
 
+/** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its secondary
+ *  types or its Wikidata entry were read. The one test the lookup and the export share. */
+export function albumBehind(a: AlbumInfo): boolean {
+  return a.wikidata === undefined || a.secondaryTypes === undefined;
+}
+
+/** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
+ *  its facts aren't read or named yet. The export asks again for one with fill, and says the gap
+ *  without. */
+export function albumNeedsLook(a: AlbumInfo): boolean {
+  return albumBehind(a) || factsUnfilled(a.wikidata, a.wikidataFacts);
+}
+
+/**
+ * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by its release group's id, for what is new
+ * alone (its secondary types and its Wikidata link, then the entry and the names). Everything held
+ * is kept, and no search is made, so an album once found is never saved as nothing found. A
+ * request that fails keeps the held answer (asked again on the next look); an id MusicBrainz no
+ * longer knows marks the new facts as none.
+ */
+async function toppedUp(
+  key: string,
+  held: AlbumInfo,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<AlbumInfo> {
+  const id = mbIdIn(held.musicbrainzUrl, "release-group");
+  const got = id
+    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels&fmt=json`)
+    : ({ kind: "missing" } as const);
+  if (got.kind === "error") return held;
+  let next: AlbumInfo;
+  if (got.kind === "missing") {
+    next = { ...held, secondaryTypes: [], wikidata: null, wikidataFacts: null };
+  } else {
+    const body = got.body as { "secondary-types"?: string[]; relations?: MbRelation[] };
+    const qid = wikidataIdIn(body.relations ?? []);
+    const entity = qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      secondaryTypes: body["secondary-types"] ?? [],
+      wikidata: qid,
+      wikidataFacts: factsOfEntry(qid, entity, readAlbumFacts),
+    };
+  }
+  next = await withFacts(next, readAlbumFacts);
+  cache.set(key, next);
+  return next;
+}
+
 export async function fetchAlbumInfo(
   artist: string,
   album: string,
@@ -102,7 +169,14 @@ export async function fetchAlbumInfo(
   const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
-  if (!force && cache.has(key)) return cache.get(key) ?? null;
+  // for someone looking (0.17.0-rc.5): a held answer has its Wikidata facts filled, and one saved
+  // before they were read is topped up by its release group's id (toppedUp), never searched for
+  // again; cover art for a list scrolling past takes the answer as it is
+  if (!force && cache.has(key)) {
+    const hit = cache.get(key) ?? null;
+    if (!hit || !urgent) return hit;
+    return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+  }
 
   let result: AlbumInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
@@ -126,12 +200,15 @@ export async function fetchAlbumInfo(
       title: match.title,
       year: match["first-release-date"]?.slice(0, 4) || null,
       type: match["primary-type"] ?? null,
+      secondaryTypes: match["secondary-types"] ?? [],
       label: null,
       genres: [],
       credits: [],
       summary: null,
       wikipediaUrl: null,
       musicbrainzUrl: `https://musicbrainz.org/release-group/${match.id}`,
+      wikidata: null,
+      wikidataFacts: null,
     };
 
     const lookupGot = await ask(
@@ -152,9 +229,11 @@ export async function fetchAlbumInfo(
         .slice(0, MAX_GENRES)
         .map((t) => t.name as string);
 
-      const wiki = await wikipediaFromRels(body.relations ?? []);
+      const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
+      result.wikidata = wiki.wikidata;
+      result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readAlbumFacts);
       if (!wiki.definitive) definitive = false;
 
       // The earliest dated release carries the original label and any
@@ -191,6 +270,7 @@ export async function fetchAlbumInfo(
   }
   // no match / low score with an OK search: an answer — cache the null
 
+  if (urgent && result) result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
   return result;
 }

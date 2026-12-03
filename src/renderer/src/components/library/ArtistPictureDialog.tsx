@@ -637,10 +637,10 @@ function Tiles({
             <button
               type="button"
               aria-label={`View ${t.label} larger`}
-              title="View larger"
+              data-tip="View larger"
               data-artist-picture-larger
               onClick={() => onOpen(t)}
-              className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge opacity-0 hover:text-ink group-hover:opacity-100 group-kbd:opacity-100 focus-kbd:opacity-100"
+              className="tip-bottom tip-end absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge opacity-0 hover:text-ink group-hover:opacity-100 group-kbd:opacity-100 focus-kbd:opacity-100"
             >
               <Maximize2 size={12} />
             </button>
@@ -758,11 +758,11 @@ function StepButton({
     <button
       type="button"
       aria-label={label}
-      title={label}
+      data-tip={label}
       onClick={onClick}
       className={cx(
-        "absolute top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge hover:text-ink",
-        side === "left" ? "left-1" : "right-1",
+        "tip-bottom absolute top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge hover:text-ink",
+        side === "left" ? "tip-start left-1" : "tip-end right-1",
       )}
     >
       {side === "left" ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}

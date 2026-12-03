@@ -121,7 +121,7 @@ export function AddToPlaylistPanel({
             }}
             placeholder={`Filter ${all.length} playlists`}
             aria-label="Filter playlists"
-            className="w-full bg-panel ring-1 ring-edge2 rounded px-2 h-7 text-[12.5px]"
+            className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-2.5 py-1 text-[12.5px] placeholder:text-faint"
           />
         </div>
       )}
@@ -164,7 +164,7 @@ export function AddToPlaylistPanel({
               }}
               placeholder={label}
               aria-label="New playlist name"
-              className="w-full bg-panel ring-1 ring-edge2 rounded px-2 h-7 text-[12.5px]"
+              className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-2.5 py-1 text-[12.5px] placeholder:text-faint"
             />
             <button
               disabled={busy}

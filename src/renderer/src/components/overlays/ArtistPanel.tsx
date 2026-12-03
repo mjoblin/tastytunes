@@ -7,6 +7,7 @@ import {
   Disc3,
   ExternalLink,
   RotateCw,
+  Search,
   UserRound,
   X,
 } from "lucide-react";
@@ -26,6 +27,13 @@ import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { Segmented } from "@/components/controls/Segmented";
 import { HeaderChip } from "@/components/chrome/Chrome";
+import { firstRelease, recordingVideo, youtubeSearchUrl, youtubeUrl } from "@shared/songNotes";
+import { artistNotes } from "@shared/artistNotes";
+import { albumKind, albumLabel } from "@shared/albumNotes";
+import { yearsAgoToday } from "@shared/yearsAgo";
+import { yearsAgoText } from "@/lib/yearsAgo";
+import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
+import { ArtistFactLines, ArtistLogoMark, OwnLinkChips } from "@/components/media/ArtistAbout";
 import {
   InfoSections,
   Section,
@@ -58,8 +66,9 @@ const TRACK_SETTLE_MS = 2000;
  * Context drawer on Now Playing — Artist | Album | Track | Stream tabs.
  * Artist: a MusicBrainz-matched artist with a Wikipedia summary. Album:
  * release-group facts (year, type, label, genre tags, release-level credits)
- * plus a Wikipedia summary when one is linked. Track: who is actually ON the
- * playing recording — performers, production, writing — from recording-level
+ * plus a Wikipedia summary when one is linked. Track: the song's Wikipedia summary when its
+ * work links one, then who is actually ON the playing recording — performers, production,
+ * writing — from recording-level
  * relationships (the album tab deliberately stays release-level; per-track is
  * the budget-safe place for this depth). Stream: device truth — what the
  * streamer reports about what is playing, plus the library's file facts for
@@ -273,12 +282,34 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         : tab === "track"
           ? AudioLines
           : Activity;
+  // a release date that falls today (shared/yearsAgo): the album's on its facts line, the song's
+  // on the first release line, each only with Wikidata's day and the year the line states
+  const albumToday = albumInfo
+    ? yearsAgoToday(
+        albumInfo.wikidataFacts?.released,
+        albumInfo.year ? Number(albumInfo.year) : null,
+      )
+    : null;
   const facts =
     albumInfo == null
       ? ""
-      : [albumInfo.year, albumInfo.type, albumInfo.label].filter(Boolean).join(FACT_SEP);
+      : [
+          albumInfo.year && albumToday
+            ? `${albumInfo.year} (${yearsAgoText(albumToday)})`
+            : albumInfo.year,
+          albumKind(albumInfo),
+          albumLabel(albumInfo),
+        ]
+          .filter(Boolean)
+          .join(FACT_SEP);
   const wikipediaUrl =
-    tab === "artist" ? artistInfo?.wikipediaUrl : tab === "album" ? albumInfo?.wikipediaUrl : null;
+    tab === "artist"
+      ? artistInfo?.wikipediaUrl
+      : tab === "album"
+        ? albumInfo?.wikipediaUrl
+        : tab === "track"
+          ? trackInfo?.wikipediaUrl
+          : null;
   const musicbrainzUrl =
     tab === "artist"
       ? artistInfo?.musicbrainzUrl
@@ -287,6 +318,35 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         : tab === "track"
           ? trackInfo?.musicbrainzUrl
           : null;
+  const firstOut = tab === "track" && trackInfo ? firstRelease(trackInfo, album ?? null) : null;
+  // the song's: only when MusicBrainz's own date for the recording has no day or the same one
+  const songToday = firstOut
+    ? yearsAgoToday(
+        trackInfo?.wikidataFacts?.released,
+        firstOut.year,
+        undefined,
+        trackInfo?.firstReleased ?? null,
+      )
+    : null;
+  const video = tab === "track" && trackInfo ? recordingVideo(trackInfo, duration ?? null) : null;
+  const videoUrl = video ? youtubeUrl(video.id) : null;
+  // with no video known, the same chip searches YouTube for the song (the click sends its artist
+  // and title; the app asks nothing), on a track found or not
+  const youtubeSearch =
+    tab === "track" && !videoUrl && artist && title ? youtubeSearchUrl(artist, title) : null;
+  const ownLinks =
+    tab === "artist" && artistInfo
+      ? (({ website, bandcamp }) => !!(website || bandcamp))(artistNotes(artistInfo))
+      : false;
+  const footer =
+    (status === "ready" &&
+      (wikipediaUrl ||
+        musicbrainzUrl ||
+        videoUrl ||
+        youtubeSearch ||
+        tab === "stream" ||
+        ownLinks)) ||
+    (tab === "track" && status === "none" && youtubeSearch != null);
   const trackGroups: Array<{ label: string; credits: TrackCredit[] }> =
     trackInfo == null
       ? []
@@ -297,7 +357,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         ].filter((g) => g.credits.length > 0);
 
   return (
-    <aside style={{ width }} className={cx(SIDE_PANEL, className)}>
+    <aside data-side-panel style={{ width }} className={cx(SIDE_PANEL, className)}>
       <PanelResizeHandle dragging={dragging} snapped={snapped} handleProps={handleProps} />
       <div className="flex items-center justify-between px-6 pt-5 pb-3">
         <div className="microlabel text-ink/80 flex items-center gap-2">
@@ -366,9 +426,16 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
 
         {tab === "artist" && artistStatus === "ready" && artistInfo && (
-          <div className="space-y-3 py-1">
-            <div className="font-display font-bold text-[19px] tracking-tight">
-              {artistInfo.name}
+          <div className="space-y-3 py-1" data-artist-tab>
+            <div>
+              {/* the logo above the name, asked by the name this panel looked up (one lookup) */}
+              {artist && (
+                <ArtistLogoMark name={artist} height={22} maxWidth={240} className="mb-2" />
+              )}
+              <div className="font-display font-bold text-[19px] tracking-tight">
+                {artistInfo.name}
+              </div>
+              <ArtistFactLines info={artistInfo} className="text-dim pt-1" />
             </div>
             {artistInfo.summary ? (
               <p className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap">
@@ -411,6 +478,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
                 Matched on MusicBrainz, but no Wikipedia summary is linked.
               </p>
             )}
+            <AlbumNeighbors info={albumInfo} artist={artist ?? null} />
             {albumInfo.credits.length > 0 && (
               <div className="space-y-1 pt-1">
                 <div className="microlabel text-ink/80">credits</div>
@@ -474,9 +542,28 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
 
         {tab === "track" && trackStatus === "ready" && trackInfo && (
           <div className="space-y-3 py-1" data-track-tab>
-            <div className="font-display font-bold text-[19px] tracking-tight">
-              {trackInfo.title}
+            <div>
+              <div className="font-display font-bold text-[19px] tracking-tight">
+                {trackInfo.title}
+              </div>
+              {/* where the song first came out, under the title as the Album tab's facts sit, and
+                  only where it adds something to the album playing (a best-of, a reissue) */}
+              {firstOut && (
+                <div className="text-[12.5px] text-dim pt-1" data-track-first-released>
+                  {`First released ${songToday ? yearsAgoText(songToday) : `in ${firstOut.year}`}${firstOut.album ? `, on ${firstOut.album}` : ""}.`}
+                </div>
+              )}
             </div>
+            {/* the song's own page, above its credits as the Album tab's summary sits; with no
+                page linked, the credits alone and no line about the absence */}
+            {trackInfo.summary && (
+              <p
+                className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"
+                data-track-summary
+              >
+                {trackInfo.summary}
+              </p>
+            )}
             {trackGroups.length === 0 ? (
               <p className="text-[13px] text-faint">
                 Matched on MusicBrainz, but no personnel are recorded for this track.
@@ -498,7 +585,7 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
         )}
       </div>
 
-      {status === "ready" && (wikipediaUrl || musicbrainzUrl || tab === "stream") && (
+      {footer && (
         <div className="px-6 py-3 border-t border-edge flex flex-wrap items-center gap-x-4 gap-y-2">
           {tab === "stream" && streamTarget && (
             <HeaderChip
@@ -536,6 +623,32 @@ export function ArtistPanel({ className }: { className?: string }): React.JSX.El
               className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
             >
               musicbrainz <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {tab === "artist" && artistInfo && <OwnLinkChips info={artistInfo} />}
+          {/* YouTube, a link out either way (the app asks it nothing, not even a picture): the
+                song's video when one is known, its link-out mark as the other chips have, else a
+                search for the song, a magnifier for a mark, each tip saying which */}
+          {videoUrl && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(videoUrl)}
+              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              aria-label="Watch the video on YouTube"
+              data-tip="Watch the video on YouTube"
+              data-track-video
+            >
+              youtube <ExternalLink size={10} />
+            </HeaderChip>
+          )}
+          {youtubeSearch && (
+            <HeaderChip
+              onClick={() => void tt.openExternal(youtubeSearch)}
+              className="tip-top microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
+              aria-label="Search YouTube for this song"
+              data-tip="Search YouTube for this song"
+              data-track-youtube-search
+            >
+              youtube <Search size={10} />
             </HeaderChip>
           )}
         </div>

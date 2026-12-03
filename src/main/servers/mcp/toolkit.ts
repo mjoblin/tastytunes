@@ -18,7 +18,7 @@ import {
   resumeRun,
   trackArtists,
 } from "@shared/model";
-import { audioCaps, type ZonePlayState } from "@shared/smoip";
+import { activeSourceId, audioCaps, type ZonePlayState } from "@shared/smoip";
 import type { DeviceManager } from "../../device/deviceManager";
 import { getSettings } from "../../data/persist";
 import { pools as indexPools, revalidate } from "../../media/mediaIndex";
@@ -892,11 +892,9 @@ export const status = (ctx: ToolContext, t?: Target): unknown => {
     };
   }
   const md = s.playState?.metadata;
-  const activeSourceId = s.zoneState?.source ?? s.nowPlaying?.source?.id ?? null;
+  const sourceId = activeSourceId(s.zoneState, s.nowPlaying);
   const sourceName =
-    s.sources?.sources?.find((x) => x.id === activeSourceId)?.name ??
-    s.nowPlaying?.source?.name ??
-    null;
+    s.sources?.sources?.find((x) => x.id === sourceId)?.name ?? s.nowPlaying?.source?.name ?? null;
   return {
     ...clock,
     connection: "connected",
@@ -908,7 +906,7 @@ export const status = (ctx: ToolContext, t?: Target): unknown => {
       shown_in_window: t ? t.window : true,
     },
     power: s.systemPower?.power ?? null,
-    source: activeSourceId ? { id: activeSourceId, name: sourceName } : null,
+    source: sourceId ? { id: sourceId, name: sourceName } : null,
     ...appState(ctx),
     playback: {
       state: s.playState?.state ?? null,
@@ -969,13 +967,24 @@ export const status = (ctx: ToolContext, t?: Target): unknown => {
  * THE TOOLS THAT ARE OFF, by name (0.16.0): with Playlist editing off, an agent saw no playlist
  * tools and told the user it could not make playlists. Now it can say where to turn them on.
  */
-export function toolsOff(): { tools_off?: { groups: string[]; tools: string[]; where: string } } {
+export function toolsOff(): {
+  tools_off?: { groups: string[]; tools: string[]; where: string; then: string };
+} {
   const mcp = getSettings().mcp;
   const groups = MCP_CLUSTERS.filter((c) => !mcpClusterEnabled(c, mcp)).map((c) => c.title);
   const tools = mcp.disabledTools ?? [];
   return groups.length === 0 && tools.length === 0
     ? {}
-    : { tools_off: { groups, tools, where: "Settings › Integrations" } };
+    : {
+        tools_off: {
+          groups,
+          tools,
+          where: "Settings › Integrations",
+          // a client reads the tool list when it connects and keeps it (the server can't say it
+          // changed: a fresh server every request), so one turned on shows only after a reconnect
+          then: "After the user turns one on, reconnect to TastyTunes to see its tools.",
+        },
+      };
 }
 
 /** The state an agent's next question is about (0.16.0): what plays, how loud, where in the

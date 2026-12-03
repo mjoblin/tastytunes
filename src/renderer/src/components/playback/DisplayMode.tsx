@@ -7,6 +7,7 @@ import { usePlayhead } from "@/hooks/usePlayhead";
 import { useArtLoadable } from "@/hooks/useArtLoadable";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { useBestArt } from "@/lib/bestArt";
+import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadedText, useLyrics } from "@/hooks/useLyrics";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { cx, deriveNowPlaying } from "@/lib/format";
@@ -36,6 +37,9 @@ import { onScreenKey } from "@/lib/keyboardOwner";
 const FROSTED = "rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur";
 const SCENE_CHIP = cx(FROSTED, "px-3 py-0.5");
 
+/** Display mode drawn by the page on another screen (display/page), not in the app's window. */
+const onPage = (): boolean => document.documentElement.classList.contains("display-page");
+
 /**
  * Full-screen "display mode" (Roon display mode / Volumio now-playing kiosk):
  * chrome-free art + metadata for a desk or wall screen. Toggled with F; the
@@ -54,6 +58,7 @@ export function DisplayMode(): React.JSX.Element {
   const saveSettings = useStore((s) => s.saveSettings);
   const nowPlaying = useStore((s) => s.nowPlaying);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
+  const jumpToSettingsTab = useStore((s) => s.jumpToSettingsTab);
   const settings = useStore((s) => s.settings);
   const { position, duration } = usePlayhead();
   const [cursorIdle, setCursorIdle] = useState(false);
@@ -108,13 +113,19 @@ export function DisplayMode(): React.JSX.Element {
   );
   useEffect(() => listenForTab(), [settings.displayScene]);
   // Display mode's 46vmin tile is the biggest art in the app: the file's own
-  // picture when the server's is small (lib/bestArt)
-  const art = useBestArt(
-    meta.artUrl,
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null,
+  // picture when the server's is small (lib/bestArt), and on the radio the song's
+  // own cover over the station's logo (lib/radioCover)
+  const best = useRadioCover(
+    meta,
+    useBestArt(
+      meta.artUrl,
+      !meta.isRadio && meta.title
+        ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
+        : null,
+    ),
   );
+  const changing = playState?.state === "connecting" || playState?.state === "buffering";
+  const art = useHeldArt(best, changing);
 
   // Title/artist/badges render from a SETTLED snapshot and fade as one group:
   // on track change the group fades out, and only once the metadata settles
@@ -131,8 +142,10 @@ export function DisplayMode(): React.JSX.Element {
   }));
 
   // Enter OS fullscreen while mounted; leave on unmount. If the user exits
-  // fullscreen (Esc), close display mode too.
+  // fullscreen (Esc), close display mode too. Not on a page on another screen (display/page),
+  // where full screen is the viewer's to choose with a tap (display/ScenePanel).
   useEffect(() => {
+    if (onPage()) return;
     void document.documentElement.requestFullscreen?.().catch(() => {});
     const onChange = (): void => {
       if (!document.fullscreenElement) setDisplayMode(false);
@@ -157,6 +170,14 @@ export function DisplayMode(): React.JSX.Element {
 
   const artLoadable = useArtLoadable(art);
   const lyricsToggleable = settings.lyrics && !meta.isRadio && !!meta.subtitle;
+  // THE LYRIC'S ROOM FOLLOWS THE LYRICS THE SONG HAS: a song with none (a station, a track with
+  // no synced lyrics) keeps the art and its text where they sit with the lyrics off, and a song
+  // with them makes the room, the lyric fading in once the art has risen. The lyric line reports
+  // what a song has once its lookup answers, and the room holds while a new track's is asked, so
+  // an album with lyrics on every track never moves.
+  const [hasLyrics, setHasLyrics] = useState(false);
+  const lyricLine = lyricsToggleable && settings.displayLyrics;
+  const lyricRoom = lyricLine && hasLyrics;
   const toggleLyrics = async (): Promise<void> => {
     await saveSettings({ displayLyrics: !settings.displayLyrics });
   };
@@ -180,11 +201,15 @@ export function DisplayMode(): React.JSX.Element {
         </div>
       )}
       {(!stage || standIn) && art && artLoadable && (
+        // the wash crossfades with the art: a background swapped in place went blank while the new
+        // picture loaded (longer on another screen, whose pictures come through the app)
         <div
           aria-hidden
-          className="absolute inset-0 bg-center bg-cover scale-125 blur-[110px] opacity-25 saturate-150"
-          style={{ backgroundImage: `url(${art})` }}
-        />
+          data-display-wash
+          className="absolute inset-0 scale-125 blur-[110px] opacity-25 saturate-150"
+        >
+          <CrossfadeArt fill src={art} className="h-full w-full object-cover" fallback={null} />
+        </div>
       )}
 
       {/* the corners are each a switch in All scenes (2026-09-15): a shelf display wants the
@@ -201,7 +226,9 @@ export function DisplayMode(): React.JSX.Element {
             onScene ? cx(SCENE_CHIP, "right-4") : cx("right-7", cursorIdle && "opacity-60"),
           )}
         >
-          <span title="The time of day">{clock}</span>
+          <span data-tip="The time of day" className="tip-top tip-end">
+            {clock}
+          </span>
         </div>
       )}
       {idleLine && (
@@ -245,10 +272,11 @@ export function DisplayMode(): React.JSX.Element {
           itself). Hidden entirely when the master toggle is off. */}
       <button
         data-display-scene-button
+        data-display-corner
         onClick={() => setScenesOpen((o) => !o)}
-        title="Scene (Tab steps through them)"
+        data-tip="Scene (Tab steps through them)"
         className={cx(
-          "absolute top-4 right-40 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+          "tip-bottom tip-end absolute top-4 right-40 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
           scenesOpen || stage ? "text-accent" : "text-dim hover:text-ink",
           cursorIdle && !scenesOpen ? "opacity-0" : "opacity-100",
         )}
@@ -262,15 +290,28 @@ export function DisplayMode(): React.JSX.Element {
           current={settings.displayScene}
           shuffled={shuffled}
           art={art}
+          otherScreens={
+            onPage()
+              ? undefined
+              : {
+                  on: settings.displayServer.enabled,
+                  open: () => {
+                    setDisplayMode(false);
+                    jumpToSettingsTab("integrations");
+                  },
+                }
+          }
           onPick={pickScene}
         />
       )}
-      {settings.waveforms && (
+      {/* the waveform's switch, while there is a progress strip for it to change (Show › Progress) */}
+      {settings.waveforms && (settings.displayProgress ?? true) && (
         <button
+          data-display-corner
           onClick={() => void saveSettings({ displayWaveform: !settings.displayWaveform })}
-          title={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
+          data-tip={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
           className={cx(
-            "absolute top-4 right-28 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+            "tip-bottom tip-end absolute top-4 right-28 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
             settings.displayWaveform ? "text-accent" : "text-dim hover:text-ink",
             cursorIdle ? "opacity-0" : "opacity-100",
           )}
@@ -280,10 +321,11 @@ export function DisplayMode(): React.JSX.Element {
       )}
       {lyricsToggleable && (
         <button
+          data-display-corner
           onClick={() => void toggleLyrics()}
-          title={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
+          data-tip={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
           className={cx(
-            "absolute top-4 right-16 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
+            "tip-bottom tip-end absolute top-4 right-16 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
             settings.displayLyrics ? "text-accent" : "text-dim hover:text-ink",
             cursorIdle ? "opacity-0" : "opacity-100",
           )}
@@ -292,31 +334,43 @@ export function DisplayMode(): React.JSX.Element {
         </button>
       )}
       <button
+        data-display-corner
         onClick={() => setDisplayMode(false)}
-        title="Exit display mode (F)"
+        data-tip="Exit full-screen display mode (F)"
         className={cx(
-          "absolute top-4 right-4 z-20 p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
+          "tip-bottom tip-end absolute top-4 right-4 z-20 p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
           cursorIdle ? "opacity-0" : "opacity-100",
         )}
       >
         <X size={18} />
       </button>
 
-      {(!stage || standIn) && lyricsToggleable && settings.displayLyrics && <DisplayLyric />}
+      {(!stage || standIn) && lyricsToggleable && settings.displayLyrics && (
+        <DisplayLyric onLyrics={setHasLyrics} roomMade={lyricRoom} />
+      )}
 
       {(!stage || standIn) && (
-        <div className="relative h-full flex flex-col items-center justify-center px-16">
+        <div
+          className="relative h-full flex flex-col items-center justify-center px-16"
+          style={lyricRoom ? LYRIC_ROOM : undefined}
+        >
           {/* Lock the art in place across track changes: it's a fixed size, so
             we center it (nudged up to leave room for the text) and hang the
             text absolutely beneath it — a longer/shorter title, a missing
             subtitle, or a changing badge count then grow downward instead of
             re-centering the whole group and shifting the art. */}
-          <div className="relative -translate-y-[7vmin]">
+          <div className="relative -translate-y-[var(--display-lift,7vmin)] motion-safe:transition-transform motion-safe:duration-500 ease-out">
             <CrossfadeArt
               src={art}
-              className="w-[46vmin] h-[46vmin] object-cover rounded-2xl art-glow"
+              className="w-[var(--display-art,46vmin)] h-[var(--display-art,46vmin)] motion-safe:transition-[width,height] motion-safe:duration-500 ease-out object-cover rounded-2xl art-glow"
               fallback={
-                <div className="w-[46vmin] h-[46vmin] rounded-2xl bg-raised ring-1 ring-edge flex items-center justify-center">
+                // an empty place while a station's song's first cover comes (lib/radioCover)
+                <div
+                  className={cx(
+                    "w-[var(--display-art,46vmin)] h-[var(--display-art,46vmin)] motion-safe:transition-[width,height] motion-safe:duration-500 ease-out rounded-2xl bg-raised ring-1 ring-edge flex items-center justify-center",
+                    quietPlace(meta) && "opacity-0",
+                  )}
+                >
                   {meta.isRadio ? (
                     <RadioTower size={90} strokeWidth={1} className="text-faint" />
                   ) : (
@@ -326,7 +380,10 @@ export function DisplayMode(): React.JSX.Element {
               }
             />
 
+            {/* the track's details: a page on another screen steps them back while its buttons
+                show (styles.css, .display-page [data-controls-shown]) */}
             <div
+              data-display-details
               className={cx(
                 "absolute top-full left-1/2 -translate-x-1/2 mt-9 w-[70vw] text-center space-y-1 transition-opacity duration-300",
                 textVisible ? "opacity-100" : "opacity-0",
@@ -341,7 +398,7 @@ export function DisplayMode(): React.JSX.Element {
                 </div>
               )}
               {shownText.badges.length > 0 && (
-                <div className="flex justify-center flex-wrap gap-1.5 pt-6">
+                <div data-display-badges className="flex justify-center flex-wrap gap-1.5 pt-6">
                   {shownText.badges.map((b) => (
                     <span key={b} className="badge">
                       {b}
@@ -354,15 +411,19 @@ export function DisplayMode(): React.JSX.Element {
         </div>
       )}
 
-      {duration != null && duration > 0 && (
+      {(settings.displayProgress ?? true) && duration != null && duration > 0 && (
         /* EXPERIMENT (0.7 exploration): the waveform stands in for the
            progress strip when the playing track's peaks exist; the plain
            bar is the fallback for radio, casts and unanalyzed tracks. */
         <DisplayWaveform
           progress={Math.min(1, position / duration)}
           duration={duration}
-          onSeek={(pct) =>
-            void tt.command({ type: "seek", positionSecs: Math.round(pct * duration) })
+          // a page on another screen seeks with its own raised bar while its buttons show
+          // (display/PageTransport), never from the edge
+          onSeek={
+            onPage()
+              ? undefined
+              : (pct) => void tt.command({ type: "seek", positionSecs: Math.round(pct * duration) })
           }
           fallback={
             <div className="absolute inset-x-0 bottom-0 h-[3px] bg-veil2">
@@ -378,28 +439,94 @@ export function DisplayMode(): React.JSX.Element {
   );
 }
 
+/** How long a picture that drops out mid-change is held (the backstop: a change that never
+ *  settles lets it go). */
+const ART_HOLD_MS = 6_000;
+
+/**
+ * THE ART THROUGH A CHANGE: while the streamer is between things (connecting to a preset's station,
+ * buffering a new album), its picture can drop out before the next one arrives, and Display went
+ * from the old cover to the empty disc and on to the new one. A picture that drops out while it is
+ * changing is the last one held, so the cover and the wash go old to new in one crossfade; once
+ * the streamer settles with no picture (a station without one), the disc shows as before.
+ */
+function useHeldArt(art: string | null, changing: boolean): string | null {
+  const [held, setHeld] = useState(art);
+  useEffect(() => {
+    if (art || !changing) {
+      setHeld(art);
+      return;
+    }
+    const t = setTimeout(() => setHeld(null), ART_HOLD_MS);
+    return () => clearTimeout(t);
+  }, [art, changing]);
+  return art ?? (changing ? held : null);
+}
+
+/**
+ * THE LYRIC'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
+ * while a song's lyrics show (DisplayMode's lyricRoom), the art and the text hung beneath it keep
+ * clear of the lyric's two lines above the bottom, gliding there and back as a song has them or
+ * not. The art rises only as far as it must (never less than today's 7vmin) and shrinks only when
+ * rising isn't enough, keeping 24px above it; on a tall screen nothing moves. The text's height is its usual one-line title, the artist and the format chips: a title
+ * that wraps to two lines can still meet a two-line lyric on the shortest screens.
+ */
+const TEXT_H = "(90px + 1.25 * clamp(26px, 4.5vmin, 52px) + 1.25 * clamp(15px, 2.2vmin, 24px))";
+const LYRIC_H = "(64px + 2.75 * clamp(17px, 2.8vmin, 30px))";
+const LYRIC_ROOM = {
+  "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${LYRIC_H} - 40px)))`,
+  "--display-lift": `max(7vmin, calc(var(--display-art) / 2 + ${TEXT_H} + ${LYRIC_H} + 16px - 50dvh))`,
+} as React.CSSProperties;
+
 /**
  * The current synced line, floating above the progress bar. Absolutely
  * positioned and pointer-transparent: it never nudges the centered art/text
  * column, whatever it does. Dim ♪ through LRC gaps/intros (same as the
  * Now Playing inline line); renders nothing without synced lyrics.
  */
-function DisplayLyric(): React.JSX.Element | null {
-  const { synced, currentIndex } = useLyrics();
+function DisplayLyric({
+  onLyrics,
+  roomMade,
+}: {
+  /** What the song has, once its lookup answers: synced lyrics or not (Display's room follows). */
+  onLyrics(has: boolean): void;
+  /** Display has made the lyric's room: the line shows only then, once the art has risen. */
+  roomMade: boolean;
+}): React.JSX.Element | null {
+  const { synced, currentIndex, status } = useLyrics();
+  // a lookup under way says nothing: the room stays as the last track had it
+  const has = status === "loading" ? null : !!synced?.length;
+  useEffect(() => {
+    if (has != null) onLyrics(has);
+  }, [has, onLyrics]);
+  // gone (a station, the switch off, a scene drawing its own), no room is kept for it
+  useEffect(() => () => onLyrics(false), [onLyrics]);
   const line = synced && currentIndex >= 0 ? synced[currentIndex].text : "";
   const { shown, visible } = useFadedText(synced ? line || "♪" : "");
   if (!synced) return null;
   const placeholder = shown === "♪";
   return (
-    <div className="absolute inset-x-0 bottom-16 px-16 text-center pointer-events-none">
+    <div
+      data-display-lyric
+      className="absolute inset-x-0 bottom-16 px-16 text-center pointer-events-none"
+    >
+      {/* in once the art has risen into the room (its 500ms), out at once */}
       <div
         className={cx(
-          "font-display text-[clamp(17px,2.8vmin,30px)] leading-snug line-clamp-2 text-balance transition-opacity duration-200",
-          visible ? "opacity-100" : "opacity-0",
-          placeholder ? "text-faint" : "text-gold/90",
+          "transition-opacity",
+          roomMade ? "opacity-100 duration-300 delay-500" : "opacity-0 duration-150",
         )}
       >
-        {shown}
+        <div
+          data-display-lyric-text
+          className={cx(
+            "font-display text-[clamp(17px,2.8vmin,30px)] leading-snug line-clamp-2 text-balance transition-opacity duration-200",
+            visible ? "opacity-100" : "opacity-0",
+            placeholder ? "text-faint" : "text-gold/90",
+          )}
+        >
+          {shown}
+        </div>
       </div>
     </div>
   );

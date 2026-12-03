@@ -57,6 +57,8 @@ import { LibraryPopovers } from "@/components/library/LibraryPopovers";
 import { LibraryRoot } from "@/components/library/LibraryRoot";
 import { EmptyCrate } from "@/components/library/DoorArt";
 import { useIndexDoors } from "@/components/library/useIndexDoors";
+import { AwayWayOut, LibraryAwayLine, useAwayLibraries } from "@/components/library/LibraryAway";
+import { awayEmptyState } from "@/lib/libraryAway";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
 import { useQueueMatch } from "@/components/library/useQueueMatch";
 import { AlbumCompactVerbs, AlbumHeader } from "@/components/library/AlbumHeader";
@@ -226,6 +228,8 @@ export function LibraryScreen(): React.JSX.Element {
 
   // what the indexes offer: the doors' state, cross-server search (useIndexDoors)
   const { readyIndexes, crossAvailable, crossPending } = useIndexDoors();
+  // a library off the network with its index kept: the empty state names it (below)
+  const awayNames = useAwayLibraries();
   const [lens, setLens] = useState<Lens | null>(null);
   /** The artist page open over the Artists lens, by name (ArtistPage, 2026-10-11). */
   const [artistPage, setArtistPage] = useState<string | null>(null);
@@ -894,13 +898,24 @@ export function LibraryScreen(): React.JSX.Element {
     );
 
   if (servers != null && servers.length === 0) {
+    // with an index kept, nothing listed is a condition, not an absence: say which library is
+    // away and that its index is kept (the same words as Settings › Libraries)
+    const away = awayNames.length > 0 ? awayEmptyState(awayNames) : null;
     return (
       <EmptyState
         className="h-full"
         icon={Library}
         art={<EmptyCrate />}
-        title="No media libraries found"
-        caption="UPnP servers on your network and USB storage attached to the streamer show up here."
+        title={away?.title ?? "No media libraries found"}
+        caption={
+          away ? (
+            <>
+              {away.caption} <AwayWayOut names={awayNames} />
+            </>
+          ) : (
+            "UPnP servers on your network and USB storage attached to the streamer show up here."
+          )
+        }
       >
         <button
           onClick={loadServers}
@@ -1181,6 +1196,10 @@ export function LibraryScreen(): React.JSX.Element {
           )}
         </div>
       )}
+
+      {/* a library off the network while its albums are listed from its kept index: one quiet
+          line, the root's and every view's (components/library/LibraryAway) */}
+      {atRoot && <LibraryAwayLine />}
 
       <div
         ref={scrollRef}

@@ -13,6 +13,7 @@ import {
   Info,
   Keyboard,
   Library,
+  Lightbulb,
   ListOrdered,
   Maximize2,
   MicVocal,
@@ -35,6 +36,7 @@ import {
   Sparkles,
   Square,
   Sun,
+  Tablet,
   Terminal,
   Usb,
   UserRound,
@@ -42,7 +44,7 @@ import {
   VolumeX,
 } from "lucide-react";
 import { SCENES } from "@/components/display/scenes";
-import { sleepTrackKey, type SleepAction } from "@shared/model";
+import { canSleepAtTrackEnd, SLEEP_DURATIONS, sleepActionOf, sleepTimerFor } from "@shared/model";
 import { activatePlaylist } from "@/lib/playlists";
 import { audioCaps, brightnessOptions, nextRepeatMode, repeatModeOf } from "@shared/smoip";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
@@ -52,7 +54,6 @@ import { systemTheme } from "@/hooks/useTheme";
 import { activeSourceId, controlSet, deriveNowPlaying } from "@/lib/format";
 import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools } from "@/lib/screens";
 import { toggleInfo } from "@/lib/infoHotkey";
-import { SLEEP_DURATIONS } from "@/components/playback/SleepTimer";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
 // The command palette's COMMANDS as one pure builder (2026-09-13, the size
@@ -147,6 +148,7 @@ export type CommandContext = Pick<
   | "setScreen"
   | "setDiagnosticsOpen"
   | "setShortcutsOpen"
+  | "setTipsOpen"
   | "setInfoOpen"
   | "setDisplayMode"
   | "setLyricsOpen"
@@ -183,6 +185,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     setScreen,
     setDiagnosticsOpen,
     setShortcutsOpen,
+    setTipsOpen,
     setInfoOpen,
     setDisplayMode,
     setLyricsOpen,
@@ -381,10 +384,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
 
   // -------- Sleep timer
   if (connected && !inStandby) {
-    const action: SleepAction =
-      settings.sleepAction === "pause" || settings.sleepAction === "standby"
-        ? settings.sleepAction
-        : "standby";
+    const action = sleepActionOf(settings.sleepAction);
     const verb = action === "standby" ? "Standby" : "Pause";
     for (const d of SLEEP_DURATIONS) {
       cmds.push({
@@ -394,19 +394,10 @@ export function buildCommands(ctx: CommandContext): Command[] {
         hint: verb,
         icon: Moon,
         keywords: "timer countdown",
-        run: () =>
-          void tt.setSleep({
-            action,
-            minutes: d.minutes,
-            firesAt: Date.now() + d.minutes * 60_000,
-            trackKey: null,
-          }),
+        run: () => void tt.setSleep(sleepTimerFor(d.minutes, action, playState, Date.now())),
       });
     }
-    const meta = deriveNowPlaying(playState, nowPlaying);
-    const duration =
-      playState?.metadata?.duration ?? nowPlaying?.display?.progress?.duration ?? null;
-    if (sleepTrackKey(playState) != null && duration != null && duration > 0 && !meta.isRadio) {
+    if (canSleepAtTrackEnd(playState, nowPlaying)) {
       cmds.push({
         id: "sleep:eot",
         label: "Sleep at end of track",
@@ -414,13 +405,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
         hint: verb,
         icon: Moon,
         keywords: "timer end of track",
-        run: () =>
-          void tt.setSleep({
-            action,
-            minutes: null,
-            firesAt: null,
-            trackKey: sleepTrackKey(playState),
-          }),
+        run: () => void tt.setSleep(sleepTimerFor("track", action, playState, Date.now())),
       });
     }
     if (sleep) {
@@ -488,7 +473,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   if (connected && !inStandby) {
     cmds.push({
       id: "view:display",
-      label: displayMode ? "Exit display mode" : "Full-screen display mode",
+      label: displayMode ? "Exit full-screen display mode" : "Full-screen display mode",
       group: "View",
       hint: "F",
       icon: Maximize2,
@@ -656,6 +641,14 @@ export function buildCommands(ctx: CommandContext): Command[] {
     run: () => setShortcutsOpen(true),
   });
   cmds.push({
+    id: "view:tips",
+    label: "Tips",
+    group: "View",
+    icon: Lightbulb,
+    keywords: "tips help hints did you know",
+    run: () => setTipsOpen(true),
+  });
+  cmds.push({
     id: "view:about",
     label: "About TastyTunes",
     group: "View",
@@ -737,6 +730,17 @@ export function buildCommands(ctx: CommandContext): Command[] {
     icon: Plug,
     keywords:
       "settings ai agents mcp tools model context protocol action links url scheme stream deck shortcuts",
+    run: () => jumpToSettingsTab("integrations"),
+  });
+  // the second screen by its own name: its switch is Integrations' second row, and someone looking
+  // for full-screen display mode on a tablet searches for the tablet, not the tab
+  cmds.push({
+    id: "settings:second-screen",
+    label: "Set up a second screen",
+    group: "View",
+    icon: Tablet,
+    keywords:
+      "settings second screen tablet ipad phone another computer browser web display mode other screens qr code address",
     run: () => jumpToSettingsTab("integrations"),
   }); // the other tabs, so a setting is findable by what it governs (the terminology
   // pass, 2026-09-17: "privacy", "tracking" and "lyrics" found nothing here)

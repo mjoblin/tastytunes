@@ -130,13 +130,23 @@ export function drTone(dr: number): { tone: string; word: string } {
   return { tone: "#6f9a68", word: "dynamic" };
 }
 
+/** WHOSE DR IT IS, SAID IN ITS TIP (0.17.0): Now Playing's DR is the playing track's and an album
+ *  page's the album's, the DR database's average of its tracks, so the two can differ (a dynamic
+ *  opener over a louder album); the tip names which, the album's with why it can differ. */
+export type DrOf = "track" | "album";
+const drTip = (of: DrOf, word: string, lufs: number | null = null): string =>
+  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`;
+
 export function DrBadge({
   dr,
+  of,
   className,
   lufs = null,
   titled = true,
 }: {
   dr: number;
+  /** Whose DR it is, said in its tip. */
+  of: DrOf;
   /** Integrated loudness, when known — the tooltip carries it beside the band word. */
   lufs?: number | null;
   /** Overrides the default ml-2.5 (row cells manage their own spacing). */
@@ -148,12 +158,10 @@ export function DrBadge({
   const { tone, word } = drTone(dr);
   return (
     <span
-      title={
-        titled
-          ? `Dynamic range (the TT DR procedure, as in the DR database): ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`
-          : undefined
-      }
-      className={`rounded px-1 py-px ${className ?? "ml-2.5"}`}
+      data-tip={titled ? drTip(of, word, lufs) : undefined}
+      // a titled badge always sits in a row's right-hand column (before the duration), so its
+      // wide tip grows leftward from the badge's right edge and stays inside the row
+      className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom tip-end" : ""}`}
       style={{
         color: tone,
         backgroundColor: `color-mix(in srgb, ${tone} 12%, transparent)`,
@@ -354,6 +362,163 @@ export function DisplayWaveform({
   );
 }
 
+/**
+ * THE PAGE'S SEEK BAR (0.17.0, Display on other screens, step four): Display mode's strip, raised
+ * above the page's buttons and grown to a finger's height while they show (display/PageTransport).
+ * At the edge a brushing hand would jump the track, and on an iPad a sideways drag anywhere low on
+ * the screen is the system's: it switches apps, and the page never hears the finger lift. So the
+ * strip stays a picture at rest and only this bar seeks, the furthest of the controls from the
+ * edge.
+ * - The strip's own picture, the waveform where Display draws one, the plain line where it
+ *   doesn't, with the played time at its start and the length at its end.
+ * - A touch or a drag shows the time under the finger, the played part following it; ONE SEEK
+ *   goes out when the finger lifts (`onSeek`), never a stream of them during a drag. A finger
+ *   that slides off and is taken by the browser (a cancel) sends nothing.
+ * - Only while `live` (the buttons up): a touch that lands while they are away does nothing.
+ * - A lift that never came (a touch the system took) holds nothing up: the next touch is taken
+ *   afresh, a capture lost without a lift lets go, sending nothing, and so do the buttons going
+ *   (the page's minute lets go of a finger it never heard lift, display/touch), the finger's mark
+ *   with them, so the bar never shows it at the next touch.
+ * - A seek is for the track the finger went down in: one that changed before the lift (the track
+ *   ended under the finger, or was skipped elsewhere) sends nothing, never a point in the next.
+ */
+export function PageSeekBar({
+  live,
+  onSeek,
+}: {
+  live: boolean;
+  /** Seek to this many seconds from the track's start; resolves whether it was done. */
+  onSeek(secs: number): Promise<boolean>;
+}): React.JSX.Element | null {
+  const enabled = useStore(
+    (s) => s.settings.waveforms && s.settings.displayWaveform && s.settings.waveformSeen,
+  );
+  // the track's length, held through a moment without one (a skip's buffering): the bar is drawn
+  // only where the source can seek, which needs a length, so a stale one is never long shown
+  const heard = useStore((s) => s.playState?.metadata?.duration ?? null);
+  const [duration, setDuration] = useState(heard);
+  useEffect(() => {
+    if (heard != null && heard > 0) setDuration(heard);
+  }, [heard]);
+  const ref = usePlayingFileRef();
+  const analysis = usePeaks(
+    enabled ? (ref?.serverUdn ?? null) : null,
+    ref?.objectId ?? null,
+    ref?.contentKey ?? null,
+  );
+  const played = useProgress();
+  /** Where the finger is, as a share of the track, while one is down. */
+  const [at, setAt] = useState<number | null>(null);
+  const finger = useRef<number | null>(null);
+  /** The track playing when the finger went down (playingTrackKey). */
+  const fingerOn = useRef("");
+  const track = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ready = analysis != null && analysis !== "loading";
+  const shown = at ?? played ?? 0;
+
+  useEffect(() => {
+    if (canvasRef.current && ready)
+      draw(canvasRef.current, analysis, shown, { strip: true, style: "envelope" });
+  }, [analysis, ready, shown]);
+  // the buttons gone with a finger still down: its lift would send nothing, and its mark goes
+  useEffect(() => {
+    if (live) return;
+    finger.current = null;
+    setAt(null);
+  }, [live]);
+
+  if (duration == null || duration <= 0) return null;
+  const shareAt = (x: number): number | null => {
+    const r = track.current?.getBoundingClientRect();
+    if (!r || r.width <= 0) return null;
+    return Math.max(0, Math.min(1, (x - r.left) / r.width));
+  };
+  const letGo = (): void => {
+    finger.current = null;
+    setAt(null);
+  };
+  return (
+    <div
+      data-page-seek
+      data-page-seek-live={live || undefined}
+      className={cx(
+        "flex h-12 w-[min(34rem,100%)] items-center gap-3 rounded-full bg-panel/75 px-4 shadow-lg ring-1 ring-edge backdrop-blur",
+        // it rises to meet the finger as the buttons come, and settles as they go
+        "transition-transform duration-300 ease-out motion-reduce:transition-none",
+        live ? "translate-y-0" : "translate-y-3 motion-reduce:translate-y-0",
+      )}
+    >
+      <span className="w-12 shrink-0 text-right font-mono text-[13px] tabular-nums text-ink">
+        {fmtTime(shown * duration)}
+      </span>
+      <div
+        ref={track}
+        role="slider"
+        aria-label="Seek"
+        aria-valuemin={0}
+        aria-valuemax={Math.round(duration)}
+        aria-valuenow={Math.round(shown * duration)}
+        aria-valuetext={fmtTime(shown * duration)}
+        className="relative h-full min-w-0 flex-1 cursor-pointer touch-none"
+        onPointerDown={(e) => {
+          if (!live) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          finger.current = e.pointerId;
+          fingerOn.current = playingTrackKey(useStore.getState().playState);
+          setAt(shareAt(e.clientX));
+        }}
+        onPointerMove={(e) => {
+          if (finger.current === e.pointerId) setAt(shareAt(e.clientX));
+        }}
+        onPointerUp={(e) => {
+          if (finger.current !== e.pointerId) return;
+          const pct = shareAt(e.clientX) ?? at;
+          letGo();
+          if (pct == null || !live) return;
+          if (playingTrackKey(useStore.getState().playState) !== fingerOn.current) return;
+          holdSeek(pct);
+          void onSeek(pct * duration).then((done) => {
+            if (!done) seekHold = null;
+          });
+        }}
+        onPointerCancel={letGo}
+        onLostPointerCapture={(e) => {
+          if (finger.current === e.pointerId) letGo();
+        }}
+      >
+        {ready ? (
+          <canvas ref={canvasRef} className="absolute inset-x-0 inset-y-2 block h-8 w-full" />
+        ) : (
+          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-veil2">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${shown * 100}%` }} />
+          </div>
+        )}
+        {at != null && (
+          // the finger: a hairline where it is, and the time a lift would go to, above it
+          <>
+            <div
+              className="pointer-events-none absolute inset-y-1 w-px bg-ink/60"
+              style={{ left: `${at * 100}%` }}
+            />
+            <div
+              data-page-seek-tip
+              className="pointer-events-none absolute bottom-full mb-3 -translate-x-1/2 whitespace-nowrap rounded-md bg-panel/95 px-2 py-1 font-mono text-[15px] tabular-nums text-ink shadow-lg ring-1 ring-edge"
+              style={{ left: `${at * 100}%` }}
+            >
+              {fmtTime(at * duration)}
+            </div>
+          </>
+        )}
+      </div>
+      <span className="w-12 shrink-0 font-mono text-[13px] tabular-nums text-dim">
+        {fmtTime(duration)}
+      </span>
+    </div>
+  );
+}
+
 /** Under the album art on Now Playing: the waveform as pure form — playhead,
  *  no controls, absent (zero height) when the track has no peaks. */
 export function NowPlayingWaveform(): React.JSX.Element | null {
@@ -490,23 +655,34 @@ export function InfoWaveform({
 export function LufsChip({ lufs }: { lufs: number }): React.JSX.Element {
   return (
     <span
-      className="badge"
+      className="badge tip-wide tip-bottom"
       data-lufs-chip
-      title="Integrated loudness (EBU R128 / ITU-R BS.1770), gated across the whole album"
+      data-tip="Integrated loudness (EBU R128 / ITU-R BS.1770), gated across the whole album"
     >
       {fmtLufs(lufs)}
     </span>
   );
 }
 
-export function DrChip({ dr }: { dr: number }): React.JSX.Element | null {
+export function DrChip({
+  dr,
+  of,
+  tipEnd = false,
+}: {
+  dr: number;
+  /** Whose DR it is, said in its tip. */
+  of: DrOf;
+  /** The chip ends its row (Now Playing's format row): its wide tip grows leftward from the
+   *  chip's right edge, so it stays inside the screen however the row is aligned. */
+  tipEnd?: boolean;
+}): React.JSX.Element | null {
   if (dr <= 0) return null;
   const { tone, word } = drTone(dr);
   return (
     <span
-      className="badge"
+      className={`badge tip-wide tip-bottom${tipEnd ? " tip-end" : ""}`}
       data-dr-chip
-      title={`Dynamic range (the TT DR procedure, as in the DR database): ${word}`}
+      data-tip={drTip(of, word)}
       style={{
         color: tone,
         borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`,
@@ -524,7 +700,7 @@ export function DrChip({ dr }: { dr: number }): React.JSX.Element | null {
  *  late arrival nudges only the lamp. */
 export function PlayingDrChip(): React.JSX.Element | null {
   const dr = usePlayingDr();
-  return dr == null ? null : <DrChip dr={dr} />;
+  return dr == null ? null : <DrChip dr={dr} of="track" tipEnd />;
 }
 
 /** The seek bar's waveform track — the marquee consumer, previewed. Returns

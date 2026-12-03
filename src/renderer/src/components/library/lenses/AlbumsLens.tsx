@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { albumSecs } from "@/lib/mediaFacts";
 import { AudioLines, Heart, ListEnd, ListPlus, ListStart, Play } from "lucide-react";
 import {
@@ -6,6 +6,7 @@ import {
   albumTracksOf,
   albumVolume,
   type AppSettings,
+  DEFAULT_SETTINGS,
   type MediaIndexPools,
   type MediaNode,
   nameSortKey,
@@ -77,7 +78,34 @@ let albumsMem: {
   filter: string;
   /** The grid's own scroller's spot, recorded as it scrolls (a trip away comes back to it). */
   scroll: number;
-} = { genre: null, decade: null, dr: null, format: null, played: null, filter: "", scroll: 0 };
+  /** An album to bring into sight on the next opening (set by focusAlbumsLens; consumed once):
+   *  its key, the server and the id. */
+  reveal: string | null;
+} = {
+  genre: null,
+  decade: null,
+  dr: null,
+  format: null,
+  played: null,
+  filter: "",
+  scroll: 0,
+  reveal: null,
+};
+
+/**
+ * Point the Albums view at an album before it opens (0.17.0), as focusArtistsLens does the
+ * Artists view: an album that landed with the Albums trail from elsewhere (its name, Open in
+ * Library) is in sight when that crumb opens the view, REVEAL_PAD below the top, rows or cards.
+ * The view's filters stay as the user left them: an album they hide, or one the view doesn't
+ * hold, leaves the view as it was.
+ */
+export function focusAlbumsLens(album: { serverUdn: string; id: string }): void {
+  albumsMem = { ...albumsMem, reveal: `${album.serverUdn}|${album.id}` };
+}
+
+/** How far below the grid's top a revealed album lands (the Artists view's REVEAL_PAD): a row's
+ *  worth of context above it, so the eye reads where it is. */
+const REVEAL_PAD = 84;
 
 /** The queue write's cap, shared by Play these and the album selection bar: queue
  *  writes are one call per track with no progress affordance, so no gesture may
@@ -194,6 +222,8 @@ export function AlbumsLens({
       if (sort === "artist")
         return (
           nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
+          // within an artist, a shelf's order: earliest first, the undated after, then by title
+          (a.year ?? "￿").localeCompare(b.year ?? "￿") ||
           a.title.localeCompare(b.title)
         );
       if (sort === "added") return compareRecentlyAdded(a, b);
@@ -281,6 +311,20 @@ export function AlbumsLens({
   // History screens' lesson). The scroller spans the page's padding, so the cards' hover glow
   // keeps the room it had when the page scrolled them.
   const gridRef = useRef<HTMLDivElement | null>(null);
+  // an album asked for (focusAlbumsLens) that this view shows: its index, read as it mounts; a
+  // pending reveal owns the first scroll, so the remembered spot isn't restored under it (the
+  // Artists view's rule), and one the filters hide leaves the view as it was
+  const revealIndex = (): number => {
+    const key = albumsMem.reveal;
+    return key == null
+      ? -1
+      : tiles.findIndex(
+          (t) =>
+            nodeKey(t.node) === key || (t.set?.volumes.some((v) => nodeKey(v) === key) ?? false),
+        );
+  };
+  const revealing = useRef(revealIndex() >= 0);
+  if (albumsMem.reveal != null && !revealing.current) albumsMem.reveal = null;
   // the cards' geometry, windowing and the spot a trip away left: useCardGrid (one home since
   // 0.13.0 round 12, the Artists lens's cards). Past WINDOW_TILES_ABOVE tiles it windows.
   const windowed = cards && tiles.length > WINDOW_TILES_ABOVE;
@@ -292,7 +336,7 @@ export function AlbumsLens({
     fillRows,
     windowed,
     rowSelector: "[data-albums-row]",
-    restoreTop: albumsMem.scroll,
+    restoreTop: revealing.current ? 0 : albumsMem.scroll,
   });
   const linesWindowed = !cards && tiles.length > WINDOW_TILES_ABOVE;
   const lines = useWindowedList({
@@ -327,6 +371,43 @@ export function AlbumsLens({
       else if (linesWindowed) sc.scrollTop = lines.offsetOf(i);
     },
   });
+  // THE REVEAL: once the grid has its width, the album's row is scrolled REVEAL_PAD below the
+  // top, then once more a frame later (the rows it lands among are measured by then, their
+  // height an estimate before), and the ask is consumed. Container-scoped, never scrollIntoView.
+  const revealAsked = useEffectEvent(() => {
+    const key = albumsMem.reveal;
+    const sc = gridRef.current;
+    if (!key || !sc || (cards && width === 0)) return;
+    const at = revealIndex();
+    if (at < 0) {
+      albumsMem.reveal = null;
+      return;
+    }
+    const topOf = (): number | null => {
+      if (cards && windowed) return win.offsetOf(Math.floor(at / cols));
+      if (!cards && linesWindowed) return lines.offsetOf(at);
+      const el = sc.querySelector<HTMLElement>(`[data-list-item="${at}"]`);
+      return el
+        ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
+        : null;
+    };
+    const land = (): void => {
+      const top = topOf();
+      if (top == null) return;
+      sc.scrollTop = Math.max(0, top - REVEAL_PAD);
+      albumsMem.scroll = sc.scrollTop;
+    };
+    requestAnimationFrame(() => {
+      // consumed when applied: a repeated effect run (StrictMode) asks the same landing again
+      if (albumsMem.reveal !== key) return;
+      land();
+      requestAnimationFrame(() => {
+        land();
+        albumsMem.reveal = null;
+      });
+    });
+  });
+  useEffect(() => revealAsked(), [tiles, cols, width, cards]);
   /** True = the click was a selection chord; the caller must not open. */
   const albumClick = (raw: MediaNode, e: React.MouseEvent): boolean => tileClick(nodeKey(raw), e);
   /** The picked albums as containers, a set's volumes in order. */
@@ -524,9 +605,10 @@ export function AlbumsLens({
               ("alone on the right" bars filters and facets, not sort's own
               established partner); Rows or Cards is inside it since 0.13.0-rc.4 */}
           <ViewOptions kind="albums" />
+          {/* unlit at the default sort, read from the defaults, not kept here a second time */}
           <SortChip
             sorts={albumSorts}
-            neutral="title"
+            neutral={DEFAULT_SETTINGS.lensAlbumsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) =>

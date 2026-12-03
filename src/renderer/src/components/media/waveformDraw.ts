@@ -1,6 +1,7 @@
 // THE WAVEFORM'S DRAWING on a canvas, every face's. Moved out of Waveform.tsx as it was (0.15.0, the
 // hygiene pass); the analysis it draws is waveformAnalysis.ts's.
 import { type Analysis } from "./waveformAnalysis";
+import { ownPeakGain } from "@/lib/ownPeak";
 
 /** Fold the 1200-bucket capture to a surface's own density. Peak folds by
  *  max; RMS folds in the power domain (root of the mean of squares), so a
@@ -56,6 +57,8 @@ export function draw(
   const gold = `rgb(${goldRgb})`;
   ctx.fillStyle = gold;
   const mid = h / 2;
+  // drawn to the track's own peak (lib/ownPeak): one factor from the whole capture, both envelopes
+  const gain = ownPeakGain(a.peak);
 
   if (opts.style === "envelope") {
     // Continuous filled silhouettes at ~2px steps — the wide-canvas answer:
@@ -64,9 +67,10 @@ export function draw(
     const trace = (values: Float32Array): void => {
       const step = w / (values.length - 1);
       ctx.beginPath();
-      ctx.moveTo(0, mid - values[0] * mid);
-      for (let i = 1; i < values.length; i++) ctx.lineTo(i * step, mid - values[i] * mid);
-      for (let i = values.length - 1; i >= 0; i--) ctx.lineTo(i * step, mid + values[i] * mid);
+      ctx.moveTo(0, mid - values[0] * gain * mid);
+      for (let i = 1; i < values.length; i++) ctx.lineTo(i * step, mid - values[i] * gain * mid);
+      for (let i = values.length - 1; i >= 0; i--)
+        ctx.lineTo(i * step, mid + values[i] * gain * mid);
       ctx.closePath();
       ctx.fill();
     };
@@ -99,11 +103,11 @@ export function draw(
     const bw = Math.max(0.5, barW - 0.75);
     // Peak envelope: the pale outline of what the track could do.
     ctx.globalAlpha = opts.strip ? (played ? 0.4 : 0.16) : played ? 0.5 : 0.24;
-    const ph = Math.max(0.5, d.peak[i] * mid);
+    const ph = Math.max(0.5, d.peak[i] * gain * mid);
     ctx.fillRect(x, mid - ph, bw, ph * 2);
     // RMS envelope: the solid gold of what it actually does.
     ctx.globalAlpha = opts.strip ? (played ? 1 : 0.4) : played ? 1 : 0.55;
-    const rh = Math.max(0.5, d.rms[i] * mid);
+    const rh = Math.max(0.5, d.rms[i] * gain * mid);
     ctx.fillRect(x, mid - rh, bw, rh * 2);
   }
   if (progress != null && !opts.strip) {

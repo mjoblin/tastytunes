@@ -10,7 +10,6 @@
 // tool's input schema and handler.
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import { networkInterfaces } from "node:os";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import {
@@ -29,6 +28,7 @@ import {
   type McpToolInfo,
 } from "@shared/mcpCatalog";
 import { app } from "electron";
+import { errorMessage } from "@shared/guards";
 import type { MenuCommand } from "@shared/ipc";
 import type { DeviceManager } from "../device/deviceManager";
 import { ensureMcpToken, getSettings, updateSettings } from "../data/persist";
@@ -54,26 +54,11 @@ import { collectionTools } from "./mcp/collectionTools";
 import { audioTools } from "./mcp/audioTools";
 import { editTools } from "./mcp/editTools";
 import { sceneTools } from "./mcp/sceneTools";
+import { exportTools } from "./mcp/exportTools";
 import { mediaType, nameKey } from "@shared/keys";
 import { acceptBothForSdk } from "./mcp/accept";
-
-/**
- * The address another computer on the local network reaches: a private IPv4 on a physical
- * interface first (0.16.0: the first external address found could be a VPN's, and the setup line
- * Settings showed then reached nothing).
- */
-function lanAddress(): string | null {
-  const vpn = /^(utun|tun|tap|ppp|wg|ipsec|zt|tailscale|gpd)/i;
-  const privateRange = (ip: string): boolean =>
-    /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip);
-  const found: { name: string; address: string }[] = [];
-  for (const [name, addrs] of Object.entries(networkInterfaces()))
-    for (const a of addrs ?? [])
-      if (a.family === "IPv4" && !a.internal) found.push({ name, address: a.address });
-  const rank = (c: { name: string; address: string }): number =>
-    (vpn.test(c.name) ? 2 : 0) + (privateRange(c.address) ? 0 : 1);
-  return found.sort((x, y) => rank(x) - rank(y))[0]?.address ?? null;
-}
+import { hostAllowed } from "./hostCheck";
+import { lanAddress } from "./lanAddress";
 
 /**
  * WHAT A CLIENT SHOWS THE MODEL ONCE (0.16.0, the server's instructions): how to begin, how
@@ -88,7 +73,7 @@ const INSTRUCTIONS = [
   "Don't replace the queue unless the user asks.",
   "A tool that takes device acts on that streamer, by its name from list_devices, without moving the TastyTunes window; a tool that doesn't acts on the window's streamer, and connect_device is the one tool that moves the window.",
   "The history tools take local days (YYYY-MM-DD) or a named period.",
-  "Some editing tools are off until the user turns them on in Settings › Integrations.",
+  "Some editing tools are off until the user turns them on in Settings › Integrations, and an agent that was already connected may need to reconnect to TastyTunes before they appear.",
 ].join(" ");
 
 /** A JSON-RPC request is a few kilobytes; a megabyte is room for any of them. */
@@ -144,8 +129,14 @@ function annotationsOf(
 export class McpBridge {
   private http: Server | null = null;
   private active: { bind: McpSettings["bind"]; port: number } | null = null;
+  /** The endpoint Settings was last told, while the server listens. */
+  private shownUrl: string | null = null;
   /** The token's mint, which a request from the network waits for before it is checked. */
   private tokenReady: Promise<void> = Promise.resolve();
+  /** The token couldn't be made as the server last started: said with the status, for Settings. */
+  private tokenFailed = false;
+  /** Counts the starts, so a mint that fails late speaks only for the start that made it. */
+  private starts = 0;
   /** Fired when an MCP tool mutates settings (schedules) — the renderer
    *  learns via a {kind:'settings'} push; index.ts wires this to the window. */
   onSettingsMutated: ((next: AppSettings) => void) | null = null;
@@ -188,6 +179,16 @@ export class McpBridge {
     this.start(mcp);
   }
 
+  /** The saved keys were set aside to make a new second-screen address (data/secrets renewSecret,
+   *  the file unreadable): a running server starts again, so its token is made now rather than at
+   *  its next start, and Settings hears it. */
+  keysSetAside(): void {
+    const mcp = getSettings().mcp;
+    if (!mcp.enabled || !this.http) return;
+    this.stop(true);
+    this.start(mcp);
+  }
+
   stop(restarting = false): void {
     if (!this.http) return;
     // close() only stops NEW connections — drop live keep-alive sockets too,
@@ -196,6 +197,7 @@ export class McpBridge {
     this.http.close();
     this.http = null;
     this.active = null;
+    this.shownUrl = null;
     if (!restarting) {
       // the server off, no agent is left to use a background connection
       this.remotes.closeAll();
@@ -204,8 +206,24 @@ export class McpBridge {
   }
 
   private start(mcp: McpSettings): void {
-    // the token is minted the first time the server runs, never for an install that never does
-    this.tokenReady = ensureMcpToken().catch(() => {});
+    // the token is minted the first time the server runs, never for an install that never does;
+    // one that couldn't be saved (a full disk, a refused keychain) is said in the log and on the
+    // card, whose New token tries again
+    const run = ++this.starts;
+    this.tokenFailed = false;
+    this.tokenReady = ensureMcpToken().catch((e: unknown) => {
+      if (run !== this.starts) return;
+      this.tokenFailed = true;
+      const why = `the token couldn't be made (${errorMessage(e)})`;
+      // listening already: Settings hears it now; else with the address, once it listens
+      if (this.http && this.shownUrl != null)
+        this.dm.setMcpStatus(
+          { running: true, url: this.shownUrl, error: null, tokenFailed: true },
+          why,
+          "error",
+        );
+      else this.dm.log("error", "mcp", why);
+    });
     const host = mcp.bind === "lan" ? "0.0.0.0" : "127.0.0.1";
     const server = createServer((req, res) => void this.route(req, res, mcp.bind));
     server.on("error", (e: NodeJS.ErrnoException) => {
@@ -222,15 +240,37 @@ export class McpBridge {
       );
     });
     server.listen(mcp.port, host, () => {
-      const shown = mcp.bind === "lan" ? (lanAddress() ?? "0.0.0.0") : "127.0.0.1";
-      const url = `http://${shown}:${mcp.port}/mcp`;
-      this.dm.setMcpStatus(
-        { running: true, url, error: null },
-        `listening on ${url} (${mcp.bind})`,
-      );
+      this.say(this.endpoint(mcp.bind, mcp.port), mcp.bind);
     });
     this.http = server;
     this.active = { bind: mcp.bind, port: mcp.port };
+  }
+
+  /** The endpoint the setup lines show: on the local network, this computer's address on the
+   *  connected streamer's network where it has one (servers/lanAddress). */
+  private endpoint(bind: McpSettings["bind"], port: number): string {
+    const conn = this.dm.connectionNow;
+    const streamer = conn.phase === "connected" ? conn.host : null;
+    const shown = bind === "lan" ? (lanAddress(streamer) ?? "0.0.0.0") : "127.0.0.1";
+    return `http://${shown}:${port}/mcp`;
+  }
+
+  private say(url: string, bind: McpSettings["bind"]): void {
+    this.shownUrl = url;
+    this.dm.setMcpStatus(
+      { running: true, url, error: null, ...(this.tokenFailed ? { tokenFailed: true } : {}) },
+      `listening on ${url} (${bind})`,
+    );
+  }
+
+  /** A streamer connected: the address is worked out again. The server switched on at launch
+   *  starts before the app connects, so its first address can't prefer the streamer's network;
+   *  this one can, and Settings hears it when it differs. */
+  streamerConnected(): void {
+    // nothing said yet: the server is still starting, and says its address once it listens
+    if (!this.http || this.active?.bind !== "lan" || this.shownUrl == null) return;
+    const url = this.endpoint(this.active.bind, this.active.port);
+    if (url !== this.shownUrl) this.say(url, this.active.bind);
   }
 
   private async route(
@@ -245,13 +285,11 @@ export class McpBridge {
     }
     // DNS-rebinding guard for the localhost bind: a malicious web page can make
     // a browser POST to 127.0.0.1, but it can't forge the Host header.
-    if (bind === "localhost") {
-      const host = (req.headers.host ?? "").split(":")[0];
-      if (host !== "127.0.0.1" && host !== "localhost") {
-        res.writeHead(403, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "forbidden host" }));
-        return;
-      }
+    // (On the network bind the token is the guard: a rebinding page holds none.)
+    if (bind === "localhost" && !hostAllowed(req.headers.host, "loopback")) {
+      res.writeHead(403, { "content-type": "application/json" });
+      res.end(JSON.stringify({ error: "forbidden host" }));
+      return;
     }
     // THE REQUEST CHECKS (0.10.0, the whole-app review). A web page can POST to this port
     // without a preflight (a text/plain body naming application/json passed the SDK's own
@@ -526,6 +564,7 @@ export class McpBridge {
       ...audioTools(ctx),
       ...editTools(ctx),
       ...sceneTools(ctx),
+      ...exportTools(ctx),
     };
   }
 

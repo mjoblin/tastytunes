@@ -28,6 +28,7 @@ import {
   knownArtistImage,
 } from "../lookups/artistInfo";
 import { checkFanartKey, fetchFanartPhotos } from "../lookups/fanart";
+import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
@@ -42,9 +43,11 @@ import { fetchTrackInfo } from "../lookups/trackInfo";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
+import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
 import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
+import { syncDisplay } from "../app/display";
 
 /** Internet lookups, each behind its own switch: lyrics, ListenBrainz, artist, album, disc and track context, cover art, radio directories, embedded and fetched pictures, and the lookup caches. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 
@@ -59,6 +62,8 @@ async function offeredImages(name: string): Promise<string[]> {
 }
 
 export function registerLookupsIpc(): void {
+  // each radio cover lookup's outcome in the app's log, so a slow or missing cover says why
+  setRadioCoverReport((text) => deviceManager.log("info", "covers", text));
   // the rows' and cards' artist pictures: never a lookup (MusicBrainz answers one request a
   // second), only what is known; a photo only with the artist lookups on
   handle(IPC.artistPictures, (_e, names: unknown) => {
@@ -188,6 +193,12 @@ export function registerLookupsIpc(): void {
       ? fetchFanartPhotos(name)
       : [],
   );
+  // the logo above the name: asked only from a page someone has open, never the background pass
+  handle(IPC.artistLogo, async (_e, name: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const info = await fetchArtistInfoForCredit(name, false);
+    return info ? fetchArtistLogo(name, info, artHostTrust(connectedHost())) : null;
+  });
   // a ListenBrainz token checked with ListenBrainz before it is kept, as a fanart.tv key is
   handle(IPC.setLbToken, async (_e, token: unknown) => {
     if (token === null) {
@@ -203,10 +214,18 @@ export function registerLookupsIpc(): void {
       : { verdict: "unreachable", userName: null };
   });
   handle(IPC.mcpTokenReveal, async () => (await getSecret("mcpToken")) ?? "");
-  handle(IPC.mcpTokenNew, () => newMcpToken());
-  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean) =>
-    getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null,
-  );
+  handle(IPC.mcpTokenNew, async () => {
+    const keysSetAside = await newMcpToken();
+    // the second screen's address is in the same file: whether it was set aside or read again by
+    // this New token, its card hears the file as it now stands (a sync with nothing new does nothing)
+    void syncDisplay();
+    return { keysSetAside };
+  });
+  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean) => {
+    // Refresh details asks for everything again, the logo with it
+    if (force && typeof artist === "string") forgetArtistLogo(artist);
+    return getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null;
+  });
   handle(IPC.fetchAlbumInfo, (_e, artist: string, album: string, force?: boolean) =>
     getSettings().artistInfo ? fetchAlbumInfo(artist, album, !!force, true) : null,
   );
@@ -245,6 +264,11 @@ export function registerLookupsIpc(): void {
     if (elsewhere) return elsewhere;
     return getSettings().albumArtLookup ? fetchCoverArt(artist, album) : null;
   });
+  // a radio song's own cover: asked only with the lookups on (the Missing album art switch) and
+  // covers on radio wanted (Song covers on radio); either off, the station's logo stays
+  handle(IPC.radioCover, (_e, artist: string, song: string) =>
+    typeof artist === "string" && typeof song === "string" ? wantedRadioCover(artist, song) : null,
+  );
   handle(IPC.lookupCacheStats, () => lookupCacheStats());
   handle(IPC.clearLookupCaches, () => clearLookupCaches());
   handle(IPC.artThumbsStats, () => artThumbsStats());

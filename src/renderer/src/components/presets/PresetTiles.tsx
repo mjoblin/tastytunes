@@ -18,6 +18,7 @@ import { CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
 import { type PresetVolumeProps, usePresetVolumePopover } from "./presetVolume";
 import { usePresetMenu } from "./presetMenu";
 import { RepairChip } from "./RepairChip";
+import { presetKind } from "@/lib/presetKind";
 
 /** The same glyph the tray panel's preset tiles fall back to — one table. */
 const PresetGlyph = MEDIA_ART_FALLBACK.preset;
@@ -164,9 +165,7 @@ export function PresetRow({
             {preset.name ?? `Preset ${preset.id}`}
           </div>
         )}
-        <div className="text-[12px] text-dim truncate">
-          {preset.class ? preset.class.replace(/^stream\./, "") : ""}
-        </div>
+        <div className="text-[12px] text-dim truncate">{presetKind(preset) ?? ""}</div>
       </div>
 
       <span className="inline-flex items-center" onPointerDown={(e) => e.stopPropagation()}>
@@ -408,7 +407,7 @@ export function PresetCard({
         )}
         <div className="microlabel mt-1">
           {String(preset.id).padStart(2, "0")}
-          {preset.class ? ` · ${preset.class.replace(/^stream\./, "")}` : ""}
+          {presetKind(preset) ? ` · ${presetKind(preset)}` : ""}
         </div>
       </div>
       {pv.popover}

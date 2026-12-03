@@ -287,20 +287,20 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "List media servers",
         hints: { readOnly: true },
         description:
-          'UPnP media servers the streamer can play from. Per server: `searchable` = answers LIVE UPnP searches, `index_ready` = TastyTunes holds a local index (search_library and list_albums work with either/the latter). Ready indexes include library counts — sum `index.albums` across servers for questions like "how many albums do I have".',
+          'UPnP media servers the streamer can play from. Per server: `searchable` = answers LIVE UPnP searches, `index_ready` = TastyTunes holds a local index (search_library and list_albums work with either/the latter). Ready indexes include library counts, so sum `index.albums` across servers for questions like "how many albums do I have".',
       },
       {
         name: "rebuild_library_index",
         title: "Rebuild library index",
         description:
-          "Build or rebuild TastyTunes' local index for one media server, then report the result. Needed for Browse-only servers (a streamer's USB drive is the usual case) — those never index themselves, so until this runs they answer no searches at all and list_media_servers shows index_ready false. Searchable servers refresh on their own; use this only to force one. Reads the server, writes nothing to it.",
+          "Build or rebuild TastyTunes' local index for one media server, then report the result. Needed for Browse-only servers (a streamer's USB drive is the usual case), which never index themselves, so until this runs they answer no searches at all and list_media_servers shows index_ready false. Searchable servers refresh on their own; use this only to force one. Reads the server, writes nothing to it.",
       },
       {
         name: "search_library",
         title: "Search library",
         hints: { readOnly: true },
         description:
-          'Search for albums, artists, and tracks across every searchable or index-ready media server at once (or one server_udn). Returns object ids for play_media, a TRUE total, and pages with limit/offset — page again rather than assuming the first page is everything. match: \'title\' scopes to items whose own title contains the query. Accents and punctuation are ignored ("motorhead" finds Motörhead), and when nothing matches the answer names the nearest artists and albums. Composers are searchable too ("bangalter" finds the tracks Thomas Bangalter wrote); indexed tracks carry album_artist, performers, composers and format when the server sends them.',
+          'Search for albums, artists, and tracks across every searchable or index-ready media server at once (or one server_udn). Returns object ids for play_media, a TRUE total, and pages with limit/offset. Page again rather than assuming the first page is everything. match: \'title\' scopes to items whose own title contains the query. Accents and punctuation are ignored ("motorhead" finds Motörhead), and when nothing matches the answer names the nearest artists and albums. Composers are searchable too ("bangalter" finds the tracks Thomas Bangalter wrote); indexed tracks carry album_artist, performers, composers and format when the server sends them.',
       },
       {
         name: "library_facets",
@@ -320,14 +320,14 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "List albums",
         hints: { readOnly: true },
         description:
-          "Browse albums from the local library index — filter by title words, artist, genre (spellings joined; the nearest genre names when none matches), decade or year range, arrival since a date, kind (albums vs compilations), hires, format (e.g. '24/96', 'MP3') or composer; sort by title, artist, year, latest arrival, dynamic range, loudness, last played or most played (a measured filter or sort says how many albums are measured); played=true/false keeps the albums the listening record has or has not seen (played=false is the unplayed list); page with limit/offset. Each album comes with what its tracks add up to: track count, discs, runtime, format headline, hires and is_compilation when true; detail 'full' adds the server's name, the folder, size, how many tracks differ in format, and composers (when every track agrees). Returns object ids for play_media / get_media_info. Needs a ready index (see list_media_servers).",
+          "Browse albums from the local library index. Filter by title words, artist, genre (spellings joined; the nearest genre names when none matches), decade or year range, arrival since a date, kind (albums vs compilations), hires, format (e.g. '24/96', 'MP3') or composer; sort by title, artist, year, latest arrival, dynamic range, loudness, last played or most played (a measured filter or sort says how many albums are measured); played=true/false keeps the albums the listening record has or has not seen (played=false is the unplayed list); page with limit/offset. Each album comes with what its tracks add up to: track count, discs, runtime, format headline, hires and is_compilation when true; detail 'full' adds the server's name, the folder, size, how many tracks differ in format, and composers (when every track agrees). Returns object ids for play_media / get_media_info. Needs a ready index (see list_media_servers).",
       },
       {
         name: "list_artists",
         title: "List artists",
         hints: { readOnly: true },
         description:
-          "Artists from the local library index with album and track counts — filter by name, sort by name or album count, page with limit/offset (up to 1,000 at once, the whole list for most libraries). role 'performers' (default) counts album artists and every performer, featured guests included; role 'composers' lists who wrote the tracks. Needs a ready index (see list_media_servers).",
+          "Artists from the local library index, with album and track counts. Filter by name, sort by name or album count, and page with limit/offset (up to 1,000 at once, the whole list for most libraries). role 'performers' (default) counts album artists and every performer, featured guests included; role 'composers' lists who wrote the tracks. Needs a ready index (see list_media_servers).",
       },
       {
         name: "list_tracks",
@@ -348,7 +348,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Get media info",
         hints: { readOnly: true },
         description:
-          "Everything the local index knows about one album, track or artist by server_udn + object id — the app's Info panel as a tool: performers, album artist, composers, year, genres, track/disc numbers, duration, format (codec, bit depth, sample rate, bitrate, size), server and object ids, art URL. An album also gets its tracks summed (count, discs, runtime, size, format, composers, compilation) and its full track list; an artist gets their library page (albums with year/format, track count, guest appearances, composer credits, genres, active years). Read-only, index-backed.",
+          "Everything the local index knows about one album, track or artist, by server_udn and object id. Its answer matches the app's Info panel: performers, album artist, composers, year, genres, track/disc numbers, duration, format (codec, bit depth, sample rate, bitrate, size), server and object ids, art URL. An album also gets its tracks summed (count, discs, runtime, size, format, composers, compilation) and its full track list; an artist gets their library page (albums with year/format, track count, guest appearances, composer credits, genres, active years). Read-only, index-backed.",
       },
       {
         name: "get_album_art",
@@ -361,7 +361,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "play_media",
         title: "Play media",
         hints: { destructive: true },
-        description: `Play an album or track by server_udn + object id (from search_library), or a list of tracks in one call with tracks (each {server_udn, object_id} or {title, artist?, album?}, queued in order, the answer counting what landed and naming what didn't). from_track plays an album from one of its tracks (1 = the first), replacing the queue. mode 'play_now' (default) keeps the queue, 'play_next'/'append' insert into it; 'replace' CLEARS the queue first — only use replace when asked to, and the answer says how long the replaced queue was. A container over ${LARGE_QUEUE_TRACKS} tracks is refused until the user agrees: ask, then call again with confirm_large: true.`,
+        description: `Play an album or track by server_udn and object id (from search_library), or a list of tracks in one call with tracks (each {server_udn, object_id} or {title, artist?, album?}, queued in order, the answer counting what landed and naming what didn't). from_track plays an album from one of its tracks (1 = the first), replacing the queue. mode 'play_now' (default) keeps the queue, 'play_next'/'append' insert into it; 'replace' CLEARS the queue first, so only use replace when asked to, and the answer says how long the replaced queue was. A container over ${LARGE_QUEUE_TRACKS} tracks is refused until the user agrees: ask, then call again with confirm_large: true.`,
       },
     ],
   },
@@ -404,14 +404,14 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
       {
         name: "play_favorite",
         title: "Play favorite",
-        description: `Play a favorite by its key (see list_favorites). Albums and tracks are found by content — a stale library id heals via search. An album over ${LARGE_QUEUE_TRACKS} tracks is refused until the user agrees: ask, then call again with confirm_large: true.`,
+        description: `Play a favorite by its key (see list_favorites). Albums and tracks are found by content, so a stale library id heals via search. An album over ${LARGE_QUEUE_TRACKS} tracks is refused until the user agrees: ask, then call again with confirm_large: true.`,
       },
       {
         name: "add_favorite",
         title: "Add favorite",
         hints: { idempotent: true },
         description:
-          "With no arguments, favorite the currently playing track. For a library album or track, pass its server_udn + object_id from a listing (no streamer needed). For an internet-radio station, pass station_url + station_name (e.g. from search_radio).",
+          "With no arguments, favorite the currently playing track. For a library album or track, pass its server_udn and object_id from a listing (no streamer needed). For an internet-radio station, pass station_url and station_name (e.g. from search_radio).",
       },
     ],
   },
@@ -436,7 +436,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
     title: "Playlists",
     group: "control",
     description:
-      "The user's stored playlists (local to the app, not the streamer) — list them and load one into the play queue.",
+      "List the user's stored playlists (kept in the app, not on the streamer) and load one into the play queue.",
     tools: [
       {
         name: "list_playlists",
@@ -457,7 +457,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Play playlist",
         hints: { destructive: true },
         description:
-          "Replace the play queue with a playlist's tracks. Slow by nature — the streamer takes entries one at a time — and a track no longer on any media server is reported rather than failing the run.",
+          "Replace the play queue with a playlist's tracks. It's slow by nature, since the streamer takes entries one at a time, and a track no longer on any media server is reported rather than failing the run.",
       },
     ],
   },
@@ -514,7 +514,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "history_stats",
         title: "History stats",
         description:
-          "Plays, listens, last played and time heard for one track (the playing track by default, or one named by server_udn and object_id) or, given only an album, for the whole album — from the listening record, library plays only.",
+          "Plays, listens, last played and time heard for one track (the playing track by default, or one named by server_udn and object_id) or, given only an album, for the whole album, from the listening record (library plays only).",
       },
       {
         name: "history_resume",
@@ -542,7 +542,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "add_to_playlist",
         title: "Add to playlist",
         description:
-          "Add tracks to the end of a playlist by id (see list_playlists): a list (each {server_udn, object_id} or {title, artist?, album?}), or by default the currently playing track. Tracks only — a radio stream can't hold a position in an ordered list.",
+          "Add tracks to the end of a playlist by id (see list_playlists): a list (each {server_udn, object_id} or {title, artist?, album?}), or by default the currently playing track. Tracks only, since a radio stream can't hold a position in an ordered list.",
       },
       {
         name: "edit_playlist",
@@ -605,7 +605,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "reset_eq",
         title: "Reset EQ",
         hints: { idempotent: true },
-        description: "Set all 7 EQ bands back to 0 dB — the same as the Flat button in the app.",
+        description: "Set all 7 EQ bands back to 0 dB, the same as the Flat button in the app.",
       },
     ],
   },
@@ -667,14 +667,14 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Get artist info",
         hints: { openWorld: true },
         description:
-          "Artist bio via MusicBrainz + Wikipedia — the current artist by default, or a named one. Refuses when the user has Liner notes disabled in Settings › Connections.",
+          "Artist bio from MusicBrainz, Wikidata and Wikipedia, with when and where a group formed and its members, or when and where a person was born, and their website and Bandcamp page. The current artist by default, or a named one. Refuses when the user has Liner notes disabled in Settings › Connections.",
       },
       {
         name: "get_album_info",
         title: "Get album info",
         hints: { openWorld: true },
         description:
-          "Album facts via MusicBrainz + Wikipedia — year, label, genres, credits, summary. The playing album by default, or a named artist + album. Refuses when the user has Liner notes disabled in Settings › Connections.",
+          "Album facts from MusicBrainz, Wikidata and Wikipedia: year, type, label, genres, credits, summary, and the artist's albums before and after it. The playing album by default, or a named artist and album. Refuses when the user has Liner notes disabled in Settings › Connections.",
       },
     ],
   },
@@ -725,14 +725,14 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Save queue as preset",
         hints: { destructive: true },
         description:
-          "Snapshot the whole queue into a preset slot (1–99) with a name. If the slot is occupied the call fails unless overwrite is true — always check list_presets first.",
+          "Snapshot the whole queue into a preset slot (1–99) with a name. If the slot is occupied, the call fails unless overwrite is true, so always check list_presets first.",
       },
       {
         name: "repair_preset",
         title: "Repair preset",
         hints: { destructive: true },
         description:
-          "Re-point a preset at content its media server no longer resolves. A preset whose stored object id has gone stale (the server re-mints ids on a rescan) is ACCEPTED by the streamer and then silently ignored — it simply will not play, with no error anywhere. The artwork survives that churn, so this matches the preset's art against the library index and writes the album's CURRENT id back into the same slot. Fails rather than guessing when the artwork matches no album, or more than one. Media presets only: radio presets have no index to match against.",
+          "Re-point a preset at content its media server no longer resolves. A preset whose stored object id has gone stale (the server re-mints ids on a rescan) is ACCEPTED by the streamer and then silently ignored, so it will not play, and no error shows anywhere. The artwork survives that churn, so this matches the preset's art against the library index and writes the album's CURRENT id back into the same slot. Fails rather than guessing when the artwork matches no album, or more than one. Media presets only: radio presets have no index to match against.",
       },
       {
         name: "save_playing_to_preset",
@@ -775,6 +775,30 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Delete schedule",
         hints: { destructive: true, idempotent: true },
         description: "Delete one schedule by id (see list_schedules). No undo.",
+      },
+    ],
+  },
+  {
+    id: "export",
+    title: "Exports",
+    group: "write",
+    optIn: true,
+    description:
+      "Write everything TastyTunes knows about a track or an album into a folder you choose, for another agent to work from: the analysis, the lyrics, the credits, the pictures and, when asked, the audio. Nothing is written outside that folder, and nothing there is overwritten.",
+    tools: [
+      {
+        name: "export_track",
+        title: "Export track",
+        hints: { openWorld: true },
+        description:
+          "Write everything TastyTunes knows about one track into a new dated folder inside the export folder the user chose, and answer with the folder's path, its files and what is missing. The folder holds README.md (every file and field explained), track.json (identity, file and format, measured facts, lyrics with timed lines, credits, album and artist notes, play counts, the favorites, playlists and presets that hold it, a timeline of the track's sections with their lyric lines and the moments worth cutting on, and what is missing with its remedy), analysis.json (the whole audio analysis, decoded: beats, sections, key, chord changes, drops, drum hits, and loudness, bands, timbre, stereo and chroma frame by frame), the lyrics as .lrc and .txt, and pictures/ (the sleeve at full size, the artist's pictures, the artist's other sleeves in the library, and pictures.json). The playing track by default, or one named by server_udn and object_id, or by title (with artist or album to tell tracks apart). fill: also look up what is missing, as far as Settings › Connections allows, and analyze the audio first when it hasn't been (then it answers to call again later). audio: 'link' (the default: the track's address on the user's network), 'copy' (the file itself, counted against a 2 GB cap) or 'none'. redact: leave out addresses on the user's network, server ids and the dates of plays, so the folder can be handed on. plays: with redact off, also list every play with its date. Refuses when no export folder is chosen, and for a stream, the radio or AirPlay, which have no file to export.",
+      },
+      {
+        name: "export_album",
+        title: "Export album",
+        hints: { openWorld: true },
+        description:
+          "export_track for a whole album: album.json (the album, its notes, what was measured across it, its tracks in order), one folder per track under tracks/ with the track's own files, and the pictures once. The playing album by default, or one named by server_udn and object_id (list_albums), or by album and artist. The same fill, audio, redact and plays arguments; lookups for a long album stop after 45 seconds so the answer comes in time. A second call writes a new folder with the rest, leaving the first as it is, and is quick, since the lookups already made are kept. Refuses as export_track does.",
       },
     ],
   },

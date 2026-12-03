@@ -74,6 +74,11 @@ mac:
   gatekeeperAssess: false
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  # the Now Playing helper (native/nowplaying, built by scripts/build-nowplaying.mjs before
+  # packaging): Contents/Helpers/, signed with the app and notarized with it
+  extraFiles:
+    - from: "build/nowplaying/TastyTunes Now Playing"
+      to: "Helpers/TastyTunes Now Playing"
   notarize: true
   extendInfo:
     # macOS 15+ shows a local-network consent prompt the first time the app
@@ -104,6 +109,11 @@ win:
       arch:
         - x64
         - arm64
+  # the Now Playing helper (native/nowplaying-win, built per architecture by
+  # scripts/build-nowplaying-win.mjs before packaging), beside TastyTunes.exe in each payload
+  extraFiles:
+    - from: "build/nowplaying-win/${arch}/TastyTunes Now Playing.exe"
+      to: "TastyTunes Now Playing.exe"
 nsis:
   # NO arch in this name, deliberately: an artifactName containing the arch
   # placeholder silently switches NSIS from the one dual-arch installer back

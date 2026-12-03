@@ -557,7 +557,9 @@ function MediaInfoBody({
                   {b}
                 </span>
               ))}
-              {headerDr != null && <DrChip dr={headerDr} />}
+              {headerDr != null && (
+                <DrChip dr={headerDr} of={kind === "album" ? "album" : "track"} />
+              )}
             </div>
           )}
         </div>
@@ -743,7 +745,9 @@ function AlbumTrackList({
                   {t.title}
                   {other && <span className="text-faint"> · {t.artist}</span>}
                 </span>
-                <span className="flex">{dr != null && <DrBadge dr={dr} className="" />}</span>
+                <span className="flex">
+                  {dr != null && <DrBadge dr={dr} of="track" className="" />}
+                </span>
                 <span className="text-right tabular-nums text-faint">
                   {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
                 </span>

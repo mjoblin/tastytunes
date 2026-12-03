@@ -10,10 +10,11 @@ import { sniffSampleRate } from "@/lib/audioHeader";
 import { fmtDuration } from "@/lib/format";
 import { stripFromStored, stripToStored } from "@/lib/featureStrip";
 import { onsetsFromStored, onsetsToStored } from "@/lib/onsets";
-import { FEATURES_VERSION, featuresFromStored, featuresToStored } from "@/lib/features";
+import { featuresFromStored, featuresToStored } from "@/lib/features";
 import { measureOffThread, measureStreamOffThread } from "@/lib/measureClient";
 import type { Measured } from "@/lib/measure";
 import {
+  analysisOutdated,
   audioAnalysisKey,
   currentFeatures,
   fmtBytes,
@@ -24,6 +25,7 @@ import {
   unhurried,
 } from "@shared/model";
 import { Lru } from "@/lib/lru";
+import { waitForStored, waitingOn } from "@/lib/analysisWaits";
 
 /**
  * EXPERIMENT (0.7 exploration): waveforms from the
@@ -238,16 +240,6 @@ function toStored(a: Analysis): AudioAnalysis {
     features: a.features ? featuresToStored(a.features) : null,
   };
 }
-/** True for a stored analysis written before the loudness fields existed
- *  (the field is absent; a measured-but-null loudness is stored as null). */
-const predatesLoudness = (st: AudioAnalysis): boolean => st.loudHist === undefined;
-/** Likewise for the feature strip (0.8.0's scenes). */
-const predatesStrip = (st: AudioAnalysis): boolean => st.strip === undefined;
-/** And for the drum onsets (display mode's hits). */
-const predatesOnsets = (st: AudioAnalysis): boolean => st.onsets === undefined;
-/** And for the music features, which also re-measure when their version moved on. */
-const predatesFeatures = (st: AudioAnalysis): boolean =>
-  st.features === undefined || (st.features != null && st.features.version !== FEATURES_VERSION);
 
 function fromStored(st: AudioAnalysis): Analysis {
   return {
@@ -265,20 +257,18 @@ function fromStored(st: AudioAnalysis): Analysis {
     onsets: st.onsets ? onsetsFromStored(st.onsets) : null,
     // an older version's features say nothing (shared/model's currentFeatures): a peek (Info,
     // never re-measuring) shows no tempo or key for them until the track is measured again
-    outdated:
-      predatesLoudness(st) || predatesStrip(st) || predatesOnsets(st) || predatesFeatures(st),
+    outdated: analysisOutdated(st),
     features: currentFeatures(st.features)
       ? featuresFromStored(st.features as AnalysisFeatures)
       : null,
   };
 }
 
-/** A stored analysis the current version would write the same: every measurement there, the
- *  features its version. An entry from before loudness (0.7.0's cache shape) is incomplete and
- *  is measured again ONCE, on the next play or Analyze audio, rather than carrying the gap
+/** A stored analysis the current version would write the same (shared/model's analysisOutdated,
+ *  the one home of the rule). An entry from before loudness (0.7.0's cache shape) is incomplete
+ *  and is measured again ONCE, on the next play or Analyze audio, rather than carrying the gap
  *  forever (re-analysis showed only DR); likewise the later measurements. */
-const isCurrent = (st: AudioAnalysis): boolean =>
-  !predatesLoudness(st) && !predatesStrip(st) && !predatesOnsets(st) && !predatesFeatures(st);
+const isCurrent = (st: AudioAnalysis): boolean => !analysisOutdated(st);
 
 /** Whether a track's stored analysis is current (Analyze audio's "is there work to do":
  *  lib/audioAnalysis measures again what is current only when nothing else needs it). */
@@ -401,14 +391,43 @@ export function analyzeTrack(
   return settled;
 }
 
+/**
+ * ASKED AGAIN FOR THE STORED ONE (0.17.0, Display on other screens): a page on another screen
+ * never measures, and the window measures a track as it plays, so a page that found nothing
+ * stored asks again when the app says it has stored that file's analysis (storedNow), and a few
+ * times besides while the same file shows none (from its first none), for a word missed while
+ * the page's line to the app was down; it draws the analysis once it is stored. Off in the
+ * window, which measures for itself.
+ */
+let askAgainMs: readonly number[] = [];
+export function askAgainForStored(ms: readonly number[]): void {
+  askAgainMs = ms;
+}
+
+/** The app stored the analysis under `contentKey` (a page's line to the app says so, display/live):
+ *  each file showing none under that key asks for it again now, with every surface drawing it. */
+export function storedNow(contentKey: string): void {
+  for (const { serverUdn, objectId } of waitingOn(contentKey)) retryAnalysis(serverUdn, objectId);
+}
+
+// one ask a moment for a file, however many surfaces are waiting on it
+const askedAt = new Lru<string, number>(50);
+
+// What each file's analysis last came to (an analysis, or null for none), by location: a surface
+// mounted later starts from it instead of passing through "loading" for a file already answered
+// (0.17.0: the scenes panel said "Analyzing the track…" and stood its tiles still on every open)
+const settled = new Lru<string, Analysis | null>(50);
+const settledAt = (key: string | null): Analysis | null | "loading" =>
+  key != null && settled.has(key) ? (settled.get(key) ?? null) : "loading";
+
 export function usePeaks(
   serverUdn: string | null,
   objectId: string | null,
   contentKey: string | null = null,
 ): Analysis | null | "loading" {
-  const [state, setState] = useState<Analysis | null | "loading">("loading");
-  // while the file is measured in pieces, what is measured so far (0.14.0)
   const key = serverUdn && objectId ? `${serverUdn}|${objectId}` : null;
+  const [state, setState] = useState<Analysis | null | "loading">(() => settledAt(key));
+  // while the file is measured in pieces, what is measured so far (0.14.0)
   const partial = useLivePartial(state === "loading" ? key : null);
   const attempt = useSyncExternalStore(subscribeLive, () => (key ? (retries.get(key) ?? 0) : 0));
   useEffect(() => {
@@ -417,33 +436,57 @@ export function usePeaks(
       return;
     }
     let stale = false;
-    setState("loading");
+    setState(settledAt(`${serverUdn}|${objectId}`));
     void analyzeTrack(serverUdn, objectId, contentKey).then((a) => {
+      settled.set(`${serverUdn}|${objectId}`, a);
       if (!stale) setState(a);
     });
     return () => {
       stale = true;
     };
   }, [serverUdn, objectId, contentKey, attempt]);
+  useEffect(() => {
+    if (state !== null || !serverUdn || !objectId || !contentKey || askAgainMs.length === 0) return;
+    let gone = false;
+    const unwait = waitForStored({ contentKey, serverUdn, objectId });
+    const timers = askAgainMs.map((ms) =>
+      setTimeout(() => {
+        const key = `${serverUdn}|${objectId}`;
+        if (Date.now() - (askedAt.get(key) ?? 0) < 1_000) return;
+        askedAt.set(key, Date.now());
+        void tt
+          .audioAnalysisGet(contentKey)
+          .catch(() => null)
+          .then((stored) => {
+            if (!gone && stored && isCurrent(stored)) retryAnalysis(serverUdn, objectId);
+          });
+      }, ms),
+    );
+    return () => {
+      gone = true;
+      unwait();
+      for (const t of timers) clearTimeout(t);
+    };
+  }, [state, serverUdn, objectId, contentKey]);
   return state === "loading" && partial ? partial : state;
 }
 
 /** The playing track's library identity, resolved by content — for surfaces
  *  (display mode) that don't already hold the Stream tab's enriched node. */
-export function usePlayingFileRef(): {
-  serverUdn: string;
-  objectId: string;
-  contentKey: string;
-} | null {
+type PlayingFile = { serverUdn: string; objectId: string; contentKey: string };
+// the playing file last found, by track: a hook mounted later (the scenes panel opening) starts
+// from it rather than from nothing, then asking again
+let lastFile: { trackKey: string; file: PlayingFile } | null = null;
+
+export function usePlayingFileRef(): PlayingFile | null {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
-  const [ref, setRef] = useState<{
-    serverUdn: string;
-    objectId: string;
-    contentKey: string;
-  } | null>(null);
   const md = playState?.metadata;
   const trackKey = `${md?.title ?? ""}|${md?.artist ?? ""}|${md?.album ?? ""}`;
+  // a hook mounted later for the same track starts from the file already found (lastFile)
+  const [ref, setRef] = useState<PlayingFile | null>(() =>
+    lastFile?.trackKey === trackKey ? lastFile.file : null,
+  );
   const psRef = useRef(playState);
   psRef.current = playState;
   const npRef = useRef(nowPlaying);
@@ -452,7 +495,7 @@ export function usePlayingFileRef(): {
   // track): an index that is building answers no lookup, so a track that started then asks
   // again once the ready indexes change; a file already found for this track is kept
   const readySig = useReadyIndexSig();
-  const heldFor = useRef<string | null>(null);
+  const heldFor = useRef<string | null>(lastFile?.trackKey === trackKey ? trackKey : null);
   useEffect(() => {
     if (heldFor.current === trackKey) return;
     heldFor.current = null;
@@ -466,11 +509,13 @@ export function usePlayingFileRef(): {
       .then((found) => {
         if (stale || !found?.node.serverUdn || !found.node.id) return;
         heldFor.current = trackKey;
-        setRef({
+        const file = {
           serverUdn: found.node.serverUdn,
           objectId: found.node.id,
           contentKey: audioAnalysisKey(found.node),
-        });
+        };
+        lastFile = { trackKey, file };
+        setRef(file);
       })
       .catch(() => {});
     return () => {
