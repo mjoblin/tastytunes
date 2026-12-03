@@ -1379,8 +1379,12 @@ html.display-page body {
    lyric: the buttons, the next track and the seek bar stand taller than the lyric's band, and on a
    tablet they met the artist, or the title once the lyric line was off and the cover took the band
    back. The cover stays; the details fade with the class's own 300ms (DisplayMode) */
-.display-page [data-controls-shown] [data-display-details] {
-  opacity: 0;
+@media not all and (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
+  @media not all and (orientation: landscape) and (max-height: 500px) {
+    .display-page [data-controls-shown] [data-display-details] {
+      opacity: 0;
+    }
+  }
 }
 .display-page [data-controls-shown] [data-display-scene-toast] {
   bottom: 13rem;
@@ -1406,6 +1410,174 @@ html.display-page body {
   .display-page [data-controls-shown] [data-display-caption],
   .display-page [data-controls-shown] [data-display-clock] {
     opacity: 0;
+  }
+}
+/* a link out's card (display/leaving) is touched, not clicked: its buttons a finger's size */
+.display-page [data-page-leaving] button {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  font-size: 15px;
+}
+/* on a phone the panels' tabs are their words alone, a little closer: Queue, Presets and
+   Playlists then all show beside the view and close buttons, none hidden past the edge */
+@media (max-width: 520px) {
+  .display-page [role="tablist"] > [role="tab"] {
+    gap: 0;
+    padding-inline: 12px;
+  }
+  .display-page [role="tablist"] > [role="tab"] > svg {
+    display: none;
+  }
+  /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding
+     narrowed a phone's column to 270px */
+  .display-page [data-liner-page] {
+    padding-inline: 12px;
+  }
+  .display-page [data-liner-notes] > header {
+    padding-left: 16px;
+  }
+  .display-page [data-liner-panel] {
+    padding: 14px;
+  }
+  /* who played on which track: narrower track columns, the names shorter, and each person's count
+     gone (the dots say it), so an album's dozen tracks fit and a longer one scrolls as before */
+  .display-page [data-liner-credit-grid] th[scope="col"] {
+    width: 16px;
+  }
+  .display-page [data-liner-credit-row] > th {
+    max-width: 140px;
+    padding-right: 8px;
+  }
+  .display-page [data-liner-credit-grid] tr > :last-child:not([colspan]) {
+    display: none;
+  }
+}
+/* A PHONE HELD UPRIGHT (0.18.0): the Sleeve is laid out for a wide screen (a 46vmin cover, a
+   phone's width), so upright on a phone the cover takes most of the width, and it and the details
+   hung under it are centered together in the room above the lyric's band, never under the top
+   buttons (and the island). The clock goes (the phone shows its own) and the lyric takes the
+   width it left. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so !important. */
+@media (max-width: 520px) and (orientation: portrait) {
+  .display-page [data-display-stack] {
+    --phone-details: 186px;
+    --display-art: min(80vw, 40dvh) !important;
+    --display-lift: calc(
+      50dvh - var(--display-art) / 2 -
+        max(
+          calc(env(safe-area-inset-top, 0px) + 72px),
+          calc(
+            (
+                100dvh - 150px - var(--display-art) - var(--phone-details) +
+                  env(safe-area-inset-top, 0px) + 16px
+              ) /
+              2
+          )
+        )
+    ) !important;
+    padding-inline: 16px;
+  }
+  .display-page [data-display-details] {
+    width: calc(100vw - 32px);
+  }
+  .display-page [data-display-clock] {
+    display: none;
+  }
+  .display-page [data-display-lyric] {
+    padding-inline: 24px;
+  }
+  /* the booklet's spread, its two pages side by side, left each a sliver of an upright phone: the
+     pages stack, one over the other, each the width */
+  .display-page [data-scan-pages="spread"] {
+    flex-direction: column;
+  }
+  .display-page [data-scan-pages="spread"] > button {
+    height: auto;
+    width: 100%;
+  }
+  .display-page :is(button:has(+ [data-scan-pages]), [data-scan-pages] + button) {
+    width: 1.75rem;
+  }
+}
+/* A PHONE ON ITS SIDE (0.18.0): too short for the cover over its details (the cover fell to 120px),
+   so the cover stands at the left, sized by the height, and the details hang beside it from its
+   top, the lyric line beside it at its foot, the whole centered across the screen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .display-page {
+    --phone-art: min(64dvh, 40vw);
+    --phone-gap: 32px;
+    --phone-side: min(44vw, 400px);
+    --phone-lift: 16px;
+  }
+  .display-page [data-display-stack] {
+    --display-art: var(--phone-art) !important;
+    --display-lift: var(--phone-lift) !important;
+    padding-inline: 0;
+  }
+  .display-page [data-display-stack] > div {
+    translate: calc((var(--phone-gap) + var(--phone-side)) / -2) calc(var(--phone-lift) * -1);
+  }
+  .display-page [data-display-details] {
+    top: 0;
+    left: calc(100% + var(--phone-gap));
+    margin-top: 0;
+    translate: none;
+    width: var(--phone-side);
+    text-align: left;
+  }
+  .display-page [data-display-badges] {
+    justify-content: flex-start;
+    padding-top: 1rem;
+  }
+  /* while the buttons show, the details beside the cover stay (they sit above the buttons), the
+     cover dims under them without moving, and the clock steps back with the lyric */
+  .display-page [data-display-stack] > div > :first-child,
+  .display-page [data-display-clock] {
+    transition: opacity 300ms ease;
+  }
+  .display-page [data-controls-shown] [data-display-stack] > div > :first-child {
+    opacity: 0.3;
+  }
+  .display-page [data-controls-shown] [data-display-clock] {
+    opacity: 0;
+  }
+  /* the list or the sleep sheet open: the seek bar and the next track step aside for it, so the
+     list reaches down to the buttons and shows rows (the strip is marked open in the render it is
+     measured in for the list, display/PageTransport) */
+  .display-page [data-page-panel-open] :is([data-page-transport-next], [data-page-seek]) {
+    display: none;
+  }
+  /* and the list rises over the top buttons, which step back while it is open */
+  .display-page [data-page-list] {
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  }
+  .display-page:has([data-page-queue])
+    :is([data-page-liner-buttons], [data-page-fullscreen], [data-page-scene-button]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .display-page [data-display-lyric] {
+    left: calc(50% + (var(--phone-art) + var(--phone-gap) - var(--phone-side)) / 2);
+    right: auto;
+    bottom: calc(50% - var(--phone-art) / 2 + var(--phone-lift));
+    width: var(--phone-side);
+    padding-inline: 0;
+    text-align: left;
+  }
+}
+/* a tall phone upright (a Home Screen app) has room for the title and the artist between the cover
+   and the buttons: they stay while the buttons show, the title on one line, and only the format
+   chips step back (the media query above keeps a shorter screen's details stepping back whole) */
+@media (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
+  .display-page [data-display-badges] {
+    transition: opacity 300ms ease;
+  }
+  .display-page [data-controls-shown] [data-display-badges] {
+    opacity: 0;
+  }
+  .display-page [data-controls-shown] [data-display-details] > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 

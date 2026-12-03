@@ -68,6 +68,7 @@ export function ScanReader({
         <div className="flex-1 min-h-0 flex items-stretch gap-2">
           <Turn dir="back" disabled={zoomed == null && at === 0} onClick={() => turn(-2)} />
           <div
+            data-scan-pages={zoomed != null ? "zoomed" : "spread"}
             className={cx(
               "flex-1 min-w-0 min-h-0 flex gap-2",
               zoomed != null ? "overflow-auto" : "items-center justify-center",

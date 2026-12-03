@@ -288,6 +288,9 @@ export function PageTransport({
       <div
         ref={strip}
         data-page-transport={control.state}
+        // a list or the sleep sheet open, in the same render as the strip is measured for it
+        // (useHeightWhile): a short screen's strip gives the panel its seek bar's room (styles.css)
+        data-page-panel-open={queueOpen || sleepOpen || undefined}
         // the strip spans the screen above the list's and the sheet's catcher: a touch on it that
         // isn't on one of its controls closes them too, as one anywhere else outside them does
         onClick={(e) => {

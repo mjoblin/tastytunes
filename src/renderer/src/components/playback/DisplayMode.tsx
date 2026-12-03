@@ -352,6 +352,7 @@ export function DisplayMode(): React.JSX.Element {
 
       {(!stage || standIn) && (
         <div
+          data-display-stack
           className="relative h-full flex flex-col items-center justify-center px-16"
           style={lyricRoom ? LYRIC_ROOM : undefined}
         >

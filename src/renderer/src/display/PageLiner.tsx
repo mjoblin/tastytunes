@@ -45,6 +45,7 @@ export function PageLinerButtons({
   return (
     // below the status bar where the page draws under it, as the scene panel's button is
     <div
+      data-page-liner-buttons
       className={cx(
         "absolute left-4 top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 flex gap-2 transition-opacity duration-300",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
