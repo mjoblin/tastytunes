@@ -32,9 +32,9 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * wider than reads well). It
  * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
  * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
- * playing, and keeps the last thing played once nothing does. A tab with nothing to show is not
- * offered: a held album has Album, Artist and Gallery, a held artist Artist and Gallery, a station
- * Track and Gallery alone.
+ * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
+ * never reshapes; one with nothing to show is dimmed, its tip saying why: a held album has Album,
+ * Artist and Gallery, a held artist Artist and Gallery, a station Track and Gallery alone.
  */
 
 const TAB_LABEL: Record<LinerTab, string> = {
@@ -64,6 +64,20 @@ function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
   // room, and the tab only showed again what the other tabs hold
   if (!onDisplayPage()) tabs.push("gallery");
   return tabs;
+}
+
+/** The tabs that always stand: the three, and the Gallery in the window alone (see tabsOf). */
+const shownTabs = (): LinerTab[] =>
+  onDisplayPage() ? ["artist", "album", "track"] : ["artist", "album", "track", "gallery"];
+
+/** Why a tab is dimmed, its tip's words. */
+function whyDimmed(t: LinerTab, subject: LinerSubject): string {
+  if (subject.isRadio) return "Not for a radio station";
+  if (t === "artist")
+    return subject.compilation ? "A compilation, many artists" : "No artist named";
+  if (t === "album")
+    return subject.held === "artist" ? "Open one of their albums" : "No album named";
+  return "Follow what's playing for its track";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
@@ -112,7 +126,17 @@ export function LinerNotesScreen(): React.JSX.Element {
             size={onDisplayPage() ? "touch" : "md"}
             value={tab}
             onChange={setLinerTab}
-            options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
+            tipBelow
+            // every tab always, those with nothing to show dimmed ([ and ] skip them)
+            options={shownTabs().map((t) => {
+              const dimmed = !tabs.includes(t);
+              return {
+                value: t,
+                label: TAB_LABEL[t],
+                disabled: dimmed,
+                tip: dimmed ? whyDimmed(t, subject) : undefined,
+              };
+            })}
           />
         )}
         {/* at the right, over the column's edge: a find for another artist or album (0.18.0),

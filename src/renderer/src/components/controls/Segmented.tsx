@@ -27,6 +27,7 @@ export function Segmented<T extends string | number | boolean>({
   modal = false,
   size = "md",
   even = false,
+  tipBelow = false,
 }: {
   value: T;
   options: Array<SegmentedOption<T>>;
@@ -39,6 +40,9 @@ export function Segmented<T extends string | number | boolean>({
   /** Every option as wide as the widest, its label centered (a few tabs naming one thing's
    *  views, Liner Notes', where tabs of differing widths read as uneven). */
   even?: boolean;
+  /** The options' tips below them rather than above (a control at a screen's top, whose tips
+   *  above would run off it). */
+  tipBelow?: boolean;
 }): React.JSX.Element {
   const touch = size === "touch";
   return (
@@ -70,9 +74,10 @@ export function Segmented<T extends string | number | boolean>({
                   even && "justify-center",
                 ),
             !modal && "transition-colors",
-            opt.tip && "tip-top",
+            opt.tip && (tipBelow ? "tip-bottom" : "tip-top"),
+            // dimmed by its color, not the button's opacity, which faded its tip with it
             opt.disabled
-              ? "text-faint opacity-50 cursor-default"
+              ? "text-faint/50 cursor-default"
               : value === opt.value
                 ? "bg-accentdim text-accent"
                 : "text-dim hover:text-ink",
