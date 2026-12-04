@@ -3,6 +3,7 @@ import { cx } from "@/lib/format";
 import { useArtFallback } from "@/lib/artFallback";
 import { keepArt, shownBefore } from "@/lib/artKeep";
 import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
  * Artwork <img> that renders `fallback` when the URL is missing — or present
@@ -87,7 +88,9 @@ function underMask(el: Element): boolean {
 }
 
 function watchNear(el: Element, onNear: () => void): () => void {
-  if (!underMask(el)) return () => {};
+  // on a second screen every lazy picture takes the look-ahead (0.18.0): an iPad's Safari held a
+  // scrolling panel's pictures back until a touch (Liner Notes' row of an artist's albums)
+  if (!underMask(el) && !onDisplayPage()) return () => {};
   const root = scrollerOf(el);
   let entry = nearObservers.get(root);
   if (!entry) {
