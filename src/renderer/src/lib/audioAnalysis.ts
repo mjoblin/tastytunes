@@ -254,7 +254,11 @@ export function useAlbumDr(): Record<string, AlbumDr> {
     void tt
       .albumDrMap()
       .then((m) => useStore.getState().setAlbumDr(m))
-      .catch(() => {});
+      // a read that failed (a second screen's app restarting, say) is asked again by the next
+      // surface that opens, never kept as the map
+      .catch(() => {
+        if (loadedFor === ready) loadedFor = null;
+      });
   }, [ready]);
   return map;
 }

@@ -18,6 +18,10 @@ import { nameKey } from "@shared/keys";
  */
 const cache = new Lru<string, string | null>(3000);
 const pending = new Map<string, string>();
+/** A failed ask is asked again once, after RETRY_MS, before it is kept as "no picture" (a second
+ *  screen's read fails while its app restarts or the network blinks). */
+const failures = new Map<string, number>();
+const RETRY_MS = 5_000;
 const listeners = new Set<() => void>();
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 /** The index status the misses were answered from (module-wide: one change, one re-ask). */
@@ -38,11 +42,29 @@ function flush(): void {
   if (asked.length === 0) return;
   void tt.artistPictures(asked).then(
     (m) => {
-      for (const n of asked) cache.set(nameKey(n), m[n] ?? null);
+      for (const n of asked) {
+        cache.set(nameKey(n), m[n] ?? null);
+        failures.delete(nameKey(n));
+      }
       emit();
     },
     () => {
-      for (const n of asked) cache.set(nameKey(n), null);
+      const again: string[] = [];
+      for (const n of asked) {
+        const k = nameKey(n);
+        if ((failures.get(k) ?? 0) >= 1) {
+          failures.delete(k);
+          cache.set(k, null);
+        } else {
+          failures.set(k, 1);
+          again.push(n);
+        }
+      }
+      if (again.length)
+        setTimeout(() => {
+          for (const n of again) if (!cache.has(nameKey(n))) pending.set(nameKey(n), n);
+          flushTimer ??= setTimeout(flush, 0);
+        }, RETRY_MS);
       emit();
     },
   );
@@ -50,7 +72,8 @@ function flush(): void {
 
 function want(name: string): void {
   const k = nameKey(name);
-  if (!k || cache.has(k) || pending.has(k)) return;
+  // a name waiting out its retry (flush's failure) is asked by the retry alone
+  if (!k || cache.has(k) || pending.has(k) || failures.has(k)) return;
   pending.set(k, name);
   flushTimer ??= setTimeout(flush, 0);
 }

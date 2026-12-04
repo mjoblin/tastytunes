@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { BookOpen } from "lucide-react";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { AmbientArt } from "@/components/media/AmbientArt";
@@ -121,9 +122,12 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
     >
       <AmbientArt src={washOn ? (wash ?? null) : null} />
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
-        {screen === "liner-notes" && <LinerNotesScreen />}
-        {screen === "library" && <PageLibrary />}
-        {screen === "radio" && <PageRadio />}
+        {/* a screen that fails closes the sheet, back to the display, not the page gone dark */}
+        <SurfaceBoundary surface="this screen" shape="quiet" resetKey={screen} onFail={onClose}>
+          {screen === "liner-notes" && <LinerNotesScreen />}
+          {screen === "library" && <PageLibrary />}
+          {screen === "radio" && <PageRadio />}
+        </SurfaceBoundary>
       </div>
       <CloseButton
         label={sheetCloseLabel(screen)}

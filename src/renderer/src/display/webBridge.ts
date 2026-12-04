@@ -173,23 +173,21 @@ export function webBridge(): TastyTunesApi {
   // THE LINER NOTES SCREEN'S READS (0.18.0, step 6): answered by the app through the display
   // server's read route (POST, with the write route's checks: its name and its arguments in the
   // body, which has no address's length to outgrow), the window's own handlers behind the same
-  // switches; a read that fails answers empty, as the rest do
+  // switches. A read that fails REJECTS, as the window's call does: answered empty, a failure
+  // (the app restarting, the network blinking, a screen's cap reached) was kept as the answer, an
+  // album's measurements stored as null and the Library as empty until a reload
   const reads = Object.fromEntries(
     PAGE_READS.map((m) => [
       m,
       async (...args: unknown[]): Promise<unknown> => {
-        try {
-          const res = await fetch("/api/read", {
-            method: "POST",
-            credentials: "same-origin",
-            headers: { "content-type": "application/json", "x-tastytunes": "read" },
-            body: JSON.stringify({ m, a: args }),
-          });
-          if (res.ok) return (await res.json()) as unknown;
-        } catch {
-          // answered empty below
-        }
-        return LISTS.has(m) ? [] : null;
+        const res = await fetch("/api/read", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "content-type": "application/json", "x-tastytunes": "read" },
+          body: JSON.stringify({ m, a: args }),
+        });
+        if (!res.ok) throw new Error(`${m}: ${res.status}`);
+        return (await res.json()) as unknown;
       },
     ]),
   );

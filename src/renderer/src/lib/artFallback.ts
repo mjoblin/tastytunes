@@ -34,7 +34,12 @@ function lookup(artist: string, album: string, failed: string | null): Promise<s
     p = tt
       .albumArt(artist, album, failed)
       .then((u) => (u && /^https?:/i.test(u) ? artSrc(u, 240) : u))
-      .catch(() => null);
+      // a read that failed (a second screen's cap, its app restarting) is no answer: the card
+      // shows its placeholder now, and the next to ask asks again
+      .catch(() => {
+        memo.delete(key);
+        return null;
+      });
     memo.set(key, p);
   }
   return p;
