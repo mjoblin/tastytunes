@@ -9,6 +9,7 @@ import { useTransport } from "@/components/playback/Transport";
 import { usePlayhead } from "@/hooks/usePlayhead";
 import { useSeekScrub } from "@/hooks/useSeekScrub";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { useSeekHere } from "@/lib/pageSeek";
 
 /**
  * THE TRACK'S SHAPE AND ITS MEASURES (0.18.0, Liner Notes step 2), the right leaf's local part:
@@ -47,14 +48,18 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
   // keys after Tab, and the hold until the streamer's playhead catches up (useSeekScrub)
   const { position, duration } = usePlayhead();
   const t = useTransport(duration);
-  const { shownPosition, slider } = useSeekScrub(position, duration, t.seek);
+  // a second screen seeks where the app lets it steer, as its lyric lines do (lib/pageSeek), one
+  // seek as the finger lifts (the scrub's commit), the page's own bar's way
+  const page = onDisplayPage();
+  const pageSeek = useSeekHere();
+  const seek = page ? (secs: number): void => pageSeek?.(secs) : t.seek;
+  const { shownPosition, slider } = useSeekScrub(position, duration, seek);
   const { peakPath, rmsPath, loud } = useMemo(() => shapeOf(analysis), [analysis]);
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-shape>
       <Slider
         value={duration ? shownPosition / duration : 0}
-        // a second screen only looks (decision 0018): no seek from its page
-        disabled={!t.canSeek || !duration || onDisplayPage()}
+        disabled={!t.canSeek || !duration || (page && !pageSeek)}
         ariaLabel="Song position"
         keysAfterTab
         scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}

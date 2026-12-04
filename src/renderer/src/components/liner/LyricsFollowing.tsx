@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
@@ -27,14 +27,10 @@ export function LyricsFollowing(): React.JSX.Element | null {
   const page = onDisplayPage();
   const pageSeek = useSeekHere();
   const at = Math.max(currentIndex, 0);
-  // the window follows the sung line: its top a couple of lines above it
-  useEffect(() => {
-    const el = box.current;
-    const line = el?.querySelector<HTMLElement>(`[data-lyric-line="${at}"]`);
-    if (!el || !line) return;
-    const top = Math.max(0, line.offsetTop - SUNG_AT * LINE_PX);
-    el.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
-  }, [at, synced, reduced]);
+  // THE WINDOW FOLLOWS THE SUNG LINE, its top a couple of lines above it, by moving the lines (a
+  // transform, eased) rather than scrolling the clipped window: a smooth scroll of an overflow-hidden
+  // box jumped in Safari and lost its ease when asked again (0.18.0)
+  const offset = Math.max(0, at - SUNG_AT) * LINE_PX;
   if (!lyricsOn || status !== "ready" || result?.instrumental || !synced?.length) return null;
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-lyrics>
@@ -47,30 +43,40 @@ export function LyricsFollowing(): React.JSX.Element | null {
           maskImage: "linear-gradient(transparent, black 12%, black 85%, transparent)",
         }}
       >
-        {synced.map((line, i) => (
-          <button
-            key={`${line.t}-${i}`}
-            type="button"
-            tabIndex={Math.abs(i - at) <= SHOWN ? 0 : -1}
-            // the window seeks; a second screen where the app lets it steer (lib/pageSeek), and
-            // elsewhere on a page the lines are words
-            disabled={page && !pageSeek}
-            onClick={() =>
-              page ? pageSeek?.(line.t) : void tt.command({ type: "seek", positionSecs: line.t })
-            }
-            data-lyric-line={i}
-            data-current={i === currentIndex || undefined}
-            className={cx(
-              "block w-full truncate text-left text-[13.5px] rounded px-1.5 transition-colors",
-              i === currentIndex
-                ? "text-accent font-medium"
-                : "text-dim enabled:hover:text-ink enabled:hover:bg-veil",
-            )}
-            style={{ height: LINE_PX, lineHeight: `${LINE_PX}px` }}
-          >
-            {line.text || "♪"}
-          </button>
-        ))}
+        <div
+          data-lyric-lines
+          style={{
+            transform: `translateY(-${offset}px)`,
+            transition: reduced ? undefined : "transform 450ms cubic-bezier(0.2, 0.8, 0.2, 1)",
+          }}
+        >
+          {synced.map((line, i) => (
+            <button
+              key={`${line.t}-${i}`}
+              type="button"
+              tabIndex={Math.abs(i - at) <= SHOWN ? 0 : -1}
+              // the window seeks; a second screen where the app lets it steer (lib/pageSeek), and
+              // elsewhere on a page the lines are words
+              disabled={page && !pageSeek}
+              onClick={() =>
+                page ? pageSeek?.(line.t) : void tt.command({ type: "seek", positionSecs: line.t })
+              }
+              data-lyric-line={i}
+              data-current={i === currentIndex || undefined}
+              // the sung line lit more than by its color: semibold on a band of the accent, the
+              // rest a step quieter
+              className={cx(
+                "block w-full truncate text-left text-[13.5px] rounded-md px-2 transition-colors duration-300",
+                i === currentIndex
+                  ? "bg-accentdim text-accent font-semibold"
+                  : "text-faint enabled:hover:text-ink enabled:hover:bg-veil",
+              )}
+              style={{ height: LINE_PX, lineHeight: `${LINE_PX}px` }}
+            >
+              {line.text || "♪"}
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );

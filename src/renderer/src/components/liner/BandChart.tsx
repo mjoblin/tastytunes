@@ -126,139 +126,143 @@ export function BandChart({
             ))}
           </div>
         )}
-        <div ref={attach} className="relative flex-1 min-w-0" style={{ height }}>
-          {/* the years */}
-          {ticks.map((t) => (
-            <span
-              key={t.year}
-              aria-hidden
-              className={cx("absolute w-px", t.major ? "bg-edge" : "bg-edge/50")}
-              style={{ left: `${x(t.year)}%`, top: coversH - 2, bottom: 22 }}
-            />
-          ))}
-          {ticks
-            .filter((t) => t.major)
-            .map((t) => (
+        {/* the plot inset half a cover each side, so the first album's and the last's covers,
+            centered on their years, stay inside the chart (0.18.0: they reached the panel's edge) */}
+        <div className="flex-1 min-w-0" style={{ paddingInline: COVER / 2 }}>
+          <div ref={attach} className="relative" style={{ height }}>
+            {/* the years */}
+            {ticks.map((t) => (
               <span
-                key={`l${t.year}`}
+                key={t.year}
                 aria-hidden
-                className="absolute bottom-0 -translate-x-1/2 font-mono text-[10px] text-faint tabular-nums"
-                style={{ left: `${x(t.year)}%` }}
-              >
-                {t.year}
-              </span>
+                className={cx("absolute w-px", t.major ? "bg-edge" : "bg-edge/50")}
+                style={{ left: `${x(t.year)}%`, top: coversH - 2, bottom: 22 }}
+              />
             ))}
-          {/* the members */}
-          {rows.map((r, ri) =>
-            r.lanes.map((lane, li) =>
-              lane.map(({ m, key, others }) => {
-                const b = at(m.begin);
-                const e = until(m, now);
-                const top = rowTops[ri] + li * (BAR + 3);
-                return (
-                  <span
-                    key={`${m.name}|${m.begin ?? ""}|${ri}`}
-                    className={cx(
-                      "absolute rounded-[3px] overflow-hidden tip-bottom",
-                      m.additional && "band-hatch",
-                    )}
-                    style={{
-                      left: `${x(b)}%`,
-                      width: `max(3px, ${x(e) - x(b)}%)`,
-                      top,
-                      height: BAR,
-                      background: `var(--color-role-${key})`,
-                      opacity: m.additional ? 0.5 : 0.92,
-                    }}
-                    data-tip={memberTip(m, now)}
-                    data-liner-band-bar={m.name}
-                  >
-                    {others.map((o, i) => (
-                      <span
-                        key={o}
-                        aria-hidden
-                        className="absolute inset-x-0 h-[2.5px]"
-                        style={{ bottom: 1 + i * 3.5, background: `var(--color-role-${o})` }}
-                      />
-                    ))}
-                    {by === "instrument" &&
-                      (() => {
-                        // as much of the name as the bar holds, never cut (its tip says it whole)
-                        const fit = fitName(
-                          m.name,
-                          ((x(e) - x(b)) / 100) * plotW - LABEL_INSET,
-                          measure,
-                          shared,
-                        );
-                        return fit ? (
-                          <span
-                            className="absolute inset-y-0 left-1.5 flex items-center text-[10.5px] font-semibold text-bg whitespace-nowrap"
-                            data-liner-band-name={fit}
-                          >
-                            {fit}
-                          </span>
-                        ) : null;
-                      })()}
-                  </span>
-                );
-              }),
-            ),
-          )}
-          {/* the albums: a line where each came out, its cover above */}
-          {list.map((a, i) => {
-            const left = `${x(a.year as number)}%`;
-            const own = a.copy != null;
-            const tier = tiers[i];
-            const coverTop = 4 + (tierCount - 1 - tier) * (COVER + 5);
-            const named = a.note ? `${a.title} (${a.note})` : a.title;
-            return (
-              <div key={a.id} data-liner-band-album={a.title} data-owned={own || undefined}>
+            {ticks
+              .filter((t) => t.major)
+              .map((t) => (
                 <span
+                  key={`l${t.year}`}
                   aria-hidden
-                  className={cx(
-                    "absolute w-0 border-l",
-                    own ? "border-accent/90" : "border-dashed border-faint/70",
-                  )}
-                  style={{ left, top: coverTop + COVER, bottom: 22 + (solo ? 0 : 2) }}
-                />
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    setPeek(null);
-                    openAlbum(a, e);
-                  }}
-                  onPointerEnter={() => setPeek(a.id)}
-                  onPointerLeave={() => setPeek((p) => (p === a.id ? null : p))}
-                  // reached by Tab, as a tip shows on keyboard focus; a click's focus shows none
-                  onFocus={() => {
-                    if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
-                  }}
-                  onBlur={() => setPeek((p) => (p === a.id ? null : p))}
-                  aria-label={`${named}, ${a.year}${own ? ", in your library" : ", not in your library"}`}
-                  className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
-                  style={{ left, top: coverTop, width: COVER, height: COVER }}
+                  className="absolute bottom-0 -translate-x-1/2 font-mono text-[10px] text-faint tabular-nums"
+                  style={{ left: `${x(t.year)}%` }}
                 >
-                  <span className={cx("block w-full h-full", !own && "grayscale opacity-[0.38]")}>
-                    <ArtImage
-                      src={artSrc(a.cover, COVER)}
-                      lazy
-                      className="w-full h-full object-cover"
-                      fallback={<span className="block w-full h-full bg-raised" />}
-                    />
-                  </span>
-                </button>
-                {peek === a.id && (
-                  <AlbumPeek
-                    album={a}
-                    named={named}
-                    own={own}
-                    at={x(a.year as number)}
-                    top={coverTop + COVER + 8}
+                  {t.year}
+                </span>
+              ))}
+            {/* the members */}
+            {rows.map((r, ri) =>
+              r.lanes.map((lane, li) =>
+                lane.map(({ m, key, others }) => {
+                  const b = at(m.begin);
+                  const e = until(m, now);
+                  const top = rowTops[ri] + li * (BAR + 3);
+                  return (
+                    <span
+                      key={`${m.name}|${m.begin ?? ""}|${ri}`}
+                      className={cx(
+                        "absolute rounded-[3px] overflow-hidden tip-bottom",
+                        m.additional && "band-hatch",
+                      )}
+                      style={{
+                        left: `${x(b)}%`,
+                        width: `max(3px, ${x(e) - x(b)}%)`,
+                        top,
+                        height: BAR,
+                        background: `var(--color-role-${key})`,
+                        opacity: m.additional ? 0.5 : 0.92,
+                      }}
+                      data-tip={memberTip(m, now)}
+                      data-liner-band-bar={m.name}
+                    >
+                      {others.map((o, i) => (
+                        <span
+                          key={o}
+                          aria-hidden
+                          className="absolute inset-x-0 h-[2.5px]"
+                          style={{ bottom: 1 + i * 3.5, background: `var(--color-role-${o})` }}
+                        />
+                      ))}
+                      {by === "instrument" &&
+                        (() => {
+                          // as much of the name as the bar holds, never cut (its tip says it whole)
+                          const fit = fitName(
+                            m.name,
+                            ((x(e) - x(b)) / 100) * plotW - LABEL_INSET,
+                            measure,
+                            shared,
+                          );
+                          return fit ? (
+                            <span
+                              className="absolute inset-y-0 left-1.5 flex items-center text-[10.5px] font-semibold text-bg whitespace-nowrap"
+                              data-liner-band-name={fit}
+                            >
+                              {fit}
+                            </span>
+                          ) : null;
+                        })()}
+                    </span>
+                  );
+                }),
+              ),
+            )}
+            {/* the albums: a line where each came out, its cover above */}
+            {list.map((a, i) => {
+              const left = `${x(a.year as number)}%`;
+              const own = a.copy != null;
+              const tier = tiers[i];
+              const coverTop = 4 + (tierCount - 1 - tier) * (COVER + 5);
+              const named = a.note ? `${a.title} (${a.note})` : a.title;
+              return (
+                <div key={a.id} data-liner-band-album={a.title} data-owned={own || undefined}>
+                  <span
+                    aria-hidden
+                    className={cx(
+                      "absolute w-0 border-l",
+                      own ? "border-accent/90" : "border-dashed border-faint/70",
+                    )}
+                    style={{ left, top: coverTop + COVER, bottom: 22 + (solo ? 0 : 2) }}
                   />
-                )}
-              </div>
-            );
-          })}
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      setPeek(null);
+                      openAlbum(a, e);
+                    }}
+                    onPointerEnter={() => setPeek(a.id)}
+                    onPointerLeave={() => setPeek((p) => (p === a.id ? null : p))}
+                    // reached by Tab, as a tip shows on keyboard focus; a click's focus shows none
+                    onFocus={() => {
+                      if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
+                    }}
+                    onBlur={() => setPeek((p) => (p === a.id ? null : p))}
+                    aria-label={`${named}, ${a.year}${own ? ", in your library" : ", not in your library"}`}
+                    className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
+                    style={{ left, top: coverTop, width: COVER, height: COVER }}
+                  >
+                    <span className={cx("block w-full h-full", !own && "grayscale opacity-[0.38]")}>
+                      <ArtImage
+                        src={artSrc(a.cover, COVER)}
+                        lazy
+                        className="w-full h-full object-cover"
+                        fallback={<span className="block w-full h-full bg-raised" />}
+                      />
+                    </span>
+                  </button>
+                  {peek === a.id && (
+                    <AlbumPeek
+                      album={a}
+                      named={named}
+                      own={own}
+                      at={x(a.year as number)}
+                      top={coverTop + COVER + 8}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
       {!solo && <Legend rows={rows} />}
