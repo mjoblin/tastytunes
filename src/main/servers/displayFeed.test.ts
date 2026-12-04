@@ -133,7 +133,7 @@ describe("what a screen on the network may see", () => {
     for (const k of SHOWN_SETTINGS) expect(k in DEFAULT_SETTINGS).toBe(true);
   });
 
-  it("tells a page which library indexes are ready, by an opaque id and nothing of their servers", () => {
+  it("tells a page which library indexes are ready or rebuilding, by an opaque id and nothing of their servers", () => {
     const ready: MediaIndexStatus = {
       udn: "uuid:nas-1",
       serverName: "Shelf NAS",
@@ -169,6 +169,19 @@ describe("what a screen on the network may see", () => {
         updateId: null,
         recentAt: 1_700_000_100_000,
       },
+      // a library being built is named as building (with no build before it, the page has none)
+      {
+        udn: artIdOf("uuid:usb-2"),
+        serverName: "",
+        state: "building",
+        strategy: null,
+        tracks: 0,
+        albums: 0,
+        artists: 0,
+        builtAt: null,
+        updateId: null,
+        recentAt: 1_700_000_100_000,
+      },
     ]);
     const text = JSON.stringify(
       displayPush({ kind: "mediaIndex", statuses: [ready, building] }, art),
@@ -192,8 +205,13 @@ describe("what a screen on the network may see", () => {
       builtAt,
       updateId: 7,
     });
-    // building, then ready: the page's ready set gains it; rebuilt: its builtAt moves
-    expect(displayIndexes([at("building", null)])).toEqual([]);
+    // building, then ready: the page hears it building, then ready; rebuilt: its builtAt moves,
+    // and while it rebuilds the page hears the build it had (and keeps that build's library)
+    expect(displayIndexes([at("building", null)]).map((x) => x.state)).toEqual(["building"]);
+    expect(displayIndexes([at("building", 1)])[0]).toMatchObject({
+      state: "building",
+      builtAt: 1,
+    });
     const first = displayIndexes([at("ready", 1)]);
     const again = displayIndexes([at("ready", 2)]);
     expect(first).toHaveLength(1);

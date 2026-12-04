@@ -184,12 +184,14 @@ const powerOf = (p: SystemPower): SystemPower => ({ power: p.power });
  * while an index was building finds the file once the index is ready, not at the next track.
  */
 export function displayIndexes(statuses: readonly MediaIndexStatus[]): MediaIndexStatus[] {
+  // a library rebuilding is named too, with the build it had, so a page keeps that build's
+  // library through the rebuild and says it is updating (hooks/useIndexPools, display/PageLibrary)
   return statuses
-    .filter((s) => s.state === "ready")
+    .filter((s) => s.state === "ready" || s.state === "building")
     .map((s) => ({
       udn: artIdOf(s.udn),
       serverName: "",
-      state: "ready",
+      state: s.state,
       strategy: null,
       tracks: 0,
       albums: 0,

@@ -69,6 +69,8 @@ const mem: { filter: string; scroll: Record<LibraryTab, number> } = {
 
 export function PageLibrary(): React.JSX.Element {
   const pools = useIndexPools(true);
+  // a library rebuilding: the grid keeps the build it had (hooks/useIndexPools) and says so
+  const updating = useStore((s) => s.mediaIndex.some((x) => x.state === "building"));
   const index = useLensIndex(pools ?? NO_POOLS);
   const [view, setView] = useState(libraryView);
   const [filter, setFilterState] = useState(mem.filter);
@@ -188,6 +190,11 @@ export function PageLibrary(): React.JSX.Element {
           />
         </div>
       </header>
+      {updating && pools != null && (
+        <div data-page-library-updating className="microlabel px-8 pb-2 text-dim max-sm:px-4">
+          Updating your library
+        </div>
+      )}
       {pools == null ? (
         <Quiet>Reading your library</Quiet>
       ) : index.albums.length === 0 ? (
