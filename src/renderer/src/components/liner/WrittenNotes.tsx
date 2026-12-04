@@ -226,7 +226,7 @@ export function AlbumAbout({
     return <AskingLine className="pt-3" data-liner-album-asking />;
   if (!info) return null;
   return (
-    <div className="liner-arrive flex flex-col gap-3 pt-2" data-liner-album>
+    <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
       {(info.wikipediaUrl || info.musicbrainzUrl) && (
         <LinkRow>

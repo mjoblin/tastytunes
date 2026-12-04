@@ -43,7 +43,7 @@ export function ScanReader({
       open
       onClose={onClose}
       escapeCloses
-      label={`Scans of ${title}`}
+      label={`The booklet of ${title}`}
       className="w-[min(92vw,1400px)] h-[88vh] flex flex-col p-4"
     >
       {/* the arrows turn a spread: heard here, inside the modal that holds the keyboard */}

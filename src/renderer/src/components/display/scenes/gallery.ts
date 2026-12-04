@@ -16,13 +16,13 @@ export const GALLERY_KEY: SceneKey = {
   reads: [
     { shows: "The sleeve", means: "The album art, the track, the lyric line and its loudness." },
     { shows: "The poster", means: "Every track's loudness, the playing one in gold." },
-    { shows: "The booklet", means: "The release's scans, two pages at a time." },
+    { shows: "The booklet", means: "The album's booklet, two pages at a time." },
     { shows: "The artist", means: "Their mark, and a line of who they are." },
     { shows: "The wall", means: "Their albums, the ones in your library lit." },
     { shows: "One line", means: "Something you may not know about the track." },
   ],
   honesty: [
-    "The poster and the booklet need the album measured and its scans found; until then they are skipped.",
+    "The poster and the booklet need the album measured and its booklet found; until then they are skipped.",
   ],
 };
 

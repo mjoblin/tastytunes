@@ -49,7 +49,7 @@ export function AlbumRun({
       ? [focus.title, focus.year, `${ordinal(at)} of ${list.length} ${noun}`]
       : [focus.title, focus.year, focus.copy ? "In your library" : "Not in your library"];
   return (
-    <section className="liner-arrives flex flex-col gap-2 pt-1" data-liner-album-run={list.length}>
+    <section className="liner-arrives flex flex-col gap-2 pt-3" data-liner-album-run={list.length}>
       <div className="microlabel text-dim">Their albums</div>
       <ol className="flex items-end gap-1.5 h-[64px]" onMouseLeave={() => setOver(null)}>
         {list.map((a) => {

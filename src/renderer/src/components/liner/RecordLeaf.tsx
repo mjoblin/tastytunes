@@ -117,7 +117,9 @@ export function RecordLeaf({
             />
           )}
         </div>
-        <div className="flex flex-col gap-3 min-w-0">
+        {/* the head in three steps: the names, the facts (the chips and the etched line, close),
+            the notes (0.18.0: each group's parts nearer than the groups are to each other) */}
+        <div className="flex flex-col gap-2.5 min-w-0">
           <div className="flex flex-col gap-1">
             <div className={LINER_TITLE}>
               {/* names navigate (decision 0012): the album's to its page in the Library */}
@@ -508,7 +510,7 @@ function EtchedLine({
   ].filter((p): p is string => !!p);
   return (
     <div
-      className="pt-1 font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint"
+      className="-mt-1 font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint"
       data-liner-etched
     >
       {parts.join(FACT_SEP)}
