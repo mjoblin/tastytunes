@@ -203,12 +203,14 @@ export function PageLibrary(): React.JSX.Element {
           />
         </div>
       </header>
-      {updating && pools != null && (
+      {/* over the albums it has; a first build, with none yet, is the reading line below, never
+          "updating" over the line for no library */}
+      {updating && pools != null && index.albums.length > 0 && (
         <div data-page-library-updating className="microlabel px-8 pb-2 text-dim max-sm:px-4">
           Updating your library
         </div>
       )}
-      {pools == null ? (
+      {pools == null || (updating && index.albums.length === 0) ? (
         <Quiet>Reading your library</Quiet>
       ) : index.albums.length === 0 ? (
         <Quiet>Your albums show here once TastyTunes has read a library.</Quiet>

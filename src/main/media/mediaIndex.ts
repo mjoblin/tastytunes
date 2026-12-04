@@ -1238,8 +1238,11 @@ export function searchAllIndexes(query: string): MediaSearchAllGroup[] {
  * Artists/Albums lenses' feedstock. A snapshot copy: callers can't mutate
  * the index, and the renderer caches it keyed on builtAt signatures.
  */
-/** The last pools() answer and the stored indexes it was made from (see pools). */
+/** The pools answers last made, and the stored indexes each was made from (see pools). */
 let poolsMemo: { from: StoredIndex[]; out: MediaIndexPools[] } | null = null;
+let keptMemo: { from: StoredIndex[]; out: MediaIndexPools[] } | null = null;
+/** Each stored index's pool, made once: a stored index is never changed in place, only replaced. */
+const poolOf = new WeakMap<StoredIndex, MediaIndexPools>();
 
 /**
  * Every ready index's albums, artists and tracks, stamped with their server. SHARED AND
@@ -1251,48 +1254,74 @@ let poolsMemo: { from: StoredIndex[]; out: MediaIndexPools[] } | null = null;
  */
 export function pools(): MediaIndexPools[] {
   load();
-  const live = [...indexes.values()].filter((idx) => !building.has(idx.udn));
-  if (
-    poolsMemo &&
-    poolsMemo.from.length === live.length &&
-    poolsMemo.from.every((idx, i) => idx === live[i])
-  )
-    return poolsMemo.out;
-  const out: MediaIndexPools[] = [];
-  for (const idx of live) {
-    const stamp = (n: MediaNode): MediaNode => ({
-      ...n,
-      serverUdn: idx.udn,
-      serverName: idx.serverName,
-    });
-    // an album carries its arrival and its place in the server's own list (shared/recentlyAdded)
-    const arrived = arrivalsOf(idx.udn);
-    const ranks = recentRanks(idx.albums, idx.recent?.entries ?? []);
-    const stable = stableArt(idx);
-    // and which copy it is (0.18.0, shared/model/copies), from its own tracks
-    const owned = albumsWithOwnTracks(idx);
-    const album = (n: MediaNode, i: number): MediaNode => {
-      const at = arrived[arrivalKey(n, stable)] ?? 0;
-      const rank = ranks.get(i);
-      const own = owned[i].own;
-      return {
-        ...stamp(n),
-        ...(at > 0 ? { addedAt: at } : {}),
-        ...(rank != null ? { recentRank: rank } : {}),
-        ...(own.length > 0 ? { copy: albumCopyOf(n, own) } : {}),
-      };
+  return (poolsMemo = poolsFrom(
+    [...indexes.values()].filter((idx) => !building.has(idx.udn)),
+    poolsMemo,
+  )).out;
+}
+
+/**
+ * A SECOND SCREEN'S POOLS (0.18.0, Display on other screens): every stored index's, a rebuilding
+ * one's last build included. A page counts a rebuilding index by the build it had
+ * (useReadyIndexSig) and keeps that build's pools through the rebuild; a page opened during one
+ * (every page reloads when the app relaunches, and a rebuild often follows a launch) read pools()
+ * and got none, and showed "Updating your library" over the line for no library, with no album's
+ * tracks or Play in its Liner Notes. A page's plays find a moved id afresh in main. The window
+ * keeps pools(), which lets a rebuilding index go while its ids may be moving. Shared and
+ * read-only, as pools() is, each index's pool the same object in both.
+ */
+export function poolsKept(): MediaIndexPools[] {
+  load();
+  return (keptMemo = poolsFrom([...indexes.values()], keptMemo)).out;
+}
+
+function poolsFrom(
+  from: StoredIndex[],
+  memo: { from: StoredIndex[]; out: MediaIndexPools[] } | null,
+): { from: StoredIndex[]; out: MediaIndexPools[] } {
+  if (memo && memo.from.length === from.length && memo.from.every((idx, i) => idx === from[i]))
+    return memo;
+  return {
+    from,
+    out: from.map((idx) => {
+      let made = poolOf.get(idx);
+      if (!made) poolOf.set(idx, (made = poolMadeFrom(idx)));
+      return made;
+    }),
+  };
+}
+
+function poolMadeFrom(idx: StoredIndex): MediaIndexPools {
+  const stamp = (n: MediaNode): MediaNode => ({
+    ...n,
+    serverUdn: idx.udn,
+    serverName: idx.serverName,
+  });
+  // an album carries its arrival and its place in the server's own list (shared/recentlyAdded)
+  const arrived = arrivalsOf(idx.udn);
+  const ranks = recentRanks(idx.albums, idx.recent?.entries ?? []);
+  const stable = stableArt(idx);
+  // and which copy it is (0.18.0, shared/model/copies), from its own tracks
+  const owned = albumsWithOwnTracks(idx);
+  const album = (n: MediaNode, i: number): MediaNode => {
+    const at = arrived[arrivalKey(n, stable)] ?? 0;
+    const rank = ranks.get(i);
+    const own = owned[i].own;
+    return {
+      ...stamp(n),
+      ...(at > 0 ? { addedAt: at } : {}),
+      ...(rank != null ? { recentRank: rank } : {}),
+      ...(own.length > 0 ? { copy: albumCopyOf(n, own) } : {}),
     };
-    out.push({
-      udn: idx.udn,
-      serverName: idx.serverName,
-      albums: idx.albums.map(album),
-      artists: idx.artists.map(stamp),
-      tracks: idx.tracks.map(stamp),
-      ...(idx.profile ? { profile: idx.profile } : {}),
-    });
-  }
-  poolsMemo = { from: live, out };
-  return out;
+  };
+  return {
+    udn: idx.udn,
+    serverName: idx.serverName,
+    albums: idx.albums.map(album),
+    artists: idx.artists.map(stamp),
+    tracks: idx.tracks.map(stamp),
+    ...(idx.profile ? { profile: idx.profile } : {}),
+  };
 }
 
 /** Index-first server search with the live ContentDirectory search as fallback. */

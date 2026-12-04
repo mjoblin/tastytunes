@@ -59,7 +59,7 @@ import {
 } from "./broadcast";
 import { readPicked } from "../data/artistChoices";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
-import { pools } from "../media/mediaIndex";
+import { pools, poolsKept } from "../media/mediaIndex";
 import { browseChildrenOf } from "../media/upnpBrowser";
 import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
 
@@ -629,7 +629,9 @@ export const displayServer = new DisplayServer({
   // the Liner Notes screen's reads, answered by the window's own handlers (app/guard); the
   // stations a directory answer hands a screen are noted, the only ones it may play
   read: async (method, args) => {
-    const got = await pageRead(method, args);
+    // a page's library keeps a rebuilding index's last build, as its own rule counts it
+    // (media/mediaIndex poolsKept, useReadyIndexSig); the window's pools let it go
+    const got = method === "mediaIndexPools" ? poolsKept() : await pageRead(method, args);
     if (STATION_READS.has(method)) noteStations(got);
     return got;
   },

@@ -17,6 +17,7 @@ import {
   currentIdFor,
   ensureFresh,
   pools,
+  poolsKept,
   rebuild,
   revalidate,
   sameNode,
@@ -214,6 +215,27 @@ describe("a crawl the server stops answering partway, and one that can't count",
       server.failSearchFrom(null);
       await rebuild(server.host, listed);
       expect(kept()?.failure).toBeUndefined();
+    } finally {
+      await server.stop();
+    }
+  });
+
+  it("keeps a rebuilding index's last build for a second screen, as the window's pools let it go", async () => {
+    const server = await startFakeStreamer({ artists: 4 });
+    try {
+      const listed = await built(server);
+      await rebuild(server.host, listed);
+      const before = own();
+      expect(before?.albums.length ?? 0).toBeGreaterThan(0);
+      const run = rebuild(server.host, listed);
+      // building: gone from the window's, the page's keeps the very pool it had
+      expect(own()).toBeUndefined();
+      expect(poolsKept().find((p) => p.udn === "mock-udn-1")).toBe(before);
+      await run;
+      // built: one pool, the same object in both
+      expect(own()).toBeTruthy();
+      expect(own()).not.toBe(before);
+      expect(poolsKept().find((p) => p.udn === "mock-udn-1")).toBe(own());
     } finally {
       await server.stop();
     }
