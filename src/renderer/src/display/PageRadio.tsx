@@ -9,7 +9,9 @@ import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
+import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { playStation, wasDone } from "./control";
+import { useTapWait } from "./useTapWait";
 
 /**
  * RADIO ON A SECOND SCREEN (0.18.0): the window's Radio for a finger, over the page as Liner Notes
@@ -20,8 +22,6 @@ import { playStation, wasDone } from "./control";
  * page (main/app/display), and nothing is saved, hearted or kept as a preset from here.
  */
 
-/** A tap's tuning, given up if the stream never lands (the window's own wait, about). */
-const TUNING_MS = 15_000;
 /** How long a refused station's line stands. */
 const REFUSED_MS = 4_000;
 
@@ -95,16 +95,12 @@ export function PageRadio(): React.JSX.Element {
   }, [stations]);
 
   const playing = useStore((s) => playingStationName(s.playState));
-  const [tuning, setTuning] = useState<{ id: string; name: string } | null>(null);
-  useEffect(() => {
-    if (!tuning) return;
-    if (playing === nameKey(tuning.name)) {
-      setTuning(null);
-      return;
-    }
-    const t = setTimeout(() => setTuning(null), TUNING_MS);
-    return () => clearTimeout(t);
-  }, [tuning, playing]);
+  // a tap's tuning until the station plays, given up after the window's own wait if the stream
+  // never lands (display/useTapWait, hooks/useStationTuning's one number)
+  const { tapped: tuning, tap } = useTapWait<{ id: string; name: string }>(
+    (t) => playing === nameKey(t.name),
+    TUNING_WINDOW_MS,
+  );
   // a station the app refused (one a directory answer never named this run, after a relaunch, or
   // the streamer gone) says so for a moment, rather than its spinner simply stopping
   const [refused, setRefused] = useState(false);
@@ -114,12 +110,9 @@ export function PageRadio(): React.JSX.Element {
     return () => clearTimeout(t);
   }, [refused]);
   const play = (st: RadioStation): void => {
-    setTuning({ id: st.uuid, name: st.name });
     setRefused(false);
-    void playStation(st.uuid).then((answer) => {
-      if (wasDone(answer)) return;
-      setTuning(null);
-      setRefused(true);
+    void tap({ id: st.uuid, name: st.name }, () => playStation(st.uuid)).then((answer) => {
+      if (!wasDone(answer)) setRefused(true);
     });
   };
 

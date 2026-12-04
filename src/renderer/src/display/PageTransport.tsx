@@ -62,6 +62,7 @@ import {
   wasDone,
   type ButtonVerb,
 } from "./control";
+import { ROW_TAP_WAIT_MS, useTapWait } from "./useTapWait";
 import { whyDark } from "./dark";
 import { dropWhenAway, holdPress, RING_BACK_MS, STANDBY_HOLD_MS, type HoldPress } from "./hold";
 import {
@@ -1389,25 +1390,14 @@ function PlaylistRows({
   rows: DisplayPlaylistRow[];
   cards: boolean;
 }): React.JSX.Element {
-  // the tap's own answer, sooner than the line's first word of loading
-  const [asked, setAsked] = useState<string | null>(null);
+  // the tap's own answer, sooner than the line's first word of loading (display/useTapWait): it
+  // has landed once any playlist is loading
   const running = rows.find((r) => r.loading != null)?.id ?? null;
-  useEffect(() => {
-    if (asked == null) return;
-    if (running != null) {
-      setAsked(null);
-      return;
-    }
-    const t = setTimeout(() => setAsked(null), TUNING_MS);
-    return () => clearTimeout(t);
-  }, [asked, running]);
+  const { tapped: asked, tap } = useTapWait<string>(() => running != null, ROW_TAP_WAIT_MS);
   const loadingId = running ?? asked;
   const press = useSaidPress();
   const play = (id: string): void => {
-    setAsked(id);
-    void press(() => playPlaylist(id)).then((answer) => {
-      if (!answer || !("done" in answer)) setAsked(null);
-    });
+    void tap(id, () => press(() => playPlaylist(id)));
   };
   const loadingRow = rows.find((r) => r.loading != null) ?? null;
   const stop = (e?: React.MouseEvent): void => {
@@ -1486,9 +1476,6 @@ function PlaylistRows({
   );
 }
 
-/** How long a tapped preset shows it is tuning before the app's answer: recallWatch's clock. */
-const TUNING_MS = 8_000;
-
 /** The presets' rows, as the menu bar panel draws them (their slot numbers, the playing one lit):
  *  a tap recalls at once, the row tuning until it lights, or says it came to nothing. */
 function PresetRows({
@@ -1500,25 +1487,16 @@ function PresetRows({
 }): React.JSX.Element {
   const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
-  const [tuning, setTuning] = useState<number | null>(null);
-  const answered = rows.find((p) => p.id === tuning && (p.lit || p.dead)) != null;
-  useEffect(() => {
-    if (tuning == null) return;
-    if (answered) {
-      setTuning(null);
-      return;
-    }
-    const t = setTimeout(() => setTuning(null), TUNING_MS);
-    return () => clearTimeout(t);
-  }, [tuning, answered]);
-  // as the favorites' rows: the spinner ends on an answer that isn't "done" (it spun eight seconds
-  // for a tap refused or never heard), and a busy answer is asked once more
+  // tuning until it lights or the app finds it loaded nothing (display/useTapWait); as the
+  // favorites' rows, the spinner ends on an answer that isn't "done" (it spun eight seconds for a
+  // tap refused or never heard), and a busy answer is asked once more
+  const { tapped: tuning, tap } = useTapWait<number>(
+    (id) => rows.some((p) => p.id === id && (p.lit || p.dead)),
+    ROW_TAP_WAIT_MS,
+  );
   const press = useSaidPress();
   const play = (id: number): void => {
-    setTuning(id);
-    void press(() => steer("playPreset", id)).then((answer) => {
-      if (!wasDone(answer)) setTuning(null);
-    });
+    void tap(id, () => press(() => steer("playPreset", id)));
   };
   if (cards)
     return (
@@ -1589,23 +1567,14 @@ function FavoriteRows({
 }): React.JSX.Element {
   const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
-  const [tuning, setTuning] = useState<string | null>(null);
-  const landed = rows.find((f) => f.key === tuning)?.playing === true;
-  useEffect(() => {
-    if (tuning == null) return;
-    if (landed) {
-      setTuning(null);
-      return;
-    }
-    const t = setTimeout(() => setTuning(null), TUNING_MS);
-    return () => clearTimeout(t);
-  }, [tuning, landed]);
+  // tuning until it plays (display/useTapWait)
+  const { tapped: tuning, tap } = useTapWait<string>(
+    (key) => rows.find((f) => f.key === key)?.playing === true,
+    ROW_TAP_WAIT_MS,
+  );
   const press = useSaidPress();
   const play = (key: string): void => {
-    setTuning(key);
-    void press(() => playFavorite(key)).then((answer) => {
-      if (!wasDone(answer)) setTuning(null);
-    });
+    void tap(key, () => press(() => playFavorite(key)));
   };
   // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
   // there is more than one; All shows each kind under its heading, in the window's order
