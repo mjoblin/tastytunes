@@ -8,7 +8,7 @@
  * check on onset patterns, and the drop detector (findDrops) on feature strips.
  */
 import { describe, expect, it } from "vitest";
-import { dropClears, findDrops, trackBeats, type Beats } from "./features";
+import { dropClears, findDrops, trackBeats, type Beats, type DropTrace } from "./features";
 import type { Strip } from "./featureStrip";
 import { analyzeOnsets, ONSET_HOP_MS, type Onsets } from "./onsets";
 import { drumTrack } from "./__fixtures__/synthAudio";
@@ -241,5 +241,21 @@ describe("findDrops and dropClears: a sweep into the lull", () => {
 
   it("keeps no drop when the stretch before the beat goes is flat", () => {
     expect(findDrops(strip(false), noOnsets, null).at).toHaveLength(0);
+  });
+
+  it("says why in its trace: the falling sweep read and kept, the flat one walked but not taken", () => {
+    const steps = (falling: boolean): DropTrace[] => {
+      const out: DropTrace[] = [];
+      findDrops(strip(falling), noOnsets, null, (t) => {
+        if (t.r === 440) out.push(t);
+      });
+      return out;
+    };
+    const fell = steps(true);
+    expect(fell.map((t) => t.step)).toEqual(["candidate", "kept"]);
+    expect(fell[0]).toMatchObject({ chillWindows: 3, sweep: 5, plain: false });
+    const flat = steps(false);
+    expect(flat.map((t) => t.step)).toEqual(["no tier"]);
+    expect(flat[0]).toMatchObject({ chillWindows: 3, sweepWalked: 5, sweep: 0 });
   });
 });

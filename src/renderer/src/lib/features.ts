@@ -752,7 +752,14 @@ function assembleSections(
  *  while the pads play on). The bytes are dB-linear: differences, never ratios. Every drop
  *  clearing the loosest tier is kept with its chill, breath and cut, and the display picks
  *  the tier (settings.displayDrops): how much lull a drop needs is taste and genre. */
-export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Drops {
+export function findDrops(
+  strip: Strip,
+  onsets: Onsets,
+  beats: Beats | null,
+  /** Each return frame's reading as findDrops judges it (dev/drop-why.mjs asks why a moment is
+   *  or is not a drop); nothing is read for it unless given. */
+  trace?: (t: DropTrace) => void,
+): Drops {
   const fps = strip.fps;
   const n = strip.loud.length;
   const loud = new Float32Array(n);
@@ -799,16 +806,29 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
   for (let r = fps * 2; r + fps * 4.5 <= n; r++) {
     const afterLoud = meanLoud(r, r + fps * 1.5);
     const afterBass = beatLevel(r, r + fps * 3);
-    if (afterLoud < 0.3) continue; // the return has to have energy
+    if (afterLoud < 0.3) {
+      // the return has to have energy
+      trace?.({ r, step: "quiet", afterLoud, afterBass });
+      continue;
+    }
     // r is the first frame of the return: the level on, the bass back in this frame, the half
     // second after it on on average (a sparse beat dips between kicks, so frame by frame would
     // miss it) with the beat present through it, and the frame before it off
     const onLevel = (f: number): boolean => loud[f] >= afterLoud - 0.05;
     const on = (f: number): boolean => onLevel(f) && bass[f] >= afterBass - 0.3;
-    if (!on(r) || on(r - 1) || meanLoud(r, r + W) < afterLoud - 0.05) continue;
-    if (maxBass(r, r + W) < afterBass - 0.15) continue;
+    if (!on(r) || on(r - 1) || meanLoud(r, r + W) < afterLoud - 0.05) {
+      trace?.({ r, step: "not a return", afterLoud, afterBass });
+      continue;
+    }
+    if (maxBass(r, r + W) < afterBass - 0.15) {
+      trace?.({ r, step: "beat not back", afterLoud, afterBass });
+      continue;
+    }
     // sudden: already at the level of what follows, not a fade-in
-    if (afterLoud < meanLoud(r + fps * 1.5, r + fps * 4.5) - 0.06) continue;
+    if (afterLoud < meanLoud(r + fps * 1.5, r + fps * 4.5) - 0.06) {
+      trace?.({ r, step: "fade-in", afterLoud, afterBass });
+      continue;
+    }
     // walk back through the lull in half-second windows, two ways: reduced, and near silent.
     // A PICKUP right before the slam is stepped over: up to a second and a half of beat that
     // arrives after the lull and before the return (By My Side, 2:39: a second of bass silence,
@@ -832,7 +852,10 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
       }
       chillMax++;
     }
-    if (chillMax === 0) continue;
+    if (chillMax === 0) {
+      trace?.({ r, step: "no lull", afterLoud, afterBass, pickup, chillWindows: 0 });
+      continue;
+    }
     // A SWEEP INTO THE LULL (0.18.0): when the beat has been gone at least a second right before
     // the return, the lull runs on back through up to eight more seconds of windows whose bass
     // sits 12 dB or more under the return's, so long as the bass falls toward the return (the
@@ -844,6 +867,8 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
     // 166 drops across a library); a walk that reached its cap is not extended (two "drops"
     // appeared after more than a minute of quiet)
     let sweep = 0;
+    /** The windows the sweep walked, before its fall was asked. */
+    let sweepWalked = 0;
     if (chillMax >= 2 && chillMax < 120) {
       /** The sweep's windows' bass maxima, nearest the return first. */
       const swept: number[] = [];
@@ -855,6 +880,7 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
         sweep++;
       }
       const mean = (x: number[]): number => x.reduce((t, v) => t + v, 0) / Math.max(1, x.length);
+      sweepWalked = sweep;
       if (sweep < 2 || mean(swept.slice(-2)) - mean(swept.slice(0, 2)) < 0.05) sweep = 0;
     }
     /** Where the lull ends: the return, or the pickup's first frame. */
@@ -927,15 +953,33 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
     // read with the sweep, and without it, to know whether the return stands on its own
     const plainLull = lullOf(chillMax);
     const lull = sweep > 0 ? Math.max(plainLull, lullOf(chillMax + sweep)) : plainLull;
-    if (!lull) continue;
+    const walk = {
+      afterLoud,
+      afterBass,
+      pickup,
+      chillWindows: chillMax,
+      sweepWalked,
+      sweep,
+      riser,
+      lull,
+      plainLull,
+    };
+    if (!lull) {
+      trace?.({ r, step: "no music before", ...walk });
+      continue;
+    }
     const chill = (lull * W) / fps;
     const breath = (Math.min(breathMax, lull) * W) / fps;
     const cutFrames = Math.max(cutFrom(r - 1), riser > 0 ? cutFrom(gaspEnd - 1) : 0);
     const cut = cutFrames / fps;
-    if (!clearsAny(chill, breath, cut)) continue;
+    if (!clearsAny(chill, breath, cut)) {
+      trace?.({ r, step: "no tier", ...walk, chill, breath, cut });
+      continue;
+    }
     const plain =
       plainLull > 0 &&
       clearsAny((plainLull * W) / fps, (Math.min(breathMax, plainLull) * W) / fps, cut);
+    trace?.({ r, step: "candidate", ...walk, chill, breath, cut, plain });
     // how hard it hits: the level's return, or the bass's (a break where only the beat left
     // is a small step in level and a huge one in bass)
     const scoreOf = (k: number): number => {
@@ -996,6 +1040,12 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
       .sort((a, c) => Number(c.plain) - Number(a.plain) || c.score - a.score)
       .slice(0, 16)
       .sort((a, c) => a.r - c.r);
+  if (trace)
+    for (const c of cands) {
+      if (kept.includes(c)) continue;
+      const by = kept.find((k) => Math.abs(c.r - k.r) < fps * 6);
+      trace(by ? { r: c.r, step: "displaced", by: by.r } : { r: c.r, step: "capped" });
+    }
   // THE INSTANT: the return frame, placed on the moment the listener calls the drop. A
   // pickup bar often precedes the drop proper (the bass slams, gaps for a fill for a few tenths,
   // and the drop lands on the next downbeat): when the beat grid
@@ -1066,14 +1116,53 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
     for (let f = Math.max(0, a); f < Math.min(n, z); f++) mn = Math.min(mn, bass[f]);
     return mn;
   };
+  const at = Float32Array.from(kept, (c) => instant(c));
+  if (trace) kept.forEach((c, i) => trace({ r: c.r, step: "kept", at: at[i] }));
   return {
     buildFrom: Float32Array.from(kept, (c) => c.buildFrom),
-    at: Float32Array.from(kept, (c) => instant(c)),
+    at,
     strength: Float32Array.from(kept, (c) => c.score),
     chill: Float32Array.from(kept, (c) => c.chill),
     breath: Float32Array.from(kept, (c) => c.breath),
     cut: Float32Array.from(kept, (c) => c.cut),
   };
+}
+
+/** A return frame's reading in findDrops, for dev/drop-why.mjs: the step it stopped at (or, for
+ *  a candidate, what became of it), with what it had read by then. Levels are the strip's 0 to 1
+ *  (60 dB); window counts are half-seconds; chill, breath and cut are seconds. */
+export interface DropTrace {
+  /** The return's frame. */
+  r: number;
+  step:
+    | "quiet"
+    | "not a return"
+    | "beat not back"
+    | "fade-in"
+    | "no lull"
+    | "no music before"
+    | "no tier"
+    | "candidate"
+    | "kept"
+    | "displaced"
+    | "capped";
+  afterLoud?: number;
+  afterBass?: number;
+  pickup?: number;
+  chillWindows?: number;
+  sweepWalked?: number;
+  sweep?: number;
+  riser?: number;
+  lull?: number;
+  plainLull?: number;
+  chill?: number;
+  breath?: number;
+  cut?: number;
+  plain?: boolean;
+  /** Kept: the drop's instant, in seconds. */
+  at?: number;
+  /** Displaced: the kept return's frame within six seconds. */
+  by?: number;
 }
 
 /** How much lull a drop needs, by the display's taste: seconds of chill, OR seconds of
