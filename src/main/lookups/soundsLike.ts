@@ -2,6 +2,7 @@ import {
   albumCopyOf,
   albumsWithOwnTracks,
   audioAnalysisKey,
+  type AlbumCopy,
   type AlbumSound,
   type MediaIndexPools,
   type MediaNode,
@@ -18,6 +19,13 @@ import { titleCore } from "./releaseMatch";
  * most of its tracks are measured. Close is near in all five at once, each measure scaled by how
  * much it varies across the library, the tonal balance weighted as the other four together. An
  * album is named once however many copies of it the library holds.
+ *
+ * MUSIC FIRST, THEN SOUND (0.18.0): the measures alone found albums mastered alike (a 2004 pop-rock
+ * record beside a heavy-metal one and a dance-pop one), so where the albums' genres are given
+ * (lookups/groupGenres: MusicBrainz's curated genres of each album's release group, else its
+ * artist's) an album is named only beside albums sharing a genre with it, those sharing half or
+ * more of their genres first, each tier in order of sound. An album whose genres aren't known yet
+ * names none.
  */
 
 /** A track's sound as the store's summary holds it; null when not measured with its strip. */
@@ -59,20 +67,32 @@ export function albumSound(tracks: readonly MediaNode[], soundOf: TrackSound): A
 function soundsOf(
   pools: readonly MediaIndexPools[],
   soundOf: TrackSound,
-): Array<{ album: MediaNode; key: string; sound: AlbumSound }> {
-  const out: Array<{ album: MediaNode; key: string; sound: AlbumSound }> = [];
+): Array<{ album: MediaNode; key: string; copy: AlbumCopy; sound: AlbumSound }> {
+  const out: Array<{ album: MediaNode; key: string; copy: AlbumCopy; sound: AlbumSound }> = [];
   const seen = new Set<string>();
   for (const pool of pools)
     for (const { album, own } of albumsWithOwnTracks(pool)) {
       if (own.length === 0 || !album.serverUdn) continue;
-      const key = (album.copy ?? albumCopyOf(album, own)).key;
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const copy = album.copy ?? albumCopyOf(album, own);
+      if (seen.has(copy.key)) continue;
+      seen.add(copy.key);
       const sound = albumSound(own, soundOf);
-      if (sound) out.push({ album, key, sound });
+      if (sound) out.push({ album, key: copy.key, copy, sound });
     }
   return out;
 }
+
+/** The share of their genres two albums have in common (shared over all named, 0 to 1). */
+export function genreShare(a: readonly string[], b: readonly string[]): number {
+  const x = new Set(a.map((g) => nameKey(g)));
+  const y = new Set(b.map((g) => nameKey(g)));
+  const shared = [...x].filter((g) => y.has(g)).length;
+  const all = new Set([...x, ...y]).size;
+  return all === 0 ? 0 : shared / all;
+}
+
+/** A share at or over which two albums' genres are close: their first tier. */
+const CLOSE_SHARE = 0.5;
 
 /** The spread of a measure across the albums (at least a small floor, so one that hardly varies
  *  doesn't swamp the rest). */
@@ -87,17 +107,30 @@ export function soundsLike(
   key: string,
   pools: readonly MediaIndexPools[],
   soundOf: TrackSound,
+  /** An album's genres, where they are given: null while not known (none named then), [] for none
+   *  curated (named beside none). Without it, the sound alone. */
+  genresOf?: (copy: AlbumCopy) => string[] | null,
 ): SoundsLike | null {
   const all = soundsOf(pools, soundOf);
   const self = all.find((a) => a.key === key);
   if (!self) return null;
+  const selfGenres = genresOf ? genresOf(self.copy) : null;
+  if (genresOf && !selfGenres?.length) return null;
   // the album itself, in any edition (its other copies, "Rumours (Deluxe Edition)" for
   // "Rumours"), by its artist and its title without what an edition adds; another artist's album
   // of the same title ("Greatest Hits") is another album
   const same = (a: (typeof all)[number]): boolean =>
     nameKey(a.album.artist) === nameKey(self.album.artist) &&
     titleCore(a.album.title) === titleCore(self.album.title);
-  const others = all.filter((a) => a.key !== key && !same(a));
+  // where genres are given, only an album sharing one (its share kept for the tiers)
+  const shareOf = new Map<string, number>();
+  const others = all.filter((a) => {
+    if (a.key === key || same(a)) return false;
+    if (!genresOf || !selfGenres) return true;
+    const share = genreShare(selfGenres, genresOf(a.copy) ?? []);
+    shareOf.set(a.key, share);
+    return share > 0;
+  });
   if (others.length === 0) return { self: self.sound, near: [] };
   const sDr = spread(
     all.map((a) => a.sound.dr),
@@ -134,7 +167,12 @@ export function soundsLike(
   // nearest copy kept, its picture taken from a twin when it has none
   const near: Array<{ a: (typeof all)[number]; artUrl: string | null }> = [];
   const at = new Map<string, number>();
-  for (const { a } of others.map((a) => ({ a, d: distance(a.sound) })).sort((p, q) => p.d - q.d)) {
+  // the close genres' tier first (where genres are given), each tier in order of sound
+  const tier = (a: (typeof all)[number]): number =>
+    genresOf && (shareOf.get(a.key) ?? 0) < CLOSE_SHARE ? 1 : 0;
+  for (const { a } of others
+    .map((a) => ({ a, t: tier(a), d: distance(a.sound) }))
+    .sort((p, q) => p.t - q.t || p.d - q.d)) {
     const name = `${nameKey(a.album.artist)}|${nameKey(a.album.title)}`;
     const was = at.get(name);
     if (was != null) {

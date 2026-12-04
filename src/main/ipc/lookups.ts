@@ -1,4 +1,6 @@
 import { soundsLike } from "../lookups/soundsLike";
+import { genresOfGroup, keptGenres } from "../lookups/groupGenres";
+import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf } from "../lookups/influences";
 import { BrowserWindow, session } from "electron";
@@ -349,12 +351,18 @@ export function registerLookupsIpc(): void {
       );
     return { influences: mark(info.wikidataFacts?.influences ?? []), followers: mark(followers) };
   });
-  // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries alone,
-  // asking nothing; not behind Liner notes, since nothing leaves the machine
+  // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
+  // the albums' kept genres (lookups/groupGenres), asking nothing as it is read
   handle(IPC.soundsLike, (_e, ref: AlbumReleaseRef) => {
     if (!isReleaseRef(ref)) return null;
     const c = copyOfRef(ref, mediaIndex.pools());
-    return c ? soundsLike(c.key, mediaIndex.pools(), trackSound) : null;
+    const kept = keptGenres();
+    return c
+      ? soundsLike(c.key, mediaIndex.pools(), trackSound, (copy) => {
+          const group = matchedGroupOf(copy);
+          return group ? genresOfGroup(group, kept) : null;
+        })
+      : null;
   });
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,

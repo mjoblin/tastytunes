@@ -11,7 +11,8 @@ import { listeningRecord } from "../data/listeningRecord";
 import { heldByLater, matchOf, type AlbumMatch } from "../data/albumMatches";
 import * as mediaIndex from "../media/mediaIndex";
 import { matchAlbum, matchDeps } from "./albumMatch";
-import { releasesHaveRoom } from "./releaseAnswers";
+import { matchedGroupOf, releasesHaveRoom } from "./releaseAnswers";
+import { genrePassDeps, runGenrePass } from "./groupGenres";
 
 /**
  * EVERY ALBUM MATCHED, QUIETLY (0.18.0, Liner Notes step 1): a pass over the ready
@@ -202,6 +203,19 @@ export function albumMatchPassAfterIndex(): void {
   settle.unref?.();
 }
 
+/** The release groups the library's albums are matched to, each once, in the indexes' order: the
+ *  genres pass's (lookups/groupGenres). */
+function matchedGroups(): string[] {
+  const out = new Set<string>();
+  for (const pool of mediaIndex.pools())
+    for (const { album, own } of albumsWithOwnTracks(pool)) {
+      if (own.length === 0) continue;
+      const group = matchedGroupOf(album.copy ?? albumCopyOf(album, own));
+      if (group) out.add(group);
+    }
+  return [...out];
+}
+
 async function pass(): Promise<void> {
   if (running) {
     again = true;
@@ -214,6 +228,10 @@ async function pass(): Promise<void> {
       report(
         `album matches: ${r.matched} matched, ${r.none} with no release agreeing, ${r.unfinished} left for a later session, ${r.unanswered} unanswered${r.ended ? ` (ended: ${r.ended})` : ""}`,
       );
+    // and the genres of each matched album's release group, for Sounds like (lookups/groupGenres)
+    const g = await runGenrePass(genrePassDeps(matchedGroups, deps.on, sleep));
+    if (g.asked || g.unanswered)
+      report(`album genres: ${g.asked} release groups asked, ${g.unanswered} unanswered`);
   } catch {
     // the next pass asks again
   } finally {

@@ -127,6 +127,50 @@ describe("sounds like, in your library", () => {
     expect(near?.near.map((n) => n.copy.title)).toEqual(["Also Warm", "Bright Record"]);
     expect(near?.near[0].copy.artUrl).toBe("http://pi/e.jpg");
   });
+
+  // MUSIC FIRST, THEN SOUND: with genres given, only albums sharing one, the close ones first
+  const genres: Record<string, string[] | null> = {
+    a: ["pop rock", "rock"],
+    b: ["heavy metal", "hard rock"],
+    c: ["pop rock", "rock", "new wave"],
+  };
+  const idOf = (copy: { key: string }): string =>
+    albums.find((x) => albumKeyOf(x, tracks) === copy.key)?.id ?? "";
+  const genresOf = (copy: { key: string }): string[] | null => genres[idOf(copy)] ?? null;
+
+  it("with genres given, names only albums sharing one, however close their sound", () => {
+    const near = soundsLike(albumKeyOf(warm, tracks), pools, soundOf, genresOf);
+    // the warm one is nearest in sound, but heavy metal shares nothing with pop rock
+    expect(near?.near.map((n) => n.copy.title)).toEqual(["Bright Record"]);
+  });
+
+  it("puts the albums sharing half or more of their genres before the rest, each in order of sound", () => {
+    const share: Record<string, string[] | null> = {
+      ...genres,
+      b: ["rock", "heavy metal", "hard rock", "metal"],
+    };
+    const near = soundsLike(
+      albumKeyOf(warm, tracks),
+      pools,
+      soundOf,
+      (copy) => share[idOf(copy)] ?? null,
+    );
+    // Bright shares two of three (close), Also Warm one of five: Bright first despite its sound
+    expect(near?.near.map((n) => n.copy.title)).toEqual(["Bright Record", "Also Warm"]);
+  });
+
+  it("names none for an album whose genres aren't known yet, or that has none", () => {
+    expect(
+      soundsLike(albumKeyOf(warm, tracks), pools, soundOf, (copy) =>
+        idOf(copy) === "a" ? null : ["rock"],
+      ),
+    ).toBeNull();
+    expect(
+      soundsLike(albumKeyOf(warm, tracks), pools, soundOf, (copy) =>
+        idOf(copy) === "a" ? [] : ["rock"],
+      ),
+    ).toBeNull();
+  });
 });
 
 const albumKeyOf = (alb: MediaNode, all: readonly MediaNode[]): string =>
