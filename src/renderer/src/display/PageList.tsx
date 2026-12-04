@@ -16,7 +16,8 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
 import { playFavorite, playPlaylist, steer } from "./control";
-import { ROW_TAP_WAIT_MS, useTapWait } from "./useTapWait";
+import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
+import { useTapWait } from "./useTapWait";
 import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
 import { keepListView, listView, type ListTab, type ListView } from "./pageSettings";
 import { useSaidPress } from "./pagePress";
@@ -312,7 +313,7 @@ function PlaylistRows({
   // the tap's own answer, sooner than the line's first word of loading (display/useTapWait): it
   // has landed once any playlist is loading
   const running = rows.find((r) => r.loading != null)?.id ?? null;
-  const { tapped: asked, tap } = useTapWait<string>(() => running != null, ROW_TAP_WAIT_MS);
+  const { tapped: asked, tap } = useTapWait<string>(() => running != null, TUNING_WINDOW_MS);
   const loadingId = running ?? asked;
   const press = useSaidPress();
   const play = (id: string): void => {
@@ -407,11 +408,11 @@ function PresetRows({
   const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
   // tuning until it lights or the app finds it loaded nothing (display/useTapWait); as the
-  // favorites' rows, the spinner ends on an answer that isn't "done" (it spun eight seconds for a
-  // tap refused or never heard), and a busy answer is asked once more
+  // favorites' rows, the spinner ends on an answer that isn't "done" (it spun its whole wait for
+  // a tap refused or never heard), and a busy answer is asked once more
   const { tapped: tuning, tap } = useTapWait<number>(
     (id) => rows.some((p) => p.id === id && (p.lit || p.dead)),
-    ROW_TAP_WAIT_MS,
+    TUNING_WINDOW_MS,
   );
   const press = useSaidPress();
   const play = (id: number): void => {
@@ -489,7 +490,7 @@ function FavoriteRows({
   // tuning until it plays (display/useTapWait)
   const { tapped: tuning, tap } = useTapWait<string>(
     (key) => rows.find((f) => f.key === key)?.playing === true,
-    ROW_TAP_WAIT_MS,
+    TUNING_WINDOW_MS,
   );
   const press = useSaidPress();
   const play = (key: string): void => {

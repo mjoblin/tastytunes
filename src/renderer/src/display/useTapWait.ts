@@ -7,12 +7,16 @@ import { wasDone } from "./control";
  * station) shows it is on its way until what it asked for has landed, gives up after a while (a
  * dead stream, a recall that loaded nothing), and stops at once on an answer that isn't "done" (a
  * refusal, or no answer at all). One home for the page's four, which each wrote it out with its own
- * state and timer. How long it waits is the caller's: Radio's station the window's one number
- * (hooks/useStationTuning TUNING_WINDOW_MS), the list's rows ROW_TAP_WAIT_MS.
+ * state and timer. ONE WAIT, THE WINDOW'S (hooks/useStationTuning TUNING_WINDOW_MS, 15 s, which
+ * each caller hands it: this file stays clear of the store), for a station, a playlist, a preset
+ * and a favorite alike: the list's rows gave up at 8 s, counted from
+ * the tap, so a preset tapped while the streamer slept could stop spinning before it played, and a
+ * station tapped in the list gave up sooner than the same station in Radio or in the window.
  */
 export function useTapWait<K>(
   /** Whether what was asked for has landed (the station plays, the preset lights). */
   landed: (key: K) => boolean,
+  /** The window's one wait, TUNING_WINDOW_MS. */
   waitMs: number,
 ): {
   /** What was tapped and is on its way, or null. */
@@ -52,9 +56,3 @@ export function useTapWait<K>(
  *  it was on its way). */
 export const waitingAfter = <K>(waiting: K | null, key: K, done: boolean): K | null =>
   done || waiting !== key ? waiting : null;
-
-/** How long a tapped row of the list (a playlist, a preset, a favorite) shows it is on its way
- *  before giving up: the dead recall's clock (main/device/recallWatch DEAD_RECALL_MS), counted
- *  from the tap. The window's rows wait its one number, TUNING_WINDOW_MS (15 s); the page's moving
- *  to it would change how long they wait, so it is not part of the one home. */
-export const ROW_TAP_WAIT_MS = 8_000;

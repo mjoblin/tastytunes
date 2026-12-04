@@ -9,8 +9,8 @@ import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
-import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { playStation, wasDone } from "./control";
+import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
 
 /**
