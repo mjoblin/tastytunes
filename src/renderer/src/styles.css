@@ -1457,7 +1457,8 @@ html.display-page body {
   font-size: 15px;
 }
 /* on a phone the panels' tabs are their words alone, a little closer: Queue, Presets and
-   Playlists then all show beside the view and close buttons, none hidden past the edge */
+   Playlists then all show beside the view and close buttons, none hidden past the edge (four, the
+   chosen one's word and the others' icons, below) */
 @media (max-width: 520px) {
   .display-page [role="tablist"] > [role="tab"] {
     gap: 0;
@@ -1465,6 +1466,30 @@ html.display-page body {
   }
   .display-page [role="tablist"] > [role="tab"] > svg {
     display: none;
+  }
+  /* four tabs (the list with Favorites) don't fit as words: the chosen one keeps its word, the
+     others their icon alone, their names kept for a screen reader */
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg) {
+    padding-inline: 12px;
+  }
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg)
+    > svg {
+    display: block;
+  }
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg)
+    > [data-tab-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding
      narrowed a phone's column to 270px */

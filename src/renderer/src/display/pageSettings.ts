@@ -40,7 +40,7 @@ export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
 export type LibraryArtistSort = (typeof LIBRARY_ARTIST_SORTS)[number];
 /** What a screen keeps that the app has no setting for: its controls locked (display/
  *  PageTransport), so a touch shows only the corner buttons and the keys do nothing; and how its
- *  list shows the queue, the presets and the playlists, rows or cards (the menu bar panel's
+ *  list shows the queue, the presets, the playlists and the favorites, rows or cards (the menu bar panel's
  *  choice). */
 const isView = (v: unknown): boolean => v === "rows" || v === "cards";
 const HERE = {
@@ -48,6 +48,7 @@ const HERE = {
   queueView: isView,
   presetsView: isView,
   playlistsView: isView,
+  favoritesView: isView,
   // and its Library's view and orders (display/PageLibrary)
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
@@ -59,16 +60,18 @@ type Here = {
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
+  favoritesView?: ListView;
   libraryTab?: LibraryTab;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
 };
 /** The list's tabs (display/PageTransport). */
-export type ListTab = "queue" | "presets" | "playlists";
+export type ListTab = "queue" | "presets" | "playlists" | "favorites";
 const VIEW_KEY = {
   queue: "queueView",
   presets: "presetsView",
   playlists: "playlistsView",
+  favorites: "favoritesView",
 } as const satisfies Record<ListTab, keyof Here>;
 /** Each tab's view until this screen chooses: the presets as cards (the window's Presets screen),
  *  the queue and the playlists as rows (the menu bar panel's). */
@@ -76,6 +79,7 @@ const VIEW_FIRST: Record<ListTab, ListView> = {
   queue: "rows",
   presets: "cards",
   playlists: "rows",
+  favorites: "rows",
 };
 /** Every setting a screen may keep. */
 export const OWN_KEYS = Object.keys(OWN) as OwnKey[];

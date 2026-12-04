@@ -12,16 +12,14 @@ import { pools as indexPools } from "../../media/mediaIndex";
 import { isRadioMetadata } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
 import { radioFind } from "../../lookups/radioBrowser";
-import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
-import { searchServer as librarySearch } from "../../media/mediaIndex";
+import { LargeQueueError } from "../../media/upnpBrowser";
 import {
   type ToolContext,
   type ToolImpl,
   ok,
   err,
-  kindOf,
   largeQueueAsk,
-  freshObjectId,
+  actOnFavorite,
   defineTool,
   localTimeOrNull,
   tracksArg,
@@ -424,50 +422,22 @@ export function collectionTools(ctx: ToolContext): Record<string, ToolImpl> {
         const host = s.connection.host;
         const confirm = { confirmLarge: a.confirm_large === true };
         await dm.ensureAwake(); // favorites are wake intents too
-        if (fav.serverUdn && fav.objectId) {
-          // a USB favorite's stored id may have rotted: the index revalidates first, and a
-          // Browse-only server has no search to heal by below
-          const fresh = await freshObjectId(host, fav.serverUdn, fav.objectId);
-          try {
-            await dm.queueAdd(
-              fav.serverUdn,
-              "id" in fresh ? fresh.id : fav.objectId,
-              "PLAY_NOW",
-              undefined,
-              confirm,
-            );
-            return settle(t, before, `Playing ${fav.title}.`, trackMoved);
-          } catch (e) {
-            if (e instanceof LargeQueueError) return err(largeQueueAsk(e.tracks, "play_favorite"));
-            // stored id went stale — heal by content below (the app's model:
-            // object ids are hints, title/artist identity is the truth)
-          }
-        }
-        for (const server of (await refreshServers(host)).filter((x) => x.searchable)) {
-          const { items } = await librarySearch(host, server.udn, fav.title);
-          const match = items.find(
-            (n) =>
-              kindOf(n) === fav.kind &&
-              nameKey(n.title) === nameKey(fav.title) &&
-              (fav.artist == null || n.artist == null || nameKey(n.artist) === nameKey(fav.artist)),
+        try {
+          const got = await actOnFavorite(host, fav, (udn, id) =>
+            dm.queueAdd(udn, id, "PLAY_NOW", undefined, confirm),
           );
-          if (match) {
-            try {
-              await dm.queueAdd(server.udn, match.id, "PLAY_NOW", undefined, confirm);
-            } catch (e) {
-              if (e instanceof LargeQueueError)
-                return err(largeQueueAsk(e.tracks, "play_favorite"));
-              throw e;
-            }
-            dm.collections.favoriteUpdate(a.key, {
-              serverUdn: server.udn,
-              serverName: server.name,
-              objectId: match.id,
-            });
-            return settle(t, before, `Playing ${fav.title} (found on ${server.name}).`, trackMoved);
-          }
+          if (!got) return err(`Couldn't find "${fav.title}" on any media server right now.`);
+          if (got.found === "own") return settle(t, before, `Playing ${fav.title}.`, trackMoved);
+          dm.collections.favoriteUpdate(a.key, {
+            serverUdn: got.udn,
+            serverName: got.name,
+            objectId: got.id,
+          });
+          return settle(t, before, `Playing ${fav.title} (found on ${got.name}).`, trackMoved);
+        } catch (e) {
+          if (e instanceof LargeQueueError) return err(largeQueueAsk(e.tracks, "play_favorite"));
+          throw e;
         }
-        return err(`Couldn't find "${fav.title}" on any media server right now.`);
       },
     }),
     add_favorite: defineTool({

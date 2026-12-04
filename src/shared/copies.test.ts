@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { ZonePlayState } from "./smoip";
 import {
+  type Favorite,
   type FavoriteMedia,
   type ListeningPlayEvent,
   type MediaNode,
@@ -8,6 +10,7 @@ import {
   copiesOf,
   copyMarkOf,
   keptForCopy,
+  favoriteIsPlaying,
   favoriteKey,
   heartOf,
   copyStat,
@@ -416,5 +419,50 @@ describe("albumOnCopy: a page's album on its copy in the index", () => {
     expect(albumOnCopy(album({ id: "alb-1", serverUdn: "uuid:other" }), [pool])).toBe(null);
     const twice = { ...pool, albums: [...pool.albums, album({ id: "alb-3", title: "Songbooks" })] };
     expect(albumOnCopy(album({ id: "folder-9", title: "Songbooks" }), [twice])).toBe(null);
+  });
+});
+
+describe("whether a favorite is what plays", () => {
+  const station: Favorite = {
+    kind: "station",
+    addedAt: 1,
+    name: "KCRW Eclectic 24",
+    url: "https://kcrw.example/e24",
+    favicon: null,
+    radioBrowserUuid: null,
+  };
+  const album: Favorite = {
+    kind: "album",
+    addedAt: 2,
+    title: "Disintegration",
+    artist: "The Cure",
+    album: null,
+    artUrl: null,
+    serverUdn: null,
+    serverName: null,
+    objectId: null,
+    titlePath: null,
+  };
+  const track: Favorite = {
+    ...album,
+    kind: "track",
+    title: "Pictures of You",
+    album: "Disintegration",
+  };
+  const playing = (md: Record<string, unknown>, state = "play"): ZonePlayState =>
+    ({ state, metadata: md }) as unknown as ZonePlayState;
+
+  it("lights a station by the playing station's name, while it plays", () => {
+    const radio = { class: "stream.radio", station: "kcrw eclectic 24", source: "IR" };
+    expect(favoriteIsPlaying(station, playing(radio), false)).toBe(true);
+    expect(favoriteIsPlaying(station, playing(radio, "stop"), false)).toBe(false);
+  });
+
+  it("lights an album or a track by the playing track's names, only while the queue plays", () => {
+    const md = { title: "Pictures of You", album: "Disintegration", artist: "The Cure" };
+    expect(favoriteIsPlaying(album, playing(md), true)).toBe(true);
+    expect(favoriteIsPlaying(track, playing(md), true)).toBe(true);
+    expect(favoriteIsPlaying(album, playing(md), false)).toBe(false);
+    expect(favoriteIsPlaying(album, playing({ ...md, artist: "Someone Else" }), true)).toBe(false);
   });
 });

@@ -13,6 +13,7 @@ import {
 import {
   creditNames,
   type Favorite,
+  type FavoriteMedia,
   heartOf,
   heartPeersFrom,
   resumeRun,
@@ -21,7 +22,8 @@ import {
 import { activeSourceId, audioCaps, type ZonePlayState } from "@shared/smoip";
 import type { DeviceManager } from "../../device/deviceManager";
 import { getSettings } from "../../data/persist";
-import { pools as indexPools, revalidate } from "../../media/mediaIndex";
+import { pools as indexPools, revalidate, searchServer } from "../../media/mediaIndex";
+import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
 import { indexFinder } from "../../media/resolveContent";
 import { localOnly } from "../../lookups/fetchGuard";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
@@ -825,6 +827,46 @@ export const kindOf = (n: MediaNode): "album" | "artist" | "track" | "folder" =>
       : n.upnpClass.includes("audioItem")
         ? "track"
         : "folder";
+
+/**
+ * A MEDIA FAVORITE, FOUND AND ACTED ON (0.18.0: one home for the agents' play_favorite and a second
+ * screen's Favorites; the window still has its own, the renderer's favoriteAct). Its own
+ * server's stored id first, revalidated (a USB server re-mints its ids across a standby): a failure
+ * there falls through to a search, a large queue's refusal never does. Then each searchable server
+ * by content, the first match acted on. Answers how it was found, a search's find with its server
+ * and id for a caller that heals the heart; null when it was found nowhere.
+ */
+export async function actOnFavorite(
+  host: string,
+  fav: FavoriteMedia,
+  run: (udn: string, id: string) => Promise<void>,
+): Promise<{ found: "own" } | { found: "search"; udn: string; name: string; id: string } | null> {
+  if (fav.serverUdn && fav.objectId) {
+    const fresh = await freshObjectId(host, fav.serverUdn, fav.objectId);
+    try {
+      await run(fav.serverUdn, "id" in fresh ? fresh.id : fav.objectId);
+      return { found: "own" };
+    } catch (e) {
+      if (e instanceof LargeQueueError) throw e;
+      // the stored id went stale: healed by content below (object ids are hints, the title and
+      // artist the truth)
+    }
+  }
+  for (const server of (await refreshServers(host)).filter((x) => x.searchable)) {
+    const { items } = await searchServer(host, server.udn, fav.title);
+    const match = items.find(
+      (n) =>
+        kindOf(n) === fav.kind &&
+        nameKey(n.title) === nameKey(fav.title) &&
+        (fav.artist == null || n.artist == null || nameKey(n.artist) === nameKey(fav.artist)),
+    );
+    if (match) {
+      await run(server.udn, match.id);
+      return { found: "search", udn: server.udn, name: server.name, id: match.id };
+    }
+  }
+  return null;
+}
 
 export const QUEUE_MODES: Record<string, MediaQueueAction> = {
   play_now: "PLAY_NOW",

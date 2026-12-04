@@ -56,6 +56,21 @@ export const isRadioMetadata = (
 ): boolean => md != null && (/radio/i.test(md.class ?? "") || md.station != null);
 
 /**
+ * The station name the device is playing right now, lowercased — or null when
+ * radio isn't what's audible. NAME-matched because play_state carries no
+ * stream URL; the same identity radio presets use. Shared by the Radio screen
+ * and unified search so the two light the same row for the same stream.
+ */
+export function playingStationName(playState: ZonePlayState | null): string | null {
+  const md = playState?.metadata;
+  return isRadioMetadata(md) && (playState?.state === "play" || playState?.state === "buffering")
+    ? (md?.station ?? md?.name) != null
+      ? nameKey(md?.station ?? md?.name)
+      : null
+    : null;
+}
+
+/**
  * THE CD (0.10.0, an Evo CD owner's readouts on GitHub issue #1, 2026-09-26). A streamer with
  * the Evo CD transport reports a disc as the source CD: play_state's metadata class
  * "md.track.cd", now_playing's display class "digital.cd". Stopped with a disc in, play_state's

@@ -1,25 +1,12 @@
-import { isRadioMetadata, type ZonePlayState } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { nameKey } from "@shared/keys";
 
 /** Radio search is a network call to the directory: type-ahead waits this long. ONE number for the Radio screen and unified search (2026-08-16). */
 export const RADIO_DEBOUNCE_MS = 350;
 
-/**
- * The station name the device is playing right now, lowercased — or null when
- * radio isn't what's audible. NAME-matched because play_state carries no
- * stream URL; the same identity radio presets use. Shared by the Radio screen
- * and unified search so the two light the same row for the same stream.
- */
-export function playingStationName(playState: ZonePlayState | null): string | null {
-  const md = playState?.metadata;
-  return isRadioMetadata(md) && (playState?.state === "play" || playState?.state === "buffering")
-    ? (md?.station ?? md?.name) != null
-      ? nameKey(md?.station ?? md?.name)
-      : null
-    : null;
-}
+// the playing station's name: one home in shared/smoip, beside isRadioMetadata (0.18.0: a second
+// screen's favorites light by it too, from main)
+export { playingStationName } from "@shared/smoip";
 
 /**
  * What playing a station actually needs. Structural rather than `RadioStation`

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { extname, join, normalize, sep } from "node:path";
 import {
   isAlbumAsk,
+  isFavoriteKey,
   isDisplayVerb,
   isPlaylistId,
   isSleepChoice,
@@ -128,9 +129,10 @@ const SCREEN_COOKIE = "tt_screen";
 /** The one write route, and the header its requests carry (a form can't send one). */
 export const CONTROL_PATH = "/api/control";
 export const CONTROL_HEADER = "x-tastytunes";
-/** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred; anything
- *  longer isn't one. */
-const MAX_CONTROL_BODY = 2048;
+/** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred, a
+ *  favorite's key (a station's address, an album's names and its copy) up to 2 KB; anything longer
+ *  isn't one. */
+const MAX_CONTROL_BODY = 4096;
 /** At most this many commands from one screen in a few seconds, volume steps fewer: a screen's
  *  runaway repeat stops here as well as on the page. */
 export const CONTROL_RATE = { count: 8, ms: 4_000 } as const;
@@ -199,7 +201,7 @@ const NO_ADDRESS = `<!doctype html><meta charset="utf-8"><meta name="viewport" c
 
 /** The pushes that can change what a screen may do: the switches (settings), the source and its
  *  controls, the volume, the queue, the connection, and for presets and the sleeping screen the
- *  presets, the playlists and a playlist's loading, the power, what is held, a recall's answer and
+ *  presets, the playlists and a playlist's loading, the favorites, the power, what is held, a recall's answer and
  *  a wake, and the sleep timer. */
 const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "settings",
@@ -210,6 +212,7 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "queue",
   "presets",
   "playlists",
+  "favorites",
   "playlistActivation",
   "systemPower",
   "held",
@@ -631,6 +634,7 @@ export class DisplayServer {
       secs?: unknown;
       minutes?: unknown;
       album?: unknown;
+      favorite?: unknown;
       touch?: unknown;
     } | null;
     if (!body || !isDisplayVerb(body.verb)) return this.refuse(res, 400);
@@ -660,6 +664,11 @@ export class DisplayServer {
       this.deps.log("an album to play from a screen refused: not a server, an id and a place");
       return this.refuse(res, 400);
     }
+    // a favorite is played by its own key, and no other verb takes one; main plays only a
+    // favorite it holds under it
+    const favorite =
+      verb === "playFavorite" && isFavoriteKey(body.favorite) ? body.favorite : undefined;
+    if (verb === "playFavorite" && favorite === undefined) return this.refuse(res, 400);
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -668,6 +677,7 @@ export class DisplayServer {
       playlist,
       minutes,
       album: album && { server: album.server, id: album.id, from: album.from },
+      favorite,
     });
     this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)

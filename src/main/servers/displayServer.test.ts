@@ -81,6 +81,7 @@ async function rig(
     playlist?: string;
     minutes?: number | "track";
     album?: { server: string; id: string; from?: number };
+    favorite?: string;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -159,7 +160,7 @@ async function rig(
       );
     },
     controlFor: () => control.now,
-    steer: (screen, name, verb, { id, secs, playlist, minutes, album }) => {
+    steer: (screen, name, verb, { id, secs, playlist, minutes, album, favorite }) => {
       steered.push({
         screen,
         name,
@@ -169,6 +170,7 @@ async function rig(
         ...(playlist !== undefined ? { playlist } : {}),
         ...(minutes !== undefined ? { minutes } : {}),
         ...(album !== undefined ? { album } : {}),
+        ...(favorite !== undefined ? { favorite } : {}),
       });
       return { done: true };
     },
@@ -224,6 +226,7 @@ async function rig(
       secs?: unknown;
       minutes?: unknown;
       album?: unknown;
+      favorite?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -244,6 +247,7 @@ async function rig(
         ...("secs" in opts ? { secs: opts.secs } : {}),
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
         ...("album" in opts ? { album: opts.album } : {}),
+        ...("favorite" in opts ? { favorite: opts.favorite } : {}),
       }),
     });
   /** /api/live's first bytes, then whether the stream ended. */
@@ -576,6 +580,23 @@ describe("Display on other screens' server", () => {
     expect(steered.map((x) => [x.verb, x.album])).toEqual([
       ["playAlbum", album],
       ["playAlbum", { ...album, from: 4 }],
+      ["playPlaylist", undefined],
+    ]);
+  });
+
+  it("plays a favorite by its key only, plain text of a sane length; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const favorite = "album:disintegration:the cure@uuid:4d69|1$12$3";
+    expect((await steer("playFavorite")).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: 7 })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "" })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "a\nb" })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "a".repeat(2049) })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite })).status).toBe(200);
+    // a playlist's verb never carries a favorite
+    await steer("playPlaylist", { id: "0b8e2c4a", favorite });
+    expect(steered.map((x) => [x.verb, x.favorite])).toEqual([
+      ["playFavorite", favorite],
       ["playPlaylist", undefined],
     ]);
   });

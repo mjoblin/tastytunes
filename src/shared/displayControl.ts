@@ -46,6 +46,7 @@ export const DISPLAY_VERBS = [
   "playPlaylist",
   "stopPlaylist",
   "playAlbum",
+  "playFavorite",
   "wake",
   "resume",
   "standby",
@@ -59,13 +60,15 @@ export const isDisplayVerb = (v: unknown): v is DisplayVerb =>
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length; `album`, the album to play (playAlbum). */
+ *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
+ *  (playFavorite). */
 export interface DisplayVerbArgs {
   id?: number;
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;
   album?: DisplayAlbumAsk;
+  favorite?: string;
 }
 
 /** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
@@ -102,6 +105,15 @@ export type SleepChoice = number | "track";
 export const isSleepChoice = (v: unknown): v is SleepChoice =>
   v === "track" || (typeof v === "number" && SLEEP_DURATIONS.some((d) => d.minutes === v));
 
+/** A favorite's key as a screen may send it (shared/model favoriteKey: its kind and its content,
+ *  a station's address or an album's names, and its copy): plain text of a sane length. Main plays
+ *  only a favorite it holds under that key. */
+export const isFavoriteKey = (v: unknown): v is string =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= 2048 &&
+  ![...v].some((c) => c.charCodeAt(0) < 32);
+
 /** A playlist's id as a screen may send it: the app's own (a UUID), letters, digits and dashes. */
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
@@ -134,6 +146,9 @@ export interface DisplayControl {
   /** The app's playlists, under the same switch, while the streamer is on (loading one doesn't
    *  wake it); null otherwise. */
   playlists: DisplayPlaylistRow[] | null;
+  /** The app's favorites (0.18.0), under the same switch, while the app is connected (a play
+   *  wakes the streamer, as the window's does); null otherwise. Absent from a line before them. */
+  favorites?: DisplayFavoriteRow[] | null;
   /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
@@ -198,6 +213,22 @@ export interface DisplayPlaylistRow {
   loading: { done: number; total: number } | null;
 }
 
+/** One of the app's favorites as a screen sees it (0.18.0): view and select, no heart taken away
+ *  or given. */
+export interface DisplayFavoriteRow {
+  /** Its key (favoriteKey): the only thing a screen sends back (playFavorite). */
+  key: string;
+  kind: "station" | "album" | "track";
+  /** A station's name, an album's or a track's title. */
+  title: string;
+  /** An album's artist; a track's artist and album; nothing for a station. */
+  detail: string | null;
+  /** A cover, or a station's icon, by the display server's id on the wire. */
+  art: string | null;
+  /** Playing now, by the window's Favorites rule. */
+  playing: boolean;
+}
+
 /** One track of the queue as a screen sees it. */
 export interface DisplayQueueRow {
   /** The streamer's queue id: the only thing a screen sends back (playQueue). */
@@ -225,11 +256,17 @@ export const QUEUE_AFTER = 200;
 export const PRESETS_MAX = 99;
 /** The playlists a screen is sent, at most (the app's own, in their order). */
 export const PLAYLISTS_SENT = 200;
-/** The most pictures one control line can name: the queue's rows, every preset, the playlists. The
+/** The favorites a screen is sent, at most (the newest hearted first, the app's own order). */
+export const FAVORITES_SENT = 300;
+/** The most pictures one control line can name: the queue's rows, every preset, the playlists,
+ *  the favorites. The
  *  display server keeps its picture ids by this (servers/displayServer MAX_ART_IDS): a cap of its
  *  own (200) once fell under a whole queue's 300 rows and dropped covers a screen still showed. */
 export const LINE_PICTURES_MAX =
-  Math.max(QUEUE_ALL, QUEUE_BEFORE + 1 + QUEUE_AFTER) + PRESETS_MAX + PLAYLISTS_SENT;
+  Math.max(QUEUE_ALL, QUEUE_BEFORE + 1 + QUEUE_AFTER) +
+  PRESETS_MAX +
+  PLAYLISTS_SENT +
+  FAVORITES_SENT;
 
 /** The queue a screen is sent: whole up to QUEUE_ALL, else the window around `playId` (from the
  *  start without one). */

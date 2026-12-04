@@ -223,7 +223,11 @@ function Page(): React.JSX.Element {
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
   const listHere =
-    transport && (control.queue != null || control.presets != null || control.playlists != null);
+    transport &&
+    (control.queue != null ||
+      control.presets != null ||
+      control.playlists != null ||
+      control.favorites != null);
   useEffect(() => {
     if (!listHere) setQueueOpen(false);
   }, [listHere, setQueueOpen]);

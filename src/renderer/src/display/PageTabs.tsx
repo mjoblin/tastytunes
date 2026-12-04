@@ -75,7 +75,7 @@ export function PageTabs<T extends string>({
             )}
           >
             {t.icon}
-            {t.label}
+            <span data-tab-label>{t.label}</span>
           </button>
         );
       })}

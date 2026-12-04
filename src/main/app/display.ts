@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import {
+  FAVORITES_SENT,
   PLAYLISTS_SENT,
   powerLine,
   powerVerb,
@@ -18,12 +19,20 @@ import { isDeviceArt, PICKED_ART } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus } from "@shared/ipc";
-import { orderTracks, playlistTotalSecs, type AppSettings } from "@shared/model";
+import {
+  favoriteIsPlaying,
+  favoriteKey,
+  orderTracks,
+  playlistTotalSecs,
+  type AppSettings,
+  type Favorite,
+} from "@shared/model";
 import { activeSourceId, isCbusMode, isPreAmpMode } from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
 import { carriedNone, withCarried } from "../data/savedChecks";
 import { getPlaylists } from "../data/playlists";
+import { getFavorites } from "../data/favorites";
 import { artHostTrust, fetchPicture } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
 import { fetchLyrics } from "../lookups/lyrics";
@@ -45,7 +54,7 @@ import { readPicked } from "../data/artistChoices";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { pools } from "../media/mediaIndex";
 import { browseChildrenOf } from "../media/upnpBrowser";
-import { freshObjectId } from "../servers/mcp/toolkit";
+import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -181,6 +190,64 @@ function playlistsHere(): DisplayControl["playlists"] {
   });
 }
 
+/** The app's favorites, as its Favorites screen holds them (the newest hearted first): a name, what
+ *  else the row says, a picture, and whether it plays by the window's rule (favoriteIsPlaying). */
+function favoritesHere(): DisplayControl["favorites"] {
+  const favs = getFavorites();
+  if (favs.length === 0) return null;
+  const v = deviceManager.streamerNow;
+  const audible = queueAudible();
+  return favs.slice(0, FAVORITES_SENT).map((f) => ({
+    key: favoriteKey(f),
+    kind: f.kind,
+    title: f.kind === "station" ? f.name : f.title,
+    detail:
+      f.kind === "station"
+        ? null
+        : f.kind === "album"
+          ? f.artist
+          : [f.artist, f.album].filter(Boolean).join(" · ") || null,
+    art: f.kind === "station" ? f.favicon : f.artUrl,
+    playing: favoriteIsPlaying(f, v.playState ?? null, audible),
+  }));
+}
+
+/** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
+ *  an album from its first track (the queue replaced), a track already in the queue played there
+ *  (the next of its copies from the playing row on) and else played now. A media favorite is found
+ *  by the agents' one rule (actOnFavorite: its own copy, else by content), the heart itself never
+ *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
+async function playFavoriteHere(fav: Favorite): Promise<void> {
+  if (fav.kind === "station") {
+    await deviceManager.command({ type: "streamRadio", url: fav.url, name: fav.name });
+    return;
+  }
+  if (fav.kind === "track") {
+    const items = deviceManager.streamerNow.queue?.items ?? [];
+    const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
+      a == null || b == null || a === b;
+    const matches = items.filter(
+      (i) =>
+        i.metadata?.title === fav.title &&
+        eq(fav.artist, i.metadata?.artist) &&
+        eq(fav.album, i.metadata?.album),
+    );
+    if (matches.length > 0) {
+      const at = items.findIndex((i) => i.id === playingQueueId());
+      const target = matches.find((m) => items.indexOf(m) >= at) ?? matches[0];
+      deviceManager.fire({ type: "playQueueId", queueId: target.id as number });
+      return;
+    }
+  }
+  await deviceManager.ensureAwake();
+  const got = await actOnFavorite(streamerHost(), fav, (udn, id) =>
+    fav.kind === "album"
+      ? playAlbumHere(udn, id, undefined)
+      : deviceManager.queueAdd(udn, id, "PLAY_NOW", undefined, { confirmLarge: false }),
+  );
+  if (!got) throw new Error("not found on any media server");
+}
+
 /** What standby and the sleep timer on a screen go by: the streamer on, the app's sleep action,
  *  what is playing (for the end of the track) and the timer as armed. */
 function powerFacts(): PowerFacts {
@@ -229,6 +296,7 @@ function controlFor(screen: string | null): DisplayControl {
       queue: null,
       presets: null,
       playlists: null,
+      favorites: null,
       wake: null,
       resume: null,
       standby: false,
@@ -244,6 +312,9 @@ function controlFor(screen: string | null): DisplayControl {
     queue: queueHere(),
     presets: starts ? presetsHere() : null,
     playlists: starts ? playlistsHere() : null,
+    // the favorites, under the same switch, while there is a streamer to play them on (a play wakes
+    // it, as the window's does)
+    favorites: starts && deviceManager.connectionNow.phase === "connected" ? favoritesHere() : null,
     // an album from the Liner Notes Album tab, under the same switch, while there is a streamer to
     // play it (a play wakes it, as the window's does)
     albums: starts && deviceManager.connectionNow.phase === "connected",
@@ -288,7 +359,7 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -350,6 +421,7 @@ function steer(
     verb === "playPlaylist" ||
     verb === "stopPlaylist" ||
     verb === "playAlbum" ||
+    verb === "playFavorite" ||
     verb === "wake" ||
     verb === "resume"
   ) {
@@ -374,6 +446,25 @@ function steer(
       if (why || !known || !album) return { refused: "nothing" };
       void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
         log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
+      );
+      return { done: true };
+    }
+    if (verb === "playFavorite") {
+      // one of the app's favorites, the window's Favorites screen's own play; only one the app
+      // holds under that key, never a station's address or a name the page made up
+      const fav = getFavorites().find((f) => favoriteKey(f) === favorite) ?? null;
+      const what = fav ? (fav.kind === "station" ? fav.name : fav.title) : "?";
+      const why = !fav
+        ? "nothing to do (not a favorite)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      log(
+        `favorite ${what} from ${name}: ${why ?? (fav?.kind === "station" ? "streamRadio" : "queueAdd")}`,
+      );
+      if (why || !fav) return { refused: "nothing" };
+      void playFavoriteHere(fav).catch((e: unknown) =>
+        log(`favorite ${what} from ${name} stopped: ${errorMessage(e)}`),
       );
       return { done: true };
     }

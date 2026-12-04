@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type {
   DisplayControlAnswer,
+  DisplayFavoriteRow,
   DisplayPlaylistRow,
   DisplayPresetRow,
   DisplayQueueRow,
@@ -38,6 +39,7 @@ import { SettingLine } from "@/components/display/ScenePicker";
 import { PageSeekBar } from "@/components/media/Waveform";
 import {
   appNow,
+  playFavorite,
   playPlaylist,
   seekTo,
   sleepIn,
@@ -221,7 +223,11 @@ export function PageTransport({
   const [hint, say] = useLine();
   // the list fades in rising and out dropping, as a panel seen from across a room does
   const listFade = useFadePresence(
-    queueOpen && (control.queue != null || control.presets != null || control.playlists != null),
+    queueOpen &&
+      (control.queue != null ||
+        control.presets != null ||
+        control.playlists != null ||
+        control.favorites != null),
     { rise: true },
   );
   // the keys, with the buttons hidden too
@@ -243,7 +249,8 @@ export function PageTransport({
   const queue = control.queue;
   const presets = control.presets;
   const playlists = control.playlists;
-  const list = queue != null || presets != null || playlists != null;
+  const favorites = control.favorites ?? null;
+  const list = queue != null || presets != null || playlists != null || favorites != null;
   const sleep = control.sleep;
   // over a scene a little higher (styles.css, --page-transport-lift)
   const bottom = "calc(env(safe-area-inset-bottom, 0px) + var(--page-transport-lift, 0.75rem))";
@@ -270,6 +277,7 @@ export function PageTransport({
           queue={queue}
           presets={presets}
           playlists={playlists}
+          favorites={favorites}
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
           open={queueOpen}
           faded={listFade.faded}
@@ -859,12 +867,14 @@ function useHeightWhile(ref: React.RefObject<HTMLDivElement | null>, on: boolean
 const QueueIcon = screenIcon("queue");
 const PresetsIcon = screenIcon("presets");
 const PlaylistsIcon = screenIcon("playlists");
+const FavoritesIcon = screenIcon("favorites");
 
 /** The list's tabs in their order, with what each is called and drawn as. */
 const LIST_TABS: ReadonlyArray<{ id: ListTab; label: string; icon: React.ReactNode }> = [
   { id: "queue", label: "Queue", icon: <QueueIcon size={16} /> },
   { id: "presets", label: "Presets", icon: <PresetsIcon size={16} /> },
   { id: "playlists", label: "Playlists", icon: <PlaylistsIcon size={16} /> },
+  { id: "favorites", label: "Favorites", icon: <FavoritesIcon size={16} /> },
 ];
 
 /**
@@ -879,6 +889,7 @@ function ListPanel({
   queue,
   presets,
   playlists,
+  favorites,
   bottom,
   open,
   faded,
@@ -887,6 +898,7 @@ function ListPanel({
   queue: DisplayQueueRow[] | null;
   presets: DisplayPresetRow[] | null;
   playlists: DisplayPlaylistRow[] | null;
+  favorites: DisplayFavoriteRow[] | null;
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
   /** Whether it is open: a closing panel is still drawn while it fades (hooks/useFadePresence). */
@@ -895,7 +907,7 @@ function ListPanel({
   faded: string;
   onClose(): void;
 }): React.JSX.Element {
-  const here = LIST_TABS.filter((t) => ({ queue, presets, playlists })[t.id] != null);
+  const here = LIST_TABS.filter((t) => ({ queue, presets, playlists, favorites })[t.id] != null);
   const [tab, setTab] = useState<ListTab>(here[0]?.id ?? "queue");
   // the chosen tab while it has something to show, else the first that does
   const showing: ListTab = here.some((t) => t.id === tab) ? tab : (here[0]?.id ?? "queue");
@@ -904,6 +916,7 @@ function ListPanel({
     queue: listView("queue"),
     presets: listView("presets"),
     playlists: listView("playlists"),
+    favorites: listView("favorites"),
   }));
   const view = views[showing];
   const flip = (): void => {
@@ -958,6 +971,8 @@ function ListPanel({
           <QueueRows key={`queue-${view}`} rows={queue} cards={view === "cards"} />
         ) : showing === "playlists" && playlists ? (
           <PlaylistRows key={`playlists-${view}`} rows={playlists} cards={view === "cards"} />
+        ) : showing === "favorites" && favorites ? (
+          <FavoriteRows key={`favorites-${view}`} rows={favorites} cards={view === "cards"} />
         ) : (
           <PresetRows key={`presets-${view}`} rows={presets ?? []} cards={view === "cards"} />
         )}
@@ -1234,6 +1249,78 @@ function PresetRows({
 }
 
 /**
+ * The app's favorites (0.18.0), as its Favorites screen lists them, the newest hearted first: a
+ * station by its icon, an album by its cover and artist, a track by its cover, artist and album.
+ * A tap plays it as the window does (main/app/display playFavoriteHere), the row tuning until what
+ * plays turns to it, the playing one marked and in view as they open. No heart is taken away here.
+ */
+function FavoriteRows({
+  rows,
+  cards,
+}: {
+  rows: DisplayFavoriteRow[];
+  cards: boolean;
+}): React.JSX.Element {
+  const playingRow = useRef<HTMLDivElement | null>(null);
+  useLandOn(playingRow);
+  const [tuning, setTuning] = useState<string | null>(null);
+  const landed = rows.find((f) => f.key === tuning)?.playing === true;
+  useEffect(() => {
+    if (tuning == null) return;
+    if (landed) {
+      setTuning(null);
+      return;
+    }
+    const t = setTimeout(() => setTuning(null), TUNING_MS);
+    return () => clearTimeout(t);
+  }, [tuning, landed]);
+  const play = (key: string): void => {
+    setTuning(key);
+    void playFavorite(key).then((answer) => {
+      if (!wasDone(answer)) setTuning(null);
+    });
+  };
+  if (cards)
+    return (
+      <div className={cardsBody}>
+        {rows.map((f) => (
+          <div key={f.key} ref={f.playing ? playingRow : undefined} className="min-w-0">
+            <MediaTile
+              attrs={{ "data-page-favorite-row": f.kind }}
+              art={f.art}
+              kind={f.kind}
+              title={f.title}
+              sub={f.detail}
+              playing={f.playing}
+              tuning={tuning === f.key && !f.playing}
+              onPress={() => play(f.key)}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className={rowsBody}>
+      {rows.map((f) => (
+        <div key={f.key} ref={f.playing ? playingRow : undefined}>
+          <MediaRow
+            touch
+            attrs={{ "data-page-favorite-row": f.kind }}
+            title={f.title}
+            subtitle={f.detail ?? undefined}
+            kind={f.kind}
+            artUrl={f.art}
+            playing={f.playing}
+            tuning={tuning === f.key && !f.playing}
+            onClick={() => play(f.key)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
  * THE DARK SCREEN (step three, and why it is dark): while the streamer sleeps, or the app or the
  * streamer is out of reach, the page is black, and a touch brings up the TastyTunes mark faint in
  * the middle, so a touched black screen says what it is, and low, where the playback buttons
@@ -1300,6 +1387,7 @@ export function SleepControls({
           queue={null}
           presets={presets}
           playlists={null}
+          favorites={null}
           bottom={`calc(${bottom} + ${groupH + 12}px)`}
           open={listOpen}
           faded={presetsFade.faded}

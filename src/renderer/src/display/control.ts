@@ -76,7 +76,10 @@ export const POST_MS = 4_000;
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
  *  playlist, which carries its own id (playPlaylist), and the sleep timer, its length (sleepIn). */
-export type ButtonVerb = Exclude<DisplayVerb, "seek" | "playPlaylist" | "playAlbum" | "sleep">;
+export type ButtonVerb = Exclude<
+  DisplayVerb,
+  "seek" | "playPlaylist" | "playAlbum" | "playFavorite" | "sleep"
+>;
 
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
   post({ verb, ...(id != null ? { id } : {}) });
@@ -95,6 +98,10 @@ export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =
 export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playAlbum", album: ask });
 
+/** One of the app's favorites, by its key: the window's Favorites screen's own play. */
+export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playFavorite", favorite: key });
+
 /** The app's sleep timer, for one of the window's lengths or to the end of the track: its action
  *  and its fade are the app's own settings. */
 export const sleepIn = (minutes: SleepChoice): Promise<DisplayControlAnswer | null> =>
@@ -110,6 +117,7 @@ async function post(what: {
   secs?: number;
   minutes?: SleepChoice;
   album?: DisplayAlbumAsk;
+  favorite?: string;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

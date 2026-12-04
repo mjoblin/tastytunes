@@ -236,8 +236,8 @@ export function displaySnapshot(snap: Snapshot, art: ArtRegistry): Snapshot {
   };
 }
 
-/** A screen's control line as it is sent: the queue's and the presets' pictures by id, never by
- *  address. */
+/** A screen's control line as it is sent: the queue's, the presets', the playlists' and the
+ *  favorites' pictures by id, never by address. */
 export function displayControlLine(c: DisplayControl, art: ArtRegistry): DisplayControl {
   const byId = <T extends { art: string | null }>(rows: T[] | null): T[] | null =>
     rows && rows.map((r) => ({ ...r, art: r.art ? art(r.art) : null }));
@@ -246,6 +246,7 @@ export function displayControlLine(c: DisplayControl, art: ArtRegistry): Display
     queue: byId(c.queue),
     presets: byId(c.presets),
     playlists: byId(c.playlists),
+    ...(c.favorites !== undefined ? { favorites: byId(c.favorites) } : {}),
   };
 }
 
