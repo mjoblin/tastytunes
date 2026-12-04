@@ -103,6 +103,7 @@ export function VolumeRing({
         </div>
         <svg
           ref={ring}
+          data-page-volume-turn
           viewBox="0 0 300 300"
           className="aspect-square w-[min(17rem,70vw)] touch-none"
           onPointerDown={(e) => {
