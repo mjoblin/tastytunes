@@ -24,7 +24,8 @@ import {
   playingRadioSong,
   READ_RATE,
   READ_WAITING,
-  VOLUME_RATE,
+  VOLUME_DOWN_RATE,
+  VOLUME_UP_RATE,
 } from "./displayServer";
 
 const TOKEN = "tok-123";
@@ -662,19 +663,25 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("caps one screen's commands, the volume's more tightly", async () => {
+  it("caps one screen's commands, and its volume steps by a budget of their own, down faster than up", async () => {
     const { steer, steered } = await rig();
-    for (let i = 0; i < VOLUME_RATE.count; i++) expect((await steer("volumeUp")).status).toBe(200);
+    for (let i = 0; i < VOLUME_UP_RATE.count; i++)
+      expect((await steer("volumeUp")).status).toBe(200);
     expect((await steer("volumeUp")).status).toBe(429);
-    for (let i = VOLUME_RATE.count; i < CONTROL_RATE.count; i++)
-      expect((await steer("next")).status).toBe(200);
+    for (let i = 0; i < VOLUME_DOWN_RATE.count; i++)
+      expect((await steer("volumeDown")).status).toBe(200);
+    expect((await steer("volumeDown")).status).toBe(429);
+    // a turn of the ring at its cap takes no place from Pause: the commands' cap is whole
+    for (let i = 0; i < CONTROL_RATE.count; i++) expect((await steer("toggle")).status).toBe(200);
     expect((await steer("next")).status).toBe(429);
-    expect(steered).toHaveLength(CONTROL_RATE.count);
+    expect(steered).toHaveLength(
+      VOLUME_UP_RATE.count + VOLUME_DOWN_RATE.count + CONTROL_RATE.count,
+    );
   });
 
   it("remembers a bounded number of screens for the cap, however many made-up ids arrive", async () => {
     const { steer, server } = await rig();
-    // a volume step is two entries a screen: the bound holds against a stream of them
+    // each screen's steps up are an entry of their own: the bound holds against a stream of them
     for (let i = 0; i < MAX_RATE_KEYS; i++) {
       const id = i.toString(16).padStart(32, "0");
       expect((await steer("volumeUp", { cookie: `${cookie}; tt_screen=${id}` })).status).toBe(200);
@@ -683,7 +690,7 @@ describe("Display on other screens' server", () => {
     expect(server.rateKeys).toBe(MAX_RATE_KEYS);
     // the screen heard last keeps its count: its next steps are still capped
     const last = (MAX_RATE_KEYS - 1).toString(16).padStart(32, "0");
-    for (let i = 1; i < VOLUME_RATE.count; i++)
+    for (let i = 1; i < VOLUME_UP_RATE.count; i++)
       expect((await steer("volumeUp", { cookie: `${cookie}; tt_screen=${last}` })).status).toBe(
         200,
       );

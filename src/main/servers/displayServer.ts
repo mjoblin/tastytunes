@@ -99,7 +99,7 @@ import { hostAllowed } from "./hostCheck";
  *   Host as everywhere; an Origin equal to the page's own (a missing or null one refused); a header
  *   a form can't send, with a JSON body (a cross-site page would need a preflight this server never
  *   answers); the token's cookie; the screen's id; a known verb; a small rate cap per screen
- *   (volume steps a stricter one). Then the app decides (deps.steer): the switch, the screen's
+ *   (volume steps a budget of their own, so a turn of the ring never takes Pause's place). Then the app decides (deps.steer): the switch, the screen's
  *   approval, what the source can do.
  */
 
@@ -162,10 +162,14 @@ export const READ_WAITING = 12;
  *  favorite's key (a station's address, an album's names and its copy) up to 2 KB; anything longer
  *  isn't one. */
 const MAX_CONTROL_BODY = 4096;
-/** At most this many commands from one screen in a few seconds, volume steps fewer: a screen's
- *  runaway repeat stops here as well as on the page. */
+/** At most this many commands from one screen in a few seconds: a screen's runaway repeat stops
+ *  here as well as on the page. VOLUME STEPS HAVE A BUDGET OF THEIR OWN (0.18.0): counted against
+ *  the shared cap, a turn of the ring held all eight places and Pause was refused while it ran
+ *  (too loud, thirty steps down, fifteen seconds, and no Pause). Down may go faster than up: a
+ *  turn down is the one that is urgent, and the limit holds every step up. */
 export const CONTROL_RATE = { count: 8, ms: 4_000 } as const;
-export const VOLUME_RATE = { count: 4, ms: 1_000 } as const;
+export const VOLUME_UP_RATE = { count: 4, ms: 1_000 } as const;
+export const VOLUME_DOWN_RATE = { count: 8, ms: 1_000 } as const;
 /** The picture ids kept: room for two whole control lines (a screen still fetching the pictures
  *  of the one before as the next arrives) and the playing cover, which its push names before the
  *  line does. Worked out from what a line can name, so the two can't drift apart. */
@@ -188,9 +192,9 @@ const MAX_TRACK_KEYS = 20;
 export const PING_MS = 5_000;
 /** Screens at once; more is someone else's loop, not a household. */
 const MAX_SCREENS = 16;
-/** The kinds a screen's rate cap counts: its commands, its volume steps, its reads that may ask
- *  outside. */
-const RATE_KINDS = 3;
+/** The kinds a screen's rate cap counts: its commands, its steps up, its steps down, its reads
+ *  that may ask outside. */
+const RATE_KINDS = 4;
 /** The rate cap's memory, at most: each kind's entry for twice the screens at once, the least
  *  recently heard let go first. */
 export const MAX_RATE_KEYS = 2 * RATE_KINDS * MAX_SCREENS;
@@ -743,12 +747,12 @@ export class DisplayServer {
     return screenOf(req) ?? no(403);
   }
 
-  /** Within the rate cap: CONTROL_RATE for every verb, VOLUME_RATE for a volume step. */
+  /** Within the rate cap: a volume step its own (VOLUME_UP_RATE, VOLUME_DOWN_RATE) and no other,
+   *  every other verb CONTROL_RATE. */
   private withinRate(screen: string, verb: DisplayVerb): boolean {
-    const volume = verb === "volumeUp" || verb === "volumeDown";
-    const kinds = volume ? [`${screen}`, `${screen}:volume`] : [`${screen}`];
-    const caps = volume ? [CONTROL_RATE, VOLUME_RATE] : [CONTROL_RATE];
-    return this.within(kinds, caps);
+    if (verb === "volumeUp") return this.within([`${screen}:up`], [VOLUME_UP_RATE]);
+    if (verb === "volumeDown") return this.within([`${screen}:down`], [VOLUME_DOWN_RATE]);
+    return this.within([screen], [CONTROL_RATE]);
   }
 
   /** Within each of the caps for its kind; heard against every one when within all. */

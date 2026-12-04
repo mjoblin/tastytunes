@@ -4,6 +4,7 @@ import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { steer } from "./control";
 import { STEP_DEG, turnBetween } from "./volumeTurn";
+import { volumeSteps } from "./volumeSteps";
 
 /**
  * THE VOLUME RING (0.18.0): a finger turns a ring, as the streamer's own knob turns, where the
@@ -16,9 +17,6 @@ import { STEP_DEG, turnBetween } from "./volumeTurn";
  * (decisions/0017).
  */
 
-/** One step's wait, and the wait after the route answers busy (its caps: 4 a second, 8 in 4). */
-const STEP_MS = 250;
-const BUSY_MS = 500;
 /** The arc: 270 degrees from the lower left round to the lower right, the gap at the bottom. */
 const START = 135;
 const SWEEP = 270;
@@ -44,40 +42,21 @@ export function VolumeRing({
 }): React.JSX.Element {
   const ceiling = limit ?? 100;
   const ring = useRef<SVGSVGElement | null>(null);
-  // the steps a turn owes, sent one at a time
+  // the steps a turn owes, sent one at a time at the route's pace, a closed ring's forgotten
+  // (display/volumeSteps)
   const [owed, setOwed] = useState(0);
-  const owedRef = useRef(0);
-  const owe = (n: number): void => {
-    owedRef.current = n;
-    setOwed(n);
-  };
-  const sending = useRef(false);
-  const send = async (): Promise<void> => {
-    if (sending.current) return;
-    sending.current = true;
-    try {
-      while (owedRef.current !== 0) {
-        const up = owedRef.current > 0;
-        const answer = await steer(up ? "volumeUp" : "volumeDown");
-        if (answer && "done" in answer) {
-          owe(owedRef.current - (up ? 1 : -1));
-          await new Promise((r) => setTimeout(r, STEP_MS));
-        } else if (answer && "refused" in answer && answer.refused === "busy") {
-          await new Promise((r) => setTimeout(r, BUSY_MS));
-        } else {
-          owe(0);
-        }
-      }
-    } finally {
-      sending.current = false;
-    }
-  };
-  // a closed ring owes nothing
+  const [steps] = useState(() =>
+    volumeSteps((up) => steer(up ? "volumeUp" : "volumeDown"), setOwed),
+  );
   useEffect(() => {
-    if (!open) owe(0);
-  }, [open]);
+    if (!open) steps.close();
+  }, [open, steps]);
+  useEffect(() => () => steps.close(), [steps]);
 
   const last = useRef<{ angle: number; travel: number } | null>(null);
+  // ONE FINGER TURNS IT: the first down, the rest ignored (with two, each move was measured from
+  // the other's angle, and the turn swung by up to half a circle)
+  const finger = useRef<number | null>(null);
   const angleAt = (e: React.PointerEvent): number => {
     const box = ring.current!.getBoundingClientRect();
     const x = e.clientX - (box.left + box.width / 2);
@@ -87,17 +66,16 @@ export function VolumeRing({
   const target = level == null ? null : Math.max(0, Math.min(ceiling, level + owed));
   const turn = (e: React.PointerEvent): void => {
     const was = last.current;
-    if (!was) return;
+    if (!was || e.pointerId !== finger.current) return;
     const angle = angleAt(e);
     const travel = was.travel + turnBetween(was.angle, angle);
-    const steps = Math.trunc(travel / STEP_DEG);
-    last.current = { angle, travel: travel - steps * STEP_DEG };
-    if (steps === 0) return;
+    const turned = Math.trunc(travel / STEP_DEG);
+    last.current = { angle, travel: travel - turned * STEP_DEG };
+    if (turned === 0) return;
     // never asked past the limit or under nothing, where the level is known
-    let next = owedRef.current + steps;
+    let next = steps.owed() + turned;
     if (level != null) next = Math.max(-level, Math.min(ceiling - level, next));
-    owe(next);
-    void send();
+    steps.owe(next);
   };
 
   const R = 120;
@@ -128,6 +106,8 @@ export function VolumeRing({
           viewBox="0 0 300 300"
           className="aspect-square w-[min(17rem,70vw)] touch-none"
           onPointerDown={(e) => {
+            if (finger.current != null) return;
+            finger.current = e.pointerId;
             // the ring keeps the finger as it travels off it; a pointer the browser no longer
             // tracks can't be captured, and the turn goes on without
             try {
@@ -138,10 +118,14 @@ export function VolumeRing({
             last.current = { angle: angleAt(e), travel: 0 };
           }}
           onPointerMove={turn}
-          onPointerUp={() => {
+          onPointerUp={(e) => {
+            if (e.pointerId !== finger.current) return;
+            finger.current = null;
             last.current = null;
           }}
-          onPointerCancel={() => {
+          onPointerCancel={(e) => {
+            if (e.pointerId !== finger.current) return;
+            finger.current = null;
             last.current = null;
           }}
         >
