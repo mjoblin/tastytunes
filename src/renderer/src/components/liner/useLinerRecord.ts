@@ -4,7 +4,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { nameKey } from "@shared/keys";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2): the subject's album copy as main knows it, its
@@ -41,13 +41,10 @@ export function useLinerRecord(
     if (!key || !ref || !settled) return;
     let stale = false;
     const of = latest.current.album;
-    void tt
-      .albumRecord(ref)
-      .catch(() => null)
-      .then((r) => {
-        remember("album-record", key, r);
-        if (!stale) setGot({ key, album: of, record: r });
-      });
+    // a failed ask shows the record had, never "nothing" over it (lib/rememberedAnswers)
+    void answeredOrHad("album-record", key, tt.albumRecord(ref)).then((r) => {
+      if (!stale) setGot({ key, album: of, record: r });
+    });
     return () => {
       stale = true;
     };

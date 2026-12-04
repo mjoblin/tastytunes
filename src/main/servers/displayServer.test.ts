@@ -1021,6 +1021,15 @@ describe("Display on other screens' server", () => {
       more.push((await read("artistLogo", ["Band"])).status);
     expect(more.every((st) => st === 200)).toBe(true);
     expect((await read("artistLogo", ["Band"])).status).toBe(429);
+    // the Library's pictures as it scrolls, and a record's credits and places, are read from what
+    // the app holds: past the cap, still answered
+    for (const [method, args] of [
+      ["artistPictures", [["Band"]]],
+      ["artistChoices", []],
+      ["albumCredits", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }]],
+      ["albumPlaces", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }]],
+    ] as const)
+      expect((await read(method, args)).status).toBe(200);
   });
 
   it("serves the built page's files and nothing outside it", async () => {

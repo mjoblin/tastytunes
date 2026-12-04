@@ -4,7 +4,7 @@ import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { nameKey } from "@shared/keys";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
  * ONE WAY TO ASK MAIN ABOUT THE MATCHED RELEASE (0.18.0; the pressing, who played on which track and
@@ -49,16 +49,11 @@ export function useMatchedAsk<T>(
     if (!release || !notesOn || !ref) return;
     let stale = false;
     const of = latest.current.album;
-    void latest.current
-      .ask(ref)
-      .then((value) => {
-        remember(kind, release, value);
-        if (!stale) setGot({ of: release, album: of, value });
-      })
-      .catch(() => {
-        // said as none, so the placeholder doesn't stand for good
-        if (!stale) setGot({ of: release, album: of, value: null });
-      });
+    // a failed ask shows what was had, else none, so the placeholder doesn't stand for good
+    // (lib/rememberedAnswers)
+    void answeredOrHad(kind, release, latest.current.ask(ref)).then((value) => {
+      if (!stale) setGot({ of: release, album: of, value });
+    });
     return () => {
       stale = true;
     };

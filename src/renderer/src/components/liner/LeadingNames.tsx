@@ -6,7 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
 import { albumNodeOf } from "@/lib/mediaRef";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { CloseButton } from "@/components/controls/CloseButton";
 
 /**
@@ -95,13 +95,13 @@ function useAlbumsOfPeople(
   useEffect(() => {
     if (sig === "[]") return;
     let live = true;
-    void tt
-      .albumsOfPeople(JSON.parse(sig) as Array<{ name: string; id: string | null }>)
-      .catch(() => null)
-      .then((across) => {
-        remember("albums-of-people", sig, across);
-        if (live) setGot({ sig, across: across ?? {} });
-      });
+    void answeredOrHad(
+      "albums-of-people",
+      sig,
+      tt.albumsOfPeople(JSON.parse(sig) as Array<{ name: string; id: string | null }>),
+    ).then((across) => {
+      if (live) setGot({ sig, across: across ?? {} });
+    });
     return () => {
       live = false;
     };

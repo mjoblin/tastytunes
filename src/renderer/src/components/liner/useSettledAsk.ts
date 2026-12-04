@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSubjectSettled } from "./useSubjectSettled";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
  * ONE WAY TO ASK MAIN ABOUT WHAT THE SCREEN SHOWS, ONCE IT HAS SETTLED (0.18.0): skipping through
@@ -29,13 +29,10 @@ export function useSettledAsk<T>(
   useEffect(() => {
     if (!key || !settled) return;
     let live = true;
-    void latest
-      .current()
-      .catch(() => null)
-      .then((value) => {
-        remember(kind, key, value);
-        if (live) setGot({ key, value });
-      });
+    // a failed ask shows what was had, never "nothing" over it (lib/rememberedAnswers)
+    void answeredOrHad(kind, key, latest.current()).then((value) => {
+      if (live) setGot({ key, value });
+    });
     return () => {
       live = false;
     };

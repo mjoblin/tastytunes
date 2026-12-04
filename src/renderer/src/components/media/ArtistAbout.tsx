@@ -8,7 +8,7 @@ import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome"
 import { cx } from "@/lib/format";
 import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
 // artist page took the same block): the lookup and its session cache, and the clamped
@@ -35,9 +35,22 @@ export function refreshArtistAbout(name: string): Promise<ArtistInfo | null> {
     .fetchArtistInfo(name, true)
     .catch(() => null)
     .then((info) => info ?? held);
-  aboutCache.set(name, p);
+  void keptUnlessFailed(aboutCache, name, p);
   logoCache.delete(name);
   for (const r of refreshed) r(name);
+  return p;
+}
+
+/** An ask kept for the session's views, let go if it fails, so the next view asks again. */
+function keptUnlessFailed<T>(
+  cache: Lru<string, Promise<T>>,
+  name: string,
+  p: Promise<T>,
+): Promise<T> {
+  cache.set(name, p);
+  p.catch(() => {
+    if (cache.peek(name) === p) cache.delete(name);
+  });
   return p;
 }
 
@@ -67,18 +80,14 @@ export function useArtistAbout(
   useEffect(() => {
     if (!wanted || !enabled) return;
     let live = true;
-    let p = aboutCache.get(name);
-    if (!p) {
-      p = tt.fetchArtistInfo(name).catch(() => null);
-      aboutCache.set(name, p);
-    }
-    void p.then((info) => {
+    const p = aboutCache.get(name) ?? keptUnlessFailed(aboutCache, name, tt.fetchArtistInfo(name));
+    // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
+    void answeredOrHad("artist-about", name, p).then((info) => {
       // THE RENDERER REMEMBERS ANSWERS, MAIN REMEMBERS MISSES: main returns null
       // for a search that never happened (a 503, a timeout) and refuses to
       // cache it, so keeping that null here turned one bad second into
       // "Nothing found" for the session.
       if (info == null) aboutCache.delete(name);
-      remember("artist-about", name, info);
       if (live) setGot({ name, info });
     });
     return () => {
@@ -105,13 +114,8 @@ export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    let p = logoCache.get(name);
-    if (!p) {
-      p = tt.artistLogo(name).catch(() => null);
-      logoCache.set(name, p);
-    }
-    void p.then((logo) => {
-      remember("artist-logo", name, logo);
+    const p = logoCache.get(name) ?? keptUnlessFailed(logoCache, name, tt.artistLogo(name));
+    void answeredOrHad("artist-logo", name, p).then((logo) => {
       if (live) setGot({ name, logo });
     });
     return () => {

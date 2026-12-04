@@ -10,7 +10,7 @@ import {
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
-import { recall, remember } from "@/lib/rememberedAnswers";
+import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
  * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
@@ -167,15 +167,10 @@ function useNotesAsk<T>(
         : { key, status: "loading", info: null, forced: force },
     );
     const timer = window.setTimeout(() => {
-      void askRef
-        .current(force)
-        .then((info) => {
-          remember(kind, key, info);
-          if (!stale) setGot({ key, status: info ? "ready" : "none", info });
-        })
-        .catch(() => {
-          if (!stale) setGot({ key, status: "none", info: null });
-        });
+      // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
+      void answeredOrHad(kind, key, askRef.current(force)).then((info) => {
+        if (!stale) setGot({ key, status: info ? "ready" : "none", info });
+      });
     }, settle);
     return () => {
       stale = true;

@@ -1016,10 +1016,20 @@ export const PAGE_READS = [
 export type PageRead = (typeof PAGE_READS)[number];
 export const isPageRead = (m: unknown): m is PageRead =>
   typeof m === "string" && (PAGE_READS as readonly string[]).includes(m);
-/** The reads answered from what the app holds, asking nothing outside it: the display server's
- *  read cap counts the rest, which may each be a lookup (MusicBrainz, the archive, a directory). */
+/** The reads answered from what the app holds, asking nothing outside it and light to answer:
+ *  the display server's read cap counts the rest, which may each be a lookup (MusicBrainz, the
+ *  archive, a directory) or a walk through the whole library (who else they worked with, the
+ *  albums of a record's people, what sounds like it). The Library's pictures are asked as it
+ *  scrolls, a few hundred artists in a moment: counted, a long scroll spent the screen's lookups,
+ *  and an artist opened after it showed its Liner Notes with sections missing. A chosen picture's
+ *  copy, made the first time the choices are read, is one attempt at a time and waits after a
+ *  failure (lookups/choiceCopies). */
 export const PAGE_READS_HELD: ReadonlySet<PageRead> = new Set<PageRead>([
+  "albumCredits",
   "albumDrMap",
+  "albumPlaces",
+  "artistChoices",
+  "artistPictures",
   "audioLoudMany",
   "audioStatsMany",
   "libraryArtByKeys",
