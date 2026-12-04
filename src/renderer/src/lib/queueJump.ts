@@ -14,9 +14,12 @@ export interface JumpTrack {
 /**
  * A TRACK OF THE PLAYING ALBUM, FOUND IN THE QUEUE (0.18.0): Liner Notes' track rows and loudness
  * lines move within what plays and never replace the queue (a tap on another album's track had
- * replaced it). The queue's row for a track: its title and album (where both say), its length
- * where both know it (±2 s, the device and UPnP rounding lengths differently), the first at or
- * after the playing row, else the first; null when the queue doesn't hold it. A TITLE THE ALBUM
+ * replaced it). The queue's row for a track: its title and album (where both say), the first at or
+ * after the playing row, else the first; null when the queue doesn't hold it. ITS LENGTH ONLY
+ * CHOOSES AMONG SEVERAL of its title, where both know it (±2 s, the device and UPnP rounding
+ * lengths differently), and none fitting chooses as if unknown: a title held once is it whatever
+ * its length (the album playing from a stream or another copy, a remaster's seconds, another
+ * gap), where a length that differed had left the row no button. A TITLE THE ALBUM
  * HAS MORE THAN ONCE (an Allegro at 1, 4 and 7) is found by its place among them where the queue
  * holds each once: by title alone, a tap on the seventh while the first played restarted the first.
  */
@@ -44,9 +47,9 @@ export function queueRowFor(
     r.duration == null ||
     Math.abs(r.duration - track.durationSecs) <= 2;
   const matches = namesakes.filter(fits);
-  if (matches.length === 0) return null;
+  const among = matches.length > 0 ? matches : namesakes;
   const at = rows.findIndex((r) => r.id === playId);
-  return (matches.find((m) => rows.indexOf(m) >= at) ?? matches[0]).id;
+  return (among.find((m) => rows.indexOf(m) >= at) ?? among[0]).id;
 }
 
 /** On a second screen, the jump its queue offers where the app lets it steer (display/page: the

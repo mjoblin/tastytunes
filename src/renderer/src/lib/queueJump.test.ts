@@ -43,6 +43,19 @@ describe("a track of the playing album in the queue", () => {
     expect(queueRowFor(rows, 3, { title: "Intro", album: "Live", durationSecs: 60 })).toBe(1);
   });
 
+  it("is a title held once whatever its length, and of several none fitting, as if unknown", () => {
+    const rows = [
+      { id: 1, title: "Intro", album: "Live", duration: 60 },
+      { id: 2, title: "Song", album: "Live", duration: 250 },
+      { id: 3, title: "Intro", album: "Live", duration: 95 },
+    ];
+    // another copy's Song, five seconds longer: still its row
+    expect(queueRowFor(rows, 1, { title: "Song", album: "Live", durationSecs: 255 })).toBe(2);
+    // an Intro of neither length: the first at or after the playing row
+    expect(queueRowFor(rows, 2, { title: "Intro", album: "Live", durationSecs: 70 })).toBe(3);
+    expect(queueRowFor(rows, 1, { title: "Intro", album: "Live", durationSecs: 70 })).toBe(1);
+  });
+
   it("is none when the queue doesn't hold it", () => {
     expect(
       queueRowFor(rows, 10, { title: "Father and Son", album: "Tea for the Tillerman" }),
