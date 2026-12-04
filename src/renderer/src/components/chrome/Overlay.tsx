@@ -199,8 +199,11 @@ export function ModalShell({
   const panelRef = useRef<HTMLDivElement | null>(null);
   // a modal holds keyboard focus while it is open and hands it back when it closes
   useDialogFocus(open && mounted, panelRef, { trap: true });
-  // …and the keys: nothing behind it acts on them while it is open (lib/keyboardOwner)
-  useEffect(() => (open ? holdKeyboard() : undefined), [open]);
+  // …and the keys: nothing behind it acts on them while it is open (lib/keyboardOwner), which
+  // holds its close too, so a second screen's Back closes it before what is under it
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (open ? holdKeyboard(() => closeRef.current()) : undefined), [open]);
   if (open) shown.current = children;
   if (!mounted) return null;
   return (

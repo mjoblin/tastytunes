@@ -48,6 +48,7 @@ import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
 import { usePageLayers } from "./usePageLayers";
+import { closableModals, closeTopModal, onHoldersChange } from "@/lib/keyboardOwner";
 import { sheetFailedLine } from "./sheetClose";
 
 /**
@@ -171,14 +172,18 @@ function Page(): React.JSX.Element {
   // browser's history for each step, so Back steps back within the screens over the page as a
   // swipe does (display/sheetSwipe), or closes what is open, and never leaves the page. The steps:
   // a layer is one; a screen over the page one, and one more for each step forward within the
-  // screens over it (the steps a swipe back walks before it closes them)
+  // screens over it (the steps a swipe back walks before it closes them); and one for each modal
+  // open over them (the booklet, the card before a link leaves: lib/keyboardOwner), which Back
+  // closes first, the newest first
   const sheetSteps = useStore((s) =>
     overPage({ screen: s.screen }) ? 1 + stepsWithin(s.navBackStack) : 0,
   );
-  const steps = sheetSteps || (layer != null ? 1 : 0);
+  const modals = useSyncExternalStore(onHoldersChange, closableModals);
+  const steps = (sheetSteps || (layer != null ? 1 : 0)) + modals;
   const back = useRef<BrowserBack | null>(null);
   useEffect(() => {
     const b = browserBack(window, () => {
+      if (closeTopModal()) return;
       const s = useStore.getState();
       if (!overPage({ screen: s.screen })) closeLayers();
       else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
