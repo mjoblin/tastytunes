@@ -7,6 +7,7 @@ import {
   forgetOwn,
   forThisPage,
   keepOwn,
+  listeningAllowedHere,
   ownSettings,
 } from "./pageSettings";
 
@@ -63,6 +64,21 @@ describe("what a screen keeps for itself", () => {
       }),
     );
     expect(ownSettings()).toEqual({});
+  });
+
+  it("draws the listening record only where the app allowed this screen, and never past its switches", () => {
+    store();
+    // not allowed (the first word, before the control line): the record's surfaces are absent
+    expect(forThisPage(app).showListeningHistory).toBe(false);
+    expect(forThisPage(app).listeningRecord).toBe(false);
+    listeningAllowedHere(true);
+    try {
+      expect(forThisPage(app).showListeningHistory).toBe(true);
+      // the owner's switch off stays off
+      expect(forThisPage({ ...app, showListeningHistory: false }).showListeningHistory).toBe(false);
+    } finally {
+      listeningAllowedHere(false);
+    }
   });
 
   it("draws the Sleeve where the browser can't draw a scene", () => {

@@ -633,10 +633,17 @@ export const displayServer = new DisplayServer({
     if (STATION_READS.has(method)) noteStations(got);
     return got;
   },
-  // the listening record only while the owner keeps it and shows it, as the window's surfaces
-  listeningFor: () => {
+  // THE LISTENING RECORD ONLY TO A SCREEN THE OWNER ALLOWED, and only while he keeps it and shows
+  // it (decisions/0018, what the address opens): the library and Liner Notes go to any screen with
+  // the address, the plays and the history to one allowed in Settings. No screen is allowed while
+  // Playback controls is off, so with that switch off none has it
+  listeningFor: (screen) => {
     const s = getSettings();
-    return s.listeningRecord && s.showListeningHistory;
+    return (
+      s.listeningRecord &&
+      s.showListeningHistory &&
+      screenBook.stateOf(screen, s.displayControl) === "allowed"
+    );
   },
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,

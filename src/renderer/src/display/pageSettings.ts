@@ -229,8 +229,20 @@ export function drawsScenes(on: boolean): void {
 
 /** The app's settings as this screen draws them: its own where it has them, and the Sleeve where
  *  it can't draw a scene. */
+/** Whether the app lets this screen have the listening record: one it allowed (display/page, from
+ *  the control line). Elsewhere its plays, "Your listening" and the most-played line are simply
+ *  absent, no line saying why, as the app sends it nothing of the record (decisions/0018). */
+let listeningHere = false;
+export function listeningAllowedHere(on: boolean): void {
+  listeningHere = on;
+}
+
 export function forThisPage(s: AppSettings): AppSettings {
   const out: AppSettings = { ...s, ...ownSettings() };
   if (!scenesHere) out.displayScene = "sleeve";
+  if (!listeningHere) {
+    out.listeningRecord = false;
+    out.showListeningHistory = false;
+  }
   return out;
 }

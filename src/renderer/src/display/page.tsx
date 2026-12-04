@@ -33,6 +33,7 @@ import {
   forgetOwn,
   forThisPage,
   keepOwn,
+  listeningAllowedHere,
   ownSettings,
   type OwnKey,
 } from "./pageSettings";
@@ -199,6 +200,14 @@ function Page(): React.JSX.Element {
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
   const [locked] = useLocked();
+  // the listening record only where the app allowed this screen (pageSettings): its surfaces drawn
+  // again as that changes, absent until the line says so
+  const listening = control.state === "allowed";
+  useEffect(() => {
+    listeningAllowedHere(listening);
+    if (appSettings)
+      useStore.getState().applyPush({ kind: "settings", settings: forThisPage(appSettings) });
+  }, [listening]);
   // an album played from the Liner Notes Album tab, where the app lets this screen start music
   // (lib/pageAlbumPlay: the screen's components read the offer, never the page's control)
   useEffect(() => {

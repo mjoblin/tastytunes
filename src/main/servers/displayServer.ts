@@ -131,8 +131,8 @@ export interface DisplayDeps {
   /** One of the Liner Notes screen's read-only questions (PAGE_READS), answered as the window's
    *  ask is (app/guard pageRead). */
   read(method: string, args: readonly unknown[]): Promise<unknown>;
-  /** Whether a screen may have the listening record (its reads, its pushes): the owner's switches
-   *  on. */
+  /** Whether a screen may have the listening record (its reads, its pushes): one the owner allowed,
+   *  his switches on. */
   listeningFor(screen: string | null): boolean;
   /** A screen's verb, past the route's checks: what the app did with it. */
   steer(
