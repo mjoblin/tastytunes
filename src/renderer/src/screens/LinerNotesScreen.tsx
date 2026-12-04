@@ -256,6 +256,12 @@ function Pages({
             after={
               <>
                 <AlbumSingles subject={subject} copy={copy} />
+                <AlbumLoudness subject={subject} copy={copy} />
+                <CreditGrid subject={subject} copy={copy} record={record} />
+                <WhereMade subject={subject} copy={copy} record={record} />
+                <AlbumVersions subject={subject} copy={copy} record={record} />
+                <SoundsLike subject={subject} copy={copy} />
+                {/* your own listening last: the album's story first (0.18.0) */}
                 {(copy?.album.title ?? subject.album) && (
                   <YourListening
                     album={{
@@ -265,11 +271,6 @@ function Pages({
                     }}
                   />
                 )}
-                <AlbumLoudness subject={subject} copy={copy} />
-                <CreditGrid subject={subject} copy={copy} record={record} />
-                <WhereMade subject={subject} copy={copy} record={record} />
-                <AlbumVersions subject={subject} copy={copy} record={record} />
-                <SoundsLike subject={subject} copy={copy} />
               </>
             }
           />

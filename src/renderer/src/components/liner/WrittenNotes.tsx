@@ -374,10 +374,11 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
-      <YourListening artist={name} />
       <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
       <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
+      {/* your own listening last: the artist's story first (0.18.0) */}
+      <YourListening artist={name} />
     </Part>
   );
 }
