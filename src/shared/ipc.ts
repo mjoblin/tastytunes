@@ -976,6 +976,9 @@ export const INVOKE_METHODS = (Object.keys(IPC) as Array<keyof typeof IPC>).filt
  * the same switches as in the window. Nothing else is answered there.
  */
 export const PAGE_READS = [
+  // an album's cover when its own failed: another library's, else the archive's (lib/artFallback,
+  // a second screen's cards too), behind the window's own switch
+  "albumArt",
   "albumDiscArt",
   "albumRecord",
   "albumCredits",

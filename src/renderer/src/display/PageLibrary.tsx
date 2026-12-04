@@ -416,6 +416,9 @@ function AlbumCard({
       >
         <ArtImage
           src={artSrc(node.artUrl, 240, artKeyOf(node))}
+          // a copy's cover gone (the streamer's drive renumbers its pictures across a standby): the
+          // same album's from another library, else the archive's, as the window's cards
+          fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.title }}
           lazy
           shimmer
           fallback={<Disc3 size={34} strokeWidth={1.2} className="text-dim" />}

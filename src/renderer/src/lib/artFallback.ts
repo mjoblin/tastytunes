@@ -12,12 +12,13 @@ import { artSrc } from "@/lib/artSrc";
  */
 const memo = new Lru<string, Promise<string | null>>(500);
 
-/** The address behind a drawn picture: a thumbnail's own (tt-art's `u`), else as it is. */
+/** The address behind a drawn picture: a thumbnail's own (tt-art's `u`) or a second screen's
+ *  (its display server's /api/picture `u`), else as it is. */
 const addressOf = (src: string | null | undefined): string | null => {
   if (!src) return null;
-  if (!src.startsWith("tt-art://")) return src;
+  if (!src.startsWith("tt-art://") && !src.startsWith("/api/picture?")) return src;
   try {
-    return new URL(src).searchParams.get("u");
+    return new URL(src, "http://page.invalid").searchParams.get("u");
   } catch {
     return null;
   }
