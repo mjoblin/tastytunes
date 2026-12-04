@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import {
+  MAX_RADIO_TAGS,
+  PAGE_READS,
+  PAGE_READS_HELD,
+  PAGE_READS_LISTENING,
+  PAGE_READS_STATIONS,
+  isIndexRead,
+  isPageRead,
+  pageReadArgsOk,
+  pageReadRefresh,
+} from "./pageReads";
+
+const album = { album: { serverUdn: "uuid:nas-1", id: "a" } };
+const playing = { playing: { artist: "Band", title: "Song", album: null, duration: 200 } };
+
+describe("a page read's arguments", () => {
+  it("takes what each read's handler takes, a ref of either kind", () => {
+    expect(pageReadArgsOk("albumRecord", [album])).toBe(true);
+    expect(pageReadArgsOk("albumRecord", [playing])).toBe(true);
+    expect(pageReadArgsOk("fetchArtistInfo", ["Band"])).toBe(true);
+    expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", false, album])).toBe(true);
+    expect(pageReadArgsOk("mediaIndexPools", [])).toBe(true);
+    expect(pageReadArgsOk("listeningYear", [2026])).toBe(true);
+    expect(pageReadArgsOk("audioStatsMany", [["k1", "k2"]])).toBe(true);
+  });
+
+  it("takes an argument left out as JSON carries it: null, or a field gone", () => {
+    // JSON.stringify turns an undefined argument into null and drops an undefined field
+    expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", null, album])).toBe(true);
+    expect(pageReadArgsOk("albumArt", ["Band", "Record"])).toBe(true);
+    expect(pageReadArgsOk("albumsOfPeople", [[{ name: "Someone" }]])).toBe(true);
+    expect(
+      pageReadArgsOk("fetchTrackInfo", [{ artist: "Band", title: "Song", album: "Record" }]),
+    ).toBe(true);
+  });
+
+  it("refuses a number where a name goes, a string where a list goes, and one argument too many", () => {
+    expect(pageReadArgsOk("fetchArtistInfo", [42])).toBe(false);
+    expect(pageReadArgsOk("fetchAlbumInfo", [1, 2])).toBe(false);
+    expect(pageReadArgsOk("radioByTags", ["rock"])).toBe(false);
+    expect(pageReadArgsOk("albumRecord", [{ album: { serverUdn: 1, id: "a" } }])).toBe(false);
+    expect(pageReadArgsOk("albumRecord", [])).toBe(false);
+    expect(pageReadArgsOk("mediaIndexPools", ["more"])).toBe(false);
+    expect(pageReadArgsOk("listeningYear", ["2026"])).toBe(false);
+  });
+
+  it("bounds a station search to a handful of tags and a name to a line", () => {
+    const tags = (n: number) => Array.from({ length: n }, (_, i) => `tag${i}`);
+    expect(pageReadArgsOk("radioByTags", [tags(MAX_RADIO_TAGS)])).toBe(true);
+    expect(pageReadArgsOk("radioByTags", [tags(MAX_RADIO_TAGS + 1)])).toBe(false);
+    expect(pageReadArgsOk("artistLogo", ["x".repeat(2_001)])).toBe(false);
+  });
+
+  it("is one table: its reads, the held ones, the listening record's, a refresh's place, stations and the index", () => {
+    expect([...PAGE_READS].sort()).toEqual(
+      [
+        "albumArt",
+        "albumCredits",
+        "albumDiscArt",
+        "albumDrMap",
+        "albumPlaces",
+        "albumRecord",
+        "albumSingles",
+        "albumVersions",
+        "albumsOfPeople",
+        "artistAlbums",
+        "artistBackdrop",
+        "artistChoices",
+        "artistInfluences",
+        "artistLogo",
+        "artistPictures",
+        "artistWorkedWith",
+        "audioLoudMany",
+        "audioStatsMany",
+        "discogsPressing",
+        "fetchAlbumInfo",
+        "fetchArtistInfo",
+        "fetchTrackInfo",
+        "libraryArtByKeys",
+        "listeningYear",
+        "listeningYears",
+        "mediaIndexPools",
+        "pictureCredit",
+        "playStats",
+        "radioByTags",
+        "radioSearch",
+        "radioTop",
+        "soundsLike",
+        "trackLineage",
+      ].sort(),
+    );
+    expect([...PAGE_READS_HELD].sort()).toEqual(
+      [
+        "albumCredits",
+        "albumDrMap",
+        "albumPlaces",
+        "artistChoices",
+        "artistPictures",
+        "audioLoudMany",
+        "audioStatsMany",
+        "libraryArtByKeys",
+        "listeningYear",
+        "listeningYears",
+        "mediaIndexPools",
+        "playStats",
+      ].sort(),
+    );
+    expect([...PAGE_READS_LISTENING].sort()).toEqual([
+      "listeningYear",
+      "listeningYears",
+      "playStats",
+    ]);
+    expect([...PAGE_READS_STATIONS].sort()).toEqual(["radioByTags", "radioSearch", "radioTop"]);
+    expect(
+      PAGE_READS.filter((m) => pageReadRefresh(m) != null).map((m) => [m, pageReadRefresh(m)]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["fetchTrackInfo", 1],
+        ["fetchAlbumInfo", 2],
+        ["fetchArtistInfo", 1],
+      ]),
+    );
+    expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(3);
+    expect(PAGE_READS.filter(isIndexRead)).toEqual(["mediaIndexPools"]);
+    expect(isPageRead("albumRecord")).toBe(true);
+    expect(isPageRead("savePreset")).toBe(false);
+    expect(isPageRead("constructor")).toBe(false);
+  });
+});

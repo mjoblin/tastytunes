@@ -1,10 +1,5 @@
-import {
-  INVOKE_METHODS,
-  PAGE_READS,
-  type PushMessage,
-  type Snapshot,
-  type TastyTunesApi,
-} from "@shared/ipc";
+import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
+import { PAGE_READS } from "@shared/pageReads";
 import type {
   AppSettings,
   AudioAnalysis,
@@ -34,11 +29,6 @@ const LISTS = new Set([
   "getRecents",
   "mediaServers",
   "mediaSearchAll",
-  "mediaIndexPools",
-  "radioSearch",
-  "radioTop",
-  "radioByTags",
-  "listeningYears",
 ]);
 
 /** The largest picture handed back as a data URL: the window's own cap (main/lookups/artFetch). */

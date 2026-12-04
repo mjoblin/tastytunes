@@ -19,14 +19,15 @@ import {
 } from "@shared/displayControl";
 import { PICKED_ART } from "@shared/artUrl";
 import { splitRadioTitle } from "@shared/elsewhere";
+import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
   PAGE_READS_HELD,
   PAGE_READS_LISTENING,
+  isIndexRead,
   isPageRead,
-  type PushMessage,
-  type Snapshot,
-} from "@shared/ipc";
-import { pageReadArgsOk } from "@shared/pageReadArgs";
+  pageReadArgsOk,
+  type PageRead,
+} from "@shared/pageReads";
 import type { ArtTier } from "../lookups/artThumbs";
 import {
   audioAnalysisKey,
@@ -75,7 +76,7 @@ import { hostAllowed } from "./hostCheck";
  * - THE LINER NOTES SCREEN'S READS (0.18.0) go by POST with the write route's checks, the read's
  *   name and its arguments in a JSON body: a crafted link can't make the app look something up or
  *   keep a match, and a read's arguments have no address's length to outgrow. Each is asked with
- *   what its handler takes (shared/pageReadArgs). They can make the app look things up (an artist,
+ *   what its handler takes (shared/pageReads). They can make the app look things up (an artist,
  *   an album, a station), so a screen's reads that may ask outside are capped: so many in a few
  *   seconds, and so many waiting at once, past which they are answered busy, never queued behind
  *   the owner's own. The listening record goes only where listeningFor says, its pushes too.
@@ -128,9 +129,9 @@ export interface DisplayDeps {
   failed?(message: string): void;
   /** Where a screen stands and what it may see of the controls, by its id. */
   controlFor(screen: string | null): DisplayControl;
-  /** One of the Liner Notes screen's read-only questions (PAGE_READS), answered as the window's
-   *  ask is (app/guard pageRead). */
-  read(method: string, args: readonly unknown[]): Promise<unknown>;
+  /** One of the Liner Notes screen's read-only questions (shared/pageReads), answered as the
+   *  window's ask is (app/guard pageRead). */
+  read(method: PageRead, args: readonly unknown[]): Promise<unknown>;
   /** Whether a screen may have the listening record (its reads, its pushes): one the owner allowed,
    *  his switches on. */
   listeningFor(screen: string | null): boolean;
@@ -1019,8 +1020,9 @@ export class DisplayServer {
     }
     // the index's pictures are its albums' and its artists', albums first (a track's own address,
     // where a server gives each one, would push the albums' covers past the cap)
-    this.noteAddresses(method === "mediaIndexPools" ? indexPictures(got) : got);
-    this.json(res, got ?? null, 200, method === "mediaIndexPools");
+    const index = isIndexRead(method);
+    this.noteAddresses(index ? indexPictures(got) : got);
+    this.json(res, got ?? null, 200, index);
   }
 
   /** A page's read whose handler failed, in the log: once a minute for each read. */

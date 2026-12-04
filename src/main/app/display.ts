@@ -60,6 +60,7 @@ import {
 import { readPicked } from "../data/artistChoices";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { pools, poolsKept } from "../media/mediaIndex";
+import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
 import { browseChildrenOf } from "../media/upnpBrowser";
 import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
 
@@ -278,7 +279,6 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
  *  it made up. The newest kept, the oldest let go past the cap. */
 const heardStations = new Map<string, { url: string; name: string }>();
 const HEARD_STATIONS_MAX = 2000;
-const STATION_READS: ReadonlySet<string> = new Set(["radioTop", "radioByTags", "radioSearch"]);
 function noteStations(answer: unknown): void {
   if (!Array.isArray(answer)) return;
   for (const st of answer as Array<Partial<RadioStation>>) {
@@ -631,8 +631,8 @@ export const displayServer = new DisplayServer({
   read: async (method, args) => {
     // a page's library keeps a rebuilding index's last build, as its own rule counts it
     // (media/mediaIndex poolsKept, useReadyIndexSig); the window's pools let it go
-    const got = method === "mediaIndexPools" ? poolsKept() : await pageRead(method, args);
-    if (STATION_READS.has(method)) noteStations(got);
+    const got = isIndexRead(method) ? poolsKept() : await pageRead(method, args);
+    if (PAGE_READS_STATIONS.has(method)) noteStations(got);
     return got;
   },
   // THE LISTENING RECORD ONLY TO A SCREEN THE OWNER ALLOWED, and only while he keeps it and shows
