@@ -1,5 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CornerDownLeft, EyeOff, Search } from "lucide-react";
+import { BookOpen, CornerDownLeft, EyeOff, Search } from "lucide-react";
+import type { MediaIndexPools } from "@shared/model";
+import { useIndexPools } from "@/hooks/useIndexPools";
+import { useLensIndex } from "@/components/library/lenses/useLensIndex";
+import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { scrollToVisible } from "@/lib/scroll";
@@ -11,6 +15,7 @@ import {
 } from "@/components/overlays/paletteCommands";
 import { nameKey } from "@shared/keys";
 
+const NO_POOLS: MediaIndexPools[] = [];
 /** A command's element id in the listbox: the input's active descendant names it. */
 const optionId = (i: number): string => `palette-command-${i}`;
 
@@ -130,7 +135,7 @@ export function CommandPalette(): React.JSX.Element {
   );
 
   const q = nameKey(query);
-  const filtered = useMemo<Command[]>(() => {
+  const commandMatches = useMemo<Command[]>(() => {
     if (!q) {
       return [...commands].sort(
         (a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group),
@@ -148,6 +153,37 @@ export function CommandPalette(): React.JSX.Element {
       .sort((a, b) => b.score - a.score)
       .map((x) => x.c);
   }, [commands, q]);
+
+  // LINER NOTES FOR AN ARTIST OR AN ALBUM (0.18.0): two letters typed find the library's own
+  // (components/library/lenses/libraryFind, Liner Notes' find's home), after the commands, a pick
+  // opening Liner Notes on it; the index read only then
+  const finding = q.length >= 2;
+  const pools = useIndexPools(finding);
+  const index = useLensIndex(pools ?? NO_POOLS);
+  const openLinerNotes = useStore((s) => s.openLinerNotes);
+  const filtered = useMemo<Command[]>(() => {
+    if (!finding) return commandMatches;
+    const found = findInLibrary(index, query, 3);
+    const liner: Command[] = [
+      ...found.artists.map((a) => ({
+        id: `liner:artist:${a.key}`,
+        label: a.name,
+        group: "Liner Notes",
+        hint: "Artist in Liner Notes",
+        icon: BookOpen,
+        run: () => openLinerNotes({ artist: a.name }),
+      })),
+      ...found.albums.map((a) => ({
+        id: `liner:album:${a.serverUdn ?? ""}|${a.id}`,
+        label: a.artist ? `${a.title} · ${a.artist}` : a.title,
+        group: "Liner Notes",
+        hint: "Album in Liner Notes",
+        icon: BookOpen,
+        run: () => openLinerNotes({ album: a }),
+      })),
+    ];
+    return [...commandMatches, ...liner];
+  }, [commandMatches, finding, index, query, openLinerNotes]);
 
   // Keep the selection valid as the result set changes.
   useEffect(() => {

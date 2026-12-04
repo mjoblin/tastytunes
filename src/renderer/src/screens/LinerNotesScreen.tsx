@@ -7,6 +7,7 @@ import { useStore, type LinerHold, type LinerTab } from "@/store";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { LinerFind } from "@/components/liner/LinerFind";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
@@ -113,8 +114,12 @@ export function LinerNotesScreen(): React.JSX.Element {
             options={tabs.map((t) => ({ value: t, label: TAB_LABEL[t] }))}
           />
         )}
-        {/* at the right, over the column's edge */}
-        {subject && <FollowChip subject={subject} className="ml-auto" />}
+        {/* at the right, over the column's edge: a find for another artist or album (0.18.0),
+            and what the screen follows */}
+        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <LinerFind className={onDisplayPage() ? "w-[min(18rem,100%)]" : "w-56"} />
+          {subject && <FollowChip subject={subject} />}
+        </div>
       </header>
       {subject && tab === "gallery" ? (
         <GalleryTab />

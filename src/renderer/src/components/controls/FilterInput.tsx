@@ -19,6 +19,7 @@ export function FilterInput({
   fill = false,
   size = "md",
   placeholder = "Filter",
+  counted = true,
 }: {
   value: string;
   onChange(value: string): void;
@@ -35,6 +36,8 @@ export function FilterInput({
   /** "touch": a finger's height and reading size, for a second screen (the Library's search). */
   size?: "md" | "touch";
   placeholder?: string;
+  /** false: no count beside the words (a find whose results are a list of their own). */
+  counted?: boolean;
 }): React.JSX.Element {
   const touch = size === "touch";
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -122,7 +125,7 @@ export function FilterInput({
           worst case), so no count it can ever show grows it */}
       {/* a touch field keeps its room for the words until something is typed (a phone's field
           is narrow, and a second screen's header doesn't mind it changing) */}
-      {(!touch || value) && (
+      {counted && (!touch || value) && (
         <span
           className="font-mono text-[10.5px] text-dim tabular-nums text-right"
           style={{
