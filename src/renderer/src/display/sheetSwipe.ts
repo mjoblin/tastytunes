@@ -1,4 +1,5 @@
 import type { NavEntry } from "@/store";
+import { isPageSheet } from "./layers";
 
 /**
  * A SIDEWAYS SWIPE OVER THE PAGE'S SCREENS (0.18.0): Liner Notes, the Library and Radio sit over the page
@@ -7,9 +8,8 @@ import type { NavEntry } from "@/store";
  * closes them, back to the display they opened over, and forward goes only to one of them.
  */
 
-/** Whether a history step is one of the screens over the page. */
-export const overPage = (e: NavEntry | undefined): boolean =>
-  e?.screen === "liner-notes" || e?.screen === "library" || e?.screen === "radio";
+/** Whether a history step is one of the screens over the page (display/layers names them). */
+export const overPage = (e: NavEntry | undefined): boolean => e != null && isPageSheet(e.screen);
 
 /** The steps back within the screens over the page before a step back closes them: the history's
  *  own steps among them, newest first (as a swipe back walks them). */

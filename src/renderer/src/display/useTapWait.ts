@@ -40,12 +40,18 @@ export function useTapWait<K>(
   ): Promise<DisplayControlAnswer | null> => {
     setTapped(key);
     return send().then((answer) => {
-      if (!wasDone(answer)) setTapped(null);
+      setTapped((waiting) => waitingAfter(waiting, key, wasDone(answer)));
       return answer;
     });
   };
   return { tapped, tap };
 }
+
+/** What is still waiting once a tap's answer comes: a refusal ends its own tap's wait, never a
+ *  later one's (a second preset tapped before the first was refused kept spinning no longer, though
+ *  it was on its way). */
+export const waitingAfter = <K>(waiting: K | null, key: K, done: boolean): K | null =>
+  done || waiting !== key ? waiting : null;
 
 /** How long a tapped row of the list (a playlist, a preset, a favorite) shows it is on its way
  *  before giving up: the dead recall's clock (main/device/recallWatch DEAD_RECALL_MS), counted
