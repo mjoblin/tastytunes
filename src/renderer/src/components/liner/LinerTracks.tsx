@@ -6,6 +6,7 @@ import { SignalLamp } from "@/components/device/SignalLamp";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
+import { nameKey } from "@shared/keys";
 import { useTrackJump } from "@/lib/useTrackJump";
 import { drTone } from "@/components/media/Waveform";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
@@ -147,7 +148,12 @@ function TrackList({
   return (
     <ol className="flex flex-col" data-liner-tracks>
       {copy.tracks.map((t, i) => {
-        const go = moves && i !== playing ? jumpOn(t) : null;
+        // a title the album has more than once is asked for by which of them it is
+        const twins = copy.tracks.filter((o) => nameKey(o.title) === nameKey(t.title));
+        const go =
+          moves && i !== playing
+            ? jumpOn({ ...t, place: twins.indexOf(t), of: twins.length })
+            : null;
         return (
           <li key={t.id}>
             <button

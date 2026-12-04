@@ -20,6 +20,29 @@ describe("a track of the playing album in the queue", () => {
     expect(queueRowFor(twice, 10, { title: "Hard Headed Woman", album: null })).toBe(11);
   });
 
+  it("is the one of a twin title (an Allegro at 1, 4 and 7) by its place among them", () => {
+    const album = [
+      { id: 1, title: "Allegro", album: "Sonatas", duration: 300 },
+      { id: 2, title: "Adagio", album: "Sonatas", duration: 400 },
+      { id: 3, title: "Allegro", album: "Sonatas", duration: 300 },
+      { id: 4, title: "Presto", album: "Sonatas", duration: 200 },
+      { id: 5, title: "Allegro", album: "Sonatas", duration: 300 },
+    ];
+    // the third Allegro while the first plays, the second while the Adagio does: never the first
+    expect(queueRowFor(album, 1, { title: "Allegro", album: "Sonatas", place: 2, of: 3 })).toBe(5);
+    expect(queueRowFor(album, 2, { title: "Allegro", album: "Sonatas", place: 1, of: 3 })).toBe(3);
+  });
+
+  it("tells twin titles apart by their length where the queue holds them otherwise", () => {
+    const rows = [
+      { id: 1, title: "Intro", album: "Live", duration: 60 },
+      { id: 2, title: "Song", album: "Live", duration: 250 },
+      { id: 3, title: "Intro", album: "Live", duration: 95 },
+    ];
+    expect(queueRowFor(rows, 1, { title: "Intro", album: "Live", durationSecs: 95 })).toBe(3);
+    expect(queueRowFor(rows, 3, { title: "Intro", album: "Live", durationSecs: 60 })).toBe(1);
+  });
+
   it("is none when the queue doesn't hold it", () => {
     expect(
       queueRowFor(rows, 10, { title: "Father and Son", album: "Tea for the Tillerman" }),

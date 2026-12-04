@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
-import type { MediaIndexPools } from "@shared/model";
+import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, matchesFilter } from "@/lib/format";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
@@ -11,15 +11,11 @@ import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
+import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
 import { orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
-import {
-  albumTiles,
-  letterOf,
-  sortAlbums,
-  type AlbumTile,
-} from "@/components/library/lenses/albumOrder";
+import { letterOf, sortAlbums, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import {
   keepLibraryView,
@@ -82,6 +78,10 @@ export function PageLibrary(): React.JSX.Element {
   };
   const choose = (patch: Partial<typeof view>): void => {
     const next = { ...view, ...patch };
+    // A NEW ORDER STARTS AT THE TOP: kept, an order's offset landed mid-list in the next one (by
+    // artist, scrolled to M, then by year: the middle of the years)
+    if (next.albums !== view.albums) mem.scroll.albums = 0;
+    if (next.artists !== view.artists) mem.scroll.artists = 0;
     keepLibraryView({
       libraryTab: next.tab,
       libraryAlbumsSort: next.albums,
@@ -91,33 +91,46 @@ export function PageLibrary(): React.JSX.Element {
   };
   const tab = view.tab;
   const openLinerNotes = useStore((s) => s.openLinerNotes);
-  // the playing album's card in gold, matched once for the grid (not per card)
-  const { isPlayingAlbum } = usePlayingMatch();
+  // the playing album's card in gold, matched once for the grid (not per card): by the copy that
+  // plays, as Liner Notes decides it (useLinerSubject), since a page is never sent the queue and
+  // the queue's entry is how the window tells two copies apart (by title alone both lit); by the
+  // title where no copy is known
+  const { isPlayingAlbum: byTitle } = usePlayingMatch();
+  const { subject, copy } = useLinerSubject();
+  const playingCopy = subject?.playing ? (copy?.album ?? null) : null;
+  const isPlayingAlbum = (node: MediaNode): boolean =>
+    playingCopy
+      ? node.id === playingCopy.id && (node.serverUdn ?? null) === (playingCopy.serverUdn ?? null)
+      : byTitle(node);
 
-  const tiles = useMemo(
+  // ONLY THE SHOWN TAB IS WORKED OUT, and EVERY ALBUM ITS OWN CARD: a box set's volumes folded
+  // into one card opened the first, and a page has no set line to reach the rest
+  const tiles = useMemo<AlbumTile[]>(
     () =>
-      albumTiles(
-        sortAlbums(
-          filter
-            ? index.albums.filter((a) => matchesFilter(filter, [a.title, a.artist, a.year]))
-            : index.albums,
-          view.albums,
-        ),
-      ),
-    [index, filter, view.albums],
+      tab !== "albums"
+        ? []
+        : sortAlbums(
+            filter
+              ? index.albums.filter((a) => matchesFilter(filter, [a.title, a.artist, a.year]))
+              : index.albums,
+            view.albums,
+          ).map((node) => ({ node })),
+    [tab, index, filter, view.albums],
   );
   const artists = useMemo(
     () =>
-      orderArtists(
-        index.artists.filter(
-          // the window's Albums only: an artist credited on a track alone waits for Tracks
-          (a) => a.albums.length > 0 && (!filter || matchesFilter(filter, [a.name])),
-        ),
-        view.artists,
-        false,
-        () => 0,
-      ),
-    [index, filter, view.artists],
+      tab !== "artists"
+        ? []
+        : orderArtists(
+            index.artists.filter(
+              // the window's Albums only: an artist credited on a track alone waits for Tracks
+              (a) => a.albums.length > 0 && (!filter || matchesFilter(filter, [a.name])),
+            ),
+            view.artists,
+            false,
+            () => 0,
+          ),
+    [tab, index, filter, view.artists],
   );
 
   // each letter's first card, in a name's order only (another order's letters mean nothing)
@@ -203,8 +216,10 @@ export function PageLibrary(): React.JSX.Element {
         <Quiet>Nothing matches “{filter}”.</Quiet>
       ) : (
         <Grid
-          // a new view or order starts at its own spot, measured afresh
-          key={`${tab}|${sortValue}|${filter}`}
+          // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
+          // grid and its cards' pictures, the scroller back at the top
+          key={`${tab}|${sortValue}`}
+          top={filter}
           tab={tab}
           count={count}
           letterStarts={letterStarts}
@@ -213,11 +228,9 @@ export function PageLibrary(): React.JSX.Element {
               <AlbumCard
                 key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
                 tile={tiles[i]}
-                playing={
-                  tiles[i].set
-                    ? tiles[i].set.volumes.some(isPlayingAlbum)
-                    : isPlayingAlbum(tiles[i].node)
-                }
+                // which copy it is, only where there is another (the window's badge, useLensIndex)
+                badge={index.copyBadge(tiles[i].node)}
+                playing={isPlayingAlbum(tiles[i].node)}
                 added={view.albums === "added"}
                 onOpen={() => openLinerNotes({ album: tiles[i].node })}
               />
@@ -250,17 +263,26 @@ function Quiet({ children }: { children: React.ReactNode }): React.JSX.Element {
  *  own), the spot kept as it scrolls, and the letters at its right edge. */
 function Grid({
   tab,
+  top,
   count,
   letterStarts,
   render,
 }: {
   tab: LibraryTab;
+  /** What the grid shows changed under it (a letter typed): back to the top. */
+  top: string;
   count: number;
   letterStarts: ReadonlyMap<string, number> | null;
   render(i: number): React.JSX.Element;
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const windowed = count > WINDOW_CARDS_ABOVE;
+  const shownTop = useRef(top);
+  useEffect(() => {
+    if (shownTop.current === top) return;
+    shownTop.current = top;
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [top]);
   // BACK AT ITS SPOT, NOT THE TOP FIRST: a grid returned to holds its cards out of sight until the
   // scroller reaches where it was left (useCardGrid lands it a few frames in), or a moment passes
   const [target] = useState(() => mem.scroll[tab]);
@@ -394,11 +416,14 @@ const CARD_BUTTON =
  *  added's order), the title in gold while it plays. */
 function AlbumCard({
   tile,
+  badge,
   playing,
   added,
   onOpen,
 }: {
   tile: AlbumTile;
+  /** Which copy it is, where the library holds another. */
+  badge?: string;
   playing: boolean;
   added: boolean;
   onOpen(): void;
@@ -438,6 +463,11 @@ function AlbumCard({
           {set ? set.base : node.title}
         </div>
         {line && <div className="truncate text-[12.5px] leading-snug text-dim">{line}</div>}
+        {badge && (
+          <div data-page-library-copy className="truncate text-[11.5px] leading-snug text-faint">
+            {badge}
+          </div>
+        )}
       </div>
     </button>
   );

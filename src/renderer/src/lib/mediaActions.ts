@@ -253,9 +253,10 @@ export async function playTrackAt(
       id: it.id as number,
       title: it.metadata?.title ?? null,
       album: it.metadata?.album ?? null,
+      duration: it.metadata?.duration ?? null,
     })),
     effectivePlayId,
-    { title: track.title, album: track.album ?? album.title },
+    { title: track.title, album: track.album ?? album.title, durationSecs: track.durationSecs },
   );
   if (row == null) return;
   await tt.command({ type: "playQueueId", queueId: row });
