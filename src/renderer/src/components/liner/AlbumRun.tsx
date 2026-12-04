@@ -51,7 +51,10 @@ export function AlbumRun({
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-3" data-liner-album-run={list.length}>
       <div className="microlabel text-dim">Their albums</div>
-      <ol className="flex items-end gap-1.5 h-[64px]" onMouseLeave={() => setOver(null)}>
+      <ol
+        className="flex items-end gap-1.5 h-[64px]"
+        onPointerLeave={(e) => e.pointerType === "mouse" && setOver(null)}
+      >
         {list.map((a) => {
           const big = a === focus;
           const mine = a === here;
@@ -67,7 +70,9 @@ export function AlbumRun({
             >
               <button
                 type="button"
-                onMouseEnter={() => setOver(a.id)}
+                // a mouse's alone: a touch that grew a cover and changed the words was taken by
+                // an iPad's Safari as a hover, and the tap that opens it needed a second touch
+                onPointerEnter={(e) => e.pointerType === "mouse" && setOver(a.id)}
                 onFocus={() => setOver(a.id)}
                 onBlur={() => setOver(null)}
                 onClick={(e) => (mine ? undefined : openAlbum(a, e))}

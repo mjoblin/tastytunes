@@ -283,6 +283,18 @@ export function displayPush(msg: PushMessage, art: ArtRegistry): PushMessage | n
     // a name alone: the page asks for the picture again through its read
     case "artistPicture":
       return { kind: "artistPicture", name: msg.name };
+    // WHAT CHANGES WHILE A SCREEN READS (0.18.0): an album's DR as its last track is measured, word
+    // that a track's analysis landed (the screen reads its DRs again, as the window does), a play
+    // counted and the record re-seeded after a clear (Liner Notes' listening). Each what a page's
+    // own reads already answer (audioDrMany, playStats, listeningYear), heard as it happens.
+    case "albumDr":
+      return { kind: "albumDr", key: msg.key, entry: msg.entry };
+    case "analysisStats":
+      return { kind: "analysisStats" };
+    case "playEvent":
+      return { kind: "playEvent", event: msg.event };
+    case "playStats":
+      return { kind: "playStats", data: msg.data };
     default:
       return null;
   }

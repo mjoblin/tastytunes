@@ -79,6 +79,20 @@ describe("what a screen on the network may see", () => {
     expect(s.displayServer).toEqual(DEFAULT_SETTINGS.displayServer);
   });
 
+  it("passes on what changes while a screen reads Liner Notes: an album's DR, an analysis landed, a play", () => {
+    const entry = { dr: 9, lufs: -11.2 } as never;
+    expect(displayPush({ kind: "albumDr", key: "a|b", entry }, art)).toEqual({
+      kind: "albumDr",
+      key: "a|b",
+      entry,
+    });
+    expect(displayPush({ kind: "analysisStats" }, art)).toEqual({ kind: "analysisStats" });
+    const event = { kind: "play", title: "Wild World" } as never;
+    expect(displayPush({ kind: "playEvent", event }, art)).toEqual({ kind: "playEvent", event });
+    // and what a page never draws from: the window's own record of recents, the queue
+    expect(displayPush({ kind: "recents", data: [] }, art)).toBeNull();
+  });
+
   it("passes on only the pushes a page draws from, reduced", () => {
     expect(displayPush({ kind: "logs", logs: [] } as never, art)).toBeNull();
     expect(displayPush({ kind: "devices", devices: [], discovering: false }, art)).toBeNull();

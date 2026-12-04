@@ -230,7 +230,9 @@ export function BandChart({
                       setPeek(null);
                       openAlbum(a, e);
                     }}
-                    onPointerEnter={() => setPeek(a.id)}
+                    // a mouse's peek alone: under a finger the card only flashed before the tap
+                    // opened the album
+                    onPointerEnter={(e) => e.pointerType === "mouse" && setPeek(a.id)}
                     onPointerLeave={() => setPeek((p) => (p === a.id ? null : p))}
                     // reached by Tab, as a tip shows on keyboard focus; a click's focus shows none
                     onFocus={() => {
