@@ -17,7 +17,7 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
  * ON A SECOND SCREEN (0.18.0) it is touched, not clicked: a finger's size (44 px), a ringed disc
  * that reads over a picture or inside a panel alike, the one close every surface there uses (the
  * Liner Notes screen, the list, the scenes, the sleep timer, the booklet, a card), where three
- * styles had grown.
+ * styles had grown; a small card's in the same look a size down (pageSize "sm").
  */
 export function CloseButton({
   onClick,
@@ -26,9 +26,13 @@ export function CloseButton({
   tip,
   className,
   attrs,
+  pageSize = "lg",
 }: {
   onClick: () => void;
   size?: number;
+  /** On a second screen: "lg", a finger's 44 px, for a screen or a panel; "sm", a 32 px disc for a
+   *  small card (an album's, a performer's, the signal's), its touch still reaching 44 px. */
+  pageSize?: "lg" | "sm";
   label?: string;
   tip?: string;
   className?: string;
@@ -44,11 +48,13 @@ export function CloseButton({
         data-page-close
         {...attrs}
         className={cx(
-          "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]",
+          pageSize === "lg"
+            ? "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]"
+            : "relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent] after:absolute after:-inset-1.5 after:content-['']",
           className,
         )}
       >
-        <X size={20} />
+        <X size={pageSize === "lg" ? 20 : 16} />
       </button>
     );
   return (

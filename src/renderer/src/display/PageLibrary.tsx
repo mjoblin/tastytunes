@@ -273,6 +273,39 @@ function Grid({
     rowSelector: "[data-page-library-row]",
     restoreTop: mem.scroll[tab],
   });
+  // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls: the first card still in view
+  // at the scroller's top, by the windowed rows' measured places, else by the cards' own
+  const [current, setCurrent] = useState<string | null>(null);
+  const placeLetter = (): void => {
+    const sc = scrollRef.current;
+    if (!sc || !letterStarts) return;
+    let top = 0;
+    if (windowed) {
+      const rows = Math.ceil(count / cols);
+      let lo = 0;
+      let hi = rows - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (win.offsetOf(mid) <= sc.scrollTop + 4) lo = mid;
+        else hi = mid - 1;
+      }
+      top = lo * cols;
+    } else {
+      const cards = sc.querySelectorAll<HTMLElement>("[data-page-library-card]");
+      while (
+        top < cards.length - 1 &&
+        cards[top].offsetTop + cards[top].offsetHeight <= sc.scrollTop + 4
+      )
+        top++;
+    }
+    let letter: string | null = null;
+    for (const [l, at] of letterStarts) if (at <= top) letter = l;
+    setCurrent(letter);
+  };
+  // and where it lands as it opens (its spot restored, its width measured)
+  useEffect(() => {
+    placeLetter();
+  });
   const jump = (letter: string): void => {
     const at = letterStarts?.get(letter);
     const sc = scrollRef.current;
@@ -293,6 +326,7 @@ function Grid({
         onScroll={(e) => {
           mem.scroll[tab] = e.currentTarget.scrollTop;
           if (!landed && Math.abs(e.currentTarget.scrollTop - target) < 2) setLanded(true);
+          placeLetter();
         }}
         style={{ opacity: landed ? 1 : 0 }}
         className={cx(
@@ -336,6 +370,7 @@ function Grid({
       {letterStarts && (
         <AzRail
           touch
+          current={current}
           letters={[...letterStarts.keys()]}
           onJump={jump}
           className="absolute top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2 flex flex-col items-center justify-center select-none max-sm:right-0.5"
@@ -346,7 +381,7 @@ function Grid({
 }
 
 const CARD_BUTTON =
-  "group flex min-w-0 flex-col gap-2 text-left [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] transition-transform duration-150";
+  "group flex min-w-0 flex-col gap-2 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] transition-transform duration-150";
 
 /** An album's card: its cover, its title, and its artist and year (when it arrived, in Recently
  *  added's order), the title in gold while it plays. */
@@ -367,7 +402,12 @@ function AlbumCard({
       ? fmtAdded(node.addedAt)
       : [node.artist, node.year].filter(Boolean).join(" · ");
   return (
-    <button type="button" data-page-library-card onClick={onOpen} className={CARD_BUTTON}>
+    <button
+      type="button"
+      data-page-library-card
+      onClick={onOpen}
+      className={cx(CARD_BUTTON, "text-left")}
+    >
       <div
         className={cx(
           "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil shadow-sm ring-1",
@@ -394,7 +434,8 @@ function AlbumCard({
 }
 
 /** An artist's card: their picture as the window picks it (lib/artistPictures), round, their
- *  name, and how many albums. */
+ *  name and how many albums centered under it (a cover's words sit at its left edge; a circle has
+ *  none). */
 function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }): React.JSX.Element {
   const picture = useArtistPicture(artist.name) ?? artist.artUrl;
   return (

@@ -51,6 +51,7 @@ export function AzRail({
   className,
   quiet = false,
   touch = false,
+  current = null,
 }: {
   letters: readonly string[];
   onJump(letter: string): void;
@@ -61,6 +62,8 @@ export function AzRail({
   /** A finger's rail (a second screen's Library, 0.18.0): taller letters spread down the rail,
    *  and a finger sliding along it jumps to each letter it passes, as a phone's own lists do. */
   touch?: boolean;
+  /** The letter the list's top is at, lit as it scrolls (a second screen's Library). */
+  current?: string | null;
 }): React.JSX.Element {
   const last = useRef<string | null>(null);
   const under = (e: React.PointerEvent): void => {
@@ -97,11 +100,15 @@ export function AzRail({
           key={l}
           type="button"
           data-az-letter={l}
+          data-az-current={l === current || undefined}
           // the keys' way too; after a finger's press it lands where the press already did
           onClick={() => onJump(l)}
           className={cx(
             touch
-              ? "min-h-0 max-h-7 flex-1 basis-0 w-7 text-[11px] font-medium text-faint [-webkit-tap-highlight-color:transparent]"
+              ? cx(
+                  "min-h-0 max-h-7 flex-1 basis-0 w-7 text-[11px] [-webkit-tap-highlight-color:transparent] transition-colors duration-150",
+                  l === current ? "font-semibold text-accent" : "font-medium text-faint",
+                )
               : "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
             quiet
               ? "opacity-0 group-hover/az:opacity-100 group-kbd:opacity-100 transition-[color,opacity] duration-200"

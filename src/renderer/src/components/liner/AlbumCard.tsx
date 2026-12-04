@@ -70,7 +70,7 @@ function AlbumCard({
     >
       <span className="-mt-1 -mr-1 flex items-center justify-between gap-2">
         <span className="text-[11.5px] text-faint">Not in your library</span>
-        <CloseButton label={`Close ${album.title}`} onClick={onClose} />
+        <CloseButton label={`Close ${album.title}`} onClick={onClose} pageSize="sm" />
       </span>
       <span
         className="block overflow-hidden rounded-[5px] bg-panel ring-1 ring-edge2"

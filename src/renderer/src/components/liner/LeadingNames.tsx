@@ -62,7 +62,8 @@ export function useLeadingNames(
           <CloseButton
             label={`Close ${open}`}
             onClick={() => setOpen(null)}
-            className="-my-1.5 -mr-1.5"
+            className="-my-1 -mr-1"
+            pageSize="sm"
           />
         </div>
         {list.map((a) => (

@@ -110,7 +110,7 @@ export function SignalLamp({
             <span className={cx("microlabel flex-1")} style={{ color }}>
               {SIGNAL_LABELS[quality]}
             </span>
-            <CloseButton className="-my-1 -mr-1" onClick={() => setAt(null)} />
+            <CloseButton className="-my-1 -mr-1" onClick={() => setAt(null)} pageSize="sm" />
           </div>
           <div className="space-y-1.5">
             {rows.map(([label, value]) => (

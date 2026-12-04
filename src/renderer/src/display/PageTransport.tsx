@@ -1451,6 +1451,16 @@ function PresetRows({
  * A tap plays it as the window does (main/app/display playFavoriteHere), the row tuning until what
  * plays turns to it, the playing one marked and in view as they open. No heart is taken away here.
  */
+/** The favorites' kinds in the window's order, and the one this screen last showed (for the page's
+ *  life). */
+const FAVORITE_KINDS = [
+  { kind: "station", label: "Stations" },
+  { kind: "album", label: "Albums" },
+  { kind: "track", label: "Tracks" },
+] as const;
+type FavoriteKind = (typeof FAVORITE_KINDS)[number]["kind"];
+let favoriteKindShown: FavoriteKind | "all" = "all";
+
 function FavoriteRows({
   rows,
   cards,
@@ -1477,43 +1487,88 @@ function FavoriteRows({
       if (!wasDone(answer)) setTuning(null);
     });
   };
-  if (cards)
-    return (
-      <div className={cardsBody}>
-        {rows.map((f) => (
-          <div key={f.key} ref={f.playing ? playingRow : undefined} className="min-w-0">
-            <MediaTile
-              attrs={{ "data-page-favorite-row": f.kind }}
-              art={f.art}
-              kind={f.kind}
-              title={f.title}
-              sub={f.detail}
-              playing={f.playing}
-              tuning={tuning === f.key && !f.playing}
-              onPress={() => play(f.key)}
-            />
-          </div>
-        ))}
+  // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
+  // there is more than one; All shows each kind under its heading, in the window's order
+  const present = FAVORITE_KINDS.filter((k) => rows.some((r) => r.kind === k.kind));
+  const [kind, setKindState] = useState(favoriteKindShown);
+  const setKind = (k: FavoriteKind | "all"): void => {
+    favoriteKindShown = k;
+    setKindState(k);
+  };
+  const showing = kind !== "all" && present.some((k) => k.kind === kind) ? kind : "all";
+  const groups = present
+    .filter((k) => showing === "all" || k.kind === showing)
+    .map((k) => ({ ...k, rows: rows.filter((r) => r.kind === k.kind) }));
+  const headed = groups.length > 1;
+  const row = (f: DisplayFavoriteRow): React.JSX.Element =>
+    cards ? (
+      <div key={f.key} ref={f.playing ? playingRow : undefined} className="min-w-0">
+        <MediaTile
+          attrs={{ "data-page-favorite-row": f.kind }}
+          art={f.art}
+          kind={f.kind}
+          title={f.title}
+          sub={f.detail}
+          playing={f.playing}
+          tuning={tuning === f.key && !f.playing}
+          onPress={() => play(f.key)}
+        />
+      </div>
+    ) : (
+      <div key={f.key} ref={f.playing ? playingRow : undefined}>
+        <MediaRow
+          touch
+          attrs={{ "data-page-favorite-row": f.kind }}
+          title={f.title}
+          subtitle={f.detail ?? undefined}
+          kind={f.kind}
+          artUrl={f.art}
+          playing={f.playing}
+          tuning={tuning === f.key && !f.playing}
+          onClick={() => play(f.key)}
+        />
       </div>
     );
   return (
-    <div className={rowsBody}>
-      {rows.map((f) => (
-        <div key={f.key} ref={f.playing ? playingRow : undefined}>
-          <MediaRow
-            touch
-            attrs={{ "data-page-favorite-row": f.kind }}
-            title={f.title}
-            subtitle={f.detail ?? undefined}
-            kind={f.kind}
-            artUrl={f.art}
-            playing={f.playing}
-            tuning={tuning === f.key && !f.playing}
-            onClick={() => play(f.key)}
-          />
+    <>
+      {present.length > 1 && (
+        <div data-page-favorite-kinds className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2">
+          {[{ kind: "all" as const, label: "All" }, ...present].map((k) => (
+            <button
+              key={k.kind}
+              type="button"
+              data-page-favorite-kind={k.kind}
+              aria-pressed={showing === k.kind}
+              onClick={() => setKind(k.kind)}
+              className={cx(
+                "h-10 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
+                showing === k.kind
+                  ? "bg-veil2 text-ink ring-edge2"
+                  : "bg-panel/60 text-dim ring-edge",
+              )}
+            >
+              {k.label}
+            </button>
+          ))}
         </div>
-      ))}
-    </div>
+      )}
+      <div className={listBody}>
+        {groups.map((g, gi) => (
+          <section key={g.kind} data-page-favorite-group={g.kind} className={cx(gi > 0 && "mt-4")}>
+            {headed && <div className="microlabel px-2 pb-2 text-dim">{g.label}</div>}
+            <div
+              className={
+                cards
+                  ? "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2.5"
+                  : "space-y-1.5"
+              }
+            >
+              {g.rows.map(row)}
+            </div>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 
