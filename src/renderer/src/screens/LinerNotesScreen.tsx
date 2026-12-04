@@ -252,7 +252,16 @@ function Pages({
   // window's screen scrolls as a whole, a second screen's panel inside its own edges
   const panel = useRef<HTMLDivElement>(null);
   const hold = useStore((s) => s.linerHold);
-  useSpotScroll(onDisplayPage() ? panel : page, `${tab}|${holdKey(hold)}`);
+  // a spot followed is keyed by what it shows (one key for every album followed landed a swipe back
+  // at another album's offset)
+  useSpotScroll(
+    onDisplayPage() ? panel : page,
+    hold
+      ? `${tab}|${holdKey(hold)}`
+      : `${tab}|following|${nameKey(subject.artist ?? "")}|${nameKey(subject.album ?? "")}${
+          tab === "track" ? `|${nameKey(subject.title ?? "")}` : ""
+        }`,
+  );
   return (
     <div
       ref={page}

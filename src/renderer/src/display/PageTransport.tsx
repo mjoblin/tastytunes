@@ -286,17 +286,22 @@ export function PageTransport({
         control.favorites != null),
     { rise: true },
   );
-  // the keys, with the buttons hidden too
+  // the keys, with the buttons hidden too; the arrows skip tracks only with nothing open over the
+  // page (a sheet, the list, the sleep timer, the ring), where they are the open thing's (a skip
+  // under an open panel was a key meant for it)
+  const sheetOpen = useStore((s) => s.screen !== "now-playing");
+  const clear = !sheetOpen && !queueOpen && !sleepOpen && !volumeOpen;
   useEffect(() => {
     if (!usable) return;
     return onScreenKey((e) => {
       const verb = keyVerb(e);
       if (!verb) return;
+      if (!clear && (verb === "previous" || verb === "next")) return;
       e.preventDefault();
       if (e.repeat) return;
       void steer(verb);
     });
-  }, [usable]);
+  }, [usable, clear]);
   if (lockedHere || control.state === "off" || control.state === "declined") return null;
   const asking = control.state === "asking";
   const vol = control.volume;
@@ -906,10 +911,24 @@ function SleepSheet({
   /** A choice the app didn't do, in words. */
   onRefused(text: string): void;
 }): React.JSX.Element {
+  // A FACE THAT CHANGES UNDER A FINGER TAKES NO TAP FOR A MOMENT: the timer running out turns
+  // Cancel into the lengths, and a tap aimed at Cancel armed a new one (and a timer armed from
+  // another screen turns a length into Cancel)
+  const armed = sleep.armed != null;
+  const [settling, setSettling] = useState(false);
+  const wasArmed = useRef(armed);
+  useEffect(() => {
+    if (wasArmed.current === armed) return;
+    wasArmed.current = armed;
+    setSettling(true);
+    const t = setTimeout(() => setSettling(false), SLEEP_FACE_SETTLE_MS);
+    return () => clearTimeout(t);
+  }, [armed]);
   const choose = (
     verb: "sleep" | "sleepCancel",
     send: () => Promise<DisplayControlAnswer | null>,
   ): void => {
+    if (settling) return;
     void send().then((answer) => {
       const refused = sleepRefused(verb, answer);
       if (refused) onRefused(refused);
@@ -971,6 +990,9 @@ function SleepSheet({
     </>
   );
 }
+
+/** How long the sleep sheet's new face takes no tap (SleepSheet). */
+const SLEEP_FACE_SETTLE_MS = 800;
 
 /** An element's tallest height while `on` (the buttons, which a list keeps above): measured afresh
  *  as the list opens, then only ever higher, so the list holds still while a track it played

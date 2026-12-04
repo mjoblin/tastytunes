@@ -103,9 +103,12 @@ export function DisplayMode(): React.JSX.Element {
   };
   // Tab steps through the scenes without the mouse; Shift+Tab steps back
   // (quiet while a modal has the keyboard: Info over Display mode keeps its Tab)
+  // (not on a second screen: there a scene is chosen in the page's own panel and kept for that
+  // screen, and Tab is the Library's search field's; a Tab there stepped the scene behind the
+  // panel's back, which then said "Same as TastyTunes" over another)
   const listenForTab = useEffectEvent(() =>
     onScreenKey((e) => {
-      if (e.key !== "Tab") return;
+      if (e.key !== "Tab" || onDisplayPage()) return;
       e.preventDefault();
       const ids = SCENES_ORDERED.map((sc) => sc.id);
       const i = ids.indexOf(settings.displayScene);

@@ -1,3 +1,4 @@
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useEffect, useMemo } from "react";
 import { audioAnalysisKey, usbServer, type TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
@@ -32,6 +33,9 @@ export function useMeasureOnOpen(
   const udn = copy?.album.serverUdn ?? null;
   const busy = progress != null;
   useEffect(() => {
+    // never from a second screen: it can't browse a library to measure from (the window measures
+    // as an album plays), and the ask belongs where the sweep can run
+    if (onDisplayPage()) return;
     if (!settled || !waveforms || !copy || !key || !udn || busy || started.has(key)) return;
     // the copy must stand a moment: a play's rate and depth can arrive after its title, naming the
     // other copy of the album until they do

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { ConfirmActions } from "@/components/chrome/Confirm";
 
@@ -30,6 +30,9 @@ export function LeavingCard(): React.JSX.Element | null {
     },
     () => asked,
   );
+  // the screen going dark (the card unmounted with the rest) lets the ask go: kept, it came back
+  // over the display at the next wake, holding the keyboard
+  useEffect(() => () => say(null), []);
   let host = "";
   try {
     host = url ? new URL(url).hostname.replace(/^www\./, "") : "";
@@ -41,6 +44,7 @@ export function LeavingCard(): React.JSX.Element | null {
       open={url != null}
       onClose={() => say(null)}
       escapeCloses
+      above
       label="Open a link"
       className="w-80 p-4"
     >

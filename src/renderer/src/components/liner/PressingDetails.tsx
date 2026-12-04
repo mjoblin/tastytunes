@@ -1,3 +1,4 @@
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { Fragment, useState } from "react";
 import {
   pressingKnown,
@@ -142,17 +143,30 @@ export function PressingDetails({ pressing }: { pressing: DiscogsPressing }): Re
           )}
         </div>
       )}
-      <a
-        href={pressing.url}
-        onClick={(e) => {
-          e.preventDefault();
-          void tt.openExternal(pressing.url);
-        }}
-        className="self-start text-[11px] text-faint underline underline-offset-2 hover:text-ink"
-        data-liner-discogs
-      >
-        Data provided by Discogs.
-      </a>
+      {onDisplayPage() ? (
+        // on a second screen no real link: a long press on one opened it with no ask, past the
+        // card every link out waits in (display/leaving)
+        <button
+          type="button"
+          onClick={() => void tt.openExternal(pressing.url)}
+          className="self-start text-left text-[11px] text-faint underline underline-offset-2 hover:text-ink"
+          data-liner-discogs
+        >
+          Data provided by Discogs.
+        </button>
+      ) : (
+        <a
+          href={pressing.url}
+          onClick={(e) => {
+            e.preventDefault();
+            void tt.openExternal(pressing.url);
+          }}
+          className="self-start text-[11px] text-faint underline underline-offset-2 hover:text-ink"
+          data-liner-discogs
+        >
+          Data provided by Discogs.
+        </a>
+      )}
     </section>
   );
 }
