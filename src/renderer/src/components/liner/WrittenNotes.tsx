@@ -28,6 +28,7 @@ import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistAlbums } from "./ArtistRun";
 import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
+import { albumCoreKey } from "@shared/songNotes";
 import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
@@ -289,12 +290,24 @@ export function TheArtist({
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
   const albums = useArtistAlbums(subject, name);
-  // the library's copies the discography already shows (by server and id), left off the shelf
+  // the library's copies the discography already shows (by server and id), left off the shelf,
+  // and the titles it lights where no unlit album of the list shares one: another copy of an album
+  // shown lit isn't "also" in the library (a second server's copy), while a title several of
+  // the list's albums have keeps its copies on the shelf (Weezer's)
   const shown = useMemo(
     () =>
       new Set((albums ?? []).flatMap((a) => (a.copy ? [`${a.copy.serverUdn}|${a.copy.id}`] : []))),
     [albums],
   );
+  const shownTitles = useMemo(() => {
+    const unlit = new Set((albums ?? []).filter((a) => !a.copy).map((a) => albumCoreKey(a.title)));
+    return new Set(
+      (albums ?? [])
+        .filter((a) => a.copy)
+        .map((a) => albumCoreKey(a.title))
+        .filter((k) => !unlit.has(k)),
+    );
+  }, [albums]);
   if (!name || status === "none") return <>{fallback ?? null}</>;
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
@@ -357,6 +370,7 @@ export function TheArtist({
           name={name}
           head={false}
           exclude={shown}
+          excludeTitles={shownTitles}
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}

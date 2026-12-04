@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Disc3 } from "lucide-react";
 import { nameKey } from "@shared/keys";
+import { albumCoreKey } from "@shared/songNotes";
 import type { MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
@@ -17,13 +18,15 @@ import { ArtistPortrait } from "./ArtistPortrait";
  * library as sleeves, oldest first; a sleeve holds the screen on that album. An album is theirs by
  * its album artist, in every ready index (a copy on two servers is two sleeves, as it is two
  * copies). What they made that the library lacks is step 4's. On the Artist tab under the
- * discography, the copies it doesn't already show ("Also in your library"), or every one when
+ * discography, the albums it doesn't already show, another copy of one it lights left off too
+ * ("Also in your library"), or every one when
  * MusicBrainz lists none; its own head only when nothing else is known of them.
  */
 export function ArtistShelf({
   name,
   head = true,
   exclude,
+  excludeTitles,
   label = "In your library",
 }: {
   name: string;
@@ -31,6 +34,8 @@ export function ArtistShelf({
   head?: boolean;
   /** Copies already shown (the discography's, by server and id): only the rest are sleeves here. */
   exclude?: ReadonlySet<string>;
+  /** Albums already shown by title (albumCoreKey): their other copies aren't sleeves here either. */
+  excludeTitles?: ReadonlySet<string>;
   label?: string;
 }): React.JSX.Element | null {
   const pools = useIndexPools(true);
@@ -40,11 +45,15 @@ export function ArtistShelf({
     const out: MediaNode[] = [];
     for (const p of pools ?? [])
       for (const a of p.albums)
-        if (nameKey(a.artist) === want && !exclude?.has(`${a.serverUdn ?? ""}|${a.id}`))
+        if (
+          nameKey(a.artist) === want &&
+          !exclude?.has(`${a.serverUdn ?? ""}|${a.id}`) &&
+          !excludeTitles?.has(albumCoreKey(a.title))
+        )
           out.push(a);
     const year = (a: MediaNode): number => Number(a.year?.slice(0, 4)) || 9999;
     return out.sort((a, b) => year(a) - year(b) || a.title.localeCompare(b.title));
-  }, [pools, name, exclude]);
+  }, [pools, name, exclude, excludeTitles]);
   if (!head && albums.length === 0) return null;
   return (
     <>

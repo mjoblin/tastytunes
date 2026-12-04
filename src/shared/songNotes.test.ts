@@ -90,6 +90,11 @@ describe("where a song first came out", () => {
 
   it("knows an edition's title as the album's", () => {
     expect(albumCoreKey("Blur (Remastered) [Disc 1]")).toBe(albumCoreKey("blur"));
+    // a file's hyphen and straight quotes are MusicBrainz's dash and curly ones
+    expect(albumCoreKey("Night Falls - Day Breaks")).toBe(
+      albumCoreKey("Night Falls \u2013 Day Breaks"),
+    );
+    expect(albumCoreKey("Don't Look Back\u2026")).toBe(albumCoreKey("Don\u2019t Look Back..."));
     expect(albumCoreKey("(What's the Story) Morning Glory?")).toBe(
       albumCoreKey("(What's the Story) Morning Glory?"),
     );
