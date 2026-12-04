@@ -51,7 +51,7 @@ import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { useTouchShown } from "./touch";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
-import { overPage, swipeStep } from "./sheetSwipe";
+import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
 import { sheetFailedLine } from "./sheetClose";
 
 /**
@@ -208,24 +208,22 @@ function Page(): React.JSX.Element {
     if (!goneDark) return;
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
   }, [goneDark]);
-  // THE BROWSER'S BACK (display/browserBack): what is open over the page holds one entry of the
-  // browser's history, so Back steps back within the screens over the page as a swipe does
-  // (display/sheetSwipe), or closes what is open, and never leaves the page
-  const somethingOpen = linerOpen || panelOpen || opened != null;
+  // THE BROWSER'S BACK (display/browserBack): what is open over the page holds an entry of the
+  // browser's history for each step, so Back steps back within the screens over the page as a
+  // swipe does (display/sheetSwipe), or closes what is open, and never leaves the page. The steps:
+  // a layer is one; a screen over the page one, and one more for each step forward within the
+  // screens over it (the steps a swipe back walks before it closes them)
+  const sheetSteps = useStore((s) =>
+    overPage({ screen: s.screen }) ? 1 + stepsWithin(s.navBackStack) : 0,
+  );
+  const steps = sheetSteps || (panelOpen || opened != null ? 1 : 0);
   const back = useRef<BrowserBack | null>(null);
   useEffect(() => {
     const b = browserBack(window, () => {
       const s = useStore.getState();
-      if (overPage({ screen: s.screen })) {
-        if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") {
-          s.goBack();
-          return true;
-        }
-        s.setScreen("now-playing");
-        return false;
-      }
-      closeBoth();
-      return false;
+      if (!overPage({ screen: s.screen })) closeBoth();
+      else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
+      else s.setScreen("now-playing");
     });
     back.current = b;
     return () => {
@@ -233,7 +231,7 @@ function Page(): React.JSX.Element {
       back.current = null;
     };
   }, [closeBoth]);
-  useEffect(() => back.current?.open(somethingOpen), [somethingOpen]);
+  useEffect(() => back.current?.update(steps), [steps]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
   const [locked] = useLocked();

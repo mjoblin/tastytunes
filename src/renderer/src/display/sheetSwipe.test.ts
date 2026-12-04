@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NavEntry } from "@/store";
-import { overPage, swipeStep } from "./sheetSwipe";
+import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
 
 const liner: NavEntry = { screen: "liner-notes", liner: { tab: "album", hold: null } };
 const library: NavEntry = { screen: "library" };
@@ -29,5 +29,18 @@ describe("a swipe over the page's screens", () => {
   it("knows which steps are over the page", () => {
     expect(overPage(liner) && overPage(library)).toBe(true);
     expect(overPage(display) || overPage(undefined)).toBe(false);
+  });
+});
+
+describe("the steps within the screens over the page", () => {
+  it("counts the history's own steps among them, newest first, up to the display", () => {
+    expect(stepsWithin([])).toBe(0);
+    expect(stepsWithin([{ screen: "now-playing" }])).toBe(0);
+    expect(
+      stepsWithin([{ screen: "now-playing" }, { screen: "library" }, { screen: "liner-notes" }]),
+    ).toBe(2);
+    expect(
+      stepsWithin([{ screen: "liner-notes" }, { screen: "now-playing" }, { screen: "radio" }]),
+    ).toBe(1);
   });
 });

@@ -11,6 +11,14 @@ import type { NavEntry } from "@/store";
 export const overPage = (e: NavEntry | undefined): boolean =>
   e?.screen === "liner-notes" || e?.screen === "library" || e?.screen === "radio";
 
+/** The steps back within the screens over the page before a step back closes them: the history's
+ *  own steps among them, newest first (as a swipe back walks them). */
+export function stepsWithin(stack: readonly NavEntry[]): number {
+  let n = 0;
+  for (let i = stack.length - 1; i >= 0 && overPage(stack[i]); i--) n++;
+  return n;
+}
+
 /** What a swipe of `dx` pixels does, given the steps either side of where the screen stands. */
 export function swipeStep(
   dx: number,

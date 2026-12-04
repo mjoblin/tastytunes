@@ -1,20 +1,26 @@
 /**
  * THE BROWSER'S BACK OVER THE PAGE (0.18.0, Display on other screens): what the page opens over
  * itself (Liner Notes, the Library and Radio, the list, the sleep timer, the volume ring, the
- * scene panel) holds one entry of the browser's own history while it is open, so Back (an Android
+ * scene panel) holds entries of the browser's own history while it is open, so Back (an Android
  * phone's, Safari's swipe from the edge, a mouse's side button) steps back within it or closes it,
- * and never leaves the page. Without the entry, Back with the Library open went to whatever came
- * before the page, or closed a Home Screen app.
+ * and never leaves the page. Without them, Back with the Library open went to whatever came before
+ * the page, or closed a Home Screen app.
  *
- * ONE ENTRY, NEVER MORE: a step back within the screens over the page takes the entry and puts it
- * again, and what closes another way (its close, a tap around it, the screen going dark) takes its
- * entry back with it, so the history behind the page is as it was. A page reloaded on an entry of
- * its own, with nothing open, steps off it; Forward onto one with nothing open does the same.
+ * ONE ENTRY FOR EACH STEP, PUT ONLY ON A TAP: an entry when something opens, one more for each
+ * step forward within the screens over the page (another tab, an album held), each put as the tap
+ * that made it lands; Back takes one and the page steps back once. NEVER AN ENTRY FROM INSIDE A
+ * BACK: Chrome skips the page's entries on its Back button once one is added with no touch since
+ * the last Back, so the one entry put again from inside each Back left the second Back in a row
+ * dead on a computer (the browser answered there was nothing to go back to; Liner Notes stayed
+ * open), and on Android closing the tab. What steps back another way (the swipe, the screen's own
+ * keys) takes one entry with it, and a close takes all that are left, so the history behind the
+ * page is as it was. Each entry carries its depth, so a page reloaded on one of its own entries, or
+ * a Forward onto them with less open, steps off them to where the page stands.
  */
 
 /** The window's history and its pops, as the page uses them (a stand-in in the tests). */
 export interface BackWindow {
-  history: Pick<History, "state" | "pushState" | "back">;
+  history: Pick<History, "state" | "pushState" | "go">;
   addEventListener(type: "popstate", fn: (e: { state: unknown }) => void): void;
   removeEventListener(type: "popstate", fn: (e: { state: unknown }) => void): void;
 }
@@ -23,55 +29,70 @@ const MARK = "tastytunesOpen";
 /** Whether a history entry is one the page put for what it has open. */
 export const ownEntry = (state: unknown): boolean =>
   typeof state === "object" && state !== null && (state as Record<string, unknown>)[MARK] === true;
+/** How many steps over the page an entry stands for: 0 for one not the page's. */
+export const depthOf = (state: unknown): number => {
+  if (!ownEntry(state)) return 0;
+  const d = (state as Record<string, unknown>).depth;
+  return typeof d === "number" && Number.isInteger(d) && d > 0 ? d : 1;
+};
 
 export interface BrowserBack {
-  /** Whether anything is open over the page now. */
-  open(now: boolean): void;
+  /** How many steps over the page are open now: 0 nothing, 1 something open, one more for each
+   *  step forward within the screens over the page. Called as they change, never from a Back. */
+  update(steps: number): void;
   stop(): void;
 }
 
 /**
- * Back while something is open calls `back`, which steps back within it (answering true: it is
- * still open, and the entry is put again) or closes it (false).
+ * Back while something is open calls `stepBack` once for each entry it took, each a step back
+ * within the screens over the page or a close; the page then says its steps again (update), which
+ * now match the entries.
  */
-export function browserBack(win: BackWindow, back: () => boolean): BrowserBack {
-  let open = false;
-  // a step back of the page's own (taking its entry) on its way: its pop is not the reader's Back
+export function browserBack(win: BackWindow, stepBack: () => void): BrowserBack {
+  let steps = 0;
+  // a move of the page's own (taking entries) on its way: its pop is not the reader's Back
   let leaving = false;
-  const put = (): void => {
+  const here = (): number => depthOf(win.history.state);
+  const put = (depth: number): void => {
     try {
-      win.history.pushState({ [MARK]: true }, "");
+      win.history.pushState({ [MARK]: true, depth }, "");
     } catch {
       // a browser that refuses (too many in a moment): Back leaves the page, as before
     }
   };
-  const take = (): void => {
-    leaving = true;
-    win.history.back();
+  const meet = (): void => {
+    const have = here();
+    if (steps > have) for (let d = have + 1; d <= steps; d++) put(d);
+    else if (steps < have) {
+      leaving = true;
+      win.history.go(steps - have);
+    }
   };
-  const onPop = (e: { state: unknown }): void => {
+  const onPop = (): void => {
     if (leaving) {
       leaving = false;
-      // opened again while the step was on its way
-      if (open && !ownEntry(win.history.state)) put();
+      // what is open changed while the move was on its way: meet it now
+      meet();
       return;
     }
-    if (ownEntry(e.state)) {
-      // Forward onto an entry of the page's with nothing open
-      if (!open) take();
-      return;
+    const have = here();
+    // the reader's Back took entries: the page steps back as many times, and puts none; it stands
+    // where the entries do now (a second Back before the page says so steps from here)
+    if (have < steps) {
+      for (let n = steps - have; n > 0; n--) stepBack();
+      steps = have;
     }
-    if (!open) return;
-    // Back took the entry: a step back within what is open, or it closes
-    if (back()) put();
+    // Forward onto the page's entries with less open: back off them, to where the page stands
+    else if (have > steps) {
+      leaving = true;
+      win.history.go(steps - have);
+    }
   };
   win.addEventListener("popstate", onPop);
   return {
-    open: (now) => {
-      open = now;
-      if (leaving) return;
-      if (now && !ownEntry(win.history.state)) put();
-      else if (!now && ownEntry(win.history.state)) take();
+    update: (now) => {
+      steps = Math.max(0, now);
+      if (!leaving) meet();
     },
     stop: () => win.removeEventListener("popstate", onPop),
   };
