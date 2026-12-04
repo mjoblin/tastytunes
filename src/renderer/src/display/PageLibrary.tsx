@@ -410,8 +410,8 @@ function AlbumCard({
     >
       <div
         className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil shadow-sm ring-1",
-          playing ? "ring-gold/70" : "ring-edge",
+          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil shadow-[0_8px_22px_rgb(0_0_0/0.32)] ring-1",
+          playing ? "ring-gold/70" : "ring-edge2",
         )}
       >
         <ArtImage
@@ -445,7 +445,7 @@ function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }):
       onClick={onOpen}
       className={cx(CARD_BUTTON, "items-center text-center")}
     >
-      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-veil shadow-sm ring-1 ring-edge">
+      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-veil shadow-[0_8px_22px_rgb(0_0_0/0.32)] ring-1 ring-edge2">
         <ArtImage
           src={artSrc(picture, 240)}
           lazy

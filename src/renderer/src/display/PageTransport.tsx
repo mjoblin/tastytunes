@@ -135,6 +135,10 @@ const PAUSE_CODES = new Set([19]);
 
 function keyVerb(e: KeyboardEvent): ButtonVerb | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  // a key typed into a field is the field's (a space in the Library's search, an arrow moving the
+  // caret), never the transport's
+  const t = e.target instanceof Element ? e.target : null;
+  if (t?.closest("input, textarea, select, [contenteditable='true']")) return null;
   if (e.key === " " || e.key === "MediaPlayPause" || TOGGLE_CODES.has(e.keyCode)) return "toggle";
   if (e.key === "MediaPlay" || PLAY_CODES.has(e.keyCode)) return "play";
   if (e.key === "MediaPause" || PAUSE_CODES.has(e.keyCode)) return "pause";
