@@ -77,7 +77,8 @@ export interface LitInput {
  *    before the words), and a preset main has said came to nothing never lights.
  * So the answer is derived statelessly: radio_id is authoritative for
  * stations, saved queues match on an exact signature or an art fingerprint,
- * album presets match by art URL or name against the current track. Stateless
+ * album presets match by art URL or name against the current track, while the queue around it
+ * is that album (0.18.0: a track of it dropped into another queue is not the preset). Stateless
  * also means it works at startup, when every flag reads false.
  *
  * ONE preset lights, in this priority:
@@ -141,16 +142,35 @@ function derive(items: readonly PresetItem[], s: LitInput): Set<number> {
     return want.every((u, i) => urlsMatch(u, queueArts[i]));
   };
   const mqContent = (p: PresetItem): boolean => (sigOf(p) != null ? sigMatch(p) : fingerprint(p));
+  // THE ALBUM AROUND THE TRACK (0.18.0): an album preset's recall fills the queue with the album,
+  // so a track of it playing alone (a single or a favorite dropped into another queue) is not the
+  // preset playing. The track's queue neighbours say which: one of them of the same album (its
+  // name or its picture), or the queue the track alone. A queue not known, or a track not found in
+  // it, can't say, and the match stands as before.
+  const albumAround = (): boolean => {
+    const its = queue?.items ?? [];
+    if (its.length <= 1) return true;
+    const at = its.findIndex((it) => it.id === (queue?.play_id ?? playState?.queue_id));
+    if (at < 0) return true;
+    const sameAlbum = (it: (typeof its)[number] | undefined): boolean => {
+      const m = it?.metadata;
+      if (!m) return false;
+      if (md?.album != null && m.album != null) return m.album === md.album;
+      return md?.art_url != null && m.art_url != null && urlsMatch(m.art_url, md.art_url);
+    };
+    return sameAlbum(its[at - 1]) || sameAlbum(its[at + 1]);
+  };
   const albumMatch = (p: PresetItem): boolean => {
     if (!mediaOk) return false;
     // the flag only while there is nothing to compare: what plays overrules it (see above)
     if (md?.art_url == null && md?.album == null) return p.is_playing === true;
-    if (p.art_url != null && md.art_url != null && urlsMatch(p.art_url, md.art_url)) return true;
-    if (p.name != null && md.album != null) {
-      if (p.name === md.album) return true;
-      if (md.artist != null && p.name.includes(md.album) && p.name.includes(md.artist)) return true;
-    }
-    return false;
+    const named =
+      (p.art_url != null && md.art_url != null && urlsMatch(p.art_url, md.art_url)) ||
+      (p.name != null &&
+        md.album != null &&
+        (p.name === md.album ||
+          (md.artist != null && p.name.includes(md.album) && p.name.includes(md.artist))));
+    return named && albumAround();
   };
   // Raw-URL radio presets (saved from the Radio screen) carry no airable id
   // — the station NAME is their identity.

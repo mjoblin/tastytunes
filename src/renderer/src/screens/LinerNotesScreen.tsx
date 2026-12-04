@@ -43,7 +43,7 @@ const TAB_LABEL: Record<LinerTab, string> = {
 };
 
 /** The tabs a subject has, broad to narrow as the Library goes (artist, album, track), then the
- *  Gallery. */
+ *  Gallery, in the window. */
 function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
   // a station's song line is what it announces, not an artist or an album to look up
   const artist = !!subject.artist && !subject.compilation && !subject.isRadio;
@@ -58,7 +58,9 @@ function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
   if (!subject.held) tabs.push("track");
   // a held artist always has their tab, even one named oddly enough to fail the test above
   if (subject.held === "artist" && !tabs.includes("artist")) tabs.unshift("artist");
-  tabs.push("gallery");
+  // the Gallery in the window alone (0.18.0): a second screen shows it as its own scene, across the
+  // room, and the tab only showed again what the other tabs hold
+  if (!onDisplayPage()) tabs.push("gallery");
   return tabs;
 }
 

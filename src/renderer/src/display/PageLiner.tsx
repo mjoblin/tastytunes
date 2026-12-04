@@ -15,6 +15,7 @@ import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
+import { beyondTheFront } from "@/components/liner/scanTypes";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -54,7 +55,9 @@ export function PageLinerButtons({
   // asked once the album has stood, as the screen asks it, so a skip through albums asks nothing
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
-  const scans = record?.scans?.length ? record.scans : null;
+  // the Booklet only where there is one: more than the front cover (the Album tab's cover opens
+  // whatever scans there are)
+  const scans = beyondTheFront(record?.scans) ? (record?.scans ?? null) : null;
   const title = copy?.album.title ?? subject?.album ?? "";
   const round =
     "grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90";
