@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
 import { Segmented } from "@/components/controls/Segmented";
@@ -115,10 +116,18 @@ export function LinerNotesScreen(): React.JSX.Element {
           />
         )}
         {/* at the right, over the column's edge: a find for another artist or album (0.18.0),
-            and what the screen follows */}
-        <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
-          <LinerFind className={onDisplayPage() ? "w-[min(18rem,100%)]" : "w-56"} />
-          {subject && <FollowChip subject={subject} />}
+            and what the screen follows. One row with the title and the tabs: the pair takes the
+            row's rest, the find narrowing to fit, and drops below only when less than its basis
+            is left (a phone) */}
+        <div
+          data-liner-header-end
+          className={cx(
+            "ml-auto flex min-w-0 flex-1 items-center justify-end gap-2",
+            onDisplayPage() ? "basis-60" : "basis-48",
+          )}
+        >
+          <LinerFind className={cx("flex-1", onDisplayPage() ? "max-w-72" : "max-w-56")} />
+          {subject && <FollowMark subject={subject} />}
         </div>
       </header>
       {subject && tab === "gallery" ? (
@@ -136,42 +145,45 @@ export function LinerNotesScreen(): React.JSX.Element {
 }
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
- *  artist from their page, the way back to following. One small chip at the header's right, the
- *  microlabels' voice: following, in the accent; held, a button back to following. */
-function FollowChip({
-  subject,
-  className,
-}: {
-  subject: LinerSubject;
-  className?: string;
-}): React.JSX.Element {
+ *  artist from their page, the way back to following. One small mark beside the find, a map's
+ *  follow button: following, the filled mark in the accent; held, the hollow one, a button back
+ *  to following; nothing playing, the filled mark dim, the last thing played shown. Its words a
+ *  tip and its label. */
+function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const chip = "microlabel microlabel-sm inline-flex items-center rounded-md px-2 py-1 ring-1";
+  const page = onDisplayPage();
+  // the find's height and corners beside it: a finger's size and round on a second screen
+  const mark = cx(
+    "grid shrink-0 place-items-center ring-1 tip-bottom tip-end",
+    page ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
+  );
+  const size = page ? 19 : 15;
   if (subject.held)
     return (
       <button
         type="button"
         onClick={() => setLinerHold(null)}
         data-liner-following="held"
+        data-tip="Follow what's playing"
+        aria-label="Follow what's playing"
         className={cx(
-          chip,
-          "no-drag text-dim ring-edge2 transition-colors hover:text-ink hover:ring-accent/50",
-          className,
+          mark,
+          "no-drag text-dim ring-edge2 transition-colors hover:text-accent hover:ring-accent/50 motion-safe:active:scale-90",
         )}
       >
-        Follow what's playing
+        <Locate size={size} />
       </button>
     );
+  const label = subject.playing ? "Following what's playing" : "Last played";
   return (
     <span
+      role="img"
       data-liner-following={subject.playing ? "playing" : "last"}
-      className={cx(
-        chip,
-        subject.playing ? "text-accent ring-accent/40" : "text-dim ring-edge2",
-        className,
-      )}
+      data-tip={label}
+      aria-label={label}
+      className={cx(mark, subject.playing ? "text-accent ring-accent/40" : "text-faint ring-edge2")}
     >
-      {subject.playing ? "Following what's playing" : "Last played"}
+      <LocateFixed size={size} />
     </span>
   );
 }
