@@ -115,6 +115,30 @@ export const sleepIn = (minutes: SleepChoice): Promise<DisplayControlAnswer | nu
 export const wasDone = (answer: DisplayControlAnswer | null): boolean =>
   answer != null && "done" in answer;
 
+/** How long a press waits before asking once more after a busy answer. */
+export const BUSY_RETRY_MS = 600;
+
+/** A PRESS'S ASK (0.18.0): asked once more after a busy answer (the screen's cap is a few seconds
+ *  wide), since a tap refused for it was lost with no sign. */
+export async function pressed(
+  send: () => Promise<DisplayControlAnswer | null>,
+): Promise<DisplayControlAnswer | null> {
+  const first = await send();
+  if (!first || !("refused" in first) || first.refused !== "busy") return first;
+  await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
+  return send();
+}
+
+/** What a press that wasn't done says, or null: busy after its second ask, or no answer at all. A
+ *  refusal for what the screen may do is its own line's (heard over the control line), and
+ *  "nothing to do" (a step up at the volume limit) needs no word. */
+export function pressWord(answer: DisplayControlAnswer | null): string | null {
+  if (answer == null) return "TastyTunes didn't answer.";
+  if ("refused" in answer && answer.refused === "busy")
+    return "TastyTunes is busy. Try again in a moment.";
+  return null;
+}
+
 async function post(what: {
   verb: DisplayVerb;
   id?: number | string;

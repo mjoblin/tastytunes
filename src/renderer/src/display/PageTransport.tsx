@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
 import {
   Hand,
@@ -45,6 +53,8 @@ import {
   appNow,
   playFavorite,
   playPlaylist,
+  pressWord,
+  pressed,
   seekTo,
   sleepIn,
   steer,
@@ -266,6 +276,7 @@ export function PageTransport({
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
+  const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
   // the list fades in rising and out dropping, as a panel seen from across a room does
   const listFade = useFadePresence(
     queueOpen &&
@@ -300,7 +311,7 @@ export function PageTransport({
   // over a scene a little higher (styles.css, --page-transport-lift)
   const bottom = "calc(env(safe-area-inset-bottom, 0px) + var(--page-transport-lift, 0.75rem))";
   return (
-    <>
+    <PressSay.Provider value={sayPress}>
       {/* the picture dims while the buttons show, deepest under them; black in either theme (a
           light page dimmed toward its paper only washed out). Above Display mode's own layer (its
           root is fixed at z-40; drawn after it, the dim sits over it and under the buttons). The
@@ -550,7 +561,7 @@ export function PageTransport({
           </>
         )}
       </div>
-    </>
+    </PressSay.Provider>
   );
 }
 
@@ -572,8 +583,25 @@ const discFace = (size: "main" | "side", lit: boolean, off = false): string =>
     off && "opacity-40 group-active:scale-100",
   );
 
+/** Where a disc's press says what came of it: the line above the buttons (PageTransport's). */
+const PressSay = createContext<((text: string) => void) | null>(null);
+
+/** How long a button holds after the app did what it asked, its next tap taken as nothing: a
+ *  double tap on Pause sent two toggles (the music paused and played again), and each tap on Wake
+ *  while the streamer woke sent power on again (Wake holds until the screen wakes, or this long). */
+const PRESS_HOLD_MS: Partial<Record<ButtonVerb, number>> = {
+  toggle: 600,
+  play: 600,
+  pause: 600,
+  stop: 600,
+  resume: 2_000,
+  wake: 15_000,
+};
+
 /** One of the page's round buttons. A press shows at once (decisions/0007); the verb goes on
- *  release. */
+ *  release, ONE AT A TIME (0.18.0): a press waits for the app's answer (and PRESS_HOLD_MS after
+ *  one that did it) before the button takes another; a busy answer is asked once more, then said,
+ *  as is no answer at all (control's pressed and pressWord). */
 function Disc({
   verb,
   onPress,
@@ -601,6 +629,34 @@ function Disc({
   disabled?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
+  const say = useContext(PressSay);
+  const pending = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const press = (v: ButtonVerb): void => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    const since = Date.now();
+    void pressed(() => steer(v)).then((answer) => {
+      const word = pressWord(answer);
+      if (word) say?.(word);
+      const hold = wasDone(answer) ? (PRESS_HOLD_MS[v] ?? 0) : 0;
+      setTimeout(
+        () => {
+          pending.current = false;
+          if (mounted.current) setBusy(false);
+        },
+        Math.max(0, hold - (Date.now() - since)),
+      );
+    });
+  };
   return (
     <button
       type="button"
@@ -609,8 +665,9 @@ function Disc({
       data-page-verb={verb}
       aria-label={label}
       aria-pressed={onPress ? active : undefined}
+      aria-busy={busy || undefined}
       disabled={disabled}
-      onClick={() => (onPress ? onPress() : verb && void steer(verb))}
+      onClick={() => (onPress ? onPress() : verb && press(verb))}
       className={DISC_BUTTON}
     >
       <span className={discFace(size, lit, disabled)}>{children}</span>
@@ -1238,7 +1295,7 @@ function QueueRows({
               title={r.title}
               sub={r.artist}
               playing={r.playing}
-              onPress={() => void steer("playQueue", r.id)}
+              onPress={() => void pressed(() => steer("playQueue", r.id))}
             />
           </div>
         ))}
@@ -1258,7 +1315,7 @@ function QueueRows({
             playing={r.playing}
             parked={r.parked}
             duration={r.duration}
-            onClick={() => void steer("playQueue", r.id)}
+            onClick={() => void pressed(() => steer("playQueue", r.id))}
           />
         </div>
       ))}
@@ -1402,9 +1459,13 @@ function PresetRows({
     const t = setTimeout(() => setTuning(null), TUNING_MS);
     return () => clearTimeout(t);
   }, [tuning, answered]);
+  // as the favorites' rows: the spinner ends on an answer that isn't "done" (it spun eight seconds
+  // for a tap refused or never heard), and a busy answer is asked once more
   const play = (id: number): void => {
     setTuning(id);
-    void steer("playPreset", id);
+    void pressed(() => steer("playPreset", id)).then((answer) => {
+      if (!wasDone(answer)) setTuning(null);
+    });
   };
   if (cards)
     return (
@@ -1488,7 +1549,7 @@ function FavoriteRows({
   }, [tuning, landed]);
   const play = (key: string): void => {
     setTuning(key);
-    void playFavorite(key).then((answer) => {
+    void pressed(() => playFavorite(key)).then((answer) => {
       if (!wasDone(answer)) setTuning(null);
     });
   };

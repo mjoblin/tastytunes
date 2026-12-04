@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { pressingKnown, type AlbumRecord, type ReleaseScan, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
+import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
@@ -104,7 +105,8 @@ export function RecordLeaf({
           {album &&
             copy &&
             (onDisplayPage() ? (
-              <PageAlbumPlay copy={copy} />
+              // remade for each album: its spinner and its word belong to the album asked for
+              <PageAlbumPlay key={`${copy.album.serverUdn ?? ""}|${copy.album.id}`} copy={copy} />
             ) : (
               <AlbumActions copy={copy} subject={subject} />
             ))}
@@ -315,17 +317,33 @@ function AlbumChips({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
   );
 }
 
+/** How long a Play the app took waits for its album to play before it says it didn't: the
+ *  streamer's wake, the server's browse and the queue's write come after the app's "done". */
+const ALBUM_START_MS = 30_000;
+
 /** A second screen's Play, where the app lets it start music (lib/pageAlbumPlay): the album from
  *  its first track, a finger's size, and a line under it saying what came of it (starting, the
- *  app saying no, or no answer), so a tap never seems to do nothing. Nothing where it may not. */
+ *  app saying no, or no answer), so a tap never seems to do nothing. Nothing where it may not.
+ *  The spinner holds until the album is what plays (the app's "done" comes before the wake, the
+ *  browse and the queue), and says so if it never does. */
 function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
   const play = useAlbumPlayHere();
-  const [heard, setHeard] = useState<AlbumPlayHeard | "asking" | null>(null);
+  const [heard, setHeard] = useState<AlbumPlayHeard | "asking" | "late" | null>(null);
+  const playingAlbum = useStore((s) => s.playState?.metadata?.album ?? null);
+  const playingHere = playingAlbum != null && nameKey(playingAlbum) === nameKey(copy.album.title);
   useEffect(() => {
     if (heard == null || heard === "asking") return;
+    if (heard === "done") {
+      if (playingHere) {
+        setHeard(null);
+        return;
+      }
+      const t = window.setTimeout(() => setHeard("late"), ALBUM_START_MS);
+      return () => window.clearTimeout(t);
+    }
     const t = window.setTimeout(() => setHeard(null), 4_000);
     return () => window.clearTimeout(t);
-  }, [heard]);
+  }, [heard, playingHere]);
   if (!play) return null;
   return (
     <div className="flex flex-col items-start gap-1.5" data-liner-page-play={heard ?? undefined}>
@@ -347,11 +365,13 @@ function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | nul
         )}{" "}
         Play album
       </button>
-      {(heard === "refused" || heard === "unheard") && (
+      {(heard === "refused" || heard === "unheard" || heard === "late") && (
         <span className="text-[12px] text-dim" aria-live="polite">
           {heard === "refused"
             ? "TastyTunes couldn't play this album."
-            : "TastyTunes didn't answer."}
+            : heard === "late"
+              ? "The album didn't start."
+              : "TastyTunes didn't answer."}
         </span>
       )}
     </div>
