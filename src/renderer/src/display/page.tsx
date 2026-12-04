@@ -52,6 +52,7 @@ import { useTouchShown } from "./touch";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
+import { usePageLayers } from "./usePageLayers";
 import { sheetFailedLine } from "./sheetClose";
 
 /**
@@ -141,40 +142,18 @@ function Page(): React.JSX.Element {
   const connected = useStore((s) => s.connection.phase === "connected");
   const awake = heard && connected && powered;
   const going = useStore((s) => musicGoing(s.playState?.state));
-  // the page's own buttons, at a touch (display/touch), held while the panel is open
-  const [panelOpen, setPanelOpen] = useState(false);
-  // the queue view and the sleep timer's sheet (display/PageTransport), held open like the panel;
-  // one of the three at a time, opening one closing the others
-  const [opened, setOpened] = useState<"list" | "sleep" | "volume" | null>(null);
-  const queueOpen = opened === "list";
-  const sleepOpen = opened === "sleep";
-  const volumeOpen = opened === "volume";
-  const setQueueOpen = useCallback(
-    (open: boolean): void => setOpened((was) => (open ? "list" : was === "list" ? null : was)),
-    [],
-  );
-  const setSleepOpen = useCallback(
-    (open: boolean): void => setOpened((was) => (open ? "sleep" : was === "sleep" ? null : was)),
-    [],
-  );
-  const setVolumeOpen = useCallback(
-    (open: boolean): void => setOpened((was) => (open ? "volume" : was === "volume" ? null : was)),
-    [],
-  );
-  const closeBoth = useCallback((): void => {
-    setPanelOpen(false);
-    setOpened(null);
-  }, []);
-  // a minute with nobody at the screen closes them (display/touch), the buttons going as after
-  // any touch
-  // THE LINER NOTES SCREEN over the page (display/PageLiner), open until closed: someone reading it
-  // is at the screen, and the page's own buttons under it can't be seen, so no tap there is
-  // swallowed (display/touch, covered); its booklet opens from the Album tab's cover
-  // (and THE LIBRARY, display/PageLibrary, on the same history: the page's store shows one of
-  // them while it is open, the screen held this screen's alone)
-  const sheet = useStore((s) =>
-    s.screen === "liner-notes" || s.screen === "library" || s.screen === "radio" ? s.screen : null,
-  );
+  // WHAT IS OPEN OVER THE PAGE, one home (display/layers): the page's own layers (the scene panel,
+  // the list, the sleep timer's sheet, the volume ring), one at a time, held open; and the screens
+  // over it (Liner Notes, the Library, Radio, on the window's one history: the page's store shows
+  // one of them while it is open). Liner Notes is open until closed: someone reading it is at the
+  // screen, and the page's own buttons under it can't be seen, so no tap there is swallowed
+  // (display/touch, covered); its booklet opens from the Album tab's cover. A minute with nobody at
+  // the screen closes the layers (display/touch), the buttons going as after any touch
+  const layers = usePageLayers();
+  const { layer, sheet, setLayer, closeLayers, closeAll, closeSheet } = layers;
+  const panelOpen = layer === "panel";
+  const queueOpen = layer === "list";
+  const setQueueOpen = useCallback((open: boolean) => setLayer("list", open), [setLayer]);
   const linerOpen = sheet != null;
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
   // carried into it would hold the buttons up all night. A SHORT LOSS OF THE APP CLOSES NOTHING (a
@@ -183,19 +162,8 @@ function Page(): React.JSX.Element {
   const lostLong = useLasting(!heard, LOSS_CLOSES_MS);
   const goneDark = !awake && (heard || lostLong);
   useEffect(() => {
-    if (goneDark) closeBoth();
-  }, [goneDark, closeBoth]);
-  const openPanel = (open: boolean): void => {
-    setPanelOpen(open);
-    if (open) setOpened(null);
-  };
-  const openSheet = (screen: "liner-notes" | "library" | "radio"): void => {
-    useStore.getState().setScreen(screen);
-    closeBoth();
-  };
-  const closeLiner = (): void => {
-    useStore.getState().setScreen("now-playing");
-  };
+    if (goneDark) closeAll();
+  }, [goneDark, closeAll]);
   // A SCREEN OVER THE PAGE THAT FAILED closes, and the page says so for a moment (its boundary,
   // PageLiner): the window's toast isn't drawn on a page, and the screen had simply vanished
   const [failedLine, setFailedLine] = useState<string | null>(null);
@@ -204,10 +172,6 @@ function Page(): React.JSX.Element {
     const t = setTimeout(() => setFailedLine(null), SHEET_FAILED_MS);
     return () => clearTimeout(t);
   }, [failedLine]);
-  useEffect(() => {
-    if (!goneDark) return;
-    if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
-  }, [goneDark]);
   // THE BROWSER'S BACK (display/browserBack): what is open over the page holds an entry of the
   // browser's history for each step, so Back steps back within the screens over the page as a
   // swipe does (display/sheetSwipe), or closes what is open, and never leaves the page. The steps:
@@ -216,12 +180,12 @@ function Page(): React.JSX.Element {
   const sheetSteps = useStore((s) =>
     overPage({ screen: s.screen }) ? 1 + stepsWithin(s.navBackStack) : 0,
   );
-  const steps = sheetSteps || (panelOpen || opened != null ? 1 : 0);
+  const steps = sheetSteps || (layer != null ? 1 : 0);
   const back = useRef<BrowserBack | null>(null);
   useEffect(() => {
     const b = browserBack(window, () => {
       const s = useStore.getState();
-      if (!overPage({ screen: s.screen })) closeBoth();
+      if (!overPage({ screen: s.screen })) closeLayers();
       else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
       else s.setScreen("now-playing");
     });
@@ -230,7 +194,7 @@ function Page(): React.JSX.Element {
       b.stop();
       back.current = null;
     };
-  }, [closeBoth]);
+  }, [closeLayers]);
   useEffect(() => back.current?.update(steps), [steps]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
@@ -285,9 +249,8 @@ function Page(): React.JSX.Element {
   // off, the app's directory off, the screen locked)
   const radioHere = control.radio === true && !locked;
   useEffect(() => {
-    if (!radioHere && useStore.getState().screen === "radio")
-      useStore.getState().setScreen("now-playing");
-  }, [radioHere]);
+    if (!radioHere && useStore.getState().screen === "radio") closeSheet();
+  }, [radioHere, closeSheet]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");
@@ -298,7 +261,7 @@ function Page(): React.JSX.Element {
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
-  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen, remote);
+  const shown = useTouchShown(layer != null, closeLayers, linerOpen, remote);
   const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
@@ -314,18 +277,19 @@ function Page(): React.JSX.Element {
   // and the sleep timer's sheet when the timer isn't offered (the streamer not on, the switch off)
   const sleepHere = transport && control.sleep != null;
   useEffect(() => {
-    if (!sleepHere) setSleepOpen(false);
-  }, [sleepHere, setSleepOpen]);
+    if (!sleepHere) setLayer("sleep", false);
+  }, [sleepHere, setLayer]);
   // and the volume ring when the volume isn't offered (its switch off, no level to change)
   const volumeHere = transport && control.volume != null;
   useEffect(() => {
-    if (!volumeHere) setVolumeOpen(false);
-  }, [volumeHere, setVolumeOpen]);
+    if (!volumeHere) setLayer("volume", false);
+  }, [volumeHere, setLayer]);
   // the panel in use (a touch in the last few seconds, or open) keeps the page awake, so a
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
   const [panelInUse, setPanelInUse] = useState(false);
-  const inUse = panelInUse || shown || opened != null || linerOpen;
+  // (the scene panel open is in use by its own word, panelInUse, so anything open counts alike)
+  const inUse = panelInUse || shown || layers.any;
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
@@ -381,17 +345,7 @@ function Page(): React.JSX.Element {
       {awake ? (
         <>
           <DisplayMode />
-          <PageTransport
-            shown={transportShown}
-            queueOpen={queueOpen}
-            onQueue={setQueueOpen}
-            sleepOpen={sleepOpen}
-            onSleep={setSleepOpen}
-            remote={remote}
-            onSheet={openSheet}
-            volumeOpen={volumeOpen}
-            onVolume={setVolumeOpen}
-          />
+          <PageTransport shown={transportShown} layers={layers} remote={remote} />
           <ScenePanel
             own={own}
             appScene={appScene}
@@ -400,22 +354,22 @@ function Page(): React.JSX.Element {
             scenes={SCENES_HERE}
             shown={shown}
             open={panelOpen}
-            onOpen={openPanel}
+            onOpen={(open) => setLayer("panel", open)}
             onAwake={setPanelInUse}
             extra={<ControlsSetting />}
           />
           <PageLinerButtons
             shown={shown && !panelOpen}
-            onLiner={() => openSheet("liner-notes")}
-            onLibrary={() => openSheet("library")}
+            onLiner={() => layers.openSheet("liner-notes")}
+            onLibrary={() => layers.openSheet("library")}
             radio={radioHere}
-            onRadio={() => openSheet("radio")}
+            onRadio={() => layers.openSheet("radio")}
           />
           {linerOpen && (
             <PageLiner
-              onClose={closeLiner}
+              onClose={layers.closeSheet}
               onFail={(failed) => {
-                closeLiner();
+                layers.closeSheet();
                 setFailedLine(sheetFailedLine(failed));
               }}
             />

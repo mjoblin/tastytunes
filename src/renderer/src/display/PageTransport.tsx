@@ -63,6 +63,7 @@ import {
   type ButtonVerb,
 } from "./control";
 import { ROW_TAP_WAIT_MS, useTapWait } from "./useTapWait";
+import type { PageLayers } from "./layers";
 import { whyDark } from "./dark";
 import { dropWhenAway, holdPress, RING_BACK_MS, STANDBY_HOLD_MS, type HoldPress } from "./hold";
 import {
@@ -235,31 +236,25 @@ function useAbilities(): TransportAbilities {
 
 export function PageTransport({
   shown,
-  queueOpen,
-  onQueue,
-  sleepOpen,
-  onSleep,
+  layers,
   remote = false,
-  onSheet,
-  volumeOpen = false,
-  onVolume,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
+  /** What is open over the page (display/layers): the list, the sleep timer's sheet and the volume
+   *  ring are three of its layers, one at a time; a tile's Library or Radio opens over the page. */
+  layers: PageLayers;
   /** The phone remote layout (display/page): the tiles over the buttons, which stay up. */
   remote?: boolean;
-  /** A tile's Library or Radio, over the page (display/page). */
-  onSheet?(screen: "library" | "radio"): void;
-  /** The volume ring is open (display/VolumeRing; held like the list, one of them at a time). */
-  volumeOpen?: boolean;
-  onVolume?(open: boolean): void;
-  /** The queue view is open (display/page holds the buttons up while it is). */
-  queueOpen: boolean;
-  onQueue(open: boolean): void;
-  /** The sleep timer's sheet is open (held like the list, never open with it). */
-  sleepOpen: boolean;
-  onSleep(open: boolean): void;
 }): React.JSX.Element | null {
+  const queueOpen = layers.layer === "list";
+  const sleepOpen = layers.layer === "sleep";
+  const volumeOpen = layers.layer === "volume";
+  const { setLayer } = layers;
+  const onQueue = useCallback((open: boolean) => setLayer("list", open), [setLayer]);
+  const onSleep = useCallback((open: boolean) => setLayer("sleep", open), [setLayer]);
+  const onVolume = useCallback((open: boolean) => setLayer("volume", open), [setLayer]);
+  const onSheet = layers.openSheet;
   const control = useControl();
   const [lockedHere] = useLocked();
   const can = useAbilities();
@@ -299,8 +294,8 @@ export function PageTransport({
   // the keys, with the buttons hidden too; the arrows skip tracks only with nothing open over the
   // page (a sheet, the list, the sleep timer, the ring), where they are the open thing's (a skip
   // under an open panel was a key meant for it)
-  const sheetOpen = useStore((s) => s.screen !== "now-playing");
-  const clear = !sheetOpen && !queueOpen && !sleepOpen && !volumeOpen;
+  // the arrows only with nothing over the page (display/layers; the scene panel, as ever, aside)
+  const clear = layers.arrowsFree;
   useEffect(() => {
     if (!usable) return;
     return onScreenKey((e) => {
