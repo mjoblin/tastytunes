@@ -58,7 +58,7 @@ function usePictureCredit(url: string | null): PictureCredit | null {
  * only while `enabled` (a host showing the Gallery). Pictures arrive as they decode.
  */
 export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> | null {
-  const { subject, copy } = useLinerSubject();
+  const { subject, copy } = useLinerSubject(enabled);
   const on = enabled && subject != null && !subject.isRadio;
   const settled = useSubjectSettled(on ? subject : null);
   const record = useLinerRecord(on ? subject : null, on ? copy : null, settled);

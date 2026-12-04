@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@shared/ipc";
 import { DEFAULT_SETTINGS, playKey } from "@shared/model";
@@ -65,6 +66,8 @@ async function rig(
     listening?: (screen: string | null) => boolean;
     /** Holds every read's answer until it settles (a slow lookup). */
     readsWait?: Promise<void>;
+    /** A read's answer by its name, in place of the rig's own. */
+    answers?: Record<string, unknown>;
   } = {},
 ) {
   const page = mkdtempSync(join(tmpdir(), "tt-display-"));
@@ -162,6 +165,7 @@ async function rig(
     read: async (method, args) => {
       reads.push(`${method} ${JSON.stringify(args)}`);
       await opts.readsWait;
+      if (opts.answers && method in opts.answers) return opts.answers[method];
       return method === "albumRecord"
         ? { scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }] }
         : null;
@@ -919,6 +923,80 @@ describe("Display on other screens' server", () => {
     server.push({ kind: "playEvent", event: { at: 2 } as never });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.more()).toContain("playEvent");
+  });
+
+  it("sends a browser that takes gzip its JSON and the page's text compressed, its pictures as they are", async () => {
+    const pools = [
+      {
+        udn: "uuid:nas-1",
+        serverName: "Shelf NAS",
+        albums: Array.from({ length: 200 }, (_, i) => ({ id: `a${i}`, title: `Album ${i}` })),
+        artists: [],
+        tracks: [],
+      },
+    ];
+    const { server } = await rig({ answers: { mediaIndexPools: pools } });
+    const raw = (
+      path: string,
+      init: { method?: string; headers?: Record<string, string>; body?: string },
+    ) =>
+      new Promise<{ headers: Record<string, unknown>; bytes: Buffer }>((resolve, reject) => {
+        const req = request(
+          {
+            host: "127.0.0.1",
+            port: server.port!,
+            path,
+            agent: false,
+            method: init.method ?? "GET",
+            headers: init.headers,
+          },
+          (res) => {
+            const parts: Buffer[] = [];
+            res.on("data", (c: Buffer) => parts.push(c));
+            res.on("end", () => resolve({ headers: res.headers, bytes: Buffer.concat(parts) }));
+          },
+        );
+        req.on("error", reject);
+        req.end(init.body);
+      });
+    const json = await raw("/api/read", {
+      method: "POST",
+      headers: {
+        cookie: `${cookie}; tt_screen=${SCREEN}`,
+        origin: `http://127.0.0.1:${server.port}`,
+        "x-tastytunes": "read",
+        "content-type": "application/json",
+        "accept-encoding": "gzip, deflate",
+      },
+      body: JSON.stringify({ m: "mediaIndexPools", a: [] }),
+    });
+    expect(json.headers["content-encoding"]).toBe("gzip");
+    expect(JSON.parse(gunzipSync(json.bytes).toString("utf8"))).toEqual(pools);
+    const script = await raw("/assets/a.js", { headers: { cookie, "accept-encoding": "gzip" } });
+    expect(script.headers["content-encoding"]).toBe("gzip");
+    expect(gunzipSync(script.bytes).toString("utf8")).toBe("js");
+    // and a browser that doesn't take it gets it plain
+    const plain = await raw("/assets/a.js", { headers: { cookie } });
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.bytes.toString("utf8")).toBe("js");
+  });
+
+  it("notes the index's album and artist pictures for a page, never a track's own", async () => {
+    const pools = [
+      {
+        udn: "uuid:nas-1",
+        serverName: "Shelf NAS",
+        albums: [{ id: "a", title: "Record", artUrl: "http://192.168.1.5/album.jpg" }],
+        artists: [{ id: "b", title: "Band", artUrl: "http://192.168.1.5/band.jpg" }],
+        tracks: [{ id: "t", title: "Song", artUrl: "http://192.168.1.5/track.jpg" }],
+      },
+    ];
+    const { get, read } = await rig({ answers: { mediaIndexPools: pools } });
+    expect((await read("mediaIndexPools", [])).status).toBe(200);
+    const pic = (u: string) => get(`/api/picture?u=${encodeURIComponent(u)}`, { cookie });
+    expect((await pic("http://192.168.1.5/album.jpg")).status).toBe(200);
+    expect((await pic("http://192.168.1.5/band.jpg")).status).toBe(200);
+    expect((await pic("http://192.168.1.5/track.jpg")).status).toBe(404);
   });
 
   it("caps a screen's reads that may ask outside, by how many wait and how many in a while", async () => {

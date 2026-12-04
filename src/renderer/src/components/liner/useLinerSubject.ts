@@ -115,7 +115,12 @@ useStore.subscribe((s) => {
 /** The longest a track's title may wait for its artist and album before it shows as it is. */
 const STAGE_MS = 2_000;
 
-export function useLinerSubject(): {
+export function useLinerSubject(
+  /** Whether the library's copy is wanted: the Gallery's material wants it only while the Gallery
+   *  shows, so a second screen reads the whole index only when something showing needs it (it
+   *  read it as it loaded, whether or not anything was ever opened). */
+  wantsCopy = true,
+): {
   subject: LinerSubject | null;
   /** The library's copy of the subject's album with the subject's place on it, when held. */
   copy: TrackOnCopy | null;
@@ -162,7 +167,7 @@ export function useLinerSubject(): {
   // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
   const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
-  const pools = useIndexPools((subject != null && !subject.isRadio) || hold != null);
+  const pools = useIndexPools(wantsCopy && ((subject != null && !subject.isRadio) || hold != null));
   // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
   const foundCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;

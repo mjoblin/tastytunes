@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { createGzip, gzip } from "node:zlib";
 import {
   isAlbumAsk,
   isFavoriteKey,
@@ -180,6 +181,20 @@ export const MAX_COVER_IDS = 24;
  *  index's pools) and then some. */
 export const MAX_READ_IDS = 50_000;
 
+/** The pictures of an index's answer a page may ask for: every album's, then every artist's. */
+export function indexPictures(pools: unknown): string[] {
+  if (!Array.isArray(pools)) return [];
+  const art = (nodes: unknown): string[] =>
+    Array.isArray(nodes)
+      ? nodes.flatMap((n) => {
+          const u = (n as { artUrl?: unknown } | null)?.artUrl;
+          return typeof u === "string" ? [u] : [];
+        })
+      : [];
+  const ps = pools as Array<{ albums?: unknown; artists?: unknown }>;
+  return [...ps.flatMap((p) => art(p.albums)), ...ps.flatMap((p) => art(p.artists))];
+}
+
 /** A picture the app holds as a data URL (a radio song's cover, the log's copy): its bytes. */
 export function dataPicture(url: string): { bytes: Buffer; type: string } | null {
   const m = /^data:(image\/[\w.+-]+);base64,(.+)$/s.exec(url);
@@ -217,6 +232,12 @@ const PAGE_CSP = [
 ].join("; ");
 /** The small copies a list asks for, by the thumbnail cache's tiers (lib/artSrc asks). */
 const isTier = (size: string | null): size is ArtTier => size === "thumb" || size === "card";
+/** AN ANSWER GOES COMPRESSED to a browser that takes it (0.18.0): JSON past this size, and the
+ *  page's text files. A library's index was 2.7 MB as it was written (some thirty at 60,000
+ *  tracks), and the page's script went whole each time. */
+const ZIP_MIN = 1_024;
+/** The page's files compressed: its text, never its pictures (already compressed). */
+const ZIPPED_TYPES = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg"]);
 /** A picture is only ever a picture: opened as a page, an SVG's script can't run. */
 const PICTURE_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const TYPES: Record<string, string> = {
@@ -561,7 +582,11 @@ export class DisplayServer {
     res.end(body);
   }
 
+  /** The responses whose browser takes gzip (its Accept-Encoding). */
+  private readonly zips = new WeakSet<ServerResponse>();
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) this.zips.add(res);
     // nothing a request without the token sends reaches the log (each line is a push to every
     // window and a file append): only a request let in can fail out loud
     let admitted = false;
@@ -636,8 +661,25 @@ export class DisplayServer {
   }
 
   private json(res: ServerResponse, body: unknown, status = 200): void {
-    this.base(res, status, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
+    const text = JSON.stringify(body);
+    if (!this.zips.has(res) || text.length < ZIP_MIN) {
+      this.base(res, status, { "content-type": "application/json" });
+      return void res.end(text);
+    }
+    // compressed off the main thread (zlib's pool), and sent plain if that fails
+    gzip(text, (e, zipped) => {
+      if (res.destroyed) return;
+      if (e) {
+        this.base(res, status, { "content-type": "application/json" });
+        return void res.end(text);
+      }
+      this.base(res, status, {
+        "content-type": "application/json",
+        "content-encoding": "gzip",
+        vary: "accept-encoding",
+      });
+      res.end(zipped);
+    });
   }
 
   /** The web app description a tablet's Home Screen reads: TastyTunes, standalone, black, its
@@ -939,7 +981,9 @@ export class DisplayServer {
         else this.waiting.delete(screen);
       }
     }
-    this.noteAddresses(got);
+    // the index's pictures are its albums' and its artists', albums first (a track's own address,
+    // where a server gives each one, would push the albums' covers past the cap)
+    this.noteAddresses(method === "mediaIndexPools" ? indexPictures(got) : got);
     this.json(res, got ?? null);
   }
 
@@ -1059,11 +1103,16 @@ export class DisplayServer {
       this.base(res, 404);
       return void res.end();
     }
+    const zipped = this.zips.has(res) && ZIPPED_TYPES.has(extname(full));
     this.base(res, 200, {
       "content-type": TYPES[extname(full)] ?? "application/octet-stream",
+      ...(zipped ? { "content-encoding": "gzip", vary: "accept-encoding" } : {}),
       ...headers,
     });
-    createReadStream(full)
+    const read = createReadStream(full).on("error", () => res.destroy());
+    if (!zipped) return void read.pipe(res);
+    read
+      .pipe(createGzip())
       .on("error", () => res.destroy())
       .pipe(res);
   }
