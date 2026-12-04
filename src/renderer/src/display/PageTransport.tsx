@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
 import {
   Hand,
   LayoutGrid,
@@ -9,6 +10,7 @@ import {
   Play,
   Plus,
   Power,
+  Shuffle,
   SkipBack,
   SkipForward,
   Square,
@@ -17,6 +19,7 @@ import {
 import type {
   DisplayControlAnswer,
   DisplayFavoriteRow,
+  DisplayModes,
   DisplayPlaylistRow,
   DisplayPresetRow,
   DisplayQueueRow,
@@ -278,6 +281,7 @@ export function PageTransport({
           presets={presets}
           playlists={playlists}
           favorites={favorites}
+          modes={control.modes ?? null}
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
           open={queueOpen}
           faded={listFade.faded}
@@ -890,6 +894,7 @@ function ListPanel({
   presets,
   playlists,
   favorites,
+  modes,
   bottom,
   open,
   faded,
@@ -899,6 +904,8 @@ function ListPanel({
   presets: DisplayPresetRow[] | null;
   playlists: DisplayPlaylistRow[] | null;
   favorites: DisplayFavoriteRow[] | null;
+  /** The queue's shuffle and repeat, drawn over the queue's rows. */
+  modes: DisplayModes | null;
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
   /** Whether it is open: a closing panel is still drawn while it fades (hooks/useFadePresence). */
@@ -967,6 +974,7 @@ function ListPanel({
           </button>
           <CloseButton label="Close the list" onClick={onClose} />
         </div>
+        {showing === "queue" && modes && <QueueModes modes={modes} />}
         {showing === "queue" && queue ? (
           <QueueRows key={`queue-${view}`} rows={queue} cards={view === "cards"} />
         ) : showing === "playlists" && playlists ? (
@@ -978,6 +986,48 @@ function ListPanel({
         )}
       </div>
     </>
+  );
+}
+
+/**
+ * THE QUEUE'S SHUFFLE AND REPEAT (0.18.0): two toggles over the queue's rows, as the
+ * streamer and the window's bar have them, each named by what it is now (Shuffle; Repeat, Repeat
+ * all, Repeat one) and in the accent while on. A tap steps it the window's way from what the
+ * streamer has (main/app/display), the line bringing the new state back.
+ */
+function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
+  const toggle = (on: boolean): string =>
+    cx(
+      "inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] ring-1 motion-safe:active:scale-[0.97] [-webkit-tap-highlight-color:transparent]",
+      on ? "bg-accentdim text-accent ring-accent/50" : "bg-panel/70 text-dim ring-edge",
+    );
+  return (
+    <div data-page-queue-modes className="flex shrink-0 items-center gap-2 px-3 pt-2">
+      {modes.canShuffle && (
+        <button
+          type="button"
+          data-page-mode="shuffle"
+          aria-pressed={modes.shuffle}
+          onClick={() => void steer("shuffle")}
+          className={toggle(modes.shuffle)}
+        >
+          <Shuffle size={17} />
+          Shuffle
+        </button>
+      )}
+      {modes.canRepeat && (
+        <button
+          type="button"
+          data-page-mode="repeat"
+          aria-pressed={modes.repeat !== "off"}
+          onClick={() => void steer("repeat")}
+          className={toggle(modes.repeat !== "off")}
+        >
+          <RepeatGlyph size={17} mode={modes.repeat} />
+          {REPEAT_TIP[modes.repeat]}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -1388,6 +1438,7 @@ export function SleepControls({
           presets={presets}
           playlists={null}
           favorites={null}
+          modes={null}
           bottom={`calc(${bottom} + ${groupH + 12}px)`}
           open={listOpen}
           faded={presetsFade.faded}

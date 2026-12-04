@@ -27,7 +27,13 @@ import {
   type AppSettings,
   type Favorite,
 } from "@shared/model";
-import { activeSourceId, isCbusMode, isPreAmpMode } from "@shared/smoip";
+import {
+  activeSourceId,
+  isCbusMode,
+  isPreAmpMode,
+  nextRepeatMode,
+  repeatModeOf,
+} from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
 import { carriedNone, withCarried } from "../data/savedChecks";
@@ -132,6 +138,21 @@ function nextInQueue(): DisplayControl["next"] {
   const i = at == null ? -1 : items.findIndex((it) => it.id === at);
   const md = i >= 0 ? items[i + 1]?.metadata : null;
   return md?.title ? { title: md.title, artist: md.artist ?? null } : null;
+}
+
+/** The queue's shuffle and repeat while the queue is what plays: as the streamer has them, and
+ *  whether its source offers each (the window's own rule, shared/transport). */
+function modesHere(): DisplayControl["modes"] {
+  if (!queueAudible()) return null;
+  const v = deviceManager.streamerNow;
+  const can = transportAbilities(v.nowPlaying?.controls, v.playState?.metadata?.duration ?? null);
+  if (!can.canShuffle && !can.canRepeat) return null;
+  return {
+    shuffle: v.playState?.mode_shuffle === "all",
+    repeat: repeatModeOf(v.playState),
+    canShuffle: can.canShuffle,
+    canRepeat: can.canRepeat,
+  };
 }
 
 /** The queue around the playing track, while the queue is what plays and has anything in it. */
@@ -294,6 +315,7 @@ function controlFor(screen: string | null): DisplayControl {
       volume: null,
       next: null,
       queue: null,
+      modes: null,
       presets: null,
       playlists: null,
       favorites: null,
@@ -310,6 +332,7 @@ function controlFor(screen: string | null): DisplayControl {
     volume: s.displayControlVolume ? volumeHere() : null,
     next: nextInQueue(),
     queue: queueHere(),
+    modes: modesHere(),
     presets: starts ? presetsHere() : null,
     playlists: starts ? playlistsHere() : null,
     // the favorites, under the same switch, while there is a streamer to play them on (a play wakes
@@ -525,6 +548,24 @@ function steer(
   const v = deviceManager.streamerNow;
   const duration = v.playState?.metadata?.duration ?? null;
   const can = transportAbilities(v.nowPlaying?.controls, duration);
+  // SHUFFLE AND REPEAT (0.18.0), steering with Playback controls as the transport is: each steps
+  // from what the streamer has now, the window's way (shuffle on and off; repeat off, all, one),
+  // only while the queue plays and its source offers it
+  if (verb === "shuffle" || verb === "repeat") {
+    const offered = queueAudible() && (verb === "shuffle" ? can.canShuffle : can.canRepeat);
+    const cmd = !offered
+      ? null
+      : verb === "shuffle"
+        ? ({
+            type: "setShuffle",
+            mode: v.playState?.mode_shuffle === "all" ? "off" : "all",
+          } as const)
+        : ({ type: "setRepeat", mode: nextRepeatMode(repeatModeOf(v.playState)) } as const);
+    log(`${verb} from ${name}: ${cmd ? `${cmd.type} ${cmd.mode}` : "nothing to do"}`);
+    if (!cmd) return { refused: "nothing" };
+    deviceManager.fire(cmd);
+    return { done: true };
+  }
   // a seek (step four) lands inside the track playing now, whatever the page last heard of it;
   // commandForMedia refuses it where the source can't seek
   const to = secs != null && duration != null ? Math.min(secs, duration) : secs;

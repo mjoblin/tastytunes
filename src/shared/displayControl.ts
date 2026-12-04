@@ -6,7 +6,7 @@ import {
   type SleepAction,
   type SleepTimer,
 } from "./model";
-import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
+import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from "./smoip";
 
 /**
  * CONTROLS ON THE OTHER SCREENS (0.17.0, Display on other screens): what a screen may ask of the
@@ -39,6 +39,8 @@ export const DISPLAY_VERBS = [
   "previous",
   "stop",
   "seek",
+  "shuffle",
+  "repeat",
   "volumeUp",
   "volumeDown",
   "playQueue",
@@ -146,6 +148,9 @@ export interface DisplayControl {
   /** The app's playlists, under the same switch, while the streamer is on (loading one doesn't
    *  wake it); null otherwise. */
   playlists: DisplayPlaylistRow[] | null;
+  /** The queue's shuffle and repeat (0.18.0), for a screen allowed to control while the queue is
+   *  what plays: each as the streamer has it, and whether its source offers it; null otherwise. */
+  modes?: DisplayModes | null;
   /** The app's favorites (0.18.0), under the same switch, while the app is connected (a play
    *  wakes the streamer, as the window's does); null otherwise. Absent from a line before them. */
   favorites?: DisplayFavoriteRow[] | null;
@@ -211,6 +216,15 @@ export interface DisplayPlaylistRow {
   secs: number | null;
   /** On its way into the queue (the app loads a playlist a track at a time), how far. */
   loading: { done: number; total: number } | null;
+}
+
+/** The queue's shuffle and repeat as a screen sees them (0.18.0): a tap on either steps it the
+ *  window's way, from what the streamer has (shuffle on and off; repeat off, all, one). */
+export interface DisplayModes {
+  shuffle: boolean;
+  repeat: RepeatMode;
+  canShuffle: boolean;
+  canRepeat: boolean;
 }
 
 /** One of the app's favorites as a screen sees it (0.18.0): view and select, no heart taken away

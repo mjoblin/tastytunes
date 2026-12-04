@@ -30,7 +30,7 @@ import {
 } from "./pageSettings";
 
 /**
- * THE LIBRARY ON A SECOND SCREEN (0.18.0, his picks on the page "Library on the Second Screen"):
+ * THE LIBRARY ON A SECOND SCREEN (0.18.0):
  * the window's Albums and Artists views for a finger, opened from its own round button beside
  * Liner Notes and drawn over the page as Liner Notes is (display/PageLiner, one history between
  * them). A tap opens the album or the artist in Liner Notes, where an allowed screen has Play, so
