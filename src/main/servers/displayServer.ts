@@ -5,6 +5,7 @@ import { extname, join, normalize, sep } from "node:path";
 import {
   isAlbumAsk,
   isFavoriteKey,
+  isStationId,
   isDisplayVerb,
   isPlaylistId,
   isSleepChoice,
@@ -635,6 +636,7 @@ export class DisplayServer {
       minutes?: unknown;
       album?: unknown;
       favorite?: unknown;
+      station?: unknown;
       touch?: unknown;
     } | null;
     if (!body || !isDisplayVerb(body.verb)) return this.refuse(res, 400);
@@ -669,6 +671,10 @@ export class DisplayServer {
     const favorite =
       verb === "playFavorite" && isFavoriteKey(body.favorite) ? body.favorite : undefined;
     if (verb === "playFavorite" && favorite === undefined) return this.refuse(res, 400);
+    // a station is played by its id in the directory, and no other verb takes one; main plays only
+    // a station a directory answer handed a screen
+    const station = verb === "playStation" && isStationId(body.station) ? body.station : undefined;
+    if (verb === "playStation" && station === undefined) return this.refuse(res, 400);
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -678,6 +684,7 @@ export class DisplayServer {
       minutes,
       album: album && { server: album.server, id: album.id, from: album.from },
       favorite,
+      station,
     });
     this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)

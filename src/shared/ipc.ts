@@ -1003,6 +1003,10 @@ export const PAGE_READS = [
   "mediaIndexPools",
   "pictureCredit",
   "playStats",
+  // the station directory, for a second screen's Radio (0.18.0), behind the window's own switch
+  "radioByTags",
+  "radioSearch",
+  "radioTop",
   "soundsLike",
   "trackLineage",
 ] as const satisfies readonly InvokeMethod[];

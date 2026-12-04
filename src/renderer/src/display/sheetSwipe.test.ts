@@ -4,12 +4,14 @@ import { overPage, swipeStep } from "./sheetSwipe";
 
 const liner: NavEntry = { screen: "liner-notes", liner: { tab: "album", hold: null } };
 const library: NavEntry = { screen: "library" };
+const radio: NavEntry = { screen: "radio" };
 const display: NavEntry = { screen: "now-playing" };
 
 describe("a swipe over the page's screens", () => {
   it("steps back among Liner Notes and the Library", () => {
     expect(swipeStep(120, liner, undefined)).toBe("back");
     expect(swipeStep(120, library, undefined)).toBe("back");
+    expect(swipeStep(120, radio, undefined)).toBe("back");
   });
 
   it("closes them from the first of them", () => {

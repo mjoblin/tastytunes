@@ -1,3 +1,4 @@
+import type { RadioStation } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 
@@ -69,4 +70,50 @@ export function stationMenuItems(o: {
     { label: o.favorited ? "Remove from favorites" : "Add to favorites", run: o.onHeart },
     ...(o.onSave ? [{ label: "Save to preset…", run: o.onSave }] : []),
   ];
+}
+
+/**
+ * The curated category layer — the airable-style rails the official app gets
+ * from its licensed directory, rebuilt on radio-browser tag facets. Each
+ * category is any-of its tags, popularity-ranked; curation here keeps the community
+ * directory's junk tags out of the UI. TWO PICKERS, ONE CHOICE (0.16.0-rc.8: fifteen
+ * chips wrapped onto a second line): the genres and the decades are each a PickerPill,
+ * the library lenses' facet grammar, and one category is chosen at a time, so a decade
+ * clears the genre and a genre the decade; Favorites stays a chip of its own.
+ */
+export const RADIO_GENRES: Array<{ label: string; tags: string[] }> = [
+  { label: "Pop", tags: ["pop"] },
+  { label: "Rock", tags: ["rock"] },
+  { label: "Jazz", tags: ["jazz"] },
+  { label: "Classical", tags: ["classical"] },
+  { label: "Dance & Electronic", tags: ["dance", "electronic", "house"] },
+  { label: "Talk & News", tags: ["talk", "news"] },
+  { label: "Sport", tags: ["sport", "sports"] },
+  { label: "Oldies", tags: ["oldies"] },
+  { label: "Country", tags: ["country"] },
+  { label: "Hip-Hop", tags: ["hip hop", "rap"] },
+];
+export const RADIO_DECADES: Array<{ label: string; tags: string[] }> = [
+  { label: "60s", tags: ["60s"] },
+  { label: "70s", tags: ["70s"] },
+  { label: "80s", tags: ["80s"] },
+  { label: "90s", tags: ["90s"] },
+];
+export const RADIO_CATEGORIES = [...RADIO_GENRES, ...RADIO_DECADES];
+
+/** What a station's row says under its name, and its quality: up to three of the directory's tags
+ *  and its country; its codec and bitrate (the window's Radio rows and a second screen's alike). */
+export function stationLines(station: RadioStation): { subtitle: string; quality: string } {
+  const tags = station.tags
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" · ");
+  return {
+    subtitle: [tags, station.country].filter(Boolean).join(" — "),
+    quality: [station.codec, station.bitrate > 0 ? `${station.bitrate}k` : null]
+      .filter(Boolean)
+      .join(" "),
+  };
 }

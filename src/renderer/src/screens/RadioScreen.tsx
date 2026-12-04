@@ -5,7 +5,14 @@ import type { Favorite } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { toggleFavorite } from "@/lib/favorites";
-import { playingStationName, RADIO_DEBOUNCE_MS, stationMenuItems } from "@/lib/radio";
+import {
+  playingStationName,
+  RADIO_CATEGORIES,
+  RADIO_DEBOUNCE_MS,
+  RADIO_DECADES,
+  RADIO_GENRES,
+  stationMenuItems,
+} from "@/lib/radio";
 import { useStationTuning } from "@/hooks/useStationTuning";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { StationRow } from "@/components/media/StationRow";
@@ -40,34 +47,7 @@ let lastCat: string | null = null;
 // a category's stations for the session, the last 50 categories (lib/lru)
 const catCache = new Lru<string, RadioStation[]>(50);
 
-/**
- * The curated category layer — the airable-style rails the official app gets
- * from its licensed directory, rebuilt on radio-browser tag facets. Each
- * category is any-of its tags, popularity-ranked; curation here keeps the community
- * directory's junk tags out of the UI. TWO PICKERS, ONE CHOICE (0.16.0-rc.8: fifteen
- * chips wrapped onto a second line): the genres and the decades are each a PickerPill,
- * the library lenses' facet grammar, and one category is chosen at a time, so a decade
- * clears the genre and a genre the decade; Favorites stays a chip of its own.
- */
-const RADIO_GENRES: Array<{ label: string; tags: string[] }> = [
-  { label: "Pop", tags: ["pop"] },
-  { label: "Rock", tags: ["rock"] },
-  { label: "Jazz", tags: ["jazz"] },
-  { label: "Classical", tags: ["classical"] },
-  { label: "Dance & Electronic", tags: ["dance", "electronic", "house"] },
-  { label: "Talk & News", tags: ["talk", "news"] },
-  { label: "Sport", tags: ["sport", "sports"] },
-  { label: "Oldies", tags: ["oldies"] },
-  { label: "Country", tags: ["country"] },
-  { label: "Hip-Hop", tags: ["hip hop", "rap"] },
-];
-const RADIO_DECADES: Array<{ label: string; tags: string[] }> = [
-  { label: "60s", tags: ["60s"] },
-  { label: "70s", tags: ["70s"] },
-  { label: "80s", tags: ["80s"] },
-  { label: "90s", tags: ["90s"] },
-];
-const RADIO_CATEGORIES = [...RADIO_GENRES, ...RADIO_DECADES];
+// the curated categories: one home in lib/radio (0.18.0, a second screen's Radio reads them too)
 const asOptions = (cats: Array<{ label: string }>): Array<{ value: string; label: string }> =>
   cats.map((c) => ({ value: c.label, label: c.label }));
 const GENRE_OPTIONS = asOptions(RADIO_GENRES);

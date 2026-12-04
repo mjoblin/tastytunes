@@ -49,6 +49,7 @@ export const DISPLAY_VERBS = [
   "stopPlaylist",
   "playAlbum",
   "playFavorite",
+  "playStation",
   "wake",
   "resume",
   "standby",
@@ -63,7 +64,7 @@ export const isDisplayVerb = (v: unknown): v is DisplayVerb =>
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
  *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
- *  (playFavorite). */
+ *  (playFavorite); `station`, a station's id in the directory (playStation). */
 export interface DisplayVerbArgs {
   id?: number;
   secs?: number;
@@ -71,6 +72,8 @@ export interface DisplayVerbArgs {
   minutes?: SleepChoice;
   album?: DisplayAlbumAsk;
   favorite?: string;
+  /** A station of the directory by its id there (playStation). */
+  station?: string;
 }
 
 /** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
@@ -116,6 +119,11 @@ export const isFavoriteKey = (v: unknown): v is string =>
   v.length <= 2048 &&
   ![...v].some((c) => c.charCodeAt(0) < 32);
 
+/** A station's id as a screen may send it: the directory's (a UUID), letters, digits and dashes.
+ *  Main plays only a station a directory answer handed a screen. */
+export const isStationId = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
+
 /** A playlist's id as a screen may send it: the app's own (a UUID), letters, digits and dashes. */
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
@@ -151,6 +159,10 @@ export interface DisplayControl {
   /** The queue's shuffle and repeat (0.18.0), for a screen allowed to control while the queue is
    *  what plays: each as the streamer has it, and whether its source offers it; null otherwise. */
   modes?: DisplayModes | null;
+  /** The station directory may be browsed and a station played (0.18.0, playStation): under the
+   *  same switch, while the app is connected and its Radio directory is on; absent or false
+   *  otherwise. */
+  radio?: boolean;
   /** The app's favorites (0.18.0), under the same switch, while the app is connected (a play
    *  wakes the streamer, as the window's does); null otherwise. Absent from a line before them. */
   favorites?: DisplayFavoriteRow[] | null;

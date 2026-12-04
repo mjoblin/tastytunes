@@ -160,7 +160,7 @@ function Page(): React.JSX.Element {
   // (and THE LIBRARY, display/PageLibrary, on the same history: the page's store shows one of
   // them while it is open, the screen held this screen's alone)
   const sheet = useStore((s) =>
-    s.screen === "liner-notes" || s.screen === "library" ? s.screen : null,
+    s.screen === "liner-notes" || s.screen === "library" || s.screen === "radio" ? s.screen : null,
   );
   const linerOpen = sheet != null;
   const [booklet, setBooklet] = useState<{ scans: ReleaseScan[]; title: string } | null>(null);
@@ -174,7 +174,7 @@ function Page(): React.JSX.Element {
     setPanelOpen(open);
     if (open) setOpened(null);
   };
-  const openSheet = (screen: "liner-notes" | "library"): void => {
+  const openSheet = (screen: "liner-notes" | "library" | "radio"): void => {
     useStore.getState().setScreen(screen);
     closeBoth();
   };
@@ -216,6 +216,13 @@ function Page(): React.JSX.Element {
     offerSeek(control.state === "allowed" && !locked ? (secs) => void seekTo(secs) : null);
     return () => offerSeek(null);
   }, [control.state, locked]);
+  // Radio is there only while this screen may play a station: it closes when that ends (the switch
+  // off, the app's directory off, the screen locked)
+  const radioHere = control.radio === true && !locked;
+  useEffect(() => {
+    if (!radioHere && useStore.getState().screen === "radio")
+      useStore.getState().setScreen("now-playing");
+  }, [radioHere]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");
@@ -318,6 +325,8 @@ function Page(): React.JSX.Element {
             shown={shown && !panelOpen}
             onLiner={() => openSheet("liner-notes")}
             onLibrary={() => openSheet("library")}
+            radio={radioHere}
+            onRadio={() => openSheet("radio")}
             onBooklet={openBooklet}
           />
           {linerOpen && <PageLiner onClose={closeLiner} />}

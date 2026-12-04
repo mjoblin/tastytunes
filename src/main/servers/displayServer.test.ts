@@ -82,6 +82,7 @@ async function rig(
     minutes?: number | "track";
     album?: { server: string; id: string; from?: number };
     favorite?: string;
+    station?: string;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -160,7 +161,7 @@ async function rig(
       );
     },
     controlFor: () => control.now,
-    steer: (screen, name, verb, { id, secs, playlist, minutes, album, favorite }) => {
+    steer: (screen, name, verb, { id, secs, playlist, minutes, album, favorite, station }) => {
       steered.push({
         screen,
         name,
@@ -171,6 +172,7 @@ async function rig(
         ...(minutes !== undefined ? { minutes } : {}),
         ...(album !== undefined ? { album } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
+        ...(station !== undefined ? { station } : {}),
       });
       return { done: true };
     },
@@ -227,6 +229,7 @@ async function rig(
       minutes?: unknown;
       album?: unknown;
       favorite?: unknown;
+      station?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -248,6 +251,7 @@ async function rig(
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
         ...("album" in opts ? { album: opts.album } : {}),
         ...("favorite" in opts ? { favorite: opts.favorite } : {}),
+        ...("station" in opts ? { station: opts.station } : {}),
       }),
     });
   /** /api/live's first bytes, then whether the stream ended. */
@@ -598,6 +602,20 @@ describe("Display on other screens' server", () => {
     expect(steered.map((x) => [x.verb, x.favorite])).toEqual([
       ["playFavorite", favorite],
       ["playPlaylist", undefined],
+    ]);
+  });
+
+  it("plays a station by its id in the directory only, letters, digits and dashes; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const station = "9617a958-0601-11e8-ae97-52543be04c81";
+    expect((await steer("playStation")).status).toBe(400);
+    expect((await steer("playStation", { station: "http://made.up/stream" })).status).toBe(400);
+    expect((await steer("playStation", { station: "a".repeat(65) })).status).toBe(400);
+    expect((await steer("playStation", { station })).status).toBe(200);
+    await steer("playFavorite", { favorite: "station:x", station });
+    expect(steered.map((x) => [x.verb, x.station])).toEqual([
+      ["playStation", station],
+      ["playFavorite", undefined],
     ]);
   });
 

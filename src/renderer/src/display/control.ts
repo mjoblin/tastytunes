@@ -78,7 +78,7 @@ export const POST_MS = 4_000;
  *  playlist, which carries its own id (playPlaylist), and the sleep timer, its length (sleepIn). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
-  "seek" | "playPlaylist" | "playAlbum" | "playFavorite" | "sleep"
+  "seek" | "playPlaylist" | "playAlbum" | "playFavorite" | "playStation" | "sleep"
 >;
 
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
@@ -102,6 +102,10 @@ export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | 
 export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playFavorite", favorite: key });
 
+/** A station of the directory, by its id there: the window's Radio's own play. */
+export const playStation = (id: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playStation", station: id });
+
 /** The app's sleep timer, for one of the window's lengths or to the end of the track: its action
  *  and its fade are the app's own settings. */
 export const sleepIn = (minutes: SleepChoice): Promise<DisplayControlAnswer | null> =>
@@ -118,6 +122,7 @@ async function post(what: {
   minutes?: SleepChoice;
   album?: DisplayAlbumAsk;
   favorite?: string;
+  station?: string;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

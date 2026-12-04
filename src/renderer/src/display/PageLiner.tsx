@@ -9,7 +9,9 @@ import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
+import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
+import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
@@ -32,6 +34,8 @@ export function PageLinerButtons({
   shown,
   onLiner,
   onLibrary,
+  radio,
+  onRadio,
   onBooklet,
 }: {
   /** The page's buttons show (display/touch). */
@@ -39,6 +43,10 @@ export function PageLinerButtons({
   onLiner(): void;
   /** The Library (display/PageLibrary), beside Liner Notes on one history. */
   onLibrary(): void;
+  /** Radio (display/PageRadio) is offered: this screen may start music and the app's directory is
+   *  on. */
+  radio: boolean;
+  onRadio(): void;
   /** The booklet on its own, the playing album's scans as they are now. */
   onBooklet(scans: ReleaseScan[], title: string): void;
 }): React.JSX.Element {
@@ -77,6 +85,17 @@ export function PageLinerButtons({
       >
         <LibraryIcon size={19} />
       </button>
+      {radio && (
+        <button
+          type="button"
+          aria-label="Radio"
+          data-page-radio-open
+          onClick={onRadio}
+          className={round}
+        >
+          <RadioIcon size={19} />
+        </button>
+      )}
       {scans && (
         <button
           type="button"
@@ -93,9 +112,10 @@ export function PageLinerButtons({
 }
 
 const LibraryIcon = screenIcon("library");
+const RadioIcon = screenIcon("radio");
 
-/** The screen over the page, Liner Notes or the Library (display/PageLibrary) as the page's store
- *  shows, with its close at the top right. */
+/** The screen over the page, Liner Notes, the Library (display/PageLibrary) or Radio
+ *  (display/PageRadio) as the page's store shows, with its close at the top right. */
 export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
   const screen = useStore((s) => s.screen);
   const washOn = useStore((s) => s.settings.ambientArt !== "off");
@@ -115,12 +135,7 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
       onClick={(e) => {
         const t = e.target as HTMLElement;
         if (!page.current?.contains(t)) return;
-        if (
-          t.closest(
-            "[data-liner-panel], [data-page-library], header, button, a, input, [role=slider]",
-          )
-        )
-          return;
+        if (t.closest(SHEET_KEEPS)) return;
         onClose();
       }}
     >
@@ -128,9 +143,10 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
         {screen === "liner-notes" && <LinerNotesScreen />}
         {screen === "library" && <PageLibrary />}
+        {screen === "radio" && <PageRadio />}
       </div>
       <CloseButton
-        label={screen === "library" ? "Close Library" : "Close Liner Notes"}
+        label={sheetCloseLabel(screen)}
         attrs={{ "data-page-liner-close": "" }}
         onClick={onClose}
         className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 z-10"

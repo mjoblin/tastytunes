@@ -26,6 +26,7 @@ import {
   playlistTotalSecs,
   type AppSettings,
   type Favorite,
+  type RadioStation,
 } from "@shared/model";
 import {
   activeSourceId,
@@ -269,6 +270,24 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
   if (!got) throw new Error("not found on any media server");
 }
 
+/** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
+ *  there: the only stations a screen may play, so a page can't have the streamer play an address
+ *  it made up. The newest kept, the oldest let go past the cap. */
+const heardStations = new Map<string, { url: string; name: string }>();
+const HEARD_STATIONS_MAX = 2000;
+const STATION_READS: ReadonlySet<string> = new Set(["radioTop", "radioByTags", "radioSearch"]);
+function noteStations(answer: unknown): void {
+  if (!Array.isArray(answer)) return;
+  for (const st of answer as Array<Partial<RadioStation>>) {
+    if (typeof st?.uuid !== "string" || typeof st.url !== "string" || typeof st.name !== "string")
+      continue;
+    heardStations.delete(st.uuid);
+    heardStations.set(st.uuid, { url: st.url, name: st.name });
+    while (heardStations.size > HEARD_STATIONS_MAX)
+      heardStations.delete(heardStations.keys().next().value!);
+  }
+}
+
 /** What standby and the sleep timer on a screen go by: the streamer on, the app's sleep action,
  *  what is playing (for the end of the track) and the timer as armed. */
 function powerFacts(): PowerFacts {
@@ -338,6 +357,9 @@ function controlFor(screen: string | null): DisplayControl {
     // the favorites, under the same switch, while there is a streamer to play them on (a play wakes
     // it, as the window's does)
     favorites: starts && deviceManager.connectionNow.phase === "connected" ? favoritesHere() : null,
+    // the station directory, under the same switch, with the window's Radio directory on
+    radio:
+      starts && deviceManager.connectionNow.phase === "connected" && s.radioDirectory !== false,
     // an album from the Liner Notes Album tab, under the same switch, while there is a streamer to
     // play it (a play wakes it, as the window's does)
     albums: starts && deviceManager.connectionNow.phase === "connected",
@@ -382,7 +404,7 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite, station }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -445,6 +467,7 @@ function steer(
     verb === "stopPlaylist" ||
     verb === "playAlbum" ||
     verb === "playFavorite" ||
+    verb === "playStation" ||
     verb === "wake" ||
     verb === "resume"
   ) {
@@ -489,6 +512,22 @@ function steer(
       void playFavoriteHere(fav).catch((e: unknown) =>
         log(`favorite ${what} from ${name} stopped: ${errorMessage(e)}`),
       );
+      return { done: true };
+    }
+    if (verb === "playStation") {
+      // a station of the directory, as the window's Radio plays it; only one a directory answer
+      // handed a screen, never an address the page sent
+      const st = station != null ? (heardStations.get(station) ?? null) : null;
+      const why = !st
+        ? "nothing to do (not a station a screen was shown)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
+      if (why || !st) return { refused: "nothing" };
+      void deviceManager
+        .command({ type: "streamRadio", url: st.url, name: st.name })
+        .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
       return { done: true };
     }
     if (verb === "stopPlaylist") {
@@ -580,8 +619,13 @@ const PORT_RANGE = [1024, 65535] as const;
 
 export const displayServer = new DisplayServer({
   snapshot: () => deviceManager.snapshot(),
-  // the Liner Notes screen's reads, answered by the window's own handlers (app/guard)
-  read: pageRead,
+  // the Liner Notes screen's reads, answered by the window's own handlers (app/guard); the
+  // stations a directory answer hands a screen are noted, the only ones it may play
+  read: async (method, args) => {
+    const got = await pageRead(method, args);
+    if (STATION_READS.has(method)) noteStations(got);
+    return got;
+  },
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,
   // a picture chosen for an artist is the app's own copy, read from its folder; the rest fetched
