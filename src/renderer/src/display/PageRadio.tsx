@@ -22,6 +22,8 @@ import { playStation, wasDone } from "./control";
 
 /** A tap's tuning, given up if the stream never lands (the window's own wait, about). */
 const TUNING_MS = 15_000;
+/** How long a refused station's line stands. */
+const REFUSED_MS = 4_000;
 
 /** What the panel keeps while the page lives: the words typed, the category, where the list was. */
 const mem: { query: string; cat: string | null; scroll: number } = {
@@ -40,6 +42,8 @@ export function PageRadio(): React.JSX.Element {
   const [query, setQueryState] = useState(mem.query);
   const [cat, setCatState] = useState<string | null>(mem.cat);
   const [stations, setStations] = useState<RadioStation[] | null>(null);
+  /** The directory couldn't be read: the empty list says so. */
+  const [unreached, setUnreached] = useState(false);
   const asked = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const setQuery = (q: string): void => {
@@ -66,9 +70,19 @@ export function PageRadio(): React.JSX.Element {
     const t = setTimeout(
       () => {
         setStations(null);
-        void ask().then((got) => {
-          if (seq === asked.current) setStations(got);
-        });
+        setUnreached(false);
+        void ask().then(
+          (got) => {
+            if (seq === asked.current) setStations(got);
+          },
+          // a read that failed (the app restarting, the network blinking) says so, never a list
+          // that stays "Finding stations"
+          () => {
+            if (seq !== asked.current) return;
+            setStations([]);
+            setUnreached(true);
+          },
+        );
       },
       q ? RADIO_DEBOUNCE_MS : 0,
     );
@@ -91,10 +105,21 @@ export function PageRadio(): React.JSX.Element {
     const t = setTimeout(() => setTuning(null), TUNING_MS);
     return () => clearTimeout(t);
   }, [tuning, playing]);
+  // a station the app refused (one a directory answer never named this run, after a relaunch, or
+  // the streamer gone) says so for a moment, rather than its spinner simply stopping
+  const [refused, setRefused] = useState(false);
+  useEffect(() => {
+    if (!refused) return;
+    const t = setTimeout(() => setRefused(false), REFUSED_MS);
+    return () => clearTimeout(t);
+  }, [refused]);
   const play = (st: RadioStation): void => {
     setTuning({ id: st.uuid, name: st.name });
+    setRefused(false);
     void playStation(st.uuid).then((answer) => {
-      if (!wasDone(answer)) setTuning(null);
+      if (wasDone(answer)) return;
+      setTuning(null);
+      setRefused(true);
     });
   };
 
@@ -139,6 +164,15 @@ export function PageRadio(): React.JSX.Element {
           );
         })}
       </div>
+      {refused && (
+        <div
+          role="status"
+          data-page-radio-refused
+          className="px-8 pb-2 text-[14px] text-dim max-sm:px-4"
+        >
+          TastyTunes couldn&apos;t start that station.
+        </div>
+      )}
       <div
         ref={scrollRef}
         data-page-radio-list
@@ -152,7 +186,11 @@ export function PageRadio(): React.JSX.Element {
             <div className="pt-10 text-center text-[15px] text-dim">Finding stations</div>
           ) : stations.length === 0 ? (
             <div className="pt-10 text-center text-[15px] text-dim">
-              {query.trim() ? `No stations for “${query.trim()}”.` : "No stations here right now."}
+              {unreached
+                ? "TastyTunes couldn't reach the station directory."
+                : query.trim()
+                  ? `No stations for “${query.trim()}”.`
+                  : "No stations here right now."}
             </div>
           ) : (
             stations.map((st) => {

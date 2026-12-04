@@ -693,11 +693,25 @@ describe("Display on other screens' server", () => {
   it("names the build of the page it serves on every live connection, before the snapshot", async () => {
     const { live } = await rig();
     const opened = await live(cookie);
-    expect(opened.first).toMatch(/event: build\ndata: "[0-9a-f]{16}"\n\n/);
+    expect(opened.first).toMatch(/event: build\ndata: "[0-9a-f]{16}\.[0-9a-f]{12}"\n\n/);
     // a page from an older build reloads before it is handed anything to draw
     expect(opened.first.indexOf("event: build")).toBeLessThan(
       opened.first.indexOf("event: snapshot"),
     );
+  });
+
+  it("names the app's run with the build, so a page carried across a relaunch reloads", async () => {
+    const buildOf = (first: string): string => /event: build\ndata: "([^"]+)"/.exec(first)![1];
+    const one = await rig();
+    const before = buildOf((await one.live(cookie)).first);
+    // the same run: the same build on every connection
+    expect(buildOf((await one.live(cookie)).first)).toBe(before);
+    one.server.stop();
+    // a relaunch: the same page, another run
+    const two = await rig();
+    const after = buildOf((await two.live(cookie)).first);
+    expect(after.split(".")[0]).toBe(before.split(".")[0]);
+    expect(after).not.toBe(before);
   });
 
   it("keeps no place for a live connection that closed while its token was read", async () => {
@@ -1087,7 +1101,7 @@ describe("the scenes' analysis on a page", () => {
     expect(JSON.parse(other.body)).toBeNull();
   });
 
-  it("tells every open page when a library index is ready, by an opaque id alone", async () => {
+  it("tells every open page when a library index is ready or rebuilding, by an opaque id alone", async () => {
     const { live, server } = await rig();
     const opened = await live(cookie);
     server.push({
@@ -1122,9 +1136,9 @@ describe("the scenes' analysis on a page", () => {
     const msg = JSON.parse(line.slice(6, line.indexOf("\n"))) as {
       statuses: Array<{ udn: string; state: string; builtAt: number | null }>;
     };
-    expect(msg.statuses).toHaveLength(1);
+    expect(msg.statuses.map((x) => x.state)).toEqual(["ready", "building"]);
     expect(msg.statuses[0]).toMatchObject({ state: "ready", builtAt: 1_700_000_000_000 });
-    expect(msg.statuses[0].udn).toMatch(/^[0-9a-f]{24}$/);
+    for (const x of msg.statuses) expect(x.udn).toMatch(/^[0-9a-f]{24}$/);
     expect(line).not.toMatch(/uuid:|Shelf NAS|Lounge USB/);
   });
 

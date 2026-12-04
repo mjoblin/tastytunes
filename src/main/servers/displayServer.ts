@@ -66,9 +66,10 @@ import { hostAllowed } from "./hostCheck";
  * - THE LIVE CHANNEL IS WHOLE ON ITS OWN: every connection opens with the reduced snapshot, so a
  *   reconnect after a wake or a restart never shows the old track, and a ping every few seconds
  *   lets the page tell a quiet app from a lost one. Before the snapshot it says which build of the
- *   page it serves (`event: build`), so a page left open across an update reloads into the new one
- *   rather than running the old for days, and before drawing anything the new one sent
- *   (display/live).
+ *   page it serves, in which run of the app (`event: build`), so a page left open across an update
+ *   reloads into the new one rather than running the old for days, and before drawing anything the
+ *   new one sent (display/live), and a page left open across a relaunch reloads too: what it was
+ *   handed (its pictures' addresses, its stations) lived in the last run's memory.
  * - Lyrics only for the track that is playing.
  * - THE LINER NOTES SCREEN'S READS (0.18.0) go by POST with the write route's checks, the read's
  *   name and its arguments in a JSON body: a crafted link can't make the app look something up or
@@ -1026,8 +1027,13 @@ export class DisplayServer {
     }
   }
 
-  /** Which build of the page this server serves: its HTML's hash (the HTML names the hashed
-   *  assets, so any change to the page changes it), read once. */
+  /** This run of the app. What a page was handed lives in this run's memory (the pictures its
+   *  reads named, the stations it may play), so a page carried across a quit and a relaunch met
+   *  404s for its covers (each then looked up elsewhere) and refusals for its stations: the run
+   *  rides with the build, and a page whose app started again reloads as for a new build. */
+  private readonly run = randomBytes(6).toString("hex");
+  /** Which build of the page this server serves, in which run of the app: its HTML's hash (the
+   *  HTML names the hashed assets, so any change to the page changes it), read once, and the run. */
   private buildId: string | null = null;
   private build(): string {
     if (this.buildId == null) {
@@ -1038,7 +1044,7 @@ export class DisplayServer {
         this.buildId = "";
       }
     }
-    return this.buildId;
+    return this.buildId ? `${this.buildId}.${this.run}` : "";
   }
 
   /** A file from the built page, never outside it. */
