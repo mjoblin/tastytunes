@@ -112,6 +112,9 @@ useStore.subscribe((s) => {
   if (now) lastPlayed = now;
 });
 
+/** The longest a track's title may wait for its artist and album before it shows as it is. */
+const STAGE_MS = 2_000;
+
 export function useLinerSubject(): {
   subject: LinerSubject | null;
   /** The library's copy of the subject's album with the subject's place on it, when held. */
@@ -132,9 +135,28 @@ export function useLinerSubject(): {
       ),
     [meta.title, subtitle, album, artUrl, isRadio, stoppedDisc, duration, play],
   );
+  // THE TITLE BEFORE ITS NAMES (0.18.0): a track change can name the new title a beat before its
+  // artist and album, and for that beat the subject had neither, so the screen dropped its Artist
+  // and Album tabs and remounted them (the Artist tab flashed, its pictures asked again). A subject
+  // with neither, after one that had them, lets the last whole one stand for that beat, at most
+  // STAGE_MS (an artistless track then shows as it is).
+  const [lastWhole, setLastWhole] = useState<LinerSubject | null>(null);
+  const partial = now != null && !now.isRadio && !now.artist && !now.album;
+  useEffect(() => {
+    if (now && !now.isRadio && (now.artist || now.album)) setLastWhole(now);
+  }, [now]);
+  // the title that waited its whole beat: it shows as it is from then
+  const [expired, setExpired] = useState<string | null>(null);
+  const title = now?.title ?? "";
+  useEffect(() => {
+    if (!partial) return;
+    const t = window.setTimeout(() => setExpired(title), STAGE_MS);
+    return () => window.clearTimeout(t);
+  }, [partial, title]);
+  const waiting = partial && lastWhole != null && expired !== title;
   const subject = useMemo(
-    () => now ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
-    [now],
+    () => (waiting ? lastWhole : now) ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
+    [now, waiting, lastWhole],
   );
   // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
   // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile

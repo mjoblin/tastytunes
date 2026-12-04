@@ -156,9 +156,10 @@ function TrackList({
               onClick={() => go?.()}
               data-liner-track-row={i}
               data-playing={i === playing || undefined}
+              // the playing row lit as the sung lyric line is: semibold on a band of the accent
               className={cx(
                 "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-veil2",
-                i === playing ? "text-accent" : "text-ink",
+                i === playing ? "bg-accentdim text-accent font-semibold" : "text-ink",
               )}
             >
               <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
