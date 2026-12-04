@@ -9,7 +9,7 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource-variable/schibsted-grotesk";
 import "../styles.css";
 
-import { Component, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AppSettings, DisplayScene } from "@shared/model";
 import ReactDOM from "react-dom/client";
 import { tt } from "@/api";
@@ -50,6 +50,8 @@ import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { useTouchShown } from "./touch";
 import { LeavingCard } from "./leaving";
+import { browserBack, type BrowserBack } from "./browserBack";
+import { overPage, swipeStep } from "./sheetSwipe";
 
 /**
  * DISPLAY ON OTHER SCREENS, THE PAGE (0.17.0): the app's own Display mode, full screen, always on,
@@ -197,6 +199,32 @@ function Page(): React.JSX.Element {
     if (!goneDark) return;
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
   }, [goneDark]);
+  // THE BROWSER'S BACK (display/browserBack): what is open over the page holds one entry of the
+  // browser's history, so Back steps back within the screens over the page as a swipe does
+  // (display/sheetSwipe), or closes what is open, and never leaves the page
+  const somethingOpen = linerOpen || panelOpen || opened != null;
+  const back = useRef<BrowserBack | null>(null);
+  useEffect(() => {
+    const b = browserBack(window, () => {
+      const s = useStore.getState();
+      if (overPage({ screen: s.screen })) {
+        if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") {
+          s.goBack();
+          return true;
+        }
+        s.setScreen("now-playing");
+        return false;
+      }
+      closeBoth();
+      return false;
+    });
+    back.current = b;
+    return () => {
+      b.stop();
+      back.current = null;
+    };
+  }, [closeBoth]);
+  useEffect(() => back.current?.open(somethingOpen), [somethingOpen]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
   const [locked] = useLocked();
