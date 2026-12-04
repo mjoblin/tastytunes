@@ -331,22 +331,27 @@ function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | nul
     <div className="flex flex-col items-start gap-1.5" data-liner-page-play={heard ?? undefined}>
       <button
         type="button"
-        disabled={heard === "asking"}
+        // one tap starts it: the spinner's time takes no second
+        disabled={heard === "asking" || heard === "done"}
         onClick={() => {
           setHeard("asking");
           void play(copy.album, null).then(setHeard);
         }}
-        className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-semibold text-bg motion-safe:active:scale-95 disabled:opacity-70"
+        className="inline-flex h-11 items-center gap-2 rounded-full bg-accent px-5 text-[14px] font-semibold text-bg motion-safe:active:scale-95"
       >
-        <Play size={16} fill="currentColor" /> Play album
+        {/* the play mark turns while the album is on its way (asked, then started), no words */}
+        {heard === "asking" || heard === "done" ? (
+          <Loader2 size={16} className="motion-safe:animate-spin" aria-label="Starting the album" />
+        ) : (
+          <Play size={16} fill="currentColor" />
+        )}{" "}
+        Play album
       </button>
-      {heard && heard !== "asking" && (
+      {(heard === "refused" || heard === "unheard") && (
         <span className="text-[12px] text-dim" aria-live="polite">
-          {heard === "done"
-            ? "Starting the album…"
-            : heard === "refused"
-              ? "TastyTunes couldn't play this album."
-              : "TastyTunes didn't answer."}
+          {heard === "refused"
+            ? "TastyTunes couldn't play this album."
+            : "TastyTunes didn't answer."}
         </span>
       )}
     </div>
