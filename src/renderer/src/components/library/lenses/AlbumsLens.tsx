@@ -4,19 +4,16 @@ import { AudioLines, Heart, ListEnd, ListPlus, ListStart, Play } from "lucide-re
 import {
   keptForCopy,
   albumTracksOf,
-  albumVolume,
   type AppSettings,
   DEFAULT_SETTINGS,
   type MediaIndexPools,
   type MediaNode,
-  nameSortKey,
   sharedYear,
 } from "@shared/model";
 import { useWindowedList } from "@/hooks/useWindowedList";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx, fmtAdded, matchesFilter, fmtCount } from "@/lib/format";
-import { compareRecentlyAdded } from "@shared/recentlyAdded";
 import { usePlayStats } from "@/lib/playStats";
 import { playedBucket, playedOptionsOf } from "@/lib/playStatsView";
 import { useStore } from "@/store";
@@ -41,6 +38,7 @@ import { useRowSelection } from "@/components/library/useRowSelection";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { useLensIndex } from "./useLensIndex";
 import { ViewOptions } from "./ViewOptions";
+import { albumTiles, sortAlbums } from "./albumOrder";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { menuAt } from "@/lib/menuAt";
@@ -217,81 +215,11 @@ export function AlbumsLens({
     if (fmt) list = list.filter((a) => albumCodecs.get(nodeKey(a))?.has(fmt) ?? false);
     if (mem.filter)
       list = list.filter((a) => matchesFilter(mem.filter, [a.title, a.artist, a.year]));
-    const sorted = [...list].sort((a, b) => {
-      if (sort === "artist")
-        return (
-          nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
-          // within an artist, a shelf's order: earliest first, the undated after, then by title
-          (a.year ?? "￿").localeCompare(b.year ?? "￿") ||
-          a.title.localeCompare(b.title)
-        );
-      if (sort === "added") return compareRecentlyAdded(a, b);
-      if (sort === "year")
-        return (b.year ?? "").localeCompare(a.year ?? "") || a.title.localeCompare(b.title);
-      if (sort === "dr") {
-        // analyzed albums first, most dynamic leading; the rest alphabetical
-        const d = (n: MediaNode): number => drOf(n)?.dr ?? -1;
-        return d(b) - d(a) || a.title.localeCompare(b.title);
-      }
-      if (sort === "loudness") {
-        // measured albums first, loudest leading; unmeasured alphabetical after
-        const l = (n: MediaNode): number => drOf(n)?.lufs ?? -1000;
-        return l(b) - l(a) || a.title.localeCompare(b.title);
-      }
-      // the record's sorts: most recent / most played first, unplayed last
-      if (sort === "lastPlayed")
-        return (playOf(b).lastAt ?? 0) - (playOf(a).lastAt ?? 0) || a.title.localeCompare(b.title);
-      if (sort === "plays")
-        return playOf(b).plays - playOf(a).plays || a.title.localeCompare(b.title);
-      if (sort === "wholeListens")
-        return (
-          playOf(b).whole - playOf(a).whole ||
-          playOf(b).plays - playOf(a).plays ||
-          a.title.localeCompare(b.title)
-        );
-      return (
-        a.title.localeCompare(b.title) || (a.serverName ?? "").localeCompare(b.serverName ?? "")
-      );
-    });
-    return reversed ? sorted.reverse() : sorted;
+    return sortAlbums(list, sort, reversed, { dr: drOf, play: playOf });
   }, [all, mem, sort, reversed, kind, compilationKeys, drOf, albumCodecs, playOf]);
 
-  /**
-   * Box sets (2026-08-24): volume siblings — same parsed base + artist, ≥2
-   * members with trailing Disc/Vol/Part markers — collapse to ONE tile at
-   * the first member's position, ordered by volume. Two same-titled
-   * EDITIONS never match (no marker). The tile opens volume 1; the album
-   * header's set line walks the rest.
-   */
-  const tiles = useMemo(() => {
-    const groups = new Map<string, MediaNode[]>();
-    for (const n of shown) {
-      const v = albumVolume(n.title);
-      if (!v) continue;
-      const k = `${nameKey(v.base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}`;
-      const list = groups.get(k);
-      if (list) list.push(n);
-      else groups.set(k, [n]);
-    }
-    const seen = new Set<string>();
-    const out: Array<{ node: MediaNode; set?: { base: string; volumes: MediaNode[] } }> = [];
-    for (const n of shown) {
-      const v = albumVolume(n.title);
-      const k = v ? `${nameKey(v.base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}` : null;
-      const g = k ? groups.get(k) : undefined;
-      if (!v || !g || g.length < 2) {
-        out.push({ node: n });
-        continue;
-      }
-      if (seen.has(k as string)) continue;
-      seen.add(k as string);
-      const volumes = [...g].sort(
-        (a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0),
-      );
-      out.push({ node: volumes[0], set: { base: v.base, volumes } });
-    }
-    return out;
-  }, [shown]);
+  // box sets fold to one tile (albumOrder's albumTiles)
+  const tiles = useMemo(() => albumTiles(shown), [shown]);
 
   // ALBUM MULTI-SELECT (0.8.0): the tracks' grammar on the album tiles. Keyed by
   // nodeKey over the TILES (a box set is one tile, one pick, every volume of it

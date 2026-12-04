@@ -31,6 +31,13 @@ const OWN = {
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 
+/** The Library's views on a screen (display/PageLibrary), and the orders each offers there: the
+ *  window's own, less those a screen has no facts for (the analysis's and the listening record's). */
+export type LibraryTab = "artists" | "albums";
+export const LIBRARY_ALBUM_SORTS = ["artist", "title", "added", "year"] as const;
+export const LIBRARY_ARTIST_SORTS = ["name", "added"] as const;
+export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
+export type LibraryArtistSort = (typeof LIBRARY_ARTIST_SORTS)[number];
 /** What a screen keeps that the app has no setting for: its controls locked (display/
  *  PageTransport), so a touch shows only the corner buttons and the keys do nothing; and how its
  *  list shows the queue, the presets and the playlists, rows or cards (the menu bar panel's
@@ -41,6 +48,10 @@ const HERE = {
   queueView: isView,
   presetsView: isView,
   playlistsView: isView,
+  // and its Library's view and orders (display/PageLibrary)
+  libraryTab: (v: unknown) => v === "artists" || v === "albums",
+  libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
+  libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
 } as const;
 export type ListView = "rows" | "cards";
 type Here = {
@@ -48,6 +59,9 @@ type Here = {
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
+  libraryTab?: LibraryTab;
+  libraryAlbumsSort?: LibraryAlbumSort;
+  libraryArtistsSort?: LibraryArtistSort;
 };
 /** The list's tabs (display/PageTransport). */
 export type ListTab = "queue" | "presets" | "playlists";
@@ -144,6 +158,27 @@ export function listView(tab: ListTab): ListView {
 export function keepListView(tab: ListTab, view: ListView): void {
   const patch: Partial<Here> = {};
   patch[VIEW_KEY[tab]] = view;
+  keepHere(patch);
+}
+
+/** How this screen's Library opens: the view and each view's order as last chosen here, else
+ *  Albums by artist and Artists by name. */
+export function libraryView(): {
+  tab: LibraryTab;
+  albums: LibraryAlbumSort;
+  artists: LibraryArtistSort;
+} {
+  const h = here();
+  return {
+    tab: h.libraryTab ?? "albums",
+    albums: h.libraryAlbumsSort ?? "artist",
+    artists: h.libraryArtistsSort ?? "name",
+  };
+}
+
+export function keepLibraryView(
+  patch: Partial<Pick<Here, "libraryTab" | "libraryAlbumsSort" | "libraryArtistsSort">>,
+): void {
   keepHere(patch);
 }
 

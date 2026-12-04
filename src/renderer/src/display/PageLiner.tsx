@@ -7,6 +7,9 @@ import { cx, deriveNowPlaying } from "@/lib/format";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
+import { screenIcon } from "@/lib/screens";
+import { PageLibrary } from "./PageLibrary";
+import { swipeStep } from "./sheetSwipe";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
@@ -16,10 +19,11 @@ import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
  * the page's display, for an iPad on the table: its tabs, the album's booklet, the artist; a tap
  * on another album or artist holds it there, on this screen alone. It reads through the display
  * server (display/webBridge's reads), and leaves out what would act on the app (lib/onDisplayPage).
- * Two round buttons at a touch, side by side at the top left, their pictures alone (each named by
- * what it opens, the screen's title and the reader's): Liner Notes, and the Booklet when the
- * playing album has scans, which opens them in the reader on its own (display/page: it closes back
- * to the page, and a new track leaves it open). Over the
+ * Round buttons at a touch, side by side at the top left, their pictures alone (each named by
+ * what it opens, the screen's title and the reader's): Liner Notes, the Library (0.18.0,
+ * display/PageLibrary, over the page the same way and on the same history), and the Booklet when
+ * the playing album has scans, which opens them in the reader on its own (display/page: it closes
+ * back to the page, and a new track leaves it open). Over the
  * page the screen sits on the window's wash (hooks/useWashArt, AmbientArt: one path, decisions/
  * 0008), and a sideways swipe steps back and forward through it as the window's Command-arrows do;
  * a tap on the wash around the panel closes it.
@@ -27,11 +31,14 @@ import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 export function PageLinerButtons({
   shown,
   onLiner,
+  onLibrary,
   onBooklet,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
   onLiner(): void;
+  /** The Library (display/PageLibrary), beside Liner Notes on one history. */
+  onLibrary(): void;
   /** The booklet on its own, the playing album's scans as they are now. */
   onBooklet(scans: ReleaseScan[], title: string): void;
 }): React.JSX.Element {
@@ -61,6 +68,15 @@ export function PageLinerButtons({
       >
         <BookOpen size={19} />
       </button>
+      <button
+        type="button"
+        aria-label="Library"
+        data-page-library-open
+        onClick={onLibrary}
+        className={round}
+      >
+        <LibraryIcon size={19} />
+      </button>
       {scans && (
         <button
           type="button"
@@ -76,9 +92,12 @@ export function PageLinerButtons({
   );
 }
 
-/** The screen over the page, with its close at the top right. */
+const LibraryIcon = screenIcon("library");
+
+/** The screen over the page, Liner Notes or the Library (display/PageLibrary) as the page's store
+ *  shows, with its close at the top right. */
 export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
-  const busy = useStore((s) => s.screen === "liner-notes");
+  const screen = useStore((s) => s.screen);
   const washOn = useStore((s) => s.settings.ambientArt !== "off");
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
   const wash = useWashArt(washOn ? (artUrl ?? null) : null);
@@ -96,16 +115,22 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
       onClick={(e) => {
         const t = e.target as HTMLElement;
         if (!page.current?.contains(t)) return;
-        if (t.closest("[data-liner-panel], header, button, a, input, [role=slider]")) return;
+        if (
+          t.closest(
+            "[data-liner-panel], [data-page-library], header, button, a, input, [role=slider]",
+          )
+        )
+          return;
         onClose();
       }}
     >
       <AmbientArt src={washOn ? (wash ?? null) : null} />
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
-        {busy && <LinerNotesScreen />}
+        {screen === "liner-notes" && <LinerNotesScreen />}
+        {screen === "library" && <PageLibrary />}
       </div>
       <CloseButton
-        label="Close Liner Notes"
+        label={screen === "library" ? "Close Library" : "Close Liner Notes"}
         attrs={{ "data-page-liner-close": "" }}
         onClick={onClose}
         className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 z-10"
@@ -159,12 +184,12 @@ function useSwipeHistory(
       const dy = t.clientY - from.fromY;
       if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
       const s = useStore.getState();
-      // within the screen, and back from its first page to the display it opened over
-      if (dx > 0) {
-        if (s.navBackStack.at(-1)?.screen === "liner-notes") s.goBack();
-        else onClose();
-      }
-      if (dx < 0 && s.navForwardStack.at(-1)?.screen === "liner-notes") s.goForward();
+      // within the screens over the page (Liner Notes and the Library, one history), and back
+      // from the first of them to the display they opened over (display/sheetSwipe)
+      const step = swipeStep(dx, s.navBackStack.at(-1), s.navForwardStack.at(-1));
+      if (step === "back") s.goBack();
+      else if (step === "close") onClose();
+      else if (step === "forward") s.goForward();
     },
   };
 }

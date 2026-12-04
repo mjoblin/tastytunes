@@ -5,7 +5,6 @@ import {
   type AppSettings,
   discGroups,
   type MediaIndexPools,
-  nameSortKey,
   performerLine,
 } from "@shared/model";
 import { cx, fmtTime, matchesFilter } from "@/lib/format";
@@ -21,6 +20,7 @@ import { ArtistArt } from "@/components/media/ArtistArt";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { Chip, GAP_BETWEEN, GAP_WITHIN } from "@/components/chrome/Chrome";
 import { SortChip } from "@/components/controls/SortChip";
+import { letterOf } from "./albumOrder";
 import { ViewOptions } from "./ViewOptions";
 import { usePlayStats } from "@/lib/playStats";
 import { CARD_BADGE_LINE, CardBadge, TrackRow } from "@/components/library/LibraryCards";
@@ -119,12 +119,6 @@ const NAME_FADE = {
     hover: "group-hover:[mask-image:linear-gradient(to_left,transparent_40px,black_60px)]",
   },
 } as const;
-
-/** An artist's letter on the A-Z rail ("The Cure" files under C; non-letters under #). */
-const letterOf = (name: string): string => {
-  const c = nameSortKey(name)[0]?.toUpperCase() ?? "#";
-  return c >= "A" && c <= "Z" ? c : "#";
-};
 
 const ARTIST_SORTS: Array<{ value: AppSettings["lensArtistsSort"]; label: string }> = [
   { value: "name", label: "Name" },

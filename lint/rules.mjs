@@ -702,6 +702,8 @@ export const ONE_HOME = [
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
+      // and the playing album's card on a second screen's Library
+      "display/PageLibrary\\.tsx$",
       "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",

@@ -157,7 +157,12 @@ function Page(): React.JSX.Element {
   // the playing album's scans in the reader on their own (the scans it opened with kept, so a new
   // track never takes it away): someone reading either is at the screen, and the page's own buttons
   // under them can't be seen, so no tap there is swallowed (display/touch, covered)
-  const [linerOpen, setLinerOpen] = useState(false);
+  // (and THE LIBRARY, display/PageLibrary, on the same history: the page's store shows one of
+  // them while it is open, the screen held this screen's alone)
+  const sheet = useStore((s) =>
+    s.screen === "liner-notes" || s.screen === "library" ? s.screen : null,
+  );
+  const linerOpen = sheet != null;
   const [booklet, setBooklet] = useState<{ scans: ReleaseScan[]; title: string } | null>(null);
   const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen || booklet != null);
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
@@ -169,14 +174,11 @@ function Page(): React.JSX.Element {
     setPanelOpen(open);
     if (open) setOpened(null);
   };
-  // the page's store shows the Liner Notes screen while it is open (its hold this screen's alone)
-  const openLiner = (): void => {
-    useStore.getState().setScreen("liner-notes");
+  const openSheet = (screen: "liner-notes" | "library"): void => {
+    useStore.getState().setScreen(screen);
     closeBoth();
-    setLinerOpen(true);
   };
   const closeLiner = (): void => {
-    setLinerOpen(false);
     useStore.getState().setScreen("now-playing");
   };
   const openBooklet = (scans: ReleaseScan[], title: string): void => {
@@ -185,7 +187,7 @@ function Page(): React.JSX.Element {
   };
   useEffect(() => {
     if (awake) return;
-    setLinerOpen(false);
+    if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
     setBooklet(null);
   }, [awake]);
   // the playback buttons, where this screen may have them (display/PageTransport)
@@ -310,7 +312,8 @@ function Page(): React.JSX.Element {
           />
           <PageLinerButtons
             shown={shown && !panelOpen}
-            onLiner={openLiner}
+            onLiner={() => openSheet("liner-notes")}
+            onLibrary={() => openSheet("library")}
             onBooklet={openBooklet}
           />
           {linerOpen && <PageLiner onClose={closeLiner} />}

@@ -17,6 +17,8 @@ export function FilterInput({
   onSubmit,
   lead,
   fill = false,
+  size = "md",
+  placeholder = "Filter",
 }: {
   value: string;
   onChange(value: string): void;
@@ -30,7 +32,11 @@ export function FilterInput({
   /** The box takes its parent's width, the text the room left (the Artists view: the box as wide
    *  as the Artists column below it, which it filters). */
   fill?: boolean;
+  /** "touch": a finger's height and reading size, for a second screen (the Library's search). */
+  size?: "md" | "touch";
+  placeholder?: string;
 }): React.JSX.Element {
+  const touch = size === "touch";
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -60,12 +66,14 @@ export function FilterInput({
       onClick={() => inputRef.current?.focus()}
       className={cx(
         // it may give its text room back when its row is tight (a narrow window), down to 48px
-        "no-drag flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg ring-1 transition-all min-w-0",
+        touch
+          ? "no-drag flex items-center gap-2 h-11 pl-4 pr-0.5 rounded-full ring-1 transition-all min-w-0"
+          : "no-drag flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg ring-1 transition-all min-w-0",
         fill && "w-full",
         value ? "ring-accent/50 bg-accentdim" : "ring-edge bg-panel/70 focus-within:ring-edge2",
       )}
     >
-      <Search size={13} className={value ? "text-accent" : "text-faint"} />
+      <Search size={touch ? 17 : 13} className={value ? "text-accent" : "text-faint"} />
       {lead && (
         <>
           {lead}
@@ -97,34 +105,43 @@ export function FilterInput({
         }}
         onFocus={() => document.documentElement.classList.add("filter-focused")}
         onBlur={() => document.documentElement.classList.remove("filter-focused")}
-        placeholder="Filter"
+        placeholder={placeholder}
         spellCheck={false}
         // 128px of text (0.16.0-rc.8; 80 since 0.12.0 held ten characters, and two words like a
         // title scrolled): a word or two, not long strings, the count's slot beside it sized
         // separately, so a toolbar still fits most before it wraps
         className={cx(
-          "bg-transparent outline-none text-[12.5px] text-ink placeholder:text-faint",
+          "bg-transparent outline-none text-ink placeholder:text-faint",
+          // 16 px on a touch screen: below it, an iPad's Safari zooms the page to the field
+          touch ? "text-[16px]" : "text-[12.5px]",
           fill ? "flex-1 min-w-0" : "w-32 min-w-12",
         )}
       />
       {/* count + clear always occupy their space so the box never changes
           width — the slot is sized from THIS listing's total ("345/345"
           worst case), so no count it can ever show grows it */}
-      <span
-        className="font-mono text-[10.5px] text-dim tabular-nums text-right"
-        style={{ minWidth: `${Math.max(9, fmtCount(total).length * 2 + 1)}ch` }}
-      >
-        {value ? `${fmtCount(shown)}/${fmtCount(total)}` : ""}
-      </span>
+      {/* a touch field keeps its room for the words until something is typed (a phone's field
+          is narrow, and a second screen's header doesn't mind it changing) */}
+      {(!touch || value) && (
+        <span
+          className="font-mono text-[10.5px] text-dim tabular-nums text-right"
+          style={{
+            minWidth: touch ? undefined : `${Math.max(9, fmtCount(total).length * 2 + 1)}ch`,
+          }}
+        >
+          {value ? `${fmtCount(shown)}/${fmtCount(total)}` : ""}
+        </span>
+      )}
       <button
         aria-label="Clear filter"
         onClick={() => onChange("")}
         className={cx(
-          "p-1 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all",
+          "rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all",
+          touch ? "grid h-10 w-10 place-items-center" : "p-1",
           !value && "invisible pointer-events-none",
         )}
       >
-        <X size={12} />
+        <X size={touch ? 17 : 12} />
       </button>
     </div>
   );

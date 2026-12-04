@@ -50,6 +50,7 @@ export function AzRail({
   onJump,
   className,
   quiet = false,
+  touch = false,
 }: {
   letters: readonly string[];
   onJump(letter: string): void;
@@ -57,21 +58,51 @@ export function AzRail({
   /** The letters show only while the caller's group/az is hovered or a letter has the keyboard
    *  (the Artists columns, 0.16.0: an always-on rail floated between the columns). */
   quiet?: boolean;
+  /** A finger's rail (a second screen's Library, 0.18.0): taller letters spread down the rail,
+   *  and a finger sliding along it jumps to each letter it passes, as a phone's own lists do. */
+  touch?: boolean;
 }): React.JSX.Element {
+  const last = useRef<string | null>(null);
+  const under = (e: React.PointerEvent): void => {
+    const l = document
+      .elementFromPoint(e.clientX, e.clientY)
+      ?.closest<HTMLElement>("[data-az-letter]")?.dataset.azLetter;
+    if (l && l !== last.current) {
+      last.current = l;
+      onJump(l);
+    }
+  };
   return (
     <div
       data-az-rail
       className={cx(
         className ?? "shrink-0 flex flex-col items-center justify-center gap-px pl-0.5 select-none",
         quiet && "group",
+        touch && "touch-none",
       )}
+      {...(touch && {
+        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+          // the rail keeps the finger as it slides off a letter, so every letter passed answers
+          e.currentTarget.setPointerCapture(e.pointerId);
+          last.current = null;
+          under(e);
+        },
+        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) under(e);
+        },
+      })}
     >
       {letters.map((l) => (
         <button
           key={l}
+          type="button"
+          data-az-letter={l}
+          // the keys' way too; after a finger's press it lands where the press already did
           onClick={() => onJump(l)}
           className={cx(
-            "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
+            touch
+              ? "min-h-0 max-h-7 flex-1 basis-0 w-7 text-[11px] font-medium text-faint [-webkit-tap-highlight-color:transparent]"
+              : "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
             quiet
               ? "opacity-0 group-hover/az:opacity-100 group-kbd:opacity-100 transition-[color,opacity] duration-200"
               : "transition-colors",
