@@ -720,6 +720,8 @@ export const ONE_HOME = [
       // the playback bar, which belongs to the music (styles.css .music-gold), and the mini player
       // and the tray panel beside it
       "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
+      // and a second screen's volume ring, the window's arc made large
+      "display/VolumeRing\\.tsx$",
     ],
     message:
       "Gold is TastyTunes and what's playing; what you click, select or are shown arriving takes the accent (styles.css, two colors, two meanings)",

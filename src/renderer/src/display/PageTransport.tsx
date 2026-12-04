@@ -65,6 +65,7 @@ import {
 } from "./sleepTimer";
 import { musicGoing } from "./rest";
 import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
+import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
 import {
   controlsLocked,
@@ -225,6 +226,8 @@ export function PageTransport({
   onSleep,
   remote = false,
   onSheet,
+  volumeOpen = false,
+  onVolume,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
@@ -232,6 +235,9 @@ export function PageTransport({
   remote?: boolean;
   /** A tile's Library or Radio, over the page (display/page). */
   onSheet?(screen: "library" | "radio"): void;
+  /** The volume ring is open (display/VolumeRing; held like the list, one of them at a time). */
+  volumeOpen?: boolean;
+  onVolume?(open: boolean): void;
   /** The queue view is open (display/page holds the buttons up while it is). */
   queueOpen: boolean;
   onQueue(open: boolean): void;
@@ -252,6 +258,7 @@ export function PageTransport({
   const moon = useRef<HTMLButtonElement | null>(null);
   const sheetAt = useSheetPlace(moon, strip, sleepOpen);
   const sleepFade = useFadePresence(sleepOpen && control.sleep != null, { rise: true });
+  const volumeFade = useFadePresence(volumeOpen && control.volume != null, { rise: true });
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -317,6 +324,14 @@ export function PageTransport({
           open={queueOpen}
           faded={listFade.faded}
           onClose={() => onQueue(false)}
+        />
+      )}
+      {vol && volumeFade.mounted && (
+        <VolumeRing
+          level={vol.percent}
+          open={volumeOpen}
+          faded={volumeFade.faded}
+          onClose={() => onVolume?.(false)}
         />
       )}
       {sleep && sleepFade.mounted && (
@@ -485,12 +500,16 @@ export function PageTransport({
                     <Minus size={22} />
                   </Disc>
                   {level != null && (
-                    <span
+                    // the level opens the ring, to turn as the streamer's knob turns
+                    <button
+                      type="button"
                       data-page-volume-level
-                      className="w-10 text-center font-mono text-[15px] tabular-nums text-ink"
+                      aria-label={`Volume ${level}, turn to change`}
+                      onClick={() => onVolume?.(!volumeOpen)}
+                      className="h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95"
                     >
                       {level}
-                    </span>
+                    </button>
                   )}
                   <Disc verb="volumeUp" label="Volume up" size="side">
                     <Plus size={22} />

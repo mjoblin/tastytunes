@@ -142,15 +142,20 @@ function Page(): React.JSX.Element {
   const [panelOpen, setPanelOpen] = useState(false);
   // the queue view and the sleep timer's sheet (display/PageTransport), held open like the panel;
   // one of the three at a time, opening one closing the others
-  const [opened, setOpened] = useState<"list" | "sleep" | null>(null);
+  const [opened, setOpened] = useState<"list" | "sleep" | "volume" | null>(null);
   const queueOpen = opened === "list";
   const sleepOpen = opened === "sleep";
+  const volumeOpen = opened === "volume";
   const setQueueOpen = useCallback(
     (open: boolean): void => setOpened((was) => (open ? "list" : was === "list" ? null : was)),
     [],
   );
   const setSleepOpen = useCallback(
     (open: boolean): void => setOpened((was) => (open ? "sleep" : was === "sleep" ? null : was)),
+    [],
+  );
+  const setVolumeOpen = useCallback(
+    (open: boolean): void => setOpened((was) => (open ? "volume" : was === "volume" ? null : was)),
     [],
   );
   const closeBoth = useCallback((): void => {
@@ -254,6 +259,11 @@ function Page(): React.JSX.Element {
   useEffect(() => {
     if (!sleepHere) setSleepOpen(false);
   }, [sleepHere, setSleepOpen]);
+  // and the volume ring when the volume isn't offered (its switch off, no level to change)
+  const volumeHere = transport && control.volume != null;
+  useEffect(() => {
+    if (!volumeHere) setVolumeOpen(false);
+  }, [volumeHere, setVolumeOpen]);
   // the panel in use (a touch in the last few seconds, or open) keeps the page awake, so a
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
@@ -322,6 +332,8 @@ function Page(): React.JSX.Element {
             onSleep={setSleepOpen}
             remote={remote}
             onSheet={openSheet}
+            volumeOpen={volumeOpen}
+            onVolume={setVolumeOpen}
           />
           <ScenePanel
             own={own}

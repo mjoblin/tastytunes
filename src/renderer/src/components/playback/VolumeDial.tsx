@@ -83,6 +83,13 @@ export function VolumeDial({
  * tray panel's 36px arc with the 10.5px readout; 'mini' is the mini player's
  * 28px with 9.5px, matching the mono sizes beside it there.
  */
+/** How far round an arc a level is, the ceiling the volume limit (the arc full when the app will
+ *  go no louder): one rule for the window's arcs and a second screen's ring. */
+export function volumeRatio(level: number | null, limit: number | null): number {
+  const ceiling = limit ?? 100;
+  return level == null ? 0 : Math.max(0, Math.min(1, level / Math.max(1, ceiling)));
+}
+
 export function VolumeArc({
   level,
   muted,
@@ -96,8 +103,7 @@ export function VolumeArc({
   size: "panel" | "mini";
 }): React.JSX.Element {
   const limit = useStore((s) => s.settings.volumeLimitPercent);
-  const ceiling = limit ?? 100;
-  const ratio = level == null ? 0 : Math.max(0, Math.min(1, level / Math.max(1, ceiling)));
+  const ratio = volumeRatio(level, limit);
 
   // A 270° arc, the gap at the bottom — the dial idiom, and the gap is what
   // makes "empty" distinguishable from "not a dial".
