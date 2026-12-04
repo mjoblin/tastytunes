@@ -11,13 +11,16 @@ export const HOLD_IDLE_MS = 60_000;
 
 /** Whether a press's click only shows the buttons: they were hidden when it landed, or it was a
  *  finger (or a pen) on a control still fading in (`sinceShown`, ms since they showed). A mouse's
- *  click on one is meant: the pointer moving showed the buttons, and it went to one it could see. */
+ *  click on one is meant: the pointer moving showed the buttons, and it went to one it could see.
+ *  So is any press on a control while the buttons stand (`standing`: the phone remote's layout
+ *  keeps them up, whatever the four seconds say). */
 export const swallows = (
   shown: boolean,
   sinceShown: number,
   control: boolean,
   touch: boolean,
-): boolean => !shown || (touch && control && sinceShown < SETTLING_MS);
+  standing = false,
+): boolean => !(standing && control) && (!shown || (touch && control && sinceShown < SETTLING_MS));
 
 /** Whether a swallowed press is kept whole from what it landed on: a control that acts on the
  *  finger itself, going down and lifting, rather than on its click (the seek bar, which seeks at
@@ -52,6 +55,9 @@ export const lapsed = (hold: boolean, down: boolean): "close" | "hide" | null =>
  * COVERED, NOTHING IS SWALLOWED: while Liner Notes or the booklet covers the page (`covered`), its
  * buttons can't be seen, so a tap there is the reader's, never one that only shows them (a tab of
  * Liner Notes took a second tap, or a longer press, four seconds after the last).
+ * STANDING, NOTHING ON A CONTROL IS SWALLOWED: while the phone remote's layout keeps the buttons up
+ * (`standing`), a tap on one is meant (four quiet seconds made every first tap on Pause, a tile or
+ * the level only show buttons already showing).
  */
 
 /** A control, or anything a touch on means to use (a panel's, a list's, the sleep timer's sheet's
@@ -64,10 +70,17 @@ export const onControl = (t: EventTarget | null): boolean =>
 const ON_PRESS = "[data-page-seek], [data-page-hold]";
 const onPress = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(ON_PRESS) != null;
-export function useTouchShown(hold: boolean, onIdle?: () => void, covered = false): boolean {
+export function useTouchShown(
+  hold: boolean,
+  onIdle?: () => void,
+  covered = false,
+  standing = false,
+): boolean {
   const [shown, setShown] = useState(false);
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
+  const standingRef = useRef(standing);
+  standingRef.current = standing;
   const shownRef = useRef(false);
   /** When the buttons last came up. */
   const shownAt = useRef(0);
@@ -143,6 +156,7 @@ export function useTouchShown(hold: boolean, onIdle?: () => void, covered = fals
           Date.now() - shownAt.current,
           onControl(e.target),
           e.pointerType !== "mouse",
+          standingRef.current,
         );
       // the click's swallowing never reaches a control that acts on the finger itself: a quick
       // second tap low on the screen would start the seek bar's seek, so the press stops here

@@ -172,12 +172,15 @@ function Page(): React.JSX.Element {
     s.screen === "liner-notes" || s.screen === "library" || s.screen === "radio" ? s.screen : null,
   );
   const linerOpen = sheet != null;
-  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen);
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
-  // carried into it would hold the buttons up all night
+  // carried into it would hold the buttons up all night. A SHORT LOSS OF THE APP CLOSES NOTHING (a
+  // phone unlocked, its timers frozen while it slept; the Wi-Fi blinking): what was open is open
+  // again when the app answers. The streamer going to sleep closes at once, a loss that lasts too
+  const lostLong = useLasting(!heard, LOSS_CLOSES_MS);
+  const goneDark = !awake && (heard || lostLong);
   useEffect(() => {
-    if (!awake) closeBoth();
-  }, [awake, closeBoth]);
+    if (goneDark) closeBoth();
+  }, [goneDark, closeBoth]);
   const openPanel = (open: boolean): void => {
     setPanelOpen(open);
     if (open) setOpened(null);
@@ -190,9 +193,9 @@ function Page(): React.JSX.Element {
     useStore.getState().setScreen("now-playing");
   };
   useEffect(() => {
-    if (awake) return;
+    if (!goneDark) return;
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
-  }, [awake]);
+  }, [goneDark]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
   const [locked] = useLocked();
@@ -249,6 +252,9 @@ function Page(): React.JSX.Element {
   const [remoteOn] = useRemoteLayout();
   const upright = useUpright();
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
+  // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
+  // on one is meant, not swallowed
+  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen, remote);
   const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
@@ -371,6 +377,24 @@ function Page(): React.JSX.Element {
       )}
     </div>
   );
+}
+
+/** How long the app may go unheard before what was open closes (a phone's unlock, a blink of the
+ *  network, is seconds; an app quit or a laptop asleep, longer). */
+const LOSS_CLOSES_MS = 60_000;
+
+/** Whether `on` has held for `ms` (false again the moment it doesn't). */
+function useLasting(on: boolean, ms: number): boolean {
+  const [lasted, setLasted] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setLasted(false);
+      return;
+    }
+    const t = setTimeout(() => setLasted(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return lasted;
 }
 
 /** An upright phone, the remote layout's place (styles.css's upright phone, the same query). */

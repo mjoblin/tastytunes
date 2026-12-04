@@ -21,6 +21,14 @@ describe("a touch that only shows the buttons", () => {
     expect(swallows(true, 100, false, true)).toBe(false);
   });
 
+  it("never swallows a press on a control while the buttons stand (the phone remote), hidden or not", () => {
+    // four quiet seconds: the rule thinks them hidden, but the remote keeps them up
+    expect(swallows(false, 9_000, true, true, true)).toBe(false);
+    expect(swallows(true, 50, true, true, true)).toBe(false);
+    // a press away from the controls still only shows the rest (the corner buttons)
+    expect(swallows(false, 9_000, false, true, true)).toBe(true);
+  });
+
   it("never swallows a mouse's click on a control it could see, however soon", () => {
     expect(swallows(true, 0, true, false)).toBe(false);
     expect(swallows(true, SETTLING_MS - 1, true, false)).toBe(false);

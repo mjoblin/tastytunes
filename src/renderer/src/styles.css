@@ -1381,7 +1381,9 @@ html.display-page body {
    back. The cover stays; the details fade with the class's own 300ms (DisplayMode) */
 @media not all and (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
   @media not all and (orientation: landscape) and (max-height: 500px) and (min-width: 660px) {
-    .display-page [data-controls-shown] [data-display-details] {
+    /* not in the phone remote's layout, whose buttons always show: its own rules make room
+       (the cover smaller, the band taller), and the title and the artist stay */
+    .display-page [data-controls-shown]:not([data-page-remote]) [data-display-details] {
       opacity: 0;
     }
   }
@@ -1586,7 +1588,13 @@ html.display-page body {
   .display-page [data-display-stack] > div > :first-child {
     transition: opacity 300ms ease;
   }
-  .display-page [data-controls-shown] [data-display-stack] > div > :first-child {
+  /* (not in the phone remote's layout, whose buttons always show and whose cover already gives
+     way to them) */
+  .display-page
+    [data-controls-shown]:not([data-page-remote])
+    [data-display-stack]
+    > div
+    > :first-child {
     opacity: 0.3;
   }
 }
