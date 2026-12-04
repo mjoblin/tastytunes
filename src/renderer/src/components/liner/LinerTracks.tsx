@@ -273,8 +273,10 @@ function SignalLine({ track }: { track: MediaNode }): React.JSX.Element | null {
     eq ? "EQ on" : null,
     zoneAudio?.balance ? `balance ${zoneAudio.balance}` : null,
   ].filter(Boolean);
+  // the tone said only when it is known: a second screen is sent no tone state, and "Tone flat"
+  // there spoke of an EQ it couldn't see
   const done = [
-    tone.length ? tone.join(", ") : "Tone flat",
+    zoneAudio ? (tone.length ? tone.join(", ") : "Tone flat") : null,
     zoneState?.volume_percent != null ? `volume ${zoneState.volume_percent}` : null,
   ]
     .filter(Boolean)
@@ -293,8 +295,12 @@ function SignalLine({ track }: { track: MediaNode }): React.JSX.Element | null {
       {file && <b className={box}>{file}</b>}
       <span className="text-faint">→</span>
       <b className={box}>{got}</b>
-      <span className="text-faint">→</span>
-      <b className={box}>{done}</b>
+      {done && (
+        <>
+          <span className="text-faint">→</span>
+          <b className={box}>{done}</b>
+        </>
+      )}
     </div>
   );
 }

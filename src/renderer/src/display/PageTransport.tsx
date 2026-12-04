@@ -333,6 +333,7 @@ export function PageTransport({
       {vol && volumeFade.mounted && (
         <VolumeRing
           level={vol.percent}
+          limit={vol.limit ?? null}
           open={volumeOpen}
           faded={volumeFade.faded}
           onClose={() => onVolume?.(false)}

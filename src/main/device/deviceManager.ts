@@ -65,7 +65,7 @@ import { getFavorites } from "../data/favorites";
 import { getPlaylists } from "../data/playlists";
 import { QueueOps } from "./queueOps";
 import { Collections } from "./collections";
-import { type CommandConnection, openAgain, sendCommand } from "./commandPath";
+import { type CommandConnection, openAgain, sendCommand, writesAnything } from "./commandPath";
 import { SleepCountdown } from "./sleepCountdown";
 import { TrackNotifier } from "./trackNotifier";
 import { VolumeFader } from "./volumeFader";
@@ -591,6 +591,12 @@ export class DeviceManager {
     this.command(cmd).catch((e: unknown) =>
       this.log("warn", "command", `${cmd.type} did not go out: ${errorMessage(e)}`),
     );
+  }
+
+  /** Whether a command would send the streamer anything now: a step up at the volume limit sends
+   *  nothing, and a second screen is told so rather than "done" (app/display). */
+  writesAnything(cmd: StreamerCommand): boolean {
+    return writesAnything(cmd, this.cache);
   }
 
   /** A rejection main never caught, kept in the log where the diagnostics show it. */

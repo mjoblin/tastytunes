@@ -141,8 +141,9 @@ export type DisplayControlState = "off" | "ask" | "asking" | "declined" | "allow
 export interface DisplayControl {
   state: DisplayControlState;
   /** The streamer's volume, for a screen allowed to change it, where there is one to change (an
-   *  absolute level in Pre-Amp mode, steps alone on Control Bus); null otherwise. */
-  volume: { percent: number | null; step: number | null } | null;
+   *  absolute level in Pre-Amp mode, steps alone on Control Bus), and the app's volume limit (the
+   *  level it goes no louder than, null for none); null otherwise. */
+  volume: { percent: number | null; step: number | null; limit: number | null } | null;
   /** The next track in the queue, by name, for a screen allowed to control; null otherwise or
    *  when the queue doesn't know it. */
   next: { title: string; artist: string | null } | null;

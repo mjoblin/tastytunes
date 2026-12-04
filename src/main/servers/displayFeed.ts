@@ -50,6 +50,10 @@ export const SHOWN_SETTINGS = [
   // station's logo as the window's does; the requests' own switch stays with the app, which
   // answers a page's ask only with both on (lookups/radioCover)
   "radioCovers",
+  // the owner's listening switches: off, a page draws no plays, no "Your listening" and no
+  // most-played line, as the window doesn't (its reads and pushes are held back too: displayServer)
+  "listeningRecord",
+  "showListeningHistory",
   "displayFont",
   "displayHintSeen",
   "displayWaveform",

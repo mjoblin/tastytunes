@@ -18,7 +18,7 @@ import {
 import { isDeviceArt, PICKED_ART } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
-import type { DisplayStatus } from "@shared/ipc";
+import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
   favoriteIsPlaying,
   favoriteKey,
@@ -112,8 +112,11 @@ export const screenBook = new ScreenBook({
  *  (the window's own rule, playback/VolumeCluster). */
 function volumeHere(): DisplayControl["volume"] {
   const z = deviceManager.streamerNow.zoneState;
-  if (isPreAmpMode(z)) return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null };
-  if (isCbusMode(z)) return { percent: null, step: null };
+  // the app's limit rides along: the ring's ceiling, as the window's dial's
+  const limit = getSettings().volumeLimitPercent;
+  if (isPreAmpMode(z))
+    return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null, limit };
+  if (isCbusMode(z)) return { percent: null, step: null, limit };
   return null;
 }
 
@@ -419,8 +422,12 @@ function steer(
   if (verb === "ask") return { done: true };
   if (verb === "volumeUp" || verb === "volumeDown") {
     if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
+    const cmd: StreamerCommand = { type: "volumeStepChange", delta: verb === "volumeUp" ? 1 : -1 };
+    // a step that sends nothing (up at the limit) is nothing to do, so a turn of the ring stops
+    // paying off steps that never reached the streamer
+    if (!deviceManager.writesAnything(cmd)) return { refused: "nothing" };
     log(`volume ${verb === "volumeUp" ? "up" : "down"} from ${name}`);
-    deviceManager.fire({ type: "volumeStepChange", delta: verb === "volumeUp" ? 1 : -1 });
+    deviceManager.fire(cmd);
     return { done: true };
   }
   // a track already in the queue: view and select, nothing edited; parked while another source
@@ -625,6 +632,11 @@ export const displayServer = new DisplayServer({
     const got = await pageRead(method, args);
     if (STATION_READS.has(method)) noteStations(got);
     return got;
+  },
+  // the listening record only while the owner keeps it and shows it, as the window's surfaces
+  listeningFor: () => {
+    const s = getSettings();
+    return s.listeningRecord && s.showListeningHistory;
   },
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,

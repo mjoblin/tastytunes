@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
@@ -29,17 +28,20 @@ const angleOf = (ratio: number): number => START + SWEEP * ratio;
 
 export function VolumeRing({
   level,
+  limit,
   open,
   faded,
   onClose,
 }: {
   /** The streamer's level as the line reports it (0 to 100), or null on Control Bus. */
   level: number | null;
+  /** The app's volume limit, as the line carries it (a page isn't sent the app's settings for
+   *  it); null for none. */
+  limit: number | null;
   open: boolean;
   faded: string;
   onClose(): void;
 }): React.JSX.Element {
-  const limit = useStore((s) => s.settings.volumeLimitPercent);
   const ceiling = limit ?? 100;
   const ring = useRef<SVGSVGElement | null>(null);
   // the steps a turn owes, sent one at a time
