@@ -6,9 +6,7 @@ import { SignalLamp } from "@/components/device/SignalLamp";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { usePlayStats } from "@/lib/playStats";
-import { playAlbumFrom } from "@/lib/mediaActions";
-import { onDisplayPage } from "@/lib/onDisplayPage";
-import { useAlbumPlayHere } from "@/lib/pageAlbumPlay";
+import { useTrackJump } from "@/lib/useTrackJump";
 import { drTone } from "@/components/media/Waveform";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
@@ -52,7 +50,13 @@ export function LinerTracks({
         </div>
       )}
       <DrBars tracks={copy.tracks} keys={keys} drs={drs} playing={playing} />
-      <TrackList copy={copy} drs={drs} keys={keys} playing={playing} />
+      <TrackList
+        copy={copy}
+        drs={drs}
+        keys={keys}
+        playing={playing}
+        moves={subject.playing === true}
+      />
       {/* the track's own lines: none for an album held from its page */}
       {copy.at >= 0 && (
         <>
@@ -84,7 +88,7 @@ function DrBars({
   if (known === 0) return null;
   return (
     <div className="flex flex-col gap-1" data-liner-dr-bars>
-      <div className="microlabel text-dim">Dynamic range by track</div>
+      <div className="microlabel text-dim">Dynamic range</div>
       <div className="flex items-end gap-[3px] h-[46px] mt-2">
         {tracks.map((t, i) => {
           const dr = drs[keys[i]];
@@ -126,48 +130,53 @@ function TrackList({
   drs,
   keys,
   playing,
+  moves,
 }: {
   copy: TrackOnCopy;
   drs: Record<string, number>;
   keys: readonly string[];
   playing: number;
+  /** The album is what plays: a row moves to its track in the queue (lib/queueJump). */
+  moves: boolean;
 }): React.JSX.Element {
-  // a second screen plays only where the app lets it start music (lib/pageAlbumPlay, decisions/
-  // 0018): there a row plays the album from its place, else it plays nothing
-  const pagePlay = useAlbumPlayHere();
-  const page = onDisplayPage();
+  // A ROW MOVES WITHIN WHAT PLAYS, never replacing the queue (0.18.0): on the playing album, to its
+  // track's row in the queue, the window's by its own queue, a second screen's where the app lets
+  // it steer (its Queue tab's verb); on another album, or a track the queue doesn't hold, a row is
+  // only a row, Play album the way to start it
+  const jumpOn = useTrackJump();
   return (
     <ol className="flex flex-col" data-liner-tracks>
-      {copy.tracks.map((t, i) => (
-        <li key={t.id}>
-          <button
-            type="button"
-            disabled={page && !pagePlay}
-            onClick={() =>
-              page ? void pagePlay?.(copy.album, i + 1) : void playAlbumFrom(copy.album, t)
-            }
-            data-liner-track-row={i}
-            data-playing={i === playing || undefined}
-            className={cx(
-              "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left hover:bg-veil2",
-              i === playing ? "text-accent" : "text-ink",
-            )}
-          >
-            <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-              {t.trackNumber ?? i + 1}
-            </span>
-            <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
-            {drs[keys[i]] != null && (
-              <span className="shrink-0 font-mono text-[10.5px] text-faint tabular-nums">
-                DR{drs[keys[i]]}
+      {copy.tracks.map((t, i) => {
+        const go = moves && i !== playing ? jumpOn(t) : null;
+        return (
+          <li key={t.id}>
+            <button
+              type="button"
+              disabled={!go}
+              onClick={() => go?.()}
+              data-liner-track-row={i}
+              data-playing={i === playing || undefined}
+              className={cx(
+                "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-veil2",
+                i === playing ? "text-accent" : "text-ink",
+              )}
+            >
+              <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+                {t.trackNumber ?? i + 1}
               </span>
-            )}
-            <span className="w-10 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-              {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
-            </span>
-          </button>
-        </li>
-      ))}
+              <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
+              {drs[keys[i]] != null && (
+                <span className="shrink-0 font-mono text-[10.5px] text-faint tabular-nums">
+                  DR{drs[keys[i]]}
+                </span>
+              )}
+              <span className="w-10 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+                {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ol>
   );
 }

@@ -33,16 +33,14 @@ export function ArtistRun({
   const { open: openAlbum, card: albumCard } = useAlbumOpen();
   const { present, shown, toggle } = useAlbumKinds(albums);
   if (albums === undefined)
-    return (
-      <Asking label="What you have, and what you're missing" className="flex flex-col gap-3 pt-2" />
-    );
+    return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
   if (!albums?.length) return null;
   const list = albums.filter((a) => shown.includes(a.kind));
   const have = list.filter((a) => a.copy).length;
   const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
-      <div className="microlabel text-dim">What you have, and what you're missing</div>
+      <div className="microlabel text-dim">Discography</div>
       {present.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of album">
           {KINDS.filter(([k]) => present.includes(k)).map(([k, label]) => {

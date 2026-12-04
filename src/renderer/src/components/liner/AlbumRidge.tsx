@@ -35,8 +35,9 @@ export function AlbumRidge({
   const n = copy.tracks.length;
   const H = TOP + n * ROW + AMP / 2;
   const { lo, hi } = range(lines);
-  // a second screen only looks (decision 0018): a line plays nothing there, so offers nothing
-  const plays = !onDisplayPage();
+  // a line moves within what plays, so only on the playing album (lib/queueJump), and a second
+  // screen only looks (decision 0018): a line plays nothing there, so offers nothing
+  const plays = !onDisplayPage() && subject.playing === true;
   const svgOf = (e: React.MouseEvent<SVGElement>): SVGSVGElement | null =>
     e.currentTarget instanceof SVGSVGElement ? e.currentTarget : e.currentTarget.ownerSVGElement;
   const fracAt = (e: React.MouseEvent<SVGElement>): number => {
@@ -74,7 +75,7 @@ export function AlbumRidge({
   const hovered = hover && plays ? copy.tracks[hover.row] : null;
   return (
     <section className="liner-arrives flex flex-col gap-[11px] pt-3" data-liner-ridge>
-      <div className="microlabel text-dim">The shape of every track</div>
+      <div className="microlabel text-dim">Track loudness</div>
       <div className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)] gap-x-2.5">
         <div style={{ paddingTop: TOP + ROW - 13 }}>
           {copy.tracks.map((t, i) => (
@@ -179,11 +180,6 @@ export function AlbumRidge({
             </div>
           )}
         </div>
-      </div>
-      <div className="text-[12.5px] text-dim">
-        {plays
-          ? "Each line is one track's loudness from start to finish. Click anywhere on a line to play that track from that point."
-          : "Each line is one track's loudness from start to finish."}
       </div>
     </section>
   );

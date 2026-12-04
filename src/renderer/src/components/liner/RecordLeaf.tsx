@@ -33,6 +33,7 @@ import { PresetPicker } from "@/components/library/LibraryMenus";
 import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
 import { ThisPressing } from "./PressingDetails";
+import { beyondTheFront } from "./scanTypes";
 import { scanName, useScanPicture } from "./scans";
 import { countryName, formatsOf } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
@@ -107,7 +108,7 @@ export function RecordLeaf({
             ) : (
               <AlbumActions copy={copy} subject={subject} />
             ))}
-          {scans && !loneFront(scans) && (
+          {scans && beyondTheFront(scans) && (
             <ScanStrip
               scans={scans}
               shown={shown}
@@ -235,8 +236,8 @@ function Stage({
           <button
             type="button"
             onClick={onOpen}
-            aria-label="Open the scans"
-            data-tip="Open the scans"
+            aria-label="Open the booklet"
+            data-tip="Open the booklet"
             className="tip-bottom block w-full rounded-xl cursor-zoom-in"
           >
             {box}
@@ -259,7 +260,7 @@ function ScanStrip({
   scans: readonly ReleaseScan[];
   shown: number;
   onShow(at: number): void;
-  /** Whose scans these are: "this pressing", or the pressing's facts; empty with none known. */
+  /** Whose scans these are: "this edition", or the edition's facts; empty with none known. */
   whose: string;
 }): React.JSX.Element {
   const which = shown >= 0 ? scans[shown] : null;
@@ -284,8 +285,8 @@ function ScanStrip({
       </div>
       <div className="microlabel text-dim">
         {which
-          ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length} scans`
-          : [`${scans.length} ${scans.length === 1 ? "scan" : "scans"}`, whose]
+          ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length}`
+          : ["Booklet", `${scans.length} ${scans.length === 1 ? "page" : "pages"}`, whose]
               .filter(Boolean)
               .join(FACT_SEP)}
       </div>
@@ -521,7 +522,7 @@ function EtchedLine({
 function scansWhose(record: AlbumRecord | null): string {
   const of = record?.scansOf ?? null;
   const match = record?.state.match ?? null;
-  if (of?.own && match && pressingKnown(match)) return "this pressing";
+  if (of?.own && match && pressingKnown(match)) return "this edition";
   return [
     of?.date?.slice(0, 4) ?? null,
     countryName(of?.country ?? null),
@@ -529,9 +530,4 @@ function scansWhose(record: AlbumRecord | null): string {
   ]
     .filter((p): p is string => !!p)
     .join(FACT_SEP);
-}
-
-/** One scan alone, the front: the cover above already shows it, so no strip says so again. */
-function loneFront(scans: readonly ReleaseScan[]): boolean {
-  return scans.length === 1 && (scans[0].types[0] ?? "Front") === "Front";
 }

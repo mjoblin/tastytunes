@@ -58,7 +58,7 @@ export function SoundsLike({
       data-liner-sounds-like={found.near.length}
     >
       <div className="flex flex-col gap-0.5">
-        <div className="microlabel text-dim">Sounds like, in your library</div>
+        <div className="microlabel text-dim">Sounds like</div>
         <div className="text-[12px] text-faint">
           Closest in what was measured: loudness, dynamics, tonal balance and stereo width.
         </div>

@@ -98,7 +98,7 @@ export function PressingDetails({ pressing }: { pressing: DiscogsPressing }): Re
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-3" data-liner-pressing>
       <div className="flex flex-col gap-0.5">
-        <div className="microlabel text-dim">This pressing</div>
+        <div className="microlabel text-dim">This edition</div>
         {head && <div className="text-[12px] text-dim">{head}</div>}
       </div>
       {rows.length > 0 && (

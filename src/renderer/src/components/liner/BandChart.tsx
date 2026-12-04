@@ -81,9 +81,7 @@ export function BandChart({
       data-liner-band={solo ? "albums" : by}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="microlabel text-dim">
-          {solo ? "The albums over time" : "Who played, and when"}
-        </div>
+        <div className="microlabel text-dim">{solo ? "Timeline" : "Lineup"}</div>
         {!solo && (
           <div
             className="inline-flex rounded-full ring-1 ring-edge2 p-0.5 text-[11.5px]"

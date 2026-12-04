@@ -27,11 +27,11 @@ export function AlbumSingles({
     return ref ? tt.albumSingles(ref) : Promise.resolve(null);
   });
   if (!copy) return null;
-  if (singles === undefined) return <Asking label="The singles" />;
+  if (singles === undefined) return <Asking label="Singles" />;
   if (!singles?.length) return null;
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-singles={singles.length}>
-      <div className="microlabel text-dim">The singles</div>
+      <div className="microlabel text-dim">Singles</div>
       <ul className="flex flex-col gap-1 text-[13px] leading-snug">
         {singles.map((s) => (
           <li

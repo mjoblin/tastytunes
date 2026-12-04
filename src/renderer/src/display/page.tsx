@@ -23,9 +23,10 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, playAlbum, seekTo, useControl } from "./control";
+import { hearControl, playAlbum, seekTo, steer, useControl } from "./control";
 import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
+import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
 import {
   drawsScenes,
@@ -221,6 +222,21 @@ function Page(): React.JSX.Element {
     );
     return () => offerAlbumPlay(null);
   }, [control.albums, locked]);
+  // a track of the playing album moves to its row in the queue, where the app lets this screen
+  // steer (the Queue tab's own verb; lib/queueJump): Liner Notes' track rows
+  useEffect(() => {
+    const rows = control.queue;
+    const playing = rows?.find((r) => r.playing)?.id ?? null;
+    offerQueueJump(
+      control.state === "allowed" && !locked && rows
+        ? (track) => {
+            const id = queueRowFor(rows, playing, track);
+            return id == null ? null : () => void steer("playQueue", id);
+          }
+        : null,
+    );
+    return () => offerQueueJump(null);
+  }, [control.state, control.queue, locked]);
   // a lyric line touched goes to where it is sung, where the app lets this screen steer (the seek
   // bar's own verb; lib/pageSeek)
   useEffect(() => {

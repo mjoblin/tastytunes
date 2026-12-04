@@ -28,7 +28,7 @@ export function AlbumVersions({
   const found = useMatchedAsk("album-versions", subject, copy, record, tt.albumVersions);
   const drOf = useAlbumDrOf();
   const [all, setAll] = useState(false);
-  if (found === undefined) return <Asking label="Every version" />;
+  if (found === undefined) return <Asking label="Versions" />;
   if (!found || found.versions.length < 2) return null;
   const yours = found.versions.filter((v) => v.yours.length > 0 || v.current);
   const rest = found.versions.filter((v) => !yours.includes(v));
@@ -41,7 +41,7 @@ export function AlbumVersions({
   const row = (v: (typeof found.versions)[number]): React.JSX.Element => (
     <li
       key={v.id}
-      className={cx("flex flex-col gap-0.5 py-1", v.current && "text-accent")}
+      className={cx("flex flex-col py-2.5 leading-snug", v.current && "text-accent")}
       data-liner-version={v.id}
       data-current={v.current || undefined}
     >
@@ -58,7 +58,7 @@ export function AlbumVersions({
               className="badge shrink-0 whitespace-nowrap"
               data-liner-version-copy
             >
-              {v.current ? "This copy" : "Yours"}
+              {v.current ? "This edition" : "Yours"}
               {dr != null && dr.dr > 0 ? ` · DR${dr.dr}` : ""}
             </span>
           );
@@ -74,7 +74,7 @@ export function AlbumVersions({
       className="liner-arrives flex flex-col gap-2 pt-2"
       data-liner-versions={found.versions.length}
     >
-      <div className="microlabel text-dim">Every version</div>
+      <div className="microlabel text-dim">Versions</div>
       <div className="text-[12.5px] text-dim">{`${found.versions.length} versions${span}.`}</div>
       <ul className="flex flex-col divide-y divide-edge">
         {yours.map(row)}

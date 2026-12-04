@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { ReleaseScan } from "@shared/model";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -135,6 +136,26 @@ function Turn({
   disabled: boolean;
   onClick(): void;
 }): React.JSX.Element {
+  const glyph = dir === "back" ? <ChevronLeft size={20} /> : <ChevronRight size={20} />;
+  // on a second screen a finger's ringed disc, as the page's other buttons are (CloseButton's
+  // look), in the middle of its side
+  if (onDisplayPage())
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={dir === "back" ? "Previous pages" : "Next pages"}
+        className="flex-none w-12 grid place-items-center disabled:opacity-30 disabled:pointer-events-none [-webkit-tap-highlight-color:transparent]"
+      >
+        <span
+          data-turn-disc
+          className="grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90"
+        >
+          {glyph}
+        </span>
+      </button>
+    );
   return (
     <button
       type="button"
@@ -143,7 +164,7 @@ function Turn({
       aria-label={dir === "back" ? "Previous pages" : "Next pages"}
       className="flex-none w-10 grid place-items-center rounded-lg text-dim hover:text-ink hover:bg-veil2 disabled:opacity-30 disabled:pointer-events-none"
     >
-      {dir === "back" ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+      {glyph}
     </button>
   );
 }

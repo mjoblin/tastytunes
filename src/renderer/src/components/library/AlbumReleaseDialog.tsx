@@ -46,7 +46,7 @@ export function matchSentence(s: AlbumReleaseState): string {
   if (m.chosen) return `Chosen by you, marked below.${misfit}`;
   // a track list, or the recordings' codes, finds the album among pressings that share them
   if (!pressingKnown({ how: m.how, chosen: m.chosen }))
-    return `Matched by its ${m.how === "isrc" ? "recordings' codes" : "track list"}, so the album is right but the pressing may not be. Choose yours below if you know it.${misfit}`;
+    return `Matched by its ${m.how === "isrc" ? "recordings' codes" : "track list"}, so the album is right but the edition may not be. Choose yours below if you know it.${misfit}`;
   return `Matched to the release marked below. Choose another if it's wrong.${misfit}`;
 }
 

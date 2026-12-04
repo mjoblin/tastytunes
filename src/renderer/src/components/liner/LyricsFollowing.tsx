@@ -38,7 +38,7 @@ export function LyricsFollowing(): React.JSX.Element | null {
   if (!lyricsOn || status !== "ready" || result?.instrumental || !synced?.length) return null;
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-lyrics>
-      <div className="microlabel text-dim pb-1">Lyrics, following along</div>
+      <div className="microlabel text-dim pb-1">Lyrics</div>
       <div
         ref={box}
         className="relative overflow-hidden"

@@ -1572,7 +1572,11 @@ html.display-page body {
     width: 100%;
   }
   .display-page :is(button:has(+ [data-scan-pages]), [data-scan-pages] + button) {
-    width: 1.75rem;
+    width: 2.25rem;
+  }
+  .display-page [data-turn-disc] {
+    height: 2rem;
+    width: 2rem;
   }
 }
 /* a short upright screen (a small phone, or Safari's bars taking the room): under 680px tall the

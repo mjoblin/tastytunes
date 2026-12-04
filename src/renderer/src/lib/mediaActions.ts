@@ -2,6 +2,7 @@ import { COPY_SECS_SLACK, presetVolumeKey, type MediaNode } from "@shared/model"
 import { nameKey } from "@shared/keys";
 import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
+import { queueRowFor } from "@/lib/queueJump";
 import { refToContentRef, type MediaRef } from "@/lib/mediaRef";
 
 // Shared verbs over MediaRef — the same fast-path-then-content-resolve
@@ -225,8 +226,9 @@ export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): 
 }
 
 /**
- * A track of an index album played from a moment in it (the Liner Notes screen's ridgeline): the
- * playing track seeks there; another is played from the album and seeks once the streamer says it
+ * A track of the playing album played from a moment in it (the Liner Notes screen's ridgeline): the
+ * playing track seeks there; another is moved to in the queue (lib/queueJump, the queue never
+ * replaced) and seeks once the streamer says it
  * is playing it AND takes a seek again (within a few seconds, else it plays from its start). A
  * start passes through a buffering beat that names the new title while seek is gone from the
  * controls (docs/streamer.md): a seek sent then is dropped, and the track played from its start.
@@ -243,7 +245,20 @@ export async function playTrackAt(
     await tt.command({ type: "seek", positionSecs: secs });
     return;
   }
-  if (!(await playAlbumFrom(album, track))) return;
+  // another track of the playing album: its row in the queue, never the queue replaced (0.18.0);
+  // a track the queue doesn't hold plays nothing
+  const { queue, effectivePlayId } = useStore.getState();
+  const row = queueRowFor(
+    (queue?.items ?? []).map((it) => ({
+      id: it.id as number,
+      title: it.metadata?.title ?? null,
+      album: it.metadata?.album ?? null,
+    })),
+    effectivePlayId,
+    { title: track.title, album: track.album ?? album.title },
+  );
+  if (row == null) return;
+  await tt.command({ type: "playQueueId", queueId: row });
   if (secs < 2) return;
   const started = await new Promise<boolean>((resolve) => {
     // the track by its title, its album and its length (each where known): a live take or another

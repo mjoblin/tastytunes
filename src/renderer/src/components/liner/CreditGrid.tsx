@@ -25,7 +25,7 @@ export function CreditGrid({
 }): React.JSX.Element | null {
   const grid = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
   const [all, setAll] = useState(false);
-  if (grid === undefined) return <Asking label="Who played on which track" />;
+  if (grid === undefined) return <Asking label="Who played what" />;
   if (!grid) return null;
   const n = grid.tracks.length;
   // the playing track's column, when the copy's tracks are the release's one for one
@@ -37,7 +37,7 @@ export function CreditGrid({
       className="liner-arrives flex flex-col gap-2 pt-2"
       data-liner-credit-grid={grid.people.length}
     >
-      <div className="microlabel text-dim">Who played on which track</div>
+      <div className="microlabel text-dim">Who played what</div>
       <div className="overflow-x-auto -mx-1 px-1 pb-1">
         <table className="border-separate border-spacing-0 text-[12px]">
           <thead>

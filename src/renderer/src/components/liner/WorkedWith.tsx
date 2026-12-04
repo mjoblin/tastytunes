@@ -19,7 +19,7 @@ export function WorkedWith({ name }: { name: string }): React.JSX.Element | null
       className="liner-arrives flex flex-col gap-2.5 pt-2"
       data-liner-worked-with={rows.length}
     >
-      <div className="microlabel text-dim">Who else they've worked with</div>
+      <div className="microlabel text-dim">Worked with</div>
       <div className="flex flex-wrap gap-2">
         {rows.map((r) => (
           <button

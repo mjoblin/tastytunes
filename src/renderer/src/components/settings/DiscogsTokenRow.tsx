@@ -13,7 +13,7 @@ const DISCOGS: SecretKeySpec & { id: "discogsToken" } = {
   id: "discogsToken",
   title: "Discogs token",
   noun: "token",
-  what: "Discogs lists each pressing of a record: who mastered and pressed it, and the codes that tell it apart from other pressings. With your token, the Liner Notes screen shows these details for an album matched to its exact release.",
+  what: "Discogs lists each edition of a record: who mastered and pressed it, and the codes that tell it apart from other editions. With your token, the Liner Notes screen shows these details for an album matched to its exact release.",
   getStep:
     "Sign in to Discogs (an account is free), generate a personal access token under Settings › Developers, and copy it.",
   getLabel: "Open Discogs",
@@ -24,7 +24,7 @@ const DISCOGS: SecretKeySpec & { id: "discogsToken" } = {
       got === "works"
         ? {
             verdict: "works",
-            said: "The token works. The Liner Notes screen now shows a pressing's details from Discogs.",
+            said: "The token works. The Liner Notes screen now shows an edition's details from Discogs.",
           }
         : got === "unreachable"
           ? {
@@ -46,7 +46,7 @@ export function DiscogsTokenRow({ lookups }: { lookups: boolean }): React.JSX.El
     <ServiceKeyRow
       spec={DISCOGS}
       lookups={lookups}
-      hint="Adds each pressing's details from Discogs to the Liner Notes screen, for an album matched to its exact release. Sends its barcode or catalog number to Discogs. Your token is kept encrypted on this computer."
+      hint="Adds each edition's details from Discogs to the Liner Notes screen, for an album matched to its exact release. Sends its barcode or catalog number to Discogs. Your token is kept encrypted on this computer."
       note="This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC."
       row="data-discogs-row"
     />
