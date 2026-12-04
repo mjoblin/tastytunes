@@ -1069,7 +1069,7 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("packs the library's index once while it is the same, plain or gzipped", async () => {
+  it("packs the library's index once while it is the same, keeping its compressed copy alone", async () => {
     let packed = 0;
     const pools = [
       {
@@ -1089,14 +1089,20 @@ describe("Display on other screens' server", () => {
     });
     const { read } = await rig({ answers: { mediaIndexPools: pools } });
     const zipped = { headers: { "accept-encoding": "gzip" } };
+    // plain twice: the text made once and kept, no compressed copy yet
+    await read("mediaIndexPools", []);
+    await read("mediaIndexPools", []);
+    expect(packed).toBe(1);
+    // gzipped twice: compressed once from the kept text
     const first = await read("mediaIndexPools", [], zipped);
     const second = await read("mediaIndexPools", [], zipped);
-    const plain = await read("mediaIndexPools", []);
     expect(first.headers["content-encoding"]).toBe("gzip");
-    expect(second.headers["content-encoding"]).toBe("gzip");
     expect(second.body).toBe(first.body);
-    expect((JSON.parse(plain.body) as Array<{ udn: string }>)[0].udn).toBe("u");
     expect(packed).toBe(1);
+    // the compressed copy kept alone: a plain ask makes the text again
+    const plain = await read("mediaIndexPools", []);
+    expect((JSON.parse(plain.body) as Array<{ udn: string }>)[0].udn).toBe("u");
+    expect(packed).toBe(2);
   });
 
   it("serves the built page's files and nothing outside it", async () => {

@@ -162,7 +162,8 @@ export const READ_RATE = { count: 120, ms: 10_000 } as const;
 export const READ_WAITING = 12;
 /** And this many waiting across every screen: a screen's id is whatever its cookie says, so a
  *  script holding the address could name a new screen with each request and never meet the
- *  screen's own count. Twice a screen's: two pages at their busiest still fit. */
+ *  screen's own count. A browser asks six at a time, so four screens at their busiest fit; past
+ *  that a lookup is answered busy, and its part stays empty until the screen next asks for it. */
 export const READ_WAITING_ALL = 24;
 /** A page's read whose handler failed is said in the app's log once in this long for each read
  *  (each line a push to every window and a file append), its arguments already checked at the door. */
@@ -421,8 +422,10 @@ export class DisplayServer {
   private readonly failSaid = new Map<string, number>();
   /** An answer kept as it was sent, for as long as it is the same object: the index, the one large
    *  answer a page asks again, turned to text and compressed once while the library stands
-   *  (media/mediaIndex poolsKept hands out the same object until an index changes). */
-  private readonly packed = new WeakMap<object, { text: string; zipped?: Buffer }>();
+   *  (media/mediaIndex poolsKept hands out the same object until an index changes). ITS COMPRESSED
+   *  COPY ALONE once made: the text, the larger half, is made again for a browser that takes no
+   *  gzip; until then the text is kept. */
+  private readonly packed = new WeakMap<object, { text?: string; zipped?: Buffer }>();
   private readonly artIds = new Map<string, string>();
   /** The covers past the streamer's picture a page was handed (a radio song's own, the log's copy),
    *  by id: apart from the line's pictures, so a long list never pushes the playing cover out. */
@@ -678,16 +681,7 @@ export class DisplayServer {
 
   private json(res: ServerResponse, body: unknown, status = 200, keep = false): void {
     const held = keep && typeof body === "object" && body !== null ? body : null;
-    let packed = held ? this.packed.get(held) : undefined;
-    if (!packed) {
-      packed = { text: JSON.stringify(body) };
-      if (held) this.packed.set(held, packed);
-    }
-    const { text } = packed;
-    const plain = (): void => {
-      this.base(res, status, { "content-type": "application/json" });
-      res.end(text);
-    };
+    const packed = held ? this.packed.get(held) : undefined;
     const send = (zipped: Buffer): void => {
       this.base(res, status, {
         "content-type": "application/json",
@@ -696,12 +690,18 @@ export class DisplayServer {
       });
       res.end(zipped);
     };
+    if (packed?.zipped && this.zips.has(res)) return send(packed.zipped);
+    const text = packed?.text ?? JSON.stringify(body);
+    const plain = (): void => {
+      this.base(res, status, { "content-type": "application/json" });
+      res.end(text);
+    };
+    // the text kept until a compressed copy is made (never beside one)
+    if (held && !packed?.zipped) this.packed.set(held, { text });
     if (!this.zips.has(res) || text.length < ZIP_MIN) return plain();
-    if (packed.zipped) return send(packed.zipped);
     // compressed off the main thread (zlib's pool), and sent plain if that fails
-    const kept = packed;
     gzip(text, (e, zipped) => {
-      if (!e && held) kept.zipped = zipped;
+      if (!e && held) this.packed.set(held, { zipped });
       if (res.destroyed) return;
       if (e) return plain();
       send(zipped);
