@@ -171,17 +171,20 @@ export function webBridge(): TastyTunesApi {
     },
   };
   // THE LINER NOTES SCREEN'S READS (0.18.0, step 6): answered by the app through the display
-  // server (/api/read), the window's own handlers behind the same switches; a read that fails
-  // answers empty, as the rest do
+  // server's read route (POST, with the write route's checks: its name and its arguments in the
+  // body, which has no address's length to outgrow), the window's own handlers behind the same
+  // switches; a read that fails answers empty, as the rest do
   const reads = Object.fromEntries(
     PAGE_READS.map((m) => [
       m,
       async (...args: unknown[]): Promise<unknown> => {
         try {
-          const res = await fetch(
-            `/api/read?m=${m}&a=${encodeURIComponent(JSON.stringify(args))}`,
-            { credentials: "same-origin" },
-          );
+          const res = await fetch("/api/read", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "content-type": "application/json", "x-tastytunes": "read" },
+            body: JSON.stringify({ m, a: args }),
+          });
           if (res.ok) return (await res.json()) as unknown;
         } catch {
           // answered empty below

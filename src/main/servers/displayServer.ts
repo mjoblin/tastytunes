@@ -18,7 +18,14 @@ import {
 } from "@shared/displayControl";
 import { PICKED_ART } from "@shared/artUrl";
 import { splitRadioTitle } from "@shared/elsewhere";
-import { PAGE_READS, type PushMessage, type Snapshot } from "@shared/ipc";
+import {
+  PAGE_READS_HELD,
+  PAGE_READS_LISTENING,
+  isPageRead,
+  type PushMessage,
+  type Snapshot,
+} from "@shared/ipc";
+import { pageReadArgsOk } from "@shared/pageReadArgs";
 import type { ArtTier } from "../lookups/artThumbs";
 import {
   audioAnalysisKey,
@@ -43,8 +50,9 @@ import { hostAllowed } from "./hostCheck";
 /**
  * DISPLAY ON OTHER SCREENS (0.17.0): while its switch is on, the app serves its Display mode to any
  * browser on the local network, on its own port, for a tablet or another computer beside the
- * hi-fi. GET and the live channel, and ONE WRITE ROUTE (POST /api/control): a fixed list of verbs
- * (shared/displayControl), from a screen the app has allowed, nothing else reachable.
+ * hi-fi. GET and the live channel, ONE WRITE ROUTE (POST /api/control): a fixed list of verbs
+ * (shared/displayControl), from a screen the app has allowed, and ONE READ ROUTE (POST /api/read):
+ * the Liner Notes screen's questions, nothing else reachable. No GET changes anything.
  *
  * - A TOKEN in the address (the one Settings shows): the first visit presents it as ?t=, the
  *   server answers with a cookie and sends the browser to the bare address, so the token never
@@ -61,7 +69,14 @@ import { hostAllowed } from "./hostCheck";
  *   page it serves (`event: build`), so a page left open across an update reloads into the new one
  *   rather than running the old for days, and before drawing anything the new one sent
  *   (display/live).
- * - Lyrics only for the track that is playing: the page can't make the app look anything up.
+ * - Lyrics only for the track that is playing.
+ * - THE LINER NOTES SCREEN'S READS (0.18.0) go by POST with the write route's checks, the read's
+ *   name and its arguments in a JSON body: a crafted link can't make the app look something up or
+ *   keep a match, and a read's arguments have no address's length to outgrow. Each is asked with
+ *   what its handler takes (shared/pageReadArgs). They can make the app look things up (an artist,
+ *   an album, a station), so a screen's reads that may ask outside are capped: so many in a few
+ *   seconds, and so many waiting at once, past which they are answered busy, never queued behind
+ *   the owner's own. The listening record goes only where listeningFor says, its pushes too.
  * - THE SCENES' ANALYSIS, FINISHED (stage 2): the page asks which library file is playing (the
  *   window's own question, answered only for the playing track, with the file's ids left out)
  *   and then that file's stored analysis, by a key this server handed out; it never measures
@@ -79,11 +94,12 @@ import { hostAllowed } from "./hostCheck";
  *   at its first visit (the tt_screen cookie, beside the token's), and the app's approvals are
  *   kept by it (displayScreens). Each open screen hears where it stands over its own line of the
  *   live channel (`event: control`), so it draws only what it may do.
- * - THE WRITE ROUTE'S CHECKS, in order: the Host as everywhere; an Origin equal to the page's own
- *   (a missing or null one refused); a header a form can't send, with a JSON body (a cross-site
- *   page would need a preflight this server never answers); the token's cookie; the screen's id; a
- *   known verb; a small rate cap per screen (volume steps a stricter one). Then the app decides
- *   (deps.steer): the switch, the screen's approval, what the source can do.
+ * - THE WRITE ROUTE'S CHECKS, in order (the read route's the same, its header saying "read"): the
+ *   Host as everywhere; an Origin equal to the page's own (a missing or null one refused); a header
+ *   a form can't send, with a JSON body (a cross-site page would need a preflight this server never
+ *   answers); the token's cookie; the screen's id; a known verb; a small rate cap per screen
+ *   (volume steps a stricter one). Then the app decides (deps.steer): the switch, the screen's
+ *   approval, what the source can do.
  */
 
 export interface DisplayDeps {
@@ -113,6 +129,9 @@ export interface DisplayDeps {
   /** One of the Liner Notes screen's read-only questions (PAGE_READS), answered as the window's
    *  ask is (app/guard pageRead). */
   read(method: string, args: readonly unknown[]): Promise<unknown>;
+  /** Whether a screen may have the listening record (its reads, its pushes): the owner's switches
+   *  on. */
+  listeningFor(screen: string | null): boolean;
   /** A screen's verb, past the route's checks: what the app did with it. */
   steer(
     screen: string,
@@ -130,6 +149,14 @@ const SCREEN_COOKIE = "tt_screen";
 /** The one write route, and the header its requests carry (a form can't send one). */
 export const CONTROL_PATH = "/api/control";
 export const CONTROL_HEADER = "x-tastytunes";
+/** The one read route: its header the same, saying "read". */
+export const READ_PATH = "/api/read";
+/** A read's body: its name and its arguments, at most a library's list of names or keys. */
+const MAX_READ_BODY = 1 << 20;
+/** A screen's reads that may ask outside the app: at most this many in a few seconds, and this
+ *  many waiting at once (a browser asks six at a time; past these it is a loop or a script). */
+export const READ_RATE = { count: 120, ms: 10_000 } as const;
+export const READ_WAITING = 12;
 /** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred, a
  *  favorite's key (a station's address, an album's names and its copy) up to 2 KB; anything longer
  *  isn't one. */
@@ -160,9 +187,12 @@ const MAX_TRACK_KEYS = 20;
 export const PING_MS = 5_000;
 /** Screens at once; more is someone else's loop, not a household. */
 const MAX_SCREENS = 16;
-/** The rate cap's memory, at most: two entries a screen (its commands, its volume steps), room
- *  for twice the screens at once, the least recently heard let go first. */
-export const MAX_RATE_KEYS = 4 * MAX_SCREENS;
+/** The kinds a screen's rate cap counts: its commands, its volume steps, its reads that may ask
+ *  outside. */
+const RATE_KINDS = 3;
+/** The rate cap's memory, at most: each kind's entry for twice the screens at once, the least
+ *  recently heard let go first. */
+export const MAX_RATE_KEYS = 2 * RATE_KINDS * MAX_SCREENS;
 /** A screen whose unread pushes pass this has stopped reading: it is let go. */
 const MAX_UNREAD_BYTES = 1 << 20;
 /** The last few pictures as they are (the cover, the scenes), kept so a page's reload or a second
@@ -350,6 +380,8 @@ export class DisplayServer {
   >();
   /** Each screen's last few commands, for the rate cap. */
   private readonly sent = new Map<string, number[]>();
+  /** Each screen's reads that may ask outside, still waiting for their answer. */
+  private readonly waiting = new Map<string, number>();
   private readonly artIds = new Map<string, string>();
   /** The covers past the streamer's picture a page was handed (a radio song's own, the log's copy),
    *  by id: apart from the line's pictures, so a long list never pushes the playing cover out. */
@@ -440,7 +472,14 @@ export class DisplayServer {
   push(msg: PushMessage): void {
     if (this.clients.size === 0) return;
     const out = displayPush(msg, this.art);
-    if (out) this.send(`data: ${JSON.stringify(out)}\n\n`);
+    if (out) {
+      const line = `data: ${JSON.stringify(out)}\n\n`;
+      // the listening record's pushes go only to the screens that may have it
+      if (out.kind === "playEvent" || out.kind === "playStats") {
+        for (const [c, client] of this.clients)
+          if (this.deps.listeningFor(client.screen) && !this.write(c, line)) this.clients.delete(c);
+      } else this.send(line);
+    }
     // what a screen may do follows the switches, the source and the queue
     if (CONTROL_KINDS.has(msg.kind)) this.pushControl();
   }
@@ -522,8 +561,9 @@ export class DisplayServer {
     // window and a file append): only a request let in can fail out loud
     let admitted = false;
     try {
-      // the one write route, with its own checks
+      // the one write route and the one read route, with their own checks
       if (req.method === "POST" && req.url === CONTROL_PATH) return await this.control(req, res);
+      if (req.method === "POST" && req.url === READ_PATH) return await this.read(req, res);
       if (req.method !== "GET" && req.method !== "HEAD") {
         this.base(res, 405, { allow: "GET, HEAD" });
         return void res.end();
@@ -571,7 +611,6 @@ export class DisplayServer {
       if (path === "/api/track") return await this.track(res, url);
       if (path === "/api/analysis") return this.storedAnalysis(res, url);
       if (path === "/api/cover") return await this.cover(res, url);
-      if (path === "/api/read") return await this.read(res, url);
       if (path === "/api/picture") return await this.readPicture(res, url);
       const art = /^\/art\/([0-9a-f]{24})$/.exec(path);
       if (art) return await this.picture(res, art[1], url.searchParams.get("size"));
@@ -619,16 +658,8 @@ export class DisplayServer {
 
   /** THE ONE WRITE ROUTE: a screen's verb, past every check (the header comment's list). */
   private async control(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!hostAllowed(req.headers.host, "network")) return this.refuse(res, 400);
-    const origin = req.headers.origin;
-    if (!origin || origin !== `http://${req.headers.host}`) return this.refuse(res, 403);
-    if (req.headers[CONTROL_HEADER] !== "control") return this.refuse(res, 403);
-    if (!/^application\/json(;|$)/.test(req.headers["content-type"] ?? ""))
-      return this.refuse(res, 415);
-    if (!sameToken(cookieOf(req, COOKIE) ?? "", await this.deps.token()))
-      return this.refuse(res, 401);
-    const screen = screenOf(req);
-    if (!screen) return this.refuse(res, 403);
+    const screen = await this.admit(req, res, "control");
+    if (!screen) return;
     const body = (await bodyOf(req, MAX_CONTROL_BODY)) as {
       verb?: unknown;
       id?: unknown;
@@ -691,12 +722,37 @@ export class DisplayServer {
     this.pushControl();
   }
 
+  /** A page's POST past the checks its two routes share (the header comment's list, to the
+   *  screen's id): the screen, or null once it is refused. */
+  private async admit(
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: "control" | "read",
+  ): Promise<string | null> {
+    const no = (status: number): null => {
+      this.refuse(res, status);
+      return null;
+    };
+    if (!hostAllowed(req.headers.host, "network")) return no(400);
+    const origin = req.headers.origin;
+    if (!origin || origin !== `http://${req.headers.host}`) return no(403);
+    if (req.headers[CONTROL_HEADER] !== route) return no(403);
+    if (!/^application\/json(;|$)/.test(req.headers["content-type"] ?? "")) return no(415);
+    if (!sameToken(cookieOf(req, COOKIE) ?? "", await this.deps.token())) return no(401);
+    return screenOf(req) ?? no(403);
+  }
+
   /** Within the rate cap: CONTROL_RATE for every verb, VOLUME_RATE for a volume step. */
   private withinRate(screen: string, verb: DisplayVerb): boolean {
-    const now = Date.now();
     const volume = verb === "volumeUp" || verb === "volumeDown";
     const kinds = volume ? [`${screen}`, `${screen}:volume`] : [`${screen}`];
     const caps = volume ? [CONTROL_RATE, VOLUME_RATE] : [CONTROL_RATE];
+    return this.within(kinds, caps);
+  }
+
+  /** Within each of the caps for its kind; heard against every one when within all. */
+  private within(kinds: string[], caps: ReadonlyArray<{ count: number; ms: number }>): boolean {
+    const now = Date.now();
     const recent = kinds.map((k, i) =>
       (this.sent.get(k) ?? []).filter((at) => now - at < caps[i].ms),
     );
@@ -706,7 +762,7 @@ export class DisplayServer {
       this.sent.delete(k);
       this.sent.set(k, [...recent[i], now]);
     });
-    // a volume step adds two: down to the bound however many a stream of made-up ids brings
+    // down to the bound however many a stream of made-up ids brings
     while (this.sent.size > MAX_RATE_KEYS) this.sent.delete(this.sent.keys().next().value!);
     return true;
   }
@@ -844,21 +900,40 @@ export class DisplayServer {
 
   /**
    * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): one of the screen's read-only
-   * questions (PAGE_READS, by name, its arguments as JSON), answered by the window's own handler,
-   * behind the same switches. Each web address in the answer is noted, so the page may then ask for
-   * that picture (/api/picture), and for nothing else.
+   * questions (PAGE_READS), by POST past the write route's checks, its name and its arguments in
+   * a JSON body ({ m, a }), each argument of the shape its handler takes; answered by the window's
+   * own handler, behind the same switches. The listening record only where listeningFor says; a
+   * read that may ask outside the app within the screen's cap (busy past it). Each web address in
+   * the answer is noted, so the page may then ask for that picture (/api/picture), and for nothing
+   * else.
    */
-  private async read(res: ServerResponse, url: URL): Promise<void> {
-    const method = url.searchParams.get("m") ?? "";
-    if (!(PAGE_READS as readonly string[]).includes(method)) return this.refuse(res, 404);
-    let args: unknown;
-    try {
-      args = JSON.parse(url.searchParams.get("a") ?? "[]");
-    } catch {
-      return this.refuse(res, 400);
+  private async read(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const screen = await this.admit(req, res, "read");
+    if (!screen) return;
+    const body = (await bodyOf(req, MAX_READ_BODY)) as { m?: unknown; a?: unknown } | null;
+    if (!body || !isPageRead(body.m)) return this.refuse(res, 404);
+    const method = body.m;
+    const args = body.a ?? [];
+    if (!Array.isArray(args) || !pageReadArgsOk(method, args)) return this.refuse(res, 400);
+    if (PAGE_READS_LISTENING.has(method) && !this.deps.listeningFor(screen))
+      return this.json(res, { refused: "listening" }, 403);
+    const outside = !PAGE_READS_HELD.has(method);
+    if (outside) {
+      const waiting = this.waiting.get(screen) ?? 0;
+      if (waiting >= READ_WAITING || !this.within([`${screen}:read`], [READ_RATE]))
+        return this.json(res, { refused: "busy" }, 429);
+      this.waiting.set(screen, waiting + 1);
     }
-    if (!Array.isArray(args)) return this.refuse(res, 400);
-    const got = await this.deps.read(method, args);
+    let got: unknown;
+    try {
+      got = await this.deps.read(method, args);
+    } finally {
+      if (outside) {
+        const left = (this.waiting.get(screen) ?? 1) - 1;
+        if (left > 0) this.waiting.set(screen, left);
+        else this.waiting.delete(screen);
+      }
+    }
     this.noteAddresses(got);
     this.json(res, got ?? null);
   }

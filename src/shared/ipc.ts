@@ -1014,6 +1014,27 @@ export const PAGE_READS = [
   "trackLineage",
 ] as const satisfies readonly InvokeMethod[];
 export type PageRead = (typeof PAGE_READS)[number];
+export const isPageRead = (m: unknown): m is PageRead =>
+  typeof m === "string" && (PAGE_READS as readonly string[]).includes(m);
+/** The reads answered from what the app holds, asking nothing outside it: the display server's
+ *  read cap counts the rest, which may each be a lookup (MusicBrainz, the archive, a directory). */
+export const PAGE_READS_HELD: ReadonlySet<PageRead> = new Set<PageRead>([
+  "albumDrMap",
+  "audioLoudMany",
+  "audioStatsMany",
+  "libraryArtByKeys",
+  "listeningYear",
+  "listeningYears",
+  "mediaIndexPools",
+  "playStats",
+]);
+/** The listening record's reads: answered a screen only while the owner's listening switches are
+ *  on (the record kept, and shown), as its pushes are sent (displayServer, listeningFor). */
+export const PAGE_READS_LISTENING: ReadonlySet<PageRead> = new Set<PageRead>([
+  "listeningYear",
+  "listeningYears",
+  "playStats",
+]);
 /** A read's refresh argument, by its place: a page's ask is never a refresh (it asks what the
  *  window would, from what is kept). */
 export const PAGE_READ_FORCE: Partial<Record<PageRead, number>> = {
