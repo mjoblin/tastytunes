@@ -48,9 +48,7 @@ import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { useTouchShown } from "./touch";
-import { ScanReader } from "@/components/liner/ScanReader";
 import { LeavingCard } from "./leaving";
-import type { ReleaseScan } from "@shared/model";
 
 /**
  * DISPLAY ON OTHER SCREENS, THE PAGE (0.17.0): the app's own Display mode, full screen, always on,
@@ -165,18 +163,16 @@ function Page(): React.JSX.Element {
   }, []);
   // a minute with nobody at the screen closes them (display/touch), the buttons going as after
   // any touch
-  // THE LINER NOTES SCREEN over the page (display/PageLiner), open until closed, and THE BOOKLET,
-  // the playing album's scans in the reader on their own (the scans it opened with kept, so a new
-  // track never takes it away): someone reading either is at the screen, and the page's own buttons
-  // under them can't be seen, so no tap there is swallowed (display/touch, covered)
+  // THE LINER NOTES SCREEN over the page (display/PageLiner), open until closed: someone reading it
+  // is at the screen, and the page's own buttons under it can't be seen, so no tap there is
+  // swallowed (display/touch, covered); its booklet opens from the Album tab's cover
   // (and THE LIBRARY, display/PageLibrary, on the same history: the page's store shows one of
   // them while it is open, the screen held this screen's alone)
   const sheet = useStore((s) =>
     s.screen === "liner-notes" || s.screen === "library" || s.screen === "radio" ? s.screen : null,
   );
   const linerOpen = sheet != null;
-  const [booklet, setBooklet] = useState<{ scans: ReleaseScan[]; title: string } | null>(null);
-  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen || booklet != null);
+  const shown = useTouchShown(panelOpen || opened != null, closeBoth, linerOpen);
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
   // carried into it would hold the buttons up all night
   useEffect(() => {
@@ -193,14 +189,9 @@ function Page(): React.JSX.Element {
   const closeLiner = (): void => {
     useStore.getState().setScreen("now-playing");
   };
-  const openBooklet = (scans: ReleaseScan[], title: string): void => {
-    closeBoth();
-    setBooklet({ scans, title });
-  };
   useEffect(() => {
     if (awake) return;
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
-    setBooklet(null);
   }, [awake]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
@@ -284,14 +275,14 @@ function Page(): React.JSX.Element {
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
   const [panelInUse, setPanelInUse] = useState(false);
-  const inUse = panelInUse || shown || opened != null || linerOpen || booklet != null;
+  const inUse = panelInUse || shown || opened != null || linerOpen;
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
   // and its scene holds its last picture rather than drawing every frame behind the dimming, once
   // a light page's turn to dark has been drawn (a held scene keeps the picture it last drew)
-  // and while Liner Notes or the booklet covers it, so a tablet draws one picture at a time
-  const covered = linerOpen || booklet != null;
+  // and while Liner Notes or the Library covers it, so a tablet draws one picture at a time
+  const covered = linerOpen;
   useEffect(() => holdStages(still || covered), [still, covered]);
   // a light page turns dark once its dimming is done (display/rest), and the black screen is dark
   // too, so its mark and its line read on black
@@ -369,18 +360,9 @@ function Page(): React.JSX.Element {
             onLibrary={() => openSheet("library")}
             radio={radioHere}
             onRadio={() => openSheet("radio")}
-            onBooklet={openBooklet}
           />
           {linerOpen && <PageLiner onClose={closeLiner} />}
           <LeavingCard />
-          {booklet && (
-            <ScanReader
-              scans={booklet.scans}
-              start={0}
-              title={booklet.title}
-              onClose={() => setBooklet(null)}
-            />
-          )}
         </>
       ) : (
         <div data-display-asleep className="relative h-full w-full bg-black">

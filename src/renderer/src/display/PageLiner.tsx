@@ -1,7 +1,6 @@
 import { useRef } from "react";
-import { BookOpen, BookText } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { CloseButton } from "@/components/controls/CloseButton";
-import type { ReleaseScan } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { AmbientArt } from "@/components/media/AmbientArt";
@@ -12,21 +11,17 @@ import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
-import { useLinerSubject } from "@/components/liner/useLinerSubject";
-import { useLinerRecord } from "@/components/liner/useLinerRecord";
-import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
-import { beyondTheFront } from "@/components/liner/scanTypes";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
  * the page's display, for an iPad on the table: its tabs, the album's booklet, the artist; a tap
  * on another album or artist holds it there, on this screen alone. It reads through the display
  * server (display/webBridge's reads), and leaves out what would act on the app (lib/onDisplayPage).
- * Round buttons at a touch, side by side at the top left, their pictures alone (each named by
- * what it opens, the screen's title and the reader's): Liner Notes, the Library (0.18.0,
- * display/PageLibrary, over the page the same way and on the same history), and the Booklet when
- * the playing album has scans, which opens them in the reader on its own (display/page: it closes
- * back to the page, and a new track leaves it open). Over the
+ * Round buttons at a touch, side by side at the top left in steady places, their pictures alone
+ * (each named by the screen it opens): Liner Notes, the Library (0.18.0, display/PageLibrary, over
+ * the page the same way and on the same history), and Radio where this screen may play. The
+ * booklet is the Album tab's cover's (0.18.0: a button of its own came and went with the album,
+ * and moved the buttons after it). Over the
  * page the screen sits on the window's wash (hooks/useWashArt, AmbientArt: one path, decisions/
  * 0008), and a sideways swipe steps back and forward through it as the window's Command-arrows do;
  * a tap on the wash around the panel closes it.
@@ -37,7 +32,6 @@ export function PageLinerButtons({
   onLibrary,
   radio,
   onRadio,
-  onBooklet,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
@@ -48,17 +42,7 @@ export function PageLinerButtons({
    *  on. */
   radio: boolean;
   onRadio(): void;
-  /** The booklet on its own, the playing album's scans as they are now. */
-  onBooklet(scans: ReleaseScan[], title: string): void;
 }): React.JSX.Element {
-  const { subject, copy } = useLinerSubject();
-  // asked once the album has stood, as the screen asks it, so a skip through albums asks nothing
-  const settled = useSubjectSettled(subject);
-  const record = useLinerRecord(subject, copy, settled);
-  // the Booklet only where there is one: more than the front cover (the Album tab's cover opens
-  // whatever scans there are)
-  const scans = beyondTheFront(record?.scans) ? (record?.scans ?? null) : null;
-  const title = copy?.album.title ?? subject?.album ?? "";
   const round =
     "grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90";
   return (
@@ -79,37 +63,30 @@ export function PageLinerButtons({
       >
         <BookOpen size={19} />
       </button>
-      <button
-        type="button"
-        aria-label="Library"
-        data-page-library-open
-        onClick={onLibrary}
-        className={round}
-      >
-        <LibraryIcon size={19} />
-      </button>
-      {radio && (
+      {/* the Library and Radio a pair of their own, a wider step from Liner Notes: the album
+          playing's notes, then where to find more to play */}
+      <div data-page-browse-buttons className="ml-2 flex gap-2">
         <button
           type="button"
-          aria-label="Radio"
-          data-page-radio-open
-          onClick={onRadio}
+          aria-label="Library"
+          data-page-library-open
+          onClick={onLibrary}
           className={round}
         >
-          <RadioIcon size={19} />
+          <LibraryIcon size={19} />
         </button>
-      )}
-      {scans && (
-        <button
-          type="button"
-          aria-label="Booklet"
-          data-page-booklet-open
-          onClick={() => onBooklet(scans, title)}
-          className={round}
-        >
-          <BookText size={19} />
-        </button>
-      )}
+        {radio && (
+          <button
+            type="button"
+            aria-label="Radio"
+            data-page-radio-open
+            onClick={onRadio}
+            className={round}
+          >
+            <RadioIcon size={19} />
+          </button>
+        )}
+      </div>
     </div>
   );
 }
