@@ -25,6 +25,7 @@ import {
   playingRadioSong,
   READ_RATE,
   READ_WAITING,
+  READ_WAITING_ALL,
   VOLUME_DOWN_RATE,
   VOLUME_UP_RATE,
 } from "./displayServer";
@@ -68,6 +69,8 @@ async function rig(
     readsWait?: Promise<void>;
     /** A read's answer by its name, in place of the rig's own. */
     answers?: Record<string, unknown>;
+    /** Reads whose handler throws. */
+    fails?: readonly string[];
   } = {},
 ) {
   const page = mkdtempSync(join(tmpdir(), "tt-display-"));
@@ -165,6 +168,7 @@ async function rig(
     read: async (method, args) => {
       reads.push(`${method} ${JSON.stringify(args)}`);
       await opts.readsWait;
+      if (opts.fails?.includes(method)) throw new Error("the handler broke");
       if (opts.answers && method in opts.answers) return opts.answers[method];
       return method === "albumRecord"
         ? { scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }] }
@@ -1030,6 +1034,69 @@ describe("Display on other screens' server", () => {
       ["albumPlaces", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }]],
     ] as const)
       expect((await read(method, args)).status).toBe(200);
+  });
+
+  it("caps the reads waiting across every screen, whatever id each cookie names", async () => {
+    let release = (): void => {};
+    const readsWait = new Promise<void>((r) => (release = r));
+    const { read } = await rig({ readsWait });
+    const as = (i: number) => ({
+      cookie: `${cookie}; tt_screen=${i.toString(16).padStart(32, "0")}`,
+    });
+    // each a screen of its own, one read each: past the count across them all, busy
+    const waiting = Array.from({ length: READ_WAITING_ALL }, (_, i) =>
+      read("artistLogo", ["Band"], as(i + 1)),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    const extra = await read("artistLogo", ["Band"], as(999));
+    expect(extra.status).toBe(429);
+    release();
+    for (const r of await Promise.all(waiting)) expect(r.status).toBe(200);
+    // and the count goes down as they are answered
+    expect((await read("artistLogo", ["Band"], as(999))).status).toBe(200);
+  });
+
+  it("says a read whose handler failed in the log, once a minute for each read", async () => {
+    const { read, logged } = await rig({ fails: ["artistLogo", "albumRecord"] });
+    expect((await read("artistLogo", ["Band"])).status).toBe(500);
+    expect((await read("artistLogo", ["Other"])).status).toBe(500);
+    expect(
+      (await read("albumRecord", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }])).status,
+    ).toBe(500);
+    expect(logged.filter((l) => l.includes("read failed"))).toEqual([
+      "a page's artistLogo read failed: the handler broke",
+      "a page's albumRecord read failed: the handler broke",
+    ]);
+  });
+
+  it("packs the library's index once while it is the same, plain or gzipped", async () => {
+    let packed = 0;
+    const pools = [
+      {
+        udn: "u",
+        serverName: "Shelf",
+        albums: [],
+        artists: [],
+        tracks: [],
+        pad: "x".repeat(4_000),
+      },
+    ];
+    Object.defineProperty(pools, "toJSON", {
+      value: function (this: unknown[]) {
+        packed++;
+        return [...this];
+      },
+    });
+    const { read } = await rig({ answers: { mediaIndexPools: pools } });
+    const zipped = { headers: { "accept-encoding": "gzip" } };
+    const first = await read("mediaIndexPools", [], zipped);
+    const second = await read("mediaIndexPools", [], zipped);
+    const plain = await read("mediaIndexPools", []);
+    expect(first.headers["content-encoding"]).toBe("gzip");
+    expect(second.headers["content-encoding"]).toBe("gzip");
+    expect(second.body).toBe(first.body);
+    expect((JSON.parse(plain.body) as Array<{ udn: string }>)[0].udn).toBe("u");
+    expect(packed).toBe(1);
   });
 
   it("serves the built page's files and nothing outside it", async () => {

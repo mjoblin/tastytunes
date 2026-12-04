@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
+import { SHEET_KEEPS, sheetCloseLabel, sheetFailedLine } from "./sheetClose";
 
 describe("closing the screens over the page", () => {
   it("keeps the screen open on a tap on any panel, its header or a control", () => {
@@ -21,5 +21,11 @@ describe("closing the screens over the page", () => {
     expect(sheetCloseLabel("liner-notes")).toBe("Close Liner Notes");
     expect(sheetCloseLabel("library")).toBe("Close Library");
     expect(sheetCloseLabel("radio")).toBe("Close Radio");
+  });
+
+  it("says which screen failed, in the window's words for a surface that failed", () => {
+    expect(sheetFailedLine("liner-notes")).toBe("Couldn't show Liner Notes.");
+    expect(sheetFailedLine("library")).toBe("Couldn't show the Library.");
+    expect(sheetFailedLine("radio")).toBe("Couldn't show Radio.");
   });
 });

@@ -1,4 +1,4 @@
-import type { PageRead } from "./ipc";
+import type { PageRead, TastyTunesApi } from "./ipc";
 
 /**
  * A SECOND SCREEN'S READ IS ASKED WITH WHAT ITS HANDLER TAKES (0.18.0): each page read's
@@ -57,7 +57,13 @@ const albumRef: Check = (v) =>
   record({ album: record({ serverUdn: text, id: text }) })(v) || record({ playing: trackQuery })(v);
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
-const ARGS: Record<PageRead, readonly Check[]> = {
+/** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
+ *  HANDLER'S OWN SIGNATURE (TastyTunesApi), so a read that gains or loses a parameter doesn't
+ *  typecheck until its checks do (a table kept by hand had a page's read refused with a 400 until
+ *  someone remembered it). The shapes are the checks' own: the type holds their count. */
+type ChecksFor<F> = F extends (...args: infer P) => unknown ? { [K in keyof P]-?: Check } : never;
+
+const ARGS: { [M in PageRead]: ChecksFor<TastyTunesApi[M]> } = {
   albumArt: [text, text, maybe(text)],
   albumDiscArt: [albumRef],
   albumRecord: [albumRef],
@@ -96,6 +102,6 @@ const ARGS: Record<PageRead, readonly Check[]> = {
 /** Whether a page's read is asked with what its handler takes: no more arguments than it has, each
  *  of its shape (one left out, or null, only where it may be). */
 export function pageReadArgsOk(method: PageRead, args: readonly unknown[]): boolean {
-  const checks = ARGS[method];
+  const checks: readonly Check[] = ARGS[method];
   return args.length <= checks.length && checks.every((c, i) => c(args[i]));
 }

@@ -277,6 +277,15 @@ export function PageTransport({
   // choice the app didn't do
   const [hint, say] = useLine();
   const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
+  const overSheet = queueOpen || sleepOpen;
+  const hintLine = hint && (
+    <div
+      data-page-hold-hint
+      className="whitespace-nowrap rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur"
+    >
+      {hint}
+    </div>
+  );
   // the list fades in rising and out dropping, as a panel seen from across a room does
   const listFade = useFadePresence(
     queueOpen &&
@@ -366,6 +375,16 @@ export function PageTransport({
           onRefused={(text) => say(text, PASSING_LINE_MS)}
         />
       )}
+      {/* THE LINE OVER AN OPEN LIST OR SHEET (0.18.0): the strip sits under them, and the list's
+          bottom edge is 12 px above it, so the line drawn in the strip was hidden behind the list
+          (a row's tap that wasn't done, a sleep choice refused); over their edge instead */}
+      <div
+        aria-live="polite"
+        className="pointer-events-none absolute left-1/2 z-[51] -translate-x-1/2"
+        style={{ bottom: `calc(${bottom} + ${stripH + 8}px)` }}
+      >
+        {overSheet && hintLine}
+      </div>
       <div
         ref={strip}
         data-page-transport={control.state}
@@ -395,14 +414,7 @@ export function PageTransport({
           aria-live="polite"
           className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
         >
-          {hint && (
-            <div
-              data-page-hold-hint
-              className="whitespace-nowrap rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur"
-            >
-              {hint}
-            </div>
-          )}
+          {!overSheet && hintLine}
         </div>
         {remote && !queueOpen && !sleepOpen && (
           <RemoteTiles
@@ -591,6 +603,24 @@ const discFace = (size: "main" | "side", lit: boolean, off = false): string =>
 /** Where a disc's press says what came of it: the line above the buttons (PageTransport's). */
 const PressSay = createContext<((text: string) => void) | null>(null);
 
+/** A PRESS'S ASK AND ITS WORD (0.18.0): asked once more after a busy answer (control's pressed),
+ *  and what wasn't done said on the line above the buttons (pressWord). The round buttons and the
+ *  list's rows alike: a row's tap refused twice for busy was lost without a word. */
+function useSaidPress(): (
+  send: () => Promise<DisplayControlAnswer | null>,
+) => Promise<DisplayControlAnswer | null> {
+  const say = useContext(PressSay);
+  return useCallback(
+    (send) =>
+      pressed(send).then((answer) => {
+        const word = pressWord(answer);
+        if (word) say?.(word);
+        return answer;
+      }),
+    [say],
+  );
+}
+
 /** How long a button holds after the app did what it asked, its next tap taken as nothing: a
  *  double tap on Pause sent two toggles (the music paused and played again), and each tap on Wake
  *  while the streamer woke sent power on again (Wake holds until the screen wakes, or this long). */
@@ -634,7 +664,7 @@ function Disc({
   disabled?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const say = useContext(PressSay);
+  const sayPress = useSaidPress();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
@@ -649,9 +679,7 @@ function Disc({
     pending.current = true;
     setBusy(true);
     const since = Date.now();
-    void pressed(() => steer(v)).then((answer) => {
-      const word = pressWord(answer);
-      if (word) say?.(word);
+    void sayPress(() => steer(v)).then((answer) => {
       const hold = wasDone(answer) ? (PRESS_HOLD_MS[v] ?? 0) : 0;
       setTimeout(
         () => {
@@ -1305,6 +1333,7 @@ function QueueRows({
   const playingRow = useRef<HTMLDivElement | null>(null);
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
+  const press = useSaidPress();
   if (cards)
     return (
       <div className={cardsBody}>
@@ -1317,7 +1346,7 @@ function QueueRows({
               title={r.title}
               sub={r.artist}
               playing={r.playing}
-              onPress={() => void pressed(() => steer("playQueue", r.id))}
+              onPress={() => void press(() => steer("playQueue", r.id))}
             />
           </div>
         ))}
@@ -1337,7 +1366,7 @@ function QueueRows({
             playing={r.playing}
             parked={r.parked}
             duration={r.duration}
-            onClick={() => void pressed(() => steer("playQueue", r.id))}
+            onClick={() => void press(() => steer("playQueue", r.id))}
           />
         </div>
       ))}
@@ -1373,9 +1402,10 @@ function PlaylistRows({
     return () => clearTimeout(t);
   }, [asked, running]);
   const loadingId = running ?? asked;
+  const press = useSaidPress();
   const play = (id: string): void => {
     setAsked(id);
-    void playPlaylist(id).then((answer) => {
+    void press(() => playPlaylist(id)).then((answer) => {
       if (!answer || !("done" in answer)) setAsked(null);
     });
   };
@@ -1483,9 +1513,10 @@ function PresetRows({
   }, [tuning, answered]);
   // as the favorites' rows: the spinner ends on an answer that isn't "done" (it spun eight seconds
   // for a tap refused or never heard), and a busy answer is asked once more
+  const press = useSaidPress();
   const play = (id: number): void => {
     setTuning(id);
-    void pressed(() => steer("playPreset", id)).then((answer) => {
+    void press(() => steer("playPreset", id)).then((answer) => {
       if (!wasDone(answer)) setTuning(null);
     });
   };
@@ -1569,9 +1600,10 @@ function FavoriteRows({
     const t = setTimeout(() => setTuning(null), TUNING_MS);
     return () => clearTimeout(t);
   }, [tuning, landed]);
+  const press = useSaidPress();
   const play = (key: string): void => {
     setTuning(key);
-    void pressed(() => playFavorite(key)).then((answer) => {
+    void press(() => playFavorite(key)).then((answer) => {
       if (!wasDone(answer)) setTuning(null);
     });
   };

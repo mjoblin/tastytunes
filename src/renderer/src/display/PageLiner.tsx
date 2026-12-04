@@ -97,7 +97,14 @@ const RadioIcon = screenIcon("radio");
 
 /** The screen over the page, Liner Notes, the Library (display/PageLibrary) or Radio
  *  (display/PageRadio) as the page's store shows, with its close at the top right. */
-export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
+export function PageLiner({
+  onClose,
+  onFail,
+}: {
+  onClose(): void;
+  /** The screen failed: closed, and the page says so (sheetClose's sheetFailedLine). */
+  onFail(screen: string): void;
+}): React.JSX.Element {
   const screen = useStore((s) => s.screen);
   const washOn = useStore((s) => s.settings.ambientArt !== "off");
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
@@ -122,8 +129,14 @@ export function PageLiner({ onClose }: { onClose(): void }): React.JSX.Element {
     >
       <AmbientArt src={washOn ? (wash ?? null) : null} />
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
-        {/* a screen that fails closes the sheet, back to the display, not the page gone dark */}
-        <SurfaceBoundary surface="this screen" shape="quiet" resetKey={screen} onFail={onClose}>
+        {/* a screen that fails closes the sheet, back to the display, not the page gone dark, and
+            the page says why (it had vanished without a word) */}
+        <SurfaceBoundary
+          surface="this screen"
+          shape="quiet"
+          resetKey={screen}
+          onFail={() => onFail(screen)}
+        >
           {screen === "liner-notes" && <LinerNotesScreen />}
           {screen === "library" && <PageLibrary />}
           {screen === "radio" && <PageRadio />}

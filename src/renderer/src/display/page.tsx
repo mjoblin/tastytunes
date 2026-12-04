@@ -52,6 +52,7 @@ import { useTouchShown } from "./touch";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, swipeStep } from "./sheetSwipe";
+import { sheetFailedLine } from "./sheetClose";
 
 /**
  * DISPLAY ON OTHER SCREENS, THE PAGE (0.17.0): the app's own Display mode, full screen, always on,
@@ -195,6 +196,14 @@ function Page(): React.JSX.Element {
   const closeLiner = (): void => {
     useStore.getState().setScreen("now-playing");
   };
+  // A SCREEN OVER THE PAGE THAT FAILED closes, and the page says so for a moment (its boundary,
+  // PageLiner): the window's toast isn't drawn on a page, and the screen had simply vanished
+  const [failedLine, setFailedLine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failedLine) return;
+    const t = setTimeout(() => setFailedLine(null), SHEET_FAILED_MS);
+    return () => clearTimeout(t);
+  }, [failedLine]);
   useEffect(() => {
     if (!goneDark) return;
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
@@ -404,7 +413,24 @@ function Page(): React.JSX.Element {
             radio={radioHere}
             onRadio={() => openSheet("radio")}
           />
-          {linerOpen && <PageLiner onClose={closeLiner} />}
+          {linerOpen && (
+            <PageLiner
+              onClose={closeLiner}
+              onFail={(failed) => {
+                closeLiner();
+                setFailedLine(sheetFailedLine(failed));
+              }}
+            />
+          )}
+          {failedLine && (
+            <div
+              role="status"
+              data-page-sheet-failed
+              className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+1.5rem)] z-[61] -translate-x-1/2 whitespace-nowrap rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur"
+            >
+              {failedLine}
+            </div>
+          )}
           <LeavingCard />
         </>
       ) : (
@@ -419,6 +445,9 @@ function Page(): React.JSX.Element {
 /** How long the app may go unheard before what was open closes (a phone's unlock, a blink of the
  *  network, is seconds; an app quit or a laptop asleep, longer). */
 const LOSS_CLOSES_MS = 60_000;
+
+/** How long the page says a screen over it failed. */
+const SHEET_FAILED_MS = 4_000;
 
 /** Whether `on` has held for `ms` (false again the moment it doesn't). */
 function useLasting(on: boolean, ms: number): boolean {

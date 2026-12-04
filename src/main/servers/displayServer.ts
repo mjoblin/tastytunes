@@ -159,6 +159,13 @@ const MAX_READ_BODY = 1 << 20;
  *  many waiting at once (a browser asks six at a time; past these it is a loop or a script). */
 export const READ_RATE = { count: 120, ms: 10_000 } as const;
 export const READ_WAITING = 12;
+/** And this many waiting across every screen: a screen's id is whatever its cookie says, so a
+ *  script holding the address could name a new screen with each request and never meet the
+ *  screen's own count. Twice a screen's: two pages at their busiest still fit. */
+export const READ_WAITING_ALL = 24;
+/** A page's read whose handler failed is said in the app's log once in this long for each read
+ *  (each line a push to every window and a file append), its arguments already checked at the door. */
+const READ_FAIL_SAID_MS = 60_000;
 /** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred, a
  *  favorite's key (a station's address, an album's names and its copy) up to 2 KB; anything longer
  *  isn't one. */
@@ -406,8 +413,15 @@ export class DisplayServer {
   >();
   /** Each screen's last few commands, for the rate cap. */
   private readonly sent = new Map<string, number[]>();
-  /** Each screen's reads that may ask outside, still waiting for their answer. */
+  /** Each screen's reads that may ask outside, still waiting for their answer, and all of them. */
   private readonly waiting = new Map<string, number>();
+  private waitingAll = 0;
+  /** When each read's failure was last said in the log. */
+  private readonly failSaid = new Map<string, number>();
+  /** An answer kept as it was sent, for as long as it is the same object: the index, the one large
+   *  answer a page asks again, turned to text and compressed once while the library stands
+   *  (media/mediaIndex poolsKept hands out the same object until an index changes). */
+  private readonly packed = new WeakMap<object, { text: string; zipped?: Buffer }>();
   private readonly artIds = new Map<string, string>();
   /** The covers past the streamer's picture a page was handed (a radio song's own, the log's copy),
    *  by id: apart from the line's pictures, so a long list never pushes the playing cover out. */
@@ -588,7 +602,8 @@ export class DisplayServer {
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) this.zips.add(res);
     // nothing a request without the token sends reaches the log (each line is a push to every
-    // window and a file append): only a request let in can fail out loud
+    // window and a file append): only a request let in can fail out loud (a read says its own
+    // handler's failure, read below)
     let admitted = false;
     try {
       // the one write route and the one read route, with their own checks
@@ -660,25 +675,35 @@ export class DisplayServer {
     }
   }
 
-  private json(res: ServerResponse, body: unknown, status = 200): void {
-    const text = JSON.stringify(body);
-    if (!this.zips.has(res) || text.length < ZIP_MIN) {
-      this.base(res, status, { "content-type": "application/json" });
-      return void res.end(text);
+  private json(res: ServerResponse, body: unknown, status = 200, keep = false): void {
+    const held = keep && typeof body === "object" && body !== null ? body : null;
+    let packed = held ? this.packed.get(held) : undefined;
+    if (!packed) {
+      packed = { text: JSON.stringify(body) };
+      if (held) this.packed.set(held, packed);
     }
-    // compressed off the main thread (zlib's pool), and sent plain if that fails
-    gzip(text, (e, zipped) => {
-      if (res.destroyed) return;
-      if (e) {
-        this.base(res, status, { "content-type": "application/json" });
-        return void res.end(text);
-      }
+    const { text } = packed;
+    const plain = (): void => {
+      this.base(res, status, { "content-type": "application/json" });
+      res.end(text);
+    };
+    const send = (zipped: Buffer): void => {
       this.base(res, status, {
         "content-type": "application/json",
         "content-encoding": "gzip",
         vary: "accept-encoding",
       });
       res.end(zipped);
+    };
+    if (!this.zips.has(res) || text.length < ZIP_MIN) return plain();
+    if (packed.zipped) return send(packed.zipped);
+    // compressed off the main thread (zlib's pool), and sent plain if that fails
+    const kept = packed;
+    gzip(text, (e, zipped) => {
+      if (!e && held) kept.zipped = zipped;
+      if (res.destroyed) return;
+      if (e) return plain();
+      send(zipped);
     });
   }
 
@@ -967,24 +992,43 @@ export class DisplayServer {
     const outside = !PAGE_READS_HELD.has(method);
     if (outside) {
       const waiting = this.waiting.get(screen) ?? 0;
-      if (waiting >= READ_WAITING || !this.within([`${screen}:read`], [READ_RATE]))
+      if (
+        waiting >= READ_WAITING ||
+        this.waitingAll >= READ_WAITING_ALL ||
+        !this.within([`${screen}:read`], [READ_RATE])
+      )
         return this.json(res, { refused: "busy" }, 429);
       this.waiting.set(screen, waiting + 1);
+      this.waitingAll++;
     }
     let got: unknown;
     try {
       got = await this.deps.read(method, args);
+    } catch (e) {
+      // A HANDLER THAT FAILS IS SAID (0.18.0): handle logs only a GET let in, and a read is a POST,
+      // so a fault in a handler a page asked was a silent 500 the page took as "nothing"
+      this.readFailed(method, e);
+      throw e;
     } finally {
       if (outside) {
         const left = (this.waiting.get(screen) ?? 1) - 1;
         if (left > 0) this.waiting.set(screen, left);
         else this.waiting.delete(screen);
+        this.waitingAll--;
       }
     }
     // the index's pictures are its albums' and its artists', albums first (a track's own address,
     // where a server gives each one, would push the albums' covers past the cap)
     this.noteAddresses(method === "mediaIndexPools" ? indexPictures(got) : got);
-    this.json(res, got ?? null);
+    this.json(res, got ?? null, 200, method === "mediaIndexPools");
+  }
+
+  /** A page's read whose handler failed, in the log: once a minute for each read. */
+  private readFailed(method: string, e: unknown): void {
+    const now = Date.now();
+    if (now - (this.failSaid.get(method) ?? -Infinity) < READ_FAIL_SAID_MS) return;
+    this.failSaid.set(method, now);
+    this.deps.log(`a page's ${method} read failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   /** Notes each web address an answer holds, walking it whole. */
