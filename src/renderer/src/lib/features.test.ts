@@ -152,6 +152,25 @@ describe("trackBeats: the octave check on onset patterns", () => {
   });
 });
 
+/** A strip at 10 frames a second from each frame's level and bass (1 is 60 dB above 0). */
+function stripOf(frames: [loud: number, bass: number][]): Strip {
+  const n = frames.length;
+  const loud = new Uint8Array(n);
+  const bands = new Uint8Array(n * 6);
+  frames.forEach(([l, b], i) => {
+    loud[i] = Math.round(l * 255);
+    bands[i * 6] = Math.round(b * 255);
+    for (let k = 1; k < 6; k++) bands[i * 6 + k] = Math.round(l * 200);
+  });
+  return { fps: 10, loud, bands };
+}
+
+const noOnsets: Onsets = {
+  at: new Float32Array(0),
+  strength: new Float32Array(0),
+  type: new Uint8Array(0),
+};
+
 describe("findDrops and dropClears: a riser before the slam", () => {
   // a strip in Forests' shape at 10 frames a second: forty seconds of beat,
   // nine tenths of a second of it reduced (chill, never breath), a second of
@@ -165,20 +184,7 @@ describe("findDrops and dropClears: a riser before the slam", () => {
     for (let i = 0; i < 10; i++) push(gasp ? 0.3 : 0.7, gasp ? 0.1 : 0.5);
     for (let i = 0; i < 5; i++) push(0.74, 0.5);
     for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? 0.95 : 0.5);
-    const n = frames.length;
-    const loud = new Uint8Array(n);
-    const bands = new Uint8Array(n * 6);
-    frames.forEach(([l, b], i) => {
-      loud[i] = Math.round(l * 255);
-      bands[i * 6] = Math.round(b * 255);
-      for (let k = 1; k < 6; k++) bands[i * 6 + k] = Math.round(l * 200);
-    });
-    return { fps: 10, loud, bands };
-  };
-  const noOnsets: Onsets = {
-    at: new Float32Array(0),
-    strength: new Float32Array(0),
-    type: new Uint8Array(0),
+    return stripOf(frames);
   };
   /** The one drop's readings, rounded as they are reported, and the tiers it clears. */
   const read = (gasp: boolean) => {
@@ -204,5 +210,36 @@ describe("findDrops and dropClears: a riser before the slam", () => {
     expect(d.cut).toBe(0);
     expect(d.normal).toBe(false);
     expect(d.loose).toBe(true);
+  });
+});
+
+describe("findDrops and dropClears: a sweep into the lull", () => {
+  // forty seconds of beat; five half-second windows of a sweep, the bass's peak falling from
+  // 12.6 to 18.6 dB under the return's (each too loud to be chill); a second and a half with the
+  // kick gone (24 dB under); the level 5 dB under the return's throughout; then the slam. And
+  // the same with the five windows flat at 15 dB under: a verse, not a sweep
+  const RETURN_BASS = 0.95;
+  const LEVEL = 0.86 - 5 / 60;
+  const strip = (falling: boolean): Strip => {
+    const frames: [loud: number, bass: number][] = [];
+    const push = (loud: number, bass: number) => frames.push([loud, bass]);
+    for (let i = 0; i < 400; i++) push(0.8, i % 5 === 0 ? 0.92 : 0.45);
+    for (const under of [12.6, 14.1, 15.6, 17.1, 18.6])
+      for (let i = 0; i < 5; i++) push(LEVEL, RETURN_BASS - (falling ? under : 15) / 60);
+    for (let i = 0; i < 15; i++) push(LEVEL, RETURN_BASS - 24 / 60);
+    for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? RETURN_BASS : 0.5);
+    return stripOf(frames);
+  };
+
+  it("reads the sweep as lull, and the drop at the slam clears Strict", () => {
+    const d = findDrops(strip(true), noOnsets, null);
+    expect(d.at).toHaveLength(1);
+    expect(d.at[0]).toBeCloseTo(44, 1);
+    expect(d.chill[0]).toBeGreaterThanOrEqual(4);
+    expect(dropClears(d, 0, "strict")).toBe(true);
+  });
+
+  it("keeps no drop when the stretch before the beat goes is flat", () => {
+    expect(findDrops(strip(false), noOnsets, null).at).toHaveLength(0);
   });
 });

@@ -793,6 +793,8 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
     chill: number;
     breath: number;
     cut: number;
+    /** It clears a tier without a sweep (below): never displaced by one that needs it. */
+    plain: boolean;
   }[] = [];
   for (let r = fps * 2; r + fps * 4.5 <= n; r++) {
     const afterLoud = meanLoud(r, r + fps * 1.5);
@@ -831,6 +833,30 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
       chillMax++;
     }
     if (chillMax === 0) continue;
+    // A SWEEP INTO THE LULL (0.18.0): when the beat has been gone at least a second right before
+    // the return, the lull runs on back through up to eight more seconds of windows whose bass
+    // sits 12 dB or more under the return's, so long as the bass falls toward the return (the
+    // sweep's two farthest windows 3 dB or more above its two nearest). A filter sweep or a fade
+    // into a breakdown lives between the chill rule's 21 dB and the 12 dB of "the music before"
+    // in the lull loop below, so it belonged to neither: five seconds of a sweep's falling bass,
+    // a second and a half with the kick gone, then the slam, kept no drop at all. A stretch 12 dB
+    // under that is flat, not falling, is a verse and stays one (without the fall, the rule added
+    // 166 drops across a library); a walk that reached its cap is not extended (two "drops"
+    // appeared after more than a minute of quiet)
+    let sweep = 0;
+    if (chillMax >= 2 && chillMax < 120) {
+      /** The sweep's windows' bass maxima, nearest the return first. */
+      const swept: number[] = [];
+      while (r - (pickup + chillMax + sweep + 1) * W >= 0 && sweep < 16) {
+        const a = r - (pickup + chillMax + sweep + 1) * W;
+        const b = maxBass(a, a + W);
+        if (!(b < afterBass - 0.2 || meanLoud(a, a + W) < afterLoud - 0.15)) break;
+        swept.push(b);
+        sweep++;
+      }
+      const mean = (x: number[]): number => x.reduce((t, v) => t + v, 0) / Math.max(1, x.length);
+      if (sweep < 2 || mean(swept.slice(-2)) - mean(swept.slice(0, 2)) < 0.05) sweep = 0;
+    }
     /** Where the lull ends: the return, or the pickup's first frame. */
     const end = r - pickup * W;
     /** Half-second windows of breath (near silence) back from `from`. */
@@ -888,31 +914,43 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
     // the lull is the longest reduced stretch whose music BEFORE it was louder than it or
     // carried the beat: a passage reduced against a loud drop with nothing before it is an
     // intro, and the shortest such stretch (the last breath) would hide the real breakdown
-    let lull = 0;
-    for (let k = Math.min(chillMax, Math.floor(end / W) - 16); k >= 1; k--) {
-      const a = end - k * W;
-      const lullLoud = meanLoud(a, end);
-      const priorLoud = meanLoud(a - 16 * W, a);
-      const priorBass = beatLevel(a - 16 * W, a);
-      if (priorLoud >= lullLoud + 0.06 || priorBass >= afterBass - 0.2) {
-        lull = k;
-        break;
+    const lullOf = (span: number): number => {
+      for (let k = Math.min(span, Math.floor(end / W) - 16); k >= 1; k--) {
+        const a = end - k * W;
+        const lullLoud = meanLoud(a, end);
+        const priorLoud = meanLoud(a - 16 * W, a);
+        const priorBass = beatLevel(a - 16 * W, a);
+        if (priorLoud >= lullLoud + 0.06 || priorBass >= afterBass - 0.2) return k;
       }
-    }
+      return 0;
+    };
+    // read with the sweep, and without it, to know whether the return stands on its own
+    const plainLull = lullOf(chillMax);
+    const lull = sweep > 0 ? Math.max(plainLull, lullOf(chillMax + sweep)) : plainLull;
     if (!lull) continue;
     const chill = (lull * W) / fps;
     const breath = (Math.min(breathMax, lull) * W) / fps;
     const cutFrames = Math.max(cutFrom(r - 1), riser > 0 ? cutFrom(gaspEnd - 1) : 0);
     const cut = cutFrames / fps;
     if (!clearsAny(chill, breath, cut)) continue;
+    const plain =
+      plainLull > 0 &&
+      clearsAny((plainLull * W) / fps, (Math.min(breathMax, plainLull) * W) / fps, cut);
     // how hard it hits: the level's return, or the bass's (a break where only the beat left
     // is a small step in level and a huge one in bass)
+    const scoreOf = (k: number): number => {
+      const from = end - k * W;
+      const contrast = Math.max(
+        afterLoud - meanLoud(from, end),
+        0.7 * (afterBass - beatLevel(from, end)),
+      );
+      return Math.max(0.35, 0.5 * Math.min(1, contrast * 4) + 0.5 * Math.min(1, (k * W) / fps / 8));
+    };
     const lullStart = end - lull * W;
-    const contrast = Math.max(
-      afterLoud - meanLoud(lullStart, end),
-      0.7 * (afterBass - beatLevel(lullStart, end)),
-    );
-    const score = Math.max(0.35, 0.5 * Math.min(1, contrast * 4) + 0.5 * Math.min(1, chill / 8));
+    // a sweep's windows are louder than the lull they lead into, so read across them a return
+    // can seem to hit less hard: one that stood without the sweep keeps the stronger reading
+    const score =
+      plain && lull > plainLull ? Math.max(scoreOf(lull), scoreOf(plainLull)) : scoreOf(lull);
     // the build the scenes ramp through is the lull's last sixteen seconds at most: a quiet
     // verse can be the lull, and a lean-in over forty seconds would read as nothing
     cands.push({
@@ -922,20 +960,40 @@ export function findDrops(strip: Strip, onsets: Onsets, beats: Beats | null): Dr
       chill,
       breath,
       cut,
+      plain,
     });
   }
   // within six seconds the EARLIEST return is the drop: later candidates are re-entries inside
   // it (a sparse beat re-detected at its next kick scored higher for its longer "chill", which
-  // was the silence plus the gap between two kicks); then the sixteen strongest
+  // was the silence plus the gap between two kicks); then the sixteen strongest. The returns
+  // that clear without a sweep are chosen first, as they were before it, and one that needs the
+  // sweep only where none of theirs stands within six seconds: an earlier, weaker return that
+  // the sweep lifted would otherwise move a drop that was there before it (the riser rule's
+  // promise, that no drop reads less than it did)
   cands.sort((a, c) => a.r - c.r);
-  let kept: typeof cands = [];
-  for (const c of cands) {
-    if (kept.length && c.r - kept[kept.length - 1].r < fps * 6) continue;
-    kept.push(c);
-  }
+  const earliest = (from: typeof cands, taken: typeof cands): typeof cands => {
+    const out: typeof cands = [];
+    for (const c of from) {
+      if (out.length && c.r - out[out.length - 1].r < fps * 6) continue;
+      if (taken.some((k) => Math.abs(c.r - k.r) < fps * 6)) continue;
+      out.push(c);
+    }
+    return out;
+  };
+  const plainKept = earliest(
+    cands.filter((c) => c.plain),
+    [],
+  );
+  let kept = [
+    ...plainKept,
+    ...earliest(
+      cands.filter((c) => !c.plain),
+      plainKept,
+    ),
+  ].sort((a, c) => a.r - c.r);
   if (kept.length > 16)
     kept = kept
-      .sort((a, c) => c.score - a.score)
+      .sort((a, c) => Number(c.plain) - Number(a.plain) || c.score - a.score)
       .slice(0, 16)
       .sort((a, c) => a.r - c.r);
   // THE INSTANT: the return frame, placed on the moment the listener calls the drop. A
