@@ -35,7 +35,13 @@ import {
   ownSettings,
   type OwnKey,
 } from "./pageSettings";
-import { ControlsSetting, PageTransport, SleepControls, useLocked } from "./PageTransport";
+import {
+  ControlsSetting,
+  PageTransport,
+  SleepControls,
+  useLocked,
+  useRemoteLayout,
+} from "./PageTransport";
 import { ScenePanel } from "./ScenePanel";
 import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
@@ -226,7 +232,12 @@ function Page(): React.JSX.Element {
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");
-  const transportShown = transport && shown && !panelOpen;
+  // THE PHONE REMOTE (0.18.0): upright, an allowed screen with the remote layout on keeps its buttons
+  // up, the tiles over them (display/PageTransport), the cover smaller to make room (styles.css)
+  const [remoteOn] = useRemoteLayout();
+  const upright = useUpright();
+  const remote = remoteOn && upright && control.state === "allowed" && !locked;
+  const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
   const listHere =
@@ -287,6 +298,7 @@ function Page(): React.JSX.Element {
       data-display-scenes={SCENES_HERE ? "on" : "off"}
       data-display-resting={resting || undefined}
       data-controls-shown={transportShown || undefined}
+      data-page-remote={remote || undefined}
       className="h-dvh w-screen overflow-hidden"
       style={{
         opacity: resting ? REST_OPACITY : 1,
@@ -308,6 +320,8 @@ function Page(): React.JSX.Element {
             onQueue={setQueueOpen}
             sleepOpen={sleepOpen}
             onSleep={setSleepOpen}
+            remote={remote}
+            onSheet={openSheet}
           />
           <ScenePanel
             own={own}
@@ -346,6 +360,19 @@ function Page(): React.JSX.Element {
         </div>
       )}
     </div>
+  );
+}
+
+/** An upright phone, the remote layout's place (styles.css's upright phone, the same query). */
+const UPRIGHT = "(max-width: 520px) and (orientation: portrait)";
+function useUpright(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      const q = window.matchMedia(UPRIGHT);
+      q.addEventListener("change", l);
+      return () => q.removeEventListener("change", l);
+    },
+    () => window.matchMedia(UPRIGHT).matches,
   );
 }
 

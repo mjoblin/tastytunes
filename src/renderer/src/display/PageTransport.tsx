@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import type {
+  DisplayControl,
   DisplayControlAnswer,
   DisplayFavoriteRow,
   DisplayModes,
@@ -67,9 +68,12 @@ import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
 import { onControl } from "./touch";
 import {
   controlsLocked,
+  isPhone,
   keepListView,
+  keepRemoteLayout,
   listView,
   lockControls,
+  remoteLayout,
   type ListTab,
   type ListView,
 } from "./pageSettings";
@@ -141,6 +145,27 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
 /** Whether the screen's lock is on, as a hook (kept in the browser, display/pageSettings). */
 let locked = controlsLocked();
 const lockHeard = new Set<() => void>();
+/** The phone remote layout, as this screen keeps it (display/pageSettings), heard by the page and
+ *  its setting alike. */
+let remote = remoteLayout();
+const remoteHeard = new Set<() => void>();
+export function useRemoteLayout(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(remote);
+  useEffect(() => {
+    const l = (): void => setOn(remote);
+    remoteHeard.add(l);
+    return () => void remoteHeard.delete(l);
+  }, []);
+  return [
+    on,
+    (next) => {
+      remote = next;
+      keepRemoteLayout(next);
+      for (const l of remoteHeard) l();
+    },
+  ];
+}
+
 export function useLocked(): [boolean, (on: boolean) => void] {
   const [on, setOn] = useState(locked);
   useEffect(() => {
@@ -198,9 +223,15 @@ export function PageTransport({
   onQueue,
   sleepOpen,
   onSleep,
+  remote = false,
+  onSheet,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
+  /** The phone remote layout (display/page): the tiles over the buttons, which stay up. */
+  remote?: boolean;
+  /** A tile's Library or Radio, over the page (display/page). */
+  onSheet?(screen: "library" | "radio"): void;
   /** The queue view is open (display/page holds the buttons up while it is). */
   queueOpen: boolean;
   onQueue(open: boolean): void;
@@ -337,6 +368,16 @@ export function PageTransport({
             </div>
           )}
         </div>
+        {remote && !queueOpen && !sleepOpen && (
+          <RemoteTiles
+            control={control}
+            onList={(tab) => {
+              askListTab(tab);
+              onQueue(true);
+            }}
+            onSheet={(screen) => onSheet?.(screen)}
+          />
+        )}
         {asking ? (
           <div
             data-page-transport-asking
@@ -867,11 +908,91 @@ function useHeightWhile(ref: React.RefObject<HTMLDivElement | null>, on: boolean
   return h;
 }
 
+/** The tab a remote's tile asked the list to open on, taken as the list opens. */
+let askedTab: ListTab | null = null;
+const askListTab = (tab: ListTab): void => {
+  askedTab = tab;
+};
+const takeAskedTab = (): ListTab | null => {
+  const t = askedTab;
+  askedTab = null;
+  return t;
+};
+
 /** The Queue, Presets and Playlists icons, the app's own (its screen registry's). */
 const QueueIcon = screenIcon("queue");
 const PresetsIcon = screenIcon("presets");
 const PlaylistsIcon = screenIcon("playlists");
 const FavoritesIcon = screenIcon("favorites");
+
+const LibraryTileIcon = screenIcon("library");
+const RadioTileIcon = screenIcon("radio");
+
+/**
+ * THE PHONE REMOTE'S TILES (0.18.0): a phone in the hand is a remote more than a display, so with
+ * the remote layout on (upright, an allowed screen) the buttons stay up and over them a grid of
+ * large tiles opens what there is to play from, a tap away: the queue, the presets, the playlists
+ * and the favorites in the list, each on its own tab, and the Library and Radio over the page.
+ * Only what this screen has is drawn.
+ */
+function RemoteTiles({
+  control,
+  onList,
+  onSheet,
+}: {
+  control: DisplayControl;
+  onList(tab: ListTab): void;
+  onSheet(screen: "library" | "radio"): void;
+}): React.JSX.Element {
+  const tiles: Array<{ key: string; label: string; icon: React.ReactNode; press(): void }> = [
+    ...LIST_TABS.filter(
+      (t) =>
+        ({
+          queue: control.queue,
+          presets: control.presets,
+          playlists: control.playlists,
+          favorites: control.favorites ?? null,
+        })[t.id] != null,
+    ).map((t) => ({
+      key: t.id,
+      label: t.label,
+      icon: TILE_ICON[t.id],
+      press: () => onList(t.id),
+    })),
+    {
+      key: "library",
+      label: "Library",
+      icon: <LibraryTileIcon size={22} />,
+      press: () => onSheet("library"),
+    },
+    ...(control.radio
+      ? [
+          {
+            key: "radio",
+            label: "Radio",
+            icon: <RadioTileIcon size={22} />,
+            press: () => onSheet("radio"),
+          },
+        ]
+      : []),
+  ];
+  return (
+    <div data-page-remote-tiles className="mb-3 grid w-full max-w-[32rem] grid-cols-3 gap-2">
+      {tiles.map((t) => (
+        <button
+          key={t.key}
+          type="button"
+          data-page-remote-tile={t.key}
+          onClick={t.press}
+          className="flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-panel/70 text-[13px] text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] [&>svg]:text-ink"
+        >
+          {t.icon}
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** The list's tabs in their order, with what each is called and drawn as. */
 const LIST_TABS: ReadonlyArray<{ id: ListTab; label: string; icon: React.ReactNode }> = [
@@ -880,6 +1001,13 @@ const LIST_TABS: ReadonlyArray<{ id: ListTab; label: string; icon: React.ReactNo
   { id: "playlists", label: "Playlists", icon: <PlaylistsIcon size={16} /> },
   { id: "favorites", label: "Favorites", icon: <FavoritesIcon size={16} /> },
 ];
+/** The same, at a tile's size. */
+const TILE_ICON: Record<ListTab, React.ReactNode> = {
+  queue: <QueueIcon size={22} />,
+  presets: <PresetsIcon size={22} />,
+  playlists: <PlaylistsIcon size={22} />,
+  favorites: <FavoritesIcon size={22} />,
+};
 
 /**
  * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
@@ -915,7 +1043,7 @@ function ListPanel({
   onClose(): void;
 }): React.JSX.Element {
   const here = LIST_TABS.filter((t) => ({ queue, presets, playlists, favorites })[t.id] != null);
-  const [tab, setTab] = useState<ListTab>(here[0]?.id ?? "queue");
+  const [tab, setTab] = useState<ListTab>(() => takeAskedTab() ?? here[0]?.id ?? "queue");
   // the chosen tab while it has something to show, else the first that does
   const showing: ListTab = here.some((t) => t.id === tab) ? tab : (here[0]?.id ?? "queue");
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
@@ -1495,6 +1623,9 @@ export function SleepControls({
 export function ControlsSetting(): React.JSX.Element | null {
   const control = useControl();
   const [lockedHere, setLocked] = useLocked();
+  // the remote layout is a phone's, its switch shown there alone
+  const [remoteOn, setRemote] = useRemoteLayout();
+  const phone = isPhone();
   if (control.state === "off") return null;
   const hint =
     control.state === "declined"
@@ -1512,6 +1643,18 @@ export function ControlsSetting(): React.JSX.Element | null {
           Lock
         </label>
       </SettingLine>
+      {phone && control.state === "allowed" && (
+        <SettingLine
+          touch
+          label="Remote"
+          hint="Held upright, the buttons stay up, with the queue, presets, playlists, favorites, Library and Radio a tap away."
+        >
+          <label className="flex items-center gap-2.5">
+            <Switch size="lg" checked={remoteOn} onChange={setRemote} />
+            Remote layout
+          </label>
+        </SettingLine>
+      )}
     </div>
   );
 }

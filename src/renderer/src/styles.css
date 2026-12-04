@@ -1550,6 +1550,15 @@ html.display-page body {
   .display-page:has([data-display-clock]) [data-display-stack] {
     --phone-band: 178px;
   }
+  /* the phone remote (display/page): the tiles over the buttons take two rows more of the band,
+     and the cover gives way to them */
+  .display-page [data-page-remote] [data-display-stack] {
+    --phone-band: 296px;
+    --display-art: min(64vw, 30dvh) !important;
+  }
+  .display-page:has([data-display-clock]) [data-page-remote] [data-display-stack] {
+    --phone-band: 324px;
+  }
   .display-page:has([data-display-clock]) [data-display-lyric] {
     bottom: 5.75rem;
   }

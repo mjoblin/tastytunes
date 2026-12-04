@@ -49,6 +49,8 @@ const HERE = {
   presetsView: isView,
   playlistsView: isView,
   favoritesView: isView,
+  // the phone remote layout, on or off (display/PageTransport)
+  remoteLayout: isBool,
   // and its Library's view and orders (display/PageLibrary)
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
@@ -61,6 +63,7 @@ type Here = {
   presetsView?: ListView;
   playlistsView?: ListView;
   favoritesView?: ListView;
+  remoteLayout?: boolean;
   libraryTab?: LibraryTab;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
@@ -163,6 +166,21 @@ export function keepListView(tab: ListTab, view: ListView): void {
   const patch: Partial<Here> = {};
   patch[VIEW_KEY[tab]] = view;
   keepHere(patch);
+}
+
+/** A phone, by its touch and its size: the remote layout's first setting there. */
+export const isPhone = (): boolean =>
+  typeof window !== "undefined" &&
+  window.matchMedia?.("(pointer: coarse)").matches === true &&
+  Math.min(window.screen.width, window.screen.height) <= 520;
+
+/** Whether this screen shows the phone remote layout: as it chose, else on for a phone. */
+export function remoteLayout(): boolean {
+  return here().remoteLayout ?? isPhone();
+}
+
+export function keepRemoteLayout(on: boolean): void {
+  keepHere({ remoteLayout: on });
 }
 
 /** How this screen's Library opens: the view and each view's order as last chosen here, else
