@@ -22,6 +22,10 @@ let loadedBuild: string | null = null;
 
 /** About two missed pings (PING_MS, 5 s). */
 const LOST_MS = 12_000;
+/** The watch's own tick, and how late one may come before the page's timers were frozen (a phone
+ *  locked, a tab in the background): a tick that late is the page waking, not the app gone quiet. */
+const WATCH_MS = 2_000;
+const LATE_MS = 3 * WATCH_MS;
 const AGAIN_MS = 3_000;
 
 const listeners = new Set<(msg: PushMessage) => void>();
@@ -108,8 +112,29 @@ export function followApp(follow: Follow): () => void {
     };
   }
 
+  /** THE PAGE WAKING (a phone unlocked, a tab brought back): its timers were frozen, so the silence
+   *  it measures is its own sleep, not the app's. The channel opens again first, and the app has
+   *  LOST_MS to answer before the page calls it lost (it went straight to "can't reach" and closed
+   *  what was open, every time a phone in a pocket was taken out). */
+  let tickedAt = Date.now();
+  const woke = (): void => {
+    const now = Date.now();
+    tickedAt = now;
+    if (heard) heardAt = now;
+    open();
+  };
+  const visible = (): void => {
+    if (document.visibilityState === "visible" && Date.now() - heardAt >= LOST_MS) woke();
+  };
+  document.addEventListener("visibilitychange", visible);
   const watch = setInterval(() => {
     const now = Date.now();
+    const late = now - tickedAt >= LATE_MS;
+    tickedAt = now;
+    if (late && now - heardAt >= LOST_MS) {
+      woke();
+      return;
+    }
     if (heard) {
       if (now - heardAt < LOST_MS) return;
       heard = false;
@@ -121,10 +146,11 @@ export function followApp(follow: Follow): () => void {
     // and while nothing is heard, again every LOST_MS: a connection that opened and died before
     // its snapshot would otherwise wait on the browser's own timeout
     if (now - openedAt >= LOST_MS) open();
-  }, 2_000);
+  }, WATCH_MS);
   open();
   return () => {
     ended = true;
+    document.removeEventListener("visibilitychange", visible);
     clearInterval(watch);
     clearTimeout(again);
     drop();
