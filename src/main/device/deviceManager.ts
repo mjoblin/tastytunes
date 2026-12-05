@@ -86,7 +86,7 @@ import {
   renamedSlotFacts,
   slotsAfterMove,
 } from "./presetSlots";
-import { RecallWatch, recallSignature } from "./recallWatch";
+import { RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
 import { checkDocument, checkFrame } from "./frameCheck";
 import { appLog } from "../app/appLog";
 
@@ -619,9 +619,14 @@ export class DeviceManager {
         // or main's own for every caller (read before this recall becomes the last), and the
         // app's own last recall still playing says so too
         const lit = cmd.alreadyPlaying === true || this.litPresetsNow().has(cmd.presetId);
-        const already =
-          lit ||
-          (this.lastRecalledPresetId === cmd.presetId && this.cache.playState?.state === "play");
+        // never a recall that came to nothing: what plays is what played before it (recallWatch)
+        const already = recallsWhatPlays(
+          lit,
+          this.lastRecalledPresetId,
+          cmd.presetId,
+          this.cache.playState?.state === "play",
+          this.deadPresets.includes(cmd.presetId),
+        );
         // recalled again, it is given another chance, AND SAID AT ONCE, before the recall's own
         // push: the windows cleared only their own click's mark and a second screen heard it with
         // the next unrelated update, so a mark from an earlier try stood over this one
