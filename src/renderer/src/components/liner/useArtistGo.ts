@@ -32,8 +32,9 @@ function artistKeys(pools: readonly MediaIndexPools[]): Set<string> {
  * no artist pages of its own, always their Liner Notes.
  */
 export function useArtistGo(): {
-  /** Leads to the artist's page: the Library's, else their Liner Notes. */
-  go(name: string): void;
+  /** Leads to the artist's page: the Library's, else their Liner Notes; by their id where it's
+   *  known (always their Liner Notes then: a Library page by the name could be a namesake's). */
+  go(name: string, mbid?: string | null): void;
   /** Whether the library has a page for them (never on a second screen). */
   has(name: string): boolean;
 } {
@@ -44,6 +45,11 @@ export function useArtistGo(): {
   const has = (name: string): boolean => !page && keys?.has(nameKey(name)) === true;
   return {
     has,
-    go: (name) => (has(name) ? openArtistInLibrary(name) : setLinerHold({ artist: name })),
+    go: (name, mbid) =>
+      mbid
+        ? setLinerHold({ artist: name, mbid })
+        : has(name)
+          ? openArtistInLibrary(name)
+          : setLinerHold({ artist: name }),
   };
 }

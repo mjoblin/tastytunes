@@ -167,7 +167,7 @@ export function RecordLeaf({
                   <NameLink
                     kind="artist"
                     name={artist}
-                    onGo={() => goArtist(artist)}
+                    onGo={() => goArtist(artist, subject.artistId)}
                     className="hover:text-ink hover:underline underline-offset-2"
                     data-liner-name="artist"
                   />

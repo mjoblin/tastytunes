@@ -1,5 +1,6 @@
-import type { AlbumKind, ArtistAlbum, MediaNode } from "@shared/model";
+import type { AlbumKind, ArtistAlbum } from "@shared/model";
 import { useStore } from "@/store";
+import { missingAlbumHold } from "./missingHold";
 import { albumNodeOf } from "@/lib/mediaRef";
 
 /** One album of a kind, as an album's card names it (this one, the band chart's AlbumPeek);
@@ -23,29 +24,13 @@ export const KIND_ONE: Record<AlbumKind, string | null> = {
 export function useAlbumOpen(
   /** Whose albums these are: the artist a missing album is held under. */
   artist: string | null,
+  /** Their MusicBrainz id, where their shelf was asked by it: the missing album's page asks by it
+   *  too (its discography strip, its artist's name), never the name's best match. */
+  artistId: string | null = null,
 ): (album: ArtistAlbum) => void {
   const setLinerHold = useStore((s) => s.setLinerHold);
   return (album) =>
     setLinerHold(
-      album.copy
-        ? { album: albumNodeOf(album.copy) }
-        : { album: missingAlbumNode(album, artist), group: album.id },
+      album.copy ? { album: albumNodeOf(album.copy) } : missingAlbumHold(album, artist, artistId),
     );
-}
-
-/** A stand-in node for an album the library doesn't have, from the artist's albums' row. */
-export function missingAlbumNode(album: ArtistAlbum, artist: string | null): MediaNode {
-  return {
-    id: `musicbrainz:${album.id}`,
-    parentId: null,
-    title: album.title,
-    upnpClass: "object.container.album.musicAlbum",
-    isContainer: true,
-    artUrl: album.cover,
-    artist,
-    album: null,
-    year: album.year != null ? String(album.year) : null,
-    trackNumber: null,
-    durationSecs: null,
-  };
 }

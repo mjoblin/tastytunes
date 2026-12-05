@@ -28,14 +28,17 @@ import { useAlbumOpen } from "./AlbumCard";
 export function ArtistRun({
   albums,
   artist,
+  artistId = null,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
   /** Whose they are (a missing album's page is held under them). */
   artist: string;
+  /** Their MusicBrainz id, where they're held by it. */
+  artistId?: string | null;
 }): React.JSX.Element | null {
   // a cover opens its album's page (useAlbumOpen), in the library or not
-  const openAlbum = useAlbumOpen(artist);
+  const openAlbum = useAlbumOpen(artist, artistId);
   const { present, shown, toggle } = useAlbumKinds(albums);
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
@@ -194,7 +197,7 @@ export function useArtistAlbums(
 ): ArtistAlbum[] | null | undefined {
   // asked once the subject has settled (useSettledAsk); undefined while asked, null when
   // MusicBrainz lists none; by the artist's MusicBrainz id where the screen holds them by it (S338)
-  const mbid = subject?.held === "artist" ? (subject.artistId ?? null) : null;
+  const mbid = subject?.artistId ?? null;
   return useSettledAsk(
     "artist-albums",
     subject,

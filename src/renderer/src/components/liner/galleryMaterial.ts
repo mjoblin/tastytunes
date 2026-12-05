@@ -74,15 +74,19 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const scans = usePictures(scanUrls, SCAN_PX);
   const lines = useAlbumLoudness(on && copy ? copy.tracks : NO_TRACKS);
   const name = on && !subject.compilation ? (subject.notes.artist ?? subject.artist) : null;
-  const about = useArtistAbout(name ?? "", on && !!name && settled);
-  const logo = useArtistLogo(name ?? "", about.status === "ready");
+  // a person held by their MusicBrainz id: their notes, logo and backdrop asked by it, as the
+  // Gallery's albums are (a namesake's photo and logo had shown over their albums)
+  const mbid = on ? (subject.artistId ?? null) : null;
+  const about = useArtistAbout(name ?? "", on && !!name && settled, mbid);
+  const logo = useArtistLogo(name ?? "", about.status === "ready", mbid);
   const [mark] = usePictures(
     useMemo(() => (logo ? [logo.src] : []), [logo]),
     MARK_PX,
   );
   // their photo: the Wikipedia image a person chose, else (nothing chosen) the article's own lead
   // picture; a cover or a file of their own chosen is not a photo to show large
-  const chosen = useArtistChoice(name ?? "");
+  // a picture chosen for the name is the library's artist's: never for a person held by id
+  const chosen = useArtistChoice(mbid ? "" : (name ?? ""));
   const photoUrl = !name
     ? null
     : chosen
@@ -99,7 +103,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     PHOTO_PX,
   );
   // with a fanart.tv key: the backdrop where no Commons photo with its credit is, and the disc
-  const backdrop = useArtistBackdrop(on ? subject : null, on ? name : null);
+  const backdrop = useArtistBackdrop(on ? subject : null, on ? name : null, mbid);
   const backdropUrl = !photoPicture && !credit ? (backdrop?.url ?? null) : null;
   const [backdropPicture] = usePictures(
     useMemo(() => (backdropUrl ? [backdropUrl] : []), [backdropUrl]),

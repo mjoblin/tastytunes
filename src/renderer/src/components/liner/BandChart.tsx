@@ -27,17 +27,20 @@ export function BandChart({
   albums,
   facts,
   artist,
+  artistId = null,
 }: {
   albums: ArtistAlbum[] | null | undefined;
   facts: MbArtistFacts | null;
   /** Whose albums they are (a missing album's page is held under them). */
   artist: string;
+  /** Their MusicBrainz id, where they're held by it. */
+  artistId?: string | null;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const saveSettings = useStore((s) => s.saveSettings);
   // a cover opens its album's page (useAlbumOpen), in the library or not
-  const openAlbum = useAlbumOpen(artist);
+  const openAlbum = useAlbumOpen(artist, artistId);
   const { shown } = useAlbumKinds(albums);
   const [attach, width] = useWidth();
   // the cover under the pointer or reached by Tab, its card shown (AlbumPeek)

@@ -297,7 +297,7 @@ export function TheArtist({
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
   // held by their MusicBrainz id (a name in credits or a lineup, S338): every lookup asks by it
-  const mbid = subject.held === "artist" ? (subject.artistId ?? null) : null;
+  const mbid = subject.artistId ?? null;
   const { status, info } = useArtistAbout(name ?? "", settled && !!name, mbid);
   const albums = useArtistAlbums(subject, name);
   // whether the library has a page for them, for where their name leads (useArtistGo)
@@ -383,7 +383,7 @@ export function TheArtist({
           />
         </div>
       </div>
-      <ArtistRun albums={albums} artist={name} />
+      <ArtistRun albums={albums} artist={name} artistId={mbid} />
       {albums !== undefined && (
         <ArtistShelf
           name={name}
@@ -393,7 +393,12 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
-      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} artist={name} />
+      <BandChart
+        albums={albums}
+        facts={info.musicbrainzFacts ?? null}
+        artist={name}
+        artistId={mbid}
+      />
       <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
       {/* your own listening last: the artist's story first (0.18.0) */}

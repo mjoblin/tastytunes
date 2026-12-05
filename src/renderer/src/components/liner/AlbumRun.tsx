@@ -34,7 +34,7 @@ export function AlbumRun({
   const albums = useArtistAlbums(subject, subject.artist);
   const { shown } = useAlbumKinds(albums);
   // a cover opens its album's page (useAlbumOpen), in the library or not
-  const openAlbum = useAlbumOpen(subject.artist);
+  const openAlbum = useAlbumOpen(subject.artist, subject.artistId ?? null);
   const [over, setOver] = useState<string | null>(null);
   // a compilation's artist is everyone on it: no run of theirs to place it in
   if (subject.compilation || !albums?.length) return null;

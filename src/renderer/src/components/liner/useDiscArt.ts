@@ -26,11 +26,13 @@ export function useDiscArt(subject: LinerSubject | null, copy: TrackOnCopy | nul
 export function useArtistBackdrop(
   subject: LinerSubject | null,
   name: string | null,
+  /** A person held by their MusicBrainz id: asked by it, kept apart from the name's. */
+  mbid: string | null = null,
 ): { url: string; credit: string | null } | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
+  const key = notesOn && name ? (mbid ? `${name}\u0000${mbid}` : name) : null;
   return (
-    useSettledAsk("artist-backdrop", subject, notesOn ? name : null, () =>
-      tt.artistBackdrop(name ?? ""),
-    ) ?? null
+    useSettledAsk("artist-backdrop", subject, key, () => tt.artistBackdrop(name ?? "", mbid)) ??
+    null
   );
 }

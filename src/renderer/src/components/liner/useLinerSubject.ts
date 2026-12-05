@@ -237,6 +237,7 @@ function heldSubject(hold: LinerHold): LinerSubject {
       held: "album",
       group: hold.group ?? null,
       year: a.year ?? null,
+      artistId: hold.artistMbid ?? null,
     };
   }
   return {
