@@ -20,16 +20,15 @@ export const holdsAwake = (f: {
  *  for a tap to start it). */
 export type AwakeHow = "lock" | "video" | "waiting";
 
-/** What the page says of its hold, in its Settings row (display/awake): held now, waiting for a tap
- *  to start, or off until the music plays; nothing with the switch off. */
+/** What the page says of its hold, in its Settings row (display/awake), only where it isn't holding
+ *  with its switch on: waiting for a tap to start, or off until the music plays. Holding, the
+ *  switch says it ("On now." beside it said it twice); with the switch off, nothing. */
 export const awakeWords = (on: boolean, how: AwakeHow | null): string | null =>
-  !on
+  !on || how === "lock" || how === "video"
     ? null
-    : how === "lock" || how === "video"
-      ? "On now."
-      : how === "waiting"
-        ? "Tap the page once to start it."
-        : "Off until music plays.";
+    : how === "waiting"
+      ? "Tap the page once to start it."
+      : "Off until music plays.";
 
 /** How many times a minute a stopped video is played again on its own before it waits for a tap. */
 export const REPLAYS_A_MINUTE = 3;

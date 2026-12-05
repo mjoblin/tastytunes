@@ -356,7 +356,7 @@ function Page(): React.JSX.Element {
           <DisplayMode />
           {/* the hold waiting for a tap while the music plays: said on the page till the first */}
           {awakeHow === "waiting" && going && <AwakeCue />}
-          <PageTransport shown={transportShown} layers={layers} remote={remote} />
+          <PageTransport shown={transportShown} layers={layers} remote={remote} putAway={putAway} />
           <ScenePanel
             own={own}
             appScene={appScene}
@@ -407,7 +407,13 @@ function Page(): React.JSX.Element {
         </>
       ) : (
         <div data-display-asleep className="relative h-full w-full bg-black">
-          <SleepControls heard={heard} shown={shown} listOpen={queueOpen} onList={setQueueOpen} />
+          <SleepControls
+            heard={heard}
+            shown={shown}
+            listOpen={queueOpen}
+            onList={setQueueOpen}
+            putAway={putAway}
+          />
         </div>
       )}
     </div>

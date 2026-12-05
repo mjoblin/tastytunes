@@ -145,6 +145,7 @@ export function PageTransport({
   shown,
   layers,
   remote = false,
+  putAway,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
@@ -153,6 +154,9 @@ export function PageTransport({
   layers: PageLayers;
   /** The phone remote layout (display/page): the tiles over the buttons, which stay up. */
   remote?: boolean;
+  /** Put the page's buttons away at once (display/touch): the list closed by its X, or a tap
+   *  beside it, comes back to the plain display, as the Settings panel does. */
+  putAway?: () => void;
 }): React.JSX.Element | null {
   const queueOpen = layers.layer === "list";
   const sleepOpen = layers.layer === "sleep";
@@ -255,7 +259,10 @@ export function PageTransport({
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
           open={queueOpen}
           faded={listFade.faded}
-          onClose={() => onQueue(false)}
+          onClose={() => {
+            onQueue(false);
+            putAway?.();
+          }}
         />
       )}
       {vol && volumeFade.mounted && (
@@ -517,12 +524,15 @@ export function SleepControls({
   shown,
   listOpen,
   onList,
+  putAway,
 }: {
   /** Whether the app is heard (display/live): unheard, no controls are drawn from its last word. */
   heard: boolean;
   shown: boolean;
   listOpen: boolean;
   onList(open: boolean): void;
+  /** Put the page's buttons away at once, the presets' list closed (display/touch). */
+  putAway?: () => void;
 }): React.JSX.Element {
   const control = useControl();
   const [lockedHere] = useLocked();
@@ -574,7 +584,10 @@ export function SleepControls({
           bottom={`calc(${bottom} + ${groupH + 12}px)`}
           open={listOpen}
           faded={presetsFade.faded}
-          onClose={() => onList(false)}
+          onClose={() => {
+            onList(false);
+            putAway?.();
+          }}
         />
       )}
       <div

@@ -16,9 +16,9 @@ describe("a second screen kept on", () => {
 });
 
 describe("what the page says of keeping its screen on", () => {
-  it("says it holds, waits for a tap, or is off until music plays; nothing with the switch off", () => {
-    expect(awakeWords(true, "video")).toBe("On now.");
-    expect(awakeWords(true, "lock")).toBe("On now.");
+  it("says it waits for a tap, or is off until music plays; nothing holding or with the switch off", () => {
+    expect(awakeWords(true, "video")).toBeNull();
+    expect(awakeWords(true, "lock")).toBeNull();
     expect(awakeWords(true, "waiting")).toBe("Tap the page once to start it.");
     expect(awakeWords(true, null)).toBe("Off until music plays.");
     expect(awakeWords(false, "video")).toBeNull();
