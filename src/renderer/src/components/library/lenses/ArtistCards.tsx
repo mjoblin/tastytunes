@@ -107,8 +107,10 @@ export function AzRail({
           className={cx(
             touch
               ? cx(
-                  "min-h-0 max-h-7 flex-1 basis-0 w-7 text-[11px] [-webkit-tap-highlight-color:transparent] transition-colors duration-150",
-                  l === current ? "font-semibold text-accent" : "font-medium text-faint",
+                  "min-h-0 max-h-7 flex-1 basis-0 w-7 rounded-full text-[11px] [-webkit-tap-highlight-color:transparent] transition-colors duration-150",
+                  // the letter the grid is at, a filled disc: in the accent's ink alone it was
+                  // hard to find across the room
+                  l === current ? "bg-accent font-bold text-bg" : "font-medium text-faint",
                 )
               : "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
             quiet

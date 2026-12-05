@@ -12,7 +12,7 @@ import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
-import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
+import { sheetCloseLabel } from "./sheetClose";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -118,15 +118,8 @@ export function PageLiner({
       data-page-liner
       className="absolute inset-0 z-[60] bg-bg"
       {...swipe}
-      // A TAP OUTSIDE THE PANEL CLOSES IT, as a sheet's backdrop does: on the wash around it, not
-      // on the panel, the header and its tabs, or any control (and never on what opens over the
-      // page, a card or the reader: not within this element)
-      onClick={(e) => {
-        const t = e.target as HTMLElement;
-        if (!page.current?.contains(t)) return;
-        if (t.closest(SHEET_KEEPS)) return;
-        onClose();
-      }}
+      // CLOSED BY ITS X ALONE (0.18.0), Liner Notes as the full-width Library and Radio are: a tap
+      // on the wash around Liner Notes' panel had closed it, a stray touch losing the page
     >
       <AmbientArt src={washOn ? (wash ?? null) : null} />
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">

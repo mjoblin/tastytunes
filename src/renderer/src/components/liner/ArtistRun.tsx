@@ -46,8 +46,8 @@ export function ArtistRun({
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
       <div className="microlabel text-dim">Discography</div>
-      {/* the app's own toggle chips (chrome/Chip), a chosen kind in the accent, a finger's size
-          on a second screen */}
+      {/* the app's own toggle chips (chrome/Chip), a chosen kind in the accent; on a second screen
+          a step under the tabs (mid: the tabs' own size stood too tall) */}
       {present.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of album">
           {KINDS.filter(([k]) => present.includes(k)).map(([k, label]) => {
@@ -57,7 +57,7 @@ export function ArtistRun({
                 key={k}
                 type="button"
                 state={on ? "active" : "idle"}
-                size={onDisplayPage() ? "touch" : "md"}
+                size={onDisplayPage() ? "mid" : "md"}
                 aria-pressed={on}
                 onClick={() => toggle(k)}
                 className="gap-1.5 motion-safe:active:scale-95"

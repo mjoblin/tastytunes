@@ -132,8 +132,9 @@ export function Chip({
   ...rest
 }: {
   state?: "idle" | "active" | "open" | "disabled";
-  /** "touch": a finger's size, for a page on a tablet, 44px tall (Segmented's touch size). */
-  size?: "md" | "touch";
+  /** "touch": a finger's size, for a page on a tablet, 44px tall (Segmented's touch size); "mid":
+   *  a section's own choices on a page, 36px (Segmented's mid). */
+  size?: "md" | "mid" | "touch";
   className?: string;
   children?: React.ReactNode;
 } & Omit<
@@ -148,7 +149,9 @@ export function Chip({
         // filter box read as a different row
         size === "touch"
           ? "inline-flex items-center rounded-full h-11 px-4 text-[14px] ring-1 transition-all"
-          : "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
+          : size === "mid"
+            ? "inline-flex items-center rounded-full h-9 px-3.5 text-[13px] ring-1 transition-all"
+            : "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
         state === "disabled"
           ? "ring-edge/60 bg-panel/40 text-faint/50 cursor-default"
           : state === "active"

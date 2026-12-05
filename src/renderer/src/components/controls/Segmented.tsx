@@ -37,8 +37,9 @@ export function Segmented<T extends string | number | boolean>({
   className?: string;
   /** Inside a ModalShell: no hover transition (its note: they crawl over the blur). */
   modal?: boolean;
-  /** "touch": a finger's size, for a page on a tablet (display/ScenePanel), 44px tall. */
-  size?: "md" | "touch";
+  /** "touch": a finger's size, for a page on a tablet (display/ScenePanel), 44px tall; "mid": a
+   *  section's own choice on a page (Liner Notes' lineup), 36px, a step under a screen's tabs. */
+  size?: "md" | "mid" | "touch";
   /** Every option as wide as the widest, its label centered (a few tabs naming one thing's
    *  views, Liner Notes', where tabs of differing widths read as uneven). */
   even?: boolean;
@@ -47,12 +48,15 @@ export function Segmented<T extends string | number | boolean>({
   tipBelow?: boolean;
 }): React.JSX.Element {
   const touch = size === "touch";
+  const mid = size === "mid";
   return (
     <div
       className={cx(
         touch
           ? "no-drag h-11 rounded-lg ring-1 ring-edge bg-panel/70 p-0.5"
-          : "no-drag h-8 rounded-lg ring-1 ring-edge bg-panel/70 p-0.5",
+          : mid
+            ? "no-drag h-9 rounded-lg ring-1 ring-edge bg-panel/70 p-0.5"
+            : "no-drag h-8 rounded-lg ring-1 ring-edge bg-panel/70 p-0.5",
         // equal columns, each the widest label's width, in a box no wider than they need
         even ? "grid grid-flow-col auto-cols-[1fr]" : "flex",
         className,
@@ -72,10 +76,12 @@ export function Segmented<T extends string | number | boolean>({
             // one line always: a two-word label ("All songs") broke in two in a narrow header
             touch
               ? "flex items-center justify-center gap-1.5 px-4 rounded-md text-[14px] whitespace-nowrap motion-safe:active:scale-95"
-              : cx(
-                  "flex items-center gap-1.5 px-3 rounded-md text-[12px] whitespace-nowrap",
-                  even && "justify-center",
-                ),
+              : mid
+                ? "flex items-center justify-center gap-1.5 px-3.5 rounded-md text-[13px] whitespace-nowrap motion-safe:active:scale-95"
+                : cx(
+                    "flex items-center gap-1.5 px-3 rounded-md text-[12px] whitespace-nowrap",
+                    even && "justify-center",
+                  ),
             !modal && "transition-colors",
             opt.tip && (tipBelow ? "tip-bottom" : "tip-top"),
             // dimmed by its color, not the button's opacity, which faded its tip with it

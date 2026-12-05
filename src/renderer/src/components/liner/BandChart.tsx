@@ -87,12 +87,12 @@ export function BandChart({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="microlabel text-dim">{solo ? "Timeline" : "Lineup"}</div>
-        {/* the app's one exclusive choice (controls/Segmented), the chosen one in the accent, a
-            finger's size on a second screen as the tabs above are */}
+        {/* the app's one exclusive choice (controls/Segmented), the chosen one in the accent; on a
+            second screen a step under the tabs above (mid: the tabs' own size stood too tall) */}
         {!solo && (
           <Segmented<"member" | "instrument">
             className="w-fit"
-            size={onDisplayPage() ? "touch" : "md"}
+            size={onDisplayPage() ? "mid" : "md"}
             value={by}
             onChange={(k) => void saveSettings({ linerBandChartBy: k })}
             options={[
