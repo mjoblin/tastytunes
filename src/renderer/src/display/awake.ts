@@ -30,3 +30,15 @@ export const awakeWords = (on: boolean, how: AwakeHow | null): string | null =>
       : how === "waiting"
         ? "Tap the page once to start it."
         : "Off until music plays.";
+
+/** How many times a minute a stopped video is played again on its own before it waits for a tap. */
+export const REPLAYS_A_MINUTE = 3;
+
+/**
+ * WHETHER A STOPPED VIDEO MAY BE PLAYED AGAIN UNASKED (0.18.0): a pause from outside is played
+ * through at once (the hold kept), but not without end: where something keeps taking its sound away
+ * (an iPad and a Mac passing headphones back and forth, each taking them as the other started), a
+ * replay each time made the two fight over them. A few a minute, then it waits for a tap.
+ */
+export const mayReplay = (times: readonly number[], now: number): boolean =>
+  times.filter((t) => now - t < 60_000).length < REPLAYS_A_MINUTE;

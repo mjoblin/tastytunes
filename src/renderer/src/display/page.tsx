@@ -265,7 +265,7 @@ function Page(): React.JSX.Element {
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
-  const shown = useTouchShown(layer != null, closeLayers, linerOpen, remote);
+  const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
   const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
@@ -365,7 +365,11 @@ function Page(): React.JSX.Element {
             scenes={SCENES_HERE}
             shown={shown}
             open={panelOpen}
-            onOpen={(open) => setLayer("panel", open)}
+            // closed (its X, or a tap beside it), back to the plain display, the buttons put away
+            onOpen={(open) => {
+              setLayer("panel", open);
+              if (!open) putAway();
+            }}
             onAwake={setPanelInUse}
             extra={
               <>

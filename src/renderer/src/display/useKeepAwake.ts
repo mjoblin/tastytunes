@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { useEffect, useState } from "react";
 import silent from "./media/silent.mp4?inline";
-import type { AwakeHow } from "./awake";
+import { mayReplay, type AwakeHow } from "./awake";
 
 /** The wake lock's part of the browser, where it offers one (a secure page). */
 type WakeLockSentinelLike = {
@@ -26,8 +26,14 @@ type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinelLike> };
  * looping, the second parked off the page's edge; an iPad slept through both.
  *
  * THE STATE IS THE VIDEO'S OWN: its playing event holds, and its pause, end or error is played
- * again at once (a video a touch has started plays again without one); refused, it waits for a
- * touch again. With sound a browser starts it only from a touch: until one comes it is waiting,
+ * again at once (a video a touch has started plays again without one), a few times a minute at most
+ * (display/awake mayReplay); refused, or past that, it waits for a touch again.
+ *
+ * ITS SOUND IS AMBIENT where the browser lets a page say so (navigator.audioSession): mixed in,
+ * never taking the tablet's audio. Taking it, the video paused other sound on the tablet, showed in
+ * its Now Playing (a player on the lock screen, its play button for a silence), and drew a pair of
+ * wireless headphones over from another device, which took them back, its pause played again: the
+ * two fought over them. With sound a browser starts it only from a touch: until one comes it is waiting,
  * and the next real lift starts it (the page's own clicks, display/fastTap, aren't). Hidden, the
  * browser lets go of both; in front again, it is taken again.
  */
@@ -64,6 +70,10 @@ export function useKeepAwake(hold: boolean): AwakeHow | null {
     const onStopped = (): void => {
       if (!live || document.visibilityState !== "visible") return;
       setHow("waiting");
+      // played again unasked a few times a minute at most; past that, a tap starts it
+      const now = Date.now();
+      if (!mayReplay(replays, now)) return waitForTouch();
+      replays = [...replays.filter((t) => now - t < 60_000), now];
       playVideo();
     };
     const start = async (): Promise<void> => {
@@ -120,11 +130,28 @@ export function useKeepAwake(hold: boolean): AwakeHow | null {
 /** How long before its end the video is stepped back to its start: once a minute, never a loop. */
 const STEP_BACK_BEFORE_S = 1.5;
 
+/** When the video was last played again unasked (mayReplay counts the last minute's). */
+let replays: number[] = [];
+
+/** The page's audio, said to be ambient where the browser lets it (navigator.audioSession, not
+ *  only on a secure page): mixed with the tablet's other sound, never taking it. */
+type AudioSessionLike = { type: string };
+function soundAmbient(): void {
+  const session = (navigator as Navigator & { audioSession?: AudioSessionLike }).audioSession;
+  if (!session) return;
+  try {
+    session.type = "ambient";
+  } catch {
+    // a browser that refuses the type: the video's sound takes the audio, as before
+  }
+}
+
 /** ONE VIDEO FOR THE PAGE'S LIFE, paused when let go and played again when held: a browser lets a
  *  video a touch has started play again without one, where a new one would wait for another. */
 let video: HTMLVideoElement | null = null;
 function silentVideo(): HTMLVideoElement {
   if (video) return video;
+  soundAmbient();
   const v = document.createElement("video");
   v.playsInline = true;
   v.setAttribute("playsinline", "");

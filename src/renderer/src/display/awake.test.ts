@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awakeWords, holdsAwake } from "./awake";
+import { awakeWords, holdsAwake, mayReplay } from "./awake";
 
 const playing = { on: true, resting: false, dark: false };
 
@@ -22,5 +22,16 @@ describe("what the page says of keeping its screen on", () => {
     expect(awakeWords(true, "waiting")).toBe("Tap the page once to start it.");
     expect(awakeWords(true, null)).toBe("Off until music plays.");
     expect(awakeWords(false, "video")).toBeNull();
+  });
+});
+
+describe("a stopped video played again unasked", () => {
+  it("is played again a few times a minute, then waits for a tap", () => {
+    const now = 1_000_000;
+    expect(mayReplay([], now)).toBe(true);
+    expect(mayReplay([now - 5_000, now - 2_000], now)).toBe(true);
+    expect(mayReplay([now - 9_000, now - 5_000, now - 2_000], now)).toBe(false);
+    // a minute on, the old ones no longer count
+    expect(mayReplay([now - 70_000, now - 65_000, now - 2_000], now)).toBe(true);
   });
 });

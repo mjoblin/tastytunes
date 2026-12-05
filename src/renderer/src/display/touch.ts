@@ -75,7 +75,13 @@ export function useTouchShown(
   onIdle?: () => void,
   covered = false,
   standing = false,
-): boolean {
+): {
+  /** The page's buttons show. */
+  shown: boolean;
+  /** Put them away at once: a panel closed by its X, or a tap beside it, comes back to the plain
+   *  display, not to the buttons a touch shows (they had stood four seconds more). */
+  putAway(): void;
+} {
   const [shown, setShown] = useState(false);
   const coveredRef = useRef(covered);
   coveredRef.current = covered;
@@ -205,5 +211,11 @@ export function useTouchShown(
       if (timer.current) clearTimeout(timer.current);
     };
   }, [show, later]);
-  return shown;
+  const putAway = useCallback((): void => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    down.current = false;
+    show(false);
+  }, [show]);
+  return { shown, putAway };
 }
