@@ -5,7 +5,7 @@ import {
   type MediaFormat,
   type MediaNode,
 } from "@shared/model";
-import { compareRecentlyAdded } from "@shared/recentlyAdded";
+import { compareRecentlyAdded, knownRecent } from "@shared/recentlyAdded";
 import { nameKey } from "@shared/keys";
 
 // The library lenses: OUR views over the union of every ready index —
@@ -342,12 +342,7 @@ export function orderArtists<A extends { albums: readonly MediaNode[] }>(
     out.sort((a, b) => (plays.get(b) ?? 0) - (plays.get(a) ?? 0));
   } else if (sort === "added") {
     const newest = new Map(
-      out.map((a) => [
-        a,
-        a.albums
-          .filter((x) => (x.addedAt ?? 0) > 0 || x.recentRank != null)
-          .sort(compareRecentlyAdded)[0] ?? null,
-      ]),
+      out.map((a) => [a, a.albums.filter(knownRecent).sort(compareRecentlyAdded)[0] ?? null]),
     );
     out.sort((a, b) => {
       const x = newest.get(a) ?? null;

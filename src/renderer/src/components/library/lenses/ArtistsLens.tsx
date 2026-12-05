@@ -12,6 +12,8 @@ import { useWidth } from "@/hooks/useWidth";
 import { useStore } from "@/store";
 import { scrollToVisible } from "@/lib/scroll";
 import { useWindowedList } from "@/hooks/useWindowedList";
+import { knownEnd, knownRecent } from "@shared/recentlyAdded";
+import { SORT_BREAK_H, SortBreak } from "./SortBreak";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { isAlbumClass } from "@/lib/media";
@@ -203,6 +205,20 @@ export function ArtistsLens({
       ),
     [baseArtists, mem.filter, sort, reversed, play],
   );
+  // RECENTLY ADDED'S KNOWN PART ENDS HERE (lenses/SortBreak): the artists with an album the app
+  // knows arrived lately, then a heading before the rest, by name
+  const breakAt = useMemo(
+    () =>
+      sort === "added" && !reversed
+        ? knownEnd(shownArtists, (a) => a.albums.some(knownRecent))
+        : null,
+    [sort, reversed, shownArtists],
+  );
+  const artistKinds = useMemo(
+    () =>
+      breakAt == null ? undefined : shownArtists.map((_, i) => (i === breakAt ? "headed" : "row")),
+    [shownArtists, breakAt],
+  );
 
   // Resolve the selection against the FILTERED list: filtering the selected
   // artist out empties the albums/tracks columns rather than showing content
@@ -281,8 +297,10 @@ export function ArtistsLens({
   const win = useWindowedList({
     scrollRef: artistsColRef,
     count: shownArtists.length,
-    itemSelector: "[data-lens-artist-row]",
-    estimate: 52,
+    // each row's wrap: the one a break heads holds its heading too (a taller kind)
+    itemSelector: "[data-lens-artist-item]",
+    kinds: artistKinds,
+    estimate: breakAt == null ? 52 : { row: 52, headed: 52 + SORT_BREAK_H },
     overscan: 12,
     enabled: shownArtists.length > WINDOW_ARTISTS_ABOVE,
   });
@@ -528,6 +546,7 @@ export function ArtistsLens({
           onRevealed={() => {
             artistsMem.reveal = null;
           }}
+          breakAt={breakAt}
         />
       ) : (
         <div
@@ -576,113 +595,122 @@ export function ArtistsLens({
                     const selected = a.key === mem.artist;
                     const playing = a.key === playingArtistKey;
                     const menuOpen = actions.menuNodeId === `lens-artist:${a.key}`;
+                    const headed = win.first + j === breakAt;
                     return (
                       <div
                         key={a.key}
-                        {...artistKeys.item(win.first + j)}
-                        ref={(el) => {
-                          if (selected && el) selectedRowRef.current = el;
-                        }}
-                        data-artist-row={a.name}
-                        onClick={() => {
-                          setMem({ artist: selected ? null : a.key, album: null });
-                          slideTo("artists");
-                        }}
-                        // a double-click opens the artist's page (the page re-selects the
-                        // artist, so the two clicks' toggle never shows on the way back)
-                        onDoubleClick={() => onOpenArtistPage?.(a.name)}
-                        // right-click = the ⋯ (the app-wide rule): the artist menu — the
-                        // pivot and Info. A lens artist is content identity, not a
-                        // node, so one is synthesized: the entity's server (or the first
-                        // album's) is what Info sums their page from.
-                        onContextMenu={(e) => {
-                          e.preventDefault();
-                          actions.openMenu(lensArtistNode(a), e);
-                        }}
-                        data-lens-artist-row={a.key}
-                        className={cx(
-                          // the eqbars' column only while the artist plays: the row's buttons float
-                          // (below), so a name has the row's whole width at rest
-                          "group relative grid items-center gap-2.5 rounded-lg px-3 py-1.5 cursor-pointer transition-colors",
-                          playing ? "grid-cols-[44px_1fr_auto]" : "grid-cols-[44px_1fr]",
-                          // SELECTED is "open here" — the Playlists sidebar's accent, so it
-                          // reads apart from gold (= playing); a row that is both keeps
-                          // the playing signals (gold title, eqbars) on the accent fill
-                          // (a plainer selection did not read as distinct).
-                          // PLAYING is the app-wide row treatment — fill, ring and glow
-                          // (row-playing), the same as ContainerRow and every track row —
-                          // and it rides on top of the selection: a fill and an edge.
-                          playing && "row-playing",
-                          selected ? "bg-accentdim" : playing ? "bg-gold/10" : "hover:bg-veil",
-                        )}
+                        data-lens-artist-item
+                        data-win-kind={headed ? "headed" : undefined}
                       >
-                        <ArtistArt name={a.name} src={a.ownArt} cover={a.artUrl} />
-                        {/* under the floating buttons the name fades out rather than reflowing
-                      (the column is narrow: reserved buttons cut names to a few letters) */}
+                        {headed && <SortBreak of="artists" className="px-3" />}
                         <div
+                          {...artistKeys.item(win.first + j)}
+                          ref={(el) => {
+                            if (selected && el) selectedRowRef.current = el;
+                          }}
+                          data-artist-row={a.name}
+                          onClick={() => {
+                            setMem({ artist: selected ? null : a.key, album: null });
+                            slideTo("artists");
+                          }}
+                          // a double-click opens the artist's page (the page re-selects the
+                          // artist, so the two clicks' toggle never shows on the way back)
+                          onDoubleClick={() => onOpenArtistPage?.(a.name)}
+                          // right-click = the ⋯ (the app-wide rule): the artist menu — the
+                          // pivot and Info. A lens artist is content identity, not a
+                          // node, so one is synthesized: the entity's server (or the first
+                          // album's) is what Info sums their page from.
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            actions.openMenu(lensArtistNode(a), e);
+                          }}
+                          data-lens-artist-row={a.key}
                           className={cx(
-                            "min-w-0",
-                            NAME_FADE[playing ? "playing" : "idle"][menuOpen ? "on" : "hover"],
+                            // the eqbars' column only while the artist plays: the row's buttons float
+                            // (below), so a name has the row's whole width at rest
+                            "group relative grid items-center gap-2.5 rounded-lg px-3 py-1.5 cursor-pointer transition-colors",
+                            playing ? "grid-cols-[44px_1fr_auto]" : "grid-cols-[44px_1fr]",
+                            // SELECTED is "open here" — the Playlists sidebar's accent, so it
+                            // reads apart from gold (= playing); a row that is both keeps
+                            // the playing signals (gold title, eqbars) on the accent fill
+                            // (a plainer selection did not read as distinct).
+                            // PLAYING is the app-wide row treatment — fill, ring and glow
+                            // (row-playing), the same as ContainerRow and every track row —
+                            // and it rides on top of the selection: a fill and an edge.
+                            playing && "row-playing",
+                            selected ? "bg-accentdim" : playing ? "bg-gold/10" : "hover:bg-veil",
                           )}
                         >
+                          <ArtistArt name={a.name} src={a.ownArt} cover={a.artUrl} />
+                          {/* under the floating buttons the name fades out rather than reflowing
+                      (the column is narrow: reserved buttons cut names to a few letters) */}
                           <div
                             className={cx(
-                              "text-[13.5px] truncate",
-                              playing ? "text-gold" : selected ? "text-accent" : "text-ink",
+                              "min-w-0",
+                              NAME_FADE[playing ? "playing" : "idle"][menuOpen ? "on" : "hover"],
                             )}
                           >
-                            {a.name}
+                            <div
+                              className={cx(
+                                "text-[13.5px] truncate",
+                                playing ? "text-gold" : selected ? "text-accent" : "text-ink",
+                              )}
+                            >
+                              {a.name}
+                            </div>
+                            <div className="text-[12px] text-dim truncate">{artistLine(a)}</div>
                           </div>
-                          <div className="text-[12px] text-dim truncate">{artistLine(a)}</div>
-                        </div>
-                        {playing && (
-                          <div
-                            className={cx(
-                              menuOpen ? "opacity-0" : "group-hover:opacity-0 group-kbd:opacity-0",
-                            )}
-                          >
-                            <Eqbars />
-                          </div>
-                        )}
-                        {/* THE ROW'S BUTTONS FLOAT over its end, shown on hover and while its menu
+                          {playing && (
+                            <div
+                              className={cx(
+                                menuOpen
+                                  ? "opacity-0"
+                                  : "group-hover:opacity-0 group-kbd:opacity-0",
+                              )}
+                            >
+                              <Eqbars />
+                            </div>
+                          )}
+                          {/* THE ROW'S BUTTONS FLOAT over its end, shown on hover and while its menu
                       is open: the ↗ to the artist's page, as an album row's ↗ opens the album
                       (a click here selects, the ↗ goes there), and the ⋯,
                       the same artist menu the right-click opens */}
-                        <div
-                          className={cx(
-                            "absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2.5 transition-opacity",
-                            menuOpen
-                              ? "opacity-100"
-                              : "opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
-                          )}
-                        >
-                          {onOpenArtistPage && (
+                          <div
+                            className={cx(
+                              "absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2.5 transition-opacity",
+                              menuOpen
+                                ? "opacity-100"
+                                : "opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
+                            )}
+                          >
+                            {onOpenArtistPage && (
+                              <button
+                                tabIndex={-1}
+                                aria-label={`Open artist page for ${a.name}`}
+                                data-tip="Open artist page"
+                                data-lens-open-artist={a.name}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onOpenArtistPage(a.name);
+                                }}
+                                className="tip-bottom p-1.5 rounded-lg text-dim hover:text-ink hover:bg-veil2 transition-colors"
+                              >
+                                <ArrowUpRight size={14} />
+                              </button>
+                            )}
                             <button
                               tabIndex={-1}
-                              aria-label={`Open artist page for ${a.name}`}
-                              data-tip="Open artist page"
-                              data-lens-open-artist={a.name}
+                              aria-label="More actions"
+                              data-lens-artist-menu
                               onClick={(e) => {
                                 e.stopPropagation();
-                                onOpenArtistPage(a.name);
+                                actions.openMenu(lensArtistNode(a), e);
                               }}
-                              className="tip-bottom p-1.5 rounded-lg text-dim hover:text-ink hover:bg-veil2 transition-colors"
+                              className="p-1.5 rounded-lg text-dim hover:text-ink hover:bg-veil2 transition-colors"
                             >
-                              <ArrowUpRight size={14} />
+                              <MoreHorizontal size={14} />
                             </button>
-                          )}
-                          <button
-                            tabIndex={-1}
-                            aria-label="More actions"
-                            data-lens-artist-menu
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              actions.openMenu(lensArtistNode(a), e);
-                            }}
-                            className="p-1.5 rounded-lg text-dim hover:text-ink hover:bg-veil2 transition-colors"
-                          >
-                            <MoreHorizontal size={14} />
-                          </button>
+                          </div>
                         </div>
                       </div>
                     );

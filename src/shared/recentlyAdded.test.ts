@@ -4,6 +4,8 @@ import {
   arrivalKey,
   compareRecentlyAdded,
   isRecentListTitle,
+  knownEnd,
+  knownRecent,
   mayHoldRecentList,
   recentEntriesOf,
   recentlyAdded,
@@ -173,5 +175,28 @@ describe("the order", () => {
       "Ranked First",
       "Ranked Second",
     ]);
+  });
+});
+
+describe("where the order's known part ends", () => {
+  it("is the first album the app doesn't know arrived lately, after some it does", () => {
+    const albums = [
+      node({ title: "New Dated", addedAt: 200 }),
+      node({ title: "Ranked First", recentRank: 0 }),
+      node({ title: "Alpha" }),
+      node({ title: "Zed" }),
+    ];
+    expect(knownEnd(albums, knownRecent)).toBe(2);
+  });
+
+  it("is nowhere when nothing is known or everything is", () => {
+    expect(knownEnd([node({ title: "Alpha" }), node({ title: "Zed" })], knownRecent)).toBeNull();
+    expect(
+      knownEnd(
+        [node({ title: "A", addedAt: 1 }), node({ title: "B", recentRank: 3 })],
+        knownRecent,
+      ),
+    ).toBeNull();
+    expect(knownEnd([], knownRecent)).toBeNull();
   });
 });

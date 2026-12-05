@@ -1,5 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowedList, type WindowedList } from "@/hooks/useWindowedList";
+import { SORT_BREAK_H } from "./SortBreak";
+import { cardRows } from "./cardRows";
 
 // The lenses' card grid, moved out of the Albums lens (0.13.0 round 12) when the Artists lens
 // took cards too: one home for how a lens's cards are laid out, windowed and brought back to
@@ -37,6 +39,7 @@ export function useCardGrid({
   windowed,
   rowSelector,
   restoreTop,
+  breakAt = null,
 }: {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** How many cards. */
@@ -50,6 +53,9 @@ export function useCardGrid({
   rowSelector: string;
   /** The scroller's spot when the lens was last left, read once as it mounts. */
   restoreTop: number;
+  /** Where an order's known part ends (lenses/SortBreak): the card there starts a fresh row, a
+   *  heading above it. */
+  breakAt?: number | null;
 }): {
   bodyRef: React.RefObject<HTMLDivElement | null>;
   /** The measured width inside the scroller; 0 until the first layout. */
@@ -58,6 +64,13 @@ export function useCardGrid({
   win: WindowedList;
   /** The grid's columns: `cols` for a windowed row, "auto-fill" for the whole grid. */
   gridColumns(n: number | "auto-fill"): string;
+  /** The windowed rows' cards: the first of row `r`, one past its last, and the row card `i` is
+   *  in (a break starts a fresh row, so the rows after it count from it). */
+  rowStart(r: number): number;
+  rowEnd(r: number): number;
+  rowOf(i: number): number;
+  /** The row a break heads, its heading above its cards (data-win-kind "headed"), or null. */
+  headedRow: number | null;
 } {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -71,12 +84,23 @@ export function useCardGrid({
   }, []);
   const cols = Math.max(1, Math.floor((width + cardGap) / (cardSize + cardGap)));
   const colWidth = fillRows ? (width - cardGap * (cols - 1)) / cols : cardSize;
+  // A BREAK STARTS A FRESH ROW: the rows before it hold the known part, the rest count from it
+  const { rows, rowStart, rowEnd, rowOf, headedRow } = cardRows(count, cols, breakAt);
+  const kinds = useMemo(
+    () =>
+      headedRow == null
+        ? undefined
+        : Array.from({ length: rows }, (_, r) => (r === headedRow ? "headed" : "row")),
+    [rows, headedRow],
+  );
+  // the art is square; the title and its second line below it (and the heading, over its row)
+  const rowH = Math.round(colWidth) + 52 + cardGap;
   const win = useWindowedList({
     scrollRef,
-    count: windowed ? Math.ceil(count / cols) : 0,
+    count: windowed ? rows : 0,
     itemSelector: rowSelector,
-    // the art is square; the title and its second line below it
-    estimate: Math.round(colWidth) + 52 + cardGap,
+    kinds,
+    estimate: headedRow == null ? rowH : { row: rowH, headed: rowH + SORT_BREAK_H },
     overscan: 3,
     enabled: windowed && width > 0,
   });
@@ -103,5 +127,5 @@ export function useCardGrid({
   }, [scrollRef]);
   const gridColumns = (n: number | "auto-fill"): string =>
     fillRows ? `repeat(${n}, minmax(${cardSize}px, 1fr))` : `repeat(${n}, ${cardSize}px)`;
-  return { bodyRef, width, cols, win, gridColumns };
+  return { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow };
 }

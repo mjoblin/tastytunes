@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
@@ -18,6 +18,8 @@ import { orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
 import { letterOf, sortAlbums, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
+import { SortBreak } from "@/components/library/lenses/SortBreak";
+import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import {
   keepLibraryView,
   libraryView,
@@ -154,6 +156,19 @@ export function PageLibrary(): React.JSX.Element {
   }, [tab, tiles, artists, view.albums, view.artists]);
 
   const count = tab === "albums" ? tiles.length : artists.length;
+  // RECENTLY ADDED'S KNOWN PART ENDS HERE (lenses/SortBreak, the window's own): a heading before
+  // the rest, by title or by name
+  const breakAt = useMemo(
+    () =>
+      tab === "albums"
+        ? view.albums === "added"
+          ? knownEnd(tiles, (t) => knownRecent(t.node))
+          : null
+        : view.artists === "added"
+          ? knownEnd(artists, (a) => a.albums.some(knownRecent))
+          : null,
+    [tab, tiles, artists, view.albums, view.artists],
+  );
   const sorts =
     tab === "albums"
       ? (Object.keys(ALBUM_SORT_LABEL) as LibraryAlbumSort[]).map((v) => ({
@@ -232,6 +247,7 @@ export function PageLibrary(): React.JSX.Element {
           tab={tab}
           count={count}
           letterStarts={letterStarts}
+          breakAt={breakAt}
           render={(i) =>
             tab === "albums" ? (
               <AlbumCard
@@ -275,9 +291,12 @@ function Grid({
   top,
   count,
   letterStarts,
+  breakAt,
   render,
 }: {
   tab: LibraryTab;
+  /** Where Recently added's known part ends: a heading before the rest (lenses/SortBreak). */
+  breakAt: number | null;
   /** What the grid shows changed under it (a letter typed): back to the top. */
   top: string;
   count: number;
@@ -301,16 +320,18 @@ function Grid({
     const t = setTimeout(() => setLanded(true), RESTORE_WAIT_MS);
     return () => clearTimeout(t);
   }, [landed]);
-  const { bodyRef, width, cols, win, gridColumns } = useCardGrid({
-    scrollRef,
-    count,
-    cardSize: CARD_PX,
-    cardGap: CARD_GAP,
-    fillRows: true,
-    windowed,
-    rowSelector: "[data-page-library-row]",
-    restoreTop: mem.scroll[tab],
-  });
+  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow } =
+    useCardGrid({
+      scrollRef,
+      count,
+      breakAt,
+      cardSize: CARD_PX,
+      cardGap: CARD_GAP,
+      fillRows: true,
+      windowed,
+      rowSelector: "[data-page-library-row]",
+      restoreTop: mem.scroll[tab],
+    });
   // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls: the first card still in view
   // at the scroller's top, by the windowed rows' measured places, else by the cards' own
   const [current, setCurrent] = useState<string | null>(null);
@@ -319,7 +340,7 @@ function Grid({
     if (!sc || !letterStarts) return;
     let top = 0;
     if (windowed) {
-      const rows = Math.ceil(count / cols);
+      const rows = rowOf(count - 1) + 1;
       let lo = 0;
       let hi = rows - 1;
       while (lo < hi) {
@@ -327,7 +348,7 @@ function Grid({
         if (win.offsetOf(mid) <= sc.scrollTop + 4) lo = mid;
         else hi = mid - 1;
       }
-      top = lo * cols;
+      top = rowStart(lo);
     } else {
       const cards = sc.querySelectorAll<HTMLElement>("[data-page-library-card]");
       while (
@@ -348,7 +369,7 @@ function Grid({
     const at = letterStarts?.get(letter);
     const sc = scrollRef.current;
     if (at == null || !sc) return;
-    if (windowed) sc.scrollTo({ top: win.offsetOf(Math.floor(at / cols)) });
+    if (windowed) sc.scrollTo({ top: win.offsetOf(rowOf(at)) });
     else {
       const el = sc.querySelectorAll<HTMLElement>("[data-page-library-card]")[at];
       if (el) sc.scrollTo({ top: Math.max(0, el.offsetTop - 8) });
@@ -376,20 +397,30 @@ function Grid({
           {windowed && width === 0 ? null : windowed ? (
             <div style={{ overflowAnchor: "none" }}>
               {win.padTop > 0 && <div style={{ height: win.padTop }} />}
-              {indexes(win.first, win.last + 1).map((r) => (
-                <div
-                  key={r}
-                  data-page-library-row
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: gridColumns(cols),
-                    gap: CARD_GAP,
-                    marginBottom: CARD_GAP,
-                  }}
-                >
-                  {indexes(r * cols, (r + 1) * cols).map(render)}
-                </div>
-              ))}
+              {indexes(win.first, win.last + 1).map((r) => {
+                const grid: React.CSSProperties = {
+                  display: "grid",
+                  gridTemplateColumns: gridColumns(cols),
+                  gap: CARD_GAP,
+                };
+                const cells = indexes(rowStart(r), rowEnd(r)).map(render);
+                // the row a break heads: its heading above its cards, one taller kind
+                return r === headedRow ? (
+                  <div
+                    key={r}
+                    data-page-library-row
+                    data-win-kind="headed"
+                    style={{ marginBottom: CARD_GAP }}
+                  >
+                    <SortBreak of={tab} />
+                    <div style={grid}>{cells}</div>
+                  </div>
+                ) : (
+                  <div key={r} data-page-library-row style={{ ...grid, marginBottom: CARD_GAP }}>
+                    {cells}
+                  </div>
+                );
+              })}
               {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
             </div>
           ) : (
@@ -400,7 +431,16 @@ function Grid({
                 gap: CARD_GAP,
               }}
             >
-              {indexes(0, count).map(render)}
+              {indexes(0, count).map((i) =>
+                i === breakAt ? (
+                  <Fragment key={`break|${i}`}>
+                    <SortBreak of={tab} style={{ gridColumn: "1 / -1" }} />
+                    {render(i)}
+                  </Fragment>
+                ) : (
+                  render(i)
+                ),
+              )}
             </div>
           )}
         </div>
