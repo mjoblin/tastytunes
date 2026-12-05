@@ -41,6 +41,8 @@ interface MbArtist {
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
 interface MbArtistAnswer {
+  /** Their name as MusicBrainz writes it. */
+  name?: string;
   type?: string;
   "life-span"?: { begin?: string | null; end?: string | null };
   "begin-area"?: { name?: string } | null;
@@ -231,6 +233,10 @@ async function lookUpArtist(
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
       const body = lookupGot.body as MbArtistAnswer;
+      // BY THEIR ID, THEIR NAME IS MUSICBRAINZ'S (0.18.0): the asker's name stood in for the search,
+      // and kept under the id it titled the person with a credit's own spelling (or any words a
+      // second screen sent) for every later visit
+      if (mbid && body.name) result.name = body.name;
       result.musicbrainzFacts = mbArtistFacts(body);
       const rels: MbRelation[] = body.relations ?? [];
       const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
