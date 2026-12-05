@@ -65,9 +65,9 @@ export function PageLinerButtons({
       >
         <BookOpen size={19} />
       </button>
-      {/* the Library and Radio a pair of their own, a wider step from Liner Notes: the album
-          playing's notes, then where to find more to play */}
-      <div data-page-browse-buttons className="ml-2 flex gap-2">
+      {/* the Library and Radio a pair of their own, a wider step from Liner Notes (24 px, three
+          times the pair's own gap): the album playing's notes, then where to find more to play */}
+      <div data-page-browse-buttons className="ml-4 flex gap-2">
         <button
           type="button"
           aria-label="Library"
