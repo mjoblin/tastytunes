@@ -33,6 +33,31 @@ export function artHostTrust(streamer: string | null): (hostname: string) => boo
 
 const MAX_REDIRECTS = 3;
 
+/**
+ * A PICTURE THAT ISN'T THERE IS REMEMBERED A WHILE (0.18.0): an internet address that answered "not
+ * there" (404, 410) is answered so again for MISS_MS without asking. A second screen asks a failed
+ * picture twice more (lib/artRetry: a failure for a moment can work on a second try), and a page
+ * can't tell a moment's failure from a cover the Cover Art Archive doesn't have: a discography of a
+ * dozen such albums sent thirty-six asks where it sent twelve, each time the row was drawn. A
+ * failure (a timeout, a 5xx, no answer) is never remembered, and neither is the local network,
+ * where the streamer's drive renumbers its pictures across a standby and an address comes back.
+ */
+const MISS_MS = 10 * 60 * 1000;
+const MISS_MAX = 2000;
+const misses = new Map<string, number>();
+function missedRecently(raw: string): boolean {
+  const at = misses.get(raw);
+  if (at == null) return false;
+  if (Date.now() - at <= MISS_MS) return true;
+  misses.delete(raw);
+  return false;
+}
+function noteMiss(raw: string): void {
+  misses.delete(raw);
+  misses.set(raw, Date.now());
+  while (misses.size > MISS_MAX) misses.delete(misses.keys().next().value!);
+}
+
 export interface PictureLimits {
   maxBytes: number;
   timeoutMs: number;
@@ -55,6 +80,9 @@ export async function fetchPicture(
   } catch {
     return null;
   }
+  // an internet address that said "not there" a moment ago says so again, unasked
+  if (missedRecently(raw)) return null;
+  const outside = !localOnly(url.hostname);
   const signal = AbortSignal.timeout(limits.timeoutMs);
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -71,7 +99,10 @@ export async function fetchPicture(
       url = new URL(next, url);
       continue;
     }
-    if (!res.ok || !res.body) return null;
+    if (!res.ok || !res.body) {
+      if (outside && (res.status === 404 || res.status === 410)) noteMiss(raw);
+      return null;
+    }
     const length = Number(res.headers.get("content-length") ?? 0);
     if (length > limits.maxBytes) return null;
     const chunks: Uint8Array[] = [];
