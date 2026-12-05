@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardRows } from "./cardRows";
+import { cardRows, stepInRows } from "./cardRows";
 
 const layout = (count: number, cols: number, breakAt: number | null): number[][] => {
   const g = cardRows(count, cols, breakAt);
@@ -38,5 +38,25 @@ describe("a card grid's rows with a break", () => {
       [6, 7, 8],
     ]);
     expect(cardRows(9, 3, 3).headedRow).toBe(1);
+  });
+});
+
+describe("an arrow's step through a grid with a break", () => {
+  // six dated albums, five columns, then the rest
+  const g = cardRows(14, 5, 6);
+  it("goes down and up within the column, the short row before the break included", () => {
+    // row 0: 0-4, row 1: 5, row 2: 6-10, row 3: 11-13
+    expect(stepInRows("ArrowDown", 1, 14, g)).toBe(5);
+    expect(stepInRows("ArrowDown", 5, 14, g)).toBe(6);
+    expect(stepInRows("ArrowUp", 8, 14, g)).toBe(5);
+    expect(stepInRows("ArrowUp", 5, 14, g)).toBe(0);
+    expect(stepInRows("ArrowDown", 9, 14, g)).toBe(13);
+  });
+
+  it("goes along the row and to the ends; other keys aren't the grid's", () => {
+    expect(stepInRows("ArrowRight", 5, 14, g)).toBe(6);
+    expect(stepInRows("ArrowLeft", 0, 14, g)).toBe(0);
+    expect(stepInRows("End", 3, 14, g)).toBe(13);
+    expect(stepInRows("Enter", 3, 14, g)).toBeNull();
   });
 });

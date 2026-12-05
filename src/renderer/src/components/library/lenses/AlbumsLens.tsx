@@ -13,6 +13,7 @@ import {
 import { useWindowedList } from "@/hooks/useWindowedList";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import { SORT_BREAK_H, SortBreak } from "./SortBreak";
+import { cardRows, stepInRows } from "./cardRows";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx, fmtAdded, matchesFilter, fmtCount } from "@/lib/format";
@@ -295,9 +296,18 @@ export function AlbumsLens({
   } = useRowSelection({ keys: tileKeys });
   // FROM THE KEYBOARD (0.14.0): one Tab stop, the arrows through the rows or the
   // cards, Enter opens the album, "." its More menu; a windowed list renders the current one
+  // with Recently added's break the rows aren't all full: the arrows step by the grid's own rows
+  const rowsOfGrid = useMemo(
+    () => cardRows(tiles.length, cols, breakAt),
+    [tiles.length, cols, breakAt],
+  );
   const keys = useListKeys({
     count: tiles.length,
     columns: cards ? cols : undefined,
+    step:
+      cards && rowsOfGrid.headedRow != null
+        ? (key, at) => stepInRows(key, at, tiles.length, rowsOfGrid)
+        : undefined,
     onEnter: (i) => {
       const t = tiles[i];
       if (t) actions.openAlbum(t.node);
@@ -326,7 +336,7 @@ export function AlbumsLens({
       return;
     }
     const topOf = (): number | null => {
-      if (cards && windowed) return win.offsetOf(Math.floor(at / cols));
+      if (cards && windowed) return win.offsetOf(rowOf(at));
       if (!cards && linesWindowed) return lines.offsetOf(at);
       const el = sc.querySelector<HTMLElement>(`[data-list-item="${at}"]`);
       return el

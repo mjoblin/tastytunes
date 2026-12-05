@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useMemo, useRef } from "react";
 import type { MediaNode } from "@shared/model";
 import { ContainerCard } from "@/components/library/LibraryCards";
 import { type LensActions } from "./lensShared";
 import { type LensArtist } from "./useLensIndex";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { SortBreak } from "./SortBreak";
+import { cardRows, stepInRows } from "./cardRows";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx } from "@/lib/format";
@@ -204,9 +205,18 @@ export function ArtistCards({
   }, [revealAt, placed]);
   // FROM THE KEYBOARD (0.14.0): the cards' four arrows; Enter is a card's click
   // (the artist's page), "." its More menu
+  // with Recently added's break the rows aren't all full: the arrows step by the grid's own rows
+  const rowsOfGrid = useMemo(
+    () => cardRows(artists.length, cols, breakAt),
+    [artists.length, cols, breakAt],
+  );
   const keys = useListKeys({
     count: artists.length,
     columns: cols,
+    step:
+      rowsOfGrid.headedRow != null
+        ? (key, at) => stepInRows(key, at, artists.length, rowsOfGrid)
+        : undefined,
     onEnter: (i) => {
       const a = artists[i];
       if (a) onOpenArtistPage?.(a.name);

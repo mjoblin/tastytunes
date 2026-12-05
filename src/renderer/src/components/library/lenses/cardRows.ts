@@ -34,3 +34,34 @@ export function cardRows(count: number, cols: number, breakAt: number | null): C
     headedRow: before != null ? headRows : null,
   };
 }
+
+/**
+ * AN ARROW'S STEP THROUGH A GRID WITH A BREAK (0.18.0): Up and Down to the card in the same column
+ * of the row above or below (or that row's last, where it is shorter), Left and Right to the
+ * neighbouring card, Home and End to the ends; null for any other key. Stepping by the column count
+ * crossed the break a column off (the row before it ends early): down from the second card it
+ * landed on the first under the heading.
+ */
+export function stepInRows(key: string, at: number, count: number, g: CardRows): number | null {
+  if (count === 0) return null;
+  const i = Math.max(0, Math.min(count - 1, at));
+  const r = g.rowOf(i);
+  const column = i - g.rowStart(r);
+  const into = (row: number): number => Math.min(g.rowStart(row) + column, g.rowEnd(row) - 1);
+  switch (key) {
+    case "ArrowDown":
+      return r + 1 < g.rows ? into(r + 1) : count - 1;
+    case "ArrowUp":
+      return r > 0 ? into(r - 1) : 0;
+    case "ArrowRight":
+      return Math.min(count - 1, i + 1);
+    case "ArrowLeft":
+      return Math.max(0, i - 1);
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
