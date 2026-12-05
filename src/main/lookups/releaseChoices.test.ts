@@ -314,10 +314,12 @@ describe("an album the library doesn't have", () => {
       { disc: 1, number: "1", title: "For Tomorrow", seconds: 260 },
       { disc: 1, number: "2", title: "Popscene", seconds: 194 },
     ]);
-    // the tracks kept: asked again, only the versions' kept answer and no release read
+    // the page kept in its own cache: asked again, no release read; and the release store, the
+    // library's own matched releases, holds nothing of it
     urls.length = 0;
     await rc.albumOfGroupFor(group, { ask, host: () => null });
     expect(urls.some((u) => u.includes("/release/first?"))).toBe(false);
+    expect(answers.keptRelease("first")).toBeNull();
   });
 
   it("is null when MusicBrainz lists nothing for the group or doesn't answer", async () => {

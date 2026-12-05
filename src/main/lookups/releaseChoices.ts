@@ -358,13 +358,20 @@ async function groupRows(
   return rows;
 }
 
+/** An album the library lacks, its page as read (the version read, its tracks, who played and where
+ *  it was made), kept by its release group: APART FROM THE RELEASE STORE, which holds the library's
+ *  own matched releases alone (releaseAnswers' rule) at a cap the quiet matching pass stops short
+ *  of; a page kept there belonged to no copy, and enough of them (a screen naming group after group)
+ *  pushed the library's own out, its discography marks and credit grids with them. */
+const groupPageCache = new DiskCache<Omit<AlbumOfGroup, "versions" | "scans">>("albumOfGroup", 500);
+
 /**
  * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of an artist's album missing from
  * the library opens its own page): its versions as every version of a copy's album are listed, and
  * its earliest official version that lists any tracks (else its earliest) read as a copy's matched
- * release is (one request, kept in the release store): its tracks, who played on them and where it
- * was made, and its booklet on the archive with `scansOn`. null when MusicBrainz lists no releases
- * for the group, or didn't answer.
+ * release is (one request, its page kept in its own cache): its tracks, who played on them and
+ * where it was made, and its booklet on the archive with `scansOn`. null when MusicBrainz lists no
+ * releases for the group, or didn't answer.
  */
 export async function albumOfGroupFor(
   group: string,
@@ -376,44 +383,50 @@ export async function albumOfGroupFor(
   const versions = withYours(rows, "", []).versions;
   const listing = versions.filter((v) => (v.tracks ?? 0) > 0);
   const chosen = listing.find((v) => v.status === "Official") ?? listing[0] ?? versions[0] ?? null;
-  const kept = chosen ? keptRelease(chosen.id) : null;
-  let answer = kept && releaseReadNow(kept) ? kept : null;
-  if (chosen && !answer) {
-    const got = await releaseAnswer(chosen.id, true, deps.ask, kept != null).catch(() => undefined);
-    if (got) {
-      keepRelease(got);
-      answer = got;
-    }
+  let page = groupPageCache.get(group);
+  if (!page || page.release?.id !== chosen?.id) {
+    // read, never kept in the release store (a library copy's kept answer is read as it is)
+    const answer = chosen
+      ? await releaseAnswer(chosen.id, true, deps.ask).catch(() => undefined)
+      : null;
+    // MusicBrainz didn't answer: the versions now, the rest asked again on the next look
+    if (answer === undefined)
+      return { versions, release: chosen, tracks: [], credits: null, places: null, scans: null };
+    page = {
+      release: chosen,
+      tracks: answer ? tracksOfAnswer(answer) : [],
+      credits: answer ? creditGrid(answer) : null,
+      places: answer ? placesOf(answer) : null,
+    };
+    groupPageCache.set(group, page);
   }
-  const tracks: AlbumOfGroup["tracks"] = answer
-    ? audioMedia(answer).flatMap((m) =>
-        [...(m.tracks ?? [])]
-          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-          .map((t) => {
-            const ms = t.length ?? t.recording?.length ?? null;
-            return {
-              disc: m.position ?? 1,
-              number: t.number ?? String(t.position ?? ""),
-              title: t.title ?? t.recording?.title ?? "",
-              seconds: ms != null ? Math.round(ms / 1000) : null,
-            };
-          }),
-      )
-    : [];
-  // its booklet, the archive's for this version (else another of the group's, said by its facts)
+  // its booklet, the archive's for this version (else another of the group's)
   let scans: ReleaseScan[] | null = null;
   if (scansOn && chosen) {
-    const art = await fetchReleaseArt(group, tracks.length || null, chosen.id).catch(() => null);
+    const art = await fetchReleaseArt(group, page.tracks.length || null, chosen.id).catch(
+      () => null,
+    );
     if (art && art !== "unreachable" && art.images.length > 0) scans = art.images;
   }
-  return {
-    versions,
-    release: chosen,
-    tracks,
-    credits: answer ? creditGrid(answer) : null,
-    places: answer ? placesOf(answer) : null,
-    scans,
-  };
+  return { versions, ...page, scans };
+}
+
+/** A release's tracks as a missing album's page lists them: the disc, the number as printed, the
+ *  title and the length. */
+function tracksOfAnswer(answer: MbReleaseAnswer): AlbumOfGroup["tracks"] {
+  return audioMedia(answer).flatMap((m) =>
+    [...(m.tracks ?? [])]
+      .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+      .map((t) => {
+        const ms = t.length ?? t.recording?.length ?? null;
+        return {
+          disc: m.position ?? 1,
+          number: t.number ?? String(t.position ?? ""),
+          title: t.title ?? t.recording?.title ?? "",
+          seconds: ms != null ? Math.round(ms / 1000) : null,
+        };
+      }),
+  );
 }
 
 /** Pages of a group's releases read for every version: five hundred, past any album but the most
