@@ -141,12 +141,16 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       playing: a.copy != null && copy != null && a.copy.id === copy.album.id,
     }));
     const present = (p: ScenePicture | null): number => (p ? 1 : 0);
+    // a person held by id named as their answer names them (shownPersonName), and keyed so: the
+    // feed takes new material only when the key changes (display/feed linerOf), and an answer that
+    // brought nothing else kept the asked spelling in the Gallery
+    const artist = name ? shownPersonName(name, mbid, about.info) : subject.artist;
     const key = [
       subject.title,
       subject.album,
       subject.playing,
       present(cover ?? null),
-      name,
+      artist,
       scans.map(present).join(""),
       // the measured lines, not the track count: a line measured while it shows draws at once
       (lines ?? []).filter((l) => l != null).length,
@@ -163,8 +167,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       key,
       title: subject.title,
       album: subject.album,
-      // a person held by id named as their answer names them (shownPersonName)
-      artist: name ? shownPersonName(name, mbid, about.info) : subject.artist,
+      artist,
       cover: cover ?? null,
       playing: subject.playing,
       scans: scans.filter((s): s is ScenePicture => s != null),
