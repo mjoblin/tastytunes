@@ -43,6 +43,7 @@ import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_LEAF, LINER_SLEEVE, LINER_TITLE } from "./titles";
 import { useAlbumPlayHere, type AlbumPlayHeard } from "@/lib/pageAlbumPlay";
+import { useArtistGo } from "./useArtistGo";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2; the Album tab since the architecture calls): the
@@ -86,7 +87,11 @@ export function RecordLeaf({
   const albumRef = useMemo(() => (album ? fromNode(album) : null), [album]);
   // with a fanart.tv key: the album's disc, behind the cover
   const disc = useDiscArt(subject, copy);
-  const year = album?.year ?? null;
+  const year = album?.year ?? subject.year ?? null;
+  // an artist's name leads to their Library page, or their Liner Notes where the library lacks them
+  const { go: goArtist } = useArtistGo();
+  // an album held that the library doesn't have (its page from its release group, MissingAlbum)
+  const elsewhere = !copy && subject.group != null;
   const artist = album?.artist ?? subject.artist;
   return (
     <>
@@ -151,6 +156,7 @@ export function RecordLeaf({
                   <NameLink
                     kind="artist"
                     name={artist}
+                    onGo={() => goArtist(artist)}
                     className="hover:text-ink hover:underline underline-offset-2"
                     data-liner-name="artist"
                   />
@@ -163,6 +169,11 @@ export function RecordLeaf({
               <AlbumChips copy={copy} />
               <EtchedLine copy={copy} record={record ?? null} />
             </>
+          )}
+          {elsewhere && (
+            <div className="text-[12.5px] text-faint" data-liner-not-held>
+              Not in your library
+            </div>
           )}
           {beside}
         </div>

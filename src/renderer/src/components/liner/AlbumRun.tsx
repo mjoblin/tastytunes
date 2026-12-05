@@ -16,7 +16,7 @@ import type { LinerSubject } from "./useLinerSubject";
  * kinds chosen there (this album's own kind always), as a row of small covers, this one larger
  * with the accent line under it. The pointer over another makes that one larger and names it, and
  * leaving the row returns to this one. A click opens another as the shelf's do (useAlbumOpen: one
- * in the library held, one missing its card). Nothing until the albums are in, and nothing
+ * in the library or not, its page held). Nothing until the albums are in, and nothing
  * when this album isn't among them (an EP, a single).
  */
 export function AlbumRun({
@@ -32,8 +32,8 @@ export function AlbumRun({
 }): React.JSX.Element | null {
   const albums = useArtistAlbums(subject, subject.artist);
   const { shown } = useAlbumKinds(albums);
-  // a cover opens its album (useAlbumOpen): the library's held, another's card
-  const { open: openAlbum, card: albumCard } = useAlbumOpen();
+  // a cover opens its album's page (useAlbumOpen), in the library or not
+  const openAlbum = useAlbumOpen(subject.artist);
   const [over, setOver] = useState<string | null>(null);
   // a compilation's artist is everyone on it: no run of theirs to place it in
   if (subject.compilation || !albums?.length) return null;
@@ -76,7 +76,7 @@ export function AlbumRun({
                 onPointerEnter={(e) => e.pointerType === "mouse" && setOver(a.id)}
                 onFocus={() => setOver(a.id)}
                 onBlur={() => setOver(null)}
-                onClick={(e) => (mine ? undefined : openAlbum(a, e))}
+                onClick={() => (mine ? undefined : openAlbum(a))}
                 aria-label={`${a.title}${a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : ", not in your library"}`}
                 className={cx(
                   "block aspect-square w-full rounded-[4px] overflow-hidden ring-1 ring-edge2 bg-raised",
@@ -105,7 +105,6 @@ export function AlbumRun({
       <div className="text-[12px] text-dim truncate" data-liner-album-run-words>
         {words.filter((w) => w != null && w !== "").join(FACT_SEP)}
       </div>
-      {albumCard}
     </section>
   );
 }

@@ -20,19 +20,22 @@ import { useAlbumOpen } from "./AlbumCard";
  * same-named one), the ones the library has in color and the rest dimmed. Kinds of album are
  * toggles with their counts (studio albums at first, the choice kept for every artist in
  * settings). An album the library has holds the screen on it (main knows a copy by the release it
- * was matched to, so a title spelled otherwise is still yours); a missing one opens its page on
- * MusicBrainz. Covers (main's, ArtistAlbum.cover): yours from the library, asking nothing; a
+ * was matched to, so a title spelled otherwise is still yours), and a missing one holds it on that
+ * album's own page, with nothing to play (useAlbumOpen). Covers (main's, ArtistAlbum.cover): yours from the library, asking nothing; a
  * missing one's from the Cover Art Archive by its release group, only with Missing album art on,
  * else a plain sleeve.
  */
 export function ArtistRun({
   albums,
+  artist,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
+  /** Whose they are (a missing album's page is held under them). */
+  artist: string;
 }): React.JSX.Element | null {
-  // a cover opens its album (useAlbumOpen): the library's held, another's card
-  const { open: openAlbum, card: albumCard } = useAlbumOpen();
+  // a cover opens its album's page (useAlbumOpen), in the library or not
+  const openAlbum = useAlbumOpen(artist);
   const { present, shown, toggle } = useAlbumKinds(albums);
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
@@ -85,7 +88,7 @@ export function ArtistRun({
               </em>
               <button
                 type="button"
-                onClick={(e) => openAlbum(a, e)}
+                onClick={() => openAlbum(a)}
                 aria-label={`${named}${owned ? ", in your library" : ", not in your library"}`}
                 data-tip={owned ? "In your library" : "Not in your library"}
                 className="tip-bottom group block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
@@ -126,7 +129,6 @@ export function ArtistRun({
       <div className="text-[12px] text-faint" data-liner-run-have={have}>
         {`${have} of ${list.length}${noun} in your library`}
       </div>
-      {albumCard}
     </section>
   );
 }

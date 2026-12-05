@@ -370,6 +370,16 @@ export interface AlbumVersions {
   >;
 }
 
+/** AN ALBUM THE LIBRARY DOESN'T HAVE, AS MUSICBRAINZ LISTS IT (0.18.0, Liner Notes): its versions
+ *  and the tracks of its earliest one with a track list, by its release group. */
+export interface AlbumOfGroup {
+  /** Its versions, oldest first, as the chooser words them (none of them yours, none current). */
+  versions: AlbumVersions["versions"];
+  /** The tracks of its earliest version that lists them: the disc, the track's number as printed,
+   *  its title and its length. */
+  tracks: Array<{ disc: number; number: string; title: string; seconds: number | null }>;
+}
+
 /** INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab): who an artist names as an influence and who
  *  names them, each marked when the library has them. */
 export interface ArtistInfluences {

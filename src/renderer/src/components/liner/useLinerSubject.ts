@@ -42,6 +42,11 @@ export interface LinerSubject {
   /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
    *  artist to write about (shared/model isCompilation). */
   compilation?: boolean;
+  /** An album held that the library doesn't have: its MusicBrainz release group (its page lists
+   *  its tracks and versions from there, with nothing to play). */
+  group?: string | null;
+  /** A held album's year, as its page knows it (the library's copy says it where there is one). */
+  year?: string | null;
 }
 
 /** The subject for what plays, from what the play state says of it; null with nothing titled. */
@@ -227,6 +232,8 @@ function heldSubject(hold: LinerHold): LinerSubject {
       artUrl: a.artUrl ?? null,
       notes: { artist, album: a.title, title: null, duration: null },
       held: "album",
+      group: hold.group ?? null,
+      year: a.year ?? null,
     };
   }
   return {

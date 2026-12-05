@@ -38,6 +38,7 @@ import { YouMayNotKnow } from "./YouMayNotKnow";
 import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
+import { useArtistGo } from "./useArtistGo";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -290,6 +291,8 @@ export function TheArtist({
   const name = subject.compilation ? null : (names?.artist ?? null);
   const { status, info } = useArtistAbout(name ?? "", settled && !!name);
   const albums = useArtistAlbums(subject, name);
+  // whether the library has a page for them, for where their name leads (useArtistGo)
+  const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
   // and the titles it lights where no unlit album of the list shares one: another copy of an album
   // shown lit isn't "also" in the library (a second server's copy), while a title several of
@@ -337,15 +340,20 @@ export function TheArtist({
             arrives
             head={
               <div className={LINER_TITLE} data-liner-artist-name>
-                {/* names navigate (decision 0012): the artist's to their page in the Library */}
-                <NameLink
-                  kind="artist"
-                  name={name}
-                  className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-                  data-liner-name="artist"
-                >
-                  {info.name}
-                </NameLink>
+                {/* names navigate (decision 0012): the artist's to their page in the Library, where
+                    the library has one; else this is their page, the name as words */}
+                {artistGo.has(name) ? (
+                  <NameLink
+                    kind="artist"
+                    name={name}
+                    className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                    data-liner-name="artist"
+                  >
+                    {info.name}
+                  </NameLink>
+                ) : (
+                  info.name
+                )}
               </div>
             }
             // its links between the facts and the summary, near the top as on every tab, and parting
@@ -364,7 +372,7 @@ export function TheArtist({
           />
         </div>
       </div>
-      <ArtistRun albums={albums} />
+      <ArtistRun albums={albums} artist={name} />
       {albums !== undefined && (
         <ArtistShelf
           name={name}
@@ -374,7 +382,7 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
-      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} />
+      <BandChart albums={albums} facts={info.musicbrainzFacts ?? null} artist={name} />
       <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
       {/* your own listening last: the artist's story first (0.18.0) */}

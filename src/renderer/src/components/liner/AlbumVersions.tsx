@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { AlbumRecord, TrackOnCopy } from "@shared/model";
+import type { AlbumRecord, AlbumVersions as Versions, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
@@ -26,19 +26,31 @@ export function AlbumVersions({
   record: AlbumRecord | null | undefined;
 }): React.JSX.Element | null {
   const found = useMatchedAsk("album-versions", subject, copy, record, tt.albumVersions);
-  const drOf = useAlbumDrOf();
-  const [all, setAll] = useState(false);
   if (found === undefined) return <Asking label="Versions" />;
   if (!found || found.versions.length < 2) return null;
-  const yours = found.versions.filter((v) => v.yours.length > 0 || v.current);
-  const rest = found.versions.filter((v) => !yours.includes(v));
+  return <VersionsList versions={found.versions} />;
+}
+
+/** An album's versions as the Versions section lists them: yours first (the copy's own marked),
+ *  each with the dynamic range measured on your copy of it, then the rest by date, the first few
+ *  until asked for all. An album the library doesn't have lists its own the same way (MissingAlbum). */
+export function VersionsList({
+  versions,
+}: {
+  versions: Versions["versions"];
+}): React.JSX.Element | null {
+  const drOf = useAlbumDrOf();
+  const [all, setAll] = useState(false);
+  if (versions.length < 2) return null;
+  const yours = versions.filter((v) => v.yours.length > 0 || v.current);
+  const rest = versions.filter((v) => !yours.includes(v));
   const shown = all ? rest : rest.slice(0, OTHERS);
-  const years = found.versions.map((v) => v.date?.slice(0, 4)).filter((y): y is string => !!y);
+  const years = versions.map((v) => v.date?.slice(0, 4)).filter((y): y is string => !!y);
   const span =
     years.length > 1 && years[0] !== years[years.length - 1]
       ? `, ${years[0]} to ${years[years.length - 1]}`
       : "";
-  const row = (v: (typeof found.versions)[number]): React.JSX.Element => (
+  const row = (v: Versions["versions"][number]): React.JSX.Element => (
     <li
       key={v.id}
       className={cx("flex flex-col py-2.5 leading-snug", v.current && "text-accent")}
@@ -72,10 +84,10 @@ export function AlbumVersions({
   return (
     <section
       className="liner-arrives flex flex-col gap-2 pt-2"
-      data-liner-versions={found.versions.length}
+      data-liner-versions={versions.length}
     >
       <div className="microlabel text-dim">Versions</div>
-      <div className="text-[12.5px] text-dim">{`${found.versions.length} versions${span}.`}</div>
+      <div className="text-[12.5px] text-dim">{`${versions.length} versions${span}.`}</div>
       <ul className="flex flex-col divide-y divide-edge">
         {yours.map(row)}
         {shown.map(row)}
@@ -89,7 +101,7 @@ export function AlbumVersions({
           className="self-start text-[11.5px] text-faint hover:text-ink"
           data-liner-versions-all={all || undefined}
         >
-          {all ? "Show fewer" : `Show all ${found.versions.length}`}
+          {all ? "Show fewer" : `Show all ${versions.length}`}
         </button>
       )}
     </section>

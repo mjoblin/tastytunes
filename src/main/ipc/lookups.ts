@@ -82,6 +82,9 @@ async function offeredImages(name: string): Promise<string[]> {
   ];
 }
 
+/** A MusicBrainz id, as a release group is named. */
+const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 export function registerLookupsIpc(): void {
   // each radio cover lookup's outcome in the app's log, so a slow or missing cover says why
   setRadioCoverReport((text) => deviceManager.log("info", "covers", text));
@@ -333,6 +336,13 @@ export function registerLookupsIpc(): void {
   });
   handle(IPC.albumVersions, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.versions(ref) : null,
+  );
+  // AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes): its versions and tracks by its
+  // MusicBrainz release group, asked when its page is opened; nothing with Liner notes off
+  handle(IPC.albumOfGroup, (_e, group: unknown) =>
+    getSettings().artistInfo && typeof group === "string" && MBID.test(group)
+      ? chooser.ofGroup(group)
+      : null,
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
   // them, asked once an artist and kept, each marked when the library has them

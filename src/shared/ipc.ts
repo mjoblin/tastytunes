@@ -85,6 +85,7 @@ import type {
   AlbumPlaces,
   AlbumSingle,
   AlbumVersions,
+  AlbumOfGroup,
   ArtistAlbum,
   ArtistInfluences,
   SoundsLike,
@@ -567,6 +568,8 @@ export interface TastyTunesApi {
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
    *  didn't answer, or Liner notes is off. */
+  /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes). */
+  albumOfGroup(group: string): Promise<AlbumOfGroup | null>;
   artistAlbums(name: string): Promise<ArtistAlbum[] | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
@@ -880,6 +883,7 @@ export const IPC = {
   albumVersions: "tt:albumVersions",
   artistInfluences: "tt:artistInfluences",
   soundsLike: "tt:soundsLike",
+  albumOfGroup: "tt:albumOfGroup",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   albumsOfPeople: "tt:albumsOfPeople",

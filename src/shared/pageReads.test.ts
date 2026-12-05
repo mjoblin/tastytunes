@@ -59,6 +59,7 @@ describe("a page read's arguments", () => {
         "albumCredits",
         "albumDiscArt",
         "albumDrMap",
+        "albumOfGroup",
         "albumPlaces",
         "albumRecord",
         "albumSingles",

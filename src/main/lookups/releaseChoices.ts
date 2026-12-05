@@ -3,6 +3,7 @@ import {
   albumTracksOf,
   pressingKnown,
   type AlbumCopy,
+  type AlbumOfGroup,
   type AlbumRecord,
   type AlbumReleasePick,
   type AlbumReleaseRef,
@@ -32,7 +33,7 @@ import {
   releaseAnswer,
   releaseReadNow,
 } from "./releaseAnswers";
-import { listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { audioMedia, listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
 import { creditGrid } from "./albumCredits";
@@ -322,28 +323,83 @@ export async function versionsFor(
   const match = matchOf(c.copy);
   const group = match?.release ? keptRelease(match.release)?.["release-group"]?.id : null;
   if (!match?.release || !group) return null;
-  let rows = versionsCache.get(group);
-  if (!rows || Date.now() - rows.at > VERSIONS_STAND_MS) {
-    // a hundred a page (the first the chooser's own request, so a look and the chooser share it),
-    // as many as MusicBrainz says there are, up to VERSIONS_PAGES
-    const listed: MbReleaseRow[] = [];
-    for (let page = 0; page < VERSIONS_PAGES; page++) {
-      const got = await deps.ask(
-        `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100${page ? `&offset=${page * 100}` : ""}`,
-        true,
-      );
-      if (got.kind !== "ok") {
-        if (page === 0) return rows ? withYours(rows.rows, match.release, pools) : null;
-        break;
-      }
-      const body = got.body as { releases?: MbReleaseRow[]; "release-count"?: number };
-      listed.push(...(body.releases ?? []));
-      if ((page + 1) * 100 >= (body["release-count"] ?? 0)) break;
+  const rows = await groupRows(group, c.tracks.length, deps);
+  return rows ? withYours(rows, match.release, pools) : null;
+}
+
+/** A release group's releases as the chooser's rows (`copyTracks` the copy's track count, which
+ *  marks the ones that fit; 0 for an album the library lacks), kept 30 days: the first page the
+ *  chooser's own request, so a look and the chooser share it, then as many as MusicBrainz says
+ *  there are, up to VERSIONS_PAGES. The rows kept when MusicBrainz doesn't answer; else null. */
+async function groupRows(
+  group: string,
+  copyTracks: number,
+  deps: ChoiceDeps,
+): Promise<ReleaseChoice[] | null> {
+  const kept = versionsCache.get(group);
+  if (kept && Date.now() - kept.at <= VERSIONS_STAND_MS) return kept.rows;
+  const listed: MbReleaseRow[] = [];
+  for (let page = 0; page < VERSIONS_PAGES; page++) {
+    const got = await deps.ask(
+      `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100${page ? `&offset=${page * 100}` : ""}`,
+      true,
+    );
+    if (got.kind !== "ok") {
+      if (page === 0) return kept?.rows ?? null;
+      break;
     }
-    rows = { rows: listed.map((r) => choiceOf(r, c.tracks.length)), at: Date.now() };
-    versionsCache.set(group, rows);
+    const body = got.body as { releases?: MbReleaseRow[]; "release-count"?: number };
+    listed.push(...(body.releases ?? []));
+    if ((page + 1) * 100 >= (body["release-count"] ?? 0)) break;
   }
-  return withYours(rows.rows, match.release, pools);
+  const rows = listed.map((r) => choiceOf(r, copyTracks));
+  versionsCache.set(group, { rows, at: Date.now() });
+  return rows;
+}
+
+/** An album the library lacks: its tracks, read once from its chosen release and kept. */
+const groupTracksCache = new DiskCache<AlbumOfGroup["tracks"]>("albumOfGroupTracks", 2000);
+
+/**
+ * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of an artist's album missing from
+ * the library opens its own page): its versions as every version of a copy's album are listed, and
+ * the tracks of its earliest official version that lists any (else its earliest), read with one
+ * request and kept. null when MusicBrainz lists no releases for the group, or didn't answer.
+ */
+export async function albumOfGroupFor(
+  group: string,
+  deps: ChoiceDeps,
+): Promise<AlbumOfGroup | null> {
+  const rows = await groupRows(group, 0, deps);
+  if (!rows?.length) return null;
+  const versions = withYours(rows, "", []).versions;
+  const listing = versions.filter((v) => (v.tracks ?? 0) > 0);
+  const chosen = listing.find((v) => v.status === "Official") ?? listing[0] ?? versions[0] ?? null;
+  let tracks = chosen ? groupTracksCache.get(chosen.id) : undefined;
+  if (chosen && !tracks) {
+    const got = await deps.ask(
+      `${MB}/ws/2/release/${encodeURIComponent(chosen.id)}?inc=recordings&fmt=json`,
+      true,
+    );
+    if (got.kind === "ok") {
+      const answer = got.body as MbReleaseAnswer;
+      tracks = audioMedia(answer).flatMap((m) =>
+        [...(m.tracks ?? [])]
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+          .map((t) => ({
+            disc: m.position ?? 1,
+            number: t.number ?? String(t.position ?? ""),
+            title: t.title ?? t.recording?.title ?? "",
+            seconds:
+              (t.length ?? t.recording?.length) != null
+                ? Math.round((t.length ?? t.recording?.length ?? 0) / 1000)
+                : null,
+          })),
+      );
+      groupTracksCache.set(chosen.id, tracks);
+    }
+  }
+  return { versions, tracks: tracks ?? [] };
 }
 
 /** Pages of a group's releases read for every version: five hundred, past any album but the most
@@ -411,6 +467,8 @@ export const releaseChooser = (host: () => string | null) => {
       const c = find(ref);
       return c ? versionsFor(c, deps, indexPools()) : null;
     },
+    // an album the library doesn't have, by its release group
+    ofGroup: (group: string): Promise<AlbumOfGroup | null> => albumOfGroupFor(group, deps),
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {
       const c = find(ref);

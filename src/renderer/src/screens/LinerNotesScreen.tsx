@@ -15,6 +15,7 @@ import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
+import { MissingAlbum } from "@/components/liner/MissingAlbum";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
@@ -307,6 +308,8 @@ function Pages({
             }
             after={
               <>
+                {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
+                {subject.group && !copy && <MissingAlbum subject={subject} group={subject.group} />}
                 <AlbumSingles subject={subject} copy={copy} />
                 <AlbumLoudness subject={subject} copy={copy} />
                 <CreditGrid subject={subject} copy={copy} record={record} />
@@ -314,7 +317,7 @@ function Pages({
                 <AlbumVersions subject={subject} copy={copy} record={record} />
                 <SoundsLike subject={subject} copy={copy} />
                 {/* your own listening last: the album's story first (0.18.0) */}
-                {(copy?.album.title ?? subject.album) && (
+                {(copy?.album.title ?? subject.album) && !(subject.group && !copy) && (
                   <YourListening
                     album={{
                       title: copy?.album.title ?? subject.album ?? "",

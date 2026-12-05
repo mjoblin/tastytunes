@@ -25,14 +25,17 @@ import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 export function BandChart({
   albums,
   facts,
+  artist,
 }: {
   albums: ArtistAlbum[] | null | undefined;
   facts: MbArtistFacts | null;
+  /** Whose albums they are (a missing album's page is held under them). */
+  artist: string;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
   const saveSettings = useStore((s) => s.saveSettings);
-  // a cover opens its album (useAlbumOpen): the library's held, another's card
-  const { open: openAlbum, card: albumCard } = useAlbumOpen();
+  // a cover opens its album's page (useAlbumOpen), in the library or not
+  const openAlbum = useAlbumOpen(artist);
   const { shown } = useAlbumKinds(albums);
   const [attach, width] = useWidth();
   // the cover under the pointer or reached by Tab, its card shown (AlbumPeek)
@@ -223,9 +226,9 @@ export function BandChart({
                   />
                   <button
                     type="button"
-                    onClick={(e) => {
+                    onClick={() => {
                       setPeek(null);
-                      openAlbum(a, e);
+                      openAlbum(a);
                     }}
                     // a mouse's peek alone: under a finger the card only flashed before the tap
                     // opened the album
@@ -270,7 +273,6 @@ export function BandChart({
           {`Also in the band, years unknown: ${[...new Set(undated.map((m) => m.name))].join(", ")}`}
         </div>
       )}
-      {albumCard}
     </section>
   );
 }
@@ -288,7 +290,7 @@ const PEEK_COVER = 132;
 /**
  * A cover's card, shown under it after the tips' pause while the pointer is on it (or Tab has
  * reached it): the cover larger, the album's title and year, its kind, and whether it is in the
- * library (a click holds the screen on it) or not (a click opens it on MusicBrainz). Kept inside
+ * library or not (a click holds the screen on its page either way). Kept inside
  * the chart: centered under its cover, or held to the cover's edge near either end.
  */
 function AlbumPeek({

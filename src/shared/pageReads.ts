@@ -68,6 +68,9 @@ const trackQuery = record({
 /** A library album by its server and id, or the album of the track playing. */
 const albumRef: Check = (v) =>
   record({ album: record({ serverUdn: text, id: text }) })(v) || record({ playing: trackQuery })(v);
+/** A MusicBrainz id (a release group's). */
+const mbid: Check = (v) =>
+  typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
 /** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
@@ -109,6 +112,8 @@ const ROWS = {
   albumCredits: { cost: "held", listening: false, refresh: null, args: [albumRef] },
   albumPlaces: { cost: "held", listening: false, refresh: null, args: [albumRef] },
   albumVersions: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
+  // an album the library doesn't have, by its MusicBrainz release group
+  albumOfGroup: { cost: "counted", listening: false, refresh: null, args: [mbid] },
   albumSingles: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   albumsOfPeople: {
     cost: "counted",

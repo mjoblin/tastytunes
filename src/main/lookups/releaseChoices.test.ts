@@ -248,3 +248,79 @@ describe("a person's pick", () => {
     });
   });
 });
+
+describe("an album the library doesn't have", () => {
+  it("lists its versions oldest first and the tracks of its earliest official one", async () => {
+    const group = "0e9f1b52-3d5a-4c55-9a1f-2b1c3d4e5f60";
+    const urls: string[] = [];
+    const ask = (url: string): Promise<Fetched> => {
+      urls.push(url);
+      if (url.includes("/release?release-group="))
+        return Promise.resolve({
+          kind: "ok",
+          body: {
+            "release-count": 3,
+            releases: [
+              {
+                id: "promo",
+                title: "Modern Life",
+                date: "1993-01-01",
+                status: "Promotion",
+                media: [{ "track-count": 2 }],
+              },
+              {
+                id: "first",
+                title: "Modern Life",
+                date: "1993-05-10",
+                status: "Official",
+                media: [{ "track-count": 2 }],
+              },
+              {
+                id: "later",
+                title: "Modern Life",
+                date: "2012-07-30",
+                status: "Official",
+                media: [{ "track-count": 2 }],
+              },
+            ],
+          },
+        });
+      if (url.includes("/release/first?"))
+        return Promise.resolve({
+          kind: "ok",
+          body: {
+            id: "first",
+            media: [
+              {
+                position: 1,
+                format: "CD",
+                tracks: [
+                  { position: 2, number: "2", title: "Popscene", length: 194_000 },
+                  { position: 1, number: "1", title: "For Tomorrow", length: 259_600 },
+                ],
+              },
+            ],
+          },
+        });
+      return Promise.resolve({ kind: "missing" });
+    };
+    const got = await rc.albumOfGroupFor(group, { ask, host: () => null });
+    expect(got?.versions.map((v) => v.id)).toEqual(["promo", "first", "later"]);
+    expect(got?.versions.every((v) => v.yours.length === 0 && !v.current)).toBe(true);
+    expect(got?.tracks).toEqual([
+      { disc: 1, number: "1", title: "For Tomorrow", seconds: 260 },
+      { disc: 1, number: "2", title: "Popscene", seconds: 194 },
+    ]);
+    // the tracks kept: asked again, only the versions' kept answer and no release read
+    urls.length = 0;
+    await rc.albumOfGroupFor(group, { ask, host: () => null });
+    expect(urls.some((u) => u.includes("/release/first?"))).toBe(false);
+  });
+
+  it("is null when MusicBrainz lists nothing for the group or doesn't answer", async () => {
+    const ask = (): Promise<Fetched> => Promise.resolve({ kind: "missing" });
+    expect(
+      await rc.albumOfGroupFor("1e9f1b52-3d5a-4c55-9a1f-2b1c3d4e5f61", { ask, host: () => null }),
+    ).toBeNull();
+  });
+});

@@ -1,0 +1,71 @@
+import type { AlbumOfGroup } from "@shared/model";
+import { tt } from "@/api";
+import { fmtTime } from "@/lib/format";
+import type { LinerSubject } from "./useLinerSubject";
+import { useSettledAsk } from "./useSettledAsk";
+import { Asking } from "./Arriving";
+import { VersionsList } from "./AlbumVersions";
+
+/**
+ * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of the artist's missing albums
+ * opens its page): under its head (its cover, its name, its notes), its tracks as MusicBrainz lists
+ * them on its earliest official version, and its versions as a copy's album lists them, all asked
+ * by its release group (the shelf's own id). Nothing to play, measure or count: those are a copy's.
+ */
+export function MissingAlbum({
+  subject,
+  group,
+}: {
+  subject: LinerSubject;
+  group: string;
+}): React.JSX.Element | null {
+  // asked once its page has settled (useSettledAsk), kept for the group
+  const found = useSettledAsk("album-of-group", subject, group, () => tt.albumOfGroup(group));
+  if (found === undefined) return <Asking label="Tracks" />;
+  if (!found) return null;
+  return (
+    <>
+      <MissingTracks tracks={found.tracks} />
+      <VersionsList versions={found.versions} />
+    </>
+  );
+}
+
+/** Its tracks, by disc where there are several: the number, the title, the length. */
+function MissingTracks({ tracks }: { tracks: AlbumOfGroup["tracks"] }): React.JSX.Element | null {
+  if (tracks.length === 0) return null;
+  const discs = [...new Set(tracks.map((t) => t.disc))];
+  return (
+    <section
+      className="liner-arrives flex flex-col gap-2 pt-2"
+      data-liner-missing-tracks={tracks.length}
+    >
+      <div className="microlabel text-dim">Tracks</div>
+      {discs.map((d) => (
+        <div key={d} className="flex flex-col gap-1">
+          {discs.length > 1 && <div className="text-[11.5px] text-faint">{`Disc ${d}`}</div>}
+          <ol className="flex flex-col">
+            {tracks
+              .filter((t) => t.disc === d)
+              .map((t, i) => (
+                <li
+                  key={`${d}|${t.number}|${i}`}
+                  className="flex items-baseline gap-3 py-1 text-[13px] leading-snug"
+                >
+                  <span className="w-6 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+                    {t.number}
+                  </span>
+                  <span className="min-w-0 flex-1 text-ink">{t.title}</span>
+                  {t.seconds != null && (
+                    <span className="shrink-0 font-mono text-[11px] text-faint tabular-nums">
+                      {fmtTime(t.seconds)}
+                    </span>
+                  )}
+                </li>
+              ))}
+          </ol>
+        </div>
+      ))}
+    </section>
+  );
+}
