@@ -39,6 +39,7 @@ import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
 import { useArtistGo } from "./useArtistGo";
+import { shownPersonName } from "./personName";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -333,6 +334,9 @@ export function TheArtist({
       </div>
     );
   const own = artistNotes(info);
+  // held by id, their answer's name for what is opened from here (shownPersonName): a missing
+  // album held from their shelf or chart names them as the title does, not as the credit did
+  const shownName = shownPersonName(name, mbid, info);
   return (
     <Part data-liner-artist>
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
@@ -383,7 +387,7 @@ export function TheArtist({
           />
         </div>
       </div>
-      <ArtistRun albums={albums} artist={name} artistId={mbid} />
+      <ArtistRun albums={albums} artist={shownName} artistId={mbid} />
       {albums !== undefined && (
         <ArtistShelf
           name={name}
@@ -396,7 +400,7 @@ export function TheArtist({
       <BandChart
         albums={albums}
         facts={info.musicbrainzFacts ?? null}
-        artist={name}
+        artist={shownName}
         artistId={mbid}
       />
       <Influences name={name} subject={subject} />

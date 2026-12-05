@@ -17,6 +17,7 @@ import { useAlbumLoudness } from "./AlbumRidge";
 import { useArtistAlbums } from "./ArtistRun";
 import { useArtistBackdrop, useDiscArt } from "./useDiscArt";
 import { useMayNotKnow } from "./YouMayNotKnow";
+import { shownPersonName } from "./personName";
 
 /** Scans the booklet moment turns through (BOOKLET_PAGES: what it draws in its time), and their
  *  size; the wall's covers'. */
@@ -162,7 +163,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       key,
       title: subject.title,
       album: subject.album,
-      artist: name ?? subject.artist,
+      // a person held by id named as their answer names them (shownPersonName)
+      artist: name ? shownPersonName(name, mbid, about.info) : subject.artist,
       cover: cover ?? null,
       playing: subject.playing,
       scans: scans.filter((s): s is ScenePicture => s != null),
@@ -195,6 +197,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     lines,
     copy,
     name,
+    mbid,
+    about.info,
     cover,
     mark,
     aboutLine,
