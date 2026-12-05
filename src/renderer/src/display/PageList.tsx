@@ -18,6 +18,7 @@ import { MediaTile } from "@/components/media/MediaTile";
 import { playFavorite, playPlaylist, steer } from "./control";
 import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
+import { markStillStands, presetAnswered } from "./presetWait";
 import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
 import { keepListView, listView, type ListTab, type ListView } from "./pageSettings";
 import { useSaidPress } from "./pagePress";
@@ -407,15 +408,29 @@ function PresetRows({
 }): React.JSX.Element {
   const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
-  // tuning until it lights or the app finds it loaded nothing (display/useTapWait); as the
+  // tuning until it lights or the app finds it loaded nothing (display/useTapWait), a mark that
+  // stood at the tap not counted until the row is seen without it (display/presetWait); as the
   // favorites' rows, the spinner ends on an answer that isn't "done" (it spun its whole wait for
   // a tap refused or never heard), and a busy answer is asked once more
+  const [markStood, setMarkStood] = useState<number | null>(null);
+  const rowOf = (id: number): DisplayPresetRow | undefined => rows.find((p) => p.id === id);
   const { tapped: tuning, tap } = useTapWait<number>(
-    (id) => rows.some((p) => p.id === id && (p.lit || p.dead)),
+    (id) => presetAnswered(rowOf(id), markStood === id),
     TUNING_WINDOW_MS,
   );
+  useEffect(() => {
+    if (markStood == null) return;
+    if (
+      !markStillStands(
+        true,
+        rows.find((p) => p.id === markStood),
+      )
+    )
+      setMarkStood(null);
+  }, [markStood, rows]);
   const press = useSaidPress();
   const play = (id: number): void => {
+    setMarkStood(rowOf(id)?.dead ? id : null);
     void tap(id, () => press(() => steer("playPreset", id)));
   };
   if (cards)

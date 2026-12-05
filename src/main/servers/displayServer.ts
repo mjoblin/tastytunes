@@ -284,6 +284,7 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "held",
   "recalledPreset",
   "presetRecallDead",
+  "presetDeadCleared",
   "waking",
   "sleep",
 ]);

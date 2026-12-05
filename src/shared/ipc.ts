@@ -216,6 +216,9 @@ export type PushMessage =
   | { kind: "recalledPreset"; id: number | null }
   /** A preset recall came to nothing: main decided (main/device/recallWatch), the repair chip shows. */
   | { kind: "presetRecallDead"; id: number }
+  /** A preset that had come to nothing was recalled again, from anywhere (a window, the tray, a
+   *  schedule, an agent, a second screen): its mark goes everywhere at once (deviceManager). */
+  | { kind: "presetDeadCleared"; id: number }
   | { kind: "mcpStatus"; status: McpStatus }
   /** Display on other screens started, stopped or failed (main/app/display); windows only. */
   | { kind: "displayStatus"; status: DisplayStatus }

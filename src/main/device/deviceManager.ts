@@ -622,9 +622,14 @@ export class DeviceManager {
         const already =
           lit ||
           (this.lastRecalledPresetId === cmd.presetId && this.cache.playState?.state === "play");
+        // recalled again, it is given another chance, AND SAID AT ONCE, before the recall's own
+        // push: the windows cleared only their own click's mark and a second screen heard it with
+        // the next unrelated update, so a mark from an earlier try stood over this one
+        if (this.deadPresets.includes(cmd.presetId)) {
+          this.deadPresets = this.deadPresets.filter((x) => x !== cmd.presetId);
+          this.push({ kind: "presetDeadCleared", id: cmd.presetId });
+        }
         this.setRecalledPreset(cmd.presetId);
-        // recalled again, it is given another chance, as the windows give it (clearDeadPreset)
-        this.deadPresets = this.deadPresets.filter((x) => x !== cmd.presetId);
         const udn = this.cache.systemInfo?.udn ?? null;
         const preset = this.cache.presets?.presets?.find((p) => p.id === cmd.presetId) ?? null;
         const name = preset?.name ?? null;

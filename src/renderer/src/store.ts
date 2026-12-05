@@ -1232,6 +1232,11 @@ export const useStore = create<TTState>((set, get) => ({
           return { lastRecalledPresetId: msg.id };
         case "presetRecallDead":
           return s.deadPresets.includes(msg.id) ? {} : { deadPresets: [...s.deadPresets, msg.id] };
+        // recalled again from anywhere: the window's mark goes too (its own click clears at once)
+        case "presetDeadCleared":
+          return s.deadPresets.includes(msg.id)
+            ? { deadPresets: s.deadPresets.filter((x) => x !== msg.id) }
+            : {};
         case "recents":
           return { recents: msg.data };
         case "albumDr":
