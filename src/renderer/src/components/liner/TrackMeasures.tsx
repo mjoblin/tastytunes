@@ -40,6 +40,8 @@ export function TrackMeasures(): React.JSX.Element | null {
 /** The waveform's width in the drawing's own units (the SVG scales it to the leaf). */
 const W = 1000;
 const H = 84;
+/** How far above or below the waveform a finger lets its scrub go, on a second screen. */
+const DRAG_AWAY_PX = 48;
 /** A stretch is loud when its level is in the track's top fifth. */
 const LOUD_SHARE = 0.8;
 
@@ -62,6 +64,8 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
         disabled={!t.canSeek || !duration || (page && !pageSeek)}
         ariaLabel="Song position"
         keysAfterTab
+        // on a tablet a finger taken well above or below lets the scrub go, and lifts to no seek
+        cancelAway={page ? DRAG_AWAY_PX : undefined}
         scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}
         trackHeight="h-[84px]"
         track={(shown) => (

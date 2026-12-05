@@ -49,6 +49,10 @@ interface SliderProps {
    *  focused, so its keys are guarded too: a key raises by raiseBy at most (Page Up included), and
    *  a held one is paced as the volume shortcut is (lib/volumePace). Down is never guarded. */
   raiseBy?: number;
+  /** A DRAG TAKEN AWAY LETS GO (0.18.0, the Track tab's waveform on a tablet): a finger more than
+   *  this many px above or below the track drops its scrub (the value shown again, no bubble), and
+   *  lifting there commits nothing; brought back, the drag goes on. Off where it isn't given. */
+  cancelAway?: number;
 }
 
 /**
@@ -117,6 +121,7 @@ export function Slider({
   step = 0.02,
   raiseBy,
   keysAfterTab = false,
+  cancelAway,
 }: SliderProps): React.JSX.Element {
   const trackRef = useRef<HTMLDivElement>(null);
   const [pace] = useState(raisePace);
@@ -151,6 +156,21 @@ export function Slider({
   // sees the same event, and neither has re-rendered by then — a state flag
   // would be stale and the drag would commit twice.
   const dragRef = useRef(false);
+  // the drag taken away (cancelAway): its scrub dropped, a lift there committing nothing
+  const awayRef = useRef(false);
+  const [away, setAway] = useState(false);
+  const isAway = (clientY: number): boolean => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    return (
+      cancelAway != null &&
+      rect != null &&
+      (clientY < rect.top - cancelAway || clientY > rect.bottom + cancelAway)
+    );
+  };
+  const goAway = (on: boolean): void => {
+    awayRef.current = on;
+    setAway(on);
+  };
 
   const ratioFromX = useCallback((clientX: number): number => {
     const track = trackRef.current;
@@ -169,6 +189,8 @@ export function Slider({
     if (!dragging) return;
     const end = (): void => {
       dragRef.current = false;
+      awayRef.current = false;
+      setAway(false);
       setDragValue(null);
       setHoverValue(null);
       setBubble(null);
@@ -188,8 +210,10 @@ export function Slider({
     const onUp = (e: PointerEvent): void => {
       if (!dragRef.current) return;
       const v = ratioFromX(e.clientX);
+      const wasAway = awayRef.current;
       end();
-      onCommit(v);
+      if (wasAway) onCancel?.();
+      else onCommit(v);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerup", onUp);
@@ -201,7 +225,7 @@ export function Slider({
     };
   }, [dragging, onCancel, onCommit, ratioFromX]);
 
-  const shown = dragValue ?? Math.max(0, Math.min(1, value));
+  const shown = (away ? null : dragValue) ?? Math.max(0, Math.min(1, value));
 
   return (
     <div
@@ -257,6 +281,7 @@ export function Slider({
         }
         e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = true;
+        goAway(false);
         setDragValue(v);
         placeBubble(v);
         onScrub?.(v);
@@ -271,6 +296,16 @@ export function Slider({
           }
           return;
         }
+        // taken away: the scrub dropped till the finger comes back (cancelAway)
+        if (isAway(e.clientY)) {
+          if (!awayRef.current) {
+            goAway(true);
+            setBubble(null);
+            onCancel?.();
+          }
+          return;
+        }
+        if (awayRef.current) goAway(false);
         setDragValue(v);
         placeBubble(v);
         onScrub?.(v);
@@ -286,6 +321,14 @@ export function Slider({
         dragRef.current = false;
         const v = ratioFromEvent(e);
         setDragValue(null);
+        // lifted away (cancelAway): nothing committed, the scrub already dropped
+        if (awayRef.current || isAway(e.clientY)) {
+          goAway(false);
+          setHoverValue(null);
+          setBubble(null);
+          onCancel?.();
+          return;
+        }
         // Release with the pointer still over the track and the bubble simply
         // becomes the hover preview — blinking it out only to bring it back on
         // the next mouse move would read as a glitch.
@@ -308,6 +351,7 @@ export function Slider({
       onPointerCancel={() => {
         if (!dragRef.current) return;
         dragRef.current = false;
+        goAway(false);
         setDragValue(null);
         setBubble(null);
         onCancel?.();
