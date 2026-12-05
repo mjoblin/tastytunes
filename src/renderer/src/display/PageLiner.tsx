@@ -4,6 +4,7 @@ import { CloseButton } from "@/components/controls/CloseButton";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
+import { SHEET_CLOSE_TOP } from "@/lib/pageSheet";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
@@ -146,7 +147,7 @@ export function PageLiner({
         label={sheetCloseLabel(screen)}
         attrs={{ "data-page-liner-close": "" }}
         onClick={onClose}
-        className="absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] right-4 z-10"
+        className={cx("absolute right-4 z-10", SHEET_CLOSE_TOP)}
       />
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
@@ -77,7 +78,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
     return subject.compilation ? "A compilation, many artists" : "No artist named";
   if (t === "album")
     return subject.held === "artist" ? "Open one of their albums" : "No album named";
-  return "Follow what's playing for its track";
+  return "Only for the playing track. The follow button at the top right goes back to it.";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
@@ -111,10 +112,11 @@ export function LinerNotesScreen(): React.JSX.Element {
     >
       <header
         className={cx(
-          "drag-region flex flex-wrap items-center pt-8 pb-4",
+          "drag-region flex flex-wrap items-center pb-4",
           GAP_BETWEEN,
-          // on a second screen, the page's close button stands at the top right
-          onDisplayPage() ? headerGutterOnPage : gutter(),
+          // on a second screen, the page's close button stands at the top right, the head level
+          // with it (lib/pageSheet)
+          onDisplayPage() ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
         )}
       >
         <ScreenTitle>Liner Notes</ScreenTitle>

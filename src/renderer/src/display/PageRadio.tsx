@@ -5,6 +5,7 @@ import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -118,7 +119,13 @@ export function PageRadio(): React.JSX.Element {
 
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-3 pt-8 pb-3 pl-8 pr-[4.5rem] max-sm:pl-4">
+      {/* level with the close at the top right (lib/pageSheet) */}
+      <header
+        className={cx(
+          "flex flex-wrap items-center gap-3 pb-3 pl-8 pr-[4.5rem] max-sm:pl-4",
+          SHEET_HEAD_TOP,
+        )}
+      >
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex min-w-0 flex-1 basis-60 justify-end">
           <div className="min-w-0 flex-1 max-w-80" data-page-radio-search>

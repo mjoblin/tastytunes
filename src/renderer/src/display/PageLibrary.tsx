@@ -3,6 +3,7 @@ import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, matchesFilter } from "@/lib/format";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { useIndexPools } from "@/hooks/useIndexPools";
@@ -167,7 +168,13 @@ export function PageLibrary(): React.JSX.Element {
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-3 pt-8 pb-4 pl-8 pr-[4.5rem] max-sm:pl-4">
+      {/* level with the close at the top right (lib/pageSheet) */}
+      <header
+        className={cx(
+          "flex flex-wrap items-center gap-3 pb-4 pl-8 pr-[4.5rem] max-sm:pl-4",
+          SHEET_HEAD_TOP,
+        )}
+      >
         <ScreenTitle>Library</ScreenTitle>
         <Segmented<LibraryTab>
           className="w-fit"
