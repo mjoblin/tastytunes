@@ -19,3 +19,14 @@ export const holdsAwake = (f: {
  *  offers no lock to a page on the local network's plain address), or not yet (the video waiting
  *  for a tap to start it). */
 export type AwakeHow = "lock" | "video" | "waiting";
+
+/** What the page says of its hold, in its Settings row (display/awake): held now, waiting for a tap
+ *  to start, or off until the music plays; nothing with the switch off. */
+export const awakeWords = (on: boolean, how: AwakeHow | null): string | null =>
+  !on
+    ? null
+    : how === "lock" || how === "video"
+      ? "On now."
+      : how === "waiting"
+        ? "Tap the page once to start it."
+        : "Off until music plays.";

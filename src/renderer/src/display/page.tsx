@@ -47,7 +47,7 @@ import { installFastTap } from "./fastTap";
 import { useTouchShown } from "./touch";
 import { holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
-import { AwakeSetting } from "./PageAwake";
+import { AwakeCue, AwakeSetting } from "./PageAwake";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
@@ -354,6 +354,8 @@ function Page(): React.JSX.Element {
       {awake ? (
         <>
           <DisplayMode />
+          {/* the hold waiting for a tap while the music plays: said on the page till the first */}
+          {awakeHow === "waiting" && going && <AwakeCue />}
           <PageTransport shown={transportShown} layers={layers} remote={remote} />
           <ScenePanel
             own={own}
@@ -368,7 +370,7 @@ function Page(): React.JSX.Element {
             extra={
               <>
                 <ControlsSetting />
-                <AwakeSetting />
+                <AwakeSetting how={awakeHow} />
               </>
             }
           />
