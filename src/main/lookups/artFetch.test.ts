@@ -53,4 +53,12 @@ describe("a picture that isn't there", () => {
     await fetchPicture(drive, trusted, limits);
     expect(asked).toHaveLength(2);
   });
+
+  it("is asked again from a trusted media server reached by a dotted local name", async () => {
+    const nas = "http://nas.home.arpa:8200/art/7.jpg";
+    const trustsNas = (host: string): boolean => host === "nas.home.arpa";
+    await fetchPicture(nas, trustsNas, limits);
+    await fetchPicture(nas, trustsNas, limits);
+    expect(asked).toHaveLength(2);
+  });
 });

@@ -82,7 +82,9 @@ export async function fetchPicture(
   }
   // an internet address that said "not there" a moment ago says so again, unasked
   if (missedRecently(raw)) return null;
-  const outside = !localOnly(url.hostname);
+  // the internet only: not a local address, and not a host the caller trusts as the streamer's or
+  // a media server's (a dotted local name, a .lan or a router's own domain, isn't a local address)
+  const outside = !localOnly(url.hostname) && !trusted(url.hostname);
   const signal = AbortSignal.timeout(limits.timeoutMs);
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
