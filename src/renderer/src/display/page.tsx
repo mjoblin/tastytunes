@@ -38,13 +38,16 @@ import {
   type OwnKey,
 } from "./pageSettings";
 import { ControlsSetting, PageTransport, SleepControls } from "./PageTransport";
-import { useLocked, useRemoteLayout } from "./controlSettings";
+import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
 import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
 import { useTouchShown } from "./touch";
+import { holdsAwake } from "./awake";
+import { useKeepAwake } from "./useKeepAwake";
+import { AwakeSetting } from "./PageAwake";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
@@ -294,6 +297,10 @@ function Page(): React.JSX.Element {
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
+  // the screen held on while the music plays and the page hasn't rested, unless this screen's
+  // switch is off (display/awake; a tablet otherwise dims and locks in the middle of an album)
+  const [awakeOn] = useKeepAwakeSetting();
+  const awakeHow = useKeepAwake(holdsAwake({ on: awakeOn, resting, dark: goneDark }));
   // and its scene holds its last picture rather than drawing every frame behind the dimming, once
   // a light page's turn to dark has been drawn (a held scene keeps the picture it last drew)
   // and while Liner Notes or the Library covers it, so a tablet draws one picture at a time
@@ -329,6 +336,7 @@ function Page(): React.JSX.Element {
     <div
       data-display-scenes={SCENES_HERE ? "on" : "off"}
       data-display-resting={resting || undefined}
+      data-page-awake={awakeHow ?? undefined}
       data-controls-shown={transportShown || undefined}
       data-page-remote={remote || undefined}
       className="h-dvh w-screen overflow-hidden"
@@ -357,7 +365,12 @@ function Page(): React.JSX.Element {
             open={panelOpen}
             onOpen={(open) => setLayer("panel", open)}
             onAwake={setPanelInUse}
-            extra={<ControlsSetting />}
+            extra={
+              <>
+                <ControlsSetting />
+                <AwakeSetting />
+              </>
+            }
           />
           <PageLinerButtons
             shown={shown && !panelOpen}

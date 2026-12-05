@@ -51,6 +51,8 @@ const HERE = {
   favoritesView: isView,
   // the phone remote layout, on or off (display/PageTransport)
   remoteLayout: isBool,
+  // the screen held on while the music plays (display/awake), on unless turned off here
+  keepAwake: isBool,
   // and its Library's view and orders (display/PageLibrary)
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
@@ -64,6 +66,7 @@ type Here = {
   playlistsView?: ListView;
   favoritesView?: ListView;
   remoteLayout?: boolean;
+  keepAwake?: boolean;
   libraryTab?: LibraryTab;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
@@ -181,6 +184,15 @@ export function remoteLayout(): boolean {
 
 export function keepRemoteLayout(on: boolean): void {
   keepHere({ remoteLayout: on });
+}
+
+/** Whether this screen is held on while the music plays (display/awake): on unless turned off. */
+export function keepsAwake(): boolean {
+  return here().keepAwake ?? true;
+}
+
+export function keepKeepAwake(on: boolean): void {
+  keepHere({ keepAwake: on });
 }
 
 /** How this screen's Library opens: the view and each view's order as last chosen here, else

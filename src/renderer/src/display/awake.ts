@@ -1,0 +1,21 @@
+/**
+ * A SECOND SCREEN KEPT ON WHILE THE MUSIC PLAYS (0.18.0): a tablet showing what plays shouldn't
+ * dim and lock in the middle of an album. The page holds its screen on while the music is going,
+ * and for the two minutes after it stops (display/rest); once the page rests, or the streamer
+ * sleeps and the page goes dark, it lets go, so a tablet left on can still sleep. A switch in the
+ * page's Settings turns it off for this screen (a tablet on its battery), on by default. A browser
+ * lets go of a hidden page's hold itself; it is taken again on return (display/useKeepAwake).
+ */
+export const holdsAwake = (f: {
+  /** This screen's switch. */
+  on: boolean;
+  /** The page resting (the music stopped a while, nobody at it). */
+  resting: boolean;
+  /** The page dark (the streamer asleep, or the app lost). */
+  dark: boolean;
+}): boolean => f.on && !f.resting && !f.dark;
+
+/** How the screen is held on: the browser's own lock, a silent video playing (a browser that
+ *  offers no lock to a page on the local network's plain address), or not yet (the video waiting
+ *  for a tap to start it). */
+export type AwakeHow = "lock" | "video" | "waiting";

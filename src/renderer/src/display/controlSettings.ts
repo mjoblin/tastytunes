@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { controlsLocked, keepRemoteLayout, lockControls, remoteLayout } from "./pageSettings";
+import {
+  controlsLocked,
+  keepKeepAwake,
+  keepRemoteLayout,
+  keepsAwake,
+  lockControls,
+  remoteLayout,
+} from "./pageSettings";
 
 /**
  * THIS SCREEN'S CONTROL SETTINGS, AS HOOKS (0.18.0, display/PageTransport's seams): the lock and
@@ -44,6 +51,27 @@ export function useLocked(): [boolean, (on: boolean) => void] {
       locked = next;
       lockControls(next);
       for (const l of lockHeard) l();
+    },
+  ];
+}
+
+/** Whether this screen is held on while the music plays (display/awake), as a hook, heard by the
+ *  page and its Settings row alike. */
+let awake = keepsAwake();
+const awakeHeard = new Set<() => void>();
+export function useKeepAwakeSetting(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(awake);
+  useEffect(() => {
+    const l = (): void => setOn(awake);
+    awakeHeard.add(l);
+    return () => void awakeHeard.delete(l);
+  }, []);
+  return [
+    on,
+    (next) => {
+      awake = next;
+      keepKeepAwake(next);
+      for (const l of awakeHeard) l();
     },
   ];
 }

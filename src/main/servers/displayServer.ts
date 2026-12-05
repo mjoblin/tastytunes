@@ -234,6 +234,9 @@ const PAGE_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
+  // the silent video that keeps a tablet's screen on is the page's own, inline (display/useKeepAwake:
+  // a browser's video wants a server that answers byte ranges, and the page's files are sent whole)
+  "media-src data:",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
