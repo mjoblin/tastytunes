@@ -225,7 +225,14 @@ export function AlbumAbout({
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
     return <AskingLine className="pt-3" data-liner-album-asking />;
-  if (!info) return null;
+  // an album the library doesn't have, with no notes of its own: its place in the discography
+  // still, found by its release group
+  if (!info)
+    return subject.group && !copy ? (
+      <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
+        <AlbumRun subject={subject} info={null} copy={null} />
+      </div>
+    ) : null;
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}

@@ -15,7 +15,7 @@ import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
-import { MissingAlbum } from "@/components/liner/MissingAlbum";
+import { MissingAlbum, useMissingAlbum } from "@/components/liner/MissingAlbum";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
 import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
@@ -232,6 +232,10 @@ function Pages({
   // one settle for everything the screen asks the world (useSubjectSettled)
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
+  // an album the library doesn't have: what MusicBrainz lists of it, asked once for the page
+  const missing = useMissingAlbum(subject, copy);
+  // its credits and places are its own read's; a library copy's are asked as ever (undefined)
+  const elsewhere = subject.group != null && !copy;
   // its tracks measured on opening, so every figure arrives (the pass while it plays, or a sweep)
   const measuring = useMeasureOnOpen(copy, settled);
   const notesOn = useStore((s) => s.settings.artistInfo);
@@ -297,6 +301,7 @@ function Pages({
             subject={subject}
             copy={copy}
             record={record}
+            missing={missing}
             measuring={measuring}
             beside={
               <AlbumAbout
@@ -309,11 +314,21 @@ function Pages({
             after={
               <>
                 {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
-                {subject.group && !copy && <MissingAlbum subject={subject} group={subject.group} />}
+                {elsewhere && <MissingAlbum found={missing} />}
                 <AlbumSingles subject={subject} copy={copy} />
                 <AlbumLoudness subject={subject} copy={copy} />
-                <CreditGrid subject={subject} copy={copy} record={record} />
-                <WhereMade subject={subject} copy={copy} record={record} />
+                <CreditGrid
+                  subject={subject}
+                  copy={copy}
+                  record={record}
+                  given={elsewhere ? (missing?.credits ?? null) : undefined}
+                />
+                <WhereMade
+                  subject={subject}
+                  copy={copy}
+                  record={record}
+                  given={elsewhere ? (missing?.places ?? null) : undefined}
+                />
                 <AlbumVersions subject={subject} copy={copy} record={record} />
                 <SoundsLike subject={subject} copy={copy} />
                 {/* your own listening last: the album's story first (0.18.0) */}

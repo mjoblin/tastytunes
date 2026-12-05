@@ -15,6 +15,7 @@ import {
   type MediaIndexPools,
   type MediaNode,
   type ReleaseChoice,
+  type ReleaseScan,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/songNotes";
@@ -357,49 +358,62 @@ async function groupRows(
   return rows;
 }
 
-/** An album the library lacks: its tracks, read once from its chosen release and kept. */
-const groupTracksCache = new DiskCache<AlbumOfGroup["tracks"]>("albumOfGroupTracks", 2000);
-
 /**
  * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of an artist's album missing from
  * the library opens its own page): its versions as every version of a copy's album are listed, and
- * the tracks of its earliest official version that lists any (else its earliest), read with one
- * request and kept. null when MusicBrainz lists no releases for the group, or didn't answer.
+ * its earliest official version that lists any tracks (else its earliest) read as a copy's matched
+ * release is (one request, kept in the release store): its tracks, who played on them and where it
+ * was made, and its booklet on the archive with `scansOn`. null when MusicBrainz lists no releases
+ * for the group, or didn't answer.
  */
 export async function albumOfGroupFor(
   group: string,
   deps: ChoiceDeps,
+  scansOn = false,
 ): Promise<AlbumOfGroup | null> {
   const rows = await groupRows(group, 0, deps);
   if (!rows?.length) return null;
   const versions = withYours(rows, "", []).versions;
   const listing = versions.filter((v) => (v.tracks ?? 0) > 0);
   const chosen = listing.find((v) => v.status === "Official") ?? listing[0] ?? versions[0] ?? null;
-  let tracks = chosen ? groupTracksCache.get(chosen.id) : undefined;
-  if (chosen && !tracks) {
-    const got = await deps.ask(
-      `${MB}/ws/2/release/${encodeURIComponent(chosen.id)}?inc=recordings&fmt=json`,
-      true,
-    );
-    if (got.kind === "ok") {
-      const answer = got.body as MbReleaseAnswer;
-      tracks = audioMedia(answer).flatMap((m) =>
-        [...(m.tracks ?? [])]
-          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
-          .map((t) => ({
-            disc: m.position ?? 1,
-            number: t.number ?? String(t.position ?? ""),
-            title: t.title ?? t.recording?.title ?? "",
-            seconds:
-              (t.length ?? t.recording?.length) != null
-                ? Math.round((t.length ?? t.recording?.length ?? 0) / 1000)
-                : null,
-          })),
-      );
-      groupTracksCache.set(chosen.id, tracks);
+  const kept = chosen ? keptRelease(chosen.id) : null;
+  let answer = kept && releaseReadNow(kept) ? kept : null;
+  if (chosen && !answer) {
+    const got = await releaseAnswer(chosen.id, true, deps.ask, kept != null).catch(() => undefined);
+    if (got) {
+      keepRelease(got);
+      answer = got;
     }
   }
-  return { versions, tracks: tracks ?? [] };
+  const tracks: AlbumOfGroup["tracks"] = answer
+    ? audioMedia(answer).flatMap((m) =>
+        [...(m.tracks ?? [])]
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+          .map((t) => {
+            const ms = t.length ?? t.recording?.length ?? null;
+            return {
+              disc: m.position ?? 1,
+              number: t.number ?? String(t.position ?? ""),
+              title: t.title ?? t.recording?.title ?? "",
+              seconds: ms != null ? Math.round(ms / 1000) : null,
+            };
+          }),
+      )
+    : [];
+  // its booklet, the archive's for this version (else another of the group's, said by its facts)
+  let scans: ReleaseScan[] | null = null;
+  if (scansOn && chosen) {
+    const art = await fetchReleaseArt(group, tracks.length || null, chosen.id).catch(() => null);
+    if (art && art !== "unreachable" && art.images.length > 0) scans = art.images;
+  }
+  return {
+    versions,
+    release: chosen,
+    tracks,
+    credits: answer ? creditGrid(answer) : null,
+    places: answer ? placesOf(answer) : null,
+    scans,
+  };
 }
 
 /** Pages of a group's releases read for every version: five hundred, past any album but the most
@@ -468,7 +482,8 @@ export const releaseChooser = (host: () => string | null) => {
       return c ? versionsFor(c, deps, indexPools()) : null;
     },
     // an album the library doesn't have, by its release group
-    ofGroup: (group: string): Promise<AlbumOfGroup | null> => albumOfGroupFor(group, deps),
+    ofGroup: (group: string, scansOn: boolean): Promise<AlbumOfGroup | null> =>
+      albumOfGroupFor(group, deps, scansOn),
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {
       const c = find(ref);

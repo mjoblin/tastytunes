@@ -1,4 +1,4 @@
-import type { AlbumRecord, TrackOnCopy } from "@shared/model";
+import type { AlbumPlaces, AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import type { LinerSubject } from "./useLinerSubject";
 import { tracksWords } from "./tracksWords";
@@ -16,14 +16,18 @@ export function WhereMade({
   copy,
   record,
   track = false,
+  given,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
   /** The Track tab's: the playing track's places alone. */
   track?: boolean;
+  /** An album the library doesn't have: its places as its own read gave them (useMissingAlbum). */
+  given?: AlbumPlaces | null;
 }): React.JSX.Element | null {
-  const found = useMatchedAsk("album-places", subject, copy, record, tt.albumPlaces);
+  const asked = useMatchedAsk("album-places", subject, copy, record, tt.albumPlaces);
+  const found = given !== undefined ? given : asked;
   if (!found) return null;
   // the playing track's, when the copy's tracks are the release's one for one
   const at = track ? (copy && copy.tracks.length === found.tracks ? copy.at : -1) : null;

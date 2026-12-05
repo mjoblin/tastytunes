@@ -372,14 +372,22 @@ export interface AlbumVersions {
   >;
 }
 
-/** AN ALBUM THE LIBRARY DOESN'T HAVE, AS MUSICBRAINZ LISTS IT (0.18.0, Liner Notes): its versions
- *  and the tracks of its earliest one with a track list, by its release group. */
+/** AN ALBUM THE LIBRARY DOESN'T HAVE, AS MUSICBRAINZ LISTS IT (0.18.0, Liner Notes): its versions,
+ *  and from its earliest official version that lists its tracks (the one read): those tracks, who
+ *  played on them, where they were made and its booklet, by its release group. */
 export interface AlbumOfGroup {
   /** Its versions, oldest first, as the chooser words them (none of them yours, none current). */
   versions: AlbumVersions["versions"];
-  /** The tracks of its earliest version that lists them: the disc, the track's number as printed,
-   *  its title and its length. */
+  /** The version read: its label, catalog number, date, country and formats. */
+  release: ReleaseChoice | null;
+  /** That version's tracks: the disc, the track's number as printed, its title and its length. */
   tracks: Array<{ disc: number; number: string; title: string; seconds: number | null }>;
+  /** Who played on which track, from that version's credits, as a copy's grid. */
+  credits: AlbumCreditGrid | null;
+  /** Where it was made, as a copy's. */
+  places: AlbumPlaces | null;
+  /** Its booklet on the Cover Art Archive (with Missing album art on), and whose it is. */
+  scans: ReleaseScan[] | null;
 }
 
 /** INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab): who an artist names as an influence and who

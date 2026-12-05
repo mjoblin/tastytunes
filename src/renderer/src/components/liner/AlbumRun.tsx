@@ -25,8 +25,9 @@ export function AlbumRun({
   copy,
 }: {
   subject: LinerSubject;
-  /** The album's notes: its release group (their MusicBrainz link) finds it in the run. */
-  info: AlbumInfo;
+  /** The album's notes: its release group (their MusicBrainz link) finds it in the run; null for an
+   *  album the library doesn't have and no one has written about (its held group finds it). */
+  info: AlbumInfo | null;
   /** The library's copy shown, which the run may name as its own. */
   copy: { serverUdn: string | null; id: string } | null;
 }): React.JSX.Element | null {
@@ -37,7 +38,7 @@ export function AlbumRun({
   const [over, setOver] = useState<string | null>(null);
   // a compilation's artist is everyone on it: no run of theirs to place it in
   if (subject.compilation || !albums?.length) return null;
-  const here = thisOne(albums, info, copy);
+  const here = thisOne(albums, info, copy, subject.group ?? null);
   if (!here) return null;
   const list = albums.filter((a) => a.id === here.id || shown.includes(a.kind));
   if (list.length < 2) return null;
@@ -113,16 +114,19 @@ export function AlbumRun({
  *  title as the run spells it. */
 function thisOne(
   albums: readonly ArtistAlbum[],
-  info: AlbumInfo,
+  info: AlbumInfo | null,
   copy: { serverUdn: string | null; id: string } | null,
+  /** The release group of an album held that the library doesn't have. */
+  held: string | null,
 ): ArtistAlbum | null {
-  const group = /release-group\/([0-9a-f-]{36})/.exec(info.musicbrainzUrl ?? "")?.[1] ?? null;
+  const group =
+    held ?? /release-group\/([0-9a-f-]{36})/.exec(info?.musicbrainzUrl ?? "")?.[1] ?? null;
   return (
     (group ? albums.find((a) => a.id === group) : undefined) ??
     (copy
       ? albums.find((a) => a.copy?.id === copy.id && a.copy.serverUdn === copy.serverUdn)
       : undefined) ??
-    albums.find((a) => albumCoreKey(a.title) === albumCoreKey(info.title)) ??
+    (info ? albums.find((a) => albumCoreKey(a.title) === albumCoreKey(info.title)) : undefined) ??
     null
   );
 }

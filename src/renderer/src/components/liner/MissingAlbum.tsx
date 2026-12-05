@@ -1,4 +1,4 @@
-import type { AlbumOfGroup } from "@shared/model";
+import type { AlbumOfGroup, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { fmtTime } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
@@ -8,19 +8,25 @@ import { VersionsList } from "./AlbumVersions";
 
 /**
  * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of the artist's missing albums
- * opens its page): under its head (its cover, its name, its notes), its tracks as MusicBrainz lists
- * them on its earliest official version, and its versions as a copy's album lists them, all asked
- * by its release group (the shelf's own id). Nothing to play, measure or count: those are a copy's.
+ * opens its page): what MusicBrainz lists of it, asked once by its release group (the shelf's own
+ * id) for the whole page (useMissingAlbum, in Liner Notes' Pages): the head's line and booklet,
+ * the credits and places, and here its tracks and versions. Nothing to play, measure or count:
+ * those are a copy's. undefined while asked, null when there is nothing to ask or nothing came.
  */
+export function useMissingAlbum(
+  subject: LinerSubject,
+  copy: TrackOnCopy | null,
+): AlbumOfGroup | null | undefined {
+  const group = subject.group && !copy ? subject.group : null;
+  return useSettledAsk("album-of-group", subject, group, () => tt.albumOfGroup(group ?? ""));
+}
+
+/** Its tracks, then its versions. */
 export function MissingAlbum({
-  subject,
-  group,
+  found,
 }: {
-  subject: LinerSubject;
-  group: string;
+  found: AlbumOfGroup | null | undefined;
 }): React.JSX.Element | null {
-  // asked once its page has settled (useSettledAsk), kept for the group
-  const found = useSettledAsk("album-of-group", subject, group, () => tt.albumOfGroup(group));
   if (found === undefined) return <Asking label="Tracks" />;
   if (!found) return null;
   return (

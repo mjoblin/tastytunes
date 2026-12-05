@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import type { AlbumRecord, TrackOnCopy } from "@shared/model";
+import type { AlbumCreditGrid, AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
@@ -19,12 +19,16 @@ export function CreditGrid({
   subject,
   copy,
   record,
+  given,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
+  /** An album the library doesn't have: its grid as its own read gave it (useMissingAlbum). */
+  given?: AlbumCreditGrid | null;
 }): React.JSX.Element | null {
-  const grid = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
+  const asked = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
+  const grid = given !== undefined ? given : asked;
   const [all, setAll] = useState(false);
   if (grid === undefined) return <Asking label="Who played what" />;
   if (!grid) return null;

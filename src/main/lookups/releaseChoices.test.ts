@@ -307,6 +307,9 @@ describe("an album the library doesn't have", () => {
     const got = await rc.albumOfGroupFor(group, { ask, host: () => null });
     expect(got?.versions.map((v) => v.id)).toEqual(["promo", "first", "later"]);
     expect(got?.versions.every((v) => v.yours.length === 0 && !v.current)).toBe(true);
+    // the version read: the earliest official one that lists tracks, its line's facts with it
+    expect(got?.release?.id).toBe("first");
+    expect(got?.scans).toBeNull();
     expect(got?.tracks).toEqual([
       { disc: 1, number: "1", title: "For Tomorrow", seconds: 260 },
       { disc: 1, number: "2", title: "Popscene", seconds: 194 },

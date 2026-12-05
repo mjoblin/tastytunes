@@ -359,7 +359,7 @@ export function registerLookupsIpc(): void {
   // MusicBrainz release group, asked when its page is opened; nothing with Liner notes off
   handle(IPC.albumOfGroup, (_e, group: unknown) =>
     getSettings().artistInfo && typeof group === "string" && MBID.test(group)
-      ? chooser.ofGroup(group)
+      ? chooser.ofGroup(group, getSettings().albumArtLookup)
       : null,
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names

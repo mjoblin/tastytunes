@@ -9,7 +9,13 @@ import {
   Radio,
   RadioTower,
 } from "lucide-react";
-import { pressingKnown, type AlbumRecord, type ReleaseScan, type TrackOnCopy } from "@shared/model";
+import {
+  pressingKnown,
+  type AlbumOfGroup,
+  type AlbumRecord,
+  type ReleaseScan,
+  type TrackOnCopy,
+} from "@shared/model";
 import { useStore } from "@/store";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
@@ -36,7 +42,7 @@ import { LinerTracks } from "./LinerTracks";
 import { ThisPressing } from "./PressingDetails";
 import { beyondTheFront } from "./scanTypes";
 import { scanName, useScanPicture } from "./scans";
-import { countryName, formatsOf } from "@/lib/releaseFacts";
+import { countryName, formatsOf, releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
@@ -59,6 +65,7 @@ export function RecordLeaf({
   subject,
   copy,
   record,
+  missing,
   measuring,
   beside,
   after,
@@ -66,13 +73,17 @@ export function RecordLeaf({
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
+  /** An album the library doesn't have: what MusicBrainz lists of it (its version's line, its
+   *  booklet; useMissingAlbum). */
+  missing?: AlbumOfGroup | null;
   measuring: { at: number; of: number } | null;
   /** What sits beside the cover under the album's facts, where the window has room (its notes). */
   beside?: React.ReactNode;
   /** What follows the tracks, before this pressing (the shape of every track). */
   after?: React.ReactNode;
 }): React.JSX.Element {
-  const scans = record?.scans ?? null;
+  // a copy's matched release's scans, or an album the library lacks its own version's
+  const scans = record?.scans ?? missing?.scans ?? null;
   // -1: the library's cover; a scan's place otherwise
   const [shown, setShown] = useState(-1);
   const [reading, setReading] = useState<number | null>(null);
@@ -123,7 +134,7 @@ export function RecordLeaf({
                 scans={scans}
                 shown={shown}
                 onShow={setShown}
-                whose={scansWhose(record ?? null)}
+                whose={record ? scansWhose(record) : ""}
               />
             )}
           </div>
@@ -171,9 +182,23 @@ export function RecordLeaf({
             </>
           )}
           {elsewhere && (
-            <div className="text-[12.5px] text-faint" data-liner-not-held>
-              Not in your library
-            </div>
+            <>
+              <div className="text-[12.5px] text-faint" data-liner-not-held>
+                Not in your library
+              </div>
+              {/* the version its page reads, etched as a copy's line is: its label and number, its
+                  year, country, format and tracks */}
+              {missing?.release && (
+                <div
+                  className="-mt-1 font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint"
+                  data-liner-missing-release
+                >
+                  {[releaseLabelLine(missing.release), releaseLine(missing.release)]
+                    .filter(Boolean)
+                    .join(FACT_SEP)}
+                </div>
+              )}
+            </>
           )}
           {beside}
         </div>
