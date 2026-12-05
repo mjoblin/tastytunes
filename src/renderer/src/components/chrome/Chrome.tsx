@@ -126,11 +126,14 @@ export function ScreenTitle({ children }: { children: React.ReactNode }): React.
  */
 export function Chip({
   state = "idle",
+  size = "md",
   className,
   children,
   ...rest
 }: {
   state?: "idle" | "active" | "open" | "disabled";
+  /** "touch": a finger's size, for a page on a tablet, 44px tall (Segmented's touch size). */
+  size?: "md" | "touch";
   className?: string;
   children?: React.ReactNode;
 } & Omit<
@@ -143,7 +146,9 @@ export function Chip({
         // h-8: the toolbar height every control shares (FilterInput, HeaderChip's
         // p-2 + 16px glyph, PrimaryButton, Segmented) — a 26px pill beside a 32px
         // filter box read as a different row
-        "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
+        size === "touch"
+          ? "inline-flex items-center rounded-full h-11 px-4 text-[14px] ring-1 transition-all"
+          : "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
         state === "disabled"
           ? "ring-edge/60 bg-panel/40 text-faint/50 cursor-default"
           : state === "active"

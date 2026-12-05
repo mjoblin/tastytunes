@@ -101,23 +101,27 @@ export function RecordLeaf({
           />
           {/* its verbs under the cover, the scans under them: the column beside holds the words,
               which run long (a second screen only looks, but for Play where the app lets it start
-              music: no heart, playlist, preset or chooser there) */}
-          {album &&
-            copy &&
-            (onDisplayPage() ? (
-              // remade for each album: its spinner and its word belong to the album asked for
-              <PageAlbumPlay key={`${copy.album.serverUdn ?? ""}|${copy.album.id}`} copy={copy} />
-            ) : (
-              <AlbumActions copy={copy} subject={subject} />
-            ))}
-          {scans && beyondTheFront(scans) && (
-            <ScanStrip
-              scans={scans}
-              shown={shown}
-              onShow={setShown}
-              whose={scansWhose(record ?? null)}
-            />
-          )}
+              music: no heart, playlist, preset or chooser there). ABOVE THE COVER'S SHADOW: the
+              cover is positioned (its disc, its button), so it paints after a plain block below
+              it, and its shadow lay over the Play button like a gradient */}
+          <div className="relative z-[1] flex flex-col gap-3 empty:hidden">
+            {album &&
+              copy &&
+              (onDisplayPage() ? (
+                // remade for each album: its spinner and its word belong to the album asked for
+                <PageAlbumPlay key={`${copy.album.serverUdn ?? ""}|${copy.album.id}`} copy={copy} />
+              ) : (
+                <AlbumActions copy={copy} subject={subject} />
+              ))}
+            {scans && beyondTheFront(scans) && (
+              <ScanStrip
+                scans={scans}
+                shown={shown}
+                onShow={setShown}
+                whose={scansWhose(record ?? null)}
+              />
+            )}
+          </div>
         </div>
         {/* the head in three steps: the names, the facts (the chips and the etched line, close),
             the notes (0.18.0: each group's parts nearer than the groups are to each other) */}
@@ -254,7 +258,10 @@ function Stage({
   );
 }
 
-/** The release's scans as small squares, the shown one ringed; a word under them says which. */
+/** The release's scans as small squares, the shown one ringed. Above them the strip's name,
+ *  "Booklet", always, and beside it in plain words how many pages and whose, or the page shown: the
+ *  words were the label's own spaced capitals under the squares, where a mono face set the dots
+ *  wide apart and the line wrapped. */
 function ScanStrip({
   scans,
   shown,
@@ -268,8 +275,19 @@ function ScanStrip({
   whose: string;
 }): React.JSX.Element {
   const which = shown >= 0 ? scans[shown] : null;
+  const words = which
+    ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length}`
+    : [`${scans.length} ${scans.length === 1 ? "page" : "pages"}`, whose]
+        .filter(Boolean)
+        .join(FACT_SEP);
   return (
     <div className="flex flex-col gap-1.5" data-liner-scans={scans.length}>
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className="microlabel text-dim">Booklet</span>
+        <span className="text-[12px] text-faint" data-liner-scans-words>
+          {words}
+        </span>
+      </div>
       <div className="flex gap-1.5 overflow-x-auto p-0.5 [scrollbar-width:none]">
         {scans.map((s, i) => (
           <button
@@ -286,13 +304,6 @@ function ScanStrip({
             <ArtImage src={artSrc(s.thumb ?? s.url, 34)} lazy fallback={<span />} />
           </button>
         ))}
-      </div>
-      <div className="microlabel text-dim">
-        {which
-          ? `${scanName(which)}${FACT_SEP}${shown + 1} of ${scans.length}`
-          : ["Booklet", `${scans.length} ${scans.length === 1 ? "page" : "pages"}`, whose]
-              .filter(Boolean)
-              .join(FACT_SEP)}
       </div>
     </div>
   );

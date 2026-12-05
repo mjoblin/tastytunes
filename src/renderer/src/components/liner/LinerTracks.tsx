@@ -293,9 +293,11 @@ function SignalLine({ track }: { track: MediaNode }): React.JSX.Element | null {
       className="flex flex-wrap items-center gap-x-2 gap-y-2 pt-1 font-mono text-[10.5px] leading-[1.3] uppercase tracking-[0.1em] text-dim"
       data-liner-signal={quality}
     >
-      {/* the transport bar's own lamp: a click shows the whole chain and what each color means */}
+      {/* the transport bar's own lamp: a click shows the whole chain and what each color means;
+          its tip grows rightward from the lamp, which starts the line at the column's left edge
+          (centered, "Signal: Lossless" ran past it and was cut) */}
       <span className="flex items-center">
-        <SignalLamp className="-my-2 -ml-2" />
+        <SignalLamp tipClass="tip-top tip-start" className="-my-2 -ml-2" />
         <span>{SIGNAL_LABELS[quality]}</span>
       </span>
       {file && <b className={box}>{file}</b>}

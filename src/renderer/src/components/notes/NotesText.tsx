@@ -368,7 +368,12 @@ export function ArtistNotesText({
           {head}
         </>
       )}
-      <ArtistFactLines info={info} className={cx("text-dim pt-1", arrives && "liner-arrive")} />
+      {/* when and where they began a step quieter than the name and the members above it */}
+      <ArtistFactLines
+        info={info}
+        className={cx("text-dim pt-1", arrives && "liner-arrive")}
+        lifeClassName="text-faint"
+      />
     </div>
   );
   return (

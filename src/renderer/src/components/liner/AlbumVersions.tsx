@@ -80,13 +80,16 @@ export function AlbumVersions({
         {yours.map(row)}
         {shown.map(row)}
       </ul>
-      {!all && rest.length > shown.length && (
+      {/* the whole list, and back to the first few: a list opened can be closed again */}
+      {rest.length > OTHERS && (
         <button
           type="button"
-          onClick={() => setAll(true)}
+          onClick={() => setAll((a) => !a)}
+          aria-expanded={all}
           className="self-start text-[11.5px] text-faint hover:text-ink"
+          data-liner-versions-all={all || undefined}
         >
-          {`Show all ${found.versions.length}`}
+          {all ? "Show fewer" : `Show all ${found.versions.length}`}
         </button>
       )}
     </section>

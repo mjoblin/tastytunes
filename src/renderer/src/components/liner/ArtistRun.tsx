@@ -6,6 +6,8 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { ArtImage } from "@/components/media/ArtImage";
+import { Chip } from "@/components/chrome/Chrome";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
@@ -41,34 +43,28 @@ export function ArtistRun({
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
       <div className="microlabel text-dim">Discography</div>
+      {/* the app's own toggle chips (chrome/Chip), a chosen kind in the accent, a finger's size
+          on a second screen */}
       {present.length > 1 && (
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Kinds of album">
           {KINDS.filter(([k]) => present.includes(k)).map(([k, label]) => {
             const on = shown.includes(k);
             return (
-              <button
+              <Chip
                 key={k}
                 type="button"
+                state={on ? "active" : "idle"}
+                size={onDisplayPage() ? "touch" : "md"}
                 aria-pressed={on}
                 onClick={() => toggle(k)}
-                className={cx(
-                  "inline-flex items-baseline gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] ring-1 transition-colors",
-                  on
-                    ? "bg-raised text-ink ring-accent/60"
-                    : "text-dim ring-edge2 hover:text-ink hover:bg-veil",
-                )}
+                className="gap-1.5 motion-safe:active:scale-95"
                 data-liner-run-kind={k}
               >
                 {label}
-                <span
-                  className={cx(
-                    "font-mono text-[10.5px] tabular-nums",
-                    on ? "text-dim" : "text-faint",
-                  )}
-                >
+                <span className="tabular-nums opacity-70">
                   {albums.filter((a) => a.kind === k).length}
                 </span>
-              </button>
+              </Chip>
             );
           })}
         </div>

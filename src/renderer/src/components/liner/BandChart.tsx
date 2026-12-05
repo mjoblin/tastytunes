@@ -2,6 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, BandMember, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
+import { Segmented } from "@/components/controls/Segmented";
 import { artSrc } from "@/lib/artSrc";
 import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -82,28 +84,23 @@ export function BandChart({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="microlabel text-dim">{solo ? "Timeline" : "Lineup"}</div>
+        {/* the app's one exclusive choice (controls/Segmented), the chosen one in the accent, a
+            finger's size on a second screen as the tabs above are */}
         {!solo && (
-          <div
-            className="inline-flex rounded-full ring-1 ring-edge2 p-0.5 text-[11.5px]"
-            role="group"
-            aria-label="Rows of the chart"
-          >
-            {(["member", "instrument"] as const).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={by === k}
-                onClick={() => void saveSettings({ linerBandChartBy: k })}
-                className={cx(
-                  "rounded-full px-2.5 py-1 transition-colors",
-                  by === k ? "bg-raised text-ink" : "text-dim hover:text-ink",
-                )}
-                data-liner-band-by={k}
-              >
-                {k === "member" ? "By member" : "By instrument"}
-              </button>
-            ))}
-          </div>
+          <Segmented<"member" | "instrument">
+            className="w-fit"
+            size={onDisplayPage() ? "touch" : "md"}
+            value={by}
+            onChange={(k) => void saveSettings({ linerBandChartBy: k })}
+            options={[
+              { value: "member", label: "By member", attrs: { "data-liner-band-by": "member" } },
+              {
+                value: "instrument",
+                label: "By instrument",
+                attrs: { "data-liner-band-by": "instrument" },
+              },
+            ]}
+          />
         )}
       </div>
       <div className="flex">
@@ -471,7 +468,8 @@ function memberTip(m: BandMember, now: number): string {
     .join(" · ");
 }
 
-/** The instruments the chart shows, and what its marks mean. */
+/** The instruments the chart shows, and what its hatching means (yours or not is the covers' own
+ *  look, color or dimmed, as on the shelf above: the legend no longer says it). */
 function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
   const keys = new Set(rows.flatMap((r) => r.lanes.flat().flatMap((p) => [p.key, ...p.others])));
   const additional = rows.some((r) => r.lanes.flat().some((p) => p.m.additional));
@@ -494,14 +492,6 @@ function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
           Additional
         </span>
       )}
-      <span className="inline-flex items-center gap-1.5">
-        <i className="inline-block h-3 border-l border-accent" />
-        In your library
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <i className="inline-block h-3 border-l border-dashed border-faint" />
-        Not in your library
-      </span>
     </div>
   );
 }

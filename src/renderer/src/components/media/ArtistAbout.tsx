@@ -317,9 +317,12 @@ export function ArtistAbout({
 export function ArtistFactLines({
   info,
   className,
+  lifeClassName,
 }: {
   info: ArtistInfo;
   className?: string;
+  /** The life line's own ink, where it sits a step under the members (the artist's notes). */
+  lifeClassName?: string;
 }): React.JSX.Element | null {
   const { life, members, named, rest } = artistFactLines(artistNotes(info));
   if (!life && !members) return null;
@@ -337,7 +340,11 @@ export function ArtistFactLines({
           ))}
         </div>
       )}
-      {life && <div data-artist-life>{life}</div>}
+      {life && (
+        <div data-artist-life className={lifeClassName}>
+          {life}
+        </div>
+      )}
     </div>
   );
 }

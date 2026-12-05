@@ -12,6 +12,8 @@ export interface SegmentedOption<T> {
   /** How many the option holds, in a pill after its label (Choose a picture's sources); null
    *  while it is still being asked, the pill's room kept so the tab keeps its width. */
   count?: number | null;
+  /** Data attributes for the option's button (a suite's or a page's hook on one segment). */
+  attrs?: Record<`data-${string}`, string>;
 }
 
 /**
@@ -65,6 +67,7 @@ export function Segmented<T extends string | number | boolean>({
           }}
           aria-disabled={opt.disabled || undefined}
           data-tip={opt.tip}
+          {...opt.attrs}
           className={cx(
             // one line always: a two-word label ("All songs") broke in two in a narrow header
             touch
