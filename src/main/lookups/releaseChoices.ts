@@ -362,8 +362,29 @@ async function groupRows(
  *  it was made), kept by its release group: APART FROM THE RELEASE STORE, which holds the library's
  *  own matched releases alone (releaseAnswers' rule) at a cap the quiet matching pass stops short
  *  of; a page kept there belonged to no copy, and enough of them (a screen naming group after group)
- *  pushed the library's own out, its discography marks and credit grids with them. */
-const groupPageCache = new DiskCache<Omit<AlbumOfGroup, "versions" | "scans">>("albumOfGroup", 500);
+ *  pushed the library's own out, its discography marks and credit grids with them. KEPT WITH ITS
+ *  DAY AND WHAT WAS READ: asked again past the versions' own thirty days (credits added at
+ *  MusicBrainz since arrive), or when this build reads more of a release than the page was read
+ *  with (GROUP_PAGE_READ, raised by the round that reads more). */
+const groupPageCache = new DiskCache<
+  Omit<AlbumOfGroup, "versions" | "scans"> & { at?: number; read?: number }
+>("albumOfGroup", 500);
+/** What a missing album's page is read for: 1, its tracks, credits and places. Raise it when the
+ *  page reads more of its release, and the pages kept before are read again as they are looked at. */
+const GROUP_PAGE_READ = 1;
+
+/** Whether a kept page stands: read at this build's level, within the versions' own thirty days,
+ *  of the version chosen now. */
+export const groupPageStands = (
+  page: { release: { id: string } | null; at?: number; read?: number } | null | undefined,
+  chosen: string | null,
+  now: number,
+): boolean =>
+  page != null &&
+  (page.release?.id ?? null) === chosen &&
+  (page.read ?? 0) >= GROUP_PAGE_READ &&
+  page.at != null &&
+  now - page.at <= VERSIONS_STAND_MS;
 
 /**
  * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of an artist's album missing from
@@ -383,23 +404,32 @@ export async function albumOfGroupFor(
   const versions = withYours(rows, "", []).versions;
   const listing = versions.filter((v) => (v.tracks ?? 0) > 0);
   const chosen = listing.find((v) => v.status === "Official") ?? listing[0] ?? versions[0] ?? null;
-  let page = groupPageCache.get(group);
-  if (!page || page.release?.id !== chosen?.id) {
+  const kept = groupPageCache.get(group);
+  let page = kept;
+  if (!groupPageStands(kept, chosen?.id ?? null, Date.now())) {
     // read, never kept in the release store (a library copy's kept answer is read as it is)
     const answer = chosen
       ? await releaseAnswer(chosen.id, true, deps.ask).catch(() => undefined)
       : null;
-    // MusicBrainz didn't answer: the versions now, the rest asked again on the next look
-    if (answer === undefined)
-      return { versions, release: chosen, tracks: [], credits: null, places: null, scans: null };
-    page = {
-      release: chosen,
-      tracks: answer ? tracksOfAnswer(answer) : [],
-      credits: answer ? creditGrid(answer) : null,
-      places: answer ? placesOf(answer) : null,
-    };
-    groupPageCache.set(group, page);
+    // MusicBrainz didn't answer: the page kept for this version as it stands, else the versions
+    // alone; asked again on the next look either way
+    if (answer === undefined) {
+      if (kept && kept.release?.id === chosen?.id) page = kept;
+      else
+        return { versions, release: chosen, tracks: [], credits: null, places: null, scans: null };
+    } else {
+      page = {
+        release: chosen,
+        tracks: answer ? tracksOfAnswer(answer) : [],
+        credits: answer ? creditGrid(answer) : null,
+        places: answer ? placesOf(answer) : null,
+        at: Date.now(),
+        read: GROUP_PAGE_READ,
+      };
+      groupPageCache.set(group, page);
+    }
   }
+  if (!page) return null;
   // its booklet, the archive's for this version (else another of the group's)
   let scans: ReleaseScan[] | null = null;
   if (scansOn && chosen) {
@@ -408,7 +438,8 @@ export async function albumOfGroupFor(
     );
     if (art && art !== "unreachable" && art.images.length > 0) scans = art.images;
   }
-  return { versions, ...page, scans };
+  const { at: _at, read: _read, ...shown } = page;
+  return { versions, ...shown, scans };
 }
 
 /** A release's tracks as a missing album's page lists them: the disc, the number as printed, the
