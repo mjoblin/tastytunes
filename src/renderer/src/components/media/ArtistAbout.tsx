@@ -70,37 +70,47 @@ function useRefreshRound(name: string): number {
   return round;
 }
 
+/** What an artist's answers are kept under: their name, or their name and id when asked by their
+ *  MusicBrainz id (a name in credits or a lineup), apart from whoever the name finds. */
+const aboutKey = (name: string, mbid: string | null | undefined): string =>
+  mbid ? `${name}\u0000${mbid}` : name;
+
 export function useArtistAbout(
   name: string,
   wanted: boolean,
+  /** Asked by their MusicBrainz id, never the name's best match (S338). */
+  mbid: string | null = null,
 ): { status: "off" | "loading" | "ready" | "none"; info: ArtistInfo | null } {
   const enabled = useStore((s) => s.settings.artistInfo);
+  const key = aboutKey(name, mbid);
   const [got, setGot] = useState<{ name: string; info: ArtistInfo | null } | null>(null);
   const round = useRefreshRound(name);
   useEffect(() => {
     if (!wanted || !enabled) return;
     let live = true;
-    const p = aboutCache.get(name) ?? keptUnlessFailed(aboutCache, name, tt.fetchArtistInfo(name));
+    const p =
+      aboutCache.get(key) ??
+      keptUnlessFailed(aboutCache, key, tt.fetchArtistInfo(name, false, mbid));
     // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
-    void answeredOrHad("artist-about", name, p).then((info) => {
+    void answeredOrHad("artist-about", key, p).then((info) => {
       // THE RENDERER REMEMBERS ANSWERS, MAIN REMEMBERS MISSES: main returns null
       // for a search that never happened (a 503, a timeout) and refuses to
       // cache it, so keeping that null here turned one bad second into
       // "Nothing found" for the session.
-      if (info == null) aboutCache.delete(name);
-      if (live) setGot({ name, info });
+      if (info == null) aboutCache.delete(key);
+      if (live) setGot({ name: key, info });
     });
     return () => {
       live = false;
     };
-  }, [name, wanted, enabled, round]);
+  }, [name, key, mbid, wanted, enabled, round]);
   if (!enabled) return { status: "off", info: null };
-  if (!got || got.name !== name) {
+  if (!got || got.name !== key) {
     // notes had before show in the first frame a view is drawn (lib/rememberedAnswers), not a
     // frame after: a page shown again draws whole at once. Before the ask is wanted too: a screen
     // back on the music it follows waits out a skip before it asks again (useSubjectSettled), and
     // what it already knew drew as on its way for those two seconds
-    const had = recall<ArtistInfo>("artist-about", name);
+    const had = recall<ArtistInfo>("artist-about", key);
     return had ? { status: "ready", info: had } : { status: "loading", info: null };
   }
   return { status: got.info ? "ready" : "none", info: got.info };
@@ -108,24 +118,29 @@ export function useArtistAbout(
 
 /** The artist's logo, asked once their notes are in (never before: the page's own lookup comes
  *  first), and heard again on a refresh. */
-export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
+export function useArtistLogo(
+  name: string,
+  ready: boolean,
+  mbid: string | null = null,
+): ArtistLogo | null {
+  const key = aboutKey(name, mbid);
   const [got, setGot] = useState<{ name: string; logo: ArtistLogo | null } | null>(null);
   const round = useRefreshRound(name);
   useEffect(() => {
     if (!ready) return;
     let live = true;
-    const p = logoCache.get(name) ?? keptUnlessFailed(logoCache, name, tt.artistLogo(name));
-    void answeredOrHad("artist-logo", name, p).then((logo) => {
-      if (live) setGot({ name, logo });
+    const p = logoCache.get(key) ?? keptUnlessFailed(logoCache, key, tt.artistLogo(name, mbid));
+    void answeredOrHad("artist-logo", key, p).then((logo) => {
+      if (live) setGot({ name: key, logo });
     });
     return () => {
       live = false;
     };
-  }, [name, ready, round]);
-  return got && got.name === name
+  }, [name, key, mbid, ready, round]);
+  return got && got.name === key
     ? got.logo
     : ready
-      ? (recall<ArtistLogo>("artist-logo", name) ?? null)
+      ? (recall<ArtistLogo>("artist-logo", key) ?? null)
       : null;
 }
 
@@ -133,10 +148,10 @@ export function useArtistLogo(name: string, ready: boolean): ArtistLogo | null {
  *  Their page's name, drawn under the mark, reads it too, to step down to a caption there (as apps
  *  that show a logo let it stand for the name) and stay the title where none is; the Liner Notes
  *  Artist tab sets the mark beside the name instead, at its top right. */
-export function useShownLogo(name: string): ArtistLogo | null {
+export function useShownLogo(name: string, mbid: string | null = null): ArtistLogo | null {
   // no name, nothing asked (a compilation's tab has no artist)
-  const { status } = useArtistAbout(name, name !== "");
-  const logo = useArtistLogo(name, status === "ready");
+  const { status } = useArtistAbout(name, name !== "", mbid);
+  const logo = useArtistLogo(name, status === "ready", mbid);
   return status === "ready" ? logo : null;
 }
 
@@ -150,18 +165,21 @@ export function useShownLogo(name: string): ArtistLogo | null {
  */
 export function ArtistLogoMark({
   name,
+  mbid = null,
   height,
   maxWidth,
   className,
 }: {
   name: string;
+  /** The artist's MusicBrainz id, where they're held by it. */
+  mbid?: string | null;
   /** The mark's height in pixels; its width follows the logo's shape, up to maxWidth. */
   height: number;
   maxWidth: number;
   /** Its spacing, on the mark itself, so no logo leaves no gap. */
   className?: string;
 }): React.JSX.Element | null {
-  const logo = useShownLogo(name);
+  const logo = useShownLogo(name, mbid);
   if (!logo) return null;
   const width = Math.min(maxWidth, Math.round((height * logo.width) / logo.height));
   const mask = `url("${logo.src}") left center / contain no-repeat`;

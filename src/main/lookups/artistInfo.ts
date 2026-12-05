@@ -149,12 +149,15 @@ export function fetchArtistInfo(
   artist: string,
   force = false,
   lane: "urgent" | "background" = "urgent",
+  /** BY THEIR MUSICBRAINZ ID (0.18.0, a name in Liner Notes' credits or lineup): that artist, never
+   *  the best match for the name (a namesake), kept apart from the name's own answer. */
+  mbid: string | null = null,
 ): Promise<ArtistInfo | null> {
-  if (force) return lookUpArtist(artist, true, lane);
-  const at = `${nameKey(artist)}|${lane}`;
+  if (force) return lookUpArtist(artist, true, lane, mbid);
+  const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
   const going = asking.get(at);
   if (going) return going;
-  const p = lookUpArtist(artist, false, lane).finally(() => {
+  const p = lookUpArtist(artist, false, lane, mbid).finally(() => {
     if (asking.get(at) === p) asking.delete(at);
   });
   asking.set(at, p);
@@ -165,10 +168,12 @@ async function lookUpArtist(
   artist: string,
   force: boolean,
   lane: "urgent" | "background",
+  mbid: string | null = null,
 ): Promise<ArtistInfo | null> {
   const urgent = lane === "urgent";
   const ask = (url: string): Promise<Fetched> => mbFetch(url, lane);
-  const key = nameKey(artist);
+  // an artist by their id is kept under it, apart from whoever the name finds
+  const key = mbid ? `mbid:${mbid}` : nameKey(artist);
   if (!key) return null;
   // Refresh details asks the article's images again too, the next time the chooser opens
   if (force) mediaStale.add(key);
@@ -195,9 +200,12 @@ async function lookUpArtist(
   // Only a conclusion built purely from real answers goes into the cache.
   let definitive = true;
 
-  const searchGot = await ask(
-    `${MB}/ws/2/artist?query=artist:${encodeURIComponent(JSON.stringify(artist))}&fmt=json&limit=3`,
-  );
+  // by their id, no search: the artist named, whatever else carries the name
+  const searchGot: Fetched = mbid
+    ? { kind: "ok", body: { artists: [{ id: mbid, name: artist, score: 100 }] } }
+    : await ask(
+        `${MB}/ws/2/artist?query=artist:${encodeURIComponent(JSON.stringify(artist))}&fmt=json&limit=3`,
+      );
   if (searchGot.kind !== "ok") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
     return stale;

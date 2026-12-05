@@ -11,8 +11,17 @@ import { LINER_SLEEVE } from "./titles";
  * taller than wide shown from its top. The box stands while it is asked and with none, the artist's
  * mark in it, so what is beside it never moves.
  */
-export function ArtistPortrait({ name }: { name: string }): React.JSX.Element {
-  const picture = useArtistPictureAnswer(name);
+export function ArtistPortrait({
+  name,
+  byId,
+}: {
+  name: string;
+  /** An artist held by their MusicBrainz id (S338): their notes' own photo, never the picture the
+   *  library or a lookup keeps for whoever else has the name. */
+  byId?: { image: string | null } | null;
+}): React.JSX.Element {
+  const libraryPicture = useArtistPictureAnswer(byId ? "" : name);
+  const picture = byId ? byId.image : libraryPicture;
   return (
     <div className="w-full max-w-[250px]">
       <div className={LINER_SLEEVE} data-liner-artist-picture={picture ? "" : undefined}>

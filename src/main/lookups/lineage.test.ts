@@ -83,4 +83,19 @@ describe("lineage", () => {
     expect(await recordingLineage(id(11), down)).toBeNull();
     expect(await recordingLineage("not-an-id", ok)).toBeNull();
   });
+  it("keeps the other recording's artist's id when one artist alone is credited, never a shared credit's", () => {
+    const solo = {
+      type: "samples material",
+      direction: "forward",
+      "target-type": "recording",
+      recording: {
+        id: id(9),
+        title: "Alone",
+        "artist-credit": [{ name: "Solo", artist: { id: id(90) } }],
+      },
+    };
+    const lines = lineageIn({ relations: [solo, link("remix", "forward", 8, "Shared")] });
+    expect(lines.find((l) => l.title === "Alone")?.artistId).toBe(id(90));
+    expect(lines.find((l) => l.title === "Shared")?.artistId).toBeNull();
+  });
 });

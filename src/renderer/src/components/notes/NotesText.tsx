@@ -143,10 +143,11 @@ function CreditGroup({
   name,
 }: {
   label: string;
-  credits: readonly { role: string; name: string }[];
-  /** A name drawn another way (the screen's names that lead across the library); plain text
+  credits: readonly { role: string; name: string; id?: string | null }[];
+  /** A name drawn another way (the screen's names that lead across the library, or to a person by
+   *  their MusicBrainz id); plain text
    *  where it gives nothing. */
-  name?: (name: string) => React.ReactNode;
+  name?: (name: string, id: string | null) => React.ReactNode;
 }): React.JSX.Element {
   return (
     <div className="space-y-1 pt-1" data-credit-group={label}>
@@ -154,7 +155,7 @@ function CreditGroup({
       {credits.map((c) => (
         <div key={`${c.role}|${c.name}`} className="text-[13px]">
           <span className="text-faint">{c.role}</span>{" "}
-          {name?.(c.name) ?? <span className="text-dim">{c.name}</span>}
+          {name?.(c.name, c.id ?? null) ?? <span className="text-dim">{c.name}</span>}
         </div>
       ))}
     </div>
@@ -213,7 +214,7 @@ export function TrackCredits({
   quiet?: boolean;
   className?: string;
   /** A name drawn another way (see CreditGroup). */
-  name?: (name: string) => React.ReactNode;
+  name?: (name: string, id: string | null) => React.ReactNode;
 }): React.JSX.Element | null {
   const groups = creditGroups(info);
   if (groups.length === 0)
@@ -325,6 +326,7 @@ export function AlbumNotesText({
 export function ArtistNotesText({
   info,
   name,
+  mbid = null,
   logo,
   head,
   links,
@@ -334,6 +336,8 @@ export function ArtistNotesText({
   info: ArtistInfo;
   /** The name the notes were asked by. */
   name: string;
+  /** And their MusicBrainz id, where they were asked by it (the logo asked so too). */
+  mbid?: string | null;
   /** Their logo's size, and where: above the name, or `beside` it at the right, the top right of
    *  the surface (the Liner Notes Artist tab), the name staying the title. */
   logo: { height: number; maxWidth: number; beside?: boolean };
@@ -352,6 +356,7 @@ export function ArtistNotesText({
           <div className="flex-1 min-w-0">{head}</div>
           <ArtistLogoMark
             name={name}
+            mbid={mbid}
             height={logo.height}
             maxWidth={logo.maxWidth}
             className="shrink-0 mt-1"
@@ -361,6 +366,7 @@ export function ArtistNotesText({
         <>
           <ArtistLogoMark
             name={name}
+            mbid={mbid}
             height={logo.height}
             maxWidth={logo.maxWidth}
             className="mb-2"

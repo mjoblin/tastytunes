@@ -64,8 +64,9 @@ import { tt } from "./api";
 
 /** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
 /** What Liner Notes holds on: an album (its page's node; `group`, its MusicBrainz release group, for
- *  one the library doesn't have, its node a stand-in), or an artist by name. */
-export type LinerHold = { album: MediaNode; group?: string } | { artist: string };
+ *  one the library doesn't have, its node a stand-in), or an artist by name (`mbid`, their
+ *  MusicBrainz id, for one named in credits or a lineup: that person, never a namesake). */
+export type LinerHold = { album: MediaNode; group?: string } | { artist: string; mbid?: string };
 
 /** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
  *  playing, and the Gallery. */

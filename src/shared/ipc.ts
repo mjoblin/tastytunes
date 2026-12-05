@@ -478,7 +478,7 @@ export interface TastyTunesApi {
   artistFanart(name: string): Promise<string[]>;
   /** An artist's logo to draw above their name (fanart.tv's with a key, else Wikidata's), asked
    *  when the artist's page or the Artist tab is open; null with none, or Liner notes off. */
-  artistLogo(name: string): Promise<ArtistLogo | null>;
+  artistLogo(name: string, mbid?: string | null): Promise<ArtistLogo | null>;
   /** Save the ListenBrainz token once ListenBrainz takes it (into the store, never settings):
    *  refused, not kept; unreachable, kept unchecked; or forget it (null). */
   setLbToken(
@@ -497,7 +497,11 @@ export interface TastyTunesApi {
   updateCheckNow(): Promise<UpdateCheckResult>;
   /** Artist bio via MusicBrainz + Wikipedia (main process, cached; null = no match).
    *  `force` bypasses the cache read — the user-driven refresh. */
-  fetchArtistInfo(artist: string, force?: boolean): Promise<ArtistInfo | null>;
+  fetchArtistInfo(
+    artist: string,
+    force?: boolean,
+    mbid?: string | null,
+  ): Promise<ArtistInfo | null>;
   /** Pictures for artists by name, never fetched: the server's own picture when it is not an
    *  album's cover, else a known photo (with the artist lookups on), else a cover from the
    *  artist's own albums in the indexed libraries, else null. */
@@ -561,7 +565,7 @@ export interface TastyTunesApi {
   albumVersions(ref: AlbumReleaseRef): Promise<AlbumVersions | null>;
   /** Who an artist names as an influence and who names them (0.18.0), the library's marked; null
    *  when Wikidata doesn't know them, or Liner notes is off. */
-  artistInfluences(name: string): Promise<ArtistInfluences | null>;
+  artistInfluences(name: string, mbid?: string | null): Promise<ArtistInfluences | null>;
   /** The library's albums closest in measured sound to the copy's (0.18.0), from the analysis
    *  store alone; null when the copy has too few tracks measured. */
   soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
@@ -570,7 +574,7 @@ export interface TastyTunesApi {
    *  didn't answer, or Liner notes is off. */
   /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes). */
   albumOfGroup(group: string): Promise<AlbumOfGroup | null>;
-  artistAlbums(name: string): Promise<ArtistAlbum[] | null>;
+  artistAlbums(name: string, mbid?: string | null): Promise<ArtistAlbum[] | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
@@ -589,7 +593,10 @@ export interface TastyTunesApi {
   /** An artist's backdrop at fanart.tv (0.18.0, step 6), the most liked, with who holds its
    *  copyright when fanart.tv knows; null with no fanart.tv key saved, none there, or Liner notes
    *  off. */
-  artistBackdrop(name: string): Promise<{ url: string; credit: string | null } | null>;
+  artistBackdrop(
+    name: string,
+    mbid?: string | null,
+  ): Promise<{ url: string; credit: string | null } | null>;
   /** A copy's disc art at fanart.tv (0.18.0, step 6): its matched release group's, disc 1's most
    *  liked; null with no key saved, no match, none there, or Liner notes off. */
   albumDiscArt(ref: AlbumReleaseRef): Promise<string | null>;

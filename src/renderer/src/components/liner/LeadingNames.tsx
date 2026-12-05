@@ -8,6 +8,7 @@ import { creditGroups } from "@/components/notes/NotesText";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { PersonLink } from "./PersonLink";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
@@ -21,7 +22,7 @@ export function useLeadingNames(
   info: TrackInfo | null,
   /** The album shown, left out of where a name leads. */
   album: string | null,
-): { name: (name: string) => React.ReactNode; open: React.ReactNode } {
+): { name: (name: string, id: string | null) => React.ReactNode; open: React.ReactNode } {
   const people = useMemo(
     () =>
       info
@@ -34,7 +35,11 @@ export function useLeadingNames(
   const across = useAlbumsOfPeople(people, album);
   const [open, setOpen] = useState<string | null>(null);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const name = (n: string): React.ReactNode =>
+  // a person's id by name, for the way to their own Liner Notes
+  const idOf = useMemo(() => new Map(people.map((p) => [p.name, p.id])), [people]);
+  // a name that leads across the library opens its albums here; any other with its MusicBrainz id
+  // leads to the person's Liner Notes (PersonLink); the rest are words
+  const name = (n: string, id: string | null): React.ReactNode =>
     across[n]?.length ? (
       <button
         type="button"
@@ -48,6 +53,8 @@ export function useLeadingNames(
       >
         {n}
       </button>
+    ) : id ? (
+      <PersonLink name={n} id={id} className="text-dim hover:text-ink transition-colors" />
     ) : undefined;
   const list = open ? across[open] : undefined;
   return {
@@ -59,6 +66,13 @@ export function useLeadingNames(
       >
         <div className="flex items-center justify-between gap-2">
           <div className="microlabel text-dim">{`${open} in your library`}</div>
+          <PersonLink
+            name={open ?? ""}
+            id={open ? idOf.get(open) : null}
+            className="ml-auto text-[12px] text-dim hover:text-ink"
+          >
+            Liner Notes
+          </PersonLink>
           <CloseButton
             label={`Close ${open}`}
             onClick={() => setOpen(null)}

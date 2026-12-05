@@ -23,8 +23,13 @@ export function Influences({
 }): React.JSX.Element | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const found = useSettledAsk<ArtistInfluences>("influences", subject, notesOn ? name : null, () =>
-    tt.artistInfluences(name),
+  // by their MusicBrainz id where the screen holds them by it (S338), kept apart from the name's
+  const mbid = subject.artistId ?? null;
+  const found = useSettledAsk<ArtistInfluences>(
+    "influences",
+    subject,
+    notesOn ? (mbid ? `${name}\u0000${mbid}` : name) : null,
+    () => tt.artistInfluences(name, mbid),
   );
   if (found === undefined) return <Asking label="Influences" />;
   if (!found || (found.influences.length === 0 && found.followers.length === 0)) return null;

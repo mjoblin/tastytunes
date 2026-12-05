@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { LineageLine, TrackInfo } from "@shared/model";
 import { tt } from "@/api";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { PersonLink } from "./PersonLink";
 
 /**
  * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's credits: where the
@@ -29,7 +30,13 @@ export function Lineage({ info }: { info: TrackInfo }): React.JSX.Element | null
           data-lineage={l.kind}
         >
           {LEAD[l.kind]} <span className="text-ink">{`“${l.title}”`}</span>
-          {l.artist ? ` by ${l.artist}` : ""}
+          {/* its artist leads to them where one alone is credited, by their id (PersonLink) */}
+          {l.artist && (
+            <>
+              {" by "}
+              <PersonLink name={l.artist} id={l.artistId} className="hover:text-ink" />
+            </>
+          )}
         </div>
       ))}
     </section>

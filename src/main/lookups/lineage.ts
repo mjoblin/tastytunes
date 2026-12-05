@@ -13,8 +13,8 @@ import { MB, mbFetch, type Fetched } from "./mb";
 /** Recordings kept. */
 const CACHE_MAX = 2000;
 /** The cache's version: 2 since the remix link's direction was read the right way round (the
- *  lines kept before it carry the wrong kind). */
-const CACHE_VERSION = 2;
+ *  lines kept before it carry the wrong kind); 3 since a line keeps its artist's id. */
+const CACHE_VERSION = 3;
 const cache = new DiskCache<LineageLine[]>("lineage", CACHE_MAX, CACHE_VERSION);
 /** One ask at a time per recording. */
 const asking = new Map<string, Promise<LineageLine[] | null>>();
@@ -41,7 +41,7 @@ interface MbRecordingLink {
   recording?: {
     id?: string;
     title?: string;
-    "artist-credit"?: Array<{ name?: string; joinphrase?: string }>;
+    "artist-credit"?: Array<{ name?: string; joinphrase?: string; artist?: { id?: string } }>;
   };
 }
 
@@ -74,7 +74,10 @@ export function lineageIn(body: unknown): LineageLine[] {
         .map((c) => `${c.name ?? ""}${c.joinphrase ?? ""}`)
         .join("")
         .trim() || null;
-    out.push({ kind, title: r.title, artist, recording: r.id });
+    // one artist alone credited: their id, so their name can lead to them (never a shared credit's)
+    const credits = r["artist-credit"] ?? [];
+    const artistId = credits.length === 1 ? (credits[0].artist?.id ?? null) : null;
+    out.push({ kind, title: r.title, artist, artistId, recording: r.id });
   }
   return ORDER.flatMap((k) => out.filter((l) => l.kind === k).slice(0, KIND_MAX)).slice(
     0,

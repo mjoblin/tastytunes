@@ -54,7 +54,8 @@ export function creditGrid(answer: MbReleaseAnswer): AlbumCreditGrid | null {
     if (!credit) return false;
     const key = `${rel.artist?.id ?? nameKey(name)}|${credit.kind}`;
     let row = rows.get(key);
-    if (!row) rows.set(key, (row = { key, name, kind: credit.kind, roles: [], on: [] }));
+    if (!row)
+      rows.set(key, (row = { key, name, id: id ?? null, kind: credit.kind, roles: [], on: [] }));
     if (!row.roles.includes(credit.role)) row.roles.push(credit.role);
     for (const t of at) {
       let cell = row.on.find((c) => c.track === t);

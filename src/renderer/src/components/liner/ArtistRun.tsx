@@ -193,6 +193,12 @@ export function useArtistAlbums(
   name: string | null,
 ): ArtistAlbum[] | null | undefined {
   // asked once the subject has settled (useSettledAsk); undefined while asked, null when
-  // MusicBrainz lists none
-  return useSettledAsk("artist-albums", subject, name || null, () => tt.artistAlbums(name ?? ""));
+  // MusicBrainz lists none; by the artist's MusicBrainz id where the screen holds them by it (S338)
+  const mbid = subject?.held === "artist" ? (subject.artistId ?? null) : null;
+  return useSettledAsk(
+    "artist-albums",
+    subject,
+    name ? (mbid ? `${name}\u0000${mbid}` : name) : null,
+    () => tt.artistAlbums(name ?? "", mbid),
+  );
 }

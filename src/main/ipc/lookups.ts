@@ -9,6 +9,7 @@ import type {
   AlbumReleasePick,
   AlbumReleaseRef,
   ArtistChoice,
+  ArtistInfo,
   ChosenPicture,
   EmbeddedArtQuery,
   LyricsQuery,
@@ -32,6 +33,7 @@ import {
 } from "../data/artistChoices";
 import {
   fetchArtistImages,
+  fetchArtistInfo,
   fetchArtistInfoForCredit,
   knownArtistImage,
 } from "../lookups/artistInfo";
@@ -84,6 +86,14 @@ async function offeredImages(name: string): Promise<string[]> {
 
 /** A MusicBrainz id, as a release group is named. */
 const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** An artist's MusicBrainz id as an asker sends it, or null. */
+const idOf = (v: unknown): string | null => (typeof v === "string" && MBID.test(v) ? v : null);
+
+/** An artist by their MusicBrainz id where the asker has it (a name in credits or a lineup, never a
+ *  namesake), else by the credit as written. */
+const artistFor = (name: string, mbid: string | null): Promise<ArtistInfo | null> =>
+  mbid ? fetchArtistInfo(name, false, "urgent", mbid) : fetchArtistInfoForCredit(name, false);
 
 export function registerLookupsIpc(): void {
   // each radio cover lookup's outcome in the app's log, so a slow or missing cover says why
@@ -237,10 +247,14 @@ export function registerLookupsIpc(): void {
       : [],
   );
   // the logo above the name: asked only from a page someone has open, never the background pass
-  handle(IPC.artistLogo, async (_e, name: unknown) => {
+  handle(IPC.artistLogo, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
-    const info = await fetchArtistInfoForCredit(name, false);
-    return info ? fetchArtistLogo(name, info, artHostTrust(connectedHost())) : null;
+    const id = idOf(mbid);
+    const info = await artistFor(name, id);
+    // an artist by their id keeps their logo apart from the name's
+    return info
+      ? fetchArtistLogo(id ? `${name} ${id}` : name, info, artHostTrust(connectedHost()))
+      : null;
   });
   // a ListenBrainz token checked with ListenBrainz before it is kept, as a fanart.tv key is
   handle(IPC.setLbToken, async (_e, token: unknown) => {
@@ -264,10 +278,14 @@ export function registerLookupsIpc(): void {
     void syncDisplay();
     return { keysSetAside };
   });
-  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean) => {
+  handle(IPC.fetchArtistInfo, (_e, artist: string, force?: boolean, mbid?: unknown) => {
     // Refresh details asks for everything again, the logo with it
     if (force && typeof artist === "string") forgetArtistLogo(artist);
-    return getSettings().artistInfo ? fetchArtistInfoForCredit(artist, !!force) : null;
+    if (!getSettings().artistInfo) return null;
+    const id = idOf(mbid);
+    return id
+      ? fetchArtistInfo(artist, !!force, "urgent", id)
+      : fetchArtistInfoForCredit(artist, !!force);
   });
   // a matched copy's album is read by its release group (lookups/albumInfo fetchAlbumInfoOfGroup),
   // the rest by their names: the ref says which copy the asker shows
@@ -346,9 +364,9 @@ export function registerLookupsIpc(): void {
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
   // them, asked once an artist and kept, each marked when the library has them
-  handle(IPC.artistInfluences, async (_e, name: unknown) => {
+  handle(IPC.artistInfluences, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
-    const info = await fetchArtistInfoForCredit(name, false);
+    const info = await artistFor(name, idOf(mbid));
     const qid = info?.wikidata;
     if (!qid) return null;
     const followers = (await followersOf(qid)) ?? [];
@@ -382,10 +400,15 @@ export function registerLookupsIpc(): void {
   );
   // AN ARTIST'S ALBUMS (0.18.0, Liner Notes step 4, lookups/artistAlbums): asked by the artist's
   // own MusicBrainz id, from their notes' answer, when someone looks; nothing with Liner notes off
-  handle(IPC.artistAlbums, async (_e, name: unknown) => {
+  handle(IPC.artistAlbums, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const id = idOf(mbid);
     return artistAlbums(name, {
-      artistUrl: async (n) => (await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null,
+      // by their id where the asker has it, never the name's best match
+      artistUrl: async (n) =>
+        id
+          ? `https://musicbrainz.org/artist/${id}`
+          : ((await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null),
       pools: () => mediaIndex.pools(),
       covers: getSettings().albumArtLookup,
     });
@@ -423,10 +446,10 @@ export function registerLookupsIpc(): void {
   );
   // WHAT A FANART.TV KEY ADDS (0.18.0, step 6): an artist's backdrop, and a copy's disc art by its
   // matched release group, from the artist's answer the photos and logos come in
-  handle(IPC.artistBackdrop, async (_e, name: unknown) => {
+  handle(IPC.artistBackdrop, async (_e, name: unknown, id?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
     if (!(await fanartKeySaved())) return null;
-    const mbid = mbidOf((await fetchArtistInfoForCredit(name, false))?.musicbrainzUrl);
+    const mbid = idOf(id) ?? mbidOf((await fetchArtistInfoForCredit(name, false))?.musicbrainzUrl);
     return mbid ? ((await fetchFanartExtras(mbid))?.backdrops[0] ?? null) : null;
   });
   handle(IPC.albumDiscArt, async (_e, ref: AlbumReleaseRef) => {

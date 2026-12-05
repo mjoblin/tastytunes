@@ -5,6 +5,7 @@ import { cx } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
 import { Asking } from "./Arriving";
+import { PersonLink } from "./PersonLink";
 
 /**
  * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab, from the architecture calls; the classic liner
@@ -77,7 +78,7 @@ export function CreditGrid({
                         className="text-left font-normal pr-4 py-[3px] max-w-[260px] truncate"
                         title={`${p.name}: ${p.roles.join(", ")}`}
                       >
-                        <span className="text-ink">{p.name}</span>{" "}
+                        <PersonLink name={p.name} id={p.id} className="text-ink" />{" "}
                         <span className="text-faint">{p.roles.slice(0, 3).join(", ")}</span>
                       </th>
                       {grid.tracks.map((t, i) => {

@@ -47,6 +47,9 @@ export interface LinerSubject {
   group?: string | null;
   /** A held album's year, as its page knows it (the library's copy says it where there is one). */
   year?: string | null;
+  /** An artist held by their MusicBrainz id (a name in credits or a lineup): every lookup of the
+   *  Artist tab asks by it, never the name's best match. */
+  artistId?: string | null;
 }
 
 /** The subject for what plays, from what the play state says of it; null with nothing titled. */
@@ -244,5 +247,6 @@ function heldSubject(hold: LinerHold): LinerSubject {
     artUrl: null,
     notes: { artist: hold.artist, album: null, title: null, duration: null },
     held: "artist",
+    artistId: hold.mbid ?? null,
   };
 }

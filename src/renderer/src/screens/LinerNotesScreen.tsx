@@ -370,7 +370,7 @@ function holdKey(hold: LinerHold | null): string {
   if (!hold) return "following";
   return "album" in hold
     ? `album:${hold.album.serverUdn ?? ""}|${hold.album.id}`
-    : `artist:${nameKey(hold.artist)}`;
+    : `artist:${hold.mbid ?? nameKey(hold.artist)}`;
 }
 
 /** Where each spot was left, the most recent hundred. */

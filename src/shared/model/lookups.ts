@@ -321,6 +321,8 @@ export interface AlbumCreditGrid {
    *  tracks they're on (by place in `tracks`) with what they did on each. */
   people: Array<{
     name: string;
+    /** Their MusicBrainz id, when the release's answer gives one (their name a link by it). */
+    id: string | null;
     kind: "performers" | "writing" | "production";
     roles: string[];
     on: Array<{ track: number; roles: string[] }>;
@@ -469,6 +471,9 @@ export interface LineageLine {
   kind: "remix-of" | "remixed-as" | "samples" | "sampled-in" | "mashes-up" | "mashed-up-in";
   title: string;
   artist: string | null;
+  /** The other recording's artist's MusicBrainz id, when one artist alone is credited (their name a
+   *  link by it); null for a shared credit, or a line kept before ids were read. */
+  artistId?: string | null;
   /** The other recording's MusicBrainz id. */
   recording: string;
 }

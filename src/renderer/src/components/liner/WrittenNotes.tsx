@@ -289,7 +289,9 @@ export function TheArtist({
   const names = useAskedNames(subject);
   // a compilation held has no artist to write about ("Various Artists" and the like)
   const name = subject.compilation ? null : (names?.artist ?? null);
-  const { status, info } = useArtistAbout(name ?? "", settled && !!name);
+  // held by their MusicBrainz id (a name in credits or a lineup, S338): every lookup asks by it
+  const mbid = subject.held === "artist" ? (subject.artistId ?? null) : null;
+  const { status, info } = useArtistAbout(name ?? "", settled && !!name, mbid);
   const albums = useArtistAlbums(subject, name);
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
@@ -316,7 +318,7 @@ export function TheArtist({
   if (status !== "ready" || !info)
     return (
       <div className={LINER_LEAF} data-liner-artist-asking>
-        <ArtistPortrait name={name} />
+        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
         <div className="flex flex-col gap-3 min-w-0">
           <div className={LINER_TITLE}>{name}</div>
           <AskingLine />
@@ -329,11 +331,12 @@ export function TheArtist({
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
           of them beside it */}
       <div className={LINER_LEAF}>
-        <ArtistPortrait name={name} />
+        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
         <div className="flex flex-col gap-3 min-w-0">
           <ArtistNotesText
             info={info}
             name={name}
+            mbid={mbid}
             quiet
             // their logo at the top right, beside the name, which stays the title
             logo={{ height: 36, maxWidth: 220, beside: true }}
@@ -342,7 +345,8 @@ export function TheArtist({
               <div className={LINER_TITLE} data-liner-artist-name>
                 {/* names navigate (decision 0012): the artist's to their page in the Library, where
                     the library has one; else this is their page, the name as words */}
-                {artistGo.has(name) ? (
+                {/* held by id, the name is words: a Library page by the name may be a namesake's */}
+                {!mbid && artistGo.has(name) ? (
                   <NameLink
                     kind="artist"
                     name={name}

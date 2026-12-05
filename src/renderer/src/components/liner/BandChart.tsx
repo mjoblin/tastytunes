@@ -10,6 +10,7 @@ import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
+import { PersonLink } from "./PersonLink";
 
 /**
  * WHO PLAYED, AND WHEN (0.18.0, Liner Notes; Wikipedia's members chart, from the band chart
@@ -33,6 +34,7 @@ export function BandChart({
   artist: string;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
+  const setLinerHold = useStore((s) => s.setLinerHold);
   const saveSettings = useStore((s) => s.saveSettings);
   // a cover opens its album's page (useAlbumOpen), in the library or not
   const openAlbum = useAlbumOpen(artist);
@@ -108,7 +110,7 @@ export function BandChart({
       </div>
       <div className="flex">
         {!solo && (
-          <div className="w-[112px] shrink-0 pr-3" style={{ paddingTop: coversH }} aria-hidden>
+          <div className="w-[112px] shrink-0 pr-3" style={{ paddingTop: coversH }}>
             {rows.map((r, i) => (
               <div
                 key={r.label}
@@ -121,7 +123,17 @@ export function BandChart({
                   marginBottom: i < rows.length - 1 ? ROW_GAP : 0,
                 }}
               >
-                {r.label}
+                {/* a member's name leads to their Liner Notes, by their id (PersonLink); an
+                    instrument's is words */}
+                {by === "member" ? (
+                  <PersonLink
+                    name={r.label}
+                    id={r.lanes.flat()[0]?.m.id}
+                    className="max-w-full truncate text-right"
+                  />
+                ) : (
+                  r.label
+                )}
               </div>
             ))}
           </div>
@@ -164,6 +176,7 @@ export function BandChart({
                       className={cx(
                         "absolute rounded-[3px] overflow-hidden tip-bottom",
                         m.additional && "band-hatch",
+                        by === "instrument" && m.id && "cursor-pointer",
                       )}
                       style={{
                         left: `${x(b)}%`,
@@ -175,6 +188,22 @@ export function BandChart({
                       }}
                       data-tip={memberTip(m, now)}
                       data-liner-band-bar={m.name}
+                      // by instrument a bar names its player: it leads to them, by their id
+                      {...(by === "instrument" && m.id
+                        ? {
+                            role: "button",
+                            tabIndex: 0,
+                            "aria-label": `Liner Notes for ${m.name}`,
+                            onClick: () =>
+                              setLinerHold({ artist: m.name, mbid: m.id ?? undefined }),
+                            onKeyDown: (e: React.KeyboardEvent) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                setLinerHold({ artist: m.name, mbid: m.id ?? undefined });
+                              }
+                            },
+                          }
+                        : {})}
                     >
                       {others.map((o, i) => (
                         <span
