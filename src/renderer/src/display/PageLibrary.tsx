@@ -413,6 +413,9 @@ function Grid({
 
 const CARD_BUTTON =
   "group flex min-w-0 flex-col gap-2 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] transition-transform duration-150";
+/** An album's or an artist's picture lifted off the page, one shadow for both: a close dark edge
+ *  under it and a wider fall, so a card stands off the wash (one soft fall alone read as flat). */
+const CARD_SHADOW = "shadow-[0_2px_6px_rgb(0_0_0/0.4),0_14px_34px_rgb(0_0_0/0.6)]";
 
 /** An album's card: its cover, its title, and its artist and year (when it arrived, in Recently
  *  added's order), the title in gold while it plays. */
@@ -444,7 +447,8 @@ function AlbumCard({
     >
       <div
         className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil shadow-[0_10px_28px_rgb(0_0_0/0.45)] ring-1",
+          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil ring-1",
+          CARD_SHADOW,
           playing ? "ring-gold/70" : "ring-edge2",
         )}
       >
@@ -487,7 +491,12 @@ function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }):
       onClick={onOpen}
       className={cx(CARD_BUTTON, "items-center text-center")}
     >
-      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-veil shadow-[0_10px_28px_rgb(0_0_0/0.45)] ring-1 ring-edge2">
+      <div
+        className={cx(
+          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-veil ring-1 ring-edge2",
+          CARD_SHADOW,
+        )}
+      >
         <ArtImage
           src={artSrc(picture, 240)}
           lazy

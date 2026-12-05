@@ -11,6 +11,7 @@ import type {
 import { cx, fmtDuration } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { Chip } from "@/components/chrome/Chrome";
 import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
@@ -556,23 +557,25 @@ function FavoriteRows({
   return (
     <>
       {present.length > 1 && (
-        <div data-page-favorite-kinds className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2">
+        // the app's own chips, the chosen kind in the accent as the window's Favorites marks it;
+        // room under them in the row that scrolls sideways, which cut their rings and lower edge
+        <div
+          data-page-favorite-kinds
+          className="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2 pb-1.5"
+        >
           {[{ kind: "all" as const, label: "All" }, ...present].map((k) => (
-            <button
+            <Chip
               key={k.kind}
               type="button"
+              size="touch"
+              state={showing === k.kind ? "active" : "idle"}
               data-page-favorite-kind={k.kind}
               aria-pressed={showing === k.kind}
               onClick={() => setKind(k.kind)}
-              className={cx(
-                "h-10 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
-                showing === k.kind
-                  ? "bg-veil2 text-ink ring-edge2"
-                  : "bg-panel/60 text-dim ring-edge",
-              )}
+              className="shrink-0 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
             >
               {k.label}
-            </button>
+            </Chip>
           ))}
         </div>
       )}
