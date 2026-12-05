@@ -8,6 +8,7 @@ const tap: TouchFacts = {
   sinceScroll: 5_000,
   scrolledDuring: false,
   native: false,
+  cancelable: true,
 };
 
 describe("a second screen presses a finger's tap itself", () => {
@@ -28,5 +29,9 @@ describe("a second screen presses a finger's tap itself", () => {
 
   it("leaves a field, a slider and a control that acts on the finger to the browser", () => {
     expect(tapsItself({ ...tap, native: true })).toBe(false);
+  });
+
+  it("leaves a lift the browser won't let it cancel to the browser, never two presses for one", () => {
+    expect(tapsItself({ ...tap, cancelable: false })).toBe(false);
   });
 });

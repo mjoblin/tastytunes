@@ -29,10 +29,15 @@ export interface TouchFacts {
   scrolledDuring: boolean;
   /** It landed on something the browser keeps its own way with (LEFT_NATIVE). */
   native: boolean;
+  /** The browser lets the page cancel its lift (it doesn't when it has taken the touch for itself,
+   *  or the page answered too slowly): uncancelled, its own click would follow the page's, two
+   *  presses for one tap (Pause pressed and pressed back). */
+  cancelable: boolean;
 }
 
 /** Whether the page presses this touch itself, as a click on what it landed on. */
 export const tapsItself = (t: TouchFacts): boolean =>
+  t.cancelable &&
   t.fingers === 1 &&
   !t.native &&
   !t.scrolledDuring &&
@@ -85,6 +90,7 @@ export function installFastTap(doc: Document = document): () => void {
       sinceScroll: s.sinceScroll,
       scrolledDuring: lastScroll > s.at,
       native: s.target == null || s.target.closest(LEFT_NATIVE) != null,
+      cancelable: e.cancelable,
     };
     if (!tapsItself(facts)) return;
     // what it landed on, or what is there now where that was redrawn under the finger
@@ -92,11 +98,8 @@ export function installFastTap(doc: Document = document): () => void {
     if (!el) return;
     // no mouse emulation, so no hover and no click held back; the page's own click instead
     e.preventDefault();
-    // a field left behind loses its keyboard, as a tap elsewhere would have taken it
-    const active = doc.activeElement;
-    if (active instanceof HTMLElement && active !== el && !active.contains(el)) {
-      if (active.matches("input, textarea, select, [contenteditable='true']")) active.blur();
-    }
+    // a field's keyboard is its own to put away (FilterInput blurs on a press outside its box,
+    // pointer events untouched here): blurring it here too took its own clear for outside
     // a disabled button takes no click, as the browser's own wouldn't give it one
     if (el.closest("button:disabled")) return;
     el.dispatchEvent(
