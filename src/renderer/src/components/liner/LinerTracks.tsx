@@ -103,7 +103,9 @@ function DrBars({
             <i
               key={t.id}
               data-tip={
-                dr != null ? `${i + 1}. ${t.title}${FACT_SEP}DR${dr}` : `${i + 1}. ${t.title}`
+                dr != null
+                  ? `${trackPosition(t) ?? i + 1}. ${t.title}${FACT_SEP}DR${dr}`
+                  : `${trackPosition(t) ?? i + 1}. ${t.title}`
               }
               className={cx(
                 "tip-top flex-1 min-w-0 rounded-t-[2px] transition-opacity",
@@ -128,9 +130,36 @@ function DrBars({
           />
         ))}
       </div>
+      {/* EACH BAR'S TRACK NUMBER UNDER IT (0.18.0), small, the playing one in the accent; past
+          DR_NUMBERS_ALL tracks the first, every fifth, the last and the playing one, so the
+          numbers never crowd; each disc counted from one, as the list counts them */}
+      <div className="flex gap-[3px] mt-1" aria-hidden data-liner-dr-numbers>
+        {tracks.map((t, i) => {
+          const shown =
+            tracks.length <= DR_NUMBERS_ALL ||
+            i === 0 ||
+            i === tracks.length - 1 ||
+            i === playing ||
+            (i + 1) % 5 === 0;
+          return (
+            <span
+              key={t.id}
+              className={cx(
+                "flex-1 min-w-0 text-center font-mono text-[9.5px] leading-none tabular-nums",
+                i === playing ? "text-accent" : "text-faint",
+              )}
+            >
+              {shown ? (trackPosition(t) ?? i + 1) : ""}
+            </span>
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+/** The most tracks whose bars each carry their number; past it, some do. */
+const DR_NUMBERS_ALL = 20;
 
 function TrackList({
   copy,
