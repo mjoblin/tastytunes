@@ -6,11 +6,10 @@ import { useLyrics } from "@/hooks/useLyrics";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useSeekHere } from "@/lib/pageSeek";
+import { SHOWN, lyricWindow } from "./lyricWindow";
 
-/** The window's height in lines, and where the sung line sits in it (a third of the way down). */
-const SHOWN = 6;
+/** A line's height. */
 const LINE_PX = 26;
-const SUNG_AT = 2;
 
 /**
  * LYRICS FOLLOWING ALONG (0.18.0, Liner Notes step 2), in the right leaf: the lines around the one
@@ -27,11 +26,13 @@ export function LyricsFollowing(): React.JSX.Element | null {
   const page = onDisplayPage();
   const pageSeek = useSeekHere();
   const at = Math.max(currentIndex, 0);
+  if (!lyricsOn || status !== "ready" || result?.instrumental || !synced?.length) return null;
   // THE WINDOW FOLLOWS THE SUNG LINE, its top a couple of lines above it, by moving the lines (a
   // transform, eased) rather than scrolling the clipped window: a smooth scroll of an overflow-hidden
-  // box jumped in Safari and lost its ease when asked again (0.18.0)
-  const offset = Math.max(0, at - SUNG_AT) * LINE_PX;
-  if (!lyricsOn || status !== "ready" || result?.instrumental || !synced?.length) return null;
+  // box jumped in Safari and lost its ease when asked again (0.18.0). Its edges fade only where
+  // lines go on past them: never above the first line nor below the last (lyricWindow)
+  const { top, fadeTop, fadeFoot } = lyricWindow(at, synced.length);
+  const offset = top * LINE_PX;
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-lyrics>
       <div className="microlabel text-dim pb-1">Lyrics</div>
@@ -40,7 +41,7 @@ export function LyricsFollowing(): React.JSX.Element | null {
         className="relative overflow-hidden"
         style={{
           height: SHOWN * LINE_PX,
-          maskImage: "linear-gradient(transparent, black 12%, black 85%, transparent)",
+          maskImage: `linear-gradient(${fadeTop ? "transparent" : "black"}, black 12%, black 85%, ${fadeFoot ? "transparent" : "black"})`,
         }}
       >
         <div
