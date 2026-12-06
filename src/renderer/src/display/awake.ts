@@ -16,19 +16,49 @@ export const holdsAwake = (f: {
 }): boolean => f.on && !f.resting && !f.dark;
 
 /** How the screen is held on: the browser's own lock, a silent video playing (a browser that
- *  offers no lock to a page on the local network's plain address), or not yet (the video waiting
- *  for a tap to start it). */
-export type AwakeHow = "lock" | "video" | "waiting";
+ *  offers no lock to a page on the local network's plain address), not yet (the video waiting for
+ *  a tap to start it), or never on this page (a browser that can't play the video: no tap cures
+ *  it). */
+export type AwakeHow = "lock" | "video" | "waiting" | "unable";
 
 /** What the page says of its hold, in its Settings row (display/awake), only where it isn't holding
- *  with its switch on: waiting for a tap to start, or off until the music plays. Holding, the
- *  switch says it ("On now." beside it said it twice); with the switch off, nothing. */
+ *  with its switch on: waiting for a tap to start, or a browser that can't. Holding, the switch says
+ *  it ("On now." beside it said it twice); with the switch off, nothing; and nothing with no hold
+ *  wanted (the music stopped): the row is seen only with the panel open, an open panel is someone
+ *  at the page, and that takes the hold again, so "off until music plays" was never seen. */
 export const awakeWords = (on: boolean, how: AwakeHow | null): string | null =>
-  !on || how === "lock" || how === "video"
+  !on
     ? null
     : how === "waiting"
       ? "Tap the page once to start it."
-      : "Off until music plays.";
+      : how === "unable"
+        ? "This browser can't keep the screen on."
+        : null;
+
+/** The cue on the page itself (display/PageAwake AwakeCue): while the hold waits for a tap and the
+ *  music plays, and only on a touch screen. A computer's sleep is its own setting and nobody taps
+ *  one (its first click still starts the hold, unasked); a screen with no pointer at all would show
+ *  it for as long as the music played. */
+export const cueShows = (how: AwakeHow | null, going: boolean, touchScreen: boolean): boolean =>
+  how === "waiting" && going && touchScreen;
+
+/** What a refused start of the video means (its play()'s rejection, by name): "not allowed" yet is
+ *  the browser wanting a tap first ("touch"); cut short by a pause or a new source is no refusal,
+ *  that pause's own event says the rest ("interrupted"); anything else (a browser built without its
+ *  codecs, a policy that blocks it) no tap cures ("unable"). */
+export const refusal = (name: string | undefined): "touch" | "interrupted" | "unable" =>
+  name === "NotAllowedError" ? "touch" : name === "AbortError" ? "interrupted" : "unable";
+
+/** THE VIDEO'S FILE, picked once when it is made (display/useKeepAwake). Where the browser lets the
+ *  page call its sound ambient (Safari's navigator.audioSession), a minute, stepped back once near
+ *  its end: Safari holds the screen only for a video playing on, never looping or ended. Everywhere
+ *  else, two seconds: a Chromium browser makes a video with sound that runs longer than five seconds
+ *  a player with the device's whole audio focus (a media notification with a pause button for a
+ *  silence, other sound paused, the keyboard's Play key taken), and treats five or less as a passing
+ *  sound; its screen is held by any video playing with sound on a page in front, stepping back or
+ *  not. `stepBackS`: how long before its end it goes back to its start. */
+export const videoFile = (ambient: boolean): { long: boolean; stepBackS: number } =>
+  ambient ? { long: true, stepBackS: 1.5 } : { long: false, stepBackS: 1 };
 
 /** How many times a minute a stopped video is played again on its own before it waits for a tap. */
 export const REPLAYS_A_MINUTE = 3;
@@ -40,4 +70,14 @@ export const REPLAYS_A_MINUTE = 3;
  * replay each time made the two fight over them. A few a minute, then it waits for a tap.
  */
 export const mayReplay = (times: readonly number[], now: number): boolean =>
-  times.filter((t) => now - t < 60_000).length < REPLAYS_A_MINUTE;
+  lastMinute(times, now).length < REPLAYS_A_MINUTE;
+
+/** The replays kept with one more made `now`: the last minute's alone. */
+export const replayed = (times: readonly number[], now: number): number[] => [
+  ...lastMinute(times, now),
+  now,
+];
+
+const MINUTE_MS = 60_000;
+const lastMinute = (times: readonly number[], now: number): number[] =>
+  times.filter((t) => now - t < MINUTE_MS);

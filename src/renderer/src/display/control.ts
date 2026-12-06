@@ -65,7 +65,8 @@ export function useControl(): DisplayControl {
 }
 
 /** Whether this browser has a touch screen: an iPad's Safari says it is a Mac otherwise. */
-const touch = (): boolean => typeof navigator !== "undefined" && navigator.maxTouchPoints > 1;
+export const touchScreen = (): boolean =>
+  typeof navigator !== "undefined" && navigator.maxTouchPoints > 1;
 
 /** How long a post waits for the app's answer: a tap made while the app is out of reach is given
  *  up, never left pending to land later on whatever is playing then. */
@@ -153,7 +154,7 @@ async function post(what: {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", "x-tastytunes": "control" },
-      body: JSON.stringify({ ...what, touch: touch() }),
+      body: JSON.stringify({ ...what, touch: touchScreen() }),
       signal: AbortSignal.timeout(POST_MS),
     });
     const body = (await res.json().catch(() => null)) as DisplayControlAnswer | null;

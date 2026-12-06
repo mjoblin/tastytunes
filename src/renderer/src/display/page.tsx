@@ -23,7 +23,7 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, playAlbum, seekTo, steer, useControl } from "./control";
+import { hearControl, playAlbum, seekTo, steer, touchScreen, useControl } from "./control";
 import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
@@ -45,7 +45,7 @@ import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
 import { useTouchShown } from "./touch";
-import { holdsAwake } from "./awake";
+import { cueShows, holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
 import { AwakeCue, AwakeSetting } from "./PageAwake";
 import { LeavingCard } from "./leaving";
@@ -185,12 +185,17 @@ function Page(): React.JSX.Element {
   const modals = useSyncExternalStore(onHoldersChange, closableModals);
   const steps = (sheetSteps || (layer != null ? 1 : 0)) + modals;
   const back = useRef<BrowserBack | null>(null);
+  // the page's buttons put away (display/touch, below): a layer closed by Back comes back to the
+  // plain display, as its X and a tap beside it do
+  const putAwayRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     const b = browserBack(window, () => {
       if (closeTopModal()) return;
       const s = useStore.getState();
-      if (!overPage({ screen: s.screen })) closeLayers();
-      else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
+      if (!overPage({ screen: s.screen })) {
+        closeLayers();
+        putAwayRef.current?.();
+      } else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
       else s.setScreen("now-playing");
     });
     back.current = b;
@@ -266,6 +271,7 @@ function Page(): React.JSX.Element {
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
   const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
+  putAwayRef.current = putAway;
   const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
@@ -354,8 +360,9 @@ function Page(): React.JSX.Element {
       {awake ? (
         <>
           <DisplayMode />
-          {/* the hold waiting for a tap while the music plays: said on the page till the first */}
-          {awakeHow === "waiting" && going && <AwakeCue />}
+          {/* the hold waiting for a tap while the music plays: said on a touch screen till the
+              first (display/awake cueShows) */}
+          {cueShows(awakeHow, going, touchScreen()) && <AwakeCue />}
           <PageTransport shown={transportShown} layers={layers} remote={remote} putAway={putAway} />
           <ScenePanel
             own={own}

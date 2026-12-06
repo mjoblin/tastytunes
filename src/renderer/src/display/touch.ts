@@ -78,8 +78,10 @@ export function useTouchShown(
 ): {
   /** The page's buttons show. */
   shown: boolean;
-  /** Put them away at once: a panel closed by its X, or a tap beside it, comes back to the plain
-   *  display, not to the buttons a touch shows (they had stood four seconds more). */
+  /** Put them away at once: a panel closed by its X, a tap beside it or Back, from a touch, comes
+   *  back to the plain display, not to the buttons a touch shows (they had stood four seconds
+   *  more). After a mouse's press it leaves them: the pointer's next move would bring them back at
+   *  once, a blink. */
   putAway(): void;
 } {
   const [shown, setShown] = useState(false);
@@ -93,6 +95,8 @@ export function useTouchShown(
   const holdRef = useRef(hold);
   const idleRef = useRef(onIdle);
   const down = useRef(false);
+  /** Whether the last press was a finger's (or a pen's), not a mouse's. */
+  const touched = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // both touch only refs and state's setter, so they never change
   const show = useCallback((on: boolean): void => {
@@ -154,6 +158,7 @@ export function useTouchShown(
     // whether this touch, away from every control, puts the buttons away when it lifts
     let away = false;
     const pressed = (e: PointerEvent): void => {
+      touched.current = e.pointerType !== "mouse";
       if (e.pointerType === "mouse" && e.button !== 0) return;
       swallow =
         !coveredRef.current &&
@@ -212,6 +217,7 @@ export function useTouchShown(
     };
   }, [show, later]);
   const putAway = useCallback((): void => {
+    if (!touched.current) return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = null;
     down.current = false;
