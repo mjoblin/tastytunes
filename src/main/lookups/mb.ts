@@ -5,6 +5,7 @@
 import { loggedFetch, USER_AGENT } from "../netlog";
 import type { ServiceId } from "@shared/services";
 import { entityIn, type WdEntity } from "./wikidataFacts";
+import { askPaused, pauseOfService } from "./servicePause";
 
 // Env overrides let test harnesses point each hop at a local server.
 export const MB = process.env["TASTYTUNES_MB_URL"] ?? "https://musicbrainz.org";
@@ -19,50 +20,20 @@ export type Fetched =
   | { kind: "missing" }
   | { kind: "error"; status?: number; dropped?: boolean };
 
-// WIKIMEDIA'S PAUSE (0.17.0-rc.5). Wikipedia, Wikidata and Commons answer a client over its limit
-// (for 2026, 200 requests a minute for one that names itself, as USER_AGENT does, and three at
-// once) with a 429 and a Retry-After. Until that time no Wikimedia request is sent: one asked
-// within a short wait waits for it, and one asked further off answers as a failure, which no
-// lookup keeps, so the next look asks again. The refused request is retried once after a short
-// pause, as MusicBrainz's gate retries a 503.
-const WIKIMEDIA: ReadonlySet<ServiceId> = new Set<ServiceId>(["wikipedia", "wikidata", "commons"]);
-/** The longest pause a request waits through rather than failing. */
-const WIKIMEDIA_WAIT_MAX_MS = 10_000;
-/** The pause when a 429 names none, and the longest honoured. */
-const WIKIMEDIA_PAUSE_MS = 5_000;
-const WIKIMEDIA_PAUSE_MAX_MS = 5 * 60_000;
-let wikimediaNotBefore = 0;
-
-/** A Retry-After header in milliseconds: seconds, or an HTTP date; null when it says neither. */
-export function retryAfterMs(header: string | null, now = Date.now()): number | null {
-  const s = header?.trim() ?? "";
-  if (/^\d+$/.test(s)) return Number(s) * 1000;
-  const at = s ? Date.parse(s) : NaN;
-  return Number.isNaN(at) ? null : Math.max(0, at - now);
-}
-
-export async function getJson(service: ServiceId, url: string, retried = false): Promise<Fetched> {
-  const wikimedia = WIKIMEDIA.has(service);
-  if (wikimedia) {
-    const wait = wikimediaNotBefore - Date.now();
-    if (wait > WIKIMEDIA_WAIT_MAX_MS) return { kind: "error", status: 429 };
-    if (wait > 0) await sleep(wait);
-  }
+/** A JSON answer from one of the lookups' services. Wikimedia's and the Cover Art Archive's 429s
+ *  hold their services' requests until the Retry-After (lookups/servicePause), the refused one
+ *  asked again after a short pause; a request asked during a long pause answers as a failure,
+ *  which no lookup keeps. */
+export async function getJson(service: ServiceId, url: string): Promise<Fetched> {
   try {
-    const res = await loggedFetch(service, url, {
-      headers: { "user-agent": USER_AGENT, accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
-    });
+    const res = await askPaused(pauseOfService(service), () =>
+      loggedFetch(service, url, {
+        headers: { "user-agent": USER_AGENT, accept: "application/json" },
+        signal: AbortSignal.timeout(10_000),
+      }),
+    );
+    if (!res) return { kind: "error", status: 429 };
     if (res.status === 404) return { kind: "missing" };
-    if (wikimedia && res.status === 429) {
-      const pause = Math.min(
-        retryAfterMs(res.headers.get("retry-after")) ?? WIKIMEDIA_PAUSE_MS,
-        WIKIMEDIA_PAUSE_MAX_MS,
-      );
-      wikimediaNotBefore = Math.max(wikimediaNotBefore, Date.now() + pause);
-      if (!retried && pause <= WIKIMEDIA_WAIT_MAX_MS) return getJson(service, url, true);
-      return { kind: "error", status: 429 };
-    }
     if (!res.ok) return { kind: "error", status: res.status };
     return { kind: "ok", body: await res.json() };
   } catch {

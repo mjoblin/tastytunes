@@ -1,6 +1,7 @@
 import { knownServerHost } from "../media/upnpBrowser";
 import { loggedFetch } from "../netlog";
 import { allowed, localOnly } from "./fetchGuard";
+import { askPaused, pauseOfUrl } from "./servicePause";
 import { mediaType } from "@shared/keys";
 import { pictureType } from "@shared/pictureType";
 
@@ -86,15 +87,26 @@ export async function fetchPicture(
   // a media server's (a dotted local name, a .lan or a router's own domain, isn't a local address)
   const outside = !localOnly(url.hostname) && !trusted(url.hostname);
   const signal = AbortSignal.timeout(limits.timeoutMs);
+  const deadline = Date.now() + limits.timeoutMs;
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!(await allowed(url, trusted))) return null;
+    const here = url;
     // a hop that leaves the local network is always logged: the requests console lists every
-    // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it)
-    const res =
-      limits.logged || !localOnly(url.hostname)
-        ? await loggedFetch("art", url.href, init)
-        : await fetch(url, init);
+    // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it). A hop
+    // to the Cover Art Archive keeps its pause (lookups/servicePause): a row of covers is a burst
+    // it refuses in part with a 429, which waited out is a picture, and read as "not there" was a
+    // plain disc until the row was drawn again
+    const res = await askPaused(
+      pauseOfUrl(here),
+      () =>
+        limits.logged || !localOnly(here.hostname)
+          ? loggedFetch("art", here.href, init)
+          : fetch(here, init),
+      // a wait leaves a second of the fetch's own time for the picture itself
+      { waitMs: () => deadline - Date.now() - 1_000 },
+    );
+    if (!res) return null;
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get("location");
       if (!next) return null;

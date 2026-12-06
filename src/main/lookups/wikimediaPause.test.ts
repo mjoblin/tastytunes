@@ -22,7 +22,8 @@ beforeEach(async () => {
     );
   });
   vi.resetModules();
-  ({ getJson, retryAfterMs } = await import("./mb"));
+  ({ getJson } = await import("./mb"));
+  ({ retryAfterMs } = await import("./servicePause"));
 });
 
 afterEach(() => {

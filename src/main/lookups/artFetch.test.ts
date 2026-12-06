@@ -62,3 +62,70 @@ describe("a picture that isn't there", () => {
     expect(asked).toHaveLength(2);
   });
 });
+
+// The Cover Art Archive refuses part of a burst of covers with a 429 and "Retry-After: 2"; the
+// refused cover is asked again after it, and the row's other covers wait it out (lookups/
+// servicePause). The pause is module state: each test takes fresh copies, on a fake clock.
+describe("the archive's refusal", () => {
+  let sent: { url: string; at: number }[] = [];
+  let refuse: (url: string, n: number) => string | null = () => null;
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    sent = [];
+    refuse = () => null;
+    vi.stubGlobal("fetch", (url: string | URL) => {
+      const u = String(url);
+      sent.push({ url: u, at: Date.now() });
+      const after = refuse(u, sent.filter((s) => s.url === u).length);
+      return Promise.resolve(
+        after != null
+          ? new Response("slow down", { status: 429, headers: { "retry-after": after } })
+          : new Response("x", { status: 200, headers: { "content-type": "image/jpeg" } }),
+      );
+    });
+    vi.resetModules();
+    ({ fetchPicture } = await import("./artFetch"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  const cover = (id: string): string => `https://coverartarchive.org/release-group/${id}/front-250`;
+
+  it("asks a refused cover again after its pause, and the next cover waits the pause out", async () => {
+    refuse = (u, n) => (u === cover("a") && n === 1 ? "2" : null);
+    const a = fetchPicture(cover("a"), trusted, { ...limits, timeoutMs: 20_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    const b = fetchPicture(cover("b"), trusted, { ...limits, timeoutMs: 20_000 });
+    await vi.runAllTimersAsync();
+    expect(await a).not.toBeNull();
+    expect(await b).not.toBeNull();
+    const [first, again] = sent.filter((s) => s.url === cover("a"));
+    expect(again.at - first.at).toBeGreaterThanOrEqual(2000);
+    // b was asked only once the pause was over, never into the refusal
+    const bAt = sent.find((s) => s.url === cover("b"))!.at;
+    expect(bAt - first.at).toBeGreaterThanOrEqual(2000);
+  });
+
+  it("gives up, sending nothing more, when the pause outlasts the picture's own time", async () => {
+    refuse = (u) => (u === cover("c") ? "30" : null);
+    const c = fetchPicture(cover("c"), trusted, { ...limits, timeoutMs: 8_000 });
+    await vi.runAllTimersAsync();
+    expect(await c).toBeNull();
+    expect(sent).toHaveLength(1);
+    // within the pause another cover answers as a failure, unsent; a refusal is never "not there"
+    const d = fetchPicture(cover("d"), trusted, { ...limits, timeoutMs: 8_000 });
+    await vi.runAllTimersAsync();
+    expect(await d).toBeNull();
+    expect(sent).toHaveLength(1);
+    vi.advanceTimersByTime(31_000);
+    refuse = () => null;
+    expect(await fetchPicture(cover("c"), trusted, limits)).not.toBeNull();
+  });
+
+  it("keeps no pause for the local network", async () => {
+    const drive = "http://192.168.1.20:8050/art/12.jpg";
+    refuse = (u, n) => (u === drive && n === 1 ? "2" : null);
+    expect(await fetchPicture(drive, trusted, limits)).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+});

@@ -23,8 +23,7 @@
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
 import { DiskCache } from "./diskCache";
 import { MB, hitsWithoutVideos, mbFetch, type Fetched } from "./mb";
-import { CAA } from "./coverArt";
-import { loggedFetch } from "../netlog";
+import { archiveFetch, CAA } from "./servicePause";
 import { getSettings } from "../data/persist";
 
 /** Bounded low: entries are whole images as data URLs (~100 KB each). */
@@ -276,9 +275,14 @@ async function find(artist: string, song: string, key: string): Promise<string |
   let trouble: string | null = null;
   for (const id of groups) {
     try {
-      const res = await loggedFetch("caa", `${CAA}/release-group/${id}/front-500`, {
+      const res = await archiveFetch(`${CAA}/release-group/${id}/front-500`, {
         signal: AbortSignal.timeout(FETCH_MS),
       });
+      if (!res) {
+        definitive = false;
+        trouble = "the archive asked for a pause";
+        continue;
+      }
       if (res.status === 404) continue; // this album has no cover: the next may
       const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
       if (!res.ok || !type.startsWith("image/")) {

@@ -10,10 +10,9 @@
 // context lookups themselves.
 import { fetchAlbumInfo } from "./albumInfo";
 import { DiskCache } from "./diskCache";
-import { loggedFetch } from "../netlog";
+import { archiveFetch, CAA } from "./servicePause";
 import { albumInfoKnown, albumKey } from "./albumInfo";
 
-export const CAA = process.env["TASTYTUNES_CAA_URL"] ?? "https://coverartarchive.org";
 /** Bounded low: entries are whole images as data URLs (~100 KB each). */
 const CACHE_MAX = 120;
 const cache = new DiskCache<string | null>("coverart", CACHE_MAX);
@@ -40,9 +39,10 @@ export async function fetchCoverArt(artist: string, album: string): Promise<stri
     return null;
   }
   try {
-    const res = await loggedFetch("caa", `${CAA}/release-group/${mbid}/front-500`, {
+    const res = await archiveFetch(`${CAA}/release-group/${mbid}/front-500`, {
       signal: AbortSignal.timeout(10_000),
     });
+    if (!res) return null; // the archive's pause too long to wait out: asked next time
     if (res.status === 404) {
       cache.set(key, null); // definitive: MB knows the album, the archive has no cover
       return null;

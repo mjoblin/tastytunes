@@ -820,4 +820,19 @@ export const ONE_HOME = [
       code: "void tt.fetchTrackInfo(q, false);",
     },
   },
+  {
+    id: "archive-paused",
+    was: "none (0.18.0: the Cover Art Archive refuses part of a burst of covers with a 429, and a refusal read as no picture left a cover a plain disc)",
+    // the archive is asked under its pause (lookups/servicePause archiveFetch, getJson and the
+    // picture fetch by its host), so one caller's refusal holds them all for its Retry-After
+    selector: "CallExpression[callee.name='loggedFetch'][arguments.0.value='caa']",
+    files: ["^src/main/"],
+    allow: ["^src/main/lookups/servicePause\\.ts$"],
+    message:
+      "The Cover Art Archive is asked through archiveFetch (lookups/servicePause), under its pause, never by a bare loggedFetch",
+    bad: {
+      file: "src/main/lookups/coverArt.ts",
+      code: 'const res = await loggedFetch("caa", url, {});',
+    },
+  },
 ];
