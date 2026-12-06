@@ -470,57 +470,62 @@ function AlbumActions({
   const icon =
     "w-[31px] h-[31px] rounded-full ring-1 ring-edge2 bg-veil grid place-items-center text-dim hover:text-ink motion-safe:active:scale-90 transition-all";
   return (
-    <div className="flex flex-wrap items-center gap-2" data-liner-actions>
+    // PLAY ALBUM ITS OWN LINE, THE REST BENEATH (0.18.0): the album's one main verb across the
+    // cover's width, the round ones in a row under it; side by side they outgrew the column by a
+    // few pixels, and the last of them wrapped alone onto a line of its own
+    <div className="flex flex-col gap-2.5" data-liner-actions>
       <button
         type="button"
         onClick={() => void playAlbumNode(copy.album)}
-        className="inline-flex items-center gap-[7px] rounded-full pl-[11px] pr-[14px] py-2 bg-accent text-bg font-semibold text-[12.5px] motion-safe:active:scale-95 transition-transform"
+        className="inline-flex w-full items-center justify-center gap-[7px] rounded-full px-[14px] py-2 bg-accent text-bg font-semibold text-[12.5px] motion-safe:active:scale-[0.98] transition-transform"
       >
         <Play size={11} fill="currentColor" />
         Play album
       </button>
-      {fav && (
+      <div className="flex items-center gap-2">
+        {fav && (
+          <button
+            type="button"
+            onClick={() => void toggleFavorite(fav)}
+            aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
+            data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
+            className={cx(icon, "tip-bottom", hearted && "text-accent")}
+          >
+            <Heart size={14} fill={hearted ? "currentColor" : "none"} />
+          </button>
+        )}
         <button
+          ref={playlistBtn}
           type="button"
-          onClick={() => void toggleFavorite(fav)}
-          aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
-          data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
-          className={cx(icon, "tip-bottom", hearted && "text-accent")}
+          onClick={() => setPlaylistAt(below(playlistBtn.current))}
+          aria-label="Add to playlist"
+          data-tip="Add to playlist"
+          className={cx(icon, "tip-bottom")}
         >
-          <Heart size={14} fill={hearted ? "currentColor" : "none"} />
+          <ListPlus size={14} />
         </button>
-      )}
-      <button
-        ref={playlistBtn}
-        type="button"
-        onClick={() => setPlaylistAt(below(playlistBtn.current))}
-        aria-label="Add to playlist"
-        data-tip="Add to playlist"
-        className={cx(icon, "tip-bottom")}
-      >
-        <ListPlus size={14} />
-      </button>
-      <button
-        ref={presetBtn}
-        type="button"
-        onClick={() => setPresetAt(below(presetBtn.current))}
-        aria-label="Save to preset"
-        data-tip="Save to preset"
-        className={cx(icon, "tip-bottom")}
-      >
-        <Radio size={14} />
-      </button>
-      <button
-        ref={moreBtn}
-        type="button"
-        onClick={() => setMoreAt(below(moreBtn.current))}
-        aria-label="More"
-        data-tip="More"
-        className={cx(icon, "tip-bottom")}
-        data-liner-album-more
-      >
-        <MoreHorizontal size={14} />
-      </button>
+        <button
+          ref={presetBtn}
+          type="button"
+          onClick={() => setPresetAt(below(presetBtn.current))}
+          aria-label="Save to preset"
+          data-tip="Save to preset"
+          className={cx(icon, "tip-bottom")}
+        >
+          <Radio size={14} />
+        </button>
+        <button
+          ref={moreBtn}
+          type="button"
+          onClick={() => setMoreAt(below(moreBtn.current))}
+          aria-label="More"
+          data-tip="More"
+          className={cx(icon, "tip-bottom")}
+          data-liner-album-more
+        >
+          <MoreHorizontal size={14} />
+        </button>
+      </div>
       {moreAt && (
         <RowMenu
           title={copy.album.title}
