@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { nameKey } from "@shared/keys";
-import { albumOnCopy, isCompilation, playingCopyOf, type TrackOnCopy } from "@shared/model";
+import {
+  albumOnCopy,
+  isCompilation,
+  playingCopyOf,
+  playingIsAlbum,
+  type TrackOnCopy,
+} from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
@@ -198,7 +204,7 @@ export function useLinerSubject(
   const playingCopy = useMemo(() => {
     if (foundCopy) return foundCopy;
     if (!lastCopy || !subject || subject.isRadio || !subject.album) return null;
-    if (nameKey(lastCopy.album.title) !== nameKey(subject.album)) return null;
+    if (!playingIsAlbum(subject.album, lastCopy.album.title)) return null;
     const at = lastCopy.tracks.findIndex((t) => nameKey(t.title) === nameKey(subject.title));
     return at >= 0 ? { ...lastCopy, at } : null;
   }, [foundCopy, lastCopy, subject]);

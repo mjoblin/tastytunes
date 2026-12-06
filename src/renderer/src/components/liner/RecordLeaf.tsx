@@ -10,6 +10,7 @@ import {
   RadioTower,
 } from "lucide-react";
 import {
+  playingIsAlbum,
   pressingKnown,
   type AlbumOfGroup,
   type AlbumRecord,
@@ -17,7 +18,6 @@ import {
   type TrackOnCopy,
 } from "@shared/model";
 import { useStore } from "@/store";
-import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
@@ -377,7 +377,7 @@ function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | nul
   const play = useAlbumPlayHere();
   const [heard, setHeard] = useState<AlbumPlayHeard | "asking" | "late" | null>(null);
   const playingAlbum = useStore((s) => s.playState?.metadata?.album ?? null);
-  const playingHere = playingAlbum != null && nameKey(playingAlbum) === nameKey(copy.album.title);
+  const playingHere = playingIsAlbum(playingAlbum, copy.album.title);
   useEffect(() => {
     if (heard == null || heard === "asking") return;
     if (heard === "done") {

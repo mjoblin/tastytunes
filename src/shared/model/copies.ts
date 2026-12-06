@@ -12,7 +12,13 @@
 // lost: what is left is every copy the thing could be, and a play the facts cannot place still
 // counts on all of them, as it did before.
 
-import { albumTracksOf, type AlbumCopy, type MediaIndexPools, type MediaNode } from "./media";
+import {
+  albumTracksOf,
+  albumVolume,
+  type AlbumCopy,
+  type MediaIndexPools,
+  type MediaNode,
+} from "./media";
 import type { TrackInfoQuery } from "./lookups";
 import { nameKey } from "@shared/keys";
 
@@ -220,33 +226,63 @@ export interface TrackOnCopy {
   at: number;
 }
 
+/**
+ * THE DISC A PLAYING ALBUM'S NAME CARRIES (0.18.0): the streamer names what plays from the file's
+ * tags, so a two-disc album a media server merged into one (Asset, "X") plays as "X [Disc 2]"
+ * (lib/playingEntry says the same of the queue). The name without its disc marker ("[Disc 2]",
+ * "(CD 2)", "- Disc 2"), and the disc; null for a name with none. A disc only: a Vol. or a Part is
+ * an album of its own.
+ */
+export function readoutDisc(album: string): { base: string; disc: number } | null {
+  if (!/(?:disc|disk|cd)\s*(?:\d+|[a-z]+)\s*[\])]?\s*$/i.test(album.trim())) return null;
+  const v = albumVolume(album);
+  return v ? { base: v.base, disc: v.volume } : null;
+}
+
+/** Whether the album the streamer names as playing is this library album: the same name, or the
+ *  same with the disc marker the file's tags add (readoutDisc). */
+export function playingIsAlbum(playing: string | null | undefined, title: string): boolean {
+  if (playing == null) return false;
+  const key = nameKey(title);
+  if (nameKey(playing) === key) return true;
+  const disc = readoutDisc(playing);
+  return disc != null && nameKey(disc.base) === key;
+}
+
 /** The copies of the query's album that hold the track (0.18.0; main's release reading and the
  *  Liner Notes screen find a playing track's copy by this one rule): the album by its title, the track by
- *  its title, its artist (the track's, or the album's) and its length within the slack. */
+ *  its title, its artist (the track's, or the album's) and its length within the slack. A name
+ *  with a disc marker no album carries finds the merged album, the track on that disc. */
 export function copiesOfTrack(
   query: TrackInfoQuery,
   pools: readonly MediaIndexPools[],
 ): TrackOnCopy[] {
   if (!query.album) return [];
-  const albumKey = nameKey(query.album);
   const artistKey = nameKey(query.artist);
   const titleKey = nameKey(query.title);
-  const out: TrackOnCopy[] = [];
-  for (const pool of pools)
-    for (const album of pool.albums) {
-      if (nameKey(album.title) !== albumKey) continue;
-      const tracks = albumTracksOf(album, pool);
-      const at = tracks.findIndex(
-        (t) =>
-          nameKey(t.title) === titleKey &&
-          [t.artist, t.albumArtist, album.artist].some((a) => nameKey(a) === artistKey) &&
-          (query.duration == null ||
-            t.durationSecs == null ||
-            Math.abs(t.durationSecs - query.duration) <= COPY_SECS_SLACK),
-      );
-      if (at >= 0) out.push({ album, tracks, at });
-    }
-  return out;
+  const find = (albumKey: string, disc: number | null): TrackOnCopy[] => {
+    const out: TrackOnCopy[] = [];
+    for (const pool of pools)
+      for (const album of pool.albums) {
+        if (nameKey(album.title) !== albumKey) continue;
+        const tracks = albumTracksOf(album, pool);
+        const at = tracks.findIndex(
+          (t) =>
+            nameKey(t.title) === titleKey &&
+            (disc == null || t.discNumber == null || t.discNumber === disc) &&
+            [t.artist, t.albumArtist, album.artist].some((a) => nameKey(a) === artistKey) &&
+            (query.duration == null ||
+              t.durationSecs == null ||
+              Math.abs(t.durationSecs - query.duration) <= COPY_SECS_SLACK),
+        );
+        if (at >= 0) out.push({ album, tracks, at });
+      }
+    return out;
+  };
+  const exact = find(nameKey(query.album), null);
+  if (exact.length) return exact;
+  const disc = readoutDisc(query.album);
+  return disc ? find(nameKey(disc.base), disc.disc) : [];
 }
 
 /** A page's album on its copy in a ready index, with no track's place on it (0.18.0, the Liner

@@ -1,5 +1,11 @@
 import { useEffect, useMemo } from "react";
-import { audioAnalysisKey, playKey, type MediaNode, type TrackOnCopy } from "@shared/model";
+import {
+  audioAnalysisKey,
+  playKey,
+  trackPosition,
+  type MediaNode,
+  type TrackOnCopy,
+} from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAgo, fmtTime, SIGNAL_LABELS, signalQuality } from "@/lib/format";
 import { SignalLamp } from "@/components/device/SignalLamp";
@@ -169,7 +175,7 @@ function TrackList({
               )}
             >
               <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-                {t.trackNumber ?? i + 1}
+                {trackPosition(t) ?? i + 1}
               </span>
               <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
               {drs[keys[i]] != null && (
