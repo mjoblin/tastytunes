@@ -289,25 +289,32 @@ function SheetPeek({
   );
 }
 
-/** THE WAY BACK, NAMED (0.18.0, display/sheetBack): before the screen's title while there is a step
- *  back within the screens over the page, named for where it goes; the swipe goes there too. */
-function SheetBack(): React.JSX.Element | null {
+/** THE WAY BACK (0.18.0, display/sheetBack): before the screen's title, a back arrow and the icon of
+ *  where it goes (the Library's, Radio's, Liner Notes' book), named in full for a screen reader;
+ *  the swipe goes there too. Its place is kept whether or not there is a step back, so the title
+ *  never moves as one comes and goes (a named button's width had pushed it along). */
+function SheetBack(): React.JSX.Element {
   const label = useStore((s) =>
     backLabel(s.navBackStack.at(-1), { screen: s.screen, linerHold: s.linerHold }),
   );
+  const to = useStore((s) => s.navBackStack.at(-1)?.screen);
   const goBack = useStore((s) => s.goBack);
-  if (!label) return null;
+  const Icon = to === "library" ? LibraryIcon : to === "radio" ? RadioIcon : BookOpen;
   return (
-    <button
-      type="button"
-      data-page-sheet-back
-      aria-label={`Back to ${label}`}
-      onClick={goBack}
-      className="inline-flex h-11 max-w-56 shrink-0 items-center gap-1 rounded-full bg-panel/85 pl-2 pr-4 text-[15px] text-ink ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform"
-    >
-      <ChevronLeft size={20} className="shrink-0 text-dim" />
-      <span className="truncate">{label}</span>
-    </button>
+    <span className="inline-flex w-[4.25rem] shrink-0" data-page-sheet-back-place>
+      {label && (
+        <button
+          type="button"
+          data-page-sheet-back
+          aria-label={`Back to ${label}`}
+          onClick={goBack}
+          className="inline-flex h-11 items-center gap-0.5 rounded-full bg-panel/85 pl-1.5 pr-3 text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform"
+        >
+          <ChevronLeft size={20} className="shrink-0" />
+          <Icon size={19} className="shrink-0 text-ink" />
+        </button>
+      )}
+    </span>
   );
 }
 
