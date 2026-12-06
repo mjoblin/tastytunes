@@ -1,11 +1,14 @@
-import { useRef } from "react";
-import { BookOpen, ChevronLeft } from "lucide-react";
+import { useRef, useState } from "react";
+import { BookOpen, ChevronLeft, Disc3, UserRound } from "lucide-react";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
-import { useStore } from "@/store";
+import { useStore, type NavEntry } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { SHEET_CLOSE_TOP, SheetHeadStart } from "@/lib/pageSheet";
 import { AmbientArt } from "@/components/media/AmbientArt";
+import { ArtImage } from "@/components/media/ArtImage";
+import { artSrc } from "@/lib/artSrc";
+import { useArtistPictureAnswer } from "@/lib/artistPictures";
 import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { screenIcon } from "@/lib/screens";
@@ -13,7 +16,7 @@ import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
 import { sheetCloseLabel } from "./sheetClose";
-import { backLabel } from "./sheetBack";
+import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
 
 /**
@@ -98,6 +101,15 @@ export function PageLinerButtons({
 const LibraryIcon = screenIcon("library");
 const RadioIcon = screenIcon("radio");
 
+/** The screens over the page in a steady order, so one kept underneath (the Library or Radio a swipe
+ *  goes back to) keeps its place, and with it its state and its scroll, as it comes to the front. */
+const SHEETS = ["library", "radio", "liner-notes"] as const;
+type Sheet = (typeof SHEETS)[number];
+
+/** Where a swipe that has taken hold goes, and the step it shows underneath (none for a close: the
+ *  display itself is under the sheet). */
+type Drag = { step: "back" | "forward" | "close"; entry: NavEntry | null };
+
 /** The screen over the page, Liner Notes, the Library (display/PageLibrary) or Radio
  *  (display/PageRadio) as the page's store shows, with its close at the top right. */
 export function PageLiner({
@@ -109,26 +121,94 @@ export function PageLiner({
   onFail(screen: string): void;
 }): React.JSX.Element {
   const screen = useStore((s) => s.screen);
+  const back = useStore((s) => s.navBackStack.at(-1));
+  const forward = useStore((s) => s.navForwardStack.at(-1));
   const washOn = useStore((s) => s.settings.ambientArt !== "off");
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
   const wash = useWashArt(washOn ? (artUrl ?? null) : null);
   const page = useRef<HTMLDivElement>(null);
-  const swipe = useSwipeHistory(page, onClose);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const swipe = useSwipeHistory(page, onClose, setDrag);
+  // the Library and Radio stay loaded while a step back or forward leads to them; Liner Notes is
+  // drawn at the front alone (it shows one subject at a time), a step to it shown by SheetPeek
+  const kept = (s: Sheet): boolean =>
+    s === screen || (s !== "liner-notes" && (back?.screen === s || forward?.screen === s));
+  const goesTo = drag?.entry?.screen;
+  const peek = drag?.entry != null && (goesTo === "liner-notes" || goesTo === screen);
   return (
     <div
       ref={page}
       data-page-liner
-      className="absolute inset-0 z-[60] bg-bg"
+      data-page-liner-drag={drag?.step}
+      // a close's swipe shows the display under the sheet, so the sheet's own ground goes with it
+      className={cx("absolute inset-0 z-[60] overflow-hidden", drag?.step !== "close" && "bg-bg")}
       {...swipe}
       // CLOSED BY ITS X ALONE (0.18.0), Liner Notes as the full-width Library and Radio are: a tap
       // on the wash around Liner Notes' panel had closed it, a stray touch losing the page
     >
-      <AmbientArt src={washOn ? (wash ?? null) : null} />
+      {SHEETS.map((s) =>
+        kept(s) ? (
+          <SheetSlot
+            key={s}
+            screen={s}
+            role={s === screen ? "front" : drag && goesTo === s && !peek ? "under" : "hidden"}
+            wash={wash}
+            washOn={washOn}
+            onClose={onClose}
+            onFail={onFail}
+          />
+        ) : null,
+      )}
+      {peek && drag?.entry && <SheetPeek entry={drag.entry} wash={wash} washOn={washOn} />}
+      {/* the step underneath darkens as the screen in front covers it, lifting as it's uncovered */}
+      <div
+        aria-hidden
+        data-sheet-dim
+        className={cx(
+          "pointer-events-none absolute inset-0 z-[15] bg-black",
+          drag && drag.step !== "close" ? "opacity-40" : "opacity-0",
+        )}
+      />
+    </div>
+  );
+}
+
+/**
+ * ONE OF THE SCREENS OVER THE PAGE, in front or kept underneath (0.18.0): in front with its wash, its
+ * way back, its controls bar and its close; underneath, shown only while a swipe uncovers it, inert
+ * and with nothing of its own on top; otherwise hidden, its scroll kept.
+ */
+function SheetSlot({
+  screen,
+  role,
+  wash,
+  washOn,
+  onClose,
+  onFail,
+}: {
+  screen: Sheet;
+  role: "front" | "under" | "hidden";
+  wash: string | null | undefined;
+  washOn: boolean;
+  onClose(): void;
+  onFail(screen: string): void;
+}): React.JSX.Element {
+  const front = role === "front";
+  return (
+    <div
+      data-sheet-slot={role}
+      inert={!front}
+      className={cx(
+        "absolute inset-0 bg-bg",
+        front ? "z-20" : "z-10",
+        role === "hidden" && "invisible",
+      )}
+    >
+      {role !== "hidden" && <AmbientArt src={washOn ? (wash ?? null) : null} />}
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
         {/* a screen that fails closes the sheet, back to the display, not the page gone dark, and
-            the page says why (it had vanished without a word) */}
-        {/* the screen, and under it the controls bar where this screen has the room
-            (display/sheetBar) */}
+            the page says why (it had vanished without a word); under it, in front, the controls
+            bar where this screen has the room (display/sheetBar) */}
         <div className="relative min-h-0 flex-1">
           <SurfaceBoundary
             surface="this screen"
@@ -136,22 +216,75 @@ export function PageLiner({
             resetKey={screen}
             onFail={() => onFail(screen)}
           >
-            {/* the way back, named, before each screen's title (lib/pageSheet) */}
-            <SheetHeadStart.Provider value={<SheetBack />}>
+            {/* the way back, named, before each screen's title in front (lib/pageSheet) */}
+            <SheetHeadStart.Provider value={front ? <SheetBack /> : null}>
               {screen === "liner-notes" && <LinerNotesScreen />}
               {screen === "library" && <PageLibrary />}
               {screen === "radio" && <PageRadio />}
             </SheetHeadStart.Provider>
           </SurfaceBoundary>
         </div>
-        <PageSheetBar />
+        {front && <PageSheetBar />}
       </div>
-      <CloseButton
-        label={sheetCloseLabel(screen)}
-        attrs={{ "data-page-liner-close": "" }}
-        onClick={onClose}
-        className={cx("absolute right-4 z-10", SHEET_CLOSE_TOP)}
-      />
+      {front && (
+        <CloseButton
+          label={sheetCloseLabel(screen)}
+          attrs={{ "data-page-liner-close": "" }}
+          onClick={onClose}
+          className={cx("absolute right-4 z-10", SHEET_CLOSE_TOP)}
+        />
+      )}
+    </div>
+  );
+}
+
+/** A STEP TO LINER NOTES, SHOWN WHILE A SWIPE UNCOVERS IT (0.18.0): its album's cover or its artist's
+ *  picture and its name, with the tab it opens on, where the screen itself can't be drawn underneath
+ *  (Liner Notes shows one subject at a time). */
+function SheetPeek({
+  entry,
+  wash,
+  washOn,
+}: {
+  entry: NavEntry;
+  wash: string | null | undefined;
+  washOn: boolean;
+}): React.JSX.Element {
+  const { name, tab, person } = peekWords(entry);
+  const hold = entry.liner?.hold ?? null;
+  const playingArt = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
+  const artistPicture = useArtistPictureAnswer(hold && "artist" in hold ? hold.artist : null);
+  const picture = hold == null ? playingArt : "album" in hold ? hold.album.artUrl : artistPicture;
+  return (
+    <div data-sheet-slot="under" data-sheet-peek inert className="absolute inset-0 z-10 bg-bg">
+      <AmbientArt src={washOn ? (wash ?? null) : null} />
+      <div className="relative flex h-full flex-col items-center justify-center gap-4 px-8 text-center">
+        <div
+          className={cx(
+            "aspect-square w-48 overflow-hidden ring-1 ring-edge2 bg-raised shadow-2xl",
+            person ? "rounded-full" : "rounded-xl",
+          )}
+        >
+          <ArtImage
+            src={picture ? artSrc(picture, 240) : null}
+            className="h-full w-full object-cover"
+            portraitTop={person}
+            fallback={
+              <span className="grid h-full w-full place-items-center">
+                {person ? (
+                  <UserRound size={48} strokeWidth={1} className="text-faint" />
+                ) : (
+                  <Disc3 size={48} strokeWidth={1} className="text-faint" />
+                )}
+              </span>
+            }
+          />
+        </div>
+        <div className="max-w-[min(32rem,90vw)] font-display text-[26px] leading-tight text-ink text-balance">
+          {name}
+        </div>
+        {tab && <div className="microlabel text-dim">{tab}</div>}
+      </div>
     </div>
   );
 }
@@ -178,31 +311,85 @@ function SheetBack(): React.JSX.Element | null {
   );
 }
 
-/** A sideways swipe's least travel, its most time, and the sides it may not start on (an iPad's
- *  own edge gestures, Safari's back among them). */
+/** A sideways swipe's least travel to take hold, the share of the screen's width (or a quick flick
+ *  past SWIPE_PX) that takes the step when the finger lifts, how quick a flick is, the time a
+ *  settle takes, how far the step underneath sits back at the start, and the sides a swipe may
+ *  not start on (an iPad's own edge gestures, Safari's back among them). */
+const HOLD_PX = 10;
 const SWIPE_PX = 70;
-const SWIPE_MS = 600;
+const COMMIT_SHARE = 0.33;
+const FLICK_PX_PER_MS = 0.5;
+const SETTLE_MS = 220;
+const UNDER_BACK = 0.25;
 const EDGE_PX = 28;
 
 /**
- * BACK AND FORWARD BY A SWIPE (0.18.0): a quick sideways stroke over the screen steps through its
- * history as the window's Command-arrows do (a finger moving right goes back, left forward), within
- * the screen alone: nothing before its first page. Not a stroke begun at a side, across a row that
+ * BACK AND FORWARD BY A SWIPE, FOLLOWING THE FINGER (0.18.0): a sideways stroke over the screen moves
+ * it with the finger, uncovering where the step goes: the Library or Radio themselves, kept loaded
+ * underneath, or a step to Liner Notes as its picture and name (SheetPeek), or for back from the
+ * screens' first page the display they opened over. Let go past a third of the width (or flicked)
+ * and it takes the step as the window's Command-arrows do (a finger moving right goes back, left
+ * forward); short of it, the screen settles back. Not a stroke begun at a side, across a row that
  * scrolls sideways or on a slider, nor on what opens over the page (the reader: not within this
- * element), nor one more up and down than across. Back from the screen's first page closes it, back
- * to the display it opened over: a swipe back always leads back to where the touches began. Over the Gallery's picture as anywhere (it takes
- * no stroke of its own: its moments step by its buttons).
+ * element), nor one more up and down than across: those are a scroll's. Over the Gallery's picture
+ * as anywhere (it takes no stroke of its own: its moments step by its buttons).
  */
 function useSwipeHistory(
   page: React.RefObject<HTMLDivElement | null>,
   onClose: () => void,
+  setDrag: (d: Drag | null) => void,
 ): {
   onTouchStart(e: React.TouchEvent): void;
+  onTouchMove(e: React.TouchEvent): void;
   onTouchEnd(e: React.TouchEvent): void;
+  onTouchCancel(): void;
 } {
-  const start = useRef<{ fromX: number; fromY: number; at: number } | null>(null);
+  const at = useRef<{
+    fromX: number;
+    fromY: number;
+    at: number;
+    held: Drag["step"] | null;
+    dx: number;
+  } | null>(null);
+  const settling = useRef(false);
+  /** The screen in front at `dx`, the step underneath set back by what is still covered, and the
+   *  darkening over it; eased when `ease`. */
+  const place = (dx: number, ease: boolean): void => {
+    const root = page.current;
+    if (!root) return;
+    const w = root.clientWidth || 1;
+    const transition = ease ? `transform ${SETTLE_MS}ms cubic-bezier(0.2, 0.8, 0.2, 1)` : "";
+    const front = root.querySelector<HTMLElement>("[data-sheet-slot=front]");
+    const under = root.querySelector<HTMLElement>("[data-sheet-slot=under]");
+    const dim = root.querySelector<HTMLElement>("[data-sheet-dim]");
+    if (front) {
+      front.style.transition = transition;
+      front.style.transform = dx ? `translateX(${dx}px)` : "";
+      front.style.boxShadow = dx ? "0 0 40px rgb(0 0 0 / 0.5)" : "";
+    }
+    if (under) {
+      under.style.transition = transition;
+      under.style.transform = `translateX(${(dx > 0 ? -1 : 1) * (w - Math.abs(dx)) * UNDER_BACK}px)`;
+    }
+    if (dim) {
+      dim.style.transition = ease ? `opacity ${SETTLE_MS}ms ease-out` : "";
+      dim.style.opacity = String(0.4 * (1 - Math.min(1, Math.abs(dx) / w)));
+    }
+  };
+  /** Every moved piece back to its own place, at once. */
+  const unplace = (): void => {
+    const root = page.current;
+    if (!root) return;
+    for (const el of root.querySelectorAll<HTMLElement>("[data-sheet-slot], [data-sheet-dim]")) {
+      el.style.transition = "";
+      el.style.transform = "";
+      el.style.boxShadow = "";
+      el.style.opacity = "";
+    }
+  };
   return {
     onTouchStart: (e) => {
+      if (settling.current) return;
       const t = e.touches[0];
       const target = e.target as HTMLElement;
       const ok =
@@ -212,23 +399,87 @@ function useSwipeHistory(
         t.clientX < window.innerWidth - EDGE_PX &&
         !target.closest("[role=slider], input") &&
         !scrollsSideways(target, page.current);
-      start.current = ok ? { fromX: t.clientX, fromY: t.clientY, at: e.timeStamp } : null;
+      at.current = ok
+        ? { fromX: t.clientX, fromY: t.clientY, at: e.timeStamp, held: null, dx: 0 }
+        : null;
+    },
+    onTouchMove: (e) => {
+      const g = at.current;
+      const t = e.touches[0];
+      if (!g || !t || e.touches.length !== 1) return;
+      const dx = t.clientX - g.fromX;
+      const dy = t.clientY - g.fromY;
+      if (!g.held) {
+        // a scroll's, once it moves more up and down than across
+        if (Math.abs(dy) > HOLD_PX && Math.abs(dy) >= Math.abs(dx)) {
+          at.current = null;
+          return;
+        }
+        if (Math.abs(dx) < HOLD_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        const s = useStore.getState();
+        // within the screens over the page (Liner Notes and the Library, one history), and back
+        // from the first of them to the display they opened over (display/sheetSwipe)
+        const step = swipeStep(dx, s.navBackStack.at(-1), s.navForwardStack.at(-1));
+        if (!step) {
+          at.current = null;
+          return;
+        }
+        g.held = step;
+        setDrag({
+          step,
+          entry:
+            step === "back"
+              ? (s.navBackStack.at(-1) ?? null)
+              : step === "forward"
+                ? (s.navForwardStack.at(-1) ?? null)
+                : null,
+        });
+      }
+      // only the way the step goes
+      g.dx = g.held === "forward" ? Math.min(0, dx) : Math.max(0, dx);
+      place(g.dx, false);
     },
     onTouchEnd: (e) => {
-      const from = start.current;
-      start.current = null;
-      const t = e.changedTouches[0];
-      if (!from || !t || e.timeStamp - from.at > SWIPE_MS) return;
-      const dx = t.clientX - from.fromX;
-      const dy = t.clientY - from.fromY;
-      if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      const s = useStore.getState();
-      // within the screens over the page (Liner Notes and the Library, one history), and back
-      // from the first of them to the display they opened over (display/sheetSwipe)
-      const step = swipeStep(dx, s.navBackStack.at(-1), s.navForwardStack.at(-1));
-      if (step === "back") s.goBack();
-      else if (step === "close") onClose();
-      else if (step === "forward") s.goForward();
+      const g = at.current;
+      at.current = null;
+      if (!g?.held) return;
+      const w = page.current?.clientWidth ?? window.innerWidth;
+      const quick = Math.abs(g.dx) / Math.max(1, e.timeStamp - g.at) > FLICK_PX_PER_MS;
+      const goes = Math.abs(g.dx) > w * COMMIT_SHARE || (quick && Math.abs(g.dx) > SWIPE_PX);
+      const step = g.held;
+      settling.current = true;
+      if (!goes) {
+        place(0, true);
+        window.setTimeout(() => {
+          unplace();
+          setDrag(null);
+          settling.current = false;
+        }, SETTLE_MS);
+        return;
+      }
+      place(step === "forward" ? -w : w, true);
+      window.setTimeout(() => {
+        const s = useStore.getState();
+        if (step === "back") s.goBack();
+        else if (step === "close") onClose();
+        else if (step === "forward") s.goForward();
+        // the step drawn, then every piece back in its place
+        requestAnimationFrame(() => {
+          unplace();
+          setDrag(null);
+          settling.current = false;
+        });
+      }, SETTLE_MS);
+    },
+    onTouchCancel: () => {
+      const g = at.current;
+      at.current = null;
+      if (!g?.held) return;
+      place(0, true);
+      window.setTimeout(() => {
+        unplace();
+        setDrag(null);
+      }, SETTLE_MS);
     },
   };
 }

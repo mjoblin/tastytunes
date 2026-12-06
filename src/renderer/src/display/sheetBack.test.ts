@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
 import type { NavEntry } from "@/store";
-import { backLabel } from "./sheetBack";
+import { backLabel, peekWords } from "./sheetBack";
 
 const album = (id: string, title: string) => ({ id, title }) as MediaNode;
 const liner = (hold: NavEntry["liner"]): NavEntry => ({ screen: "liner-notes", liner: hold });
@@ -24,5 +24,23 @@ describe("the way back, named", () => {
     expect(backLabel(liner({ tab: "gallery", hold: { artist: "The Cure" } }), here)).toBe(
       "Gallery",
     );
+  });
+});
+
+describe("what a swipe shows of a Liner Notes step", () => {
+  it("names the album or the artist, the music followed, and the tab beneath", () => {
+    expect(
+      peekWords(liner({ tab: "album", hold: { album: album("a", "Disintegration") } })),
+    ).toEqual({ name: "Disintegration", tab: "Album", person: false });
+    expect(peekWords(liner({ tab: "artist", hold: { artist: "The Cure" } }))).toEqual({
+      name: "The Cure",
+      tab: "Artist",
+      person: true,
+    });
+    expect(peekWords(liner({ tab: "track", hold: null }))).toEqual({
+      name: "Now playing",
+      tab: "Track",
+      person: false,
+    });
   });
 });

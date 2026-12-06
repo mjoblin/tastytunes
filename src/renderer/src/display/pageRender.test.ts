@@ -1,0 +1,71 @@
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("./control", async (orig) => ({
+  ...(await orig<typeof import("./control")>()),
+  useControl: () => ({
+    state: "allowed",
+    volume: { percent: 42, step: null, limit: null, muted: true },
+    next: null,
+    queue: null,
+    presets: null,
+    playlists: null,
+    wake: null,
+    resume: null,
+    standby: false,
+    sleep: null,
+  }),
+}));
+const store: Record<string, string> = {};
+vi.stubGlobal("window", globalThis);
+vi.stubGlobal("document", {
+  documentElement: { classList: { contains: () => true, add: () => {}, remove: () => {} } },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  visibilityState: "visible",
+});
+vi.stubGlobal("localStorage", {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => void (store[k] = v),
+  removeItem: (k: string) => void delete store[k],
+});
+vi.stubGlobal("matchMedia", () => ({
+  matches: true,
+  addEventListener() {},
+  removeEventListener() {},
+}));
+vi.stubGlobal("addEventListener", () => {});
+vi.stubGlobal("screen", { width: 1180, height: 820 });
+vi.stubGlobal("innerWidth", 1180);
+vi.stubGlobal("innerHeight", 820);
+vi.stubGlobal("removeEventListener", () => {});
+vi.stubGlobal("location", { href: "http://x/", search: "", hash: "", pathname: "/" });
+
+// THE SCREENS OVER THE PAGE, DRAWN ONCE (0.18.0): the checks and the pins never draw the page. A
+// string render of the sheet host (no DOM here: a window stood in, the store's first state set to the
+// case, the control line stubbed, since a string render has no server snapshot for it) throws where
+// a component would on its first draw. A store selector that loops only on a live page is the lint
+// rule store-selector-identity's to hold.
+describe("the screens over the page", () => {
+  it("draw Liner Notes in front, the Library kept under it, the way back and the controls bar", async () => {
+    const { useStore } = await import("@/store");
+    const { PageLiner } = await import("./PageLiner");
+    const { PageSheetBar } = await import("./PageSheetBar");
+    useStore.setState({ screen: "liner-notes", navBackStack: [{ screen: "library" }] } as never);
+    // a string render reads the store's first state: this one
+    Object.assign(useStore.getInitialState(), {
+      screen: "liner-notes",
+      navBackStack: [{ screen: "library" }],
+    });
+    const html = renderToString(createElement(PageLiner, { onClose: () => {}, onFail: () => {} }));
+    expect(html).toContain("data-page-liner");
+    expect(html).toContain('data-sheet-slot="front"');
+    expect(html).toContain('data-sheet-slot="hidden"');
+    expect(html).toContain("data-page-sheet-back");
+    // the controls bar at the foot, the speaker lit for the muted volume
+    expect(html).toContain("data-page-sheet-bar");
+    expect(html).toContain('data-page-mute="on"');
+    expect(renderToString(createElement(PageSheetBar))).toContain("data-page-sheet-bar-volume");
+  });
+});

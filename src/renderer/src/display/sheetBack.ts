@@ -41,3 +41,15 @@ function sameHold(a: LinerHold | null, b: LinerHold | null): boolean {
   if ("album" in a) return "album" in b && a.album.id === b.album.id;
   return "artist" in b && a.artist === b.artist && (a.mbid ?? null) === (b.mbid ?? null);
 }
+
+/** What a swipe shows of a Liner Notes step it would take (display/PageLiner SheetPeek), where the
+ *  screen itself can't be drawn underneath: the album or the artist by name ("Now playing" for the
+ *  music it follows), the tab beneath, and whether its picture is a person's (round). */
+export function peekWords(entry: NavEntry): { name: string; tab: string | null; person: boolean } {
+  const hold = entry.liner?.hold ?? null;
+  return {
+    name: hold == null ? "Now playing" : holdName(hold),
+    tab: entry.liner ? TAB_NAMES[entry.liner.tab] : null,
+    person: hold != null && "artist" in hold,
+  };
+}
