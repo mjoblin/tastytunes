@@ -20,6 +20,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
+import { bestOther, knownAs, namedSo, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
@@ -31,12 +32,6 @@ const CACHE_MAX = 10_000;
 const MIN_MATCH_SCORE = 75;
 
 const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX);
-
-interface MbArtist {
-  id: string;
-  name: string;
-  score?: number;
-}
 
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
@@ -189,13 +184,20 @@ async function lookUpArtist(
   if (!force && cache.has(key)) {
     const hit = cache.get(key);
     if (hit == null) return null;
-    if (hit.image !== undefined) {
-      if (!urgent) return hit;
-      return artistBehind(hit)
-        ? toppedUp(key, hit, ask)
-        : lookedAt(cache, key, hit, readArtistFacts);
+    // AN ANSWER THE NAME SEARCH GOT WRONG (0.18.0, lookups/artistMatch): another act named for the
+    // artist, taken where MusicBrainz files the artist under a newer name. Asked again on a look,
+    // its words not kept, and the logo's verdict filed under the name let go with it
+    if (!mbid && urgent && namesAnother(hit.name, artist)) {
+      void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
+    } else {
+      if (hit.image !== undefined) {
+        if (!urgent) return hit;
+        return artistBehind(hit)
+          ? toppedUp(key, hit, ask)
+          : lookedAt(cache, key, hit, readArtistFacts);
+      }
+      stale = hit;
     }
-    stale = hit;
   }
 
   let result: ArtistInfo | null = null;
@@ -203,21 +205,33 @@ async function lookUpArtist(
   let definitive = true;
 
   // by their id, no search: the artist named, whatever else carries the name
+  const quoted = encodeURIComponent(JSON.stringify(artist));
   const searchGot: Fetched = mbid
     ? { kind: "ok", body: { artists: [{ id: mbid, name: artist, score: 100 }] } }
-    : await ask(
-        `${MB}/ws/2/artist?query=artist:${encodeURIComponent(JSON.stringify(artist))}&fmt=json&limit=3`,
-      );
+    : await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=5`);
   if (searchGot.kind !== "ok") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
     return stale;
   }
-  const match = (searchGot.body as { artists?: MbArtist[] }).artists?.[0];
+  const hits = (searchGot.body as { artists?: MbArtistHit[] }).artists ?? [];
+  // WHICH ARTIST THE NAME MEANS (lookups/artistMatch): one named so; else one known by the name,
+  // by a second search of aliases (an artist filed under a newer name), the asker's name kept for
+  // them; else the best-scored hit that isn't another act named for them
+  let match = mbid ? (hits[0] ?? null) : namedSo(hits, artist);
+  let byAlias = false;
+  if (!match) {
+    const aliasGot = await ask(`${MB}/ws/2/artist?query=alias:${quoted}&fmt=json&limit=5`);
+    if (aliasGot.kind === "ok") {
+      match = knownAs((aliasGot.body as { artists?: MbArtistHit[] }).artists ?? [], artist);
+      byAlias = match != null;
+    } else definitive = false; // couldn't ask: whatever is settled on below is for now only
+    match ??= bestOther(hits, artist, MIN_MATCH_SCORE);
+  }
 
-  if (match && (match.score ?? 0) >= MIN_MATCH_SCORE) {
+  if (match) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;
     result = {
-      name: match.name,
+      name: byAlias ? artist : match.name,
       summary: null,
       wikipediaUrl: null,
       musicbrainzUrl,
