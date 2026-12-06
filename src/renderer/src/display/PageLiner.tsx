@@ -1,10 +1,10 @@
 import { useRef } from "react";
-import { BookOpen } from "lucide-react";
+import { BookOpen, ChevronLeft } from "lucide-react";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { useStore } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
-import { SHEET_CLOSE_TOP } from "@/lib/pageSheet";
+import { SHEET_CLOSE_TOP, SheetHeadStart } from "@/lib/pageSheet";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
@@ -13,6 +13,7 @@ import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
 import { sheetCloseLabel } from "./sheetClose";
+import { backLabel } from "./sheetBack";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -131,9 +132,12 @@ export function PageLiner({
           resetKey={screen}
           onFail={() => onFail(screen)}
         >
-          {screen === "liner-notes" && <LinerNotesScreen />}
-          {screen === "library" && <PageLibrary />}
-          {screen === "radio" && <PageRadio />}
+          {/* the way back, named, before each screen's title (lib/pageSheet) */}
+          <SheetHeadStart.Provider value={<SheetBack />}>
+            {screen === "liner-notes" && <LinerNotesScreen />}
+            {screen === "library" && <PageLibrary />}
+            {screen === "radio" && <PageRadio />}
+          </SheetHeadStart.Provider>
         </SurfaceBoundary>
       </div>
       <CloseButton
@@ -143,6 +147,28 @@ export function PageLiner({
         className={cx("absolute right-4 z-10", SHEET_CLOSE_TOP)}
       />
     </div>
+  );
+}
+
+/** THE WAY BACK, NAMED (0.18.0, display/sheetBack): before the screen's title while there is a step
+ *  back within the screens over the page, named for where it goes; the swipe goes there too. */
+function SheetBack(): React.JSX.Element | null {
+  const label = useStore((s) =>
+    backLabel(s.navBackStack.at(-1), { screen: s.screen, linerHold: s.linerHold }),
+  );
+  const goBack = useStore((s) => s.goBack);
+  if (!label) return null;
+  return (
+    <button
+      type="button"
+      data-page-sheet-back
+      aria-label={`Back to ${label}`}
+      onClick={goBack}
+      className="inline-flex h-11 max-w-56 shrink-0 items-center gap-1 rounded-full bg-panel/85 pl-2 pr-4 text-[15px] text-ink ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform"
+    >
+      <ChevronLeft size={20} className="shrink-0 text-dim" />
+      <span className="truncate">{label}</span>
+    </button>
   );
 }
 

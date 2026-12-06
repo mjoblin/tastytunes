@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
@@ -87,6 +87,8 @@ export function LinerNotesScreen(): React.JSX.Element {
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
+  // on a second screen, the way back before the title (lib/pageSheet); nothing in the window
+  const headStart = useContext(SheetHeadStart);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
   // [ and ] step through the tabs, as a reader turns pages
   useEffect(
@@ -120,6 +122,7 @@ export function LinerNotesScreen(): React.JSX.Element {
           onDisplayPage() ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
         )}
       >
+        {headStart}
         <ScreenTitle>Liner Notes</ScreenTitle>
         {subject && (
           <Segmented<LinerTab>

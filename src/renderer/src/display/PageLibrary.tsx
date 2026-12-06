@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useContext, Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, matchesFilter } from "@/lib/format";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { useIndexPools } from "@/hooks/useIndexPools";
@@ -181,6 +181,8 @@ export function PageLibrary(): React.JSX.Element {
         }));
   const sortValue = tab === "albums" ? view.albums : view.artists;
 
+  // the way back before the title (lib/pageSheet, display/PageLiner SheetBack)
+  const headStart = useContext(SheetHeadStart);
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right (lib/pageSheet) */}
@@ -190,6 +192,7 @@ export function PageLibrary(): React.JSX.Element {
           SHEET_HEAD_TOP,
         )}
       >
+        {headStart}
         <ScreenTitle>Library</ScreenTitle>
         <Segmented<LibraryTab>
           className="w-fit"

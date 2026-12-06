@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { playingStationName } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -117,6 +117,8 @@ export function PageRadio(): React.JSX.Element {
     });
   };
 
+  // the way back before the title (lib/pageSheet, display/PageLiner SheetBack)
+  const headStart = useContext(SheetHeadStart);
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right (lib/pageSheet) */}
@@ -126,6 +128,7 @@ export function PageRadio(): React.JSX.Element {
           SHEET_HEAD_TOP,
         )}
       >
+        {headStart}
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex min-w-0 flex-1 basis-60 justify-end">
           <div className="min-w-0 flex-1 max-w-80" data-page-radio-search>
