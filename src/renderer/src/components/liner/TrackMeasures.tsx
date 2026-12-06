@@ -101,7 +101,6 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
           <span>{fmtTime(duration)}</span>
         </div>
       )}
-      <div className="text-[12.5px] text-dim">The shaded parts are the loudest.</div>
     </section>
   );
 }
