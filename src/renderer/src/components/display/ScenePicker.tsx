@@ -613,7 +613,8 @@ export function SyncRow({
  *  before each; under, every row reads the same way, label, control, then what it does). The
  *  label is centred on the control's row. On a tablet's page (`touch`) the rows are a list with
  *  a rule between them and room for a finger, the label above the control where the panel is
- *  narrow (a phone). */
+ *  narrow (a phone), each padded alike above and below whatever group it is in; the panel trims
+ *  only its own two ends (display/ScenePanel). */
 export function SettingLine({
   label,
   hint,
@@ -630,7 +631,10 @@ export function SettingLine({
 }): React.JSX.Element {
   if (touch)
     return (
-      <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-3.5 first:pt-1 last:pb-1 @max-[26rem]:grid-cols-1">
+      <div
+        data-setting-line
+        className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 py-3.5 @max-[26rem]:grid-cols-1"
+      >
         <span className={cx("text-ink", dim && "opacity-40")}>{label}</span>
         <div className="flex min-h-11 flex-wrap items-center gap-x-5 gap-y-3">{children}</div>
         {hint && (

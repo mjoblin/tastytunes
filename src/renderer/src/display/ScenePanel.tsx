@@ -220,7 +220,14 @@ export function ScenePanel({
                 </>
               )}
               {showingTab === "settings" && (
-                <div data-page-scene-settings className="px-3 pt-1 pb-1">
+                <div
+                  data-page-scene-settings
+                  // every row padded alike, its sentence as far from the rule under it as the next
+                  // row's label is from the rule over it; trimmed only at the panel's two ends (the
+                  // first row's top, the last row's foot): trimmed as the last of its own group, a
+                  // row's sentence had sat on the rule
+                  className="px-3 pt-1 pb-1 [&>:first-child>[data-setting-line]:first-child]:pt-1 [&>:last-child>[data-setting-line]:last-child]:pb-1"
+                >
                   <SyncRow host="display" sleeveOnly={!scenes} touch lyrics />
                   {/* a strip between two rules (the rows' above, the screen's own controls'
                       below), padded as a touch row is on both sides so the button sits evenly */}
