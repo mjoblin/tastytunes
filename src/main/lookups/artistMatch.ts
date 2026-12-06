@@ -17,13 +17,19 @@ export interface MbArtistHit {
   aliases?: Array<{ name?: string }>;
 }
 
-/** A name's words as a search reads them: accents and punctuation off (searchFold). */
-const words = (s: string): string[] => searchFold(s).split(/\s+/).filter(Boolean);
+/** A name's words as a search reads them, accents off (searchFold), a mark or a symbol between two
+ *  words splitting them: "SUPER☆GiRLS" is two words, as "Girls' Generation" is (dropped outright,
+ *  the star had made one word of it, and a name of its own rather than an act named for Girls). */
+const words = (s: string): string[] =>
+  searchFold(s.replace(/[\p{P}\p{S}]/gu, " "))
+    .split(/\s+/)
+    .filter(Boolean);
 
-/** Whether two names are one, as a search reads them (an empty one is never the same). */
+/** Whether two names are one, as a search reads them, marks and spaces aside ("AC/DC" is "ACDC";
+ *  an empty one is never the same). */
 function same(a: string, b: string): boolean {
-  const x = words(a).join(" ");
-  return x !== "" && x === words(b).join(" ");
+  const x = words(a).join("");
+  return x !== "" && x === words(b).join("");
 }
 
 /**

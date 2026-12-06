@@ -208,7 +208,9 @@ async function lookUpArtist(
   const quoted = encodeURIComponent(JSON.stringify(artist));
   const searchGot: Fetched = mbid
     ? { kind: "ok", body: { artists: [{ id: mbid, name: artist, score: 100 }] } }
-    : await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=5`);
+    : // a page of 25: a name that is a common word ("Girls") has the artist so named a dozen
+      // places down, under the bands that carry it
+      await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=25`);
   if (searchGot.kind !== "ok") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
     return stale;
