@@ -22,7 +22,10 @@ export function PageSheetBar(): React.JSX.Element | null {
   const room = useBarRoom();
   const can = useAbilities();
   const playing = useStore((s) => musicGoing(s.playState?.state));
-  const now = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying));
+  // what plays, a string at a time: a selector handing back a new object each read loops the
+  // store's subscription (zustand 5 compares by identity) until React gives up, and the sheet with it
+  const title = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).title);
+  const subtitle = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).subtitle);
   if (!barShows({ room, on, locked, state: control.state })) return null;
   const vol = control.volume;
   const level = vol?.percent ?? vol?.step ?? null;
@@ -32,10 +35,10 @@ export function PageSheetBar(): React.JSX.Element | null {
       className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge bg-panel/90 px-8 py-2.5 backdrop-blur select-none"
     >
       <div className="min-w-0 truncate text-[14px] text-dim" data-page-sheet-bar-now>
-        {now.title && (
+        {title && (
           <>
-            <span className="text-ink">{now.title}</span>
-            {now.subtitle && ` · ${now.subtitle}`}
+            <span className="text-ink">{title}</span>
+            {subtitle && ` · ${subtitle}`}
           </>
         )}
       </div>

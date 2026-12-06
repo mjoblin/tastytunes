@@ -836,6 +836,21 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "store-selector-identity",
+    was: "none (0.18.0: the controls bar over the second screen's screens read what plays as deriveNowPlaying's object, a new one each read; zustand 5 compares a selection by identity, so the subscription looped until React gave up, and the screens over the page went blank)",
+    // a selection handed back new each read loops the store's subscription: select a value, or
+    // several selections, never a fresh object or array (or deriveNowPlaying's whole answer)
+    selector:
+      "CallExpression[callee.name='useStore'] > ArrowFunctionExpression:matches([body.type='ObjectExpression'], [body.type='ArrayExpression'], [body.type='CallExpression'][body.callee.name='deriveNowPlaying'])",
+    files: [`^${R}`],
+    message:
+      "A store selector hands back a value, never a new object or array each read (zustand 5 compares by identity, and the subscription loops): select its parts one by one",
+    bad: {
+      file: `${R}display/PageSheetBar.tsx`,
+      code: "const now = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying));",
+    },
+  },
+  {
     id: "page-lift",
     was: "S295's shadow clause (converted at its second break, then broken a third time when Liner Notes' pictures took the Library's lift; deleted for this rule, 0.18.0)",
     // the second screen's Library lifts its covers and pictures by the one home it shares with
