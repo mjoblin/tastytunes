@@ -29,8 +29,9 @@ import { musicGoing } from "./rest";
 import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
 import { isPhone } from "./pageSettings";
-import { useLocked, useRemoteLayout } from "./controlSettings";
-import { Disc, PASSING_LINE_MS, PressSay, useLine } from "./pagePress";
+import { useLocked, useRemoteLayout, useSheetBarSetting } from "./controlSettings";
+import { useBarRoom } from "./sheetBar";
+import { Disc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
 import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
@@ -126,7 +127,7 @@ const ABILITIES = [
 /** What the buttons are for this source, from its controls list, steady through a change: a button
  *  the source starts offering shows at once, one it stops offering goes only once that has lasted
  *  ABILITY_SETTLE_MS (a lost one past it is gone; main refuses a verb the source can't do). */
-function useAbilities(): TransportAbilities {
+export function useAbilities(): TransportAbilities {
   const controls = useStore((s) => s.nowPlaying?.controls);
   const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
   const now = transportAbilities(controls, duration);
@@ -500,13 +501,7 @@ export function PageTransport({
 
 /** MUTE (0.18.0): the speaker before the minus, lit while muted (the level dims beside it), as the
  *  window's playback bar has it; it sends mute or unmute for what it shows, never a toggle. */
-export function MuteDisc({
-  muted,
-  size,
-}: {
-  muted: boolean;
-  size: "main" | "side";
-}): React.JSX.Element {
+export function MuteDisc({ muted, size }: { muted: boolean; size: DiscSize }): React.JSX.Element {
   return (
     <Disc
       verb={muted ? "unmute" : "mute"}
@@ -671,6 +666,9 @@ export function ControlsSetting(): React.JSX.Element | null {
   // the remote layout is a phone's, its switch shown there alone
   const [remoteOn, setRemote] = useRemoteLayout();
   const phone = isPhone();
+  // the bar along the foot of the screens over the page, where this screen has the room for it
+  const [barOn, setBarOn] = useSheetBarSetting();
+  const room = useBarRoom();
   if (control.state === "off") return null;
   const hint =
     control.state === "declined"
@@ -688,6 +686,18 @@ export function ControlsSetting(): React.JSX.Element | null {
           Lock
         </label>
       </SettingLine>
+      {room && (control.state === "allowed" || control.state === "ask") && (
+        <SettingLine
+          touch
+          label="Screens"
+          hint="Play, pause, next and previous, and the volume, along the foot of Liner Notes, the Library and Radio."
+        >
+          <label className="flex items-center gap-2.5">
+            <Switch size="lg" checked={barOn} onChange={setBarOn} />
+            Controls bar
+          </label>
+        </SettingLine>
+      )}
       {phone && control.state === "allowed" && (
         <SettingLine
           touch

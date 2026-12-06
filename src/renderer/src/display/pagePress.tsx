@@ -18,12 +18,22 @@ const DISC_BUTTON =
 export const HOLD_BUTTON =
   "group grid touch-none place-items-center p-1 [-webkit-tap-highlight-color:transparent]";
 
-/** A disc's face: 72px in the centre, 56px beside it, lit while what it opens is open. */
-export const discFace = (size: "main" | "side", lit: boolean, off = false): string =>
+/** A disc's size: 72px in the centre and 56px beside it on the display; 52px and 44px along the
+ *  foot of the screens over it (display/sheetBar), a finger's still. */
+export type DiscSize = "main" | "side" | "barMain" | "bar";
+const DISC_SIZE: Record<DiscSize, string> = {
+  main: "h-[72px] w-[72px]",
+  side: "h-14 w-14",
+  barMain: "h-[52px] w-[52px]",
+  bar: "h-11 w-11",
+};
+
+/** A disc's face, lit while what it opens is open. */
+export const discFace = (size: DiscSize, lit: boolean, off = false): string =>
   cx(
     "relative grid place-items-center rounded-full shadow-lg ring-1 backdrop-blur transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",
     lit ? "bg-accentdim text-accent ring-accent/50" : "bg-panel/85 text-ink ring-edge",
-    size === "main" ? "h-[72px] w-[72px]" : "h-14 w-14",
+    DISC_SIZE[size],
     // a disc that can't act now keeps its place, dimmed, so the others never move round it
     off && "opacity-40 group-active:scale-100",
   );
@@ -87,7 +97,7 @@ export function Disc({
   attrs?: Record<string, string>;
   buttonRef?: React.Ref<HTMLButtonElement>;
   label: string;
-  size: "main" | "side";
+  size: DiscSize;
   /** It can't act now (the source offers no previous track, say): drawn dimmed in its place. */
   disabled?: boolean;
   children: React.ReactNode;

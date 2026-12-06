@@ -3,9 +3,11 @@ import {
   controlsLocked,
   keepKeepAwake,
   keepRemoteLayout,
+  keepSheetBar,
   keepsAwake,
   lockControls,
   remoteLayout,
+  sheetBarOn,
 } from "./pageSettings";
 
 /**
@@ -72,6 +74,27 @@ export function useKeepAwakeSetting(): [boolean, (on: boolean) => void] {
       awake = next;
       keepKeepAwake(next);
       for (const l of awakeHeard) l();
+    },
+  ];
+}
+
+/** Whether this screen shows the controls along the foot of the screens over the page
+ *  (display/sheetBar), as a hook, heard by the bar and its Settings row alike. */
+let sheetBar = sheetBarOn();
+const sheetBarHeard = new Set<() => void>();
+export function useSheetBarSetting(): [boolean, (on: boolean) => void] {
+  const [on, setOn] = useState(sheetBar);
+  useEffect(() => {
+    const l = (): void => setOn(sheetBar);
+    sheetBarHeard.add(l);
+    return () => void sheetBarHeard.delete(l);
+  }, []);
+  return [
+    on,
+    (next) => {
+      sheetBar = next;
+      keepSheetBar(next);
+      for (const l of sheetBarHeard) l();
     },
   ];
 }

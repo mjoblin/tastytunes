@@ -14,6 +14,7 @@ import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
 import { sheetCloseLabel } from "./sheetClose";
 import { backLabel } from "./sheetBack";
+import { PageSheetBar } from "./PageSheetBar";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -126,19 +127,24 @@ export function PageLiner({
       <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
         {/* a screen that fails closes the sheet, back to the display, not the page gone dark, and
             the page says why (it had vanished without a word) */}
-        <SurfaceBoundary
-          surface="this screen"
-          shape="quiet"
-          resetKey={screen}
-          onFail={() => onFail(screen)}
-        >
-          {/* the way back, named, before each screen's title (lib/pageSheet) */}
-          <SheetHeadStart.Provider value={<SheetBack />}>
-            {screen === "liner-notes" && <LinerNotesScreen />}
-            {screen === "library" && <PageLibrary />}
-            {screen === "radio" && <PageRadio />}
-          </SheetHeadStart.Provider>
-        </SurfaceBoundary>
+        {/* the screen, and under it the controls bar where this screen has the room
+            (display/sheetBar) */}
+        <div className="relative min-h-0 flex-1">
+          <SurfaceBoundary
+            surface="this screen"
+            shape="quiet"
+            resetKey={screen}
+            onFail={() => onFail(screen)}
+          >
+            {/* the way back, named, before each screen's title (lib/pageSheet) */}
+            <SheetHeadStart.Provider value={<SheetBack />}>
+              {screen === "liner-notes" && <LinerNotesScreen />}
+              {screen === "library" && <PageLibrary />}
+              {screen === "radio" && <PageRadio />}
+            </SheetHeadStart.Provider>
+          </SurfaceBoundary>
+        </div>
+        <PageSheetBar />
       </div>
       <CloseButton
         label={sheetCloseLabel(screen)}

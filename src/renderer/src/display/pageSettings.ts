@@ -67,6 +67,8 @@ type Here = {
   favoritesView?: ListView;
   remoteLayout?: boolean;
   keepAwake?: boolean;
+  /** The controls along the foot of the screens over the page (display/sheetBar). */
+  sheetBar?: boolean;
   libraryTab?: LibraryTab;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
@@ -193,6 +195,16 @@ export function keepsAwake(): boolean {
 
 export function keepKeepAwake(on: boolean): void {
   keepHere({ keepAwake: on });
+}
+
+/** Whether this screen shows the controls along the foot of Liner Notes, the Library and Radio
+ *  (display/sheetBar), where it has room: on unless turned off. */
+export function sheetBarOn(): boolean {
+  return here().sheetBar ?? true;
+}
+
+export function keepSheetBar(on: boolean): void {
+  keepHere({ sheetBar: on });
 }
 
 /** How this screen's Library opens: the view and each view's order as last chosen here, else
