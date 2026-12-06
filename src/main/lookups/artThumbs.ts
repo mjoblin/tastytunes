@@ -150,11 +150,13 @@ async function gate<T>(work: () => Promise<T>, device: boolean): Promise<T> {
   try {
     return await work();
   } finally {
+    // THE NEWEST ASK FIRST (0.18.0): what a screen draws now goes ahead of what it asked for and
+    // has since left (a grid scrolled past, a screen closed), which still lands in the cache after
     running--;
-    waiters.shift()?.();
+    waiters.pop()?.();
     if (device) {
       deviceRunning--;
-      deviceWaiters.shift()?.();
+      deviceWaiters.pop()?.();
     }
   }
 }

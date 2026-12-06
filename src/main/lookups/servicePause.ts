@@ -65,7 +65,8 @@ const waitAllowed = (group: PauseGroup, waitMs: number | undefined): number =>
 
 /**
  * One request under its group's pause (none for a null group): sent once a pause already noted is
- * waited out, and asked again after a 429's own pause, `tries` times in all, while each wait fits
+ * waited out, and asked again after a 429's own pause (or a 503 naming one), `tries` times in all,
+ * while each wait fits
  * (`waitMs`, read before each wait: what is left of the request's own time). Null when a pause was
  * too far off to wait for, nothing sent; else the last answer, which may be the 429.
  */
@@ -83,7 +84,8 @@ export async function askPaused(
       await sleep(wait);
     }
     const res = await send();
-    if (res.status !== 429) return res;
+    // a 503 that names its pause is the same refusal, worded as MusicBrainz's own gate words it
+    if (res.status !== 429 && !(res.status === 503 && res.headers.has("retry-after"))) return res;
     const rule = RULES[group];
     const pause = Math.min(
       retryAfterMs(res.headers.get("retry-after")) ?? rule.defaultMs,

@@ -186,6 +186,9 @@ export const VOLUME_DOWN_RATE = { count: 8, ms: 1_000 } as const;
 export const MAX_ART_IDS = 2 * LINE_PICTURES_MAX + 1;
 /** The covers past the streamer's picture kept addressable: a page holds its last few songs'. */
 export const MAX_COVER_IDS = 24;
+/** A page's picture slower than this is noted in the log (notePicture). */
+const PICTURE_SLOW_MS = 5_000;
+
 /** The addresses reads handed pages, kept to serve their pictures: a library's every cover (the
  *  index's pools) and then some. */
 export const MAX_READ_IDS = 50_000;
@@ -1060,19 +1063,44 @@ export class DisplayServer {
   private async readPicture(res: ServerResponse, url: URL): Promise<void> {
     const address = url.searchParams.get("u") ?? "";
     const id = artIdOf(address);
-    if (this.readIds.get(id) !== address) return this.refuse(res, 404);
+    if (this.readIds.get(id) !== address) {
+      this.notePicture("unknown");
+      return this.refuse(res, 404);
+    }
     return this.picture(res, id, url.searchParams.get("size"));
+  }
+
+  /** WHAT BECAME OF A PAGE'S PICTURES, SAID IN THE LOG (0.18.0): a minute's pictures the app
+   *  couldn't fetch, those asked for that no read had handed out, and those slower than
+   *  PICTURE_SLOW_MS, in one line a minute at most, so a screen's empty covers say why. */
+  private pictureNotes = { missed: 0, unknown: 0, slow: 0 };
+  private pictureSay: ReturnType<typeof setTimeout> | null = null;
+  private notePicture(kind: "missed" | "unknown" | "slow"): void {
+    this.pictureNotes[kind]++;
+    if (this.pictureSay) return;
+    this.pictureSay = setTimeout(() => {
+      const { missed, unknown, slow } = this.pictureNotes;
+      this.deps.log(
+        `a page's pictures in the last minute: ${missed} not fetched, ${unknown} not handed out, ${slow} slower than ${PICTURE_SLOW_MS / 1000} s`,
+      );
+      this.pictureNotes = { missed: 0, unknown: 0, slow: 0 };
+      this.pictureSay = null;
+    }, 60_000);
+    this.pictureSay.unref?.();
   }
 
   /** A picture by the id handed out: its small copy when a list asks for one, else as it is (a
    *  picture the app kept for an artist always as it is: it has no web address to shrink from). */
   private async picture(res: ServerResponse, id: string, size: string | null): Promise<void> {
     const url = this.artIds.get(id) ?? this.coverIds.get(id) ?? this.readIds.get(id);
+    const asked = Date.now();
     const got = !url
       ? null
       : isTier(size) && !url.startsWith(PICKED_ART)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
+    if (url && !got) this.notePicture("missed");
+    else if (url && Date.now() - asked > PICTURE_SLOW_MS) this.notePicture("slow");
     if (!got) {
       this.base(res, 404);
       return void res.end();

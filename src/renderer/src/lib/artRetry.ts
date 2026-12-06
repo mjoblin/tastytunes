@@ -9,7 +9,11 @@
  * that names it has answered, its remembered answer drawn first), and a failure there was kept
  * until the screen was opened again (an artist's albums, some covers a plain disc).
  */
-export const ART_RETRY_MS = [1500, 4000] as const;
+// AND A LATE ASK (0.18.0): a third, twenty seconds on, for a picture whose first asks fell in a
+// burst the server was still working through (a row of covers drawn while the rest of the screen
+// was asked); the fallback shows while it waits, and a cover the archive doesn't have answers its
+// remembered "not there" at once (lookups/artFetch).
+export const ART_RETRY_MS = [1500, 4000, 20000] as const;
 
 /** Whether a failed picture is worth asking for again. */
 export const artRetriable = (url: string): boolean =>

@@ -122,6 +122,23 @@ describe("the archive's refusal", () => {
     expect(await fetchPicture(cover("c"), trusted, limits)).not.toBeNull();
   });
 
+  it("takes a 503 that names its pause as the same refusal", async () => {
+    vi.stubGlobal("fetch", (url: string | URL) => {
+      const u = String(url);
+      sent.push({ url: u, at: Date.now() });
+      return Promise.resolve(
+        sent.length === 1
+          ? new Response("busy", { status: 503, headers: { "retry-after": "2" } })
+          : new Response("x", { status: 200, headers: { "content-type": "image/jpeg" } }),
+      );
+    });
+    const e = fetchPicture(cover("e"), trusted, { ...limits, timeoutMs: 20_000 });
+    await vi.runAllTimersAsync();
+    expect(await e).not.toBeNull();
+    expect(sent).toHaveLength(2);
+    expect(sent[1].at - sent[0].at).toBeGreaterThanOrEqual(2000);
+  });
+
   it("keeps no pause for the local network", async () => {
     const drive = "http://192.168.1.20:8050/art/12.jpg";
     refuse = (u, n) => (u === drive && n === 1 ? "2" : null);
