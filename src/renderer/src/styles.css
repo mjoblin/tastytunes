@@ -1398,6 +1398,22 @@ html.display-page body {
 .display-page [data-display-waveform] {
   transition: opacity 300ms ease;
 }
+/* A PICTURE LIFTED OFF A SECOND SCREEN'S PAGE (0.18.0): a close dark edge under it and a wider
+   fall, so a cover or a photo stands off the wash on a tablet across a room (one soft fall alone
+   read as flat there). One home for the Library's cards and Liner Notes' pictures, by size: a card
+   (the Library's covers and pictures, the Artist tab's shelf, a person's picture beside their
+   words), the sleeve (the Album tab's cover, the Artist tab's photo) and the small covers (a run of
+   albums, Sounds like). Only the shadow's own variable changes, so each picture's ring (also a
+   box-shadow) stays; the window keeps each picture's own shadow. */
+.display-page .page-lift-small {
+  --tw-shadow: 0 1px 4px rgb(0 0 0 / 0.4), 0 8px 20px rgb(0 0 0 / 0.55);
+}
+.display-page .page-lift-card {
+  --tw-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.6);
+}
+.display-page .page-lift-sleeve {
+  --tw-shadow: 0 3px 8px rgb(0 0 0 / 0.45), 0 22px 50px rgb(0 0 0 / 0.6);
+}
 .display-page:has([data-page-seek-live]) [data-display-waveform] {
   opacity: 0;
 }

@@ -460,9 +460,9 @@ function Grid({
 
 const CARD_BUTTON =
   "group flex min-w-0 flex-col gap-2 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] transition-transform duration-150";
-/** An album's or an artist's picture lifted off the page, one shadow for both: a close dark edge
- *  under it and a wider fall, so a card stands off the wash (one soft fall alone read as flat). */
-const CARD_SHADOW = "shadow-[0_2px_6px_rgb(0_0_0/0.4),0_14px_34px_rgb(0_0_0/0.6)]";
+/** An album's or an artist's picture lifted off the page, one shadow for both and for Liner Notes'
+ *  pictures of the same size (styles.css, page-lift-card). */
+const CARD_SHADOW = "page-lift-card";
 
 /** An album's card: its cover, its title, and its artist and year (when it arrived, in Recently
  *  added's order), the title in gold while it plays. */

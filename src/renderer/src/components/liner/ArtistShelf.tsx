@@ -87,7 +87,7 @@ export function ArtistShelf({
                 className="group flex flex-col gap-1.5 text-left min-w-0"
                 data-liner-sleeve-of={a.title}
               >
-                <div className="aspect-square w-full rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_8px_22px_rgb(0_0_0/0.32)] group-hover:ring-accent/60 transition-shadow">
+                <div className="aspect-square w-full rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_8px_22px_rgb(0_0_0/0.32)] page-lift-card group-hover:ring-accent/60 transition-shadow">
                   <ArtImage
                     src={artSrc(a.artUrl, 160)}
                     lazy

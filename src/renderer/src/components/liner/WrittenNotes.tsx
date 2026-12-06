@@ -100,7 +100,7 @@ function TrackHead({
   return (
     <div className="flex items-start gap-5 min-w-0">
       <div
-        className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)]"
+        className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
         data-liner-track-cover
       >
         <ArtImage

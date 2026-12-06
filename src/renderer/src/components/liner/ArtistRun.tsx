@@ -98,7 +98,7 @@ export function ArtistRun({
               >
                 <span
                   className={cx(
-                    "block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] transition-[opacity,filter,box-shadow]",
+                    "block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
                     owned
                       ? "group-hover:ring-accent/60"
                       : "grayscale opacity-[0.38] group-hover:opacity-70",

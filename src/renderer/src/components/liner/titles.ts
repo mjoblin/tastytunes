@@ -9,6 +9,7 @@ export const LINER_TITLE =
 export const LINER_LEAF =
   "grid gap-5 @min-[44rem]:grid-cols-[minmax(0,250px)_minmax(0,1fr)] items-start";
 
-/** The picture in that column: square, its corners and its shadow the album's sleeve's. */
+/** The picture in that column: square, its corners and its shadow the album's sleeve's, lifted
+ *  further on a second screen (styles.css, page-lift). */
 export const LINER_SLEEVE =
-  "relative aspect-square rounded-xl overflow-hidden ring-1 ring-edge2 shadow-[0_16px_40px_rgb(0_0_0/0.4)] bg-raised";
+  "relative aspect-square rounded-xl overflow-hidden ring-1 ring-edge2 shadow-[0_16px_40px_rgb(0_0_0/0.4)] page-lift-sleeve bg-raised";

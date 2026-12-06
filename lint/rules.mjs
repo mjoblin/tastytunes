@@ -835,4 +835,18 @@ export const ONE_HOME = [
       code: 'const res = await loggedFetch("caa", url, {});',
     },
   },
+  {
+    id: "page-lift",
+    was: "S295's shadow clause (converted at its second break, then broken a third time when Liner Notes' pictures took the Library's lift; deleted for this rule, 0.18.0)",
+    // the second screen's Library lifts its covers and pictures by the one home it shares with
+    // Liner Notes' pictures (styles.css, page-lift-card), never a shadow of its own
+    selector: strings(String.raw`/(^|\s)shadow-\[/`),
+    files: [`^${R}display/PageLibrary\\.tsx$`],
+    message:
+      "The second screen's Library lifts its pictures by page-lift-card (styles.css), the shadow Liner Notes' pictures share, never a shadow of its own",
+    bad: {
+      file: `${R}display/PageLibrary.tsx`,
+      code: 'const s = "rounded-xl shadow-[0_8px_22px_rgb(0_0_0/0.32)]";',
+    },
+  },
 ];

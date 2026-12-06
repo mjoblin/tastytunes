@@ -68,7 +68,7 @@ export function SoundsLike({
             className="group flex flex-col gap-1.5 text-left min-w-0"
             data-liner-sounds-like-album={c.title}
           >
-            <span className="block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] group-hover:ring-accent/60">
+            <span className="block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small group-hover:ring-accent/60">
               <ArtImage
                 src={artSrc(c.artUrl, 118)}
                 lazy
