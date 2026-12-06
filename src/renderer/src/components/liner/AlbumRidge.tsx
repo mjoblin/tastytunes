@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { audioAnalysisKey, type MediaNode, type TrackOnCopy } from "@shared/model";
+import { audioAnalysisKey, trackPosition, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { unb64 } from "@shared/analysisCodec";
 import { tt } from "@/api";
 import { analyzedKeys } from "@/lib/audioAnalysis";
@@ -31,6 +31,11 @@ export function AlbumRidge({
   const playing = subject.playing ? copy.at : -1;
   // where a click would start: the row and the share of its track under the pointer
   const [hover, setHover] = useState<{ row: number; frac: number } | null>(null);
+  // A TRACK PICKED BY A TOUCH (0.18.0): where a line plays nothing (a second screen, or an album
+  // not playing), a touch on a line or a name picks that track, its line drawn whole on top and
+  // its name lit, a second touch letting it go: three states, the playing one, the picked one and
+  // the rest. Kept with the album it was picked on
+  const [picked, setPicked] = useState<{ album: string; row: number } | null>(null);
   const maskId = useId().replace(/[^\w-]/g, "");
   // a finger's rows on a second screen, the window's own in the window
   const page = onDisplayPage();
@@ -41,6 +46,9 @@ export function AlbumRidge({
   const { ROW, AMP, TOP, LABEL } = ridgeSize(page);
   const H = TOP + n * ROW + AMP / 2;
   const { rise } = shape;
+  const chosen = picked?.album === copy.album.id ? picked.row : null;
+  const choose = (row: number): void =>
+    setPicked(chosen === row ? null : { album: copy.album.id, row });
   // a line moves within what plays, so only on the playing album (lib/queueJump), and a second
   // screen only looks (decision 0018): a line plays nothing there, so offers nothing
   const plays = !onDisplayPage() && subject.playing === true;
@@ -73,9 +81,9 @@ export function AlbumRidge({
     return row >= 0 && dist <= ROW ? { row, frac } : null;
   };
   const pick = (i: number, e: React.MouseEvent<SVGRectElement>): void => {
-    if (!plays) return;
     // the line under the pointer where one is, else the row clicked
     const at = lineAt(e) ?? { row: i, frac: fracAt(e) };
+    if (!plays) return choose(at.row);
     void playTrackAt(copy.album, copy.tracks[at.row], at.frac, at.row === playing);
   };
   const hovered = hover && plays ? copy.tracks[hover.row] : null;
@@ -88,17 +96,23 @@ export function AlbumRidge({
             <div
               key={t.id}
               style={{ height: ROW, fontSize: LABEL }}
+              onClick={plays ? undefined : () => choose(i)}
+              data-liner-ridge-name={i}
+              data-picked={chosen === i || undefined}
               className={cx(
                 "flex items-end gap-[7px] leading-none whitespace-nowrap overflow-hidden",
+                !plays && "cursor-pointer",
                 i === playing
                   ? "text-accent"
-                  : hovered && hover?.row === i
-                    ? "text-ink"
-                    : "text-dim",
+                  : chosen === i
+                    ? "text-ink font-medium"
+                    : hovered && hover?.row === i
+                      ? "text-ink"
+                      : "text-dim",
               )}
             >
               <em className="not-italic font-mono text-[9.5px] text-faint w-3.5 text-right flex-none">
-                {t.trackNumber ?? i + 1}
+                {trackPosition(t) ?? i + 1}
               </em>
               <span className="truncate">{t.title}</span>
             </div>
@@ -108,7 +122,7 @@ export function AlbumRidge({
           <svg
             viewBox={`0 0 ${W} ${H}`}
             preserveAspectRatio="none"
-            className={cx("w-full block", hover && plays && "cursor-pointer")}
+            className={cx("w-full block", (plays ? hover != null : true) && "cursor-pointer")}
             style={{ height: H }}
             role="img"
             aria-label="Each track's loudness from start to finish"
@@ -172,6 +186,17 @@ export function AlbumRidge({
                 </g>
               );
             })}
+            {/* the picked track's line whole, over the ridges in front of it */}
+            {chosen != null && chosen !== playing && shape.line[chosen] && (
+              <path
+                d={shape.line[chosen]}
+                fill="none"
+                vectorEffect="non-scaling-stroke"
+                strokeWidth={1.8}
+                className="stroke-ink pointer-events-none"
+                data-liner-ridge-picked={chosen}
+              />
+            )}
             {copy.tracks.map((t, i) => (
               <rect
                 key={t.id}
