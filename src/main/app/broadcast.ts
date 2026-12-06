@@ -40,20 +40,40 @@ export function broadcastDisplayScreens(screens: DisplayScreens): void {
     w.webContents.send(IPC.push, { kind: "displayScreens", screens });
 }
 
-/** Every window hears an album DR main recorded from its tracks (a track measured in the mini
- *  player completes the album the main window shows). */
+/** Every window and every second screen hears an album DR main recorded from its tracks (a track
+ *  measured in the mini player completes the album the main window shows; the screens' Liner Notes
+ *  had the push mapped and never heard it). */
 export function broadcastAlbumDrs(found: readonly { key: string; entry: AlbumDr }[]): void {
   if (found.length === 0) return;
-  for (const w of BrowserWindow.getAllWindows())
-    for (const { key, entry } of found)
-      w.webContents.send(IPC.push, { kind: "albumDr", key, entry });
+  for (const { key, entry } of found) {
+    const msg: PushMessage = { kind: "albumDr", key, entry };
+    for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
+    for (const hear of pushesHeard) hear(msg);
+  }
 }
 
-/** Every window re-reads the rows' measured facts: the stored analyses' summaries were remade
- *  (refreshAnalysisSummaries, the tempo and key they gained in 0.12.0). */
+/** Every window and every second screen re-reads the rows' measured facts: the stored analyses'
+ *  summaries were remade (refreshAnalysisSummaries, the tempo and key they gained in 0.12.0). */
 export function broadcastAnalysisStats(): void {
-  for (const w of BrowserWindow.getAllWindows())
-    w.webContents.send(IPC.push, { kind: "analysisStats" });
+  const msg: PushMessage = { kind: "analysisStats" };
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
+  for (const hear of pushesHeard) hear(msg);
+}
+
+/** How often at most the second screens hear that a track's analysis was stored. */
+const SCREENS_MEASURED_MS = 1_500;
+let screensMeasured: ReturnType<typeof setTimeout> | null = null;
+
+/** A TRACK MEASURED, TOLD TO THE SECOND SCREENS (0.18.0): each re-reads its rows' measured facts
+ *  (a track's DR, its loudness line), as the window that measured it does for itself, so an album
+ *  played for the first time fills in on a screen's Liner Notes as it plays, not on the next
+ *  visit; at most once every SCREENS_MEASURED_MS, a sweep's tracks coming quick. */
+export function tellScreensMeasured(): void {
+  if (screensMeasured) return;
+  screensMeasured = setTimeout(() => {
+    screensMeasured = null;
+    for (const hear of pushesHeard) hear({ kind: "analysisStats" });
+  }, SCREENS_MEASURED_MS);
 }
 
 // The History tab's truth row stays live: every append (or failed append)
