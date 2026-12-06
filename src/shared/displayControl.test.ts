@@ -50,6 +50,10 @@ describe("a screen's name and verbs", () => {
     expect(isDisplayVerb("standby")).toBe(true);
     expect(isDisplayVerb("sleep")).toBe(true);
     expect(isDisplayVerb("sleepCancel")).toBe(true);
+    // mute as two verbs, never a toggle (a screen a moment behind can't flip it the wrong way)
+    expect(isDisplayVerb("mute")).toBe(true);
+    expect(isDisplayVerb("unmute")).toBe(true);
+    expect(isDisplayVerb("toggleMute")).toBe(false);
     expect(isDisplayVerb("power")).toBe(false);
     expect(isDisplayVerb("setSleep")).toBe(false);
     expect(isDisplayVerb("setVolumePercent")).toBe(false);

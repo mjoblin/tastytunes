@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Hand,
   Minus,
+  Volume2,
+  VolumeX,
   Moon,
   Pause,
   Play,
@@ -439,6 +441,7 @@ export function PageTransport({
               </div>
               {vol && (
                 <div data-page-volume className="flex items-center gap-1">
+                  <MuteDisc muted={vol.muted === true} size="side" />
                   <Disc verb="volumeDown" label="Volume down" size="side">
                     <Minus size={22} />
                   </Disc>
@@ -449,7 +452,10 @@ export function PageTransport({
                       data-page-volume-level
                       aria-label={`Volume ${level}, turn to change`}
                       onClick={() => onVolume?.(!volumeOpen)}
-                      className="h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95"
+                      className={cx(
+                        "h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
+                        vol.muted && "opacity-40",
+                      )}
                     >
                       {level}
                     </button>
@@ -489,6 +495,28 @@ export function PageTransport({
         )}
       </div>
     </PressSay.Provider>
+  );
+}
+
+/** MUTE (0.18.0): the speaker before the minus, lit while muted (the level dims beside it), as the
+ *  window's playback bar has it; it sends mute or unmute for what it shows, never a toggle. */
+export function MuteDisc({
+  muted,
+  size,
+}: {
+  muted: boolean;
+  size: "main" | "side";
+}): React.JSX.Element {
+  return (
+    <Disc
+      verb={muted ? "unmute" : "mute"}
+      label={muted ? "Unmute" : "Mute"}
+      size={size}
+      lit={muted}
+      attrs={{ "data-page-mute": muted ? "on" : "off" }}
+    >
+      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+    </Disc>
   );
 }
 

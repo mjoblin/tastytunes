@@ -115,9 +115,10 @@ function volumeHere(): DisplayControl["volume"] {
   const z = deviceManager.streamerNow.zoneState;
   // the app's limit rides along: the ring's ceiling, as the window's dial's
   const limit = getSettings().volumeLimitPercent;
+  const muted = z?.mute === true;
   if (isPreAmpMode(z))
-    return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null, limit };
-  if (isCbusMode(z)) return { percent: null, step: null, limit };
+    return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null, limit, muted };
+  if (isCbusMode(z)) return { percent: null, step: null, limit, muted };
   return null;
 }
 
@@ -428,6 +429,17 @@ function steer(
     if (!deviceManager.writesAnything(cmd)) return { refused: "nothing" };
     log(`volume ${verb === "volumeUp" ? "up" : "down"} from ${name}`);
     deviceManager.fire(cmd);
+    return { done: true };
+  }
+  // MUTE (0.18.0), with the volume's own switch: mute and unmute, never a toggle, so a screen a
+  // moment behind can't flip it the wrong way; asked for what already is, nothing to do
+  if (verb === "mute" || verb === "unmute") {
+    if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
+    const mute = verb === "mute";
+    if ((deviceManager.streamerNow.zoneState?.mute === true) === mute)
+      return { refused: "nothing" };
+    log(`${verb} from ${name}`);
+    deviceManager.fire({ type: "setMute", mute });
     return { done: true };
   }
   // a track already in the queue: view and select, nothing edited; parked while another source
