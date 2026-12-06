@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { Disc3 } from "lucide-react";
 import type { AlbumKind, ArtistAlbum } from "@shared/model";
 import { tt } from "@/api";
@@ -45,6 +45,13 @@ export function ArtistRun({
   if (!albums?.length) return null;
   const list = albums.filter((a) => shown.includes(a.kind));
   const have = list.filter((a) => a.copy).length;
+  // WHAT YOU HOLD OF THE KINDS NOT SHOWN (0.18.0): "0 of 9 studio albums" read as none of theirs
+  // where the one album held was a compilation, its chip off; each such kind named after the count,
+  // a tap showing it
+  const heldElsewhere = present
+    .filter((k) => !shown.includes(k))
+    .map((k) => ({ k, n: albums.filter((a) => a.kind === k && a.copy).length }))
+    .filter((x) => x.n > 0);
   const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
@@ -129,8 +136,21 @@ export function ArtistRun({
           );
         })}
       </ol>
-      <div className="text-[12px] text-faint" data-liner-run-have={have}>
-        {`${have} of ${list.length}${noun} in your library`}
+      <div className="text-[12px] text-faint">
+        <span data-liner-run-have={have}>{`${have} of ${list.length}${noun} in your library`}</span>
+        {heldElsewhere.map(({ k, n }, i) => (
+          <Fragment key={k}>
+            {i === 0 ? ", and " : ", "}
+            <button
+              type="button"
+              onClick={() => toggle(k)}
+              data-liner-run-held={k}
+              className="text-dim underline decoration-edge2 underline-offset-2 hover:text-ink"
+            >
+              {`${n} ${n === 1 ? ONE[k] : NOUN[k]}`}
+            </button>
+          </Fragment>
+        ))}
       </div>
     </section>
   );
@@ -144,6 +164,13 @@ const KINDS: ReadonlyArray<readonly [AlbumKind, string]> = [
   ["demo", "Demos"],
   ["other", "Other"],
 ];
+const ONE: Record<AlbumKind, string> = {
+  studio: "studio album",
+  live: "live album",
+  compilation: "compilation",
+  demo: "demo",
+  other: "other album",
+};
 const NOUN: Record<AlbumKind, string> = {
   studio: "studio albums",
   live: "live albums",
