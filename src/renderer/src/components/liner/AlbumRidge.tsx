@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { audioAnalysisKey, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { unb64 } from "@shared/analysisCodec";
 import { tt } from "@/api";
@@ -31,10 +31,16 @@ export function AlbumRidge({
   const playing = subject.playing ? copy.at : -1;
   // where a click would start: the row and the share of its track under the pointer
   const [hover, setHover] = useState<{ row: number; frac: number } | null>(null);
-  if (!ridgeDrawn(copy, lines)) return null;
+  const maskId = useId().replace(/[^\w-]/g, "");
+  // a finger's rows on a second screen, the window's own in the window
+  const page = onDisplayPage();
+  // each line's drawing worked out once for the album (a hover redraws, these stay)
+  const shape = useMemo(() => (lines ? ridgeShape(lines, ridgeSize(page)) : null), [lines, page]);
+  if (!ridgeDrawn(copy, lines) || !shape) return null;
   const n = copy.tracks.length;
+  const { ROW, AMP, TOP, LABEL } = ridgeSize(page);
   const H = TOP + n * ROW + AMP / 2;
-  const { lo, hi } = range(lines);
+  const { rise } = shape;
   // a line moves within what plays, so only on the playing album (lib/queueJump), and a second
   // screen only looks (decision 0018): a line plays nothing there, so offers nothing
   const plays = !onDisplayPage() && subject.playing === true;
@@ -56,7 +62,7 @@ export function AlbumRidge({
     lines.forEach((l, i) => {
       const base = TOP + (i + 1) * ROW;
       const v = l ? l[Math.round(frac * (l.length - 1))] : null;
-      const at = v == null ? base : base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
+      const at = v == null ? base : base - rise(v);
       const d = Math.abs(y - at);
       // the later line drawn over the earlier where they meet
       if (d <= dist) {
@@ -77,12 +83,13 @@ export function AlbumRidge({
     <section className="liner-arrives flex flex-col gap-[11px] pt-3" data-liner-ridge>
       <div className="microlabel text-dim">Track loudness</div>
       <div className="grid grid-cols-[minmax(96px,150px)_minmax(0,1fr)] gap-x-2.5">
-        <div style={{ paddingTop: TOP + ROW - 13 }}>
+        <div style={{ paddingTop: TOP + ROW - LABEL - 1.5 }}>
           {copy.tracks.map((t, i) => (
             <div
               key={t.id}
+              style={{ height: ROW, fontSize: LABEL }}
               className={cx(
-                "h-[17px] flex items-end gap-[7px] text-[11.5px] leading-none whitespace-nowrap overflow-hidden",
+                "flex items-end gap-[7px] leading-none whitespace-nowrap overflow-hidden",
                 i === playing
                   ? "text-accent"
                   : hovered && hover?.row === i
@@ -108,36 +115,55 @@ export function AlbumRidge({
             onMouseMove={plays ? (e) => setHover(lineAt(e)) : undefined}
             onMouseLeave={() => setHover(null)}
           >
+            {/* SOLID RIDGES (0.18.0): each ridge hides the lines and rules behind it, the rows
+                above that it rises into, as hills in front hide the ones behind, so a line reads as
+                one track's. A mask rather than a fill, so the wash still shows through */}
+            <defs>
+              {lines.map((_, j) => (
+                <mask key={j} id={`${maskId}-${j}`} maskUnits="userSpaceOnUse">
+                  <rect x={0} y={0} width={W} height={H} fill="white" />
+                  {lines.map((front, i) =>
+                    i > j && front ? <path key={i} d={shape.area[i]!} fill="black" /> : null,
+                  )}
+                </mask>
+              ))}
+            </defs>
             {lines.map((l, i) => {
               const base = TOP + (i + 1) * ROW;
               const on = i === playing;
               const near = !on && hovered != null && hover?.row === i;
+              const behind = `url(#${maskId}-${i})`;
+              // each row's foot, a faint rule from its name: where its line starts from
+              const rule = (
+                <line
+                  x1={0}
+                  x2={W}
+                  y1={base}
+                  y2={base}
+                  vectorEffect="non-scaling-stroke"
+                  className="stroke-edge2"
+                />
+              );
               if (!l)
                 return (
-                  <line
-                    key={i}
-                    x1={0}
-                    x2={W}
-                    y1={base}
-                    y2={base}
-                    strokeDasharray="4 6"
-                    vectorEffect="non-scaling-stroke"
-                    className="stroke-faint/50"
-                  />
+                  <g key={i} mask={behind}>
+                    <line
+                      x1={0}
+                      x2={W}
+                      y1={base}
+                      y2={base}
+                      strokeDasharray="4 6"
+                      vectorEffect="non-scaling-stroke"
+                      className="stroke-faint/50"
+                    />
+                  </g>
                 );
-              const pts = Array.from(l, (v, j) => {
-                const x = (j / (l.length - 1)) * W;
-                const y = base - Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6)) * AMP;
-                return `${x.toFixed(1)} ${y.toFixed(1)}`;
-              });
               return (
-                <g key={i}>
+                <g key={i} mask={behind}>
+                  {rule}
+                  <path d={shape.area[i]!} className="fill-ink/[0.035]" />
                   <path
-                    d={`M0 ${base} L${pts.join(" L")} L${W} ${base} Z`}
-                    className="fill-ink/[0.035]"
-                  />
-                  <path
-                    d={`M${pts.join(" L")}`}
+                    d={shape.line[i]!}
                     fill="none"
                     vectorEffect="non-scaling-stroke"
                     strokeWidth={on || near ? 1.8 : 1.1}
@@ -185,26 +211,63 @@ export function AlbumRidge({
   );
 }
 
-/** The drawing's width in its own units, the space above the first line, each line's row and the
- *  height its loudest moment rises to (lines overlap the rows above, as a ridgeline does). */
+/** The drawing's width in its own units. */
 const W = 1000;
-const TOP = 28;
-const ROW = 17;
-const AMP = 40;
+
+/** Each line's row, the height its loudest moment rises to (a row and a half: a ridge reaches into
+ *  the row above and no further, where at 40 on 17 it ran beside the names of the tracks two rows
+ *  up), the space above the first line for its peaks, and the names' size: a finger's rows on a
+ *  second screen. */
+function ridgeSize(page: boolean): { ROW: number; AMP: number; TOP: number; LABEL: number } {
+  const ROW = page ? 24 : 17;
+  const AMP = Math.round(ROW * 1.5);
+  return { ROW, AMP, TOP: AMP - ROW + 6, LABEL: page ? 13 : 11.5 };
+}
+
+/** Each measured line's path and the area under it down to its row's foot (null for a track not
+ *  measured), and how far a moment's loudness lifts a line, in the drawing's units. */
+function ridgeShape(
+  lines: ReadonlyArray<Float32Array | null>,
+  { ROW, AMP, TOP }: { ROW: number; AMP: number; TOP: number },
+): { rise(v: number): number; line: Array<string | null>; area: Array<string | null> } {
+  const { lo, hi } = range(lines);
+  const rise = (v: number): number =>
+    Math.min(1, Math.max(0, (v - lo) / Math.max(hi - lo, 1e-6))) * AMP;
+  const line: Array<string | null> = [];
+  const area: Array<string | null> = [];
+  lines.forEach((l, i) => {
+    if (!l) {
+      line.push(null);
+      area.push(null);
+      return;
+    }
+    const base = TOP + (i + 1) * ROW;
+    const pts = Array.from(
+      l,
+      (v, j) => `${((j / (l.length - 1)) * W).toFixed(1)} ${(base - rise(v)).toFixed(1)}`,
+    );
+    line.push(`M${pts.join(" L")}`);
+    area.push(`M0 ${base} L${pts.join(" L")} L${W} ${base} Z`);
+  });
+  return { rise, line, area };
+}
 /** Points kept of each track's loudness. */
 const POINTS = 160;
 
+/**
+ * The loudness a line's foot and its top stand for: the album's loudest moment at the top, and at
+ * the foot the level a tenth of the album's moments fall under (RANGE_FLOOR), the quieter all at the
+ * foot. Its very quietest moment had set the foot, so one track's quiet stretch (a long intro, a
+ * hidden track's silence) lifted every other line higher.
+ */
 function range(lines: ReadonlyArray<Float32Array | null>): { lo: number; hi: number } {
-  let lo = Infinity;
-  let hi = -Infinity;
-  for (const l of lines)
-    if (l)
-      for (const v of l) {
-        lo = Math.min(lo, v);
-        hi = Math.max(hi, v);
-      }
-  return { lo: Number.isFinite(lo) ? lo : 0, hi: Number.isFinite(hi) ? hi : 1 };
+  const all: number[] = [];
+  for (const l of lines) if (l) for (const v of l) all.push(v);
+  if (!all.length) return { lo: 0, hi: 1 };
+  all.sort((a, b) => a - b);
+  return { lo: all[Math.floor((all.length - 1) * RANGE_FLOOR)], hi: all[all.length - 1] };
 }
+const RANGE_FLOOR = 0.1;
 
 /** Each track's loudness, POINTS long (the frames' mean over each stretch), from its stored
  *  analysis; null for a track not measured. Read again as a sweep ends, main remakes the
