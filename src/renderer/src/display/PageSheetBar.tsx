@@ -32,7 +32,9 @@ export function PageSheetBar(): React.JSX.Element | null {
   return (
     <div
       data-page-sheet-bar
-      className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge bg-panel/90 px-8 py-2.5 backdrop-blur select-none"
+      // on the screen's own wash, as the screen above it is (the art showing through), its rule
+      // the line between them
+      className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-2.5 select-none"
     >
       <div className="min-w-0 truncate text-[14px] text-dim" data-page-sheet-bar-now>
         {title && (
