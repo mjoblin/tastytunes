@@ -68,4 +68,28 @@ describe("the screens over the page", () => {
     expect(html).toContain('data-page-mute="on"');
     expect(renderToString(createElement(PageSheetBar))).toContain("data-page-sheet-bar-volume");
   });
+
+  it("draw the phone remote top to bottom: its head, its tiles, the controls and one bar-size row", async () => {
+    const { PageTransport } = await import("./PageTransport");
+    const layers = {
+      layer: null,
+      sheet: null,
+      any: false,
+      arrowsFree: true,
+      setLayer: () => {},
+      closeLayers: () => {},
+      openSheet: () => {},
+      closeSheet: () => {},
+      closeAll: () => {},
+    };
+    const html = renderToString(
+      createElement(PageTransport, { shown: true, layers, remote: true }),
+    );
+    expect(html).toContain("data-page-remote-head");
+    expect(html).toContain("data-page-remote-tiles");
+    expect(html).toContain("data-page-remote-row");
+    expect(html).toContain('data-page-mute="on"');
+    // the list's own disc is the tiles' in the remote
+    expect(html).not.toContain("data-page-queue-button");
+  });
 });

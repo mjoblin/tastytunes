@@ -1391,6 +1391,15 @@ html.display-page body {
 .display-page [data-controls-shown] [data-display-scene-toast] {
   bottom: 13rem;
 }
+/* THE PHONE REMOTE'S OWN HEAD (0.18.0, display/PageRemote RemoteHead): the display's cover, its
+   words and its lyric step aside in the remote layout, the remote's head showing what plays, so
+   nothing shows through the buttons and the next track's line meets no title */
+.display-page [data-page-remote] [data-display-stack],
+.display-page [data-page-remote] [data-display-lyric] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
 /* the seek bar (step four, display/PageTransport) is the strip at the bottom edge raised above the
    buttons: while it is up, the strip steps back from the edge as the bar rises (the format chips,
    whose band it reaches into, are gone already with the details), and the scene's name keeps

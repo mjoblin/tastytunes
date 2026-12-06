@@ -1,5 +1,15 @@
+import type { RefObject } from "react";
+import { Minus, Moon, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
+import type { TransportAbilities } from "@shared/transport";
+import { ArtImage } from "@/components/media/ArtImage";
+import { artSrc } from "@/lib/artSrc";
+import { cx, deriveNowPlaying } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
+import { useStore } from "@/store";
+import { Disc, MuteDisc, type Say } from "./pagePress";
+import { PowerDisc } from "./PagePower";
+import { SleepBadge } from "./PageSleep";
 import { type ListTab } from "./pageSettings";
 import { LIST_TABS, TILE_ICON } from "./PageList";
 
@@ -74,5 +84,146 @@ export function RemoteTiles({
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * THE PHONE REMOTE'S HEAD (0.18.0): what plays, small, at the top of the remote: the cover, the
+ * title and the artist, and the next track under them. The display's own cover and words step
+ * aside in the remote layout (styles.css), so nothing shows through the buttons and nothing
+ * meets the next track's line, which had landed on the artist's name.
+ */
+export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JSX.Element {
+  // a string at a time (lint store-selector-identity)
+  const title = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).title);
+  const artist = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).subtitle);
+  const art = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
+  return (
+    <div data-page-remote-head className="flex w-full max-w-[32rem] items-center gap-3">
+      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-raised ring-1 ring-edge2">
+        <ArtImage src={art ? artSrc(art, 56) : null} fallback={<span />} />
+      </div>
+      <div className="min-w-0 flex-1 text-left leading-snug">
+        <div className="truncate text-[16px] font-medium text-ink">{title ?? ""}</div>
+        {artist && <div className="truncate text-[13px] text-dim">{artist}</div>}
+        {next && (
+          <div className="truncate text-[12px] text-faint" data-page-remote-next>
+            <span className="mr-2">Next</span>
+            {next.title}
+            {next.artist && ` · ${next.artist}`}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * THE PHONE REMOTE'S CONTROLS (0.18.0): previous, play or pause and next; then one row at the
+ * controls bar's size, the moon, the volume with mute, and power. The list's own disc is the
+ * tiles' in the remote, so it isn't drawn; each disc on the display's own rules (a disc the source
+ * can't use dimmed in its place, Stop for a station, the volume only where there is one).
+ */
+export function RemoteControls({
+  can,
+  playing,
+  sleep,
+  sleepOpen,
+  onSleep,
+  moon,
+  vol,
+  volumeOpen,
+  onVolume,
+  standby,
+  live,
+  say,
+}: {
+  can: TransportAbilities;
+  playing: boolean;
+  sleep: DisplayControl["sleep"];
+  sleepOpen: boolean;
+  onSleep(open: boolean): void;
+  moon: RefObject<HTMLButtonElement | null>;
+  vol: DisplayControl["volume"];
+  volumeOpen: boolean;
+  onVolume(open: boolean): void;
+  standby: boolean;
+  live: boolean;
+  say: Say;
+}): React.JSX.Element {
+  const level = vol?.percent ?? vol?.step ?? null;
+  return (
+    <>
+      <div className="flex items-center gap-2">
+        <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
+          <SkipBack size={24} fill="currentColor" />
+        </Disc>
+        {!can.canToggle && can.canStop ? (
+          <Disc verb="stop" label="Stop" size="main">
+            <Square size={26} fill="currentColor" />
+          </Disc>
+        ) : (
+          <Disc
+            verb="toggle"
+            label={playing ? "Pause" : "Play"}
+            size="main"
+            disabled={!can.canToggle}
+          >
+            {playing ? (
+              <Pause size={32} fill="currentColor" />
+            ) : (
+              <Play size={32} fill="currentColor" className="translate-x-0.5" />
+            )}
+          </Disc>
+        )}
+        <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
+          <SkipForward size={24} fill="currentColor" />
+        </Disc>
+      </div>
+      <div className="flex items-center gap-1.5" data-page-remote-row>
+        {sleep && (
+          <Disc
+            label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
+            size="bar"
+            active={sleepOpen}
+            lit={sleepOpen || sleep.armed != null}
+            onPress={() => onSleep(!sleepOpen)}
+            buttonRef={moon}
+            attrs={{ "data-page-sleep-button": "" }}
+          >
+            <Moon size={18} />
+            {sleep.armed && (
+              <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
+            )}
+          </Disc>
+        )}
+        {vol && (
+          <>
+            <MuteDisc muted={vol.muted === true} size="bar" />
+            <Disc verb="volumeDown" label="Volume down" size="bar">
+              <Minus size={18} />
+            </Disc>
+            {level != null && (
+              <button
+                type="button"
+                data-page-volume-level
+                aria-label={`Volume ${level}, turn to change`}
+                onClick={() => onVolume(!volumeOpen)}
+                className={cx(
+                  "h-11 w-10 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
+                  vol.muted && "opacity-40",
+                )}
+              >
+                {level}
+              </button>
+            )}
+            <Disc verb="volumeUp" label="Volume up" size="bar">
+              <Plus size={18} />
+            </Disc>
+          </>
+        )}
+        {standby && <PowerDisc live={live} say={say} size="bar" />}
+      </div>
+    </>
   );
 }

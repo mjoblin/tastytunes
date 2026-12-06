@@ -33,7 +33,16 @@ type RingPhase = "rest" | "filling" | "full" | "back";
  * minute, display/touch). No click and no key sends it. The press is the finger's own
  * (display/touch keeps a press that only shows the buttons from it whole, as the seek bar's).
  */
-export function PowerDisc({ live, say }: { live: boolean; say: Say }): React.JSX.Element {
+export function PowerDisc({
+  live,
+  say,
+  size = "side",
+}: {
+  live: boolean;
+  say: Say;
+  /** The display's own size, or the phone remote's bottom row's (display/PageRemote). */
+  size?: "side" | "bar";
+}): React.JSX.Element {
   const [ring, setRing] = useState<RingPhase>("rest");
   const press = useRef<HoldPress | null>(null);
   useEffect(() => {
@@ -92,12 +101,16 @@ export function PowerDisc({ live, say }: { live: boolean; say: Say }): React.JSX
       onContextMenu={(e) => e.preventDefault()}
       className={cx(HOLD_BUTTON, "[-webkit-touch-callout:none]")}
     >
-      <span className={discFace("side", false)}>
-        <Power size={22} />
+      <span className={discFace(size, false)}>
+        <Power size={size === "bar" ? 18 : 22} />
+        {/* the hold's ring round the disc, its drawing scaled with the disc */}
         <svg
           aria-hidden
           viewBox="0 0 66 66"
-          className="pointer-events-none absolute -top-[5px] -left-[5px] h-[66px] w-[66px] -rotate-90 text-accent"
+          className={cx(
+            "pointer-events-none absolute -top-[5px] -left-[5px] -rotate-90 text-accent",
+            size === "bar" ? "h-[54px] w-[54px]" : "h-[66px] w-[66px]",
+          )}
         >
           <circle
             cx="33"

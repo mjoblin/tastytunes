@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Hand,
   Minus,
-  Volume2,
-  VolumeX,
   Moon,
   Pause,
   Play,
@@ -31,11 +29,11 @@ import { onControl } from "./touch";
 import { isPhone } from "./pageSettings";
 import { useLocked, useRemoteLayout, useSheetBarSetting } from "./controlSettings";
 import { useBarRoom } from "./sheetBar";
-import { Disc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
+import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine } from "./pagePress";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
 import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
-import { RemoteTiles } from "./PageRemote";
+import { RemoteControls, RemoteHead, RemoteTiles } from "./PageRemote";
 
 /**
  * CONTROLS ON THE OTHER SCREENS, THE PAGE'S HALF (0.17.0): previous, play or pause, and next, low
@@ -188,6 +186,8 @@ export function PageTransport({
   const [hint, say] = useLine();
   const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
   const overSheet = queueOpen || sleepOpen;
+  // the phone remote laid out top to bottom while nothing is open over its buttons
+  const remoteFull = remote && !queueOpen && !sleepOpen;
   const hintLine = hint && (
     <div
       data-page-hold-hint
@@ -247,7 +247,9 @@ export function PageTransport({
         aria-hidden
         data-page-dim
         className={cx(
-          "pointer-events-none absolute inset-0 z-40 bg-gradient-to-t from-black/45 via-black/25 to-black/20",
+          "pointer-events-none absolute inset-0 z-40",
+          // even over the whole phone remote, whose buttons reach from top to foot
+          remote ? "bg-black/45" : "bg-gradient-to-t from-black/45 via-black/25 to-black/20",
           shown ? "opacity-100" : "opacity-0",
         )}
         style={{ transition: shown ? DIM_IN : DIM_OUT }}
@@ -319,7 +321,12 @@ export function PageTransport({
         // the lyric's two lines: higher, on a short screen under a browser's bars, the discs and
         // the next track met the format chips. Over a scene that draws a little higher, inside the
         // cathode glass's curved bottom edge
-        style={{ bottom }}
+        // THE PHONE REMOTE TOP TO BOTTOM (0.18.0): its head and tiles at the top, the controls at
+        // the foot, nothing laid over the picture; with the list or the sleep sheet open, the
+        // strip is the buttons alone again, as the panel above them is placed by its height
+        style={
+          remoteFull ? { bottom, top: "calc(env(safe-area-inset-top, 0px) + 1rem)" } : { bottom }
+        }
       >
         {/* what a press on power is doing, or a choice the app didn't do, just above the buttons
             and out of their flow, so the list above them never moves for it */}
@@ -329,7 +336,9 @@ export function PageTransport({
         >
           {!overSheet && hintLine}
         </div>
-        {remote && !queueOpen && !sleepOpen && (
+        {remoteFull && <RemoteHead next={control.next} />}
+        {remoteFull && <div className="h-2" aria-hidden />}
+        {remoteFull && (
           <RemoteTiles
             control={control}
             onList={(tab) => {
@@ -339,6 +348,7 @@ export function PageTransport({
             onSheet={(screen) => onSheet?.(screen)}
           />
         )}
+        {remoteFull && <div className="min-h-2 flex-1" aria-hidden />}
         {asking ? (
           <div
             data-page-transport-asking
@@ -362,8 +372,9 @@ export function PageTransport({
                 Ask to control playback
               </button>
             )}
-            {control.next && (
-              // the next track's line opens the queue too: it grew out of it
+            {control.next && !remote && (
+              // the next track's line opens the queue too: it grew out of it (in the phone remote
+              // it sits in the head, RemoteHead)
               <button
                 type="button"
                 data-page-transport-next
@@ -384,134 +395,135 @@ export function PageTransport({
               // only take taps, which reach the page there
               <PageSeekBar live={shown} onSeek={async (secs) => wasDone(await seekTo(secs))} />
             )}
-            <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
-              {/* the list stands apart from the transport by the same gap as the volume does */}
-              {list && (
-                <Disc
-                  label={
-                    queueOpen
-                      ? "Close the list"
-                      : queue
-                        ? "Queue"
-                        : presets
-                          ? "Presets"
-                          : "Playlists"
-                  }
-                  size="side"
-                  active={queueOpen}
-                  onPress={() => onQueue(!queueOpen)}
-                  attrs={{ "data-page-queue-button": "" }}
-                >
-                  {queue ? (
-                    <QueueIcon size={22} />
-                  ) : presets ? (
-                    <PresetsIcon size={22} />
-                  ) : (
-                    <PlaylistsIcon size={22} />
-                  )}
-                </Disc>
-              )}
-              {/* previous, play or pause, and next always in their places, a disc the source can't
-                  use now dimmed, so the row never shifts as the streamer's abilities come and go */}
-              <div className="flex items-center gap-2">
-                <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
-                  <SkipBack size={24} fill="currentColor" />
-                </Disc>
-                {!can.canToggle && can.canStop ? (
-                  // a source that can stop and not pause (a stream): Stop in pause's place
-                  <Disc verb="stop" label="Stop" size="main">
-                    <Square size={26} fill="currentColor" />
-                  </Disc>
-                ) : (
+            {remote ? (
+              <RemoteControls
+                can={can}
+                playing={playing}
+                sleep={sleep}
+                sleepOpen={sleepOpen}
+                onSleep={onSleep}
+                moon={moon}
+                vol={vol}
+                volumeOpen={volumeOpen}
+                onVolume={onVolume}
+                standby={control.standby}
+                live={shown}
+                say={say}
+              />
+            ) : (
+              <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
+                {/* the list stands apart from the transport by the same gap as the volume does */}
+                {list && (
                   <Disc
-                    verb="toggle"
-                    label={playing ? "Pause" : "Play"}
-                    size="main"
-                    disabled={!can.canToggle}
+                    label={
+                      queueOpen
+                        ? "Close the list"
+                        : queue
+                          ? "Queue"
+                          : presets
+                            ? "Presets"
+                            : "Playlists"
+                    }
+                    size="side"
+                    active={queueOpen}
+                    onPress={() => onQueue(!queueOpen)}
+                    attrs={{ "data-page-queue-button": "" }}
                   >
-                    {playing ? (
-                      <Pause size={32} fill="currentColor" />
+                    {queue ? (
+                      <QueueIcon size={22} />
+                    ) : presets ? (
+                      <PresetsIcon size={22} />
                     ) : (
-                      <Play size={32} fill="currentColor" className="translate-x-0.5" />
+                      <PlaylistsIcon size={22} />
                     )}
                   </Disc>
                 )}
-                <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
-                  <SkipForward size={24} fill="currentColor" />
-                </Disc>
-              </div>
-              {vol && (
-                <div data-page-volume className="flex items-center gap-1">
-                  <MuteDisc muted={vol.muted === true} size="side" />
-                  <Disc verb="volumeDown" label="Volume down" size="side">
-                    <Minus size={22} />
+                {/* previous, play or pause, and next always in their places, a disc the source can't
+                  use now dimmed, so the row never shifts as the streamer's abilities come and go */}
+                <div className="flex items-center gap-2">
+                  <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
+                    <SkipBack size={24} fill="currentColor" />
                   </Disc>
-                  {level != null && (
-                    // the level opens the ring, to turn as the streamer's knob turns
-                    <button
-                      type="button"
-                      data-page-volume-level
-                      aria-label={`Volume ${level}, turn to change`}
-                      onClick={() => onVolume?.(!volumeOpen)}
-                      className={cx(
-                        "h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
-                        vol.muted && "opacity-40",
-                      )}
-                    >
-                      {level}
-                    </button>
-                  )}
-                  <Disc verb="volumeUp" label="Volume up" size="side">
-                    <Plus size={22} />
-                  </Disc>
-                </div>
-              )}
-              {/* the sleep timer and standby at the end, as in the window's playback bar */}
-              {(sleep || control.standby) && (
-                <div data-page-power className="flex items-center gap-2">
-                  {sleep && (
+                  {!can.canToggle && can.canStop ? (
+                    // a source that can stop and not pause (a stream): Stop in pause's place
+                    <Disc verb="stop" label="Stop" size="main">
+                      <Square size={26} fill="currentColor" />
+                    </Disc>
+                  ) : (
                     <Disc
-                      label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
-                      size="side"
-                      active={sleepOpen}
-                      lit={sleepOpen || sleep.armed != null}
-                      onPress={() => onSleep(!sleepOpen)}
-                      buttonRef={moon}
-                      attrs={{ "data-page-sleep-button": "" }}
+                      verb="toggle"
+                      label={playing ? "Pause" : "Play"}
+                      size="main"
+                      disabled={!can.canToggle}
                     >
-                      <Moon size={22} />
-                      {sleep.armed && (
-                        <SleepBadge
-                          key={String(sleep.armed.firesAt)}
-                          firesAt={sleep.armed.firesAt}
-                        />
+                      {playing ? (
+                        <Pause size={32} fill="currentColor" />
+                      ) : (
+                        <Play size={32} fill="currentColor" className="translate-x-0.5" />
                       )}
                     </Disc>
                   )}
-                  {control.standby && <PowerDisc live={shown} say={say} />}
+                  <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
+                    <SkipForward size={24} fill="currentColor" />
+                  </Disc>
                 </div>
-              )}
-            </div>
+                {vol && (
+                  <div data-page-volume className="flex items-center gap-1">
+                    <MuteDisc muted={vol.muted === true} size="side" />
+                    <Disc verb="volumeDown" label="Volume down" size="side">
+                      <Minus size={22} />
+                    </Disc>
+                    {level != null && (
+                      // the level opens the ring, to turn as the streamer's knob turns
+                      <button
+                        type="button"
+                        data-page-volume-level
+                        aria-label={`Volume ${level}, turn to change`}
+                        onClick={() => onVolume?.(!volumeOpen)}
+                        className={cx(
+                          "h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
+                          vol.muted && "opacity-40",
+                        )}
+                      >
+                        {level}
+                      </button>
+                    )}
+                    <Disc verb="volumeUp" label="Volume up" size="side">
+                      <Plus size={22} />
+                    </Disc>
+                  </div>
+                )}
+                {/* the sleep timer and standby at the end, as in the window's playback bar */}
+                {(sleep || control.standby) && (
+                  <div data-page-power className="flex items-center gap-2">
+                    {sleep && (
+                      <Disc
+                        label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
+                        size="side"
+                        active={sleepOpen}
+                        lit={sleepOpen || sleep.armed != null}
+                        onPress={() => onSleep(!sleepOpen)}
+                        buttonRef={moon}
+                        attrs={{ "data-page-sleep-button": "" }}
+                      >
+                        <Moon size={22} />
+                        {sleep.armed && (
+                          <SleepBadge
+                            key={String(sleep.armed.firesAt)}
+                            firesAt={sleep.armed.firesAt}
+                          />
+                        )}
+                      </Disc>
+                    )}
+                    {control.standby && <PowerDisc live={shown} say={say} />}
+                  </div>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
     </PressSay.Provider>
-  );
-}
-
-/** MUTE (0.18.0): the speaker before the minus, lit while muted (the level dims beside it), as the
- *  window's playback bar has it; it sends mute or unmute for what it shows, never a toggle. */
-export function MuteDisc({ muted, size }: { muted: boolean; size: DiscSize }): React.JSX.Element {
-  return (
-    <Disc
-      verb={muted ? "unmute" : "mute"}
-      label={muted ? "Unmute" : "Mute"}
-      size={size}
-      lit={muted}
-      attrs={{ "data-page-mute": muted ? "on" : "off" }}
-    >
-      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
-    </Disc>
   );
 }
 

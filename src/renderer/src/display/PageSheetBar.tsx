@@ -3,8 +3,8 @@ import { cx, deriveNowPlaying } from "@/lib/format";
 import { useStore } from "@/store";
 import { useControl } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
-import { Disc } from "./pagePress";
-import { MuteDisc, useAbilities } from "./PageTransport";
+import { Disc, MuteDisc } from "./pagePress";
+import { useAbilities } from "./PageTransport";
 import { musicGoing } from "./rest";
 import { barShows, useBarRoom } from "./sheetBar";
 
