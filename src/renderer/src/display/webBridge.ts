@@ -86,6 +86,38 @@ async function pageCover(params: Record<string, string>): Promise<string | null>
   }
 }
 
+/** How long a read the app answered busy waits before each ask again: about 25 seconds in all. */
+export const READ_BUSY_WAITS_MS = [800, 1600, 3200, 6400, 12800] as const;
+
+/**
+ * ONE OF THE LINER NOTES SCREEN'S READS (0.18.0), POSTed to the display server's read route. A read
+ * the app answers BUSY (429: the screen's lookups that wait on the internet at their cap, twelve,
+ * or its rate) was never started, so it waits and asks again (READ_BUSY_WAITS_MS): a tab asks more
+ * than twelve at once (an artist's albums, their notes, the lineage, who they worked with) while
+ * MusicBrainz answers one a second, and a part refused for it stayed empty until the screen was
+ * opened again. Any other failure rejects at once.
+ */
+export async function pageRead(
+  m: string,
+  args: unknown[],
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<unknown> {
+  for (let n = 0; ; n++) {
+    const res = await fetch("/api/read", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-tastytunes": "read" },
+      body: JSON.stringify({ m, a: args }),
+    });
+    if (res.status === 429 && n < READ_BUSY_WAITS_MS.length) {
+      await wait(READ_BUSY_WAITS_MS[n]);
+      continue;
+    }
+    if (!res.ok) throw new Error(`${m}: ${res.status}`);
+    return (await res.json()) as unknown;
+  }
+}
+
 export function webBridge(): TastyTunesApi {
   let settings: AppSettings | null = null;
   listenPushes((msg) => {
@@ -167,19 +199,7 @@ export function webBridge(): TastyTunesApi {
   // (the app restarting, the network blinking, a screen's cap reached) was kept as the answer, an
   // album's measurements stored as null and the Library as empty until a reload
   const reads = Object.fromEntries(
-    PAGE_READS.map((m) => [
-      m,
-      async (...args: unknown[]): Promise<unknown> => {
-        const res = await fetch("/api/read", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "content-type": "application/json", "x-tastytunes": "read" },
-          body: JSON.stringify({ m, a: args }),
-        });
-        if (!res.ok) throw new Error(`${m}: ${res.status}`);
-        return (await res.json()) as unknown;
-      },
-    ]),
+    PAGE_READS.map((m) => [m, (...args: unknown[]): Promise<unknown> => pageRead(m, args)]),
   );
   // EVERY method, written out from the channel table as the preload does, since the window's
   // wrapper (@/api) copies the methods it is given: the ones above answer, the rest answer empty

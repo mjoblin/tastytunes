@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ART_MAX_BYTES, pageArt } from "./webBridge";
+import { ART_MAX_BYTES, READ_BUSY_WAITS_MS, pageArt, pageRead } from "./webBridge";
 
 const ID = "/art/0123456789abcdef01234567";
 
@@ -49,5 +49,43 @@ describe("the page's cover, for the scenes' colors", () => {
     // a server that names no length is counted as it arrives
     serve(new Uint8Array(ART_MAX_BYTES + 1), "image/jpeg", null);
     expect(await pageArt(ID)).toBeNull();
+  });
+});
+
+describe("a Liner Notes read the app answers busy", () => {
+  const answering = (statuses: number[]) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      asked.push(url);
+      const status = statuses.shift() ?? 200;
+      return Promise.resolve(
+        new Response(status === 200 ? JSON.stringify([{ id: "rg" }]) : '{"refused":"busy"}', {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    return asked;
+  };
+  const waited: number[] = [];
+  const wait = (ms: number): Promise<void> => {
+    waited.push(ms);
+    return Promise.resolve();
+  };
+
+  it("waits and asks again until it is answered, a busy refusal never the answer", async () => {
+    waited.length = 0;
+    const asked = answering([429, 429, 200]);
+    expect(await pageRead("artistAlbums", ["Joe Satriani", null], wait)).toEqual([{ id: "rg" }]);
+    expect(asked).toHaveLength(3);
+    expect(waited).toEqual([READ_BUSY_WAITS_MS[0], READ_BUSY_WAITS_MS[1]]);
+  });
+
+  it("gives up after its waits, and rejects any other failure at once", async () => {
+    answering(Array.from({ length: READ_BUSY_WAITS_MS.length + 1 }, () => 429));
+    await expect(pageRead("artistAlbums", [], wait)).rejects.toThrow("artistAlbums: 429");
+    const asked = answering([403]);
+    await expect(pageRead("listening", [], wait)).rejects.toThrow("listening: 403");
+    expect(asked).toHaveLength(1);
   });
 });
