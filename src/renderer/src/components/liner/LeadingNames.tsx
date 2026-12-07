@@ -85,6 +85,7 @@ export function useLeadingNames(
             key={`${a.copy.serverUdn}|${a.copy.id}`}
             type="button"
             onClick={() => setLinerHold({ album: albumNodeOf(a.copy) })}
+            data-liner-credit-album
             className="text-left text-[13px] text-dim hover:text-ink transition-colors"
           >
             <span className="text-ink">{a.copy.title}</span>

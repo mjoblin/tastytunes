@@ -1,3 +1,4 @@
+import { yearsAgoToday } from "@shared/yearsAgo";
 import { useMemo } from "react";
 import { Disc3, RadioTower } from "lucide-react";
 import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
@@ -251,7 +252,12 @@ export function AlbumAbout({
         info={info}
         artist={names?.artist ?? null}
         quiet
-        facts={!copy}
+        // the facts line for an album the library lacks (a copy's year is in the head), and for any
+        // album on the day it came out, its anniversary said there (Now Playing's drawer said it)
+        facts={
+          !copy ||
+          yearsAgoToday(info.wikidataFacts?.released, info.year ? Number(info.year) : null) != null
+        }
         neighbors={false}
       />
       <AlbumRun
