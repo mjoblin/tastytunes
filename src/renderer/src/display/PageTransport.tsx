@@ -692,24 +692,30 @@ export function ControlsSetting(): React.JSX.Element | null {
           : "Locked, a touch shows only these settings and full screen.";
   return (
     <div data-page-controls-setting className="border-t border-edge text-[14px] text-dim">
-      <SettingLine touch label="Controls" hint={hint}>
-        <label className="flex items-center gap-2.5">
-          <Switch size="lg" checked={lockedHere} onChange={setLocked} />
-          Lock
-        </label>
-      </SettingLine>
-      {room && (control.state === "allowed" || control.state === "ask") && (
-        <SettingLine
-          touch
-          label="Screens"
-          hint="Play, pause, next and previous, and the volume, along the foot of Liner Notes, the Library and Radio."
-        >
+      {/* the controls bar's switch beside Lock, in the one Controls row (a row of its own, "Screens",
+          stood over the keep-awake row's "Screen", one letter apart) */}
+      <SettingLine
+        touch
+        label="Controls"
+        hint={
+          room && (control.state === "allowed" || control.state === "ask")
+            ? `${hint} The controls bar runs along the foot of Liner Notes, the Library and Radio.`
+            : hint
+        }
+      >
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
           <label className="flex items-center gap-2.5">
-            <Switch size="lg" checked={barOn} onChange={setBarOn} />
-            Controls bar
+            <Switch size="lg" checked={lockedHere} onChange={setLocked} />
+            Lock
           </label>
-        </SettingLine>
-      )}
+          {room && (control.state === "allowed" || control.state === "ask") && (
+            <label className="flex items-center gap-2.5">
+              <Switch size="lg" checked={barOn} onChange={setBarOn} />
+              Controls bar
+            </label>
+          )}
+        </div>
+      </SettingLine>
       {phone && control.state === "allowed" && (
         <SettingLine
           touch
