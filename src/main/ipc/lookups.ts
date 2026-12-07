@@ -22,7 +22,7 @@ import type {
 } from "@shared/model";
 import { TIES_SHOWN } from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
-import { getSettings, newMcpToken } from "../data/persist";
+import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, secretHint, setSecret } from "../data/secrets";
 import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
 import { artHostTrust, fetchArtDataUrl } from "../lookups/artFetch";
@@ -74,7 +74,8 @@ import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
 import { syncDisplay } from "../app/display";
-import { broadcastArtistPicture } from "../app/broadcast";
+import { broadcastArtistPicture, broadcastSettings } from "../app/broadcast";
+import { reopenHint, type LinerHintId } from "@shared/linerHints";
 
 /** Internet lookups, each behind its own switch: lyrics, ListenBrainz, artist, album, disc and track context, cover art, radio directories, embedded and fetched pictures, and the lookup caches. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 
@@ -225,6 +226,8 @@ export function registerLookupsIpc(): void {
   handle(IPC.setFanartKey, async (_e, key: unknown) => {
     if (key === null) {
       await setSecret("fanartKey", null);
+      // its Liner Notes hint back, if it was put away (shared/linerHints)
+      reopenLinerHint("fanart");
       return "removed";
     }
     if (typeof key !== "string" || !key.trim()) return "refused";
@@ -238,6 +241,7 @@ export function registerLookupsIpc(): void {
     forgetDiscogs();
     if (token === null) {
       await setSecret("discogsToken", null);
+      reopenLinerHint("discogs");
       return "removed";
     }
     if (typeof token !== "string" || !token.trim()) return "refused";
@@ -606,4 +610,11 @@ function isReleasePick(v: unknown): v is AlbumReleasePick {
       v.none === true ||
       v.again === true)
   );
+}
+
+/** A key or token removed brings back its Liner Notes hint, if it was put away (shared/linerHints). */
+function reopenLinerHint(id: LinerHintId): void {
+  const hidden = getSettings().linerHintsHidden;
+  if (!hidden?.includes(id)) return;
+  broadcastSettings(updateSettings({ linerHintsHidden: reopenHint(hidden, id) }));
 }

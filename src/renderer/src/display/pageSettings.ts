@@ -1,5 +1,6 @@
 import type { AppSettings } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
+import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
 
 /**
  * WHAT A SCREEN KEEPS FOR ITSELF (0.17.0, Display on other screens): a screen can show a scene
@@ -57,10 +58,13 @@ const HERE = {
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
+  // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
+  linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
 } as const;
 export type ListView = "rows" | "cards";
 type Here = {
   lockControls?: boolean;
+  linerHintsHidden?: LinerHintId[];
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
@@ -269,4 +273,14 @@ export function forThisPage(s: AppSettings): AppSettings {
     out.showListeningHistory = false;
   }
   return out;
+}
+
+/** The Liner Notes hints this screen put away. */
+export function pageHintsHidden(): LinerHintId[] {
+  return here().linerHintsHidden ?? [];
+}
+
+/** Put one away on this screen. */
+export function hidePageHint(id: LinerHintId): void {
+  keepHere({ linerHintsHidden: hideHint(here().linerHintsHidden, id) });
 }

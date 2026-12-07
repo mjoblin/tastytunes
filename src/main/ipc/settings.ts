@@ -1,3 +1,4 @@
+import { reopenHint } from "@shared/linerHints";
 import { IPC } from "@shared/ipc";
 import type { AppSettings } from "@shared/model";
 import { broadcastSettings } from "../app/broadcast";
@@ -19,6 +20,9 @@ export function registerSettingsIpc(): void {
     const patch = Object.fromEntries(
       Object.entries(sent ?? {}).filter(([k]) => k !== "agentExportFolder"),
     ) as Partial<AppSettings>;
+    // Liner notes switched off again brings back its hint, if it was put away (shared/linerHints)
+    if (patch.artistInfo === false && getSettings().artistInfo)
+      patch.linerHintsHidden = reopenHint(getSettings().linerHintsHidden, "notes-off");
     const next = updateSettings(patch);
     broadcastSettings(next);
     // OS-global shortcut churn only when the toggle itself changed — every

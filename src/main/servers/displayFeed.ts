@@ -41,6 +41,9 @@ export const SHOWN_SETTINGS = [
   "ambientArt",
   "motion",
   "lyrics",
+  // Liner notes' switch: off, a page's Liner Notes shows what's known locally and its hint, as the
+  // window's does (its reads answer nothing then anyway)
+  "artistInfo",
   // the audio analysis switch: off, the scenes draw nothing measured, as in the window
   "waveforms",
   // and the evidence the waveforms work on this installation, which Display's strip and the

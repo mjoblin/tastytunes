@@ -5,6 +5,7 @@ import { cx } from "@/lib/format";
 import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
+import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
@@ -359,6 +360,8 @@ function Pages({
           ) : (
             subject.artist && <LocalArtist name={subject.artist} />
           ))}
+        {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
+        {!notesOn && <LinerHint id="notes-off" />}
       </div>
     </div>
   );

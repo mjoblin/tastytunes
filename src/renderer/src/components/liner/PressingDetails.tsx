@@ -7,6 +7,9 @@ import {
   type TrackOnCopy,
 } from "@shared/model";
 import { tt } from "@/api";
+import { useStore } from "@/store";
+import { LinerHint } from "./LinerHint";
+import { useKeySaved } from "./useKeySaved";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { LinerSubject } from "./useLinerSubject";
@@ -183,5 +186,12 @@ export function ThisPressing({
   record: AlbumRecord | null;
 }): React.JSX.Element | null {
   const pressing = usePressing(subject, copy, record);
-  return pressing ? <PressingDetails pressing={pressing} /> : null;
+  const notesOn = useStore((s) => s.settings.artistInfo);
+  const token = useKeySaved("discogsToken");
+  const match = record?.state.match ?? null;
+  if (pressing) return <PressingDetails pressing={pressing} />;
+  // where Discogs would have this edition's details and no token is saved: the hint (LinerHint)
+  return notesOn && token === false && match?.release && pressingKnown(match) ? (
+    <LinerHint id="discogs" />
+  ) : null;
 }

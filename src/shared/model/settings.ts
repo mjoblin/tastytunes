@@ -1,6 +1,7 @@
 // The persisted settings (AppSettings) and their defaults: the domain par excellence. Read
 // defaults from DEFAULT_SETTINGS, never restate them.
 
+import type { LinerHintId } from "../linerHints";
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
 import type { AlbumKind } from "./lookups";
@@ -190,6 +191,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** The Liner Notes hints put away with their × (shared/linerHints), each back once what it asks
+   *  for is switched on and off again. */
+  linerHintsHidden: LinerHintId[];
   /** Where Now Playing's tip line is in its turn (playback/TipLine): the next showing's line, a
    *  count the line reads modulo the rotation, so lines added later keep a place. */
   tipNext: number;
@@ -633,6 +637,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  linerHintsHidden: [],
   tipNext: 0,
   resumeDismissedAt: null,
   theme: "dark",

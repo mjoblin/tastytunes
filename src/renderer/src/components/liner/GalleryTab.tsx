@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Maximize2, Settings2 } from "lucide-react";
 import { useStore } from "@/store";
+import { LinerHint } from "./LinerHint";
+import { useKeySaved } from "./useKeySaved";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { PopoverCard } from "@/components/chrome/Overlay";
@@ -23,6 +25,8 @@ export function GalleryTab(): React.JSX.Element {
   const round = "grid h-9 w-9 place-items-center motion-safe:active:scale-90";
   const [lookAt, setLookAt] = useState<{ x: number; y: number } | null>(null);
   const page = onDisplayPage();
+  const notesOn = useStore((s) => s.settings.artistInfo);
+  const fanart = useKeySaved("fanartKey");
   return (
     <div className="flex-1 min-h-0 px-8 pb-8 flex flex-col gap-3" data-liner-gallery>
       <div
@@ -99,6 +103,9 @@ export function GalleryTab(): React.JSX.Element {
           </HeaderChip>
         )}
       </div>
+      {/* under the controls, what the Gallery could show and where to turn it on (LinerHint):
+          Liner notes off, else no fanart.tv key for its backdrops */}
+      {!notesOn ? <LinerHint id="notes-off" /> : fanart === false && <LinerHint id="fanart" />}
     </div>
   );
 }
