@@ -10,6 +10,7 @@ import { useBestArt } from "@/lib/bestArt";
 import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadedText, useLyrics } from "@/hooks/useLyrics";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
+import { switchLook } from "@/lib/switchLook";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { DisplayWaveform } from "@/components/media/Waveform";
@@ -274,19 +275,73 @@ export function DisplayMode(): React.JSX.Element {
       {/* EXPERIMENT: display mode's own waveform toggle — an in-mode button
           like the lyrics one, never a Settings row (the face composes
           itself). Hidden entirely when the master toggle is off. */}
-      <button
-        data-display-scene-button
-        data-display-corner
-        onClick={() => setScenesOpen((o) => !o)}
-        data-tip="Scene (Tab steps through them)"
-        className={cx(
-          "tip-bottom tip-end absolute top-4 right-40 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
-          scenesOpen || stage ? "text-accent" : "text-dim hover:text-ink",
-          cursorIdle && !scenesOpen ? "opacity-0" : "opacity-100",
+      {/* THE CORNER'S BUTTONS IN ONE ROW (0.18.0): laid out by the row, so a switch that isn't
+          offered (the waveform without a progress strip) leaves no gap, each named for a screen
+          reader as its tip names it. The two switches show they're on as the app's switches do,
+          a lit circle (the sleep timer's, Auto-follow's); the scene button lights while its
+          picker is open or a scene stands in. */}
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-3.5">
+        <button
+          data-display-scene-button
+          data-display-corner
+          onClick={() => setScenesOpen((o) => !o)}
+          data-tip="Scene (Tab steps through them)"
+          aria-label="Scene"
+          aria-expanded={scenesOpen}
+          className={cx(
+            "tip-bottom tip-end p-2 rounded-full hover:bg-veil2 transition-opacity",
+            scenesOpen || stage ? "text-accent" : "text-dim hover:text-ink",
+            cursorIdle && !scenesOpen ? "opacity-0" : "opacity-100",
+          )}
+        >
+          <Sparkles size={18} />
+        </button>
+        {/* the waveform's switch, while there is a progress strip for it to change (Show › Progress) */}
+        {settings.waveforms && (settings.displayProgress ?? true) && (
+          <button
+            data-display-corner
+            onClick={() => void saveSettings({ displayWaveform: !settings.displayWaveform })}
+            data-tip={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
+            aria-label="Waveform"
+            aria-pressed={settings.displayWaveform}
+            className={cx(
+              "tip-bottom tip-end p-2 rounded-full transition-opacity",
+              switchLook(settings.displayWaveform),
+              cursorIdle ? "opacity-0" : "opacity-100",
+            )}
+          >
+            <AudioLines size={18} />
+          </button>
         )}
-      >
-        <Sparkles size={18} />
-      </button>
+        {lyricsToggleable && (
+          <button
+            data-display-corner
+            onClick={() => void toggleLyrics()}
+            data-tip={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
+            aria-label="Lyrics"
+            aria-pressed={settings.displayLyrics}
+            className={cx(
+              "tip-bottom tip-end p-2 rounded-full transition-opacity",
+              switchLook(settings.displayLyrics),
+              cursorIdle ? "opacity-0" : "opacity-100",
+            )}
+          >
+            <Captions size={18} />
+          </button>
+        )}
+        <button
+          data-display-corner
+          onClick={() => setDisplayMode(false)}
+          data-tip="Exit full-screen display mode (F)"
+          aria-label="Exit full-screen display mode"
+          className={cx(
+            "tip-bottom tip-end p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
+            cursorIdle ? "opacity-0" : "opacity-100",
+          )}
+        >
+          <X size={18} />
+        </button>
+      </div>
       {pickerFade.mounted && (
         <ScenePicker
           className={cx(pickerFade.faded, !scenesOpen && "pointer-events-none")}
@@ -308,46 +363,6 @@ export function DisplayMode(): React.JSX.Element {
           onPick={pickScene}
         />
       )}
-      {/* the waveform's switch, while there is a progress strip for it to change (Show › Progress) */}
-      {settings.waveforms && (settings.displayProgress ?? true) && (
-        <button
-          data-display-corner
-          onClick={() => void saveSettings({ displayWaveform: !settings.displayWaveform })}
-          data-tip={settings.displayWaveform ? "Hide waveform" : "Show waveform"}
-          className={cx(
-            "tip-bottom tip-end absolute top-4 right-28 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
-            settings.displayWaveform ? "text-accent" : "text-dim hover:text-ink",
-            cursorIdle ? "opacity-0" : "opacity-100",
-          )}
-        >
-          <AudioLines size={18} />
-        </button>
-      )}
-      {lyricsToggleable && (
-        <button
-          data-display-corner
-          onClick={() => void toggleLyrics()}
-          data-tip={settings.displayLyrics ? "Hide lyrics" : "Show lyrics"}
-          className={cx(
-            "tip-bottom tip-end absolute top-4 right-16 z-20 p-2 rounded-full hover:bg-veil2 transition-opacity",
-            settings.displayLyrics ? "text-accent" : "text-dim hover:text-ink",
-            cursorIdle ? "opacity-0" : "opacity-100",
-          )}
-        >
-          <Captions size={18} />
-        </button>
-      )}
-      <button
-        data-display-corner
-        onClick={() => setDisplayMode(false)}
-        data-tip="Exit full-screen display mode (F)"
-        className={cx(
-          "tip-bottom tip-end absolute top-4 right-4 z-20 p-2 rounded-full text-dim hover:text-ink hover:bg-veil2 transition-opacity",
-          cursorIdle ? "opacity-0" : "opacity-100",
-        )}
-      >
-        <X size={18} />
-      </button>
 
       {(!stage || standIn) && lyricsToggleable && settings.displayLyrics && (
         <DisplayLyric onLyrics={setHasLyrics} roomMade={lyricRoom} />

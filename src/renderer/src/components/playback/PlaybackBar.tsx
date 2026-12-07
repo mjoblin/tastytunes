@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   Disc3,
+  Heart,
   Moon,
   Power,
   RadioTower,
@@ -30,6 +31,7 @@ import { SleepTimer } from "./SleepTimer";
 import { CurrentLyric } from "./CurrentLyric";
 import { DeviceSwitcher } from "../device/DeviceSwitcher";
 import { useChromeGround } from "@/hooks/useChromeGround";
+import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 
 export function PlaybackBar(): React.JSX.Element {
   const playState = useStore((s) => s.playState);
@@ -47,6 +49,7 @@ export function PlaybackBar(): React.JSX.Element {
     (s) => s.settings.waveforms && s.settings.waveformSeekBar && s.settings.waveformSeen,
   );
   const [showRemaining, setShowRemaining] = useState(false);
+  const heart = useNowPlayingHeart();
 
   const waking = useStore((s) => s.waking);
   const meta = deriveNowPlaying(playState, nowPlaying);
@@ -83,77 +86,97 @@ export function PlaybackBar(): React.JSX.Element {
         "music-gold",
       )}
     >
-      {/* now playing mini */}
-      {/* the face opens Now Playing — and is INERT, hover included, while Now
-          Playing is already showing: a hover that promises a click doing
-          nothing is a lie */}
-      <button
-        className={cx(
-          "flex items-center gap-3 min-w-0 text-left rounded-lg p-1.5 -m-1.5 transition-colors",
-          active && screen !== "now-playing" && "hover:bg-veil",
-        )}
-        onClick={(e) => {
-          // the lyric line opens Now Playing with its full lyrics
-          if ((e.target as HTMLElement).closest("[data-current-lyric]")) setLyricsOpen(true);
-          setScreen("now-playing");
-        }}
-        disabled={!active || screen === "now-playing"}
-      >
-        {/* The art keeps the bar's fill ratio (52 in 92 ≈ 64 in 108) and grows
-            in the same 300ms as the bar, so the two read as one motion. */}
-        <div
+      <div className="flex items-center gap-2 min-w-0">
+        {/* now playing mini */}
+        {/* the face opens Now Playing — and is INERT, hover included, while Now
+            Playing is already showing: a hover that promises a click doing
+            nothing is a lie */}
+        <button
           className={cx(
-            "shrink-0 rounded-md overflow-hidden ring-1 ring-edge bg-raised flex items-center justify-center transition-[width,height] duration-300",
-            seekWaveformOn ? "h-16 w-16" : "h-[52px] w-[52px]",
+            "flex items-center gap-3 min-w-0 text-left rounded-lg p-1.5 -m-1.5 transition-colors",
+            active && screen !== "now-playing" && "hover:bg-veil",
           )}
+          onClick={(e) => {
+            // the lyric line opens Now Playing with its full lyrics
+            if ((e.target as HTMLElement).closest("[data-current-lyric]")) setLyricsOpen(true);
+            setScreen("now-playing");
+          }}
+          disabled={!active || screen === "now-playing"}
         >
-          <ArtImage
-            src={active ? meta.artUrl : null}
-            fallback={
-              meta.isRadio && active ? (
-                <RadioTower size={22} className="text-faint" />
-              ) : (
-                <Disc3 size={22} className="text-faint" />
-              )
-            }
-          />
-        </div>
-        {/* With the lyric line's room kept, the text hangs from the art's top edge and the lyric
-            sits at its bottom, so the block never re-centres as lyrics come and go; without it,
-            the two lines are centred beside the art as ever. */}
-        <div
-          className={cx(
-            "min-w-0",
-            lyricRoom &&
-              cx(
-                "flex flex-col transition-[height] duration-300",
-                seekWaveformOn ? "h-16" : "h-[52px]",
-              ),
-          )}
-        >
-          <div className="font-display font-bold text-[15px] leading-tight tracking-tight text-ink truncate">
-            {/* idle shows nothing (the empty art tile already says so) — the
-                non-breaking space keeps the line's height so the block
-                doesn't re-centre and jump when a title arrives */}
-            {(active && meta.title) || "\u00A0"}
+          {/* The art keeps the bar's fill ratio (52 in 92 ≈ 64 in 108) and grows
+              in the same 300ms as the bar, so the two read as one motion. */}
+          <div
+            className={cx(
+              "shrink-0 rounded-md overflow-hidden ring-1 ring-edge bg-raised flex items-center justify-center transition-[width,height] duration-300",
+              seekWaveformOn ? "h-16 w-16" : "h-[52px] w-[52px]",
+            )}
+          >
+            <ArtImage
+              src={active ? meta.artUrl : null}
+              fallback={
+                meta.isRadio && active ? (
+                  <RadioTower size={22} className="text-faint" />
+                ) : (
+                  <Disc3 size={22} className="text-faint" />
+                )
+              }
+            />
           </div>
-          {/* min-h reserves the line while the subtitle is still on its way
-              (the source's name lands a beat before now_playing fills the
-              rest) — the block is vertically centred, so an empty second line
-              let the title sit low and jump up when the artist arrived. The
-              mini and the tray panel already reserve theirs. */}
-          <div className="font-display text-[13px] leading-tight tracking-tight text-dim truncate mt-0.5 min-h-[15px]">
-            {(active && meta.subtitle) || "\u00A0"}
-          </div>
-          {lyricRoom && (
-            <div className="mt-auto min-h-[15px]">
-              {active && screen !== "now-playing" && (
-                <CurrentLyric className="font-display text-[12px] tracking-tight" />
-              )}
+          {/* With the lyric line's room kept, the text hangs from the art's top edge and the lyric
+              sits at its bottom, so the block never re-centres as lyrics come and go; without it,
+              the two lines are centred beside the art as ever. */}
+          <div
+            className={cx(
+              "min-w-0",
+              lyricRoom &&
+                cx(
+                  "flex flex-col transition-[height] duration-300",
+                  seekWaveformOn ? "h-16" : "h-[52px]",
+                ),
+            )}
+          >
+            <div className="font-display font-bold text-[15px] leading-tight tracking-tight text-ink truncate">
+              {/* idle shows nothing (the empty art tile already says so) — the
+                  non-breaking space keeps the line's height so the block
+                  doesn't re-centre and jump when a title arrives */}
+              {(active && meta.title) || "\u00A0"}
             </div>
-          )}
-        </div>
-      </button>
+            {/* min-h reserves the line while the subtitle is still on its way
+                (the source's name lands a beat before now_playing fills the
+                rest) — the block is vertically centred, so an empty second line
+                let the title sit low and jump up when the artist arrived. The
+                mini and the tray panel already reserve theirs. */}
+            <div className="font-display text-[13px] leading-tight tracking-tight text-dim truncate mt-0.5 min-h-[15px]">
+              {(active && meta.subtitle) || "\u00A0"}
+            </div>
+            {lyricRoom && (
+              <div className="mt-auto min-h-[15px]">
+                {active && screen !== "now-playing" && (
+                  <CurrentLyric className="font-display text-[12px] tracking-tight" />
+                )}
+              </div>
+            )}
+          </div>
+        </button>
+        {/* THE HEART BESIDE THE TITLE (0.18.0), as the tray panel has it: what's playing made a
+            favorite from any screen, not only Now Playing's (whose header has its own, so this
+            one steps aside there, as the bar's lyric line does) */}
+        {heart.available && active && screen !== "now-playing" && (
+          <button
+            onClick={heart.toggle}
+            aria-label={heart.active ? "Remove from favorites" : "Add to favorites"}
+            aria-pressed={heart.active}
+            data-tip={heart.active ? "Remove from favorites" : "Add to favorites"}
+            data-bar-heart={heart.active ? "on" : "off"}
+            className={cx(
+              "tip-top shrink-0 p-1.5 rounded-full hover:bg-veil motion-safe:active:scale-90 transition-all",
+              heart.active ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+            )}
+          >
+            <Heart size={15} fill={heart.active ? "currentColor" : "none"} />
+          </button>
+        )}
+      </div>
 
       {/* transport + playhead */}
       <div className="flex flex-col items-center justify-center gap-1 min-w-0">

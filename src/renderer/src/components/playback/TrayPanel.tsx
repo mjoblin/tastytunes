@@ -8,7 +8,7 @@ import {
   List,
   Rows2,
   Rows4,
-  Maximize2,
+  AppWindow,
   MonitorSpeaker,
   Moon,
   Power,
@@ -614,7 +614,7 @@ export function TrayPanel(): React.JSX.Element {
           {/* Same glyph the mini player uses for the same job — one icon means
               "take me to the app" wherever you meet it. */}
           <ViewChip tip="Open TastyTunes" onClick={() => void tt.showMain()}>
-            <Maximize2 size={13} />
+            <AppWindow size={13} />
           </ViewChip>
         </div>
 

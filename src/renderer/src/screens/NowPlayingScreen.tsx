@@ -17,6 +17,7 @@ import {
   BookOpen,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
 import { playingQueueEntry } from "@/lib/playingEntry";
@@ -24,7 +25,8 @@ import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
 import { playingSongItems, playingSongOf, trackMenuItems } from "@/lib/mediaMenus";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openArtistInLibrary, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { PresetPicker } from "@/components/library/LibraryMenus";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
@@ -289,6 +291,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   // list, so the art's menu simply doesn't offer it for one (the header's own
   // button left in 0.18.0: rarely used, and the art's ⋯ holds it).
   const [playlistAt, setPlaylistAt] = useState<{ x: number; y: number } | null>(null);
+  const [presetAt, setPresetAt] = useState<{ x: number; y: number } | null>(null);
   // THE ART'S ⋯ (0.12.0-rc.3: the Queue offered Open in Library and Go to album for the
   // playing track, Now Playing only through its name links): the Queue's own track menu for the
   // playing entry, from a ⋯ on the art that shows under the cursor or from a right-click there.
@@ -364,6 +367,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               data-tip={heartActive ? "Remove from favorites" : "Add to favorites"}
               aria-label={heartActive ? "Remove from favorites" : "Add to favorites"}
               data-np-heart={heartActive ? "on" : "off"}
+              aria-pressed={heartActive}
               className={cx(
                 "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
                 heartActive ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
@@ -377,9 +381,10 @@ export function NowPlayingScreen(): React.JSX.Element {
               onClick={() => void toggleLyricLine()}
               data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
               aria-label="Current lyric line"
+              aria-pressed={lyricsLine}
               className={cx(
-                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
-                lyricsLine ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full motion-safe:active:scale-90 transition-all",
+                switchLook(lyricsLine, "faint"),
               )}
             >
               <Captions size={16} />
@@ -536,9 +541,11 @@ export function NowPlayingScreen(): React.JSX.Element {
             ...trackMenuItems(entryRef, {
               openInLibrary: () => void openRefInLibrary(entryRef),
               goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
+              // a preset of the playing track, as every other track menu offers (0.18.0)
+              saveToPreset: () => setPresetAt(artMenu),
               addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
             }),
-            // the playing track's notes, as its title opens them
+            // the playing track's notes, as the header's book opens them
             { label: "Open in Liner Notes", run: () => openLinerNotes(null) },
           ]}
         />
@@ -549,6 +556,16 @@ export function NowPlayingScreen(): React.JSX.Element {
           at={artMenu}
           onClose={() => setArtMenu(null)}
           items={playingSongItems(otherSong)}
+        />
+      )}
+      {presetAt && entryRef && (
+        <PresetPicker
+          picker={{ node: { title: entryRef.title }, ...presetAt }}
+          onClose={() => setPresetAt(null)}
+          onSave={async (slot, name) => {
+            await saveRefToPreset(entryRef, slot, name);
+            setPresetAt(null);
+          }}
         />
       )}
       {playlistAt && (
@@ -659,8 +676,8 @@ export function NowPlayingScreen(): React.JSX.Element {
                   }
                   data-now-playing-scene-words
                   className={cx(
-                    "tip-bottom tip-start absolute top-2 left-2 p-2 rounded-full bg-panel/60 backdrop-blur ring-1 ring-edge transition-all opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
-                    tileWords ? "text-accent" : "text-dim",
+                    "tip-bottom tip-start absolute top-2 left-2 p-2 rounded-full backdrop-blur ring-1 transition-all opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
+                    switchGlass(tileWords),
                     wordsForced
                       ? "cursor-default disabled:opacity-60"
                       : "hover:text-ink motion-safe:active:scale-90",

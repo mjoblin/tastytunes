@@ -1,6 +1,6 @@
 import {
   Disc3,
-  Maximize2,
+  AppWindow,
   Minus,
   Plus,
   RadioTower,
@@ -202,7 +202,7 @@ export function MiniPlayer(): React.JSX.Element {
                 }}
                 className="no-drag tip-bottom tip-end p-1 rounded text-faint hover:text-ink transition-colors"
               >
-                <Maximize2 size={12} />
+                <AppWindow size={12} />
               </button>
               <CloseButton
                 onClick={() => void tt.toggleMini()}
