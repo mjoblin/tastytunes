@@ -72,6 +72,8 @@ export interface MediaMenuCaps {
   /** The list this row sits in and its place there, so the derived Info steps through it
    *  (lib/infoSteps; tracks only). */
   infoList?: { refs: readonly MediaRef[]; index: number };
+  /** The menu on Liner Notes itself: no Open in Liner Notes, the screen it's on. */
+  inLinerNotes?: boolean;
 }
 
 /**
@@ -228,7 +230,7 @@ export function albumMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...(caps.extraQueueVerbs ?? []),
     ...cap("Open in Library", caps.openInLibrary),
     ...(caps.extraNavVerbs ?? []),
-    ...linerItem(ref),
+    ...(caps.inLinerNotes ? [] : linerItem(ref)),
     ...pivotItem(ref),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),

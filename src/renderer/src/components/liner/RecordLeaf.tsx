@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  Disc3,
-  Heart,
-  ListPlus,
-  Loader2,
-  MoreHorizontal,
-  Play,
-  Radio,
-  RadioTower,
-} from "lucide-react";
+import { Disc3, Heart, Loader2, MoreHorizontal, Play, RadioTower } from "lucide-react";
 import {
   playingIsAlbum,
   pressingKnown,
@@ -29,8 +20,10 @@ import {
   openArtistInLibrary,
   openRefInLibrary,
   playAlbumNode,
+  queueRef,
   saveRefToPreset,
 } from "@/lib/mediaActions";
+import { albumMenuItems } from "@/lib/mediaMenus";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NameLink } from "@/components/media/NameLine";
@@ -426,7 +419,9 @@ function PageAlbumPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element | nul
   );
 }
 
-/** Play the album, its heart, add it to a playlist, save it to a preset: the app's own verbs. */
+/** Play the album, then its heart and More in one pill, as the Library's album page has them: the
+ *  rest of an album's verbs are the shared album menu's (lib/mediaMenus albumMenuItems), here with
+ *  the artist, the release chooser, and no way to the screen it's on. */
 function AlbumActions({
   copy,
   subject,
@@ -444,35 +439,42 @@ function AlbumActions({
   const [playlistAt, setPlaylistAt] = useState<{ x: number; y: number } | null>(null);
   const [presetAt, setPresetAt] = useState<{ x: number; y: number } | null>(null);
   const [moreAt, setMoreAt] = useState<{ x: number; y: number } | null>(null);
-  const playlistBtn = useRef<HTMLButtonElement | null>(null);
-  const presetBtn = useRef<HTMLButtonElement | null>(null);
   const moreBtn = useRef<HTMLButtonElement | null>(null);
   const artist = copy.album.artist ?? subject.artist;
   const release = releaseRefOf(subject, copy);
-  // the rarely wanted verbs, kept out of sight: the album's and artist's pages, and the release
-  // chooser for notes about the wrong album (the panel's "wrong album?")
-  const more = [
-    { label: "Go to album", run: () => void openRefInLibrary(ref) },
-    ...(artist ? [{ label: "Go to artist", run: () => openArtistInLibrary(artist) }] : []),
-    ...(release && notesOn
-      ? [
-          {
-            label: "Choose the release…",
-            hint: "When these notes are about the wrong album",
-            run: () => setReleaseChooser(release),
-          },
-        ]
-      : []),
-  ];
   const below = (el: HTMLElement | null): { x: number; y: number } => {
     const r = el?.getBoundingClientRect();
     return { x: r ? r.left : 0, y: r ? r.bottom + 6 : 0 };
   };
+  // THE ALBUM'S MENU, THE SHARED ONE (0.18.0): the queue verbs, the Library, the playlist and the
+  // preset, the heart and Info as every album menu has them, with the artist and the chooser for
+  // notes about the wrong album; never Open in Liner Notes, the screen it's on
+  const more = albumMenuItems(ref, {
+    playNow: () => void playAlbumNode(copy.album),
+    playNext: () => void queueRef(ref, "PLAY_NEXT"),
+    append: () => void queueRef(ref, "APPEND"),
+    openInLibrary: () => void openRefInLibrary(ref),
+    extraNavVerbs: artist
+      ? [{ label: "Go to artist", run: () => openArtistInLibrary(artist) }]
+      : [],
+    saveToPreset: () => setPresetAt(below(moreBtn.current)),
+    addToPlaylist: () => setPlaylistAt(below(moreBtn.current)),
+    heart: fav ? { active: hearted, toggle: () => void toggleFavorite(fav) } : undefined,
+    utilityVerbs:
+      release && notesOn
+        ? [
+            {
+              label: "Choose the release…",
+              hint: "When these notes are about the wrong album",
+              run: () => setReleaseChooser(release),
+            },
+          ]
+        : [],
+    inLinerNotes: true,
+  });
   return (
-    // PLAY ALBUM, AND THE REST AS ONE PILL BESIDE IT (0.18.0): the heart, add to playlist, save to
-    // preset and more share one rounded group, so the row fits the cover's column; as four rings
-    // apart they outgrew it by a few pixels and the last wrapped alone, and a Play album stretched
-    // across the column over them read as too much. Narrower still, the group wraps whole
+    // PLAY ALBUM, AND ITS HEART AND MORE AS ONE PILL BESIDE IT (0.18.0): the pill the Library's
+    // album page has (components/chrome/VerbPill), the same verbs on both views of one album
     <div className="flex flex-wrap items-center gap-2" data-liner-actions>
       <button
         type="button"
@@ -488,6 +490,7 @@ function AlbumActions({
             type="button"
             onClick={() => void toggleFavorite(fav)}
             aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
+            aria-pressed={hearted}
             data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
             className={cx(verbPillButton("sm", hearted), "tip-bottom")}
           >
@@ -495,31 +498,11 @@ function AlbumActions({
           </button>
         )}
         <button
-          ref={playlistBtn}
-          type="button"
-          onClick={() => setPlaylistAt(below(playlistBtn.current))}
-          aria-label="Add to playlist"
-          data-tip="Add to playlist"
-          className={cx(verbPillButton("sm"), "tip-bottom")}
-        >
-          <ListPlus size={14} />
-        </button>
-        <button
-          ref={presetBtn}
-          type="button"
-          onClick={() => setPresetAt(below(presetBtn.current))}
-          aria-label="Save to preset"
-          data-tip="Save to preset"
-          className={cx(verbPillButton("sm"), "tip-bottom")}
-        >
-          <Radio size={14} />
-        </button>
-        <button
           ref={moreBtn}
           type="button"
           onClick={() => setMoreAt(below(moreBtn.current))}
-          aria-label="More"
-          data-tip="More"
+          aria-label="More actions"
+          data-tip="More actions"
           className={cx(verbPillButton("sm"), "tip-bottom")}
           data-liner-album-more
         >
