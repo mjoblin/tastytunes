@@ -20,7 +20,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
-import { bestOther, knownAs, namedSo, namesAnother, type MbArtistHit } from "./artistMatch";
+import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
@@ -31,7 +31,10 @@ import { nameKey } from "@shared/keys";
 const CACHE_MAX = 10_000;
 const MIN_MATCH_SCORE = 75;
 
-const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX);
+// version 2 (0.18.0): the name matching saved strangers for surnames (an act named "Bach" for the
+// composer), nobody for a surname no alias says (Clapton), and threw good answers away on a look;
+// every answer is asked again once, a look at once, the background pass in its own time
+const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX, 2);
 
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
@@ -187,7 +190,11 @@ async function lookUpArtist(
     // AN ANSWER THE NAME SEARCH GOT WRONG (0.18.0, lookups/artistMatch): another act named for the
     // artist, taken where MusicBrainz files the artist under a newer name. Asked again on a look,
     // its words not kept, and the logo's verdict filed under the name let go with it
-    if (!mbid && urgent && namesAnother(hit.name, artist)) {
+    if (
+      !mbid &&
+      urgent &&
+      namesAnother(hit.name, artist, hit.musicbrainzFacts?.kind === "person")
+    ) {
       void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
     } else {
       if (hit.image !== undefined) {
@@ -216,19 +223,21 @@ async function lookUpArtist(
     return stale;
   }
   const hits = (searchGot.body as { artists?: MbArtistHit[] }).artists ?? [];
-  // WHICH ARTIST THE NAME MEANS (lookups/artistMatch): one named so; else one known by the name,
-  // by a second search of aliases (an artist filed under a newer name), the asker's name kept for
-  // them; else the best-scored hit that isn't another act named for them
-  let match = mbid ? (hits[0] ?? null) : namedSo(hits, artist);
-  let byAlias = false;
+  // WHICH ARTIST THE NAME MEANS (lookups/artistMatch): the first hit known by the name, named so or
+  // by an alias, in MusicBrainz's order; else the first known by it in a second search of aliases
+  // (an artist filed under a newer name); else the best-scored hit that isn't another act named for
+  // them, a person's fuller name standing. One known by the name through an alias keeps the
+  // asker's spelling
+  let match = mbid ? (hits[0] ?? null) : knownAs(hits, artist);
   if (!match) {
     const aliasGot = await ask(`${MB}/ws/2/artist?query=alias:${quoted}&fmt=json&limit=5`);
-    if (aliasGot.kind === "ok") {
+    if (aliasGot.kind === "ok")
       match = knownAs((aliasGot.body as { artists?: MbArtistHit[] }).artists ?? [], artist);
-      byAlias = match != null;
-    } else definitive = false; // couldn't ask: whatever is settled on below is for now only
+    else definitive = false; // couldn't ask: whatever is settled on below is for now only
     match ??= bestOther(hits, artist, MIN_MATCH_SCORE);
   }
+  const byAlias =
+    !mbid && match != null && !isNamed(match, artist) && knownAs([match], artist) != null;
 
   if (match) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;

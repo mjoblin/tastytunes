@@ -163,7 +163,8 @@ describe("an answer saved before the entry was read", () => {
     };
     writeFileSync(
       join(dir, "artist.json"),
-      JSON.stringify({ version: 1, entries: [["saved band", { v: old, at: Date.now() }]] }),
+      // the artist cache's own version (lookups/artistInfo: 2 since its answers were asked again)
+      JSON.stringify({ version: 2, entries: [["saved band", { v: old, at: Date.now() }]] }),
     );
     vi.resetModules();
     ({ fetchArtistInfo } = await import("./artistInfo"));
