@@ -417,7 +417,7 @@ export function DisplayMode(): React.JSX.Element {
                   {shownText.subtitle}
                 </div>
               )}
-              {shownText.badges.length > 0 && (
+              {(settings.displayFormat ?? true) && shownText.badges.length > 0 && (
                 <div data-display-badges className="flex justify-center flex-wrap gap-1.5 pt-6">
                   {shownText.badges.map((b) => (
                     <span key={b} className="badge">

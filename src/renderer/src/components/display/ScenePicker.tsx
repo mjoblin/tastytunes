@@ -409,6 +409,7 @@ export function SyncRow({
   const cornerTitle = useStore((s) => s.settings.displayCornerTitle ?? true);
   const cornerClock = useStore((s) => s.settings.displayCornerClock ?? true);
   const progress = useStore((s) => s.settings.displayProgress ?? true);
+  const format = useStore((s) => s.settings.displayFormat ?? true);
   const lyricsFound = useStore((s) => s.settings.lyrics);
   const lyricLine = useStore((s) => s.settings.displayLyrics);
   // the slider is answered locally: a save is an IPC round trip to disk, and a controlled value
@@ -502,7 +503,7 @@ export function SyncRow({
       {host === "display" && (
         <SettingLine
           label="Show"
-          hint="The track's name, the time, and the track's progress along the bottom."
+          hint="The track's name, the time, the track's progress along the bottom, and its format under the cover."
           touch={touch}
         >
           <label className={labelled}>
@@ -528,6 +529,14 @@ export function SyncRow({
               onChange={(v) => void saveSettings({ displayProgress: v })}
             />
             Progress
+          </label>
+          <label data-display-show-format className={labelled}>
+            <Switch
+              size={sw}
+              checked={format}
+              onChange={(v) => void saveSettings({ displayFormat: v })}
+            />
+            Format
           </label>
         </SettingLine>
       )}

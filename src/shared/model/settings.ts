@@ -442,6 +442,9 @@ export interface AppSettings {
   /** The track's progress along the bottom (the waveform, or the line where there is none): off
    *  for a scene that should fill the screen alone. On by default. In-mode, beside the corners. */
   displayProgress: boolean;
+  /** The Sleeve's format chips under the title (the codec, the rate, the depth): off for a sleeve
+   *  that is only the art, the title and the artist. On by default. In-mode, beside Progress. */
+  displayFormat: boolean;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
    *  sits in the band photosensitive people are warned about; its own switch, off by default
@@ -714,6 +717,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCornerTitle: true,
   displayCornerClock: true,
   displayProgress: true,
+  displayFormat: true,
   displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,

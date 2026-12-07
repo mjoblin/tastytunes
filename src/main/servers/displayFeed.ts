@@ -71,6 +71,7 @@ export const SHOWN_SETTINGS = [
   "displayCornerTitle",
   "displayCornerClock",
   "displayProgress",
+  "displayFormat",
   "displayCathodeFlicker",
   "displayShuffleOrder",
   "displayShuffleEvery",
