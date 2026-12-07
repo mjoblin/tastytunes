@@ -1,4 +1,3 @@
-import { yearsAgoToday } from "@shared/yearsAgo";
 import { useMemo } from "react";
 import { Disc3, RadioTower } from "lucide-react";
 import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
@@ -41,6 +40,7 @@ import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
 import { useArtistGo } from "./useArtistGo";
 import { shownPersonName } from "./personName";
+import { showsAlbumFacts } from "./albumFacts";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -252,12 +252,8 @@ export function AlbumAbout({
         info={info}
         artist={names?.artist ?? null}
         quiet
-        // the facts line for an album the library lacks (a copy's year is in the head), and for any
-        // album on the day it came out, its anniversary said there (Now Playing's drawer said it)
-        facts={
-          !copy ||
-          yearsAgoToday(info.wikidataFacts?.released, info.year ? Number(info.year) : null) != null
-        }
+        // the facts line where it says something new (components/liner/albumFacts)
+        facts={showsAlbumFacts(!!copy, info)}
         neighbors={false}
       />
       <AlbumRun
