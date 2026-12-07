@@ -347,11 +347,17 @@ export function NowPlayingScreen(): React.JSX.Element {
           verbs' pill: a strip meant to sit quietly over album art, which a rule between the
           groups would have outshouted; a well with none of its buttons left goes with them.
           The header's Add to playlist left (rarely used; the art's ⋯ holds it).
+          A well's 2px rim is taken back by -my-0.5: the header keeps its 83px whether
+          its buttons show or a drawer has hidden them (with the rim counted, the screen
+          under it rose a pixel as a drawer opened).
           While a drawer is open the header goes quiet entirely — the panel's
           own ✕, Escape, or a click on the screen's empty area closes it
           (Overlay's useSidePanelClickAway, 0.17.0). */}
       {drawersClosed && (icons.heart || icons.lyrics) && (
-        <div data-np-group="switches" className="flex items-center rounded-full bg-veil p-0.5">
+        <div
+          data-np-group="switches"
+          className="flex items-center rounded-full bg-veil p-0.5 -my-0.5"
+        >
           {icons.heart && (
             <button
               onClick={toggleHeart}
@@ -382,7 +388,10 @@ export function NowPlayingScreen(): React.JSX.Element {
         </div>
       )}
       {drawersClosed && (icons.liner || icons.lyrics || icons.about) && (
-        <div data-np-group="openers" className="flex items-center rounded-full bg-veil p-0.5">
+        <div
+          data-np-group="openers"
+          className="flex items-center rounded-full bg-veil p-0.5 -my-0.5"
+        >
           {icons.liner && (
             // THE WAY TO LINER NOTES (0.18.0): the book the album and artist pages carry, opening
             // Liner Notes following the music
