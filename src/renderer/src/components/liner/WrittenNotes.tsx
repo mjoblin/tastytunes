@@ -32,6 +32,7 @@ import { albumCoreKey } from "@shared/songNotes";
 import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
+import { SimilarArtists } from "./SimilarArtists";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { YouMayNotKnow } from "./YouMayNotKnow";
@@ -407,6 +408,7 @@ export function TheArtist({
       />
       <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
+      <SimilarArtists name={name} subject={subject} />
       {/* your own listening last: the artist's story first (0.18.0) */}
       <YourListening artist={name} />
     </Part>

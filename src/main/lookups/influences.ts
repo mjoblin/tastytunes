@@ -143,3 +143,64 @@ export async function peopleOf(
   }
   return out;
 }
+
+const peopleByMbid = new DiskCache<{ image: string | null; at: number }>(
+  "wikidataPeopleByMbid",
+  5000,
+);
+
+/** The query's rows as pictures by MusicBrainz id (the first each has, at a card's size). */
+export function picturesByMbidIn(body: unknown, commons: string): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  const bindings =
+    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
+      ? body.results.bindings
+      : [];
+  for (const b of bindings) {
+    if (!isRecord(b) || !isRecord(b.mbid)) continue;
+    const mbid = String(b.mbid.value ?? "").toLowerCase();
+    if (!mbid || out.get(mbid)) continue;
+    const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
+    const file = /Special:FilePath\/(.+)$/.exec(img)?.[1];
+    out.set(
+      mbid,
+      file
+        ? `${commons}/wiki/Special:FilePath/${encodeURIComponent(decodeSafely(file))}?width=${PERSON_IMAGE_PX}`
+        : null,
+    );
+  }
+  return out;
+}
+
+/** The pictures standing in for artists known by their MusicBrainz ids (the similar artists), as
+ *  peopleOf does for Wikidata's entries: kept, else one query for all of them, kept 30 days. */
+export async function picturesByMbid(
+  mbids: readonly string[],
+  commons: string,
+): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const ask: string[] = [];
+  for (const m of new Set(mbids.map((x) => x.toLowerCase()))) {
+    if (!/^[0-9a-f-]{36}$/.test(m)) continue;
+    const kept = peopleByMbid.get(m);
+    if (kept && Date.now() - kept.at < PEOPLE_STAND_MS) out.set(m, kept.image);
+    else ask.push(m);
+  }
+  for (let i = 0; i < ask.length; i += PEOPLE_PER_ASK) {
+    const batch = ask.slice(i, i + PEOPLE_PER_ASK);
+    const values = batch.map((m) => `"${m}"`).join(" ");
+    const query = `SELECT ?mbid ?img WHERE { VALUES ?mbid { ${values} } ?item wdt:P434 ?mbid . OPTIONAL { ?item wdt:P18 ?img } }`;
+    const got = await getJson(
+      "wikidata",
+      `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
+    );
+    if (got.kind !== "ok") continue;
+    const found = picturesByMbidIn(got.body, commons);
+    for (const m of batch) {
+      const image = found.get(m) ?? null;
+      peopleByMbid.set(m, { image, at: Date.now() });
+      out.set(m, image);
+    }
+  }
+  return out;
+}

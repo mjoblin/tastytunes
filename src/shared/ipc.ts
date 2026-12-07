@@ -88,6 +88,7 @@ import type {
   AlbumOfGroup,
   ArtistAlbum,
   ArtistInfluences,
+  ArtistTie,
   SoundsLike,
   WorkedWith,
   PersonAlbum,
@@ -578,6 +579,9 @@ export interface TastyTunesApi {
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
+  /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
+   *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
+  similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
   /** For each person (a track's credits: the name as credited and their MusicBrainz id, which
    *  finds them rather than a namesake), the library's albums they are on or made, by the name as
    *  asked; names on nothing are left out; null with Liner notes off. */
@@ -893,6 +897,7 @@ export const IPC = {
   albumOfGroup: "tt:albumOfGroup",
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
+  similarArtists: "tt:similarArtists",
   albumsOfPeople: "tt:albumsOfPeople",
   trackLineage: "tt:trackLineage",
   pictureCredit: "tt:pictureCredit",

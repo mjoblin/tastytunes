@@ -135,6 +135,7 @@ const ROWS = {
   // never a lookup: a chosen picture, the server's own, a photo already known, or a cover
   artistPictures: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
+  similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
   audioLoudMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   audioStatsMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   discogsPressing: { cost: "counted", listening: false, refresh: null, args: [albumRef] },

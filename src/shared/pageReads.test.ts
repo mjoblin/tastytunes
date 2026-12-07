@@ -87,6 +87,7 @@ describe("a page read's arguments", () => {
         "radioByTags",
         "radioSearch",
         "radioTop",
+        "similarArtists",
         "soundsLike",
         "trackLineage",
       ].sort(),

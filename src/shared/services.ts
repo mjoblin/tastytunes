@@ -70,7 +70,7 @@ export const SERVICES = {
   listenbrainz: {
     where: "internet",
     hosts: ["listenbrainz.org"],
-    sent: "your listens, with your token",
+    sent: "your listens, with your token, and an artist's MusicBrainz identifier when the Liner Notes screen shows who their listeners also play",
   },
   github: { where: "internet", hosts: ["github.com"], sent: "a request for the latest release" },
 } as const satisfies Record<string, Service>;

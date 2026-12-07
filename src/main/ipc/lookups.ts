@@ -2,7 +2,9 @@ import { soundsLike } from "../lookups/soundsLike";
 import { genresOfGroup, keptGenres } from "../lookups/groupGenres";
 import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
-import { followersOf, peopleOf } from "../lookups/influences";
+import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
+import { similarArtistsOf } from "../lookups/similarArtists";
+import { artistIdIn } from "../lookups/artistAlbums";
 import { COMMONS } from "../lookups/commons";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
@@ -393,6 +395,26 @@ export function registerLookupsIpc(): void {
     const dressed = (list: typeof influences) =>
       list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t));
     return { influences: dressed(influences), followers: dressed(named) };
+  });
+  // WHO THEIR LISTENERS ALSO PLAY (0.18.0, lookups/similarArtists): ListenBrainz by the artist's
+  // MusicBrainz id (the asker's where it has it, else their notes' match), the library's first,
+  // the shown ones given a picture from Wikidata, one query for them all
+  handle(IPC.similarArtists, async (_e, name: unknown, mbid?: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const id = idOf(mbid) ?? artistIdIn((await artistFor(name, null))?.musicbrainzUrl);
+    if (!id) return null;
+    const similar = await similarArtistsOf(id);
+    if (!similar) return null;
+    const library = new Set(
+      mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))),
+    );
+    const all = similar.map((s) => ({ ...s, inLibrary: library.has(nameKey(s.name)) }));
+    const ordered = [...all.filter((t) => t.inLibrary), ...all.filter((t) => !t.inLibrary)];
+    const pictures = await picturesByMbid(
+      ordered.slice(0, TIES_SHOWN).map((t) => t.mbid),
+      COMMONS,
+    );
+    return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
   // the albums' kept genres (lookups/groupGenres), asking nothing as it is read
