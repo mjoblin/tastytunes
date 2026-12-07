@@ -119,7 +119,11 @@ export function LinerNotesScreen(): React.JSX.Element {
           GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
-          onDisplayPage() ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
+          // in the window the head as wide as the panel under it (820 px and its gutters), the find
+          // ending where the panel does, as a second screen's head does
+          onDisplayPage()
+            ? cx(SHEET_HEAD_TOP, headerGutterOnPage)
+            : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
         )}
       >
         {headStart}
@@ -288,7 +292,7 @@ function Pages({
       <div
         ref={panel}
         className={cx(
-          "max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px]",
+          "max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px] page-lift-panel",
           onDisplayPage() && "w-full min-h-0 overflow-y-auto overscroll-contain",
         )}
         data-liner-panel

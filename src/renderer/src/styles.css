@@ -1420,6 +1420,12 @@ html.display-page body {
 .display-page .page-lift-card {
   --tw-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.6);
 }
+/* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
+.display-page .page-lift-panel {
+  box-shadow:
+    0 4px 14px rgb(0 0 0 / 0.3),
+    0 28px 70px rgb(0 0 0 / 0.45);
+}
 .display-page .page-lift-sleeve {
   --tw-shadow: 0 3px 8px rgb(0 0 0 / 0.45), 0 22px 50px rgb(0 0 0 / 0.6);
 }
