@@ -181,22 +181,7 @@ export function RemoteControls({
         </Disc>
       </div>
       <div className="flex items-center gap-1.5" data-page-remote-row>
-        {sleep && (
-          <Disc
-            label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
-            size="bar"
-            active={sleepOpen}
-            lit={sleepOpen || sleep.armed != null}
-            onPress={() => onSleep(!sleepOpen)}
-            buttonRef={moon}
-            attrs={{ "data-page-sleep-button": "" }}
-          >
-            <Moon size={18} />
-            {sleep.armed && (
-              <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
-            )}
-          </Disc>
-        )}
+        {/* the volume, then the moon and the power, in the controls bar's order (0.18.0) */}
         {vol && (
           <>
             <MuteDisc muted={vol.muted === true} size="bar" />
@@ -221,6 +206,22 @@ export function RemoteControls({
               <Plus size={18} />
             </Disc>
           </>
+        )}
+        {sleep && (
+          <Disc
+            label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
+            size="bar"
+            active={sleepOpen}
+            lit={sleepOpen || sleep.armed != null}
+            onPress={() => onSleep(!sleepOpen)}
+            buttonRef={moon}
+            attrs={{ "data-page-sleep-button": "" }}
+          >
+            <Moon size={18} />
+            {sleep.armed && (
+              <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
+            )}
+          </Disc>
         )}
         {standby && <PowerDisc live={live} say={say} size="bar" />}
       </div>

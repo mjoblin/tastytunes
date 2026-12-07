@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Activity, Check, Copy, X } from "lucide-react";
+import { Activity, Check, Copy } from "lucide-react";
+import { CloseButton } from "@/components/controls/CloseButton";
 import type { MediaInfoTarget, MediaNode } from "@shared/model";
 import { audioAnalysisKey } from "@shared/model";
 import { tt } from "@/api";
@@ -99,13 +100,8 @@ export function StreamPanel({ className }: { className?: string }): React.JSX.El
           <Activity size={13} />
           Stream
         </div>
-        <button
-          onClick={() => setStreamOpen(false)}
-          aria-label="Close Stream"
-          className="p-1.5 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-        >
-          <X size={15} />
-        </button>
+        {/* the one close every panel uses (controls/CloseButton, 0.18.0) */}
+        <CloseButton onClick={() => setStreamOpen(false)} label="Close Stream" size={15} />
       </div>
 
       <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-4">

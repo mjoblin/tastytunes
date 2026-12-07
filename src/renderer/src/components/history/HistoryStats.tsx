@@ -4,7 +4,7 @@ import { LISTEN_DEFINITION, eventsOfYears, yearsOldestFirst } from "@shared/mode
 import { useStore } from "@/store";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { Segmented } from "@/components/controls/Segmented";
-import { Chip } from "@/components/chrome/Chrome";
+import { Chip, HeaderChip } from "@/components/chrome/Chrome";
 import { tt } from "@/api";
 import { errorMessage } from "@shared/guards";
 import { renderStatsCard } from "@/lib/statsCard";
@@ -254,33 +254,36 @@ export function HistoryStats({
           }))}
         />
         {unit !== "all" && inst && (
-          <div className="flex items-center gap-0.5" data-stats-stepper>
-            <button
+          <div className="flex items-center gap-1.5" data-stats-stepper>
+            {/* the steppers' one look, a ringed disc as Info's and the Gallery's (0.18.0) */}
+            <HeaderChip
+              shape="full"
               type="button"
               data-stats-step="back"
               aria-label={`The previous ${unit}`}
               disabled={!canBack}
               onClick={() => setBack(back + 1)}
-              className="h-8 w-8 rounded-full flex items-center justify-center text-dim hover:text-ink hover:bg-veil disabled:opacity-40 disabled:pointer-events-none"
+              className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronLeft size={14} />
-            </button>
+            </HeaderChip>
             <span
               data-stats-instance
               className="min-w-[7.5rem] text-center text-[12.5px] text-dim tabular-nums"
             >
               {instanceLabel(unit, inst, back, now)}
             </span>
-            <button
+            <HeaderChip
+              shape="full"
               type="button"
               data-stats-step="forward"
               aria-label={`The next ${unit}`}
               disabled={!canForward}
               onClick={() => setBack(back - 1)}
-              className="h-8 w-8 rounded-full flex items-center justify-center text-dim hover:text-ink hover:bg-veil disabled:opacity-40 disabled:pointer-events-none"
+              className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
             >
               <ChevronRight size={14} />
-            </button>
+            </HeaderChip>
           </div>
         )}
         {!allLoaded && <span className="microlabel motion-safe:animate-pulse">reading…</span>}

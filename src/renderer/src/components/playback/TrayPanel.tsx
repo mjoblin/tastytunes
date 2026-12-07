@@ -342,6 +342,7 @@ export function TrayPanel(): React.JSX.Element {
                       {heart.available && active && (
                         <button
                           aria-label={heart.active ? "Remove from favorites" : "Add to favorites"}
+                          aria-pressed={heart.active}
                           data-tip={heart.active ? "Remove from favorites" : "Add to favorites"}
                           onClick={heart.toggle}
                           className={cx(

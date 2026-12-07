@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { MicVocal, RotateCw, X } from "lucide-react";
+import { MicVocal, RotateCw } from "lucide-react";
+import { CloseButton } from "@/components/controls/CloseButton";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
@@ -43,13 +44,8 @@ export function LyricsPanel({ className }: { className?: string }): React.JSX.El
           >
             <RotateCw size={13} />
           </button>
-          <button
-            onClick={() => setLyricsOpen(false)}
-            aria-label="Close lyrics"
-            className="p-1.5 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-          >
-            <X size={15} />
-          </button>
+          {/* the one close every panel uses (controls/CloseButton, 0.18.0) */}
+          <CloseButton onClick={() => setLyricsOpen(false)} label="Close lyrics" size={15} />
         </div>
       </div>
 

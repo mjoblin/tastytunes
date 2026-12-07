@@ -33,7 +33,6 @@ import type { Modifier } from "@dnd-kit/core";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
-  BookmarkPlus,
   Check,
   Crosshair,
   Disc3,
@@ -48,6 +47,7 @@ import {
   Play,
   Search,
   X,
+  Radio,
 } from "lucide-react";
 import { queueContentHash, type QueueListItem } from "@shared/smoip";
 import { audioAnalysisKey, playlistFullSentence, presetVolumeKey } from "@shared/model";
@@ -688,7 +688,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 onClick={() => setSaveOpen(true)}
                 className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
               >
-                <BookmarkPlus size={16} />
+                <Radio size={16} />
               </HeaderChip>
               {/* Destructive and not undoable (device state) → the confirm-popover
                 law. Clearing empties the visible list, so no toast (feedback

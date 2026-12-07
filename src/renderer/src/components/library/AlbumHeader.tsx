@@ -219,6 +219,7 @@ export function AlbumHeader(
                 data-tip={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
                 aria-label={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
                 data-album-heart={nodeFavorited(albumNode) ? "on" : "off"}
+                aria-pressed={nodeFavorited(albumNode)}
                 onClick={() => heartNode(albumNode)}
                 className={cx(verbPillButton("md", nodeFavorited(albumNode)), "tip-bottom")}
               >
@@ -302,6 +303,7 @@ export function AlbumCompactVerbs(
         data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
         aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
         data-album-compact-heart={hearted ? "on" : "off"}
+        aria-pressed={hearted}
         onClick={() => heartNode(albumNode)}
         className={cx(
           "tip-bottom grid h-6 w-6 place-items-center rounded-full transition-all motion-safe:active:scale-90",
