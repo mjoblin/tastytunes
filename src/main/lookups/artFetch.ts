@@ -59,6 +59,33 @@ function noteMiss(raw: string): void {
   while (misses.size > MISS_MAX) misses.delete(misses.keys().next().value!);
 }
 
+/** WHY A PICTURE DIDN'T COME (0.18.0): the last failure of each address, kept a while, so the display
+ *  server can say in its log what became of a page's pictures: "not there" (the archive's answer,
+ *  remembered as a miss) apart from a failure and its kind. Bounded, the oldest let go. */
+export type PictureMiss =
+  | "not there"
+  | "refused"
+  | "out of time"
+  | "unreachable"
+  | "not allowed"
+  | "not a picture"
+  | "too big"
+  | `answered ${number}`
+  | "other";
+const FAILURES_MAX = 500;
+const failures = new Map<string, PictureMiss>();
+function noteFailure(raw: string, kind: PictureMiss): null {
+  failures.delete(raw);
+  failures.set(raw, kind);
+  while (failures.size > FAILURES_MAX) failures.delete(failures.keys().next().value!);
+  return null;
+}
+
+/** Why the picture at `raw` didn't come the last time it was asked, or null when nothing failed. */
+export function whyMissing(raw: string): PictureMiss | null {
+  return missedRecently(raw) ? "not there" : (failures.get(raw) ?? null);
+}
+
 export interface PictureLimits {
   maxBytes: number;
   timeoutMs: number;
@@ -86,11 +113,34 @@ export async function fetchPicture(
   // the internet only: not a local address, and not a host the caller trusts as the streamer's or
   // a media server's (a dotted local name, a .lan or a router's own domain, isn't a local address)
   const outside = !localOnly(url.hostname) && !trusted(url.hostname);
+  const miss = (kind: PictureMiss): null => noteFailure(raw, kind);
+  try {
+    const got = await fetchHops(raw, url, trusted, limits, outside, miss);
+    // a picture that came forgets an earlier failure
+    if (got) failures.delete(raw);
+    return got;
+  } catch (e) {
+    const name = (e as Error)?.name;
+    miss(name === "TimeoutError" || name === "AbortError" ? "out of time" : "unreachable");
+    throw e;
+  }
+}
+
+/** The hops of one picture fetch (fetchPicture), each failure said by its kind (`miss`). */
+async function fetchHops(
+  raw: string,
+  start: URL,
+  trusted: (hostname: string) => boolean,
+  limits: PictureLimits,
+  outside: boolean,
+  miss: (kind: PictureMiss) => null,
+): Promise<{ bytes: Buffer; type: string } | null> {
+  let url = start;
   const signal = AbortSignal.timeout(limits.timeoutMs);
   const deadline = Date.now() + limits.timeoutMs;
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!(await allowed(url, trusted))) return null;
+    if (!(await allowed(url, trusted))) return miss("not allowed");
     const here = url;
     // a hop that leaves the local network is always logged: the requests console lists every
     // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it). A hop
@@ -106,19 +156,22 @@ export async function fetchPicture(
       // a wait leaves a second of the fetch's own time for the picture itself
       { waitMs: () => deadline - Date.now() - 1_000 },
     );
-    if (!res) return null;
+    if (!res) return miss("refused");
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get("location");
-      if (!next) return null;
+      if (!next) return miss("other");
       url = new URL(next, url);
       continue;
     }
     if (!res.ok || !res.body) {
-      if (outside && (res.status === 404 || res.status === 410)) noteMiss(raw);
-      return null;
+      if (res.status === 404 || res.status === 410) {
+        if (outside) noteMiss(raw);
+        return miss("not there");
+      }
+      return miss(res.status === 429 || res.status === 503 ? "refused" : `answered ${res.status}`);
     }
     const length = Number(res.headers.get("content-length") ?? 0);
-    if (length > limits.maxBytes) return null;
+    if (length > limits.maxBytes) return miss("too big");
     const chunks: Uint8Array[] = [];
     let total = 0;
     const reader = res.body.getReader();
@@ -129,17 +182,17 @@ export async function fetchPicture(
       total += value.byteLength;
       if (total > limits.maxBytes) {
         await reader.cancel();
-        return null;
+        return miss("too big");
       }
       chunks.push(value);
     }
     const bytes = Buffer.concat(chunks);
     const declared = mediaType(res.headers.get("content-type"));
     const type = declared.startsWith("image/") ? declared : pictureType(bytes);
-    if (!type) return null;
+    if (!type) return miss("not a picture");
     return { bytes, type };
   }
-  return null;
+  return miss("other");
 }
 
 /** The renderer's ask: a picture as a data URL, small and quick. */

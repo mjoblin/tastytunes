@@ -28,6 +28,7 @@ import {
   READ_WAITING_ALL,
   VOLUME_DOWN_RATE,
   VOLUME_UP_RATE,
+  pictureLine,
 } from "./displayServer";
 
 const TOKEN = "tok-123";
@@ -1430,5 +1431,21 @@ describe("the covers past the streamer's picture", () => {
   it("keys the playing track as the log keys it, and never a station", () => {
     expect(playingCoverKey(snapshot)).toBe(playKey("Song", "Band", "Record"));
     expect(playingCoverKey(station("Band - Song"))).toBeNull();
+  });
+});
+
+describe("the log's line for a minute's pictures", () => {
+  it("counts each picture once, the archive's not there apart from the failures and their kinds", () => {
+    const notes = new Map([
+      ["not there", new Set(["a", "b"])],
+      ["refused", new Set(["c"])],
+      ["out of time", new Set(["d", "e"])],
+    ]);
+    expect(pictureLine(notes)).toBe(
+      "a page's pictures in the last minute: 2 not there, 3 failed (1 refused, 2 out of time), 0 not handed out, 0 slower than 5 s",
+    );
+    expect(pictureLine(new Map())).toBe(
+      "a page's pictures in the last minute: 0 not there, 0 failed, 0 not handed out, 0 slower than 5 s",
+    );
   });
 });

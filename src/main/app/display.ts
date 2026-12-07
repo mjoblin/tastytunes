@@ -40,7 +40,7 @@ import { jsonFileStore } from "../data/jsonStore";
 import { carriedNone, withCarried } from "../data/savedChecks";
 import { getPlaylists } from "../data/playlists";
 import { getFavorites } from "../data/favorites";
-import { artHostTrust, fetchPicture } from "../lookups/artFetch";
+import { artHostTrust, fetchPicture, whyMissing } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
 import { fetchLyrics } from "../lookups/lyrics";
 import { wantedRadioCover } from "../lookups/radioCover";
@@ -677,6 +677,8 @@ export const displayServer = new DisplayServer({
     const host = connectedHost();
     return artThumb(url, tier, url, artHostTrust(host), isDeviceArt(url, host));
   },
+  // why a page's picture didn't come, for the server's log line
+  pictureWhy: (url) => whyMissing(url),
   // the window's own question, a show: a page never rebuilds an index
   trackInfo: (query) => lookupMediaInfo(connectedHost(), query, "show"),
   analysis: (key) => audioAnalysisGet(key),

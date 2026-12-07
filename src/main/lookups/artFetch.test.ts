@@ -146,3 +146,36 @@ describe("the archive's refusal", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+// Why a picture didn't come, for the display server's log line: "not there" apart from a failure
+// and its kind; a picture that came forgets an earlier failure.
+describe("why a picture didn't come", () => {
+  let status = 200;
+  beforeEach(async () => {
+    status = 200;
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(status === 200 ? "x" : null, {
+          status,
+          headers: { "content-type": "image/jpeg" },
+        }),
+      ),
+    );
+    vi.resetModules();
+    ({ fetchPicture } = await import("./artFetch"));
+  });
+  it("says not there, a server's answer, or nothing once the picture comes", async () => {
+    const { whyMissing } = await import("./artFetch");
+    const a = "https://coverartarchive.org/release-group/gone/front-250";
+    status = 404;
+    await fetchPicture(a, trusted, limits);
+    expect(whyMissing(a)).toBe("not there");
+    const b = "http://192.168.1.20:8050/art/9.jpg";
+    status = 500;
+    await fetchPicture(b, trusted, limits);
+    expect(whyMissing(b)).toBe("answered 500");
+    status = 200;
+    expect(await fetchPicture(b, trusted, limits)).not.toBeNull();
+    expect(whyMissing(b)).toBeNull();
+  });
+});

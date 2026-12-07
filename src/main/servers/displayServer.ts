@@ -113,6 +113,8 @@ export interface DisplayDeps {
   /** A picture's small copy at a tier of the window's thumbnail cache (lookups/artThumbs), for a
    *  list's row or card: made once and kept, a picture that can't be resized as it came. */
   thumb(url: string, tier: ArtTier): Promise<{ bytes: Buffer; type: string } | null>;
+  /** Why a picture didn't come, for the log's line (lookups/artFetch whyMissing); null unknown. */
+  pictureWhy?(url: string): string | null;
   /** The library file a query names, as the window's Info finds it (a show: no index rebuilt). */
   trackInfo(query: MediaInfoQuery): Promise<MediaInfoTarget | null>;
   /** A stored analysis by its content key. */
@@ -188,6 +190,20 @@ export const MAX_ART_IDS = 2 * LINE_PICTURES_MAX + 1;
 export const MAX_COVER_IDS = 24;
 /** A page's picture slower than this is noted in the log (notePicture). */
 const PICTURE_SLOW_MS = 5_000;
+
+/** The log's line for a minute's pictures by what became of them (notePicture), each picture once:
+ *  "3 not there, 2 failed (1 refused, 1 out of time), 0 not handed out, 0 slower than 5 s". */
+export function pictureLine(notes: ReadonlyMap<string, ReadonlySet<string>>): string {
+  const n = (k: string): number => notes.get(k)?.size ?? 0;
+  const apart = new Set(["not there", "not handed out", "slow"]);
+  const failed = [...notes].filter(([k]) => !apart.has(k)).map(([k, ids]) => `${ids.size} ${k}`);
+  const failedN = [...notes].filter(([k]) => !apart.has(k)).reduce((a, [, ids]) => a + ids.size, 0);
+  return (
+    `a page's pictures in the last minute: ${n("not there")} not there, ${failedN} failed` +
+    (failed.length ? ` (${failed.join(", ")})` : "") +
+    `, ${n("not handed out")} not handed out, ${n("slow")} slower than ${PICTURE_SLOW_MS / 1000} s`
+  );
+}
 
 /** The addresses reads handed pages, kept to serve their pictures: a library's every cover (the
  *  index's pools) and then some. */
@@ -1064,26 +1080,27 @@ export class DisplayServer {
     const address = url.searchParams.get("u") ?? "";
     const id = artIdOf(address);
     if (this.readIds.get(id) !== address) {
-      this.notePicture("unknown");
+      this.notePicture("not handed out", id);
       return this.refuse(res, 404);
     }
     return this.picture(res, id, url.searchParams.get("size"));
   }
 
-  /** WHAT BECAME OF A PAGE'S PICTURES, SAID IN THE LOG (0.18.0): a minute's pictures the app
-   *  couldn't fetch, those asked for that no read had handed out, and those slower than
-   *  PICTURE_SLOW_MS, in one line a minute at most, so a screen's empty covers say why. */
-  private pictureNotes = { missed: 0, unknown: 0, slow: 0 };
+  /** WHAT BECAME OF A PAGE'S PICTURES, SAID IN THE LOG (0.18.0): in one line a minute at most, a
+   *  minute's pictures the archive doesn't have ("not there") apart from those that failed, by the
+   *  failure's kind (lookups/artFetch whyMissing: refused, out of time, unreachable, ...), those
+   *  asked for that no read had handed out, and those slower than PICTURE_SLOW_MS; each picture
+   *  counted once, however often the page asked it again. So a screen's empty covers say why. */
+  private pictureNotes = new Map<string, Set<string>>();
   private pictureSay: ReturnType<typeof setTimeout> | null = null;
-  private notePicture(kind: "missed" | "unknown" | "slow"): void {
-    this.pictureNotes[kind]++;
+  private notePicture(kind: string, id: string): void {
+    const ids = this.pictureNotes.get(kind) ?? new Set<string>();
+    ids.add(id);
+    this.pictureNotes.set(kind, ids);
     if (this.pictureSay) return;
     this.pictureSay = setTimeout(() => {
-      const { missed, unknown, slow } = this.pictureNotes;
-      this.deps.log(
-        `a page's pictures in the last minute: ${missed} not fetched, ${unknown} not handed out, ${slow} slower than ${PICTURE_SLOW_MS / 1000} s`,
-      );
-      this.pictureNotes = { missed: 0, unknown: 0, slow: 0 };
+      this.deps.log(pictureLine(this.pictureNotes));
+      this.pictureNotes = new Map();
       this.pictureSay = null;
     }, 60_000);
     this.pictureSay.unref?.();
@@ -1099,8 +1116,8 @@ export class DisplayServer {
       : isTier(size) && !url.startsWith(PICKED_ART)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
-    if (url && !got) this.notePicture("missed");
-    else if (url && Date.now() - asked > PICTURE_SLOW_MS) this.notePicture("slow");
+    if (url && !got) this.notePicture(this.deps.pictureWhy?.(url) ?? "failed", id);
+    else if (url && Date.now() - asked > PICTURE_SLOW_MS) this.notePicture("slow", id);
     if (!got) {
       this.base(res, 404);
       return void res.end();
