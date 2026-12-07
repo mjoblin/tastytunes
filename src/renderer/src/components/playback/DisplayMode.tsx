@@ -504,13 +504,15 @@ function useHeldArt(art: string | null, changing: boolean): string | null {
 
 /**
  * THE SLEEVE'S WORDS, sized by the screen's shorter side between a floor and a ceiling: one home
- * for the text and for the lyric's room below (TEXT_H), which reckons their height. The artist
- * climbs at 2.6vmin (0.18.0; it was 2.2): a small tablet's (744 px, 19 px) reads nearer
- * the window's Now Playing, while a phone keeps the 15 px floor its own layout counts on
- * (styles.css --phone-details) and a large screen stops at 26 px, under the title's 52.
+ * for the text and for the lyric's room below (TEXT_H), which reckons their height. The artist is
+ * 7 px and 2vmin (0.18.0; it was 2.2vmin alone): the fixed part lifts a small tablet's (744 px,
+ * 22 px) more than a steeper slope would, a phone stays at the 15 px floor its own layout counts on
+ * (styles.css --phone-details), and a large screen stops at 26 px, under the title's 52. A page
+ * can't see a screen's physical size (tablets alike draw two device pixels a CSS pixel), so the
+ * smallest tablet's words still read physically smaller than a large one's.
  */
 const TITLE_SIZE = "clamp(26px, 4.5vmin, 52px)";
-const ARTIST_SIZE = "clamp(15px, 2.6vmin, 26px)";
+const ARTIST_SIZE = "clamp(15px, calc(7px + 2vmin), 26px)";
 
 /**
  * THE LYRIC'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
