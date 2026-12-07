@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { UserRound } from "lucide-react";
 import { TIES_SHOWN, type ArtistTie } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -12,11 +13,12 @@ export type TieCard = ArtistTie & { line?: string };
 
 /**
  * THE ARTISTS AROUND AN ARTIST (0.18.0, Liner Notes' Artist tab): who influenced them, who they
- * influenced, who they've worked with, each drawn as an artist, a small card with their face and
- * their name (and a line saying how, where there is one), in a row that scrolls sideways as the
- * discography's covers do. The order is the answer's (the library's first); those the library
- * lacks are dimmed and grey, as the discography shows albums it lacks. TIES_SHOWN, then "+N"
- * opens the rest in place. A touch holds the screen on them, by their MusicBrainz id where known.
+ * influenced, who they've worked with, who their listeners also play, each drawn as an artist, a
+ * small card with their face and their name (and a line saying how, where there is one). One row,
+ * as many as fit the width, then "Show more" opens the rest wrapped beneath (TIES_SHOWN at most)
+ * and "Show less" closes them, so the tab only ever scrolls up and down. The order is the
+ * answer's (the library's first); those the library lacks are dimmed and grey, as the discography
+ * shows albums it lacks. A touch holds the screen on them, by their MusicBrainz id where known.
  */
 export function ArtistTies({
   label,
@@ -32,16 +34,35 @@ export function ArtistTies({
   cardAttr: `data-${string}`;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const [all, setAll] = useState(false);
-  if (ties.length === 0) return null;
-  const shown = all ? ties : ties.slice(0, TIES_SHOWN);
-  const more = ties.length - shown.length;
   // a line under the name wants a wider card, its face cropped from the top
   const wide = ties.some((t) => t.line);
+  const [open, setOpen] = useState(false);
+  // closed again when the section is about someone else
+  const who = ties.map((t) => t.name).join("\u0000");
+  useEffect(() => setOpen(false), [who]);
+  // how many cards one row holds: the cards are a fixed width, so the row's width says it
+  const row = useRef<HTMLDivElement | null>(null);
+  const [perRow, setPerRow] = useState(ties.length);
+  useLayoutEffect(() => {
+    const el = row.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const card = wide ? WIDE_PX : CARD_PX;
+    const fit = (): void =>
+      setPerRow(Math.max(1, Math.floor((el.clientWidth + GAP_PX) / (card + GAP_PX))));
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, [wide]);
+  if (ties.length === 0) return null;
+  const all = ties.slice(0, TIES_SHOWN);
+  const shown = open ? all : all.slice(0, perRow);
+  const beyond = ties.length - all.length;
+  const page = onDisplayPage();
   return (
     <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
       <div className="microlabel text-dim">{label}</div>
-      <div className="flex gap-3 overflow-x-auto -mx-1 px-1 pb-1.5 [scrollbar-width:thin]">
+      <div ref={row} className="flex flex-wrap gap-x-3 gap-y-4" data-ties-open={open || undefined}>
         {shown.map((t) => (
           <button
             key={t.name}
@@ -74,20 +95,30 @@ export function ArtistTies({
             )}
           </button>
         ))}
-        {more > 0 && (
-          <button
-            type="button"
-            onClick={() => setAll(true)}
-            aria-label={`${more} more`}
-            className="h-[76px] w-14 shrink-0 rounded-[6px] ring-1 ring-edge2 text-[12px] text-faint hover:text-ink hover:ring-accent/50 transition-colors tabular-nums"
-          >
-            +{more}
-          </button>
-        )}
       </div>
+      {all.length > perRow && (
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          data-ties-more
+          className={cx(
+            "self-start text-faint hover:text-ink transition-colors",
+            page ? "py-2 text-[13px]" : "text-[11.5px]",
+          )}
+        >
+          {open ? "Show less" : `Show ${all.length - perRow} more`}
+        </button>
+      )}
+      {open && beyond > 0 && <div className="text-[11.5px] text-faint">{`And ${beyond} more`}</div>}
     </section>
   );
 }
+
+/** A card's width, a card with a line's, and the gap between them (the row's gap-x-3). */
+const CARD_PX = 76;
+const WIDE_PX = 120;
+const GAP_PX = 12;
 
 /** A related artist's face: the app's own photo of them where it has one (lib/artistPictures,
  *  asking nothing), else the picture their answer brought, else the artist icon; dimmed and grey
