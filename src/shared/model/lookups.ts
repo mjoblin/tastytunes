@@ -392,9 +392,24 @@ export interface AlbumOfGroup {
 
 /** INFLUENCES AND FOLLOWERS (0.18.0, the Artist tab): who an artist names as an influence and who
  *  names them, each marked when the library has them. */
+/** A related artist on Liner Notes' Artist tab (0.18.0): who they are, whether the library has
+ *  them, and, for the ones shown, their MusicBrainz id (a touch holds the screen on them by it) and
+ *  a picture standing in for their photo. */
+export interface ArtistTie {
+  name: string;
+  inLibrary: boolean;
+  mbid?: string | null;
+  image?: string | null;
+}
+
+/** How many related artists a section shows before its "+N". */
+export const TIES_SHOWN = 12;
+
 export interface ArtistInfluences {
-  influences: Array<{ name: string; qid: string; inLibrary: boolean }>;
-  followers: Array<{ name: string; qid: string; inLibrary: boolean }>;
+  /** Who they name as an influence, the library's first. */
+  influences: Array<ArtistTie & { qid: string }>;
+  /** Who names them as an influence, the library's first. */
+  followers: Array<ArtistTie & { qid: string }>;
 }
 
 /** An album's sound as measured (0.18.0, "sounds like, in your library"): the means of its

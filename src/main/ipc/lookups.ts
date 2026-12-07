@@ -2,7 +2,8 @@ import { soundsLike } from "../lookups/soundsLike";
 import { genresOfGroup, keptGenres } from "../lookups/groupGenres";
 import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
-import { followersOf } from "../lookups/influences";
+import { followersOf, peopleOf } from "../lookups/influences";
+import { COMMONS } from "../lookups/commons";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -17,6 +18,7 @@ import type {
   TrackInfoQuery,
   WdRef,
 } from "@shared/model";
+import { TIES_SHOWN } from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken } from "../data/persist";
 import { encryptsHere, getSecret, secretHint, setSecret } from "../data/secrets";
@@ -373,11 +375,24 @@ export function registerLookupsIpc(): void {
     const library = new Set(
       mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))),
     );
-    const mark = (refs: readonly WdRef[]) =>
-      refs.flatMap((r) =>
+    // each list the library's first (one home for the order: the tab only cuts it), and the ones
+    // it shows given their MusicBrainz id and a picture, one query of Wikidata for both lists
+    const mark = (refs: readonly WdRef[]) => {
+      const all = refs.flatMap((r) =>
         r.name ? [{ name: r.name, qid: r.id, inLibrary: library.has(nameKey(r.name)) }] : [],
       );
-    return { influences: mark(info.wikidataFacts?.influences ?? []), followers: mark(followers) };
+      return [...all.filter((t) => t.inLibrary), ...all.filter((t) => !t.inLibrary)];
+    };
+    const influences = mark(info.wikidataFacts?.influences ?? []);
+    const named = mark(followers);
+    const shown = [...influences.slice(0, TIES_SHOWN), ...named.slice(0, TIES_SHOWN)];
+    const who = await peopleOf(
+      shown.map((t) => t.qid),
+      COMMONS,
+    );
+    const dressed = (list: typeof influences) =>
+      list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t));
+    return { influences: dressed(influences), followers: dressed(named) };
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
   // the albums' kept genres (lookups/groupGenres), asking nothing as it is read

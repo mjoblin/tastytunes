@@ -1,44 +1,27 @@
 import { useEffect, useState } from "react";
 import type { WorkedWith as WorkedWithRow } from "@shared/model";
 import { tt } from "@/api";
-import { useStore } from "@/store";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { ArtistTies } from "./ArtistTies";
 
 /**
  * WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4), under the artist's albums: the other
  * artists in the library who share a person with them (a producer, a player, a writer on both),
  * or whose albums a person on theirs made, each saying who links them. Read by main from the
- * credits of the library's matched albums, asking nothing; a row holds the screen on that artist.
+ * credits of the library's matched albums, asking nothing; each an artist card (ArtistTies) that
+ * holds the screen on that artist.
  */
 export function WorkedWith({ name }: { name: string }): React.JSX.Element | null {
   const rows = useWorkedWith(name);
-  const setLinerHold = useStore((s) => s.setLinerHold);
   if (!rows?.length) return null;
+  // each an artist card (ArtistTies), the line under the name saying who links them
   return (
-    <section
-      className="liner-arrives flex flex-col gap-2.5 pt-2"
-      data-liner-worked-with={rows.length}
-    >
-      <div className="microlabel text-dim">Worked with</div>
-      <div className="flex flex-wrap gap-2">
-        {rows.map((r) => (
-          <button
-            key={r.artist}
-            type="button"
-            onClick={() => setLinerHold({ artist: r.artist })}
-            className="flex flex-col items-start gap-0.5 rounded-xl ring-1 ring-edge2 bg-veil px-3 py-2 text-left hover:ring-accent/50 motion-safe:active:scale-95 transition-all max-w-[260px]"
-            data-liner-worked-with-artist={r.artist}
-          >
-            <span className="text-[13px] text-accent leading-tight truncate max-w-full">
-              {r.artist}
-            </span>
-            <span className="text-[11.5px] text-faint leading-snug line-clamp-2">
-              {linkLine(r)}
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
+    <ArtistTies
+      label="Worked with"
+      ties={rows.map((r) => ({ name: r.artist, inLibrary: true, line: linkLine(r) }))}
+      attrs={{ "data-liner-worked-with": rows.length }}
+      cardAttr="data-liner-worked-with-artist"
+    />
   );
 }
 

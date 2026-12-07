@@ -52,3 +52,94 @@ export async function followersOf(qid: string): Promise<WdRef[] | null> {
   cache.set(qid, { rows, at: Date.now() });
   return rows;
 }
+
+/** What the Artist tab needs of a related artist's Wikidata entry: their MusicBrainz id (P434),
+ *  and a picture to stand in for their photo (P18, a Commons file). */
+export interface WdPerson {
+  mbid: string | null;
+  image: string | null;
+}
+
+/** How long a person's id and picture stand before they're asked again. */
+const PEOPLE_STAND_MS = 30 * 24 * 60 * 60 * 1000;
+/** A card's picture: Commons serves the file at this width. */
+const PERSON_IMAGE_PX = 320;
+/** The most entries one query names. */
+const PEOPLE_PER_ASK = 50;
+
+const people = new DiskCache<WdPerson & { at: number }>("wikidataPeople", 5000);
+
+/** The query's rows as people by entry id: the first MusicBrainz id and picture each has, a
+ *  picture's Commons address given at a card's size. An entry the rows leave out has neither. */
+export function peopleIn(body: unknown, commons: string): Map<string, WdPerson> {
+  const out = new Map<string, WdPerson>();
+  const bindings =
+    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
+      ? body.results.bindings
+      : [];
+  for (const b of bindings) {
+    if (!isRecord(b) || !isRecord(b.item)) continue;
+    const id = /\/(Q\d+)$/.exec(String(b.item.value ?? ""))?.[1];
+    if (!id) continue;
+    const had = out.get(id) ?? { mbid: null, image: null };
+    const mbid = isRecord(b.mbid) ? String(b.mbid.value ?? "") : "";
+    const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
+    const file = /Special:FilePath\/(.+)$/.exec(img)?.[1];
+    out.set(id, {
+      mbid: had.mbid ?? (/^[0-9a-f-]{36}$/i.test(mbid) ? mbid.toLowerCase() : null),
+      image:
+        had.image ??
+        (file
+          ? `${commons}/wiki/Special:FilePath/${encodeURIComponent(decodeSafely(file))}?width=${PERSON_IMAGE_PX}`
+          : null),
+    });
+  }
+  return out;
+}
+
+const decodeSafely = (s: string): string => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/**
+ * WHO THE RELATED ARTISTS ARE, FOR THE ARTIST TAB'S CARDS (0.18.0): each shown entry's MusicBrainz
+ * id, so a touch holds the screen on them by it and never a namesake, and its picture, to stand in
+ * until the app has their own photo (decision 0013: the photo an artist's answer keeps is theirs,
+ * and the cards read it first). Kept, else one query of the service for all of them (fifty to a
+ * query), kept 30 days; an entry a failed query left unasked is simply bare this time.
+ */
+export async function peopleOf(
+  qids: readonly string[],
+  commons: string,
+): Promise<Map<string, WdPerson>> {
+  const out = new Map<string, WdPerson>();
+  const ask: string[] = [];
+  for (const q of new Set(qids)) {
+    if (!/^Q\d+$/.test(q)) continue;
+    const kept = people.get(q);
+    if (kept && Date.now() - kept.at < PEOPLE_STAND_MS)
+      out.set(q, { mbid: kept.mbid, image: kept.image });
+    else ask.push(q);
+  }
+  for (let i = 0; i < ask.length; i += PEOPLE_PER_ASK) {
+    const batch = ask.slice(i, i + PEOPLE_PER_ASK);
+    const values = batch.map((q) => `wd:${q}`).join(" ");
+    const query = `SELECT ?item ?mbid ?img WHERE { VALUES ?item { ${values} } OPTIONAL { ?item wdt:P434 ?mbid } OPTIONAL { ?item wdt:P18 ?img } }`;
+    const got = await getJson(
+      "wikidata",
+      `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
+    );
+    if (got.kind !== "ok") continue;
+    const found = peopleIn(got.body, commons);
+    for (const q of batch) {
+      const p = found.get(q) ?? { mbid: null, image: null };
+      people.set(q, { ...p, at: Date.now() });
+      out.set(q, p);
+    }
+  }
+  return out;
+}
