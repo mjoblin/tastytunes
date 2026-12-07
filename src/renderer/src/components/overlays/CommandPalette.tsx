@@ -29,8 +29,7 @@ export function CommandPalette(): React.JSX.Element {
   const setInfoOpen = useStore((s) => s.setInfoOpen);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
-  const setArtistOpen = useStore((s) => s.setArtistOpen);
-  const setContextTab = useStore((s) => s.setContextTab);
+  const openLinerNotes = useStore((s) => s.openLinerNotes);
 
   const connection = useStore((s) => s.connection);
   const systemPower = useStore((s) => s.systemPower);
@@ -73,8 +72,7 @@ export function CommandPalette(): React.JSX.Element {
         setInfoOpen,
         setDisplayMode,
         setLyricsOpen,
-        setArtistOpen,
-        setContextTab,
+        openLinerNotes,
         systemPower,
         sources,
         presets,
@@ -123,8 +121,7 @@ export function CommandPalette(): React.JSX.Element {
       saveSettings,
       showToast,
       setLyricsOpen,
-      setArtistOpen,
-      setContextTab,
+      openLinerNotes,
       setScreen,
       setDiagnosticsOpen,
       setShortcutsOpen,
@@ -160,7 +157,6 @@ export function CommandPalette(): React.JSX.Element {
   const finding = q.length >= 2;
   const pools = useIndexPools(finding);
   const index = useLensIndex(pools ?? NO_POOLS);
-  const openLinerNotes = useStore((s) => s.openLinerNotes);
   const filtered = useMemo<Command[]>(() => {
     if (!finding) return commandMatches;
     const found = findInLibrary(index, query, 3);

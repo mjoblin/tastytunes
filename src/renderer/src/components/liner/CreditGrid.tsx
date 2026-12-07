@@ -82,9 +82,10 @@ export function CreditGrid({
                         className="text-left font-normal pr-4 py-[3px] max-w-[260px] truncate"
                         title={`${p.name}: ${p.roles.join(", ")}`}
                       >
-                        <PersonLink name={p.name} id={p.id} className="text-ink" />
-                        {/* the roles set a little apart from the name they follow */}
-                        <span className="ml-2 text-faint">{p.roles.slice(0, 3).join(", ")}</span>
+                        <PersonLink name={p.name} id={p.id} className="text-ink" />{" "}
+                        {/* the roles set a little apart from the name they follow, a real space
+                            beside the margin so the words copy and read as two */}
+                        <span className="ml-1 text-faint">{p.roles.slice(0, 3).join(", ")}</span>
                       </th>
                       {grid.tracks.map((t, i) => {
                         const cell = p.on.find((c) => c.track === i);

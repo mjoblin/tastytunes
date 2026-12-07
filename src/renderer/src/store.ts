@@ -376,10 +376,8 @@ interface TTState {
   displayMode: boolean;
   /** Lyrics drawer on the Now Playing screen (ephemeral, not persisted). */
   lyricsOpen: boolean;
-  /** Artist-context drawer on Now Playing (mutually exclusive with lyrics). */
-  artistOpen: boolean;
-  /** Active tab in the context drawer — remembered for the session only. */
-  contextTab: "artist" | "album" | "track" | "stream";
+  /** The Stream drawer on Now Playing (mutually exclusive with lyrics; overlays/StreamPanel). */
+  streamOpen: boolean;
   /** Per-screen list filters — session only; always visible in the screen's header box. */
   screenFilters: {
     queue: string;
@@ -537,7 +535,9 @@ interface TTState {
   clearDeadPreset: (id: number) => void;
   setScreen: (screen: Screen) => void;
   /** Opens Liner Notes holding on an album or an artist (their pages' way in), or following. */
-  openLinerNotes: (hold: LinerHold | null) => void;
+  /** Liner Notes, held on an album or an artist, or (null) following the music; on `tab` where
+   *  given (the palette's About the artist, the album, the track), else the one it opens on. */
+  openLinerNotes: (hold: LinerHold | null, tab?: LinerTab) => void;
   /** Holds Liner Notes where it is, or (null) has it follow the music again. */
   setLinerHold: (hold: LinerHold | null) => void;
   /** The screen letting go of a hold on its own (the album held began playing): no history step,
@@ -576,8 +576,7 @@ interface TTState {
   setPaletteOpen: (open: boolean) => void;
   setDisplayMode: (on: boolean) => void;
   setLyricsOpen: (open: boolean) => void;
-  setArtistOpen: (open: boolean) => void;
-  setContextTab: (tab: "artist" | "album" | "track" | "stream") => void;
+  setStreamOpen: (open: boolean) => void;
   setScreenFilter: (screen: keyof TTState["screenFilters"], text: string) => void;
   /** Navigate to the Library opened at a specific node (Favorites → album). */
   openInLibrary: (target: Omit<LibraryNodeTarget, "nonce">) => void;
@@ -774,8 +773,7 @@ export const useStore = create<TTState>((set, get) => ({
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
-  artistOpen: false,
-  contextTab: "artist",
+  streamOpen: false,
   screenFilters: {
     queue: "",
     presets: "",
@@ -959,12 +957,12 @@ export const useStore = create<TTState>((set, get) => ({
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too
-  openLinerNotes: (linerHold) =>
+  openLinerNotes: (linerHold, tab) =>
     set((s) => ({
       ...navTo(s, "liner-notes"),
       screen: "liner-notes",
       linerHold,
-      linerTab: linerTabOf(linerHold),
+      linerTab: tab ?? linerTabOf(linerHold),
     })),
   // a change of tab or of what the screen holds is a step Back retraces, as a screen is
   setLinerHold: (linerHold) =>
@@ -1018,10 +1016,9 @@ export const useStore = create<TTState>((set, get) => ({
   // the other here, so every opener (header buttons, future palette entries)
   // inherits the rule.
   setLyricsOpen: (lyricsOpen) =>
-    set(lyricsOpen ? { lyricsOpen, artistOpen: false } : { lyricsOpen }),
-  setArtistOpen: (artistOpen) =>
-    set(artistOpen ? { artistOpen, lyricsOpen: false } : { artistOpen }),
-  setContextTab: (contextTab) => set({ contextTab }),
+    set(lyricsOpen ? { lyricsOpen, streamOpen: false } : { lyricsOpen }),
+  setStreamOpen: (streamOpen) =>
+    set(streamOpen ? { streamOpen, lyricsOpen: false } : { streamOpen }),
   setScreenFilter: (screen, text) =>
     set((s) => ({ screenFilters: { ...s.screenFilters, [screen]: text } })),
   // The target is stamped with the nonce it belongs to — the consuming

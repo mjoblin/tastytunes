@@ -152,8 +152,7 @@ export type CommandContext = Pick<
   | "setInfoOpen"
   | "setDisplayMode"
   | "setLyricsOpen"
-  | "setArtistOpen"
-  | "setContextTab"
+  | "openLinerNotes"
   | "systemPower"
   | "sources"
   | "presets"
@@ -189,8 +188,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     setInfoOpen,
     setDisplayMode,
     setLyricsOpen,
-    setArtistOpen,
-    setContextTab,
+    openLinerNotes,
     systemPower,
     sources,
     presets,
@@ -518,11 +516,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: UserRound,
         keywords: "artist bio wikipedia musicbrainz context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("artist");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "artist"),
       });
     }
     // Heart the current track — same content-only entry as the Now Playing
@@ -560,11 +555,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: Disc3,
         keywords: "album release year label credits context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("album");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "album"),
       });
     }
     if (settings.artistInfo && !npMeta.isRadio && npMeta.subtitle && npMeta.title) {
@@ -574,11 +566,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: AudioLines,
         keywords: "track credits performers musicians personnel writers context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("track");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "track"),
       });
     }
   }

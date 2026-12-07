@@ -199,7 +199,7 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
           else if (s.tipsOpen) s.setTipsOpen(false);
           else if (s.infoOpen) s.setInfoOpen(false);
           else if (s.lyricsOpen) s.setLyricsOpen(false);
-          else if (s.artistOpen) s.setArtistOpen(false);
+          else if (s.streamOpen) s.setStreamOpen(false);
           else if (s.displayMode) s.setDisplayMode(false);
           else if (s.diagnosticsOpen) s.setDiagnosticsOpen(false);
           // nothing to close: Escape lets go of the keyboard, as a click does (lib/inputModality),

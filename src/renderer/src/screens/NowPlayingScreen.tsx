@@ -4,7 +4,7 @@ import {
   Captions,
   Disc3,
   Heart,
-  Info,
+  Activity,
   Library,
   ListMusic,
   ListOrdered,
@@ -39,7 +39,7 @@ import { useFadePresence } from "@/hooks/useFadePresence";
 import { LyricsPanel } from "@/components/overlays/LyricsPanel";
 import { LyricLine } from "@/components/playback/LyricLine";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
-import { ArtistPanel } from "@/components/overlays/ArtistPanel";
+import { StreamPanel } from "@/components/overlays/StreamPanel";
 import { NowPlayingWaveform, PlayingDrChip } from "@/components/media/Waveform";
 import { usePlayingAnalysis } from "@/components/media/waveformAnalysis";
 import { SceneCanvas } from "@/components/display/SceneCanvas";
@@ -82,8 +82,9 @@ export function NowPlayingScreen(): React.JSX.Element {
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
-  const artistOpen = useStore((s) => s.artistOpen);
-  const setArtistOpen = useStore((s) => s.setArtistOpen);
+  const streamOpen = useStore((s) => s.streamOpen);
+  const setStreamOpen = useStore((s) => s.setStreamOpen);
+  const openLinerNotes = useStore((s) => s.openLinerNotes);
   const {
     nowPlayingAlignH,
     nowPlayingAlignV,
@@ -218,7 +219,7 @@ export function NowPlayingScreen(): React.JSX.Element {
     (meta.title != null && meta.title !== "") || playState?.metadata?.station != null;
   // Quick fade on open/close — see useFadePresence for why 140ms.
   const lyricsFade = useFadePresence(lyricsAvailable && lyricsOpen);
-  const artistFade = useFadePresence(aboutAvailable && artistOpen);
+  const streamFade = useFadePresence(aboutAvailable && streamOpen);
 
   // The heart: content-only favoriting of whatever is playing. Shared with the
   // tray panel — the track/station/last-station asymmetry lives in the hook.
@@ -319,11 +320,11 @@ export function NowPlayingScreen(): React.JSX.Element {
   const empty = !meta.title && !meta.subtitle;
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
-  const drawersClosed = !lyricsOpen && !artistOpen;
+  const drawersClosed = !lyricsOpen && !streamOpen;
   // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
   const clickAway = useSidePanelClickAway(!drawersClosed, () => {
     setLyricsOpen(false);
-    setArtistOpen(false);
+    setStreamOpen(false);
   });
 
   // Titleless top band: preserves the header's vertical rhythm (and houses the
@@ -397,13 +398,15 @@ export function NowPlayingScreen(): React.JSX.Element {
             </button>
           )}
           {icons.about && (
+            // THE STREAM DRAWER (0.18.0): what the streamer is playing, its pulse; the notes it once
+            // held are the Liner Notes screen's, which the title opens
             <button
-              onClick={() => setArtistOpen(true)}
-              data-tip="Liner notes"
-              aria-label="Liner notes"
+              onClick={() => setStreamOpen(true)}
+              data-tip="Stream"
+              aria-label="Stream"
               className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
             >
-              <Info size={16} />
+              <Activity size={16} />
             </button>
           )}
         </div>
@@ -526,11 +529,15 @@ export function NowPlayingScreen(): React.JSX.Element {
           title={meta.title ?? "Track"}
           at={artMenu}
           onClose={() => setArtMenu(null)}
-          items={trackMenuItems(entryRef, {
-            openInLibrary: () => void openRefInLibrary(entryRef),
-            goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
-            addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
-          })}
+          items={[
+            ...trackMenuItems(entryRef, {
+              openInLibrary: () => void openRefInLibrary(entryRef),
+              goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
+              addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
+            }),
+            // the playing track's notes, as its title opens them
+            { label: "Open in Liner Notes", run: () => openLinerNotes(null) },
+          ]}
         />
       )}
       {artMenu && otherSong && (
@@ -565,7 +572,7 @@ export function NowPlayingScreen(): React.JSX.Element {
         />
       )}
       {lyricsFade.mounted && <LyricsPanel className={lyricsFade.faded} />}
-      {artistFade.mounted && <ArtistPanel className={artistFade.faded} />}
+      {streamFade.mounted && <StreamPanel className={streamFade.faded} />}
 
       {/* fixed alignment (settings-chosen) so the layout doesn't shift as track lengths change.
           The art+text pair is one inner unit: text always tops-out level with the art
@@ -735,7 +742,22 @@ export function NowPlayingScreen(): React.JSX.Element {
               )}
             >
               <h1 className="font-display font-bold text-[clamp(28px,4vw,46px)] leading-[1.08] tracking-tight text-balance">
-                {shownTrack.title}
+                {/* THE TITLE OPENS LINER NOTES (0.18.0), following the music on its Track tab, as
+                    the artist's name opens their page and the album's its own: each line of the
+                    block leads to its own place */}
+                {shownTrack.title ? (
+                  <button
+                    type="button"
+                    onClick={() => openLinerNotes(null)}
+                    data-tip="Open in Liner Notes"
+                    data-np-title-liner
+                    className="no-drag tip-bottom text-left hover:underline decoration-2 decoration-accent/50 underline-offset-[8px]"
+                  >
+                    {shownTrack.title}
+                  </button>
+                ) : (
+                  shownTrack.title
+                )}
               </h1>
               {shownTrack.subtitle && (
                 <div className="font-display text-[23px] leading-tight tracking-tight text-ink/80 truncate">

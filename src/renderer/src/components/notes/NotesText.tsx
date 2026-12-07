@@ -154,9 +154,10 @@ function CreditGroup({
       <div className="microlabel text-ink/80">{label}</div>
       {credits.map((c) => (
         <div key={`${c.role}|${c.name}`} className="text-[13px]">
-          <span className="text-faint">{c.role}</span>
-          {/* the name set a little apart from the role before it, as Who played what sets them */}
-          <span className="ml-2">
+          <span className="text-faint">{c.role}</span>{" "}
+          {/* the name set a little apart from the role before it, as Who played what sets them; a
+              real space beside the margin, so the words copy and read as two */}
+          <span className="ml-1">
             {name?.(c.name, c.id ?? null) ?? <span className="text-dim">{c.name}</span>}
           </span>
         </div>
