@@ -10,13 +10,13 @@ import {
   Maximize2,
   MicVocal,
   MoreHorizontal,
-  Radio,
   RadioTower,
   Sparkles,
   X,
   BookOpen,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { screenIcon } from "@/lib/screens";
 import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
@@ -491,7 +491,12 @@ export function NowPlayingScreen(): React.JSX.Element {
                 keyHint: "I",
                 onClick: () => setScreen("library"),
               },
-              { label: "Presets", icon: Radio, keyHint: "P", onClick: () => setScreen("presets") },
+              {
+                label: "Presets",
+                icon: screenIcon("presets"),
+                keyHint: "P",
+                onClick: () => setScreen("presets"),
+              },
               { label: "Radio", icon: RadioTower, keyHint: "R", onClick: () => setScreen("radio") },
               ...((queue?.items?.length ?? 0) > 0
                 ? [

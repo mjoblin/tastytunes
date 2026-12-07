@@ -52,7 +52,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { systemTheme } from "@/hooks/useTheme";
 import { activeSourceId, controlSet, deriveNowPlaying } from "@/lib/format";
-import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools } from "@/lib/screens";
+import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools, screenIcon } from "@/lib/screens";
 import { toggleInfo } from "@/lib/infoHotkey";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
@@ -352,7 +352,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
         label: p.name,
         group: "Presets",
         hint: `Preset ${p.id}`,
-        icon: Radio,
+        icon: screenIcon("presets"),
         keywords: "recall station",
         run: () => void tt.command({ type: "recallPreset", presetId: p.id as number }),
       });

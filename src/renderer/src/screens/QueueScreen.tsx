@@ -47,6 +47,7 @@ import {
   Play,
   Search,
   X,
+  BookmarkPlus,
 } from "lucide-react";
 import { queueContentHash, type QueueListItem } from "@shared/smoip";
 import { audioAnalysisKey, playlistFullSentence, presetVolumeKey } from "@shared/model";
@@ -70,7 +71,6 @@ import { trackMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { RowMenu } from "@/components/media/RowMenu";
 import { RowAction } from "@/components/media/RowAction";
-import { RadioPlus } from "@/components/media/RadioPlus";
 import { RowHeart } from "@/components/media/RowHeart";
 import { OrderHandle } from "@/components/controls/OrderHandle";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -688,7 +688,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 onClick={() => setSaveOpen(true)}
                 className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
               >
-                <RadioPlus size={16} />
+                <BookmarkPlus size={16} />
               </HeaderChip>
               {/* Destructive and not undoable (device state) → the confirm-popover
                 law. Clearing empties the visible list, so no toast (feedback

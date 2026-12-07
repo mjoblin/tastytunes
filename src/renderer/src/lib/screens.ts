@@ -10,7 +10,7 @@ import {
   ListMusic,
   ListOrdered,
   PictureInPicture2,
-  Radio,
+  Bookmark,
   RadioTower,
   Search,
 } from "lucide-react";
@@ -76,7 +76,10 @@ export const NAV_SCREENS: ScreenDef[] = [
   // browse when you do.
   { id: "search", label: "Search", icon: Search, key: "S" },
   { id: "library", label: "Library", icon: Library, key: "I" },
-  { id: "presets", label: "Presets", icon: Radio, key: "P" },
+  // Bookmark (0.18.0; the radio before, from when presets were mostly stations): a preset is a
+  // saved place to go back to, a station, an album or a playlist, and the Radio screen below it
+  // has the radio tower; saving to one is the bookmark with a plus
+  { id: "presets", label: "Presets", icon: Bookmark, key: "P" },
   // 'A' as in plAylists — S is the Search screen's, and P/L are long gone
   // (Presets, and L is a transport seek key). ListOrdered rather than
   // ListMusic: the queue owns that one, and a playlist IS a saved ordering.

@@ -15,7 +15,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import { Crosshair, Footprints, Library, Radio, RadioTower } from "lucide-react";
+import { Crosshair, Footprints, Library, RadioTower } from "lucide-react";
+import { screenIcon } from "@/lib/screens";
 import { isPreAmpMode, type PresetItem } from "@shared/smoip";
 import { presetVolumeHolds, presetVolumeKey } from "@shared/model";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
@@ -302,7 +303,7 @@ export function PresetsScreen(): React.JSX.Element {
     return (
       <EmptyState
         className="h-full"
-        icon={Radio}
+        icon={screenIcon("presets")}
         title="No presets"
         caption="Save radio stations or albums to a preset slot from their menus anywhere in the app and they'll appear here for one-click recall."
       >

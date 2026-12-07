@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Disc3, Folder, ListOrdered, Music, Radio, RadioTower, UserRound } from "lucide-react";
+import { Bookmark, Disc3, Folder, ListOrdered, Music, RadioTower, UserRound } from "lucide-react";
 import { ArtImage } from "@/components/media/ArtImage";
 import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
@@ -34,7 +34,8 @@ export const MEDIA_ART_FALLBACK: Record<
   artist: UserRound,
   station: RadioTower,
   playlist: ListOrdered,
-  preset: Radio,
+  // the Presets screen's own (lib/screens), drawn here without the registry
+  preset: Bookmark,
   folder: Folder,
 };
 
