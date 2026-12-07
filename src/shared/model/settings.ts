@@ -58,6 +58,10 @@ export const DISPLAY_SCENE_IDS = [
   "shuffle",
 ] as const;
 export type DisplayScene = (typeof DISPLAY_SCENE_IDS)[number];
+/** The Sleeve's text sizes, in percent, smallest first (Show's four A's): a few steps rather than
+ *  a free slider, each a layout tested on a phone, a small tablet, a large one and the window. */
+export const DISPLAY_TEXT_SIZES = [90, 100, 115, 130] as const;
+export type DisplayTextSize = (typeof DISPLAY_TEXT_SIZES)[number];
 /** A scene's declared setting value (slider, toggle or select). */
 export type SceneSettingValue = number | boolean | string;
 /** How a collection screen lays out its items. */
@@ -449,6 +453,10 @@ export interface AppSettings {
    *  Player), the Sleeve's first chip, before the format, as Now Playing wears it above its
    *  title. On by default. In-mode, beside Format. */
   displaySource: boolean;
+  /** The size of the Sleeve's words, in percent: the title, the artist and the lyric line, one of
+   *  DISPLAY_TEXT_SIZES. A screen across a room, or eyes that want more, reads them larger; 100 is
+   *  the size the screen gives them by itself. In-mode, under Show (a screen may keep its own). */
+  displayTextSize: DisplayTextSize;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
    *  sits in the band photosensitive people are warned about; its own switch, off by default
@@ -723,6 +731,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayProgress: true,
   displayFormat: true,
   displaySource: true,
+  displayTextSize: 100,
   displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,

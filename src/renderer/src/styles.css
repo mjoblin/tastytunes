@@ -1388,6 +1388,28 @@ html.display-page body {
     }
   }
 }
+/* A TEXT SIZE PICKED (Show's four A's, ScenePicker's SyncRow): the panel over the Sleeve, the
+   window's scene picker or a screen's Settings, turns see-through for a moment but for the A's,
+   so the words under the cover show at their new size, then comes back by itself. What is hidden
+   takes no touch meanwhile (a switch unseen is never turned by mistake). */
+[data-text-peek-host]:has([data-text-peek]) {
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-text-peek-host]:has([data-text-peek]) :has([data-display-text-size]) {
+  border-color: transparent;
+  background-color: transparent;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+[data-text-peek-host]:has([data-text-peek])
+  :not(:has([data-display-text-size]), [data-display-text-size], [data-display-text-size] *) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
 .display-page [data-controls-shown] [data-display-scene-toast] {
   bottom: 13rem;
 }
@@ -1560,10 +1582,10 @@ html.display-page body {
    hung under it are centered together in the room above the lyric's band, never under the top
    buttons (and the island). The lyric takes the width, and with the clock on it rises a band,
    clear of the clock in its corner. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so
-   !important. */
+   !important. The details' room grows with the text size (DisplayMode's --sleeve-text). */
 @media (max-width: 520px) and (orientation: portrait) {
   .display-page [data-display-stack] {
-    --phone-details: 186px;
+    --phone-details: calc(186px * var(--sleeve-text, 1));
     --phone-band: 150px;
     --display-art: min(80vw, 40dvh) !important;
     --display-lift: calc(
@@ -1638,7 +1660,7 @@ html.display-page body {
 }
 @media (max-width: 520px) and (orientation: portrait) and (max-height: 640px) {
   .display-page [data-display-stack] {
-    --phone-details: 130px;
+    --phone-details: calc(130px * var(--sleeve-text, 1));
   }
   .display-page [data-display-badges] {
     display: none;

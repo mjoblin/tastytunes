@@ -148,6 +148,7 @@ export function ScenePanel({
               draws under it, so its rounded corners always show */}
           <div
             data-page-scenes
+            data-text-peek-host
             className="absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col rounded-2xl bg-panel/90 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none"
           >
             {/* its tabs (or, with no scenes here, its one name) and its close, as the list's are */}

@@ -1,4 +1,4 @@
-import type { AppSettings } from "@shared/model";
+import { DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
 
@@ -26,6 +26,7 @@ const OWN = {
   displayProgress: isBool,
   displayFormat: isBool,
   displaySource: isBool,
+  displayTextSize: (v: unknown) => DISPLAY_TEXT_SIZES.some((s) => s === v),
   // the window's switch is Display mode's corner button, which the page doesn't draw: the page's
   // is a line of its own in Settings (ScenePicker's SyncRow)
   displayLyrics: isBool,

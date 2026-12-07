@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Disc3, Layers, SlidersHorizontal } from "lucide-react";
-import type { DisplayScene } from "@shared/model";
+import { DISPLAY_TEXT_SIZES, type DisplayScene, type DisplayTextSize } from "@shared/model";
 import { cx } from "@/lib/format";
 import { useStore } from "@/store";
 import { Segmented } from "@/components/controls/Segmented";
@@ -101,6 +101,7 @@ export function ScenePicker({
   return (
     <div
       data-display-scenes
+      data-text-peek-host
       onClick={(e) => e.stopPropagation()}
       // the panel is as wide as five tiles and no wider (three rows of them; seven to a row
       // before), whatever the chosen scene's reading and settings need: sized to its content,
@@ -378,6 +379,16 @@ function RangeSlider({
   );
 }
 
+/** Each text size's name, for its A's tip and for a screen reader. */
+const TEXT_SIZE_NAME: Record<DisplayTextSize, string> = {
+  90: "Smaller",
+  100: "Standard",
+  115: "Larger",
+  130: "Largest",
+};
+/** How long the panel stays see-through after a size is picked. */
+const TEXT_PEEK_MS = 1800;
+
 /** The All scenes rows (the finish, the corners, the drops, the sync), also the page's on another
  *  screen (display/ScenePanel), where a change stays on that screen. There they are sized for a
  *  finger (`touch`): the same rows and words, each control on its own line under its label. */
@@ -413,6 +424,23 @@ export function SyncRow({
   const source = useStore((s) => s.settings.displaySource ?? true);
   const lyricsFound = useStore((s) => s.settings.lyrics);
   const lyricLine = useStore((s) => s.settings.displayLyrics);
+  const textSize = useStore((s) => s.settings.displayTextSize ?? 100);
+  // a size picked: the panel over the Sleeve turns see-through for a moment but for the A's, so
+  // the words show at their new size (styles.css, A TEXT SIZE PICKED); another pick holds it
+  const [peek, setPeek] = useState(false);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (peekTimer.current) clearTimeout(peekTimer.current);
+    },
+    [],
+  );
+  const pickSize = (v: DisplayTextSize): void => {
+    void saveSettings({ displayTextSize: v });
+    setPeek(true);
+    if (peekTimer.current) clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => setPeek(false), TEXT_PEEK_MS);
+  };
   // the slider is answered locally: a save is an IPC round trip to disk, and a controlled value
   // that waits for it drags behind the thumb
   const [sync, setSync] = useState(value);
@@ -463,6 +491,7 @@ export function SyncRow({
   return (
     <div
       data-display-sync
+      data-text-peek={peek || undefined}
       className={
         touch
           ? "@container flex flex-col divide-y divide-edge text-[14px] text-dim"
@@ -563,6 +592,42 @@ export function SyncRow({
             />
             <span className="sr-only">Lyrics</span>
           </label>
+        </SettingLine>
+      )}
+      {/* the Sleeve's words larger or smaller, four A's growing as they do: a few sizes a finger
+          lands on, each one a layout seen on every screen (DisplayMode's SLEEVE'S WORDS) */}
+      {host === "display" && (
+        <SettingLine
+          label="Text"
+          hint="The size of the track's name and artist under the cover, and of the line being sung."
+          touch={touch}
+        >
+          <div data-display-text-size>
+            <Segmented
+              size={seg}
+              even
+              value={textSize}
+              options={DISPLAY_TEXT_SIZES.map((v, i) => ({
+                value: v,
+                label: "",
+                tip: TEXT_SIZE_NAME[v],
+                attrs: { "data-text-size": String(v) },
+                icon: (
+                  <>
+                    <span
+                      aria-hidden
+                      className="font-display leading-none"
+                      style={{ fontSize: touch ? 14 + 3 * i : 11 + 2 * i }}
+                    >
+                      A
+                    </span>
+                    <span className="sr-only">{TEXT_SIZE_NAME[v]}</span>
+                  </>
+                ),
+              }))}
+              onChange={pickSize}
+            />
+          </div>
         </SettingLine>
       )}
       {!sleeveOnly && (

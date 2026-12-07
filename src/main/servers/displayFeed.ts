@@ -73,6 +73,7 @@ export const SHOWN_SETTINGS = [
   "displayProgress",
   "displayFormat",
   "displaySource",
+  "displayTextSize",
   "displayCathodeFlicker",
   "displayShuffleOrder",
   "displayShuffleEvery",

@@ -151,6 +151,10 @@ export function DisplayMode(): React.JSX.Element {
   // the chips under the title, each kind a switch in Show: the source first, then the format
   const sourceChip = (settings.displaySource ?? true) ? shownText.source : null;
   const formatChips = (settings.displayFormat ?? true) ? shownText.badges : [];
+  // the words' size, Show's four A's (SLEEVE_TEXT): larger, the title keeps to two lines and the
+  // art makes room for them with or without a lyric
+  const textSize = settings.displayTextSize ?? 100;
+  const largerText = textSize > 100;
 
   // Enter OS fullscreen while mounted; leave on unmount. If the user exits
   // fullscreen (Esc), close display mode too. Not on a page on another screen (display/page),
@@ -203,6 +207,7 @@ export function DisplayMode(): React.JSX.Element {
         "fixed inset-0 z-40 bg-bg overflow-hidden no-drag",
         cursorIdle && "cursor-hidden",
       )}
+      style={sleeveText(textSize)}
       onMouseMove={onMouseMove}
       onClick={() => scenesOpen && setScenesOpen(false)}
     >
@@ -378,7 +383,7 @@ export function DisplayMode(): React.JSX.Element {
         <div
           data-display-stack
           className="relative h-full flex flex-col items-center justify-center px-16"
-          style={lyricRoom ? LYRIC_ROOM : undefined}
+          style={lyricRoom ? LYRIC_ROOM : largerText ? TEXT_ROOM : undefined}
         >
           {/* Lock the art in place across track changes: it's a fixed size, so
             we center it (nudged up to leave room for the text) and hang the
@@ -417,7 +422,10 @@ export function DisplayMode(): React.JSX.Element {
             >
               <div
                 data-display-title
-                className="font-display font-bold leading-tight tracking-tight text-balance"
+                className={cx(
+                  "font-display font-bold leading-tight tracking-tight text-balance",
+                  largerText && "line-clamp-2",
+                )}
                 style={{ fontSize: TITLE_SIZE }}
               >
                 {shownText.title ?? "Nothing playing"}
@@ -510,24 +518,48 @@ function useHeldArt(art: string | null, changing: boolean): string | null {
  * (styles.css --phone-details), and a large screen stops at 26 px, under the title's 52. A page
  * can't see a screen's physical size (tablets alike draw two device pixels a CSS pixel), so the
  * smallest tablet's words still read physically smaller than a large one's.
+ *
+ * Each is then scaled by the screen's text size (Show's four A's, --sleeve-text, set once on
+ * Display's root by sleeveText): after the floor and the ceiling, so a phone's words grow too (its
+ * layout's room for them grows with them, styles.css --phone-details), and 100 is the size above.
  */
-const TITLE_SIZE = "clamp(26px, 4.5vmin, 52px)";
-const ARTIST_SIZE = "clamp(15px, calc(7px + 2vmin), 26px)";
+const TITLE_SIZE = "calc(var(--sleeve-text, 1) * clamp(26px, 4.5vmin, 52px))";
+const ARTIST_SIZE = "calc(var(--sleeve-text, 1) * clamp(15px, calc(7px + 2vmin), 26px))";
+const LYRIC_SIZE = "calc(var(--sleeve-text, 1) * clamp(17px, 2.8vmin, 30px))";
+
+/** The text size's two parts, for Display's root: the scale, and the title's lines the room counts
+ *  (one at the screen's own size, where a long title may wrap as it always has; two when larger,
+ *  where the title stops at two lines, so the room below holds the longest). */
+function sleeveText(size: number): React.CSSProperties {
+  return {
+    "--sleeve-text": String(size / 100),
+    "--sleeve-title-lines": size > 100 ? "2" : "1",
+  } as React.CSSProperties;
+}
 
 /**
- * THE LYRIC'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
- * while a song's lyrics show (DisplayMode's lyricRoom), the art and the text hung beneath it keep
- * clear of the lyric's two lines above the bottom, gliding there and back as a song has them or
- * not. The art rises only as far as it must (never less than today's 7vmin) and shrinks only when
- * rising isn't enough, keeping 24px above it; on a tall screen nothing moves. The text's height is its usual one-line title, the artist and the format chips: a title
- * that wraps to two lines can still meet a two-line lyric on the shortest screens.
+ * THE TEXT'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
+ * the art and the text hung beneath it keep clear of what lies along the bottom, gliding there and
+ * back. The art rises only as far as it must (never less than its usual 7vmin) and shrinks only
+ * when rising isn't enough, keeping 24px above it; on a tall screen nothing moves. Made while a
+ * song's lyrics show (LYRIC_ROOM, clear of the lyric's two lines) and while the text is larger
+ * than the screen's own size (TEXT_ROOM, clear of the progress band); at the screen's own size
+ * without a lyric the art sits where it always has. The text's height is the title's counted
+ * lines (sleeveText), the artist and the format chips: at the screen's own size a title that wraps
+ * to two lines can still meet a two-line lyric on the shortest screens.
  */
-const TEXT_H = `(90px + 1.25 * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
-const LYRIC_H = "(64px + 2.75 * clamp(17px, 2.8vmin, 30px))";
-const LYRIC_ROOM = {
-  "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${LYRIC_H} - 40px)))`,
-  "--display-lift": `max(7vmin, calc(var(--display-art) / 2 + ${TEXT_H} + ${LYRIC_H} + 16px - 50dvh))`,
-} as React.CSSProperties;
+const TEXT_H = `(90px + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
+const LYRIC_H = `(64px + 2.75 * ${LYRIC_SIZE})`;
+/** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
+const FOOT_H = "40px";
+function textRoom(below: string): React.CSSProperties {
+  return {
+    "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`,
+    "--display-lift": `max(7vmin, calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
+  } as React.CSSProperties;
+}
+const LYRIC_ROOM = textRoom(LYRIC_H);
+const TEXT_ROOM = textRoom(FOOT_H);
 
 /**
  * The current synced line, floating above the progress bar. Absolutely
@@ -570,8 +602,9 @@ function DisplayLyric({
       >
         <div
           data-display-lyric-text
+          style={{ fontSize: LYRIC_SIZE }}
           className={cx(
-            "font-display text-[clamp(17px,2.8vmin,30px)] leading-snug line-clamp-2 text-balance transition-opacity duration-200",
+            "font-display leading-snug line-clamp-2 text-balance transition-opacity duration-200",
             visible ? "opacity-100" : "opacity-0",
             placeholder ? "text-faint" : "text-gold/90",
           )}
