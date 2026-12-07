@@ -136,8 +136,12 @@ export function AlbumRidge({
               {lines.map((_, j) => (
                 <mask key={j} id={`${maskId}-${j}`} maskUnits="userSpaceOnUse">
                   <rect x={0} y={0} width={W} height={H} fill="white" />
+                  {/* only the ridges in front that can reach it: a ridge rises AMP, so one more than
+                      AMP / ROW rows down never meets this line (all of them grew as the square) */}
                   {lines.map((front, i) =>
-                    i > j && front ? <path key={i} d={shape.area[i]!} fill="black" /> : null,
+                    i > j && (i - j) * ROW < AMP && front ? (
+                      <path key={i} d={shape.area[i]!} fill="black" />
+                    ) : null,
                   )}
                 </mask>
               ))}

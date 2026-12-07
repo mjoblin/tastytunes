@@ -221,10 +221,12 @@ function SheetSlot({
             {screen === "radio" && <PageRadio />}
           </SurfaceBoundary>
         </div>
-        {front && <PageSheetBar />}
+        {/* drawn underneath too (inert there), so a swipe's step lands still, the bar not
+            popping in and shortening the screen above it */}
+        {role !== "hidden" && <PageSheetBar />}
       </div>
       {front && <SheetBack screen={screen} />}
-      {front && (
+      {role !== "hidden" && (
         <CloseButton
           label={sheetCloseLabel(screen)}
           attrs={{ "data-page-liner-close": "" }}
@@ -481,10 +483,13 @@ function useSwipeHistory(
       const g = at.current;
       at.current = null;
       if (!g?.held) return;
+      // settling, as a lift short of the step: a swipe begun inside it had been put back mid-drag
+      settling.current = true;
       place(0, true);
       window.setTimeout(() => {
         unplace();
         setDrag(null);
+        settling.current = false;
       }, SETTLE_MS);
     },
   };

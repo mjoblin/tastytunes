@@ -25,8 +25,12 @@ export function SoundsLike({
   copy: TrackOnCopy | null;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  // measured again (a track analyzed, the summaries remade): asked again
-  const analysisEpoch = useStore((s) => s.analysisStatsEpoch);
+  // measured again (a track analyzed, the summaries remade): asked again, at most once a minute,
+  // since a sweep's tracks are told every second and a half and each ask reads every album
+  const analysisEpoch = useAtMostEvery(
+    useStore((s) => s.analysisStatsEpoch),
+    SOUNDS_LIKE_CALM_MS,
+  );
   const key = copy?.album.copy?.key ?? null;
   const [got, setGot] = useState<{ of: string; near: Near | null } | null>(null);
   const latest = useRef({ subject, copy });
@@ -115,3 +119,25 @@ const figures = (s: AlbumSound): string =>
   [s.dr > 0 ? `DR${s.dr}` : null, s.lufs != null ? `${s.lufs.toFixed(1)} LUFS` : null]
     .filter(Boolean)
     .join(" · ");
+
+/** The least time between two asks of Sounds like for new measurements. */
+const SOUNDS_LIKE_CALM_MS = 60_000;
+
+/** `value`, passed on at once the first time it changes and after that at most once every `ms`,
+ *  the last change within the wait passed on as it ends. */
+function useAtMostEvery<T>(value: T, ms: number): T {
+  const [shown, setShown] = useState(value);
+  const last = useRef(0);
+  useEffect(() => {
+    if (Object.is(value, shown)) return;
+    const t = setTimeout(
+      () => {
+        last.current = Date.now();
+        setShown(value);
+      },
+      Math.max(0, last.current + ms - Date.now()),
+    );
+    return () => clearTimeout(t);
+  }, [value, shown, ms]);
+  return shown;
+}
