@@ -1,9 +1,9 @@
-import { useContext, Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, matchesFilter } from "@/lib/format";
-import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { useIndexPools } from "@/hooks/useIndexPools";
@@ -181,18 +181,15 @@ export function PageLibrary(): React.JSX.Element {
         }));
   const sortValue = tab === "albums" ? view.albums : view.artists;
 
-  // the way back before the title (lib/pageSheet, display/PageLiner SheetBack)
-  const headStart = useContext(SheetHeadStart);
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right (lib/pageSheet) */}
       <header
         className={cx(
-          "flex flex-wrap items-center gap-3 pb-4 pl-8 pr-[4.5rem] max-sm:pl-4",
+          "flex flex-wrap items-center gap-3 pb-4 pl-[var(--sheet-side)] pr-[4.5rem]",
           SHEET_HEAD_TOP,
         )}
       >
-        {headStart}
         <ScreenTitle>Library</ScreenTitle>
         <Segmented<LibraryTab>
           className="w-fit"
@@ -231,7 +228,10 @@ export function PageLibrary(): React.JSX.Element {
       {/* over the albums it has; a first build, with none yet, is the reading line below, never
           "updating" over the line for no library */}
       {updating && pools != null && index.albums.length > 0 && (
-        <div data-page-library-updating className="microlabel px-8 pb-2 text-dim max-sm:px-4">
+        <div
+          data-page-library-updating
+          className="microlabel pl-[var(--sheet-side)] pr-8 pb-2 text-dim max-sm:pr-4"
+        >
           Updating your library
         </div>
       )}
@@ -392,7 +392,7 @@ function Grid({
         }}
         style={{ opacity: landed ? 1 : 0 }}
         className={cx(
-          "fade-edges h-full overflow-y-auto overscroll-contain pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-8 max-sm:pl-4 [--fade-top-solid:8px] [--fade-bottom:16px]",
+          "fade-edges h-full overflow-y-auto overscroll-contain pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px] [--fade-bottom:16px]",
           letterStarts ? "pr-12 max-sm:pr-9" : "pr-8 max-sm:pr-4",
         )}
       >

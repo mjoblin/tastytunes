@@ -1,11 +1,11 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { playingStationName } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -117,18 +117,15 @@ export function PageRadio(): React.JSX.Element {
     });
   };
 
-  // the way back before the title (lib/pageSheet, display/PageLiner SheetBack)
-  const headStart = useContext(SheetHeadStart);
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right (lib/pageSheet) */}
       <header
         className={cx(
-          "flex flex-wrap items-center gap-3 pb-3 pl-8 pr-[4.5rem] max-sm:pl-4",
+          "flex flex-wrap items-center gap-3 pb-3 pl-[var(--sheet-side)] pr-[4.5rem]",
           SHEET_HEAD_TOP,
         )}
       >
-        {headStart}
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex min-w-0 flex-1 basis-60 justify-end">
           <div className="min-w-0 flex-1 max-w-80" data-page-radio-search>
@@ -147,7 +144,7 @@ export function PageRadio(): React.JSX.Element {
       {/* the categories, a row that scrolls sideways (a swipe begun on it isn't the page's) */}
       <div
         data-page-radio-chips
-        className="flex shrink-0 gap-2 overflow-x-auto px-8 pb-3 max-sm:px-4 [scrollbar-width:none]"
+        className="flex shrink-0 gap-2 overflow-x-auto pl-[var(--sheet-side)] pr-8 pb-3 max-sm:pr-4 [scrollbar-width:none]"
       >
         {CHIPS.map((c) => {
           const on = !query.trim() && c.id === cat;
@@ -171,7 +168,7 @@ export function PageRadio(): React.JSX.Element {
         <div
           role="status"
           data-page-radio-refused
-          className="px-8 pb-2 text-[14px] text-dim max-sm:px-4"
+          className="pl-[var(--sheet-side)] pr-8 pb-2 text-[14px] text-dim max-sm:pr-4"
         >
           TastyTunes couldn&apos;t start that station.
         </div>
@@ -182,7 +179,7 @@ export function PageRadio(): React.JSX.Element {
         onScroll={(e) => {
           mem.scroll = e.currentTarget.scrollTop;
         }}
-        className="fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] max-sm:px-3 [--fade-top-solid:8px] [--fade-bottom:16px]"
+        className="fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain pl-[var(--sheet-side)] pr-8 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] max-sm:pr-3 [--fade-top-solid:8px] [--fade-bottom:16px]"
       >
         <div className="mx-auto max-w-3xl space-y-1.5">
           {stations == null ? (

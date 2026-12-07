@@ -1,8 +1,8 @@
-import { useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP, SheetHeadStart } from "@/lib/pageSheet";
+import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
@@ -87,8 +87,6 @@ export function LinerNotesScreen(): React.JSX.Element {
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
-  // on a second screen, the way back before the title (lib/pageSheet); nothing in the window
-  const headStart = useContext(SheetHeadStart);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
   // [ and ] step through the tabs, as a reader turns pages
   useEffect(
@@ -126,7 +124,6 @@ export function LinerNotesScreen(): React.JSX.Element {
             : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
         )}
       >
-        {headStart}
         <ScreenTitle>Liner Notes</ScreenTitle>
         {subject && (
           <Segmented<LinerTab>
@@ -381,10 +378,13 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
 /** The screen's sides: the window's gutter, and on a second screen (wider than the window's
  *  column, read from further away) the same column centered, the header over it, rather than the
  *  text stretched to lines too long to read. */
-const gutter = (): string => (onDisplayPage() ? "px-[max(2rem,calc((100%_-_820px)/2))]" : "px-8");
+const gutter = (): string =>
+  onDisplayPage()
+    ? "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(2rem,calc((100%_-_820px)/2))]"
+    : "px-8";
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
 const headerGutterOnPage =
-  "pl-[max(2rem,calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
+  "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
 
 /** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist held, or
  *  the music followed. */

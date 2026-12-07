@@ -4,7 +4,7 @@ import { CloseButton } from "@/components/controls/CloseButton";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { useStore, type NavEntry } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
-import { SHEET_CLOSE_TOP, SheetHeadStart } from "@/lib/pageSheet";
+import { SHEET_CLOSE_TOP } from "@/lib/pageSheet";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { ArtImage } from "@/components/media/ArtImage";
 import { artSrc } from "@/lib/artSrc";
@@ -216,16 +216,14 @@ function SheetSlot({
             resetKey={screen}
             onFail={() => onFail(screen)}
           >
-            {/* the way back, named, before each screen's title in front (lib/pageSheet) */}
-            <SheetHeadStart.Provider value={front ? <SheetBack /> : null}>
-              {screen === "liner-notes" && <LinerNotesScreen />}
-              {screen === "library" && <PageLibrary />}
-              {screen === "radio" && <PageRadio />}
-            </SheetHeadStart.Provider>
+            {screen === "liner-notes" && <LinerNotesScreen />}
+            {screen === "library" && <PageLibrary />}
+            {screen === "radio" && <PageRadio />}
           </SurfaceBoundary>
         </div>
         {front && <PageSheetBar />}
       </div>
+      {front && <SheetBack screen={screen} />}
       {front && (
         <CloseButton
           label={sheetCloseLabel(screen)}
@@ -289,32 +287,33 @@ function SheetPeek({
   );
 }
 
-/** THE WAY BACK (0.18.0, display/sheetBack): before the screen's title, a back arrow and the icon of
- *  where it goes (the Library's, Radio's, Liner Notes' book), named in full for a screen reader;
- *  the swipe goes there too. Its place is kept whether or not there is a step back, so the title
- *  never moves as one comes and goes (a named button's width had pushed it along). */
-function SheetBack(): React.JSX.Element {
+/** THE WAY BACK (0.18.0, display/sheetBack): a small round arrow hanging in the screens' left
+ *  margin (--sheet-side, styles.css) just before the title, as the close stands at the right; the
+ *  title never moves and nothing stands empty without a step back. Named in full for a screen
+ *  reader; the swipe goes there too. Liner Notes' column is centered (its title further in on a
+ *  wide screen), the Library's and Radio's run from the margin. */
+function SheetBack({ screen }: { screen: Sheet }): React.JSX.Element | null {
   const label = useStore((s) =>
     backLabel(s.navBackStack.at(-1), { screen: s.screen, linerHold: s.linerHold }),
   );
-  const to = useStore((s) => s.navBackStack.at(-1)?.screen);
   const goBack = useStore((s) => s.goBack);
-  const Icon = to === "library" ? LibraryIcon : to === "radio" ? RadioIcon : BookOpen;
+  if (!label) return null;
   return (
-    <span className="inline-flex w-[4.25rem] shrink-0" data-page-sheet-back-place>
-      {label && (
-        <button
-          type="button"
-          data-page-sheet-back
-          aria-label={`Back to ${label}`}
-          onClick={goBack}
-          className="inline-flex h-11 items-center gap-0.5 rounded-full bg-panel/85 pl-1.5 pr-3 text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform"
-        >
-          <ChevronLeft size={20} className="shrink-0" />
-          <Icon size={19} className="shrink-0 text-ink" />
-        </button>
+    <button
+      type="button"
+      data-page-sheet-back
+      aria-label={`Back to ${label}`}
+      onClick={goBack}
+      className={cx(
+        "absolute z-10 grid h-11 w-9 place-items-center rounded-full bg-panel/85 text-ink ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform",
+        SHEET_CLOSE_TOP,
+        screen === "liner-notes"
+          ? "left-[calc(max(var(--sheet-side),calc((100%_-_820px)/2))_-_2.5rem)]"
+          : "left-[calc(var(--sheet-side)_-_2.5rem)]",
       )}
-    </span>
+    >
+      <ChevronLeft size={22} />
+    </button>
   );
 }
 

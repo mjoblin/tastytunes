@@ -1,5 +1,3 @@
-import { createContext } from "react";
-
 /**
  * THE TOP OF A SCREEN OVER A SECOND SCREEN'S PAGE (0.18.0): Liner Notes, the Library and Radio open
  * over the page with a close at the top right, 1rem down as the page's own corner buttons stand,
@@ -14,8 +12,3 @@ export const SHEET_CLOSE_TOP = "top-[calc(env(safe-area-inset-top,0px)+1rem)]";
 
 /** A screen's head on the page: 1rem down too (the safe area is the host's own padding). */
 export const SHEET_HEAD_TOP = "pt-4";
-
-/** THE START OF A SCREEN'S HEAD OVER THE PAGE (0.18.0): what the page puts before the screen's title
- *  (the back button, display/PageLiner SheetBack), the screens reading it from here so the window's
- *  own screens never import the page's. Nothing in the window. */
-export const SheetHeadStart = createContext<React.ReactNode>(null);

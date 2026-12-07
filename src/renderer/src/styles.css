@@ -1420,6 +1420,12 @@ html.display-page body {
 .display-page .page-lift-card {
   --tw-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.6);
 }
+/* THE SCREENS OVER THE PAGE'S LEFT SIDE (0.18.0): one margin for Liner Notes, the Library and
+   Radio, the way back hanging in it (display/PageLiner SheetBack) as the close stands at the
+   right, so the title never moves and no slot stands empty without a step back */
+.display-page {
+  --sheet-side: 2.75rem;
+}
 /* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
 .display-page .page-lift-panel {
   box-shadow:
