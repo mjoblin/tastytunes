@@ -1238,6 +1238,7 @@ function QueueAlbumGroups({
                       label="More actions"
                       onClick={(e) => onMenu(item, e)}
                     />
+                    <QueueRowHeart item={item} />
                     <span className="pl-1 font-mono text-[11px] text-faint tabular-nums">
                       {fmtTime(item.metadata?.duration ?? 0)}
                     </span>
@@ -1843,4 +1844,20 @@ function queueRowActions(
     infoList: deps.siblings,
     extra: remove,
   });
+}
+
+/** A grouped album's track's heart, as the plain queue rows have it (0.18.0): last in its cluster,
+ *  before the time, a component of its own so the group's map keeps no hook. */
+function QueueRowHeart({ item }: { item: QueueListItem }): React.JSX.Element | null {
+  const favorites = useStore((s) => s.favorites);
+  const ref = fromQueueItem(item);
+  const favorite = ref ? refToFavorite(ref) : null;
+  if (!favorite) return null;
+  return (
+    <RowHeart
+      favorited={isFavorited(favorite, favorites)}
+      held={false}
+      onHeart={() => void toggleFavorite(favorite)}
+    />
+  );
 }

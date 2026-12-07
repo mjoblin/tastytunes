@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useEffectEvent } from "react";
-import { Heart, RadioTower, RotateCw, Search, X } from "lucide-react";
+import { Heart, RadioTower, RotateCw } from "lucide-react";
 import type { RadioStation } from "@shared/model";
 import type { Favorite } from "@shared/model";
 import { tt } from "@/api";
@@ -22,8 +22,8 @@ import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { PresetSavePanel } from "@/components/library/LibraryMenus";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
-import { cx } from "@/lib/format";
-import { ScreenTitle, GAP_WITHIN, pageEdges } from "@/components/chrome/Chrome";
+import { Chip, ScreenTitle, GAP_WITHIN, pageEdges } from "@/components/chrome/Chrome";
+import { FilterInput } from "@/components/controls/FilterInput";
 import { PickerPill } from "@/components/controls/PickerPill";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { Lru } from "@/lib/lru";
@@ -240,58 +240,34 @@ export function RadioScreen(): React.JSX.Element {
       <header className="drag-region flex items-center gap-3 px-8 pt-8 pb-4">
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex-1" />
-        <div className="no-drag relative">
-          <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-faint pointer-events-none"
-          />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              if (e.target.value.trim()) dropCat(); // typing takes over from the category
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.stopPropagation();
-                setQuery("");
-              }
-            }}
-            placeholder="Search stations"
-            aria-label="Search stations"
-            className="w-64 bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none pl-9 pr-8 py-1.5 text-[13px] placeholder:text-faint"
-          />
-          {query && (
-            <button
-              onClick={() => setQuery("")}
-              aria-label="Clear search"
-              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-            >
-              <X size={12} />
-            </button>
-          )}
-        </div>
+        {/* the app's own search box (0.18.0; it was hand-built): a find whose results are a list
+            of their own, so no count; typing takes over from the category */}
+        <FilterInput
+          value={query}
+          onChange={(v) => {
+            setQuery(v);
+            if (v.trim()) dropCat();
+          }}
+          shown={0}
+          total={0}
+          counted={false}
+          placeholder="Search stations"
+        />
       </header>
 
       <div className={`px-8 pb-3 flex flex-wrap items-center ${GAP_WITHIN}`}>
-        {/* The in-domain view of hearted stations — the union lives on the
-            Favorites screen; chip appears once anything is hearted. NOT a
-            <Chip>: its unselected skin is gold-tinted (a ring that says "yours"
-            before you pick it), which no other chip wants — one site, so it
-            stays hand-written rather than becoming a fifth Chip state. */}
+        {/* The in-domain view of hearted stations — the union lives on the Favorites screen; the
+            chip appears once anything is hearted. The app's own chip (0.18.0; a gold skin of its
+            own before), its filled heart saying "yours". */}
         {favStations.length > 0 && (
-          <button
+          <Chip
+            state={cat === FAV_CAT ? "active" : "idle"}
             onClick={() => pickCat(FAV_CAT)}
             data-radio-cat="Favorites"
-            className={cx(
-              "no-drag rounded-full h-8 px-3 text-[12px] ring-1 transition-all motion-safe:active:scale-95 flex items-center gap-1.5",
-              cat === FAV_CAT
-                ? "ring-accent/50 bg-accentdim text-accent"
-                : "ring-accent/30 bg-panel/70 text-accent/80 hover:text-accent hover:ring-accent/50 hover:bg-accentdim/40",
-            )}
+            className="no-drag gap-1.5"
           >
             <Heart size={11} fill="currentColor" /> Favorites
-          </button>
+          </Chip>
         )}
         {/* data-radio-cat on each picker's holder: the screen's categories, as the chips were */}
         <span data-radio-cat="Genre" className="contents">

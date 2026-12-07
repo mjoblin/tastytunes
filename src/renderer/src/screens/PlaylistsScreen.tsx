@@ -608,7 +608,8 @@ export function PlaylistsScreen(): React.JSX.Element {
                     >
                       <Pencil size={16} />
                     </HeaderChip>
-                    <button
+                    <HeaderChip
+                      destructive
                       onClick={(e) =>
                         confirmDelete.ask(e, {
                           question: `Delete “${selected.name}”?`,
@@ -637,10 +638,10 @@ export function PlaylistsScreen(): React.JSX.Element {
                       }
                       data-tip="Delete playlist"
                       aria-label="Delete playlist"
-                      className="no-drag tip-bottom tip-end rounded-lg motion-safe:active:scale-90 transition-all p-2 ring-1 ring-edge bg-panel/70 text-dim hover:text-alert hover:ring-edge2 hover:bg-raised/70"
+                      className="no-drag tip-bottom tip-end p-2 motion-safe:active:scale-90"
                     >
                       <Trash2 size={16} />
-                    </button>
+                    </HeaderChip>
                   </div>
                   {confirmDelete.popover}
                 </div>

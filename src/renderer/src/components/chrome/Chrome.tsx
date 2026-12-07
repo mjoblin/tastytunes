@@ -53,6 +53,7 @@ export const cardChip = (alert = false): string =>
 export function HeaderChip({
   active = false,
   shape = "lg",
+  destructive = false,
   className,
   children,
   ...rest
@@ -60,6 +61,9 @@ export function HeaderChip({
   active?: boolean;
   /** `full` is for the round album-header buttons; everything else is `lg`. */
   shape?: "lg" | "full";
+  /** A verb that takes something away (Delete playlist, Clear the Recent list): red on hover
+   *  (0.18.0; each had hand-built this chip to say so). */
+  destructive?: boolean;
   className?: string;
   children?: React.ReactNode;
 } & Omit<
@@ -73,7 +77,9 @@ export function HeaderChip({
         "ring-1 transition-all",
         active
           ? "ring-accent/50 bg-accentdim text-accent"
-          : "ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
+          : destructive
+            ? "ring-edge bg-panel/70 text-dim hover:text-alert hover:ring-edge2 hover:bg-raised/70"
+            : "ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
         className,
       )}
       {...rest}

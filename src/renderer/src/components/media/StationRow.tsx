@@ -71,7 +71,8 @@ export function StationRow({
       }
       actions={
         <>
-          <RowHeart favorited={favorited} held={false} onHeart={onHeart} />
+          {/* the heart last, as in every list (0.18.0): the playing row's save shows before it,
+              so the hearts keep one column */}
           {playing && onSave && (
             <RowAction
               icon={BookmarkPlus}
@@ -84,6 +85,7 @@ export function StationRow({
               }}
             />
           )}
+          <RowHeart favorited={favorited} held={false} onHeart={onHeart} />
         </>
       }
     />

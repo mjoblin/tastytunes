@@ -10,7 +10,7 @@ import { PresetPicker } from "@/components/library/LibraryMenus";
 import { favoriteAct } from "@/lib/favorites";
 import { fromFavorite, fromNode, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
-import { openArtistInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { openArtistInLibrary, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
 import {
   albumMenuItems,
   artistMenuItems,
@@ -85,6 +85,8 @@ export function useSearchMenus(
             })
           : trackMenuItems(ref, {
               ...caps,
+              // the track's place in the Library, as every other track menu offers (0.18.0)
+              openInLibrary: () => void openRefInLibrary(ref),
               // Info steps through the library's results as shown (lib/infoSteps)
               infoList: refSiblings(libShown, node, (n) => fromNode(n)),
             });

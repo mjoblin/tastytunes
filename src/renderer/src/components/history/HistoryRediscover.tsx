@@ -10,21 +10,19 @@ import {
 import { useStore } from "@/store";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { ContainerCard } from "@/components/library/LibraryCards";
-import { RowMenu } from "@/components/media/RowMenu";
 import { useColumns } from "@/hooks/useColumns";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { useCardDetails, type CardDetails } from "@/components/library/useCardDetails";
+import { useAlbumCardVerbs } from "@/components/library/useAlbumCardVerbs";
 import { useWholeRecord } from "@/hooks/useWholeRecord";
 import { shelvesFor, UNFINISHED_QUIET_DAYS, type ShelfAlbum } from "@shared/rediscover";
-import { albumMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
-import { fromNode } from "@/lib/mediaRef";
 import { openAlbumNode, playAlbumNode } from "@/lib/mediaActions";
 import { cx, fmtCount } from "@/lib/format";
 import { scrollToWithContext } from "@/lib/scroll";
 import { Chip, GAP_WITHIN } from "@/components/chrome/Chrome";
-import { keyedEvent, menuAt } from "@/lib/menuAt";
+import { keyedEvent } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 
 /**
@@ -255,26 +253,8 @@ export function HistoryRediscover({
     setRowsById({ ...rediscoverMem });
   }, []);
 
-  const [menu, setMenu] = useState<{
-    key: string;
-    title: string;
-    x: number;
-    y: number;
-    items: MediaMenuItem[];
-  } | null>(null);
-  const openMenu = (album: MediaNode, e: React.MouseEvent): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenu({
-      key: `${album.serverUdn}|${album.id}`,
-      title: album.title,
-      ...menuAt(e),
-      items: albumMenuItems(fromNode(album, album.serverUdn, album.serverName), {
-        playNow: () => void playAlbumNode(album),
-        openInLibrary: () => openAlbumNode(album),
-      }),
-    });
-  };
+  // the heart chip and the whole album menu, as every album card has them (useAlbumCardVerbs)
+  const verbs = useAlbumCardVerbs();
 
   const sections: SectionDef[] = useMemo(() => {
     if (!shelves) return [];
@@ -357,14 +337,7 @@ export function HistoryRediscover({
 
   return (
     <div className="h-full flex flex-col">
-      {menu && (
-        <RowMenu
-          title={menu.title}
-          at={{ x: menu.x, y: menu.y }}
-          onClose={() => setMenu(null)}
-          items={menu.items}
-        />
-      )}
+      {verbs.popovers}
       {/* overflow-hidden: a heading row pushed off the top is clipped at the
           list's edge, as a scroll container clips its own sticky header. The RING
           ROOM (-mx-4, the scroller's px-4) lives out here, so the cards' hover
@@ -479,8 +452,9 @@ export function HistoryRediscover({
                 def={s}
                 rows={rowsById[s.id] ?? COLLAPSED_ROWS}
                 setRows={(next) => setRows(s.id, next)}
-                onMenu={openMenu}
-                menuKey={menu?.key}
+                onMenu={verbs.openMenu}
+                menuKey={verbs.menuKey ?? undefined}
+                heartOf={verbs.heartOf}
                 detailsOf={detailsOf}
               />
             ))}
@@ -497,6 +471,7 @@ function Section({
   setRows,
   onMenu,
   menuKey,
+  heartOf,
   detailsOf,
 }: {
   def: SectionDef;
@@ -504,6 +479,7 @@ function Section({
   setRows(next: number): void;
   onMenu(album: MediaNode, e: React.MouseEvent): void;
   menuKey: string | undefined;
+  heartOf: ReturnType<typeof useAlbumCardVerbs>["heartOf"];
   detailsOf: ((album: MediaNode) => CardDetails) | null;
 }): React.JSX.Element {
   const { id, title, detail, empty, albums, note } = def;
@@ -587,6 +563,8 @@ function Section({
                     node={s.album}
                     playing={false}
                     menuOpen={menuKey === key}
+                    favorited={heartOf(s.album)?.favorited}
+                    onHeart={heartOf(s.album)?.onHeart}
                     note={note?.(s)}
                     details={detailsOf?.(s.album)}
                     onEnter={() => openAlbumNode(s.album)}

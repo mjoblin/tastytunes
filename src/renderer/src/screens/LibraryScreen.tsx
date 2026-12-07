@@ -1058,8 +1058,24 @@ export function LibraryScreen(): React.JSX.Element {
               Search all of {server?.name ?? "this library"}
             </PrimaryButton>
           )}
-          {/* sort and layout are one presentation pairing: one group */}
+          {/* sort and layout are one presentation pairing: one group, View options first as on
+              every other screen (0.18.0) */}
           <div className={`flex items-center ${GAP_WITHIN} empty:hidden`}>
+            {/* the rows⇄cards toggle governs CONTAINER lists only (tracks are
+              always rows); hidden wherever it would sit dead — the root
+              (sources always cards), album views, and pure-track folders.
+              The ALBUMS LENS carries its own toggle beside its sort chip
+              (2026-08-31 — sort and layout are one presentation pairing,
+              and the lens keeps sort in its sub-row; the lens case had
+              slipped through these conditions and quietly locked the lens
+              to cards). */}
+            {!atRoot &&
+              !albumNode &&
+              (searchMode ? containers.length > 0 : rawContainerCount > 0) && (
+                // the Library's one Rows or Cards, the format line and the card grid's size, gap
+                // and Fill rows (0.14.0: the menu wherever the button was)
+                <ViewOptions kind="folders" />
+              )}
             {!searchMode &&
               !atRoot &&
               (rawContainerCount > 1 || (!albumNode && rawTrackCount > 1)) && (
@@ -1075,21 +1091,6 @@ export function LibraryScreen(): React.JSX.Element {
                       .then(setSettings)
                   }
                 />
-              )}
-            {/* the rows⇄cards toggle governs CONTAINER lists only (tracks are
-              always rows); hidden wherever it would sit dead — the root
-              (sources always cards), album views, and pure-track folders.
-              The ALBUMS LENS carries its own toggle beside its sort chip
-              (2026-08-31 — sort and layout are one presentation pairing,
-              and the lens keeps sort in its sub-row; the lens case had
-              slipped through these conditions and quietly locked the lens
-              to cards). */}
-            {!atRoot &&
-              !albumNode &&
-              (searchMode ? containers.length > 0 : rawContainerCount > 0) && (
-                // the Library's one Rows or Cards, the format line and the card grid's size, gap
-                // and Fill rows (0.14.0: the menu wherever the button was)
-                <ViewOptions kind="folders" />
               )}
           </div>
         </div>

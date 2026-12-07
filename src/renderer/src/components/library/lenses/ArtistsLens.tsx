@@ -677,7 +677,8 @@ export function ArtistsLens({
                       the same artist menu the right-click opens */}
                           <div
                             className={cx(
-                              "absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-2.5 transition-opacity",
+                              // the row actions' spacing (MediaRow's), as every other list
+                              "absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-0.5 transition-opacity",
                               menuOpen
                                 ? "opacity-100"
                                 : "opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
@@ -701,12 +702,16 @@ export function ArtistsLens({
                             <button
                               tabIndex={-1}
                               aria-label="More actions"
+                              data-tip="More actions"
                               data-lens-artist-menu
                               onClick={(e) => {
                                 e.stopPropagation();
                                 actions.openMenu(lensArtistNode(a), e);
                               }}
-                              className="p-1.5 rounded-lg text-dim hover:text-ink hover:bg-veil2 transition-colors"
+                              className={cx(
+                                "tip-bottom p-1.5 rounded-lg hover:bg-veil2 transition-colors",
+                                menuOpen ? "bg-veil2 text-ink" : "text-dim hover:text-ink",
+                              )}
                             >
                               <MoreHorizontal size={14} />
                             </button>

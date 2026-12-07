@@ -33,7 +33,7 @@ import { cx, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/format";
 import { CLEAR_RECENTS } from "@/lib/recents";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
+import { HeaderChip, ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import { HistoryTimeline, filterEvents } from "@/components/history/HistoryTimeline";
 import { HistoryStats } from "@/components/history/HistoryStats";
 import { HistoryRediscover } from "@/components/history/HistoryRediscover";
@@ -267,17 +267,17 @@ export function HistoryScreen(): React.JSX.Element {
                 { value: false, label: "All songs" },
               ]}
             />
-            <button
+            <HeaderChip
+              destructive
               data-history-clear
               onClick={(e) => clearConfirm.ask(e, CLEAR_RECENTS)}
               data-tip="Clear the Recent list"
               aria-label="Clear the Recent list"
-              className="no-drag flex items-center gap-2 h-8 px-3 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim
-                         hover:text-alert hover:ring-edge2 hover:bg-raised/70 transition-all"
+              className="no-drag flex items-center gap-2 h-8 px-3 text-[12.5px]"
             >
               <Trash2 size={14} strokeWidth={1.8} />
               Clear
-            </button>
+            </HeaderChip>
             {clearConfirm.popover}
           </>
         )}
