@@ -53,7 +53,8 @@ import { useArtistGo } from "./useArtistGo";
  * line, the copy's label, catalog number, year, source, format, DR and track count, as a record's
  * run-out groove is stamped. The actions' ⋯ holds the release chooser (the panel's "wrong
  * album?"), and the album's and artist's names go to their Library pages.
- * Under the tracks, with a Discogs token saved, the pressing as Discogs lists it (ThisPressing).
+ * Right under the tracks, with a Discogs token saved, the pressing as Discogs lists it
+ * (ThisPressing), before the sections the caller adds.
  */
 export function RecordLeaf({
   subject,
@@ -198,8 +199,10 @@ export function RecordLeaf({
         </div>
       </div>
       {album && copy && <LinerTracks subject={subject} copy={copy} measuring={measuring} />}
-      {after}
+      {/* this edition's details right under the tracks they describe, so the sections after
+          them end with your own listening, as the Artist tab does (0.18.0) */}
       {album && copy && <ThisPressing subject={subject} copy={copy} record={record ?? null} />}
+      {after}
       {scans && reading != null && (
         <ScanReader
           scans={scans}

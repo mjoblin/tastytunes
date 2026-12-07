@@ -116,7 +116,9 @@ export function FilterInput({
         className={cx(
           "bg-transparent outline-none text-ink placeholder:text-faint",
           // 16 px on a touch screen: below it, an iPad's Safari zooms the page to the field
-          touch ? "text-[16px]" : "text-[12.5px]",
+          // the words a size down while it's empty: they only need to be read, and at 16 px they
+          // stood out over the screen's own (0.18.0)
+          touch ? "text-[16px] placeholder:text-[14px]" : "text-[12.5px]",
           fill ? "flex-1 min-w-0" : "w-32 min-w-12",
         )}
       />
