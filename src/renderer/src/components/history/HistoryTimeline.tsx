@@ -575,15 +575,17 @@ export function HistoryTimeline({
     const ref = fromPlayEvent(ev);
     e.preventDefault();
     e.stopPropagation();
+    // the menu's place taken once, at the click: its pickers open there after the event is gone
+    const at = menuAt(e);
     setRowMenu({
       title: ref.title,
-      ...menuAt(e),
+      ...at,
       items: trackMenuItems(ref, {
         playNow: () => void playRefNow(ref),
         openInLibrary: () => void openRefInLibrary(ref),
         // the write verbs Recent's menu has (0.18.0)
-        saveToPreset: () => setPresetFor({ ref, ...menuAt(e) }),
-        addToPlaylist: () => setPlaylistFor({ ref, ...menuAt(e) }),
+        saveToPreset: () => setPresetFor({ ref, ...at }),
+        addToPlaylist: () => setPlaylistFor({ ref, ...at }),
         // Info steps through the plays as shown, the open sessions' (lib/infoSteps)
         infoList: refSiblings(
           items.flatMap((it) => (it.kind === "play" && it.event.kind === "play" ? [it.event] : [])),

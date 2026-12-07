@@ -47,9 +47,21 @@ export function pauseOfService(service: ServiceId): PauseGroup | null {
   return service === "caa" ? "caa" : null;
 }
 
-/** The pause a request to this address keeps, by its host: the archive's, or none. */
+/** Commons' address (the harness points it at a local stand-in): its pictures keep Wikimedia's
+ *  pause too. */
+const COMMONS_ORIGIN = new URL(
+  process.env["TASTYTUNES_COMMONS_URL"] ?? "https://commons.wikimedia.org",
+).origin;
+
+/** The pause a request to this address keeps, by its host: the archive's; Wikimedia's for its
+ *  picture hosts, which share one limit with its articles and entries (0.18.0: a refused face had
+ *  been asked again at once, twice); or none. */
 export const pauseOfUrl = (url: URL): PauseGroup | null =>
-  url.origin === ARCHIVE_ORIGIN ? "caa" : null;
+  url.origin === ARCHIVE_ORIGIN
+    ? "caa"
+    : url.origin === COMMONS_ORIGIN || /(^|\.)wikimedia\.org$/.test(url.hostname)
+      ? "wikimedia"
+      : null;
 
 /** A Retry-After header in milliseconds: seconds, or an HTTP date; null when it says neither. */
 export function retryAfterMs(header: string | null, now = Date.now()): number | null {

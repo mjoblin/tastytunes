@@ -199,8 +199,18 @@ async function lookUpArtist(
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (!mbid && matchChecked.get(key) !== MATCH_RULE) {
-      const verdict = await checkedMatch(artist, hit, ask);
-      if (verdict === "same") matchChecked.set(key, MATCH_RULE);
+      // someone looking waits for the check a moment at most (CHECK_WAIT_MS): a slow or refusing
+      // MusicBrainz shows the saved answer as before, the check finishing behind it and kept if it
+      // agrees, else asked again on the next look
+      const checking = checkedMatch(artist, hit, ask);
+      const verdict = urgent
+        ? await Promise.race([checking, waited(CHECK_WAIT_MS)])
+        : await checking;
+      if (verdict === "late")
+        void checking.then((v) => {
+          if (v === "same") matchChecked.set(key, MATCH_RULE);
+        });
+      else if (verdict === "same") matchChecked.set(key, MATCH_RULE);
       else if (verdict !== "unsure") {
         // another artist, or someone where nobody was: looked up afresh, the held words not kept,
         // and the logo's verdict filed under the name let go with them
@@ -418,6 +428,14 @@ async function toppedUp(
   return next;
 }
 
+/** An artist's MusicBrainz id as already known for a name, without asking anyone: the related
+ *  artists check a library name is the same artist by it. */
+export function knownArtistId(artist: string): string | null {
+  const key = nameKey(artist);
+  if (!key || !cache.has(key)) return null;
+  return mbIdIn(cache.get(key)?.musicbrainzUrl, "artist");
+}
+
 /** An artist's photo as already known, without asking anyone: the rows and cards read this
  *  (a lookup per row would be minutes of MusicBrainz at its one request a second). */
 export function knownArtistImage(artist: string): string | null {
@@ -547,3 +565,10 @@ async function articleImages(artist: string): Promise<string[]> {
     decoded(u.split(/[?#]/)[0].split("/").pop() ?? "").replace(/^\d+px-/, "");
   return lead ? [lead, ...images.filter((u) => file(u) !== file(lead))] : images;
 }
+
+/** The longest a look waits for a saved answer's check before showing the answer. */
+const CHECK_WAIT_MS = 2_000;
+
+/** "late" after `ms`: the check's ceiling. */
+const waited = (ms: number): Promise<"late"> =>
+  new Promise((resolve) => setTimeout(() => resolve("late"), ms));

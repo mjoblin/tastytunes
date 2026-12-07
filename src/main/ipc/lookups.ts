@@ -5,7 +5,6 @@ import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
 import { artistIdIn } from "../lookups/artistAlbums";
-import { COMMONS } from "../lookups/commons";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -39,6 +38,7 @@ import {
   fetchArtistImages,
   fetchArtistInfo,
   fetchArtistInfoForCredit,
+  knownArtistId,
   knownArtistImage,
 } from "../lookups/artistInfo";
 import {
@@ -378,27 +378,24 @@ export function registerLookupsIpc(): void {
     const qid = info?.wikidata;
     if (!qid) return null;
     const followers = (await followersOf(qid)) ?? [];
-    const library = new Set(
-      mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))),
-    );
-    // each list the library's first (one home for the order: the tab only cuts it), and the ones
-    // it shows given their MusicBrainz id and a picture, one query of Wikidata for both lists
-    const mark = (refs: readonly WdRef[]) => {
-      const all = refs.flatMap((r) =>
-        r.name ? [{ name: r.name, qid: r.id, inLibrary: library.has(nameKey(r.name)) }] : [],
+    const library = libraryNames();
+    // each list the library's first, the ones it shows given their MusicBrainz id and a picture
+    // (one query of Wikidata for both lists), then each one's place in the library settled by
+    // that id where it has one (relatedTies)
+    const named = (refs: readonly WdRef[]) =>
+      refs.flatMap((r) =>
+        r.name ? [{ name: r.name, qid: r.id, mbid: null as string | null }] : [],
       );
-      return [...all.filter((t) => t.inLibrary), ...all.filter((t) => !t.inLibrary)];
-    };
-    const influences = mark(info.wikidataFacts?.influences ?? []);
-    const named = mark(followers);
-    const shown = [...influences.slice(0, TIES_SHOWN), ...named.slice(0, TIES_SHOWN)];
-    const who = await peopleOf(
-      shown.map((t) => t.qid),
-      COMMONS,
-    );
+    const influences = relatedTies(named(info.wikidataFacts?.influences ?? []), library);
+    const following = relatedTies(named(followers), library);
+    const shown = [...influences.slice(0, TIES_SHOWN), ...following.slice(0, TIES_SHOWN)];
+    const who = await peopleOf(shown.map((t) => t.qid));
     const dressed = (list: typeof influences) =>
-      list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t));
-    return { influences: dressed(influences), followers: dressed(named) };
+      relatedTies(
+        list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t)),
+        library,
+      );
+    return { influences: dressed(influences), followers: dressed(following) };
   });
   // WHO THEIR LISTENERS ALSO PLAY (0.18.0, lookups/similarArtists): ListenBrainz by the artist's
   // MusicBrainz id (the asker's where it has it, else their notes' match), the library's first,
@@ -409,15 +406,8 @@ export function registerLookupsIpc(): void {
     if (!id) return null;
     const similar = await similarArtistsOf(id);
     if (!similar) return null;
-    const library = new Set(
-      mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))),
-    );
-    const all = similar.map((s) => ({ ...s, inLibrary: library.has(nameKey(s.name)) }));
-    const ordered = [...all.filter((t) => t.inLibrary), ...all.filter((t) => !t.inLibrary)];
-    const pictures = await picturesByMbid(
-      ordered.slice(0, TIES_SHOWN).map((t) => t.mbid),
-      COMMONS,
-    );
+    const ordered = relatedTies(similar, libraryNames());
+    const pictures = await picturesByMbid(ordered.slice(0, TIES_SHOWN).map((t) => t.mbid));
     return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
@@ -617,4 +607,28 @@ function reopenLinerHint(id: LinerHintId): void {
   const hidden = getSettings().linerHintsHidden;
   if (!hidden?.includes(id)) return;
   broadcastSettings(updateSettings({ linerHintsHidden: reopenHint(hidden, id) }));
+}
+
+/** The names of the artists in the libraries (the related artists' marks). */
+function libraryNames(): Set<string> {
+  return new Set(mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))));
+}
+
+/**
+ * THE RELATED ARTISTS' PLACE IN THE LIBRARY (0.18.0), one home for both lookups: a related artist
+ * is the library's when the names agree and, where both ids are known (theirs, and the one the app
+ * already knows for the library's name, asking nothing), the ids agree too, so a namesake is never
+ * marked as the library's. The library's first. The tab holds the library's by name (their
+ * Library page and chosen picture follow) and only the rest by id.
+ */
+function relatedTies<T extends { name: string; mbid?: string | null }>(
+  list: readonly T[],
+  library: ReadonlySet<string>,
+): Array<T & { inLibrary: boolean }> {
+  const marked = list.map((t) => {
+    if (!library.has(nameKey(t.name))) return { ...t, inLibrary: false };
+    const known = t.mbid ? knownArtistId(t.name) : null;
+    return { ...t, inLibrary: !known || known === t.mbid };
+  });
+  return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
 }

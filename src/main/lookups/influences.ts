@@ -2,6 +2,7 @@ import type { WdRef } from "@shared/model";
 import { isRecord } from "@shared/guards";
 import { DiskCache } from "./diskCache";
 import { getJson } from "./mb";
+import { commonsThumbs } from "./commons";
 
 /**
  * WHO NAMES AN ARTIST AS AN INFLUENCE (0.18.0, the Artist tab, from the architecture calls): the
@@ -54,7 +55,7 @@ export async function followersOf(qid: string): Promise<WdRef[] | null> {
 }
 
 /** What the Artist tab needs of a related artist's Wikidata entry: their MusicBrainz id (P434),
- *  and a picture to stand in for their photo (P18, a Commons file). */
+ *  and a picture to stand in for their photo (P18, a Commons file, at a card's size). */
 export interface WdPerson {
   mbid: string | null;
   image: string | null;
@@ -62,17 +63,30 @@ export interface WdPerson {
 
 /** How long a person's id and picture stand before they're asked again. */
 const PEOPLE_STAND_MS = 30 * 24 * 60 * 60 * 1000;
-/** A card's picture: Commons serves the file at this width. */
+/** A card's picture: Commons gives each file's thumbnail at this width. */
 const PERSON_IMAGE_PX = 320;
 /** The most entries one query names. */
 const PEOPLE_PER_ASK = 50;
 
-const people = new DiskCache<WdPerson & { at: number }>("wikidataPeople", 5000);
+// "people2": the pictures are Commons' own thumbnail addresses now (one request a face), where
+// the first kept Special:FilePath links (three); those are asked again
+const people = new DiskCache<WdPerson & { at: number }>("wikidataPeople2", 5000);
 
-/** The query's rows as people by entry id: the first MusicBrainz id and picture each has, a
- *  picture's Commons address given at a card's size. An entry the rows leave out has neither. */
-export function peopleIn(body: unknown, commons: string): Map<string, WdPerson> {
-  const out = new Map<string, WdPerson>();
+/** A Commons file's name from the query's Special:FilePath address. */
+const fileOf = (img: string): string | null => {
+  const raw = /Special:FilePath\/(.+)$/.exec(img)?.[1];
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+};
+
+/** The query's rows as people by entry id: the first MusicBrainz id and picture file each has.
+ *  An entry the rows leave out has neither. */
+export function peopleIn(body: unknown): Map<string, { mbid: string | null; file: string | null }> {
+  const out = new Map<string, { mbid: string | null; file: string | null }>();
   const bindings =
     isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
       ? body.results.bindings
@@ -81,41 +95,43 @@ export function peopleIn(body: unknown, commons: string): Map<string, WdPerson> 
     if (!isRecord(b) || !isRecord(b.item)) continue;
     const id = /\/(Q\d+)$/.exec(String(b.item.value ?? ""))?.[1];
     if (!id) continue;
-    const had = out.get(id) ?? { mbid: null, image: null };
+    const had = out.get(id) ?? { mbid: null, file: null };
     const mbid = isRecord(b.mbid) ? String(b.mbid.value ?? "") : "";
     const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
-    const file = /Special:FilePath\/(.+)$/.exec(img)?.[1];
     out.set(id, {
       mbid: had.mbid ?? (/^[0-9a-f-]{36}$/i.test(mbid) ? mbid.toLowerCase() : null),
-      image:
-        had.image ??
-        (file
-          ? `${commons}/wiki/Special:FilePath/${encodeURIComponent(decodeSafely(file))}?width=${PERSON_IMAGE_PX}`
-          : null),
+      file: had.file ?? fileOf(img),
     });
   }
   return out;
 }
 
-const decodeSafely = (s: string): string => {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
+/** The query's rows as picture files by MusicBrainz id (the first each has). */
+export function picturesByMbidIn(body: unknown): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  const bindings =
+    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
+      ? body.results.bindings
+      : [];
+  for (const b of bindings) {
+    if (!isRecord(b) || !isRecord(b.mbid)) continue;
+    const mbid = String(b.mbid.value ?? "").toLowerCase();
+    if (!mbid || out.get(mbid)) continue;
+    out.set(mbid, fileOf(isRecord(b.img) ? String(b.img.value ?? "") : ""));
   }
-};
+  return out;
+}
 
 /**
  * WHO THE RELATED ARTISTS ARE, FOR THE ARTIST TAB'S CARDS (0.18.0): each shown entry's MusicBrainz
- * id, so a touch holds the screen on them by it and never a namesake, and its picture, to stand in
- * until the app has their own photo (decision 0013: the photo an artist's answer keeps is theirs,
- * and the cards read it first). Kept, else one query of the service for all of them (fifty to a
- * query), kept 30 days; an entry a failed query left unasked is simply bare this time.
+ * id, so a touch holds the screen on one the library lacks by it, never a namesake, and its
+ * picture, to stand in until the app has their own photo (decision 0013: the photo an artist's
+ * answer keeps is theirs, and the cards read it first). Kept, else one query of the service for
+ * all of them (fifty to a query), then one request of Commons for the pictures' own addresses
+ * (commonsThumbs), so each face is one request; kept 30 days. An entry whose picture couldn't be
+ * given an address this time is shown bare and asked again next time.
  */
-export async function peopleOf(
-  qids: readonly string[],
-  commons: string,
-): Promise<Map<string, WdPerson>> {
+export async function peopleOf(qids: readonly string[]): Promise<Map<string, WdPerson>> {
   const out = new Map<string, WdPerson>();
   const ask: string[] = [];
   for (const q of new Set(qids)) {
@@ -134,49 +150,32 @@ export async function peopleOf(
       `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
     );
     if (got.kind !== "ok") continue;
-    const found = peopleIn(got.body, commons);
+    const found = peopleIn(got.body);
+    const files = [...found.values()].flatMap((p) => (p.file ? [p.file] : []));
+    const thumbs = files.length
+      ? await commonsThumbs(files, PERSON_IMAGE_PX)
+      : new Map<string, string>();
     for (const q of batch) {
-      const p = found.get(q) ?? { mbid: null, image: null };
-      people.set(q, { ...p, at: Date.now() });
-      out.set(q, p);
+      const p = found.get(q) ?? { mbid: null, file: null };
+      const image = p.file ? (thumbs?.get(p.file) ?? null) : null;
+      out.set(q, { mbid: p.mbid, image });
+      // kept unless a picture it has couldn't be given an address (the request failed)
+      if (!p.file || thumbs) people.set(q, { mbid: p.mbid, image, at: Date.now() });
     }
   }
   return out;
 }
 
 const peopleByMbid = new DiskCache<{ image: string | null; at: number }>(
-  "wikidataPeopleByMbid",
+  "wikidataPeopleByMbid2",
   5000,
 );
 
-/** The query's rows as pictures by MusicBrainz id (the first each has, at a card's size). */
-export function picturesByMbidIn(body: unknown, commons: string): Map<string, string | null> {
-  const out = new Map<string, string | null>();
-  const bindings =
-    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
-      ? body.results.bindings
-      : [];
-  for (const b of bindings) {
-    if (!isRecord(b) || !isRecord(b.mbid)) continue;
-    const mbid = String(b.mbid.value ?? "").toLowerCase();
-    if (!mbid || out.get(mbid)) continue;
-    const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
-    const file = /Special:FilePath\/(.+)$/.exec(img)?.[1];
-    out.set(
-      mbid,
-      file
-        ? `${commons}/wiki/Special:FilePath/${encodeURIComponent(decodeSafely(file))}?width=${PERSON_IMAGE_PX}`
-        : null,
-    );
-  }
-  return out;
-}
-
 /** The pictures standing in for artists known by their MusicBrainz ids (the similar artists), as
- *  peopleOf does for Wikidata's entries: kept, else one query for all of them, kept 30 days. */
+ *  peopleOf does for Wikidata's entries: kept, else one query for all of them and one request of
+ *  Commons for the pictures' addresses, kept 30 days. */
 export async function picturesByMbid(
   mbids: readonly string[],
-  commons: string,
 ): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>();
   const ask: string[] = [];
@@ -195,11 +194,16 @@ export async function picturesByMbid(
       `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
     );
     if (got.kind !== "ok") continue;
-    const found = picturesByMbidIn(got.body, commons);
+    const found = picturesByMbidIn(got.body);
+    const files = [...found.values()].flatMap((f) => (f ? [f] : []));
+    const thumbs = files.length
+      ? await commonsThumbs(files, PERSON_IMAGE_PX)
+      : new Map<string, string>();
     for (const m of batch) {
-      const image = found.get(m) ?? null;
-      peopleByMbid.set(m, { image, at: Date.now() });
+      const file = found.get(m) ?? null;
+      const image = file ? (thumbs?.get(file) ?? null) : null;
       out.set(m, image);
+      if (!file || thumbs) peopleByMbid.set(m, { image, at: Date.now() });
     }
   }
   return out;

@@ -73,3 +73,22 @@ describe("Wikimedia's Retry-After", () => {
     expect(sent.length).toBe(3);
   });
 });
+
+// The pause a picture's address keeps (0.18.0): Wikimedia's picture hosts share Wikimedia's one
+// limit with its articles and entries, the archive keeps its own, and any other host none.
+describe("the pause a picture's address keeps", () => {
+  it("is Wikimedia's for its picture hosts, the archive's for the archive, else none", async () => {
+    const { pauseOfUrl } = await import("./servicePause");
+    expect(pauseOfUrl(new URL("https://upload.wikimedia.org/wikipedia/commons/a/ab/x.jpg"))).toBe(
+      "wikimedia",
+    );
+    expect(pauseOfUrl(new URL("https://commons.wikimedia.org/wiki/Special:FilePath/x.jpg"))).toBe(
+      "wikimedia",
+    );
+    expect(pauseOfUrl(new URL("https://coverartarchive.org/release-group/x/front-250"))).toBe(
+      "caa",
+    );
+    expect(pauseOfUrl(new URL("https://notwikimedia.org/x.jpg"))).toBeNull();
+    expect(pauseOfUrl(new URL("http://192.168.1.20:9000/art/1.jpg"))).toBeNull();
+  });
+});

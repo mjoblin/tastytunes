@@ -1,4 +1,5 @@
 import type { PictureOffer } from "@shared/model";
+import { isRecord } from "@shared/guards";
 import { DiskCache } from "./diskCache";
 import { fetchArtistInfo } from "./artistInfo";
 import { getJson, WIKI, wikidataEntity } from "./mb";
@@ -176,6 +177,54 @@ export async function fetchWikimediaSizes(urls: readonly string[]): Promise<Map<
       found.add(name);
     }
     for (const f of batch) if (!found.has(f)) sizeCache.set(f, null);
+  }
+  return out;
+}
+
+/**
+ * COMMONS FILES AT A CARD'S SIZE (0.18.0, the related artists' faces): each file's own thumbnail
+ * address, asked fifty files to a request, so a face is one request to Wikimedia's picture host
+ * rather than a Special:FilePath link's two redirects first. A file the answer leaves out has
+ * none; null when the request failed (nothing to keep, asked again).
+ */
+export async function commonsThumbs(
+  files: readonly string[],
+  px: number,
+): Promise<Map<string, string> | null> {
+  const out = new Map<string, string>();
+  const want = [...new Set(files.filter(Boolean))];
+  for (let i = 0; i < want.length; i += 50) {
+    const batch = want.slice(i, i + 50);
+    const got = await getJson(
+      "commons",
+      `${COMMONS}/w/api.php?action=query&prop=imageinfo&iiprop=url&iiurlwidth=${px}&format=json&titles=${encodeURIComponent(batch.map((f) => `File:${f}`).join("|"))}`,
+    );
+    if (got.kind !== "ok") return null;
+    for (const [file, url] of thumbsIn(got.body, batch)) out.set(file, url);
+  }
+  return out;
+}
+
+/** The answer's thumbnails by the file names asked, through its normalized titles (spaces for
+ *  underscores, a capital first letter). */
+export function thumbsIn(body: unknown, asked: readonly string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const q = (body as { query?: { normalized?: unknown; pages?: unknown } } | null)?.query;
+  if (!q) return out;
+  // the title asked, by the title the answer uses
+  const back = new Map<string, string>();
+  for (const f of asked) back.set(`File:${f}`, f);
+  if (Array.isArray(q.normalized))
+    for (const n of q.normalized as Array<{ from?: unknown; to?: unknown }>) {
+      const from = typeof n.from === "string" ? back.get(n.from) : undefined;
+      if (from && typeof n.to === "string") back.set(n.to, from);
+    }
+  const pages = q.pages && typeof q.pages === "object" ? Object.values(q.pages) : [];
+  for (const page of pages as Array<{ title?: unknown; imageinfo?: unknown }>) {
+    const file = typeof page.title === "string" ? back.get(page.title) : undefined;
+    const info: unknown = Array.isArray(page.imageinfo) ? (page.imageinfo as unknown[])[0] : null;
+    const url = isRecord(info) && typeof info.thumburl === "string" ? info.thumburl : null;
+    if (file && url) out.set(file, url);
   }
   return out;
 }

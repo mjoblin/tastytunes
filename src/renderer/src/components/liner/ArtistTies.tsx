@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { UserRound } from "lucide-react";
 import { TIES_SHOWN, type ArtistTie } from "@shared/model";
 import { useStore } from "@/store";
@@ -7,6 +7,7 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
+import { cardsPerRow, tiesShown } from "./tiesRow";
 
 /** A related artist as a card shows them: the line says how they're related, where it can. */
 export type TieCard = ArtistTie & { line?: string };
@@ -18,7 +19,8 @@ export type TieCard = ArtistTie & { line?: string };
  * as many as fit the width, then "Show more" opens the rest wrapped beneath (TIES_SHOWN at most)
  * and "Show less" closes them, so the tab only ever scrolls up and down. The order is the
  * answer's (the library's first); those the library lacks are dimmed and grey, as the discography
- * shows albums it lacks. A touch holds the screen on them, by their MusicBrainz id where known.
+ * shows albums it lacks. A touch holds the screen on them: the library's by name, the rest by
+ * their MusicBrainz id where known.
  */
 export function ArtistTies({
   label,
@@ -40,35 +42,44 @@ export function ArtistTies({
   // closed again when the section is about someone else
   const who = ties.map((t) => t.name).join("\u0000");
   useEffect(() => setOpen(false), [who]);
-  // how many cards one row holds: the cards are a fixed width, so the row's width says it
-  const row = useRef<HTMLDivElement | null>(null);
-  const [perRow, setPerRow] = useState(ties.length);
+  // how many cards one row holds: the cards are a fixed width, so the row's width says it,
+  // measured whenever the row is drawn (a callback ref: a section first drawn with no artists,
+  // then given some, is measured as they arrive), null until it has been (tiesRow)
+  const [row, setRow] = useState<HTMLDivElement | null>(null);
+  const [perRow, setPerRow] = useState<number | null>(null);
   useLayoutEffect(() => {
-    const el = row.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!row || typeof ResizeObserver === "undefined") return;
     const card = wide ? WIDE_PX : CARD_PX;
-    const fit = (): void =>
-      setPerRow(Math.max(1, Math.floor((el.clientWidth + GAP_PX) / (card + GAP_PX))));
+    const fit = (): void => setPerRow(cardsPerRow(row.clientWidth, card, GAP_PX));
     fit();
     const watch = new ResizeObserver(fit);
-    watch.observe(el);
+    watch.observe(row);
     return () => watch.disconnect();
-  }, [wide]);
+  }, [row, wide]);
   if (ties.length === 0) return null;
   const all = ties.slice(0, TIES_SHOWN);
-  const shown = open ? all : all.slice(0, perRow);
+  const { shown, beyondRow } = tiesShown(all, perRow, open);
   const beyond = ties.length - all.length;
   const page = onDisplayPage();
   return (
     <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
       <div className="microlabel text-dim">{label}</div>
-      <div ref={row} className="flex flex-wrap gap-x-3 gap-y-4" data-ties-open={open || undefined}>
+      <div
+        ref={setRow}
+        className="flex flex-wrap gap-x-3 gap-y-4"
+        data-ties-open={open || undefined}
+      >
         {shown.map((t) => (
           <button
-            key={t.name}
+            key={t.mbid ?? t.name}
             type="button"
+            // the library's by name, so their Library page and chosen picture follow; one the
+            // library lacks by their MusicBrainz id where known, never a namesake (main's
+            // relatedTies marks the library's only where the ids agree)
             onClick={() =>
-              setLinerHold(t.mbid ? { artist: t.name, mbid: t.mbid } : { artist: t.name })
+              setLinerHold(
+                t.inLibrary || !t.mbid ? { artist: t.name } : { artist: t.name, mbid: t.mbid },
+              )
             }
             aria-label={`${t.name}${t.inLibrary ? ", in your library" : ""}`}
             {...{ [cardAttr]: t.name }}
@@ -96,7 +107,7 @@ export function ArtistTies({
           </button>
         ))}
       </div>
-      {all.length > perRow && (
+      {beyondRow > 0 && (
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
@@ -107,7 +118,7 @@ export function ArtistTies({
             page ? "py-2 text-[13px]" : "text-[11.5px]",
           )}
         >
-          {open ? "Show less" : `Show ${all.length - perRow} more`}
+          {open ? "Show less" : `Show ${beyondRow} more`}
         </button>
       )}
       {open && beyond > 0 && <div className="text-[11.5px] text-faint">{`And ${beyond} more`}</div>}
