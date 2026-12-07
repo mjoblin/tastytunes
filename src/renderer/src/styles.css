@@ -1424,7 +1424,8 @@ html.display-page body {
    Radio, the way back hanging in it (display/PageLiner SheetBack) as the close stands at the
    right, so the title never moves and no slot stands empty without a step back */
 .display-page {
-  --sheet-side: 2.75rem;
+  /* the back's 44px disc, 8px in from the edge and 12px clear of the title */
+  --sheet-side: 4rem;
 }
 /* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
 .display-page .page-lift-panel {

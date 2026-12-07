@@ -174,7 +174,9 @@ export function useTouchShown(
       if (keptWhole(swallow, onPress(e.target))) e.stopPropagation();
       away = shownRef.current && !holdRef.current && !onControl(e.target);
       down.current = true;
-      if (!away) show(true);
+      // a touch on a screen over the page (Liner Notes, the Library, Radio) is that screen's, and
+      // brings up nothing under it
+      if (!away && !coveredRef.current) show(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
@@ -193,6 +195,7 @@ export function useTouchShown(
       // a pointer that hasn't moved: the browser's own move when the page changes under a still
       // cursor (a track change, the screen going dark), which would show the buttons unasked
       if (e.movementX === 0 && e.movementY === 0) return;
+      if (coveredRef.current) return;
       show(true);
       later();
     };
@@ -216,6 +219,16 @@ export function useTouchShown(
       if (timer.current) clearTimeout(timer.current);
     };
   }, [show, later]);
+  // A SCREEN OVER THE PAGE PUTS THE BUTTONS UNDER IT AWAY (0.18.0): as it opens they go (out of
+  // sight under it), and no touch on it brings them back, so closing it comes back to the display
+  // at rest with nothing to fade; they had stood under it, shown, and faded out as it closed, a
+  // flash of them on the way back to the plain display
+  useEffect(() => {
+    if (!covered || !shownRef.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    show(false);
+  }, [covered, show]);
   const putAway = useCallback((): void => {
     if (!touched.current) return;
     if (timer.current) clearTimeout(timer.current);

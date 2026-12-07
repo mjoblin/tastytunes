@@ -290,7 +290,8 @@ function SheetPeek({
 }
 
 /** THE WAY BACK (0.18.0, display/sheetBack): a small round arrow hanging in the screens' left
- *  margin (--sheet-side, styles.css) just before the title, as the close stands at the right; the
+ *  margin (--sheet-side, styles.css) just before the title, the close's own disc as it stands at
+ *  the right (a round 44, 12px clear of the title, 8px in from the edge); the
  *  title never moves and nothing stands empty without a step back. Named in full for a screen
  *  reader; the swipe goes there too. Liner Notes' column is centered (its title further in on a
  *  wide screen), the Library's and Radio's run from the margin. */
@@ -307,11 +308,12 @@ function SheetBack({ screen }: { screen: Sheet }): React.JSX.Element | null {
       aria-label={`Back to ${label}`}
       onClick={goBack}
       className={cx(
-        "absolute z-10 grid h-11 w-9 place-items-center rounded-full bg-panel/85 text-ink ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-transform",
+        // the close's disc at the left: a finger's round 44, 12px clear of the title
+        "absolute z-10 grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-90 transition-transform",
         SHEET_CLOSE_TOP,
         screen === "liner-notes"
-          ? "left-[calc(max(var(--sheet-side),calc((100%_-_820px)/2))_-_2.5rem)]"
-          : "left-[calc(var(--sheet-side)_-_2.5rem)]",
+          ? "left-[calc(max(var(--sheet-side),calc((100%_-_820px)/2))_-_3.5rem)]"
+          : "left-[calc(var(--sheet-side)_-_3.5rem)]",
       )}
     >
       <ChevronLeft size={22} />
