@@ -134,6 +134,7 @@ export function ArtImage({
   className = "h-full w-full object-cover",
   lazy = false,
   shimmer = false,
+  standIn = false,
   portraitTop = false,
   onGiveUp,
 }: {
@@ -155,6 +156,11 @@ export function ArtImage({
    * scrolled-to card flash the band before its cached picture landed.
    */
   shimmer?: boolean;
+  /** The fallback stands in while a slow picture is on its way (0.18.0, Liner Notes' rows of
+   *  covers, which the Cover Art Archive answers slowly): after SLOW_MS in view, as the shimmer,
+   *  it shows in the picture's place, and the picture eases in over it when it lands. An empty
+   *  box read as a cover that would never come; the caller's box is positioned to hold it. */
+  standIn?: boolean;
   /** Crop a portrait picture from near its top rather than its middle (PORTRAIT_POSITION): an
    *  artist's photo. A square picture, every album cover, is drawn as before. */
   portraitTop?: boolean;
@@ -173,7 +179,7 @@ export function ArtImage({
   const [near, setNear] = useState(false);
   useEffect(() => {
     // a picture shown before this session comes back from memory or main's disk cache: no loader
-    if (!shimmer || !src || loaded === src || shownBefore(src)) {
+    if (!(shimmer || standIn) || !src || loaded === src || shownBefore(src)) {
       setSlow(false);
       return;
     }
@@ -199,7 +205,7 @@ export function ArtImage({
       io.disconnect();
       if (t) clearTimeout(t);
     };
-  }, [shimmer, src, loaded]);
+  }, [shimmer, standIn, src, loaded]);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   // a fallback that failed too is remembered apart (0.16.0): with one remembered failure, a failed
   // fallback handed back to the failed picture, which failed again, round and round
@@ -240,7 +246,7 @@ export function ArtImage({
         // (the album header's ring steps up on it, without the line's 300 ms wait)
         data-art-pending={loaded === src ? undefined : ""}
         loading={lazy && !near ? "lazy" : undefined}
-        className={cx(className, shimmer && eased === src && "art-in")}
+        className={cx(className, (shimmer || standIn) && eased === src && "art-in")}
         style={portraitTop && tall === shown ? { objectPosition: PORTRAIT_POSITION } : undefined}
         onLoad={(e) => {
           if (portraitTop) {
@@ -276,6 +282,11 @@ export function ArtImage({
         }}
       />
       {shimmer && slow && loaded !== src && <span className="art-shimmer" aria-hidden />}
+      {standIn && slow && loaded !== src && (
+        <span className="absolute inset-0 pointer-events-none" aria-hidden data-art-stand-in>
+          {fallback}
+        </span>
+      )}
     </>
   );
 }

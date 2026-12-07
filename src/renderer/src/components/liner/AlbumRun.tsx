@@ -80,13 +80,14 @@ export function AlbumRun({
                 onClick={() => (mine ? undefined : openAlbum(a))}
                 aria-label={`${a.title}${a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : ", not in your library"}`}
                 className={cx(
-                  "block aspect-square w-full rounded-[4px] overflow-hidden ring-1 ring-edge2 bg-raised page-lift-small",
+                  "relative block aspect-square w-full rounded-[4px] overflow-hidden ring-1 ring-edge2 bg-raised page-lift-small",
                   mine ? "cursor-default" : "cursor-pointer",
                 )}
               >
                 <ArtImage
                   src={artSrc(a.cover, 64)}
                   lazy
+                  standIn
                   className={cx(
                     "w-full h-full object-cover transition-[opacity,filter]",
                     !a.copy && !mine && (big ? "grayscale opacity-70" : "grayscale opacity-[0.38]"),

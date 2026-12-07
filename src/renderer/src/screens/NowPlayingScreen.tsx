@@ -15,6 +15,7 @@ import {
   RadioTower,
   Sparkles,
   X,
+  BookOpen,
 } from "lucide-react";
 import { useStore } from "@/store";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
@@ -295,13 +296,16 @@ export function NowPlayingScreen(): React.JSX.Element {
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
   const playlistAvailable = !meta.isRadio && !meta.disc && !!meta.title;
   // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
-  // on is there (a title for the playlist button and Liner notes, an artist too for the heart and
+  // on is there (a title for the playlist button and Liner Notes, an artist too for the heart and
   // the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
   // row emptied and refilled. As the queue place does, the set holds as last settled until the new
   // track settles; a source that truly has none (a station, a CD) settles without them.
+  // Liner Notes follows whatever has a title, a station's song too (its notes look for themselves)
+  const linerAvailable = meta.title != null && meta.title !== "";
   const liveIcons = {
     playlist: playlistAvailable,
     heart: heartAvailable,
+    liner: linerAvailable,
     lyrics: lyricsAvailable,
     about: aboutAvailable,
   };
@@ -311,10 +315,18 @@ export function NowPlayingScreen(): React.JSX.Element {
     setHeldIcons({
       playlist: playlistAvailable,
       heart: heartAvailable,
+      liner: linerAvailable,
       lyrics: lyricsAvailable,
       about: aboutAvailable,
     });
-  }, [placeSettled, playlistAvailable, heartAvailable, lyricsAvailable, aboutAvailable]);
+  }, [
+    placeSettled,
+    playlistAvailable,
+    heartAvailable,
+    linerAvailable,
+    lyricsAvailable,
+    aboutAvailable,
+  ]);
   const icons = placeSettled ? liveIcons : heldIcons;
 
   const empty = !meta.title && !meta.subtitle;
@@ -338,9 +350,11 @@ export function NowPlayingScreen(): React.JSX.Element {
       {/* THREE GROUPS, told apart by gaps (two groups at first;
           the third named 2026-08-30 when the Info button folded into the About
           drawer's Stream tab). The strip's buttons do three different jobs:
-          the first pair WRITES to stored collections, the middle pair opens a
-          SIDE PANEL about the music, and the last pair changes what THIS
-          SCREEN shows (the lyric line, display mode). Grouped by proximity
+          the first pair WRITES to stored collections, the middle group is
+          ABOUT THE MUSIC (Liner Notes, then the lyrics and the stream in side
+          panels), and the last pair changes what THIS SCREEN shows (the lyric
+          line, display mode). The book stands first in the middle group, beside
+          the heart, as it follows the heart on the album and artist pages. Grouped by proximity
           rather than a hairline rule — proximity is already the app's grouping
           device (see the row-action clusters), a rule would be the loudest
           thing in a strip meant to sit quietly over album art, and since most
@@ -385,8 +399,21 @@ export function NowPlayingScreen(): React.JSX.Element {
           )}
         </div>
       )}
-      {drawersClosed && (icons.lyrics || icons.about) && (
+      {drawersClosed && (icons.liner || icons.lyrics || icons.about) && (
         <div data-np-group="panels" className="flex items-center">
+          {icons.liner && (
+            // THE WAY TO LINER NOTES (0.18.0): the book the album and artist pages carry, opening
+            // Liner Notes following the music
+            <button
+              onClick={() => openLinerNotes(null)}
+              data-tip="Open in Liner Notes"
+              aria-label="Open in Liner Notes"
+              data-np-liner
+              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+            >
+              <BookOpen size={16} />
+            </button>
+          )}
           {icons.lyrics && (
             <button
               onClick={() => setLyricsOpen(true)}
@@ -399,7 +426,7 @@ export function NowPlayingScreen(): React.JSX.Element {
           )}
           {icons.about && (
             // THE STREAM DRAWER (0.18.0): what the streamer is playing, its pulse; the notes it once
-            // held are the Liner Notes screen's, which the title opens
+            // held are the Liner Notes screen's, which the book opens
             <button
               onClick={() => setStreamOpen(true)}
               data-tip="Stream"
@@ -742,22 +769,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               )}
             >
               <h1 className="font-display font-bold text-[clamp(28px,4vw,46px)] leading-[1.08] tracking-tight text-balance">
-                {/* THE TITLE OPENS LINER NOTES (0.18.0), following the music on its Track tab, as
-                    the artist's name opens their page and the album's its own: each line of the
-                    block leads to its own place */}
-                {shownTrack.title ? (
-                  <button
-                    type="button"
-                    onClick={() => openLinerNotes(null)}
-                    data-tip="Open in Liner Notes"
-                    data-np-title-liner
-                    className="no-drag tip-bottom text-left hover:underline decoration-2 decoration-accent/50 underline-offset-[8px]"
-                  >
-                    {shownTrack.title}
-                  </button>
-                ) : (
-                  shownTrack.title
-                )}
+                {shownTrack.title}
               </h1>
               {shownTrack.subtitle && (
                 <div className="font-display text-[23px] leading-tight tracking-tight text-ink/80 truncate">
