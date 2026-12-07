@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useEffectEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useEffectEvent } from "react";
 import { Captions, Disc3, RadioTower, X, AudioLines, Sparkles } from "lucide-react";
 import type { DisplayScene } from "@shared/model";
 import { useStore } from "@/store";
@@ -151,10 +151,25 @@ export function DisplayMode(): React.JSX.Element {
   // the chips under the title, each kind a switch in Show: the source first, then the format
   const sourceChip = (settings.displaySource ?? true) ? shownText.source : null;
   const formatChips = (settings.displayFormat ?? true) ? shownText.badges : [];
-  // the words' size, Show's four A's (SLEEVE_TEXT): larger, the title keeps to two lines and the
-  // art makes room for them with or without a lyric
+  // the words' size, Show's four A's (THE SLEEVE'S WORDS): larger, the title keeps to two lines
+  // and the art makes room for the words with or without a lyric (THE TEXT'S ROOM)
   const textSize = settings.displayTextSize ?? 100;
   const largerText = textSize > 100;
+  // whether the title has wrapped to its second line, measured while the text is larger: the room
+  // counts that line only then, so a one-line title keeps the art and its words centered as at
+  // the screen's own size (a callback ref: the title comes and goes with the scenes)
+  const [titleEl, setTitleEl] = useState<HTMLDivElement | null>(null);
+  const [titleWraps, setTitleWraps] = useState(false);
+  useLayoutEffect(() => {
+    if (!titleEl || !largerText || typeof ResizeObserver === "undefined") return;
+    // the layout's own height, which a finish's transform doesn't scale
+    const read = (): void =>
+      setTitleWraps(titleEl.offsetHeight > 1.5 * parseFloat(getComputedStyle(titleEl).lineHeight));
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(titleEl);
+    return () => watch.disconnect();
+  }, [titleEl, largerText]);
 
   // Enter OS fullscreen while mounted; leave on unmount. If the user exits
   // fullscreen (Esc), close display mode too. Not on a page on another screen (display/page),
@@ -207,7 +222,7 @@ export function DisplayMode(): React.JSX.Element {
         "fixed inset-0 z-40 bg-bg overflow-hidden no-drag",
         cursorIdle && "cursor-hidden",
       )}
-      style={sleeveText(textSize)}
+      style={sleeveText(textSize, largerText && titleWraps)}
       onMouseMove={onMouseMove}
       onClick={() => scenesOpen && setScenesOpen(false)}
     >
@@ -421,6 +436,7 @@ export function DisplayMode(): React.JSX.Element {
               )}
             >
               <div
+                ref={setTitleEl}
                 data-display-title
                 className={cx(
                   "font-display font-bold leading-tight tracking-tight text-balance",
@@ -528,34 +544,39 @@ const ARTIST_SIZE = "calc(var(--sleeve-text, 1) * clamp(15px, calc(7px + 2vmin),
 const LYRIC_SIZE = "calc(var(--sleeve-text, 1) * clamp(17px, 2.8vmin, 30px))";
 
 /** The text size's two parts, for Display's root: the scale, and the title's lines the room counts
- *  (one at the screen's own size, where a long title may wrap as it always has; two when larger,
- *  where the title stops at two lines, so the room below holds the longest). */
-function sleeveText(size: number): React.CSSProperties {
+ *  (one at the screen's own size, where a long title may wrap as it always has; when larger, where
+ *  the title stops at two lines, two only while the title has wrapped, as measured). */
+function sleeveText(size: number, titleWraps: boolean): React.CSSProperties {
   return {
     "--sleeve-text": String(size / 100),
-    "--sleeve-title-lines": size > 100 ? "2" : "1",
+    "--sleeve-title-lines": titleWraps ? "2" : "1",
   } as React.CSSProperties;
 }
 
 /**
  * THE TEXT'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
  * the art and the text hung beneath it keep clear of what lies along the bottom, gliding there and
- * back. The art rises only as far as it must (never less than its usual 7vmin) and shrinks only
- * when rising isn't enough, keeping 24px above it; on a tall screen nothing moves. Made while a
- * song's lyrics show (LYRIC_ROOM, clear of the lyric's two lines) and while the text is larger
- * than the screen's own size (TEXT_ROOM, clear of the progress band); at the screen's own size
- * without a lyric the art sits where it always has. The text's height is the title's counted
- * lines (sleeveText), the artist and the format chips: at the screen's own size a title that wraps
- * to two lines can still meet a two-line lyric on the shortest screens.
+ * back. The art rises only as far as it must and shrinks only when rising isn't enough, keeping
+ * 24px above it; on a tall screen nothing moves. Made while a song's lyrics show (LYRIC_ROOM,
+ * clear of the lyric's two lines) and while the text is larger than the screen's own size
+ * (TEXT_ROOM, clear of the progress band); at the screen's own size without a lyric the art sits
+ * where it always has. The text's height is the title's counted lines (sleeveText), the artist
+ * and the format chips: at the screen's own size a title that wraps to two lines can still meet a
+ * two-line lyric on the shortest screens.
+ *
+ * Where nothing lies in the way, the art rises by half of what larger words add (TEXT_GROWTH: a
+ * title line and the artist, nothing at the screen's own size or below), so the art, its words
+ * and its chips stay centered as they are at the screen's own size: its usual 7vmin, plus that.
  */
 const TEXT_H = `(90px + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
+const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 2.75 * ${LYRIC_SIZE})`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
 const FOOT_H = "40px";
 function textRoom(below: string): React.CSSProperties {
   return {
     "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`,
-    "--display-lift": `max(7vmin, calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
+    "--display-lift": `max(calc(7vmin + ${TEXT_GROWTH} / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
   } as React.CSSProperties;
 }
 const LYRIC_ROOM = textRoom(LYRIC_H);
