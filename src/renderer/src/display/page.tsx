@@ -196,7 +196,10 @@ function Page(): React.JSX.Element {
         closeLayers();
         putAwayRef.current?.();
       } else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
-      else s.setScreen("now-playing");
+      else {
+        s.setScreen("now-playing");
+        putAwayRef.current?.();
+      }
     });
     back.current = b;
     return () => {
@@ -394,7 +397,13 @@ function Page(): React.JSX.Element {
           />
           {linerOpen && (
             <PageLiner
-              onClose={layers.closeSheet}
+              // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner
+              // Notes, the Library or Radio comes back to the display playing, not to the buttons
+              // the touch that opened it brought up
+              onClose={() => {
+                layers.closeSheet();
+                putAway();
+              }}
               onFail={(failed) => {
                 layers.closeSheet();
                 setFailedLine(sheetFailedLine(failed));
