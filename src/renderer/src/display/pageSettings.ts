@@ -25,6 +25,7 @@ const OWN = {
   displayCornerClock: isBool,
   displayProgress: isBool,
   displayFormat: isBool,
+  displaySource: isBool,
   // the window's switch is Display mode's corner button, which the page doesn't draw: the page's
   // is a line of its own in Settings (ScenePicker's SyncRow)
   displayLyrics: isBool,

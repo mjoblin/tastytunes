@@ -138,13 +138,19 @@ export function DisplayMode(): React.JSX.Element {
   // intermediate/empty states. (The album art crossfades independently.)
   // Signature = the track's identity only; badges ride in the snapshot but
   // never drive the settle (the bitrate badge ticks on its own — a ticking
-  // signature re-arms the timer forever and the group stays invisible).
+  // signature re-arms the timer forever and the group stays invisible). The source rides with
+  // them, named only while something is playing (an idle streamer's source is "Idle").
   const liveTextSig = `${meta.title ?? ""}␟${meta.subtitle ?? ""}`;
+  const sourceName = nowPlaying?.source?.name ?? null;
   const { shown: shownText, visible: textVisible } = useSettledSnapshot(liveTextSig, () => ({
     title: meta.title,
     subtitle: meta.subtitle,
     badges: meta.badges,
+    source: meta.title ? sourceName : null,
   }));
+  // the chips under the title, each kind a switch in Show: the source first, then the format
+  const sourceChip = (settings.displaySource ?? true) ? shownText.source : null;
+  const formatChips = (settings.displayFormat ?? true) ? shownText.badges : [];
 
   // Enter OS fullscreen while mounted; leave on unmount. If the user exits
   // fullscreen (Esc), close display mode too. Not on a page on another screen (display/page),
@@ -417,9 +423,14 @@ export function DisplayMode(): React.JSX.Element {
                   {shownText.subtitle}
                 </div>
               )}
-              {(settings.displayFormat ?? true) && shownText.badges.length > 0 && (
+              {(sourceChip || formatChips.length > 0) && (
                 <div data-display-badges className="flex justify-center flex-wrap gap-1.5 pt-6">
-                  {shownText.badges.map((b) => (
+                  {sourceChip && (
+                    <span data-display-source className="badge">
+                      {sourceChip}
+                    </span>
+                  )}
+                  {formatChips.map((b) => (
                     <span key={b} className="badge">
                       {b}
                     </span>

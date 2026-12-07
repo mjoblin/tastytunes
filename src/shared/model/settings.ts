@@ -445,6 +445,10 @@ export interface AppSettings {
   /** The Sleeve's format chips under the title (the codec, the rate, the depth): off for a sleeve
    *  that is only the art, the title and the artist. On by default. In-mode, beside Progress. */
   displayFormat: boolean;
+  /** The source the streamer is playing from (its own name for the input: Qobuz, AirPlay, Media
+   *  Player), the Sleeve's first chip, before the format, as Now Playing wears it above its
+   *  title. On by default. In-mode, beside Format. */
+  displaySource: boolean;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
    *  sits in the band photosensitive people are warned about; its own switch, off by default
@@ -718,6 +722,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCornerClock: true,
   displayProgress: true,
   displayFormat: true,
+  displaySource: true,
   displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,
