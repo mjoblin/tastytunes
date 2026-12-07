@@ -415,11 +415,19 @@ export function DisplayMode(): React.JSX.Element {
                 textVisible ? "opacity-100" : "opacity-0",
               )}
             >
-              <div className="font-display font-bold text-[clamp(26px,4.5vmin,52px)] leading-tight tracking-tight text-balance">
+              <div
+                data-display-title
+                className="font-display font-bold leading-tight tracking-tight text-balance"
+                style={{ fontSize: TITLE_SIZE }}
+              >
                 {shownText.title ?? "Nothing playing"}
               </div>
               {shownText.subtitle && (
-                <div className="font-display tracking-tight leading-tight text-[clamp(15px,2.2vmin,24px)] text-dim truncate">
+                <div
+                  data-display-artist
+                  className="font-display tracking-tight leading-tight text-dim truncate"
+                  style={{ fontSize: ARTIST_SIZE }}
+                >
                   {shownText.subtitle}
                 </div>
               )}
@@ -495,6 +503,16 @@ function useHeldArt(art: string | null, changing: boolean): string | null {
 }
 
 /**
+ * THE SLEEVE'S WORDS, sized by the screen's shorter side between a floor and a ceiling: one home
+ * for the text and for the lyric's room below (TEXT_H), which reckons their height. The artist
+ * climbs at 2.6vmin (0.18.0; it was 2.2): a small tablet's (744 px, 19 px) reads nearer
+ * the window's Now Playing, while a phone keeps the 15 px floor its own layout counts on
+ * (styles.css --phone-details) and a large screen stops at 26 px, under the title's 52.
+ */
+const TITLE_SIZE = "clamp(26px, 4.5vmin, 52px)";
+const ARTIST_SIZE = "clamp(15px, 2.6vmin, 26px)";
+
+/**
  * THE LYRIC'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
  * while a song's lyrics show (DisplayMode's lyricRoom), the art and the text hung beneath it keep
  * clear of the lyric's two lines above the bottom, gliding there and back as a song has them or
@@ -502,7 +520,7 @@ function useHeldArt(art: string | null, changing: boolean): string | null {
  * rising isn't enough, keeping 24px above it; on a tall screen nothing moves. The text's height is its usual one-line title, the artist and the format chips: a title
  * that wraps to two lines can still meet a two-line lyric on the shortest screens.
  */
-const TEXT_H = "(90px + 1.25 * clamp(26px, 4.5vmin, 52px) + 1.25 * clamp(15px, 2.2vmin, 24px))";
+const TEXT_H = `(90px + 1.25 * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const LYRIC_H = "(64px + 2.75 * clamp(17px, 2.8vmin, 30px))";
 const LYRIC_ROOM = {
   "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${LYRIC_H} - 40px)))`,
