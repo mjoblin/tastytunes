@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Airplay,
   Captions,
@@ -7,7 +7,6 @@ import {
   Activity,
   Library,
   ListMusic,
-  ListOrdered,
   Maximize2,
   MicVocal,
   MoreHorizontal,
@@ -287,8 +286,8 @@ export function NowPlayingScreen(): React.JSX.Element {
 
   // Adding what's playing is the other half of "add from wherever you see
   // music". Tracks only — a radio stream can't hold a position in an ordered
-  // list, so the button simply isn't offered for one.
-  const playlistBtn = useRef<HTMLButtonElement | null>(null);
+  // list, so the art's menu simply doesn't offer it for one (the header's own
+  // button left in 0.18.0: rarely used, and the art's ⋯ holds it).
   const [playlistAt, setPlaylistAt] = useState<{ x: number; y: number } | null>(null);
   // THE ART'S ⋯ (0.12.0-rc.3: the Queue offered Open in Library and Go to album for the
   // playing track, Now Playing only through its name links): the Queue's own track menu for the
@@ -296,14 +295,12 @@ export function NowPlayingScreen(): React.JSX.Element {
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
   const playlistAvailable = !meta.isRadio && !meta.disc && !!meta.title;
   // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
-  // on is there (a title for the playlist button and Liner Notes, an artist too for the heart and
-  // the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
+  // on is there (a title for Liner Notes, an artist too for the heart and the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
   // row emptied and refilled. As the queue place does, the set holds as last settled until the new
   // track settles; a source that truly has none (a station, a CD) settles without them.
   // Liner Notes follows whatever has a title, a station's song too (its notes look for themselves)
   const linerAvailable = meta.title != null && meta.title !== "";
   const liveIcons = {
-    playlist: playlistAvailable,
     heart: heartAvailable,
     liner: linerAvailable,
     lyrics: lyricsAvailable,
@@ -313,20 +310,12 @@ export function NowPlayingScreen(): React.JSX.Element {
   useEffect(() => {
     if (!placeSettled) return;
     setHeldIcons({
-      playlist: playlistAvailable,
       heart: heartAvailable,
       liner: linerAvailable,
       lyrics: lyricsAvailable,
       about: aboutAvailable,
     });
-  }, [
-    placeSettled,
-    playlistAvailable,
-    heartAvailable,
-    linerAvailable,
-    lyricsAvailable,
-    aboutAvailable,
-  ]);
+  }, [placeSettled, heartAvailable, linerAvailable, lyricsAvailable, aboutAvailable]);
   const icons = placeSettled ? liveIcons : heldIcons;
 
   const empty = !meta.title && !meta.subtitle;
@@ -346,43 +335,23 @@ export function NowPlayingScreen(): React.JSX.Element {
     // (z-10) — but pointer-events-none on the strip itself, restored per
     // button, so the empty band never eats the drawer ✕ beneath it. Window
     // dragging is unaffected: app-region is a native hit-test, not CSS.
-    <header className="drag-region relative z-20 pointer-events-none flex items-center justify-end gap-6 px-8 pt-8 pb-4 min-h-[83px]">
-      {/* THREE GROUPS, told apart by gaps (two groups at first;
-          the third named 2026-08-30 when the Info button folded into the About
-          drawer's Stream tab). The strip's buttons do three different jobs:
-          the first pair WRITES to stored collections, the middle group is
-          ABOUT THE MUSIC (Liner Notes, then the lyrics and the stream in side
-          panels), and the last pair changes what THIS SCREEN shows (the lyric
-          line, display mode). The book stands first in the middle group, beside
-          the heart, as it follows the heart on the album and artist pages. Grouped by proximity
-          rather than a hairline rule — proximity is already the app's grouping
-          device (see the row-action clusters), a rule would be the loudest
-          thing in a strip meant to sit quietly over album art, and since most
-          buttons here are conditional a divider would need its own logic to
-          avoid floating with nothing left to separate. A gap between groups
-          just collapses.
-          gap-6 here against the Queue header's gap-4 on purpose: these are bare
-          icons and those are ringed chips, which already separate themselves.
-          The aim is equal PERCEIVED separation, not equal pixels.
+    <header className="drag-region relative z-20 pointer-events-none flex items-center justify-end gap-2.5 px-8 pt-8 pb-4 min-h-[83px]">
+      {/* TWO QUIET WELLS AND THE CORNER (0.18.0; three groups told apart by gaps alone
+          before, which across seven icons read as one long row). The first well holds the
+          SWITCHES, the two that light when on (the heart, the lyric line under the title);
+          the second the OPENERS, the three that open something about the music (Liner
+          Notes, then the lyrics and the stream in side panels; the book first, beside the
+          heart, as it follows the heart on the album and artist pages). Full-screen display
+          mode stands alone and bare at the corner, where a close button stands on the other
+          screens. A well is a faint fill with no outline (bg-veil), quieter than the album
+          verbs' pill: a strip meant to sit quietly over album art, which a rule between the
+          groups would have outshouted; a well with none of its buttons left goes with them.
+          The header's Add to playlist left (rarely used; the art's ⋯ holds it).
           While a drawer is open the header goes quiet entirely — the panel's
           own ✕, Escape, or a click on the screen's empty area closes it
           (Overlay's useSidePanelClickAway, 0.17.0). */}
-      {drawersClosed && (icons.playlist || icons.heart) && (
-        <div data-np-group="write" className="flex items-center">
-          {icons.playlist && (
-            <button
-              ref={playlistBtn}
-              onClick={() => {
-                const r = playlistBtn.current?.getBoundingClientRect();
-                setPlaylistAt({ x: r ? r.left : 0, y: r ? r.bottom + 6 : 0 });
-              }}
-              data-tip="Add to playlist"
-              aria-label="Add to playlist"
-              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-            >
-              <ListOrdered size={18} />
-            </button>
-          )}
+      {drawersClosed && (icons.heart || icons.lyrics) && (
+        <div data-np-group="switches" className="flex items-center rounded-full bg-veil p-0.5">
           {icons.heart && (
             <button
               onClick={toggleHeart}
@@ -397,10 +366,23 @@ export function NowPlayingScreen(): React.JSX.Element {
               <Heart size={16} fill={heartActive ? "currentColor" : "none"} />
             </button>
           )}
+          {icons.lyrics && (
+            <button
+              onClick={() => void toggleLyricLine()}
+              data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
+              aria-label="Current lyric line"
+              className={cx(
+                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
+                lyricsLine ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+              )}
+            >
+              <Captions size={16} />
+            </button>
+          )}
         </div>
       )}
       {drawersClosed && (icons.liner || icons.lyrics || icons.about) && (
-        <div data-np-group="panels" className="flex items-center">
+        <div data-np-group="openers" className="flex items-center rounded-full bg-veil p-0.5">
           {icons.liner && (
             // THE WAY TO LINER NOTES (0.18.0): the book the album and artist pages carry, opening
             // Liner Notes following the music
@@ -439,29 +421,14 @@ export function NowPlayingScreen(): React.JSX.Element {
         </div>
       )}
       {drawersClosed && (
-        <div data-np-group="screen" className="flex items-center">
-          {icons.lyrics && (
-            <button
-              onClick={() => void toggleLyricLine()}
-              data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
-              aria-label="Current lyric line"
-              className={cx(
-                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
-                lyricsLine ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
-              )}
-            >
-              <Captions size={16} />
-            </button>
-          )}
-          <button
-            onClick={() => setDisplayMode(true)}
-            data-tip="Full-screen display mode (F)"
-            aria-label="Full-screen display mode (F)"
-            className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-          >
-            <Maximize2 size={16} />
-          </button>
-        </div>
+        <button
+          onClick={() => setDisplayMode(true)}
+          data-tip="Full-screen display mode (F)"
+          aria-label="Full-screen display mode (F)"
+          className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+        >
+          <Maximize2 size={16} />
+        </button>
       )}
     </header>
   );

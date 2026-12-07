@@ -19,6 +19,7 @@ import {
 } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { VerbPill, verbPillButton } from "@/components/chrome/VerbPill";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
@@ -467,8 +468,6 @@ function AlbumActions({
     const r = el?.getBoundingClientRect();
     return { x: r ? r.left : 0, y: r ? r.bottom + 6 : 0 };
   };
-  const icon =
-    "w-[30px] h-[31px] rounded-full grid place-items-center text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all";
   return (
     // PLAY ALBUM, AND THE REST AS ONE PILL BESIDE IT (0.18.0): the heart, add to playlist, save to
     // preset and more share one rounded group, so the row fits the cover's column; as four rings
@@ -483,17 +482,14 @@ function AlbumActions({
         <Play size={11} fill="currentColor" />
         Play album
       </button>
-      <div
-        className="inline-flex items-center rounded-full bg-veil ring-1 ring-edge2"
-        data-liner-album-verbs
-      >
+      <VerbPill data-liner-album-verbs>
         {fav && (
           <button
             type="button"
             onClick={() => void toggleFavorite(fav)}
             aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
             data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
-            className={cx(icon, "tip-bottom", hearted && "text-accent")}
+            className={cx(verbPillButton("sm", hearted), "tip-bottom")}
           >
             <Heart size={14} fill={hearted ? "currentColor" : "none"} />
           </button>
@@ -504,7 +500,7 @@ function AlbumActions({
           onClick={() => setPlaylistAt(below(playlistBtn.current))}
           aria-label="Add to playlist"
           data-tip="Add to playlist"
-          className={cx(icon, "tip-bottom")}
+          className={cx(verbPillButton("sm"), "tip-bottom")}
         >
           <ListPlus size={14} />
         </button>
@@ -514,7 +510,7 @@ function AlbumActions({
           onClick={() => setPresetAt(below(presetBtn.current))}
           aria-label="Save to preset"
           data-tip="Save to preset"
-          className={cx(icon, "tip-bottom")}
+          className={cx(verbPillButton("sm"), "tip-bottom")}
         >
           <Radio size={14} />
         </button>
@@ -524,12 +520,12 @@ function AlbumActions({
           onClick={() => setMoreAt(below(moreBtn.current))}
           aria-label="More"
           data-tip="More"
-          className={cx(icon, "tip-bottom")}
+          className={cx(verbPillButton("sm"), "tip-bottom")}
           data-liner-album-more
         >
           <MoreHorizontal size={14} />
         </button>
-      </div>
+      </VerbPill>
       {moreAt && (
         <RowMenu
           title={copy.album.title}
