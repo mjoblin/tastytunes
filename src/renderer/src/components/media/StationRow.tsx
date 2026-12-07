@@ -1,4 +1,4 @@
-import { Radio } from "lucide-react";
+import { RadioPlus } from "@/components/media/RadioPlus";
 import type { RadioStation } from "@shared/model";
 import { MediaRow } from "@/components/media/MediaRow";
 import { RowAction } from "@/components/media/RowAction";
@@ -75,8 +75,8 @@ export function StationRow({
               so the hearts keep one column */}
           {playing && onSave && (
             <RowAction
-              // the Presets screen's own icon, as every Save to preset wears it (0.18.0)
-              icon={Radio}
+              // the Presets screen's own icon with a plus, as every Save to preset wears it (0.18.0)
+              icon={RadioPlus}
               label="Save station to preset"
               tip="Save station to preset"
               pinned
