@@ -51,7 +51,7 @@ function answer(url: string): { status: number; body: unknown } {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   // each test from nothing known (the caches live on disk across a file's tests)
-  for (const f of ["artist.json", "wikidataNames.json"])
+  for (const f of ["artist.json", "artistMatchChecked.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });
   asked = [];
   links = "wikidata";
@@ -163,8 +163,12 @@ describe("an answer saved before the entry was read", () => {
     };
     writeFileSync(
       join(dir, "artist.json"),
-      // the artist cache's own version (lookups/artistInfo: 2 since its answers were asked again)
-      JSON.stringify({ version: 2, entries: [["saved band", { v: old, at: Date.now() }]] }),
+      JSON.stringify({ version: 1, entries: [["saved band", { v: old, at: Date.now() }]] }),
+    );
+    // its match already checked (lookups/artistInfo MATCH_RULE), so the pass asks nothing of it
+    writeFileSync(
+      join(dir, "artistMatchChecked.json"),
+      JSON.stringify({ version: 1, entries: [["saved band", { v: 1, at: Date.now() }]] }),
     );
     vi.resetModules();
     ({ fetchArtistInfo } = await import("./artistInfo"));

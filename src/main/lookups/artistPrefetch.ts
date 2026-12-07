@@ -3,7 +3,12 @@ import { getSettings } from "../data/persist";
 import { listeningRecord } from "../data/listeningRecord";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
-import { artistCacheHasRoom, fetchArtistInfo, knowsArtist } from "./artistInfo";
+import {
+  artistCacheHasRoom,
+  artistMatchUnchecked,
+  fetchArtistInfo,
+  knowsArtist,
+} from "./artistInfo";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -117,7 +122,8 @@ async function pass(): Promise<void> {
     }
     for (const name of names) {
       if (!getSettings().artistInfo || !artistCacheHasRoom()) return;
-      if (knowsArtist(name)) continue;
+      // an artist known and their match checked (lookups/artistInfo MATCH_RULE) is passed by
+      if (knowsArtist(name) && !artistMatchUnchecked(name)) continue;
       try {
         await fetchArtistInfo(name, false, "background");
       } catch {

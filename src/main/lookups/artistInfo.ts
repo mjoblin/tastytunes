@@ -31,10 +31,20 @@ import { nameKey } from "@shared/keys";
 const CACHE_MAX = 10_000;
 const MIN_MATCH_SCORE = 75;
 
-// version 2 (0.18.0): the name matching saved strangers for surnames (an act named "Bach" for the
-// composer), nobody for a surname no alias says (Clapton), and threw good answers away on a look;
-// every answer is asked again once, a look at once, the background pass in its own time
-const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX, 2);
+const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX);
+
+/**
+ * EACH SAVED ANSWER'S MATCH CHECKED ONCE (0.18.0). The name matching changed (lookups/artistMatch),
+ * and answers saved under the earlier rules hold some wrong matches ("God" saved as Lamb of God)
+ * and some nobodies who are somebody. Rather than discard them (decision 0013: an answer, its photo
+ * above all, changes only when asked), each saved answer has its match asked again once, a look at
+ * once and the background pass in its own time: the same artist keeps their answer as it is, words
+ * and photo; another artist, or someone where nobody was saved, is looked up afresh. An answer
+ * checked, or saved under this rule, is marked here by the rule's number; a later change of rule
+ * raises MATCH_RULE to check again, never to discard.
+ */
+const MATCH_RULE = 1;
+const matchChecked = new DiskCache<number>("artistMatchChecked", CACHE_MAX);
 
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
@@ -184,19 +194,23 @@ async function lookUpArtist(
   // when someone looks (toppedUp). The background pass never reaches a held answer (it skips
   // the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
+  // a match the check below has asked already, which the lookup then takes as its own
+  let asked: Matched | null = null;
   if (!force && cache.has(key)) {
-    const hit = cache.get(key);
-    if (hit == null) return null;
-    // AN ANSWER THE NAME SEARCH GOT WRONG (0.18.0, lookups/artistMatch): another act named for the
-    // artist, taken where MusicBrainz files the artist under a newer name. Asked again on a look,
-    // its words not kept, and the logo's verdict filed under the name let go with it
-    if (
-      !mbid &&
-      urgent &&
-      namesAnother(hit.name, artist, hit.musicbrainzFacts?.kind === "person")
-    ) {
-      void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
-    } else {
+    const hit = cache.get(key) ?? null;
+    if (!mbid && matchChecked.get(key) !== MATCH_RULE) {
+      const verdict = await checkedMatch(artist, hit, ask);
+      if (verdict === "same") matchChecked.set(key, MATCH_RULE);
+      else if (verdict !== "unsure") {
+        // another artist, or someone where nobody was: looked up afresh, the held words not kept,
+        // and the logo's verdict filed under the name let go with them
+        asked = verdict;
+        void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
+      }
+      // unsure (a search that failed): the answer stays as it is, checked on a later ask
+    }
+    if (!asked) {
+      if (hit == null) return null;
       if (hit.image !== undefined) {
         if (!urgent) return hit;
         return artistBehind(hit)
@@ -212,32 +226,16 @@ async function lookUpArtist(
   let definitive = true;
 
   // by their id, no search: the artist named, whatever else carries the name
-  const quoted = encodeURIComponent(JSON.stringify(artist));
-  const searchGot: Fetched = mbid
-    ? { kind: "ok", body: { artists: [{ id: mbid, name: artist, score: 100 }] } }
-    : // a page of 25: a name that is a common word ("Girls") has the artist so named a dozen
-      // places down, under the bands that carry it
-      await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=25`);
-  if (searchGot.kind !== "ok") {
+  const found: Matched | "failed" = mbid
+    ? { match: { id: mbid, name: artist, score: 100 }, byAlias: false, settled: true }
+    : (asked ?? (await matchOf(artist, ask)));
+  if (found === "failed") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
     return stale;
   }
-  const hits = (searchGot.body as { artists?: MbArtistHit[] }).artists ?? [];
-  // WHICH ARTIST THE NAME MEANS (lookups/artistMatch): the first hit known by the name, named so or
-  // by an alias, in MusicBrainz's order; else the first known by it in a second search of aliases
-  // (an artist filed under a newer name); else the best-scored hit that isn't another act named for
-  // them, a person's fuller name standing. One known by the name through an alias keeps the
-  // asker's spelling
-  let match = mbid ? (hits[0] ?? null) : knownAs(hits, artist);
-  if (!match) {
-    const aliasGot = await ask(`${MB}/ws/2/artist?query=alias:${quoted}&fmt=json&limit=5`);
-    if (aliasGot.kind === "ok")
-      match = knownAs((aliasGot.body as { artists?: MbArtistHit[] }).artists ?? [], artist);
-    else definitive = false; // couldn't ask: whatever is settled on below is for now only
-    match ??= bestOther(hits, artist, MIN_MATCH_SCORE);
-  }
-  const byAlias =
-    !mbid && match != null && !isNamed(match, artist) && knownAs([match], artist) != null;
+  // an alias search that couldn't be asked: whatever is settled on below is for now only
+  if (!found.settled) definitive = false;
+  const { match, byAlias } = found;
 
   if (match) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;
@@ -288,10 +286,78 @@ async function lookUpArtist(
       : null);
   // someone looking sees the facts' names (asked for once, then kept with the answer)
   if (urgent && answer) answer = await withFacts(answer, readArtistFacts);
-  if (definitive) cache.set(key, answer);
+  if (definitive) {
+    cache.set(key, answer);
+    // made under this rule: its match needs no check
+    if (!mbid) matchChecked.set(key, MATCH_RULE);
+  }
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;
   return answer;
+}
+
+/** A name's match as asked (matchOf): the hit, whether it is known by the name through an alias
+ *  (the asker's spelling kept for it), and whether every search it needed was answered. */
+interface Matched {
+  match: MbArtistHit | null;
+  byAlias: boolean;
+  settled: boolean;
+}
+
+/**
+ * WHICH ARTIST THE NAME MEANS, ASKED (lookups/artistMatch): the first hit known by the name, named so
+ * or by an alias, in MusicBrainz's order (a page of 25: a name that is a common word, "Girls", has
+ * the artist so named a dozen places down); else the first known by it in a second search, of
+ * aliases (an artist filed under a newer name); else the best-scored hit that isn't another act
+ * named for them, a person's fuller name standing. "failed" when the name search wasn't answered.
+ */
+async function matchOf(
+  artist: string,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<Matched | "failed"> {
+  const quoted = encodeURIComponent(JSON.stringify(artist));
+  const got = await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=25`);
+  if (got.kind !== "ok") return "failed";
+  const hits = (got.body as { artists?: MbArtistHit[] }).artists ?? [];
+  let match = knownAs(hits, artist);
+  let settled = true;
+  if (!match) {
+    const aliasGot = await ask(`${MB}/ws/2/artist?query=alias:${quoted}&fmt=json&limit=5`);
+    if (aliasGot.kind === "ok")
+      match = knownAs((aliasGot.body as { artists?: MbArtistHit[] }).artists ?? [], artist);
+    else settled = false;
+    match ??= bestOther(hits, artist, MIN_MATCH_SCORE);
+  }
+  const byAlias = match != null && !isNamed(match, artist) && knownAs([match], artist) != null;
+  return { match, byAlias, settled };
+}
+
+/**
+ * A saved answer's match checked (MATCH_RULE): "same" when the name still means the artist held
+ * (or nobody still, where nobody was saved; or nobody now, where the one held isn't another act
+ * named for them, kept rather than lost); the new match when it means another artist, or someone
+ * where nobody was; "unsure" when a search wasn't answered, the answer left as it is.
+ */
+async function checkedMatch(
+  artist: string,
+  held: ArtistInfo | null,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<"same" | "unsure" | Matched> {
+  const found = await matchOf(artist, ask);
+  if (found === "failed" || !found.settled) return "unsure";
+  if (held == null) return found.match == null ? "same" : found;
+  if (found.match == null)
+    return namesAnother(held.name, artist, held.musicbrainzFacts?.kind === "person")
+      ? found
+      : "same";
+  return found.match.id === mbIdIn(held.musicbrainzUrl, "artist") ? "same" : found;
+}
+
+/** Whether a saved answer's match is still to be checked (MATCH_RULE): the background pass checks
+ *  these as it goes, as well as asking the artists it doesn't know. */
+export function artistMatchUnchecked(artist: string): boolean {
+  const key = nameKey(artist);
+  return !!key && cache.has(key) && matchChecked.get(key) !== MATCH_RULE;
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's

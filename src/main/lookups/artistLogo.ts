@@ -30,9 +30,7 @@ const LOGO_MAX_W = 640;
  *  made on demand and rate-limited); the mark kept is far smaller. */
 const COMMONS_PX = 500;
 
-// version 2 (0.18.0): verdicts filed under names the artist lookup had matched to the wrong act,
-// asked again with the answers they hang on (lookups/artistInfo's version 2)
-const cache = new DiskCache<ArtistLogo | null>("artistLogo", 300, 2);
+const cache = new DiskCache<ArtistLogo | null>("artistLogo", 300);
 /** One look at a time per artist. */
 const asking = new Map<string, Promise<ArtistLogo | null>>();
 
