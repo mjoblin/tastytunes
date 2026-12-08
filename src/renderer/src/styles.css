@@ -1582,10 +1582,11 @@ html.display-page body {
    hung under it are centered together in the room above the lyric's band, never under the top
    buttons (and the island). The lyric takes the width, and with the clock on it rises a band,
    clear of the clock in its corner. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so
-   !important. The details' room grows with the text size (DisplayMode's --sleeve-text). */
+   !important. The details' room grows with the text size (DisplayMode's --sleeve-text) and lets
+   the chips' row go when both kinds are switched off (--sleeve-chips). */
 @media (max-width: 520px) and (orientation: portrait) {
   .display-page [data-display-stack] {
-    --phone-details: calc(186px * var(--sleeve-text, 1));
+    --phone-details: calc(186px * var(--sleeve-text, 1) - 50px * (1 - var(--sleeve-chips, 1)));
     --phone-band: 150px;
     --display-art: min(80vw, 40dvh) !important;
     --display-lift: calc(

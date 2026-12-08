@@ -151,6 +151,9 @@ export function DisplayMode(): React.JSX.Element {
   // the chips under the title, each kind a switch in Show: the source first, then the format
   const sourceChip = (settings.displaySource ?? true) ? shownText.source : null;
   const formatChips = (settings.displayFormat ?? true) ? shownText.badges : [];
+  // with both kinds switched off the chips' row is gone for good, and the room lets it go (THE
+  // TEXT'S ROOM); a song that simply has none keeps the row's room, so the art never moves for it
+  const chipsShown = (settings.displaySource ?? true) || (settings.displayFormat ?? true);
   // the words' size, Show's four A's (THE SLEEVE'S WORDS): larger, the title keeps to two lines
   // and the art makes room for the words with or without a lyric (THE TEXT'S ROOM)
   const textSize = settings.displayTextSize ?? 100;
@@ -229,6 +232,7 @@ export function DisplayMode(): React.JSX.Element {
       style={sleeveText(textSize, {
         title: largerText && titleWraps,
         lyric: !largerText || lyricWraps,
+        chips: chipsShown,
       })}
       onMouseMove={onMouseMove}
       onClick={() => scenesOpen && setScenesOpen(false)}
@@ -405,7 +409,7 @@ export function DisplayMode(): React.JSX.Element {
         <div
           data-display-stack
           className="relative h-full flex flex-col items-center justify-center px-16"
-          style={lyricRoom ? LYRIC_ROOM : largerText ? TEXT_ROOM : undefined}
+          style={lyricRoom ? LYRIC_ROOM : largerText || !chipsShown ? TEXT_ROOM : undefined}
         >
           {/* Lock the art in place across track changes: it's a fixed size, so
             we center it (nudged up to leave room for the text) and hang the
@@ -550,15 +554,20 @@ const TITLE_SIZE = "calc(var(--sleeve-text, 1) * clamp(26px, 4.5vmin, 52px))";
 const ARTIST_SIZE = "calc(var(--sleeve-text, 1) * clamp(15px, calc(7px + 2vmin), 26px))";
 const LYRIC_SIZE = "calc(var(--sleeve-text, 1) * clamp(17px, 2.8vmin, 30px))";
 
-/** The text size's parts, for Display's root: the scale, and the lines the room counts. The title's:
- *  one at the screen's own size, where a long title may wrap as it always has; when larger, where
- *  the title stops at two lines, two only while the title has wrapped, as measured. The lyric's:
- *  two at the screen's own size; when larger, two only for a song with a line that wraps. */
-function sleeveText(size: number, wraps: { title: boolean; lyric: boolean }): React.CSSProperties {
+/** The text size's parts, for Display's root: the scale, and what the room counts. The title's
+ *  lines: one at the screen's own size, where a long title may wrap as it always has; when larger,
+ *  where the title stops at two lines, two only while the title has wrapped, as measured. The
+ *  lyric's: two at the screen's own size; when larger, two only for a song with a line that
+ *  wraps. And the chips' row, unless both its kinds are switched off. */
+function sleeveText(
+  size: number,
+  room: { title: boolean; lyric: boolean; chips: boolean },
+): React.CSSProperties {
   return {
     "--sleeve-text": String(size / 100),
-    "--sleeve-title-lines": wraps.title ? "2" : "1",
-    "--sleeve-lyric-lines": wraps.lyric ? "2" : "1",
+    "--sleeve-title-lines": room.title ? "2" : "1",
+    "--sleeve-lyric-lines": room.lyric ? "2" : "1",
+    "--sleeve-chips": room.chips ? "1" : "0",
   } as React.CSSProperties;
 }
 
@@ -568,20 +577,24 @@ function sleeveText(size: number, wraps: { title: boolean; lyric: boolean }): Re
  * back. The art rises only as far as it must and shrinks only when rising isn't enough, keeping
  * 24px above it; on a tall screen nothing moves. Made while a song's lyrics show (LYRIC_ROOM,
  * clear of the lyric's two lines) and while the text is larger than the screen's own size
- * (TEXT_ROOM, clear of the progress band); at the screen's own size without a lyric the art sits
- * where it always has. The text's height is the title's counted lines (sleeveText), the artist
- * and the format chips: at the screen's own size a title that wraps to two lines can still meet a
+ * (TEXT_ROOM, clear of the progress band, and while the chips are switched off); at the screen's
+ * own size without a lyric, the chips on, the art sits where it always has. The text's height is
+ * the title's counted lines (sleeveText), the artist and the chips' row (its 50px, gone when both
+ * kinds of chip are switched off): at the screen's own size a title that wraps to two lines can still meet a
  * two-line lyric on the shortest screens.
  *
  * Where nothing lies in the way, the art rises by half of what larger words add (TEXT_GROWTH: a
- * title line and the artist, nothing at the screen's own size or below), so the art, its words
- * and its chips stay centered as they are at the screen's own size: its usual 7vmin, plus that.
+ * title line and the artist, nothing at the screen's own size or below), and settles by half the
+ * chips' row when it is gone (CHIPS_GONE), so the art, its words and its chips stay centered as
+ * they are at the screen's own size with the chips on: its usual 7vmin, plus the one, less the
+ * other.
  *
  * The lyric's room (LYRIC_H) is its band above the progress bar, 64px up, and its counted lines
  * (sleeveText). Counting one, the room keeps 8px more above it, so the lyric sits under the chips
  * about as far as the chips sit under the artist.
  */
-const TEXT_H = `(90px + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
+const TEXT_H = `(40px + 50px * var(--sleeve-chips, 1) + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
+const CHIPS_GONE = "(50px * (1 - var(--sleeve-chips, 1)))";
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
@@ -589,7 +602,7 @@ const FOOT_H = "40px";
 function textRoom(below: string): React.CSSProperties {
   return {
     "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`,
-    "--display-lift": `max(calc(7vmin + ${TEXT_GROWTH} / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
+    "--display-lift": `max(calc(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE}) / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
   } as React.CSSProperties;
 }
 const LYRIC_ROOM = textRoom(LYRIC_H);
