@@ -36,7 +36,8 @@ export function ArtistTies({
   cardAttr: `data-${string}`;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  // a line under the name wants a wider card, its face cropped from the top
+  // a line under the name wants a wider card for its words, the face the same square as every
+  // row's, so the sections' faces match
   const wide = ties.some((t) => t.line);
   const [open, setOpen] = useState(false);
   // closed again when the section is about someone else
@@ -88,7 +89,7 @@ export function ArtistTies({
               wide ? "w-[120px]" : "w-[76px]",
             )}
           >
-            <TieFace name={t.name} image={t.image ?? null} inLibrary={t.inLibrary} wide={wide} />
+            <TieFace name={t.name} image={t.image ?? null} inLibrary={t.inLibrary} />
             <span
               className={cx(
                 "w-full text-[12px] leading-tight line-clamp-2 transition-colors",
@@ -131,33 +132,30 @@ const CARD_PX = 76;
 const WIDE_PX = 120;
 const GAP_PX = 12;
 
-/** A related artist's face: the app's own photo of them where it has one (lib/artistPictures,
- *  asking nothing), else the picture their answer brought, else the artist icon; dimmed and grey
- *  for one the library lacks. */
+/** A related artist's face, the same square in every section (a wider card's too): the app's own
+ *  photo of them where it has one (lib/artistPictures, asking nothing), else the picture their
+ *  answer brought, else the artist icon; dimmed and grey for one the library lacks. */
 function TieFace({
   name,
   image,
   inLibrary,
-  wide,
 }: {
   name: string;
   image: string | null;
   inLibrary: boolean;
-  wide: boolean;
 }): React.JSX.Element {
   const own = useArtistPicture(name);
   return (
     <span
       className={cx(
-        "relative block h-[76px] overflow-hidden rounded-[6px] ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
-        wide ? "w-[120px]" : "w-[76px]",
+        "relative block h-[76px] w-[76px] overflow-hidden rounded-[6px] ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
         inLibrary
           ? "group-hover:ring-accent/60"
           : "grayscale opacity-[0.45] group-hover:opacity-70",
       )}
     >
       <ArtImage
-        src={artSrc(own ?? image, wide ? 120 : 76)}
+        src={artSrc(own ?? image, 76)}
         lazy
         standIn
         portraitTop
