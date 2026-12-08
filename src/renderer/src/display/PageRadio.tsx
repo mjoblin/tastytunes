@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { playingStationName } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
@@ -21,6 +22,7 @@ import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
 import { PANEL_BODY } from "./PageTabs";
 import { PagePicker } from "./PagePicker";
+import { useWaited } from "@/components/liner/Arriving";
 
 /**
  * RADIO ON A SECOND SCREEN (0.18.0): the window's Radio for a finger, over the page as Liner Notes
@@ -64,7 +66,8 @@ export function PageRadio(): React.JSX.Element {
     mem.scroll = 0;
     setQueryState("");
     setCatState(c);
-  }; // the category among a picker's own, while no search has taken over from it
+  };
+  // the category among a picker's own, while no search has taken over from it
   const chosen = (among: ReadonlyArray<{ label: string }>): string | null =>
     !query.trim() && cat != null && among.some((c) => c.label === cat) ? cat : null;
 
@@ -213,30 +216,30 @@ export function PageRadio(): React.JSX.Element {
         <div
           data-page-radio-panel
           className={cx(
-            "flex w-full min-h-0 max-w-[820px] flex-col overflow-hidden",
+            "flex w-full min-h-0 max-w-[820px] flex-1 flex-col overflow-hidden",
             PANEL_ON_SHEET,
           )}
         >
-          <div
-            ref={scrollRef}
-            data-page-radio-list
-            onScroll={(e) => {
-              mem.scroll = e.currentTarget.scrollTop;
-            }}
-            className={cx(PANEL_BODY, "space-y-1.5")}
-          >
-            {stations == null ? (
-              <div className="pt-10 text-center text-[15px] text-dim">Finding stations</div>
-            ) : stations.length === 0 ? (
-              <div className="pt-10 text-center text-[15px] text-dim">
-                {unreached
+          {stations == null || stations.length === 0 ? (
+            <RadioState waiting={stations == null}>
+              {stations == null
+                ? "Finding stations"
+                : unreached
                   ? "TastyTunes couldn't reach the station directory."
                   : query.trim()
                     ? `No stations for “${query.trim()}”.`
                     : "No stations here right now."}
-              </div>
-            ) : (
-              stations.map((st) => {
+            </RadioState>
+          ) : (
+            <div
+              ref={scrollRef}
+              data-page-radio-list
+              onScroll={(e) => {
+                mem.scroll = e.currentTarget.scrollTop;
+              }}
+              className={cx(PANEL_BODY, "space-y-1.5")}
+            >
+              {stations.map((st) => {
                 const { subtitle, quality } = stationLines(st);
                 const on = playing != null && nameKey(st.name) === playing;
                 const isTuning = !on && tuning?.id === st.uuid;
@@ -261,16 +264,40 @@ export function PageRadio(): React.JSX.Element {
                     }
                   />
                 );
-              })
-            )}
-            {stations != null && stations.length > 0 && (
+              })}
               <div className="microlabel px-1 pt-4">
                 stations from radio-browser.info{FACT_SEP}community directory
               </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** WHAT THE PANEL SAYS WITHOUT STATIONS, centered in it (its frame always the column's height, so
+ *  it holds still while a list comes and goes): finding, with the rows' own spinner (MediaRow's
+ *  tuning mark, a step larger, dim rather than gold) once the ask has taken a moment and easing in
+ *  as Liner Notes' asks do (useWaited, .liner-arrive), the words alone under reduced motion; or why
+ *  there are none. */
+function RadioState({
+  waiting,
+  children,
+}: {
+  waiting: boolean;
+  children: React.ReactNode;
+}): React.JSX.Element | null {
+  const waited = useWaited();
+  if (waiting && !waited) return null;
+  return (
+    <div
+      data-page-radio-state={waiting ? "finding" : "none"}
+      aria-busy={waiting || undefined}
+      className="liner-arrive flex flex-1 items-center justify-center gap-2.5 px-6 text-center text-[15px] text-dim"
+    >
+      {waiting && <Loader2 size={16} className="spin shrink-0 text-faint motion-reduce:hidden" />}
+      <span>{children}</span>
     </div>
   );
 }

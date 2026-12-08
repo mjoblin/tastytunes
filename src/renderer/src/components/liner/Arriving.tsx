@@ -51,7 +51,9 @@ export function AskingLine({
 /** How long an ask may take before the screen says it is on its way. */
 const WAIT_MS = 300;
 
-function useWaited(): boolean {
+/** Whether an ask has taken WAIT_MS since this mounted: what says it is on its way waits that long,
+ *  so an answer quicker than that never flashes it (a second screen's Radio waits so too). */
+export function useWaited(): boolean {
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const t = window.setTimeout(() => setWaited(true), WAIT_MS);
