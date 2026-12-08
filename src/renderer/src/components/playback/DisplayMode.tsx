@@ -173,6 +173,24 @@ export function DisplayMode(): React.JSX.Element {
     watch.observe(titleEl);
     return () => watch.disconnect();
   }, [titleEl, largerText]);
+  // and how tall the words are as drawn, at every size, with the gap above them: a title on two
+  // lines or more at the screen's own size, or chips on a second row, run past the height the room
+  // reckons, and a lyric hung under the words hangs from them as drawn (LYRIC_FOOT); the art keeps
+  // its reckoned place, so it never moves for a song's longer words
+  const [detailsEl, setDetailsEl] = useState<HTMLDivElement | null>(null);
+  const [wordsDrawn, setWordsDrawn] = useState(0);
+  useLayoutEffect(() => {
+    if (!detailsEl || typeof ResizeObserver === "undefined") return;
+    // the layout's own height, as the title's above
+    const read = (): void =>
+      setWordsDrawn(
+        Math.ceil(detailsEl.offsetHeight + parseFloat(getComputedStyle(detailsEl).marginTop)),
+      );
+    read();
+    const watch = new ResizeObserver(read);
+    watch.observe(detailsEl);
+    return () => watch.disconnect();
+  }, [detailsEl]);
 
   // Enter OS fullscreen while mounted; leave on unmount. If the user exits
   // fullscreen (Esc), close display mode too. Not on a page on another screen (display/page),
@@ -233,6 +251,7 @@ export function DisplayMode(): React.JSX.Element {
         title: largerText && titleWraps,
         lyric: !largerText || lyricWraps,
         chips: chipsShown,
+        drawn: wordsDrawn,
       })}
       onMouseMove={onMouseMove}
       onClick={() => scenesOpen && setScenesOpen(false)}
@@ -441,6 +460,7 @@ export function DisplayMode(): React.JSX.Element {
             {/* the track's details: a page on another screen steps them back while its buttons
                 show (styles.css, .display-page [data-controls-shown]) */}
             <div
+              ref={setDetailsEl}
               data-display-details
               className={cx(
                 "absolute top-full left-1/2 -translate-x-1/2 mt-9 w-[70vw] text-center space-y-1 transition-opacity duration-300",
@@ -559,16 +579,18 @@ const LYRIC_SIZE = "calc(var(--sleeve-text, 1) * clamp(17px, 2.8vmin, 30px))";
  *  lines: one at the screen's own size, where a long title may wrap as it always has; when larger,
  *  where the title stops at two lines, two only while the title has wrapped, as measured. The
  *  lyric's: two at the screen's own size; when larger, two only for a song with a line that
- *  wraps. And the chips' row, unless both its kinds are switched off. */
+ *  wraps. And the chips' row, unless both its kinds are switched off. Then the words' height as
+ *  drawn, which the lyric hung under them reads (LYRIC_FOOT). */
 function sleeveText(
   size: number,
-  room: { title: boolean; lyric: boolean; chips: boolean },
+  room: { title: boolean; lyric: boolean; chips: boolean; drawn: number },
 ): React.CSSProperties {
   return {
     "--sleeve-text": String(size / 100),
     "--sleeve-title-lines": room.title ? "2" : "1",
     "--sleeve-lyric-lines": room.lyric ? "2" : "1",
     "--sleeve-chips": room.chips ? "1" : "0",
+    "--sleeve-words-drawn": `${room.drawn}px`,
   } as React.CSSProperties;
 }
 
@@ -601,6 +623,12 @@ function sleeveText(
  * lyric stay centered together as the art and its words are without one. Its foot (LYRIC_FOOT) is
  * reckoned from the same art and lift, so where the room must rise the lyric is back on its band,
  * 64px up, and between the two it glides with the art. A phone keeps its own (styles.css).
+ *
+ * It hangs from the words as drawn where they run past the reckoned height: at the screen's own
+ * size the room counts one title line, and the chips one row, whatever is drawn, and a long title
+ * on two lines (or three), or the chips on two rows on a narrow upright screen, would meet the
+ * lyric. The foot alone steps down for them, the art staying where the room has it (a short
+ * screen's lyric on its band as before).
  */
 const TEXT_H = `(40px + 50px * var(--sleeve-chips, 1) + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const CHIPS_GONE = "(50px * (1 - var(--sleeve-chips, 1)))";
@@ -620,10 +648,11 @@ function textRoom(below: string, hung: string): React.CSSProperties {
 const LYRIC_ROOM = textRoom(LYRIC_H, LYRIC_HUNG);
 const TEXT_ROOM = textRoom(FOOT_H, "0px");
 /** The lyric's foot, read off the lyric's room: the screen's middle, less the art's lower half
- *  and its words, and what the lyric hangs under them (64px where the room had to rise). */
+ *  and its words (as reckoned, or as drawn where they run past it), and what the lyric hangs
+ *  under them (64px where the room had to rise). */
 const LYRIC_FOOT = {
   ...LYRIC_ROOM,
-  "--display-lyric-foot": `max(4rem, calc(50dvh + var(--display-lift) - var(--display-art) / 2 - ${TEXT_H} - ${LYRIC_HUNG}))`,
+  "--display-lyric-foot": `max(4rem, calc(50dvh + var(--display-lift) - var(--display-art) / 2 - max(${TEXT_H}, var(--sleeve-words-drawn, 0px)) - ${LYRIC_HUNG}))`,
 } as React.CSSProperties;
 
 /**
