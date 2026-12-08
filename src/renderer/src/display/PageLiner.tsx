@@ -15,7 +15,7 @@ import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
-import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
+import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
 
@@ -196,11 +196,12 @@ function SheetSlot({
     <div
       data-sheet-slot={role}
       inert={!front}
-      // A TAP OUTSIDE LINER NOTES' PANEL CLOSES IT, as its X does: on the wash around the panel,
-      // never on the panel, its header and tabs, the bar below, a control, or what opens over the
-      // page (a card, the reader: not within this element); the Library and Radio fill the width
+      // A TAP OUTSIDE THE PANEL CLOSES IT, as its X does (Liner Notes, Radio: sheetClose's
+      // closesOnWash): on the wash around the panel, never on the panel, its head, Radio's
+      // categories, the bar below, a control, or what opens over the page (a card, the reader: not
+      // within this element); the Library fills the width
       onClick={
-        front && screen === "liner-notes"
+        front && closesOnWash(screen)
           ? (e) => {
               const t = e.target as Element;
               if (!e.currentTarget.contains(t) || t.closest(SHEET_KEEPS)) return;

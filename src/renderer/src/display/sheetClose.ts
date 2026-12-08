@@ -1,13 +1,18 @@
 /**
  * CLOSING THE SCREENS OVER THE PAGE (0.18.0): Liner Notes, the Library and Radio share one host
- * (display/PageLiner), each closed by its X, the close named by what it closes; and Liner Notes by a
- * tap on the wash around its panel too, never one on the panel, its header, the bar below or a
- * control (the full-width Library and Radio have no wash around them).
+ * (display/PageLiner), each closed by its X, the close named by what it closes; and the screens in
+ * the panel (Liner Notes, Radio) by a tap on the wash around it too, never one on the panel, its
+ * head, Radio's categories and their open list, the bar below or a control. The full-width Library
+ * has no wash around it.
  */
+
+/** The screens a tap on the wash around their panel closes, as their X does. */
+const WASHED: ReadonlySet<string> = new Set(["liner-notes", "radio"]);
+export const closesOnWash = (screen: string): boolean => WASHED.has(screen);
 
 /** What a tap inside the host keeps the screen open on (an element within any of these). */
 export const SHEET_KEEPS =
-  "[data-liner-panel], [data-page-library], [data-page-radio], [data-page-sheet-bar], header, button, a, input, [role=slider]";
+  "[data-liner-panel], [data-page-library], [data-page-radio-panel], [data-page-radio-chips], [data-page-sheet-bar], header, button, a, input, [role=slider]";
 
 /** What the page says when the screen over it failed and closed (its boundary, PageLiner): the
  *  window's own words for a surface that failed ("Couldn't show"), by the screen's name. */
