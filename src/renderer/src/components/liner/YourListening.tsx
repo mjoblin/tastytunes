@@ -1,11 +1,14 @@
 import { useEffect, useMemo } from "react";
 import { nameKey } from "@shared/keys";
-import { playKey, type ListeningPlayEvent, type MediaNode } from "@shared/model";
+import { playKey, type ListeningPlayEvent, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAgo } from "@/lib/format";
+import { usePlayStats } from "@/lib/playStats";
+import type { LinerSubject } from "./useLinerSubject";
 
 /**
- * YOUR LISTENING, OVER TIME (0.18.0, the Album and Artist tabs, from the architecture calls): when
+ * YOUR LISTENING, OVER TIME (0.18.0, the Album and Artist tabs, from the architecture calls; the
+ * Track tab's is TrackListening below): when
  * you've played this album, or this artist, from the listening record as History reads it (every
  * year of it, loaded once): how many plays since when and the last, the most played (a track of
  * the album; the artist's album and track), and the plays month by month from the first to now.
@@ -110,6 +113,82 @@ export function YourListening({
             <span>{months[0].label}</span>
             <span>{months[months.length - 1].label}</span>
           </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * THE TRACK'S OWN LISTENING (0.18.0): the Track tab's foot, as Your listening ends the Album and
+ * Artist tabs for theirs (it had sat under the Album tab's tracks): how often you've played the
+ * track, how many to the end and when last, and a line from its first play to now with a mark at
+ * each, from the listening record as History reads it (its last three years). Nothing with the
+ * record or its reading surfaces off, for a track the library doesn't hold, or with no plays.
+ */
+export function TrackListening({
+  subject,
+  copy,
+}: {
+  subject: LinerSubject;
+  /** The copy the track is on, its place among the tracks. */
+  copy: TrackOnCopy | null;
+}): React.JSX.Element | null {
+  const enabled = useStore((s) => s.settings.listeningRecord && s.settings.showListeningHistory);
+  const track = copy && copy.at >= 0 ? copy.tracks[copy.at] : null;
+  const stats = usePlayStats();
+  const stat = track ? stats.track(track) : null;
+  const years = useStore((s) => s.history.years);
+  const loaded = useStore((s) => s.history.loaded);
+  const loadYears = useStore((s) => s.loadHistoryYears);
+  const loadYear = useStore((s) => s.loadHistoryYear);
+  useEffect(() => {
+    if (!enabled || !stat) return;
+    if (years == null) void loadYears();
+    else for (const y of years.slice(-3)) void loadYear(y);
+  }, [enabled, stat, years, loadYears, loadYear]);
+  const key = track
+    ? playKey(track.title, track.artist ?? subject.artist, track.album ?? subject.album)
+    : null;
+  const marks = useMemo(
+    () =>
+      key == null
+        ? []
+        : Object.values(loaded)
+            .flat()
+            .filter((e) => e.kind === "play" && playKey(e.title, e.artist, e.album) === key)
+            .map((e) => e.at)
+            .sort((a, b) => a - b),
+    [loaded, key],
+  );
+  if (!enabled || !stat || stat.plays === 0) return null;
+  const first = marks[0] ?? stat.lastAt;
+  const span = Math.max(Date.now() - first, 1);
+  const words = [
+    `Played ${times(stat.plays)}`,
+    stat.listens > 0 && stat.listens < stat.plays
+      ? `${stat.listens} to the end`
+      : stat.listens === stat.plays && stat.plays > 1
+        ? "each to the end"
+        : null,
+    `the last ${fmtAgo(stat.lastAt)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-plays={stat.plays}>
+      <div className="microlabel text-dim">Your listening</div>
+      <div className="text-[13px] text-dim leading-snug">{words}.</div>
+      {marks.length > 0 && (
+        <div className="relative h-3 mt-1" aria-hidden data-liner-plays-marks={marks.length}>
+          <div className="absolute inset-x-0 top-[5px] h-px bg-edge2" />
+          {marks.map((at, i) => (
+            <i
+              key={`${at}-${i}`}
+              className="absolute top-px w-[2px] h-[9px] rounded-[1px] bg-accent"
+              style={{ left: `${Math.min(((at - first) / span) * 100, 99.5)}%` }}
+            />
+          ))}
         </div>
       )}
     </section>

@@ -23,7 +23,7 @@ import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/li
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
-import { YourListening } from "@/components/liner/YourListening";
+import { TrackListening, YourListening } from "@/components/liner/YourListening";
 import { AlbumSingles } from "@/components/liner/AlbumSingles";
 import { AlbumVersions } from "@/components/liner/AlbumVersions";
 import { SoundsLike } from "@/components/liner/SoundsLike";
@@ -287,82 +287,111 @@ function Pages({
       )}
       data-liner-page={tab}
     >
+      {/* on a second screen the panel is a frame that holds still around a body that scrolls,
+          the body fading at each end inside the frame as the Library's and Radio's lists do
+          (styles.css fade-edges), so the frame's edge and glass stay whole */}
       <div
-        ref={panel}
+        ref={onDisplayPage() ? undefined : panel}
         className={cx(
-          "max-w-[820px] flex flex-col gap-5 rounded-2xl border border-edge bg-panel/60 backdrop-blur-md p-[22px] page-lift-panel",
-          onDisplayPage() && "w-full min-h-0 overflow-y-auto overscroll-contain",
+          "max-w-[820px] flex flex-col rounded-2xl border border-edge bg-panel/60 backdrop-blur-md page-lift-panel",
+          onDisplayPage() ? "w-full min-h-0 overflow-hidden" : "gap-5 p-[22px]",
         )}
         data-liner-panel
       >
-        {tab === "track" && (
-          <>
-            <ThisTrack subject={subject} copy={copy} />
-            <WhereMade subject={subject} copy={copy} record={record} track />
-          </>
-        )}
-        {tab === "album" && (
-          <RecordLeaf
-            subject={subject}
-            copy={copy}
-            record={record}
-            missing={missing}
-            measuring={measuring}
-            beside={
-              <AlbumAbout
-                subject={subject}
-                copy={copy}
-                settled={settled}
-                release={record?.state.match?.release}
-              />
-            }
-            after={
-              <>
-                {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
-                {elsewhere && <MissingAlbum found={missing} />}
-                <AlbumSingles subject={subject} copy={copy} />
-                <AlbumLoudness subject={subject} copy={copy} />
-                <CreditGrid
-                  subject={subject}
-                  copy={copy}
-                  record={record}
-                  given={elsewhere ? (missing?.credits ?? null) : undefined}
-                />
-                <WhereMade
-                  subject={subject}
-                  copy={copy}
-                  record={record}
-                  given={elsewhere ? (missing?.places ?? null) : undefined}
-                />
-                <AlbumVersions subject={subject} copy={copy} record={record} />
-                <SoundsLike subject={subject} copy={copy} />
-                {/* your own listening last: the album's story first (0.18.0) */}
-                {(copy?.album.title ?? subject.album) && !(subject.group && !copy) && (
-                  <YourListening
-                    album={{
-                      title: copy?.album.title ?? subject.album ?? "",
-                      artist: copy?.album.artist ?? subject.artist,
-                      tracks: copy?.tracks,
-                    }}
-                  />
-                )}
-              </>
-            }
-          />
-        )}
-        {tab === "artist" &&
-          (notesOn ? (
-            <TheArtist
+        <PanelBody bodyRef={panel}>
+          {tab === "track" && (
+            <>
+              <ThisTrack subject={subject} copy={copy} />
+              <WhereMade subject={subject} copy={copy} record={record} track />
+              {/* your own listening last, as the Album and Artist tabs end */}
+              <TrackListening subject={subject} copy={copy} />
+            </>
+          )}
+          {tab === "album" && (
+            <RecordLeaf
               subject={subject}
-              settled={settled}
-              fallback={subject.artist && <LocalArtist name={subject.artist} />}
+              copy={copy}
+              record={record}
+              missing={missing}
+              measuring={measuring}
+              beside={
+                <AlbumAbout
+                  subject={subject}
+                  copy={copy}
+                  settled={settled}
+                  release={record?.state.match?.release}
+                />
+              }
+              after={
+                <>
+                  {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
+                  {elsewhere && <MissingAlbum found={missing} />}
+                  <AlbumSingles subject={subject} copy={copy} />
+                  <AlbumLoudness subject={subject} copy={copy} />
+                  <CreditGrid
+                    subject={subject}
+                    copy={copy}
+                    record={record}
+                    given={elsewhere ? (missing?.credits ?? null) : undefined}
+                  />
+                  <WhereMade
+                    subject={subject}
+                    copy={copy}
+                    record={record}
+                    given={elsewhere ? (missing?.places ?? null) : undefined}
+                  />
+                  <AlbumVersions subject={subject} copy={copy} record={record} />
+                  <SoundsLike subject={subject} copy={copy} />
+                  {/* your own listening last: the album's story first (0.18.0) */}
+                  {(copy?.album.title ?? subject.album) && !(subject.group && !copy) && (
+                    <YourListening
+                      album={{
+                        title: copy?.album.title ?? subject.album ?? "",
+                        artist: copy?.album.artist ?? subject.artist,
+                        tracks: copy?.tracks,
+                      }}
+                    />
+                  )}
+                </>
+              }
             />
-          ) : (
-            subject.artist && <LocalArtist name={subject.artist} />
-          ))}
-        {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
-        {!notesOn && <LinerHint id="notes-off" />}
+          )}
+          {tab === "artist" &&
+            (notesOn ? (
+              <TheArtist
+                subject={subject}
+                settled={settled}
+                fallback={subject.artist && <LocalArtist name={subject.artist} />}
+              />
+            ) : (
+              subject.artist && <LocalArtist name={subject.artist} />
+            ))}
+          {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
+          {!notesOn && <LinerHint id="notes-off" />}
+        </PanelBody>
       </div>
+    </div>
+  );
+}
+
+/** The panel's sections: in the window straight in the panel, which scrolls with the screen; on a
+ *  second screen in the body that scrolls inside the frame, clear of each end's fade at rest (its
+ *  22px in, past the 16px and 20px ramps). */
+function PanelBody({
+  bodyRef,
+  children,
+}: {
+  bodyRef: React.RefObject<HTMLDivElement | null>;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  if (!onDisplayPage()) return <>{children}</>;
+  return (
+    <div
+      ref={bodyRef}
+      data-liner-panel-body
+      className="fade-edges flex min-h-0 flex-col gap-5 overflow-y-auto overscroll-contain p-[22px] [--fade-top-solid:16px] [--fade-bottom:20px]"
+    >
+      {children}
     </div>
   );
 }

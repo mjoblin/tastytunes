@@ -1,17 +1,10 @@
-import { useEffect, useMemo } from "react";
-import {
-  audioAnalysisKey,
-  playKey,
-  trackPosition,
-  type MediaNode,
-  type TrackOnCopy,
-} from "@shared/model";
+import { useMemo } from "react";
+import { audioAnalysisKey, trackPosition, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
-import { cx, fmtAgo, fmtTime, SIGNAL_LABELS, signalQuality } from "@/lib/format";
+import { cx, fmtTime, SIGNAL_LABELS, signalQuality } from "@/lib/format";
 import { SignalLamp } from "@/components/device/SignalLamp";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
-import { usePlayStats } from "@/lib/playStats";
 import { nameKey } from "@shared/keys";
 import { useTrackJump } from "@/lib/useTrackJump";
 import { drTone } from "@/components/media/Waveform";
@@ -21,8 +14,8 @@ import type { LinerSubject } from "./useLinerSubject";
 /**
  * THE COPY'S TRACKS (0.18.0, Liner Notes step 2), the left leaf's lower half: its dynamic range
  * for each track as a row of bars (the database's bands' colors, the playing one marked), then the
- * track list, a row playing the album from there; the playing track's plays as a line with a mark
- * for each; and the signal in one line with one lamp, from the file to what the streamer does.
+ * track list, a row playing the album from there; and the signal in one line with one lamp, from
+ * the file to what the streamer does.
  */
 export function LinerTracks({
   subject,
@@ -64,15 +57,10 @@ export function LinerTracks({
         playing={playing}
         moves={subject.playing === true}
       />
-      {/* the track's own lines: none for an album held from its page */}
-      {copy.at >= 0 && (
-        <>
-          <PlaysLine subject={subject} track={copy.tracks[copy.at]} />
-          {/* the live signal, so only while the subject is what plays (the last played beside
-              another source's signal would describe the wrong thing) */}
-          {subject.playing && <SignalLine track={copy.tracks[copy.at]} />}
-        </>
-      )}
+      {/* the live signal, so only while the subject is what plays (the last played beside another
+          source's signal would describe the wrong thing); the track's plays are the Track tab's
+          Your listening (YourListening's TrackListening) */}
+      {copy.at >= 0 && subject.playing && <SignalLine track={copy.tracks[copy.at]} />}
     </>
   );
 }
@@ -220,70 +208,6 @@ function TrackList({
         );
       })}
     </ol>
-  );
-}
-
-/** The playing track's plays: a sentence, and a line from its first play to now with a mark at
- *  each, read from the listening record as History reads it (its years, loaded once). */
-function PlaysLine({
-  subject,
-  track,
-}: {
-  subject: LinerSubject;
-  track: MediaNode;
-}): React.JSX.Element | null {
-  const stats = usePlayStats();
-  const stat = stats.track(track);
-  const years = useStore((s) => s.history.years);
-  const loaded = useStore((s) => s.history.loaded);
-  const loadYears = useStore((s) => s.loadHistoryYears);
-  const loadYear = useStore((s) => s.loadHistoryYear);
-  useEffect(() => {
-    if (!stat) return;
-    if (years == null) void loadYears();
-    else for (const y of years.slice(-3)) void loadYear(y);
-  }, [stat, years, loadYears, loadYear]);
-  const key = playKey(track.title, track.artist ?? subject.artist, track.album ?? subject.album);
-  const marks = useMemo(
-    () =>
-      Object.values(loaded)
-        .flat()
-        .filter((e) => e.kind === "play" && playKey(e.title, e.artist, e.album) === key)
-        .map((e) => e.at)
-        .sort((a, b) => a - b),
-    [loaded, key],
-  );
-  if (!stat || stat.plays === 0) return null;
-  const first = marks[0] ?? stat.lastAt;
-  const now = Date.now();
-  const span = Math.max(now - first, 1);
-  const words = [
-    `${track.title}: played ${stat.plays === 1 ? "once" : stat.plays === 2 ? "twice" : `${stat.plays} times`}`,
-    stat.listens > 0 && stat.listens < stat.plays
-      ? `${stat.listens} to the end`
-      : stat.listens === stat.plays && stat.plays > 1
-        ? "each to the end"
-        : null,
-    `last ${fmtAgo(stat.lastAt)}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    <div className="flex flex-col gap-1" data-liner-plays={stat.plays}>
-      <div className="text-[12.5px] text-dim">{words}.</div>
-      {marks.length > 0 && (
-        <div className="relative h-3 mt-1.5" aria-hidden>
-          <div className="absolute inset-x-0 top-[5px] h-px bg-edge2" />
-          {marks.map((at, i) => (
-            <i
-              key={`${at}-${i}`}
-              className="absolute top-px w-[2px] h-[9px] rounded-[1px] bg-accent"
-              style={{ left: `${Math.min(((at - first) / span) * 100, 99.5)}%` }}
-            />
-          ))}
-        </div>
-      )}
-    </div>
   );
 }
 

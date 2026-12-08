@@ -1570,8 +1570,10 @@ html.display-page body {
   .display-page [data-liner-notes] > header {
     padding-left: 16px;
   }
-  .display-page [data-liner-panel] {
+  .display-page [data-liner-panel-body] {
     padding: 14px;
+    --fade-top-solid: 10px;
+    --fade-bottom: 12px;
   }
   /* who played on which track: narrower track columns, the names shorter, and each person's count
      gone (the dots say it), so an album's dozen tracks fit and a longer one scrolls as before */
