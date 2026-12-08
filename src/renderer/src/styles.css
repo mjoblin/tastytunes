@@ -1372,6 +1372,15 @@ html.display-page body {
 .display-page [data-display-lyric] {
   transition: opacity 300ms ease;
 }
+/* (and, as in the window, it glides with the art between its band and its place under the words,
+   DisplayMode's LYRIC_FOOT) */
+@media (prefers-reduced-motion: no-preference) {
+  .display-page [data-display-lyric] {
+    transition:
+      opacity 300ms ease,
+      bottom 500ms ease-out;
+  }
+}
 .display-page [data-controls-shown] [data-display-lyric] {
   opacity: 0;
 }
@@ -1607,8 +1616,11 @@ html.display-page body {
   .display-page [data-display-details] {
     width: calc(100vw - 32px);
   }
+  /* the lyric on its band, never hung under the words (DisplayMode's LYRIC_FOOT reckons the wide
+     screen's cover, not this one's) */
   .display-page [data-display-lyric] {
     padding-inline: 24px;
+    bottom: 4rem;
   }
   .display-page:has([data-display-clock]) [data-display-stack] {
     --phone-band: 178px;

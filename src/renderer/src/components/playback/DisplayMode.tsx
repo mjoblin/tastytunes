@@ -263,7 +263,8 @@ export function DisplayMode(): React.JSX.Element {
           className={cx(
             // The clock shares the lyric line's vertical band (bottom-16), clear of
             // the waveform strip below — one bottom edge for everything that
-            // floats above the strip.
+            // floats above the strip (on a tall screen the lyric hangs under the
+            // words instead: LYRIC_FOOT).
             "absolute bottom-16 font-mono text-[13px] text-dim transition-opacity",
             onScene ? cx(SCENE_CHIP, "right-4") : cx("right-7", cursorIdle && "opacity-60"),
           )}
@@ -575,7 +576,8 @@ function sleeveText(
  * THE TEXT'S ROOM (a short screen: a tablet in landscape under a browser's bars, a short window):
  * the art and the text hung beneath it keep clear of what lies along the bottom, gliding there and
  * back. The art rises only as far as it must and shrinks only when rising isn't enough, keeping
- * 24px above it; on a tall screen nothing moves. Made while a song's lyrics show (LYRIC_ROOM,
+ * 24px above it; on a tall screen it needn't, and a lyric hangs under the words instead (below).
+ * Made while a song's lyrics show (LYRIC_ROOM,
  * clear of the lyric's two lines) and while the text is larger than the screen's own size
  * (TEXT_ROOM, clear of the progress band, and while the chips are switched off); at the screen's
  * own size without a lyric, the chips on, the art sits where it always has. The text's height is
@@ -592,21 +594,37 @@ function sleeveText(
  * The lyric's room (LYRIC_H) is its band above the progress bar, 64px up, and its counted lines
  * (sleeveText). Counting one, the room keeps 8px more above it, so the lyric sits under the chips
  * about as far as the chips sit under the artist.
+ *
+ * THE LYRIC HUNG UNDER THE WORDS (a tall screen: a large tablet, a computer): where the room has
+ * no need to rise, the lyric leaves the band and hangs 16px under the chips' row, its lines kept as
+ * counted, and the art rises by half of what it hangs (LYRIC_HUNG), so the art, its words and the
+ * lyric stay centered together as the art and its words are without one. Its foot (LYRIC_FOOT) is
+ * reckoned from the same art and lift, so where the room must rise the lyric is back on its band,
+ * 64px up, and between the two it glides with the art. A phone keeps its own (styles.css).
  */
 const TEXT_H = `(40px + 50px * var(--sleeve-chips, 1) + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const CHIPS_GONE = "(50px * (1 - var(--sleeve-chips, 1)))";
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
+/** What the lyric hangs under the words: its lines as counted and the 16px above them (the
+ *  lyric's room less the band's 64px, plus 16px). */
+const LYRIC_HUNG = `(${LYRIC_H} - 48px)`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
 const FOOT_H = "40px";
-function textRoom(below: string): React.CSSProperties {
+function textRoom(below: string, hung: string): React.CSSProperties {
   return {
     "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`,
-    "--display-lift": `max(calc(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE}) / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
+    "--display-lift": `max(calc(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE} + ${hung}) / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
   } as React.CSSProperties;
 }
-const LYRIC_ROOM = textRoom(LYRIC_H);
-const TEXT_ROOM = textRoom(FOOT_H);
+const LYRIC_ROOM = textRoom(LYRIC_H, LYRIC_HUNG);
+const TEXT_ROOM = textRoom(FOOT_H, "0px");
+/** The lyric's foot, read off the lyric's room: the screen's middle, less the art's lower half
+ *  and its words, and what the lyric hangs under them (64px where the room had to rise). */
+const LYRIC_FOOT = {
+  ...LYRIC_ROOM,
+  "--display-lyric-foot": `max(4rem, calc(50dvh + var(--display-lift) - var(--display-art) / 2 - ${TEXT_H} - ${LYRIC_HUNG}))`,
+} as React.CSSProperties;
 
 /**
  * The current synced line, floating above the progress bar. Absolutely
@@ -671,9 +689,12 @@ function DisplayLyric({
   if (!synced) return null;
   const placeholder = shown === "♪";
   return (
+    // its foot always as the lyric's room has it (LYRIC_FOOT): unseen until the room is made, so
+    // the line never moves as it comes or goes
     <div
       data-display-lyric
-      className="absolute inset-x-0 bottom-16 px-16 text-center pointer-events-none"
+      className="absolute inset-x-0 bottom-[var(--display-lyric-foot,4rem)] px-16 text-center pointer-events-none motion-safe:transition-[bottom] motion-safe:duration-500 ease-out"
+      style={LYRIC_FOOT}
     >
       {/* in once the art has risen into the room (its 500ms), out at once */}
       <div
