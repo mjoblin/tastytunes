@@ -14,8 +14,9 @@ export type TieCard = ArtistTie & { line?: string };
 
 /**
  * THE ARTISTS AROUND AN ARTIST (0.18.0, Liner Notes' Artist tab): who influenced them, who they
- * influenced, who they've worked with, who their listeners also play, each drawn as an artist, a
- * small card with their face and their name (and a line saying how, where there is one). One row,
+ * influenced, who they're connected with, who their listeners also play, each drawn as an artist, a
+ * small card with their face and their name under it, or beside it where a line says how they're
+ * related (the face the same square either way, the cards the same gap apart). One row,
  * as many as fit the width, then "Show more" opens the rest wrapped beneath (TIES_SHOWN at most)
  * and "Show less" closes them, so the tab only ever scrolls up and down. The order is the
  * answer's (the library's first); those the library lacks are dimmed and grey, as the discography
@@ -24,11 +25,15 @@ export type TieCard = ArtistTie & { line?: string };
  */
 export function ArtistTies({
   label,
+  hint,
   ties,
   attrs,
   cardAttr,
 }: {
   label: string;
+  /** A faint sentence under the heading saying what the section holds, where its name alone
+   *  would leave the question. */
+  hint?: string;
   ties: readonly TieCard[];
   /** The section's own data attributes (a test's handle). */
   attrs?: Record<`data-${string}`, string | number>;
@@ -36,9 +41,9 @@ export function ArtistTies({
   cardAttr: `data-${string}`;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  // a line under the name wants a wider card for its words, the face the same square as every
-  // row's, so the sections' faces match
-  const wide = ties.some((t) => t.line);
+  // a line saying how they're related wants room: the name and the line beside the face, the face
+  // the same square as every section's and the cards the same gap apart
+  const beside = ties.some((t) => t.line);
   const [open, setOpen] = useState(false);
   // closed again when the section is about someone else
   const who = ties.map((t) => t.name).join("\u0000");
@@ -50,13 +55,13 @@ export function ArtistTies({
   const [perRow, setPerRow] = useState<number | null>(null);
   useLayoutEffect(() => {
     if (!row || typeof ResizeObserver === "undefined") return;
-    const card = wide ? WIDE_PX : CARD_PX;
+    const card = beside ? BESIDE_PX : CARD_PX;
     const fit = (): void => setPerRow(cardsPerRow(row.clientWidth, card, GAP_PX));
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(row);
     return () => watch.disconnect();
-  }, [row, wide]);
+  }, [row, beside]);
   if (ties.length === 0) return null;
   const all = ties.slice(0, TIES_SHOWN);
   const { shown, beyondRow } = tiesShown(all, perRow, open);
@@ -64,7 +69,10 @@ export function ArtistTies({
   const page = onDisplayPage();
   return (
     <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
-      <div className="microlabel text-dim">{label}</div>
+      <div className="flex flex-col gap-1">
+        <div className="microlabel text-dim">{label}</div>
+        {hint && <div className="text-[11.5px] leading-snug text-faint">{hint}</div>}
+      </div>
       <div
         ref={setRow}
         className="flex flex-wrap gap-x-3 gap-y-4"
@@ -85,26 +93,28 @@ export function ArtistTies({
             aria-label={`${t.name}${t.inLibrary ? ", in your library" : ""}`}
             {...{ [cardAttr]: t.name }}
             className={cx(
-              "group flex shrink-0 flex-col items-start gap-1.5 text-left motion-safe:active:scale-95 transition-transform",
-              wide ? "w-[120px]" : "w-[76px]",
+              "group flex shrink-0 items-start text-left motion-safe:active:scale-95 transition-transform",
+              beside ? "w-[244px] flex-row gap-3" : "w-[76px] flex-col gap-1.5",
             )}
           >
             <TieFace name={t.name} image={t.image ?? null} inLibrary={t.inLibrary} />
-            <span
-              className={cx(
-                "w-full text-[12px] leading-tight line-clamp-2 transition-colors",
-                t.inLibrary
-                  ? "text-ink group-hover:text-accent"
-                  : "text-faint group-hover:text-ink",
-              )}
-            >
-              {t.name}
-            </span>
-            {t.line && (
-              <span className="w-full text-[10.5px] leading-snug text-faint line-clamp-2">
-                {t.line}
+            <span className={cx("flex min-w-0 flex-col gap-1", beside ? "flex-1 pt-1" : "w-full")}>
+              <span
+                className={cx(
+                  "w-full text-[12px] leading-tight line-clamp-2 transition-colors",
+                  t.inLibrary
+                    ? "text-ink group-hover:text-accent"
+                    : "text-faint group-hover:text-ink",
+                )}
+              >
+                {t.name}
               </span>
-            )}
+              {t.line && (
+                <span className="w-full text-[10.5px] leading-snug text-faint line-clamp-3">
+                  {t.line}
+                </span>
+              )}
+            </span>
           </button>
         ))}
       </div>
@@ -127,9 +137,10 @@ export function ArtistTies({
   );
 }
 
-/** A card's width, a card with a line's, and the gap between them (the row's gap-x-3). */
+/** A card's width, a card with its name and line beside the face, and the gap between them (the
+ *  row's gap-x-3). */
 const CARD_PX = 76;
-const WIDE_PX = 120;
+const BESIDE_PX = 244;
 const GAP_PX = 12;
 
 /** A related artist's face, the same square in every section (a wider card's too): the app's own
