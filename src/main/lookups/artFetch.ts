@@ -61,7 +61,9 @@ function noteMiss(raw: string): void {
 
 /** WHY A PICTURE DIDN'T COME (0.18.0): the last failure of each address, kept a while, so the display
  *  server can say in its log what became of a page's pictures: "not there" (the archive's answer,
- *  remembered as a miss) apart from a failure and its kind. Bounded, the oldest let go. */
+ *  remembered as a miss) apart from a failure and its kind. Bounded, the oldest let go. A server's
+ *  own answer names the host that gave it (the hop's, past any redirect), so the log says whether
+ *  the streamer or a service answered. */
 export type PictureMiss =
   | "not there"
   | "refused"
@@ -70,7 +72,7 @@ export type PictureMiss =
   | "not allowed"
   | "not a picture"
   | "too big"
-  | `answered ${number}`
+  | `answered ${number} by ${string}`
   | "other";
 const FAILURES_MAX = 500;
 const failures = new Map<string, PictureMiss>();
@@ -168,7 +170,11 @@ async function fetchHops(
         if (outside) noteMiss(raw);
         return miss("not there");
       }
-      return miss(res.status === 429 || res.status === 503 ? "refused" : `answered ${res.status}`);
+      return miss(
+        res.status === 429 || res.status === 503
+          ? "refused"
+          : `answered ${res.status} by ${here.hostname}`,
+      );
     }
     const length = Number(res.headers.get("content-length") ?? 0);
     if (length > limits.maxBytes) return miss("too big");

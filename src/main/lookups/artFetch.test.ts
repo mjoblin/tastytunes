@@ -173,7 +173,7 @@ describe("why a picture didn't come", () => {
     const b = "http://192.168.1.20:8050/art/9.jpg";
     status = 500;
     await fetchPicture(b, trusted, limits);
-    expect(whyMissing(b)).toBe("answered 500");
+    expect(whyMissing(b)).toBe("answered 500 by 192.168.1.20");
     status = 200;
     expect(await fetchPicture(b, trusted, limits)).not.toBeNull();
     expect(whyMissing(b)).toBeNull();
