@@ -1,7 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { sheetCloseLabel, sheetFailedLine } from "./sheetClose";
+import { SHEET_KEEPS, sheetCloseLabel, sheetFailedLine } from "./sheetClose";
 
 describe("closing the screens over the page", () => {
+  it("keeps the screen open on a tap on any panel, its header, the bar below or a control", () => {
+    const keeps = SHEET_KEEPS.split(",").map((s) => s.trim());
+    for (const k of [
+      "[data-liner-panel]",
+      "[data-page-library]",
+      "[data-page-radio]",
+      "[data-page-sheet-bar]",
+      "header",
+      "button",
+      "a",
+      "input",
+      "[role=slider]",
+    ])
+      expect(keeps).toContain(k);
+  });
+
   it("names the close by what it closes", () => {
     expect(sheetCloseLabel("liner-notes")).toBe("Close Liner Notes");
     expect(sheetCloseLabel("library")).toBe("Close Library");

@@ -15,7 +15,7 @@ import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { swipeStep } from "./sheetSwipe";
-import { sheetCloseLabel } from "./sheetClose";
+import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
 
@@ -143,8 +143,6 @@ export function PageLiner({
       // a close's swipe shows the display under the sheet, so the sheet's own ground goes with it
       className={cx("absolute inset-0 z-[60] overflow-hidden", drag?.step !== "close" && "bg-bg")}
       {...swipe}
-      // CLOSED BY ITS X ALONE (0.18.0), Liner Notes as the full-width Library and Radio are: a tap
-      // on the wash around Liner Notes' panel had closed it, a stray touch losing the page
     >
       {SHEETS.map((s) =>
         kept(s) ? (
@@ -198,6 +196,18 @@ function SheetSlot({
     <div
       data-sheet-slot={role}
       inert={!front}
+      // A TAP OUTSIDE LINER NOTES' PANEL CLOSES IT, as its X does: on the wash around the panel,
+      // never on the panel, its header and tabs, the bar below, a control, or what opens over the
+      // page (a card, the reader: not within this element); the Library and Radio fill the width
+      onClick={
+        front && screen === "liner-notes"
+          ? (e) => {
+              const t = e.target as Element;
+              if (!e.currentTarget.contains(t) || t.closest(SHEET_KEEPS)) return;
+              onClose();
+            }
+          : undefined
+      }
       className={cx(
         "absolute inset-0 bg-bg",
         front ? "z-20" : "z-10",
