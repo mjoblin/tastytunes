@@ -206,6 +206,10 @@ export function DisplayMode(): React.JSX.Element {
   // what a song has once its lookup answers, and the room holds while a new track's is asked, so
   // an album with lyrics on every track never moves.
   const [hasLyrics, setHasLyrics] = useState(false);
+  // and whether a line of the song's runs to two at this size on this screen (the lyric line
+  // measures them all once they come): larger than the screen's own, the room keeps the second
+  // line only for a song that has one, so a song of short lines sits its lyric under the chips
+  const [lyricWraps, setLyricWraps] = useState(true);
   const lyricLine = lyricsToggleable && settings.displayLyrics;
   const lyricRoom = lyricLine && hasLyrics;
   const toggleLyrics = async (): Promise<void> => {
@@ -222,7 +226,10 @@ export function DisplayMode(): React.JSX.Element {
         "fixed inset-0 z-40 bg-bg overflow-hidden no-drag",
         cursorIdle && "cursor-hidden",
       )}
-      style={sleeveText(textSize, largerText && titleWraps)}
+      style={sleeveText(textSize, {
+        title: largerText && titleWraps,
+        lyric: !largerText || lyricWraps,
+      })}
       onMouseMove={onMouseMove}
       onClick={() => scenesOpen && setScenesOpen(false)}
     >
@@ -391,7 +398,7 @@ export function DisplayMode(): React.JSX.Element {
       )}
 
       {(!stage || standIn) && lyricsToggleable && settings.displayLyrics && (
-        <DisplayLyric onLyrics={setHasLyrics} roomMade={lyricRoom} />
+        <DisplayLyric onLyrics={setHasLyrics} onWraps={setLyricWraps} roomMade={lyricRoom} />
       )}
 
       {(!stage || standIn) && (
@@ -543,13 +550,15 @@ const TITLE_SIZE = "calc(var(--sleeve-text, 1) * clamp(26px, 4.5vmin, 52px))";
 const ARTIST_SIZE = "calc(var(--sleeve-text, 1) * clamp(15px, calc(7px + 2vmin), 26px))";
 const LYRIC_SIZE = "calc(var(--sleeve-text, 1) * clamp(17px, 2.8vmin, 30px))";
 
-/** The text size's two parts, for Display's root: the scale, and the title's lines the room counts
- *  (one at the screen's own size, where a long title may wrap as it always has; when larger, where
- *  the title stops at two lines, two only while the title has wrapped, as measured). */
-function sleeveText(size: number, titleWraps: boolean): React.CSSProperties {
+/** The text size's parts, for Display's root: the scale, and the lines the room counts. The title's:
+ *  one at the screen's own size, where a long title may wrap as it always has; when larger, where
+ *  the title stops at two lines, two only while the title has wrapped, as measured. The lyric's:
+ *  two at the screen's own size; when larger, two only for a song with a line that wraps. */
+function sleeveText(size: number, wraps: { title: boolean; lyric: boolean }): React.CSSProperties {
   return {
     "--sleeve-text": String(size / 100),
-    "--sleeve-title-lines": titleWraps ? "2" : "1",
+    "--sleeve-title-lines": wraps.title ? "2" : "1",
+    "--sleeve-lyric-lines": wraps.lyric ? "2" : "1",
   } as React.CSSProperties;
 }
 
@@ -567,10 +576,14 @@ function sleeveText(size: number, titleWraps: boolean): React.CSSProperties {
  * Where nothing lies in the way, the art rises by half of what larger words add (TEXT_GROWTH: a
  * title line and the artist, nothing at the screen's own size or below), so the art, its words
  * and its chips stay centered as they are at the screen's own size: its usual 7vmin, plus that.
+ *
+ * The lyric's room (LYRIC_H) is its band above the progress bar, 64px up, and its counted lines
+ * (sleeveText). Counting one, the room keeps 8px more above it, so the lyric sits under the chips
+ * about as far as the chips sit under the artist.
  */
 const TEXT_H = `(90px + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
-const LYRIC_H = `(64px + 2.75 * ${LYRIC_SIZE})`;
+const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
 const FOOT_H = "40px";
 function textRoom(below: string): React.CSSProperties {
@@ -590,10 +603,13 @@ const TEXT_ROOM = textRoom(FOOT_H);
  */
 function DisplayLyric({
   onLyrics,
+  onWraps,
   roomMade,
 }: {
   /** What the song has, once its lookup answers: synced lyrics or not (Display's room follows). */
   onLyrics(has: boolean): void;
+  /** Whether any of the song's lines runs to two at this size and width (Display's room counts). */
+  onWraps(wraps: boolean): void;
   /** Display has made the lyric's room: the line shows only then, once the art has risen. */
   roomMade: boolean;
 }): React.JSX.Element | null {
@@ -605,6 +621,38 @@ function DisplayLyric({
   }, [has, onLyrics]);
   // gone (a station, the switch off, a scene drawing its own), no room is kept for it
   useEffect(() => () => onLyrics(false), [onLyrics]);
+  // each of the song's lines set in a hidden twin of the line, as wide as it: once the lines come,
+  // once the fonts have, and when the line's width or size changes (the screen, the text size),
+  // not at every line sung; a lookup under way keeps the last song's answer, as the room does
+  const [textEl, setTextEl] = useState<HTMLDivElement | null>(null);
+  const [twinEl, setTwinEl] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!textEl || !twinEl || !synced?.length || typeof ResizeObserver === "undefined") return;
+    let live = true;
+    let measured = "";
+    const measure = (again = false): void => {
+      const box = `${textEl.clientWidth} ${getComputedStyle(textEl).fontSize}`;
+      if (!live || (box === measured && !again)) return;
+      measured = box;
+      twinEl.style.width = `${textEl.clientWidth}px`;
+      const oneLine = 1.5 * parseFloat(getComputedStyle(twinEl).lineHeight);
+      onWraps(
+        synced.some((l) => {
+          twinEl.textContent = l.text;
+          return twinEl.offsetHeight > oneLine;
+        }),
+      );
+      twinEl.textContent = "";
+    };
+    measure();
+    if ("fonts" in document) void document.fonts.ready.then(() => measure(true));
+    const watch = new ResizeObserver(() => measure());
+    watch.observe(textEl);
+    return () => {
+      live = false;
+      watch.disconnect();
+    };
+  }, [textEl, twinEl, synced, onWraps]);
   const line = synced && currentIndex >= 0 ? synced[currentIndex].text : "";
   const { shown, visible } = useFadedText(synced ? line || "♪" : "");
   if (!synced) return null;
@@ -622,6 +670,7 @@ function DisplayLyric({
         )}
       >
         <div
+          ref={setTextEl}
           data-display-lyric-text
           style={{ fontSize: LYRIC_SIZE }}
           className={cx(
@@ -633,6 +682,13 @@ function DisplayLyric({
           {shown}
         </div>
       </div>
+      <div
+        ref={setTwinEl}
+        aria-hidden
+        data-display-lyric-twin
+        style={{ fontSize: LYRIC_SIZE }}
+        className="font-display leading-snug text-balance invisible absolute left-0 top-0"
+      />
     </div>
   );
 }
