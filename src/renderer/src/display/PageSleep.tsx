@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { DisplayControlAnswer, DisplaySleep } from "@shared/displayControl";
 import { cx } from "@/lib/format";
-import { PANEL_SHELL } from "./PageTabs";
+import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { appNow, sleepIn, steer } from "./control";
 import {
@@ -142,7 +142,7 @@ export function SleepSheet({
       <div
         data-page-sleep-sheet={open || undefined}
         data-page-sleep-armed={sleep.armed ? "" : undefined}
-        className={cx("absolute z-50 p-4 select-none", PANEL_SHELL, faded)}
+        className={cx("absolute z-50 p-4 select-none", PANEL_FLOATING, faded)}
         style={{
           bottom,
           left: at?.left ?? 16,

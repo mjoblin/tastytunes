@@ -12,3 +12,23 @@ export const SHEET_CLOSE_TOP = "top-[calc(env(safe-area-inset-top,0px)+1rem)]";
 
 /** A screen's head on the page: 1rem down too (the safe area is the host's own padding). */
 export const SHEET_HEAD_TOP = "pt-4";
+
+/** The column a screen over the page reads in (Liner Notes, Radio): 820px at most, centered, the
+ *  screens' one margin at the left at least (the way back hangs in it) and 2rem at the right. A
+ *  phone's is narrower (styles.css). */
+export const SHEET_COLUMN =
+  "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(2rem,calc((100%_-_820px)/2))]";
+/** Its head's: the column's, with room at the right for the page's close. */
+export const SHEET_HEAD_COLUMN =
+  "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
+
+/** A panel's frame on a second screen, one look for them all: a border and a deep shadow
+ *  (styles.css page-lift-panel) over a blur, its ground by where it sits. */
+const PANEL_FRAME = "rounded-2xl border border-edge backdrop-blur-md page-lift-panel";
+/** On a screen's own dark ground (Liner Notes, Radio, and Liner Notes in the window): the ground's
+ *  wash shows through the glass. Lists and words sit in it; the Library's wall of covers takes the
+ *  whole width. */
+export const PANEL_ON_SHEET = `${PANEL_FRAME} bg-panel/60`;
+/** Floating over the display (the list, the sleep timer, the scene panel): nearly solid, so the
+ *  cover or a scene doesn't show through. */
+export const PANEL_FLOATING = `${PANEL_FRAME} bg-panel/95`;

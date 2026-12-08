@@ -1572,6 +1572,13 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-liner-notes] > header {
     padding-left: 16px;
   }
+  /* and Radio, in Liner Notes' column and panel, as wide (display/PageRadio) */
+  .display-page [data-page-radio] > :not(header) {
+    padding-inline: 12px;
+  }
+  .display-page [data-page-radio] > header {
+    padding-left: 16px;
+  }
   .display-page [data-liner-panel-body] {
     padding: 14px;
     --fade-top-solid: 10px;

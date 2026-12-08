@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { PANEL_ON_SHEET, SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
@@ -293,7 +293,8 @@ function Pages({
       <div
         ref={onDisplayPage() ? undefined : panel}
         className={cx(
-          "max-w-[820px] flex flex-col rounded-2xl border border-edge bg-panel/60 backdrop-blur-md page-lift-panel",
+          "max-w-[820px] flex flex-col",
+          PANEL_ON_SHEET,
           onDisplayPage() ? "w-full min-h-0 overflow-hidden" : "gap-5 p-[22px]",
         )}
         data-liner-panel
@@ -410,13 +411,9 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
 /** The screen's sides: the window's gutter, and on a second screen (wider than the window's
  *  column, read from further away) the same column centered, the header over it, rather than the
  *  text stretched to lines too long to read. */
-const gutter = (): string =>
-  onDisplayPage()
-    ? "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(2rem,calc((100%_-_820px)/2))]"
-    : "px-8";
+const gutter = (): string => (onDisplayPage() ? SHEET_COLUMN : "px-8");
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
-const headerGutterOnPage =
-  "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
+const headerGutterOnPage = SHEET_HEAD_COLUMN;
 
 /** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist held, or
  *  the music followed. */

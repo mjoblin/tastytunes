@@ -83,12 +83,6 @@ export function PageTabs<T extends string>({
   );
 }
 
-/** A page panel's shell, the list's, the sleep timer's and the scene panel's alike: Liner Notes'
- *  panel's look (its border and its deep shadow, styles.css page-lift-panel), nearly solid where it
- *  floats over the display, so the cover or a scene doesn't show through it. */
-export const PANEL_SHELL =
-  "rounded-2xl border border-edge bg-panel/95 backdrop-blur-md page-lift-panel";
-
 /** A page panel's scrolling body, under its tabs (the lists' and the scene panel's alike): 8px at
  *  the sides, and at each end its edge's ramp (styles.css fade-edges, the app's pages' own), so a
  *  row passing under the tabs or the panel's foot dissolves rather than being cut through its

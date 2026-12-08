@@ -5,7 +5,7 @@ import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { PANEL_ON_SHEET, SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -13,6 +13,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { playStation, wasDone } from "./control";
 import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
+import { PANEL_BODY } from "./PageTabs";
 
 /**
  * RADIO ON A SECOND SCREEN (0.18.0): the window's Radio for a finger, over the page as Liner Notes
@@ -119,12 +120,9 @@ export function PageRadio(): React.JSX.Element {
 
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
-      {/* level with the close at the top right (lib/pageSheet) */}
+      {/* level with the close at the top right, in Liner Notes' column (lib/pageSheet) */}
       <header
-        className={cx(
-          "flex flex-wrap items-center gap-3 pb-3 pl-[var(--sheet-side)] pr-[4.5rem]",
-          SHEET_HEAD_TOP,
-        )}
+        className={cx("flex flex-wrap items-center gap-3 pb-3", SHEET_HEAD_COLUMN, SHEET_HEAD_TOP)}
       >
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex min-w-0 flex-1 basis-60 justify-end">
@@ -144,7 +142,10 @@ export function PageRadio(): React.JSX.Element {
       {/* the categories, a row that scrolls sideways (a swipe begun on it isn't the page's) */}
       <div
         data-page-radio-chips
-        className="flex shrink-0 gap-2 overflow-x-auto pl-[var(--sheet-side)] pr-8 pb-3 max-sm:pr-4 [scrollbar-width:none]"
+        className={cx(
+          "flex shrink-0 gap-2 overflow-x-auto pb-3 [scrollbar-width:none]",
+          SHEET_COLUMN,
+        )}
       >
         {CHIPS.map((c) => {
           const on = !query.trim() && c.id === cat;
@@ -168,61 +169,80 @@ export function PageRadio(): React.JSX.Element {
         <div
           role="status"
           data-page-radio-refused
-          className="pl-[var(--sheet-side)] pr-8 pb-2 text-[14px] text-dim max-sm:pr-4"
+          className={cx("pb-2 text-[14px] text-dim", SHEET_COLUMN)}
         >
           TastyTunes couldn&apos;t start that station.
         </div>
       )}
+      {/* the stations in Liner Notes' panel (lib/pageSheet PANEL_ON_SHEET), in its column: a list
+          is read, so it sits in the frame lists and words do, its body scrolling inside and fading
+          at each end as the list panel's does (PageTabs' PANEL_BODY); the Library's wall of covers
+          alone takes the whole width */}
       <div
-        ref={scrollRef}
-        data-page-radio-list
-        onScroll={(e) => {
-          mem.scroll = e.currentTarget.scrollTop;
-        }}
-        className="fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain pl-[var(--sheet-side)] pr-8 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] max-sm:pr-3 [--fade-top-solid:8px] [--fade-bottom:16px]"
+        className={cx(
+          "flex min-h-0 flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
+          SHEET_COLUMN,
+        )}
       >
-        <div className="mx-auto max-w-3xl space-y-1.5">
-          {stations == null ? (
-            <div className="pt-10 text-center text-[15px] text-dim">Finding stations</div>
-          ) : stations.length === 0 ? (
-            <div className="pt-10 text-center text-[15px] text-dim">
-              {unreached
-                ? "TastyTunes couldn't reach the station directory."
-                : query.trim()
-                  ? `No stations for “${query.trim()}”.`
-                  : "No stations here right now."}
-            </div>
-          ) : (
-            stations.map((st) => {
-              const { subtitle, quality } = stationLines(st);
-              const on = playing != null && nameKey(st.name) === playing;
-              const isTuning = !on && tuning?.id === st.uuid;
-              return (
-                <MediaRow
-                  key={st.uuid}
-                  touch
-                  attrs={{ "data-page-radio-row": st.name }}
-                  title={st.name}
-                  subtitle={subtitle || undefined}
-                  artUrl={st.favicon}
-                  kind="station"
-                  playing={on}
-                  tuning={isTuning}
-                  onClick={() => play(st)}
-                  meta={
-                    quality ? (
-                      <span className="font-mono text-[11px] uppercase text-faint">{quality}</span>
-                    ) : undefined
-                  }
-                />
-              );
-            })
+        <div
+          data-page-radio-panel
+          className={cx(
+            "flex w-full min-h-0 max-w-[820px] flex-col overflow-hidden",
+            PANEL_ON_SHEET,
           )}
-          {stations != null && stations.length > 0 && (
-            <div className="microlabel px-1 pt-4">
-              stations from radio-browser.info{FACT_SEP}community directory
-            </div>
-          )}
+        >
+          <div
+            ref={scrollRef}
+            data-page-radio-list
+            onScroll={(e) => {
+              mem.scroll = e.currentTarget.scrollTop;
+            }}
+            className={cx(PANEL_BODY, "space-y-1.5")}
+          >
+            {stations == null ? (
+              <div className="pt-10 text-center text-[15px] text-dim">Finding stations</div>
+            ) : stations.length === 0 ? (
+              <div className="pt-10 text-center text-[15px] text-dim">
+                {unreached
+                  ? "TastyTunes couldn't reach the station directory."
+                  : query.trim()
+                    ? `No stations for “${query.trim()}”.`
+                    : "No stations here right now."}
+              </div>
+            ) : (
+              stations.map((st) => {
+                const { subtitle, quality } = stationLines(st);
+                const on = playing != null && nameKey(st.name) === playing;
+                const isTuning = !on && tuning?.id === st.uuid;
+                return (
+                  <MediaRow
+                    key={st.uuid}
+                    touch
+                    attrs={{ "data-page-radio-row": st.name }}
+                    title={st.name}
+                    subtitle={subtitle || undefined}
+                    artUrl={st.favicon}
+                    kind="station"
+                    playing={on}
+                    tuning={isTuning}
+                    onClick={() => play(st)}
+                    meta={
+                      quality ? (
+                        <span className="font-mono text-[11px] uppercase text-faint">
+                          {quality}
+                        </span>
+                      ) : undefined
+                    }
+                  />
+                );
+              })
+            )}
+            {stations != null && stations.length > 0 && (
+              <div className="microlabel px-1 pt-4">
+                stations from radio-browser.info{FACT_SEP}community directory
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

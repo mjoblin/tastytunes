@@ -6,7 +6,8 @@ import { SCENES_ORDERED, sceneDef } from "@/components/display/scenes";
 import { SyncRow } from "@/components/display/ScenePicker";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { ALL_SCENES_KEYS, ownSettings, type OwnKey } from "./pageSettings";
-import { PANEL_BODY, PANEL_SHELL, PageTabs } from "./PageTabs";
+import { PANEL_BODY, PageTabs } from "./PageTabs";
+import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { CloseButton } from "@/components/controls/CloseButton";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
@@ -151,7 +152,7 @@ export function ScenePanel({
             data-text-peek-host
             className={cx(
               "absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col select-none",
-              PANEL_SHELL,
+              PANEL_FLOATING,
             )}
           >
             {/* its tabs (or, with no scenes here, its one name) and its close, as the list's are */}
