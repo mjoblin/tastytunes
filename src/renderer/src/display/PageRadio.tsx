@@ -130,11 +130,57 @@ export function PageRadio(): React.JSX.Element {
 
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
-      {/* level with the close at the top right, in Liner Notes' column (lib/pageSheet) */}
+      {/* level with the close at the top right, in Liner Notes' column (lib/pageSheet): the title,
+          the categories and the search on one row, as Liner Notes' and the Library's heads are,
+          the search wrapping under them where the column is narrow */}
       <header
         className={cx("flex flex-wrap items-center gap-3 pb-3", SHEET_HEAD_COLUMN, SHEET_HEAD_TOP)}
       >
         <ScreenTitle>Radio</ScreenTitle>
+        {/* the categories as the window's Radio has them (lib/radio's two pickers, one choice): Top
+            stations a chip, lit while nothing else is chosen, then Genre and Decade, each a pill
+            opening its list (display/PagePicker), choosing one clearing the other; in the head with
+            the title and the search, as Liner Notes' tabs and the Library's are */}
+        <div data-page-radio-chips className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            aria-pressed={!query.trim() && cat == null}
+            data-page-radio-top
+            onClick={() => setCat(null)}
+            className={cx(
+              "h-11 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
+              !query.trim() && cat == null
+                ? "bg-veil2 text-ink ring-edge2"
+                : "bg-panel/70 text-dim ring-edge",
+            )}
+          >
+            Top stations
+          </button>
+          <PagePicker
+            options={GENRES}
+            value={chosen(RADIO_GENRES)}
+            onChange={setCat}
+            label={chosen(RADIO_GENRES) ?? "Genre"}
+            listLabel="Genre"
+            chevron
+            lit={chosen(RADIO_GENRES) != null}
+            clearLabel="Any genre"
+            onClear={() => setCat(null)}
+            attrs={{ "data-page-radio-genre": "" }}
+          />
+          <PagePicker
+            options={DECADES}
+            value={chosen(RADIO_DECADES)}
+            onChange={setCat}
+            label={chosen(RADIO_DECADES) ?? "Decade"}
+            listLabel="Decade"
+            chevron
+            lit={chosen(RADIO_DECADES) != null}
+            clearLabel="Any decade"
+            onClear={() => setCat(null)}
+            attrs={{ "data-page-radio-decade": "" }}
+          />
+        </div>
         <div className="flex min-w-0 flex-1 basis-60 justify-end">
           <div className="min-w-0 flex-1 max-w-80" data-page-radio-search>
             <FilterInput
@@ -149,51 +195,6 @@ export function PageRadio(): React.JSX.Element {
           </div>
         </div>
       </header>
-      {/* the categories as the window's Radio has them (lib/radio's two pickers, one choice): Top
-          stations a chip, lit while nothing else is chosen, then Genre and Decade, each a pill
-          opening its list (display/PagePicker), choosing one clearing the other; one row, in the
-          column, where fifteen chips had run off the screen */}
-      <div
-        data-page-radio-chips
-        className={cx("flex shrink-0 flex-wrap items-center gap-2 pb-3", SHEET_COLUMN)}
-      >
-        <button
-          type="button"
-          aria-pressed={!query.trim() && cat == null}
-          data-page-radio-top
-          onClick={() => setCat(null)}
-          className={cx(
-            "h-11 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
-            !query.trim() && cat == null
-              ? "bg-veil2 text-ink ring-edge2"
-              : "bg-panel/70 text-dim ring-edge",
-          )}
-        >
-          Top stations
-        </button>
-        <PagePicker
-          options={GENRES}
-          value={chosen(RADIO_GENRES)}
-          onChange={setCat}
-          label={chosen(RADIO_GENRES) ?? "Genre"}
-          listLabel="Genre"
-          lit={chosen(RADIO_GENRES) != null}
-          clearLabel="Any genre"
-          onClear={() => setCat(null)}
-          attrs={{ "data-page-radio-genre": "" }}
-        />
-        <PagePicker
-          options={DECADES}
-          value={chosen(RADIO_DECADES)}
-          onChange={setCat}
-          label={chosen(RADIO_DECADES) ?? "Decade"}
-          listLabel="Decade"
-          lit={chosen(RADIO_DECADES) != null}
-          clearLabel="Any decade"
-          onClear={() => setCat(null)}
-          attrs={{ "data-page-radio-decade": "" }}
-        />
-      </div>
       {refused && (
         <div
           role="status"

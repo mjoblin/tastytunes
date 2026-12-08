@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
 
 /**
@@ -18,6 +18,7 @@ export function PagePicker<T extends string>({
   align = "left",
   lit = false,
   labelOnPhone = true,
+  chevron = false,
   clearLabel,
   onClear,
   attrs,
@@ -38,6 +39,9 @@ export function PagePicker<T extends string>({
   lit?: boolean;
   /** The pill's words on a phone too (the Library's order shows its icon alone there). */
   labelOnPhone?: boolean;
+  /** A down arrow after the words, for a pill that names a filter rather than showing an icon
+   *  (Radio's genre and decade, as the window's pickers do). */
+  chevron?: boolean;
   /** A first row that takes the choice away, shown while there is one ("Any genre"). */
   clearLabel?: string;
   onClear?: () => void;
@@ -65,6 +69,9 @@ export function PagePicker<T extends string>({
       >
         {icon}
         <span className={labelOnPhone ? undefined : "max-sm:sr-only"}>{label}</span>
+        {chevron && (
+          <ChevronDown size={14} className={cx("-mr-1", lit ? "text-accent/70" : "text-faint")} />
+        )}
       </button>
       {open && (
         <>
