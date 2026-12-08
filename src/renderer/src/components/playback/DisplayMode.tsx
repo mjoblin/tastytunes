@@ -220,12 +220,16 @@ export function DisplayMode(): React.JSX.Element {
   };
 
   const artLoadable = useArtLoadable(art);
-  const lyricsToggleable = settings.lyrics && !meta.isRadio && !!meta.subtitle;
+  // the lyrics need an artist: the one the Sleeve shows, held through a track change, since a
+  // change can pass a frame whose title has moved on before its artist; read live, the lyric line
+  // left for that frame, its room with it, and the art glided down and back up as the next
+  // track's lyrics came (Now Playing's header icons hold likewise)
+  const lyricsToggleable = settings.lyrics && !meta.isRadio && !!shownText.subtitle;
   // THE LYRIC'S ROOM FOLLOWS THE LYRICS THE SONG HAS: a song with none (a station, a track with
   // no synced lyrics) keeps the art and its text where they sit with the lyrics off, and a song
   // with them makes the room, the lyric fading in once the art has risen. The lyric line reports
-  // what a song has once its lookup answers, and the room holds while a new track's is asked, so
-  // an album with lyrics on every track never moves.
+  // what a song has once its lookup answers, and the room holds while a new track's is asked (and
+  // through the change's frames, above), so an album with lyrics on every track never moves.
   const [hasLyrics, setHasLyrics] = useState(false);
   // and whether a line of the song's runs to two at this size on this screen (the lyric line
   // measures them all once they come): larger than the screen's own, the room keeps the second
