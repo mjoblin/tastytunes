@@ -6,7 +6,13 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { PANEL_ON_SHEET, SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_TOP } from "@/lib/pageSheet";
-import { RADIO_CATEGORIES, RADIO_DEBOUNCE_MS, stationLines } from "@/lib/radio";
+import {
+  RADIO_CATEGORIES,
+  RADIO_DECADES,
+  RADIO_DEBOUNCE_MS,
+  RADIO_GENRES,
+  stationLines,
+} from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
@@ -14,6 +20,7 @@ import { playStation, wasDone } from "./control";
 import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
 import { PANEL_BODY } from "./PageTabs";
+import { PagePicker } from "./PagePicker";
 
 /**
  * RADIO ON A SECOND SCREEN (0.18.0): the window's Radio for a finger, over the page as Liner Notes
@@ -34,11 +41,9 @@ const mem: { query: string; cat: string | null; scroll: number } = {
   scroll: 0,
 };
 
-/** The categories as chips: the directory's top stations first. */
-const CHIPS: Array<{ id: string | null; label: string }> = [
-  { id: null, label: "Top stations" },
-  ...RADIO_CATEGORIES.map((c) => ({ id: c.label, label: c.label })),
-];
+/** The genres and the decades as each picker's options (a category is chosen by its label). */
+const GENRES = RADIO_GENRES.map((c) => ({ value: c.label, label: c.label }));
+const DECADES = RADIO_DECADES.map((c) => ({ value: c.label, label: c.label }));
 
 export function PageRadio(): React.JSX.Element {
   const [query, setQueryState] = useState(mem.query);
@@ -59,7 +64,9 @@ export function PageRadio(): React.JSX.Element {
     mem.scroll = 0;
     setQueryState("");
     setCatState(c);
-  };
+  }; // the category among a picker's own, while no search has taken over from it
+  const chosen = (among: ReadonlyArray<{ label: string }>): string | null =>
+    !query.trim() && cat != null && among.some((c) => c.label === cat) ? cat : null;
 
   // the list asked for: a search as it is typed (after the window's pause), else a category's,
   // else the directory's top; the latest ask wins
@@ -139,31 +146,50 @@ export function PageRadio(): React.JSX.Element {
           </div>
         </div>
       </header>
-      {/* the categories, a row that scrolls sideways (a swipe begun on it isn't the page's) */}
+      {/* the categories as the window's Radio has them (lib/radio's two pickers, one choice): Top
+          stations a chip, lit while nothing else is chosen, then Genre and Decade, each a pill
+          opening its list (display/PagePicker), choosing one clearing the other; one row, in the
+          column, where fifteen chips had run off the screen */}
       <div
         data-page-radio-chips
-        className={cx(
-          "flex shrink-0 gap-2 overflow-x-auto pb-3 [scrollbar-width:none]",
-          SHEET_COLUMN,
-        )}
+        className={cx("flex shrink-0 flex-wrap items-center gap-2 pb-3", SHEET_COLUMN)}
       >
-        {CHIPS.map((c) => {
-          const on = !query.trim() && c.id === cat;
-          return (
-            <button
-              key={c.label}
-              type="button"
-              aria-pressed={on}
-              onClick={() => setCat(c.id)}
-              className={cx(
-                "h-10 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
-                on ? "bg-veil2 text-ink ring-edge2" : "bg-panel/60 text-dim ring-edge",
-              )}
-            >
-              {c.label}
-            </button>
-          );
-        })}
+        <button
+          type="button"
+          aria-pressed={!query.trim() && cat == null}
+          data-page-radio-top
+          onClick={() => setCat(null)}
+          className={cx(
+            "h-11 shrink-0 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
+            !query.trim() && cat == null
+              ? "bg-veil2 text-ink ring-edge2"
+              : "bg-panel/70 text-dim ring-edge",
+          )}
+        >
+          Top stations
+        </button>
+        <PagePicker
+          options={GENRES}
+          value={chosen(RADIO_GENRES)}
+          onChange={setCat}
+          label={chosen(RADIO_GENRES) ?? "Genre"}
+          listLabel="Genre"
+          lit={chosen(RADIO_GENRES) != null}
+          clearLabel="Any genre"
+          onClear={() => setCat(null)}
+          attrs={{ "data-page-radio-genre": "" }}
+        />
+        <PagePicker
+          options={DECADES}
+          value={chosen(RADIO_DECADES)}
+          onChange={setCat}
+          label={chosen(RADIO_DECADES) ?? "Decade"}
+          listLabel="Decade"
+          lit={chosen(RADIO_DECADES) != null}
+          clearLabel="Any decade"
+          onClear={() => setCat(null)}
+          attrs={{ "data-page-radio-decade": "" }}
+        />
       </div>
       {refused && (
         <div

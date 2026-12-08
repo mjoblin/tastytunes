@@ -1,0 +1,116 @@
+import { useState } from "react";
+import { Check } from "lucide-react";
+import { cx } from "@/lib/format";
+
+/**
+ * A CHOICE ON A SECOND SCREEN (0.18.0): a finger-sized pill that opens its options as a short list
+ * of finger-sized rows under it, the choice ticked, a tap outside closing it. The Library's order
+ * and Radio's genre and decade alike (the window's Radio has its two pickers since fifteen chips
+ * wrapped), so a choice on the page looks and behaves one way.
+ */
+export function PagePicker<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  listLabel,
+  icon,
+  align = "left",
+  lit = false,
+  labelOnPhone = true,
+  clearLabel,
+  onClear,
+  attrs,
+  listAttrs,
+}: {
+  options: ReadonlyArray<{ value: T; label: string }>;
+  /** The choice, or null while none is (a filter not in force). */
+  value: T | null;
+  onChange(v: T): void;
+  /** What the pill says: the choice's name, or the picker's own while none is chosen. */
+  label: string;
+  /** The list's name, for a screen reader. */
+  listLabel: string;
+  icon?: React.ReactNode;
+  /** Which edge of the pill the list hangs from. */
+  align?: "left" | "right";
+  /** The pill lit as a chosen chip is (a filter in force). */
+  lit?: boolean;
+  /** The pill's words on a phone too (the Library's order shows its icon alone there). */
+  labelOnPhone?: boolean;
+  /** A first row that takes the choice away, shown while there is one ("Any genre"). */
+  clearLabel?: string;
+  onClear?: () => void;
+  attrs?: Record<`data-${string}`, string>;
+  listAttrs?: Record<`data-${string}`, string>;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const row = (selected: boolean): string =>
+    cx(
+      "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
+      selected ? "bg-veil2 text-ink" : "text-dim",
+    );
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        {...attrs}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className={cx(
+          "flex h-11 items-center gap-2 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
+          lit ? "bg-veil2 text-ink ring-edge2" : "bg-panel/70 text-dim ring-edge",
+        )}
+      >
+        {icon}
+        <span className={labelOnPhone ? undefined : "max-sm:sr-only"}>{label}</span>
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
+          <div
+            role="listbox"
+            aria-label={listLabel}
+            {...listAttrs}
+            className={cx(
+              "absolute top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
+              align === "right" ? "right-0" : "left-0",
+            )}
+          >
+            {clearLabel && onClear && value != null && (
+              <button
+                type="button"
+                role="option"
+                aria-selected={false}
+                onClick={() => {
+                  setOpen(false);
+                  onClear();
+                }}
+                className={row(false)}
+              >
+                {clearLabel}
+              </button>
+            )}
+            {options.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="option"
+                aria-selected={o.value === value}
+                onClick={() => {
+                  setOpen(false);
+                  onChange(o.value);
+                }}
+                className={row(o.value === value)}
+              >
+                {o.label}
+                {o.value === value && <Check size={16} className="text-accent" />}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

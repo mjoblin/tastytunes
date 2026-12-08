@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Check, Disc3, UserRound } from "lucide-react";
+import { ArrowUpDown, Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, matchesFilter } from "@/lib/format";
@@ -19,6 +19,7 @@ import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
 import { letterOf, sortAlbums, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { SortBreak } from "@/components/library/lenses/SortBreak";
+import { PagePicker } from "./PagePicker";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import {
   keepLibraryView,
@@ -214,9 +215,17 @@ export function PageLibrary(): React.JSX.Element {
               total={tab === "albums" ? index.albums.length : index.artists.length}
             />
           </div>
-          <SortPicker
-            sorts={sorts}
+          {/* the order, a pill that opens the window's orders (display/PagePicker) */}
+          <PagePicker
+            options={sorts}
             value={sortValue}
+            label={sorts.find((s) => s.value === sortValue)?.label ?? ""}
+            listLabel="Order"
+            icon={<ArrowUpDown size={16} />}
+            align="right"
+            labelOnPhone={false}
+            attrs={{ "data-page-library-sort": "" }}
+            listAttrs={{ "data-page-library-sorts": "" }}
             onChange={(v) =>
               tab === "albums"
                 ? choose({ albums: v as LibraryAlbumSort })
@@ -562,66 +571,5 @@ function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }):
         </div>
       </div>
     </button>
-  );
-}
-
-/** The order, a pill that opens the window's orders as a short list of finger-sized rows; a tap
- *  outside closes it. */
-function SortPicker<T extends string>({
-  sorts,
-  value,
-  onChange,
-}: {
-  sorts: Array<{ value: T; label: string }>;
-  value: T;
-  onChange(v: T): void;
-}): React.JSX.Element {
-  const [open, setOpen] = useState(false);
-  const label = sorts.find((s) => s.value === value)?.label ?? "";
-  return (
-    <div className="relative shrink-0">
-      <button
-        type="button"
-        data-page-library-sort
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex h-11 items-center gap-2 rounded-full bg-panel/70 px-4 text-[14px] text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
-      >
-        <ArrowUpDown size={16} />
-        <span className="max-sm:sr-only">{label}</span>
-      </button>
-      {open && (
-        <>
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          <div
-            role="listbox"
-            aria-label="Order"
-            data-page-library-sorts
-            className="absolute right-0 top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge"
-          >
-            {sorts.map((s) => (
-              <button
-                key={s.value}
-                type="button"
-                role="option"
-                aria-selected={s.value === value}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(s.value);
-                }}
-                className={cx(
-                  "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
-                  s.value === value ? "bg-veil2 text-ink" : "text-dim",
-                )}
-              >
-                {s.label}
-                {s.value === value && <Check size={16} className="text-accent" />}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
-    </div>
   );
 }
