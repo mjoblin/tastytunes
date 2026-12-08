@@ -1401,7 +1401,9 @@ html.display-page body {
    window's scene picker or a screen's Settings, turns see-through for a moment but for the A's,
    so the words under the cover show at their new size, then comes back by itself. What is hidden
    takes no touch meanwhile (a switch unseen is never turned by mistake). */
-[data-text-peek-host]:has([data-text-peek]) {
+/* (html first, so it outweighs a page panel's lift, .display-page .page-lift-panel) */
+html [data-text-peek-host]:has([data-text-peek]) {
+  border-color: transparent;
   background-color: transparent;
   box-shadow: none;
   backdrop-filter: none;

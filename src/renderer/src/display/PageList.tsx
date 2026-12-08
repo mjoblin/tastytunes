@@ -20,7 +20,7 @@ import { playFavorite, playPlaylist, steer } from "./control";
 import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
 import { markStillStands, presetAnswered } from "./presetWait";
-import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
+import { PANEL_BODY, PANEL_EDGE_PX, PANEL_SHELL, PageTabs } from "./PageTabs";
 import { keepListView, listView, type ListTab, type ListView } from "./pageSettings";
 import { useSaidPress } from "./pagePress";
 
@@ -125,7 +125,8 @@ export function ListPanel({
         data-page-queue={open || undefined}
         data-page-list={showing}
         className={cx(
-          "absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col rounded-2xl bg-panel/90 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none",
+          "absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
+          PANEL_SHELL,
           faded,
         )}
         style={{ bottom }}
