@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
 
@@ -49,6 +49,15 @@ export function PagePicker<T extends string>({
   listAttrs?: Record<`data-${string}`, string>;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
+  // where the pill's foot stood when the list opened: the list takes the room under it and scrolls
+  // inside, so a long one (Radio's ten genres, about 500px) never runs past a short screen's edge
+  // (a phone on its side, a short browser window)
+  const pill = useRef<HTMLButtonElement>(null);
+  const [foot, setFoot] = useState(0);
+  const toggle = (): void => {
+    if (!open && pill.current) setFoot(Math.round(pill.current.getBoundingClientRect().bottom));
+    setOpen((o) => !o);
+  };
   const row = (selected: boolean): string =>
     cx(
       "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
@@ -57,11 +66,12 @@ export function PagePicker<T extends string>({
   return (
     <div className="relative shrink-0">
       <button
+        ref={pill}
         type="button"
         {...attrs}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggle}
         className={cx(
           "flex h-11 items-center gap-2 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
           lit ? "bg-veil2 text-ink ring-edge2" : "bg-panel/70 text-dim ring-edge",
@@ -81,9 +91,14 @@ export function PagePicker<T extends string>({
             aria-label={listLabel}
             {...listAttrs}
             className={cx(
-              "absolute top-full z-30 mt-2 w-56 overflow-hidden rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
+              "absolute top-full z-30 mt-2 w-56 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
               align === "right" ? "right-0" : "left-0",
             )}
+            // the visible height less the pill's foot, the list's 8px gap and 12px clear of the edge
+            // and its safe area; three rows at the least
+            style={{
+              maxHeight: `max(144px, calc(100dvh - ${foot + 8}px - 12px - env(safe-area-inset-bottom, 0px)))`,
+            }}
           >
             {clearLabel && onClear && value != null && (
               <button

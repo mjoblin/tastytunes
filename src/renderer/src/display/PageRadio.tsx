@@ -222,7 +222,8 @@ export function PageRadio(): React.JSX.Element {
           )}
         >
           {stations == null || stations.length === 0 ? (
-            <RadioState waiting={stations == null}>
+            // keyed by what it says, so a new ask after an empty answer waits its moment afresh
+            <RadioState key={stations == null ? "finding" : "none"} waiting={stations == null}>
               {stations == null
                 ? "Finding stations"
                 : unreached

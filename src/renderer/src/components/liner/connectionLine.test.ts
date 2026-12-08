@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { linkLine, ownerOf } from "./connectionLine";
 
-const row = (people: Array<{ name: string; role: string | null }>) => ({
-  artist: "Morrissey",
+const row = (people: Array<{ name: string; role: string | null }>, artist = "Morrissey") => ({
+  artist,
   people,
   albums: [],
 });
@@ -29,15 +29,39 @@ describe("a Connections card's line", () => {
 
   it("says a person on this artist's albums with records of their own is on its albums", () => {
     expect(linkLine(row([{ name: "Graham Coxon", role: null }]), "Blur")).toBe("On Blur's albums");
+    // in main's order (creditIndex workedWith): everyone shared first, the own link last
     expect(
       linkLine(
-        row([
-          { name: "Graham Coxon", role: null },
-          { name: "Stephen Street", role: "Producer" },
-        ]),
+        row(
+          [
+            { name: "Stephen Street", role: "Producer" },
+            { name: "John Smith", role: "Engineer" },
+            { name: "Graham Coxon", role: null },
+          ],
+          "Graham Coxon",
+        ),
         "Blur",
       ),
     ).toBe("On Blur's albums · Through Stephen Street, producer");
+  });
+
+  it("never names the card's own artist as the link to them", () => {
+    expect(
+      linkLine(
+        row(
+          [
+            { name: "Graham Coxon", role: "Guitar" },
+            { name: "Stephen Street", role: "Producer" },
+            { name: "Graham Coxon", role: null },
+          ],
+          "Graham Coxon",
+        ),
+        "Blur",
+      ),
+    ).toBe("On Blur's albums · Through Stephen Street, producer");
+    expect(linkLine(row([{ name: "Graham Coxon", role: "Guitar" }], "Graham Coxon"), "Blur")).toBe(
+      "",
+    );
   });
 
   it("makes an owner of a name ending in s with an apostrophe alone", () => {
