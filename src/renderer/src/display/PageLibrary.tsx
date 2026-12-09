@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Disc3, UserRound } from "lucide-react";
+import { ArrowUpDown, Disc3, LayoutGrid, List, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
-import { cx, fmtAdded, matchesFilter } from "@/lib/format";
+import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
+import { albumSecs, FACT_SEP } from "@/lib/mediaFacts";
+import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
@@ -11,6 +13,9 @@ import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
+import { MediaRow } from "@/components/media/MediaRow";
+import { DurationCell } from "@/components/media/DurationCell";
+import { DrBadge } from "@/components/media/Waveform";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
@@ -27,6 +32,7 @@ import {
   type LibraryAlbumSort,
   type LibraryArtistSort,
   type LibraryTab,
+  type ListView,
 } from "./pageSettings";
 
 /**
@@ -39,7 +45,9 @@ import {
  * facts for), and the letters down the side jump in a name's order. What it shows comes from the
  * index the page already reads (mediaIndexPools, its covers noted for /api/picture), sorted and
  * folded by the window's own rules (lenses/albumOrder, useLensIndex). Each view keeps its spot,
- * so a swipe back from an album returns to the grid where it was left.
+ * so a swipe back from an album returns to the grid where it was left, and shows as cards or as
+ * rows, the page's own row with what the window's rows say of an album (its year and length, and
+ * its DR where the row has room), each view's choice kept by the screen.
  */
 
 const NO_POOLS: MediaIndexPools[] = [];
@@ -58,6 +66,13 @@ const ARTIST_SORT_LABEL: Record<LibraryArtistSort, string> = {
 /** A card's least width and the gap between: six across an iPad on its side, two on a phone. */
 const CARD_PX = 150;
 const CARD_GAP = 20;
+/** A row's height (MediaRow's touch size: its 52px picture and the padding round it) and the gap
+ *  between rows, as the page's list has them. */
+const LINE_PX = 64;
+const LINE_GAP = 6;
+/** Rows at least this wide show the window's cells (the year, the DR, the length, in a line); a
+ *  narrower one stacks the year over the length. */
+const WIDE_LINE_PX = 520;
 /** The longest a returning grid waits out of sight for its spot. */
 const RESTORE_WAIT_MS = 600;
 
@@ -84,16 +99,27 @@ export function PageLibrary(): React.JSX.Element {
     const next = { ...view, ...patch };
     // A NEW ORDER STARTS AT THE TOP: kept, an order's offset landed mid-list in the next one (by
     // artist, scrolled to M, then by year: the middle of the years)
-    if (next.albums !== view.albums) mem.scroll.albums = 0;
-    if (next.artists !== view.artists) mem.scroll.artists = 0;
+    // and so do rows from cards, or cards from rows (one's offset is another place in the other)
+    if (next.albums !== view.albums || next.albumsView !== view.albumsView) mem.scroll.albums = 0;
+    if (next.artists !== view.artists || next.artistsView !== view.artistsView)
+      mem.scroll.artists = 0;
     keepLibraryView({
       libraryTab: next.tab,
       libraryAlbumsSort: next.albums,
       libraryArtistsSort: next.artists,
+      libraryAlbumsView: next.albumsView,
+      libraryArtistsView: next.artistsView,
     });
     setView(next);
   };
   const tab = view.tab;
+  const layout: ListView = tab === "albums" ? view.albumsView : view.artistsView;
+  const flip = (): void => {
+    const next: ListView = layout === "cards" ? "rows" : "cards";
+    choose(tab === "albums" ? { albumsView: next } : { artistsView: next });
+  };
+  // an album row's DR, as Liner Notes reads it here (lib/audioAnalysis)
+  const drOf = useAlbumDrOf();
   const openLinerNotes = useStore((s) => s.openLinerNotes);
   // the playing album's card in gold, matched once for the grid (not per card): by the copy that
   // plays, as Liner Notes decides it (useLinerSubject), since a page is never sent the queue and
@@ -215,6 +241,16 @@ export function PageLibrary(): React.JSX.Element {
               total={tab === "albums" ? index.albums.length : index.artists.length}
             />
           </div>
+          {/* rows or cards, the button showing the other (the list's own, display/PageList) */}
+          <button
+            type="button"
+            data-page-library-view={layout}
+            aria-label={layout === "cards" ? "View as rows" : "View as cards"}
+            onClick={flip}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+          >
+            {layout === "cards" ? <List size={18} /> : <LayoutGrid size={18} />}
+          </button>
           {/* the order, a pill that opens the window's orders (display/PagePicker) */}
           <PagePicker
             options={sorts}
@@ -254,22 +290,43 @@ export function PageLibrary(): React.JSX.Element {
         <Grid
           // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
           // grid and its cards' pictures, the scroller back at the top
-          key={`${tab}|${sortValue}`}
+          key={`${tab}|${sortValue}|${layout}`}
           top={filter}
           tab={tab}
+          lines={layout === "rows"}
           count={count}
           letterStarts={letterStarts}
           breakAt={breakAt}
-          render={(i) =>
+          render={(i, wide) =>
             tab === "albums" ? (
-              <AlbumCard
-                key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
-                tile={tiles[i]}
-                // which copy it is, only where there is another (the window's badge, useLensIndex)
-                badge={index.copyBadge(tiles[i].node)}
-                playing={isPlayingAlbum(tiles[i].node)}
-                added={view.albums === "added"}
-                onOpen={() => openLinerNotes({ album: tiles[i].node })}
+              layout === "rows" ? (
+                <AlbumLine
+                  key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
+                  tile={tiles[i]}
+                  badge={index.copyBadge(tiles[i].node)}
+                  playing={isPlayingAlbum(tiles[i].node)}
+                  added={view.albums === "added"}
+                  length={albumSecs(index.tracksOf(tiles[i].node))}
+                  dr={wide ? (drOf(tiles[i].node)?.dr ?? null) : null}
+                  wide={wide}
+                  onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                />
+              ) : (
+                <AlbumCard
+                  key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
+                  tile={tiles[i]}
+                  // which copy it is, only where there is another (the window's badge, useLensIndex)
+                  badge={index.copyBadge(tiles[i].node)}
+                  playing={isPlayingAlbum(tiles[i].node)}
+                  added={view.albums === "added"}
+                  onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                />
+              )
+            ) : layout === "rows" ? (
+              <ArtistLine
+                key={artists[i].key}
+                artist={artists[i]}
+                onOpen={() => openLinerNotes({ artist: artists[i].name })}
               />
             ) : (
               <ArtistCard
@@ -296,24 +353,31 @@ function Quiet({ children }: { children: React.ReactNode }): React.JSX.Element {
   );
 }
 
-/** The cards in their scroller, windowed past the lenses' threshold (useCardGrid, the window's
- *  own), the spot kept as it scrolls, and the letters at its right edge. */
+/** A card or a row, for the grid's measures of where the top is. */
+const ITEM = "[data-page-library-card], [data-page-library-line]";
+
+/** The cards (or the rows) in their scroller, windowed past the lenses' threshold (useCardGrid,
+ *  the window's own), the spot kept as it scrolls, and the letters at its right edge. */
 function Grid({
   tab,
   top,
+  lines,
   count,
   letterStarts,
   breakAt,
   render,
 }: {
   tab: LibraryTab;
+  /** Rows, one to a line, rather than cards. */
+  lines: boolean;
   /** Where Recently added's known part ends: a heading before the rest (lenses/SortBreak). */
   breakAt: number | null;
   /** What the grid shows changed under it (a letter typed): back to the top. */
   top: string;
   count: number;
   letterStarts: ReadonlyMap<string, number> | null;
-  render(i: number): React.JSX.Element;
+  /** Item `i`; `wide`, a row with room for the window's cells. */
+  render(i: number, wide: boolean): React.JSX.Element;
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const windowed = count > WINDOW_CARDS_ABOVE;
@@ -338,12 +402,16 @@ function Grid({
       count,
       breakAt,
       cardSize: CARD_PX,
-      cardGap: CARD_GAP,
+      cardGap: lines ? LINE_GAP : CARD_GAP,
       fillRows: true,
       windowed,
       rowSelector: "[data-page-library-row]",
       restoreTop: mem.scroll[tab],
+      lineHeight: lines ? LINE_PX : undefined,
     });
+  const gap = lines ? LINE_GAP : CARD_GAP;
+  const wide = lines && width >= WIDE_LINE_PX;
+  const item = (i: number): React.JSX.Element => render(i, wide);
   // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls: the first card still in view
   // at the scroller's top, by the windowed rows' measured places, else by the cards' own
   const [current, setCurrent] = useState<string | null>(null);
@@ -362,7 +430,7 @@ function Grid({
       }
       top = rowStart(lo);
     } else {
-      const cards = sc.querySelectorAll<HTMLElement>("[data-page-library-card]");
+      const cards = sc.querySelectorAll<HTMLElement>(ITEM);
       while (
         top < cards.length - 1 &&
         cards[top].offsetTop + cards[top].offsetHeight <= sc.scrollTop + 4
@@ -383,7 +451,7 @@ function Grid({
     if (at == null || !sc) return;
     if (windowed) sc.scrollTo({ top: win.offsetOf(rowOf(at)) });
     else {
-      const el = sc.querySelectorAll<HTMLElement>("[data-page-library-card]")[at];
+      const el = sc.querySelectorAll<HTMLElement>(ITEM)[at];
       if (el) sc.scrollTo({ top: Math.max(0, el.offsetTop - 8) });
     }
   };
@@ -413,22 +481,22 @@ function Grid({
                 const grid: React.CSSProperties = {
                   display: "grid",
                   gridTemplateColumns: gridColumns(cols),
-                  gap: CARD_GAP,
+                  gap,
                 };
-                const cells = indexes(rowStart(r), rowEnd(r)).map(render);
+                const cells = indexes(rowStart(r), rowEnd(r)).map(item);
                 // the row a break heads: its heading above its cards, one taller kind
                 return r === headedRow ? (
                   <div
                     key={r}
                     data-page-library-row
                     data-win-kind="headed"
-                    style={{ marginBottom: CARD_GAP }}
+                    style={{ marginBottom: gap }}
                   >
                     <SortBreak of={tab} />
                     <div style={grid}>{cells}</div>
                   </div>
                 ) : (
-                  <div key={r} data-page-library-row style={{ ...grid, marginBottom: CARD_GAP }}>
+                  <div key={r} data-page-library-row style={{ ...grid, marginBottom: gap }}>
                     {cells}
                   </div>
                 );
@@ -440,17 +508,17 @@ function Grid({
               style={{
                 display: "grid",
                 gridTemplateColumns: gridColumns("auto-fill"),
-                gap: CARD_GAP,
+                gap,
               }}
             >
               {indexes(0, count).map((i) =>
                 i === breakAt ? (
                   <Fragment key={`break|${i}`}>
                     <SortBreak of={tab} style={{ gridColumn: "1 / -1" }} />
-                    {render(i)}
+                    {item(i)}
                   </Fragment>
                 ) : (
-                  render(i)
+                  item(i)
                 ),
               )}
             </div>
@@ -571,5 +639,86 @@ function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }):
         </div>
       </div>
     </button>
+  );
+}
+
+/** An album as a row (this screen's Rows): the page's row, as the list's are (MediaRow at the
+ *  touch size), with its cover, its title in gold while it plays, its artist and which copy it is
+ *  where there is another; at its right the year (the day it arrived, in Recently added's order)
+ *  over its length, or where the row has room the window's cells in a line: the year, the DR, the
+ *  length. */
+function AlbumLine({
+  tile,
+  badge,
+  playing,
+  added,
+  length,
+  dr,
+  wide,
+  onOpen,
+}: {
+  tile: AlbumTile;
+  badge?: string;
+  playing: boolean;
+  added: boolean;
+  /** Its running time (albumSecs over its tracks), null where they aren't known. */
+  length: number | null;
+  /** Its DR, shown on a wide row. */
+  dr: number | null;
+  wide: boolean;
+  onOpen(): void;
+}): React.JSX.Element {
+  const { node, set } = tile;
+  const when =
+    added && node.addedAt ? (
+      <span className="font-sans">{fmtDayBucket(node.addedAt)}</span>
+    ) : (
+      (node.year ?? "")
+    );
+  return (
+    <MediaRow
+      touch
+      attrs={{ "data-page-library-line": "" }}
+      title={set ? set.base : node.title}
+      subtitle={[node.artist, badge].filter(Boolean).join(FACT_SEP) || undefined}
+      kind="album"
+      artUrl={node.artUrl}
+      fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.title }}
+      playing={playing}
+      meta={
+        wide ? (
+          <span className="flex items-center gap-3 font-mono">
+            <span className="min-w-9 text-right">{when}</span>
+            <span className="flex w-12 justify-end text-[10.5px]">
+              {dr != null && <DrBadge dr={dr} of="album" titled={false} className="" />}
+            </span>
+            <DurationCell secs={length} wide />
+          </span>
+        ) : (
+          <span className="flex flex-col items-end gap-0.5 font-mono leading-tight">
+            <span>{when}</span>
+            <span>{fmtTime(length)}</span>
+          </span>
+        )
+      }
+      onClick={onOpen}
+    />
+  );
+}
+
+/** An artist as a row: their picture as the window picks it (MediaRow's artistName, through
+ *  lib/artistPictures), their name and how many albums. */
+function ArtistLine({ artist, onOpen }: { artist: LensArtist; onOpen(): void }): React.JSX.Element {
+  return (
+    <MediaRow
+      touch
+      attrs={{ "data-page-library-line": "" }}
+      title={artist.name}
+      subtitle={artistLine(artist)}
+      kind="artist"
+      artistName={artist.name}
+      artUrl={artist.artUrl}
+      onClick={onOpen}
+    />
   );
 }

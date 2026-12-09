@@ -26,6 +26,7 @@ export function MediaRow({
   subtitle,
   artUrl,
   artKey,
+  fallbackArt,
   artistName,
   kind,
   icon,
@@ -54,6 +55,9 @@ export function MediaRow({
   artUrl?: string | null;
   /** A saved row's track key: its picture falls back to the library's (see MediaArt). */
   artKey?: string | null;
+  /** An album row's album and artist: its cover gone, the same album's from another library,
+   *  else the archive's (MediaArt's fallbackArt), as an album card has it. */
+  fallbackArt?: { artist: string | null | undefined; album: string | null | undefined };
   /** An artist row's name: with no picture of its own it takes the artist's (ArtistArt). */
   artistName?: string | null;
   /** Picks the art fallback icon — see MediaArt. */
@@ -185,7 +189,14 @@ export function MediaRow({
       {artistName ? (
         <ArtistArt name={artistName} src={artUrl} size={artSize} />
       ) : (
-        <MediaArt src={artUrl} artKey={artKey} kind={kind} icon={icon} size={artSize} />
+        <MediaArt
+          src={artUrl}
+          artKey={artKey}
+          fallbackArt={fallbackArt}
+          kind={kind}
+          icon={icon}
+          size={artSize}
+        />
       )}
       {slot != null && (
         <span

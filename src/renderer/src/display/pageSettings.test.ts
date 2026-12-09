@@ -6,7 +6,9 @@ import {
   drawsScenes,
   forgetOwn,
   forThisPage,
+  keepLibraryView,
   keepOwn,
+  libraryView,
   listeningAllowedHere,
   ownSettings,
 } from "./pageSettings";
@@ -97,5 +99,17 @@ describe("what a screen keeps for itself", () => {
     expect(forThisPage(app).displayScene).toBe("refrain");
     forgetOwn(["displayScene"]);
     expect(forThisPage(app).displayScene).toBe("tide");
+  });
+});
+
+describe("the Library on a screen", () => {
+  it("shows each view as cards until the screen picks rows, each view its own", () => {
+    store();
+    expect(libraryView()).toMatchObject({ albumsView: "cards", artistsView: "cards" });
+    keepLibraryView({ libraryAlbumsView: "rows" });
+    expect(libraryView()).toMatchObject({ albumsView: "rows", artistsView: "cards" });
+    // a value a view can't be is dropped, the view back to cards
+    keepLibraryView({ libraryArtistsView: "list" as never });
+    expect(libraryView().artistsView).toBe("cards");
   });
 });

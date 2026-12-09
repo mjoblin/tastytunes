@@ -61,6 +61,9 @@ const HERE = {
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
+  // and each view as rows or cards
+  libraryAlbumsView: isView,
+  libraryArtistsView: isView,
   // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
   linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
 } as const;
@@ -79,6 +82,8 @@ type Here = {
   libraryTab?: LibraryTab;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
+  libraryAlbumsView?: ListView;
+  libraryArtistsView?: ListView;
 };
 /** The list's tabs (display/PageTransport). */
 export type ListTab = "queue" | "presets" | "playlists" | "favorites";
@@ -214,23 +219,36 @@ export function keepSheetBar(on: boolean): void {
   keepHere({ sheetBar: on });
 }
 
-/** How this screen's Library opens: the view and each view's order as last chosen here, else
- *  Albums by artist and Artists by name. */
+/** How this screen's Library opens: the view, each view's order and each as rows or cards, as
+ *  last chosen here, else Albums by artist and Artists by name, both as cards. */
 export function libraryView(): {
   tab: LibraryTab;
   albums: LibraryAlbumSort;
   artists: LibraryArtistSort;
+  albumsView: ListView;
+  artistsView: ListView;
 } {
   const h = here();
   return {
     tab: h.libraryTab ?? "albums",
     albums: h.libraryAlbumsSort ?? "artist",
     artists: h.libraryArtistsSort ?? "name",
+    albumsView: h.libraryAlbumsView ?? "cards",
+    artistsView: h.libraryArtistsView ?? "cards",
   };
 }
 
 export function keepLibraryView(
-  patch: Partial<Pick<Here, "libraryTab" | "libraryAlbumsSort" | "libraryArtistsSort">>,
+  patch: Partial<
+    Pick<
+      Here,
+      | "libraryTab"
+      | "libraryAlbumsSort"
+      | "libraryArtistsSort"
+      | "libraryAlbumsView"
+      | "libraryArtistsView"
+    >
+  >,
 ): void {
   keepHere(patch);
 }

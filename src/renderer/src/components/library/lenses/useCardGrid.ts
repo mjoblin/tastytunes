@@ -40,6 +40,7 @@ export function useCardGrid({
   rowSelector,
   restoreTop,
   breakAt = null,
+  lineHeight,
 }: {
   scrollRef: React.RefObject<HTMLDivElement | null>;
   /** How many cards. */
@@ -56,6 +57,9 @@ export function useCardGrid({
   /** Where an order's known part ends (lenses/SortBreak): the card there starts a fresh row, a
    *  heading above it. */
   breakAt?: number | null;
+  /** A list instead of a grid (a second screen's Library as rows, 0.18.0): one column of lines
+   *  this tall, `cardGap` between them, windowed and brought back the same way. */
+  lineHeight?: number;
 }): {
   bodyRef: React.RefObject<HTMLDivElement | null>;
   /** The measured width inside the scroller; 0 until the first layout. */
@@ -82,7 +86,7 @@ export function useCardGrid({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const cols = Math.max(1, Math.floor((width + cardGap) / (cardSize + cardGap)));
+  const cols = lineHeight ? 1 : Math.max(1, Math.floor((width + cardGap) / (cardSize + cardGap)));
   const colWidth = fillRows ? (width - cardGap * (cols - 1)) / cols : cardSize;
   // A BREAK STARTS A FRESH ROW: the rows before it hold the known part, the rest count from it
   const { rows, rowStart, rowEnd, rowOf, headedRow } = cardRows(count, cols, breakAt);
@@ -94,7 +98,7 @@ export function useCardGrid({
     [rows, headedRow],
   );
   // the art is square; the title and its second line below it (and the heading, over its row)
-  const rowH = Math.round(colWidth) + 52 + cardGap;
+  const rowH = lineHeight ? lineHeight + cardGap : Math.round(colWidth) + 52 + cardGap;
   const win = useWindowedList({
     scrollRef,
     count: windowed ? rows : 0,
@@ -126,6 +130,10 @@ export function useCardGrid({
     return () => cancelAnimationFrame(raf);
   }, [scrollRef]);
   const gridColumns = (n: number | "auto-fill"): string =>
-    fillRows ? `repeat(${n}, minmax(${cardSize}px, 1fr))` : `repeat(${n}, ${cardSize}px)`;
+    lineHeight
+      ? "minmax(0, 1fr)"
+      : fillRows
+        ? `repeat(${n}, minmax(${cardSize}px, 1fr))`
+        : `repeat(${n}, ${cardSize}px)`;
   return { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow };
 }
