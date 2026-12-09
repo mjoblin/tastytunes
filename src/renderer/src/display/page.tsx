@@ -28,6 +28,7 @@ import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
+import { useUpright } from "./upright";
 import {
   drawsScenes,
   forgetOwn,
@@ -455,19 +456,6 @@ function useLasting(on: boolean, ms: number): boolean {
     return () => clearTimeout(t);
   }, [on, ms]);
   return lasted;
-}
-
-/** An upright phone, the remote layout's place (styles.css's upright phone, the same query). */
-const UPRIGHT = "(max-width: 520px) and (orientation: portrait)";
-function useUpright(): boolean {
-  return useSyncExternalStore(
-    (l) => {
-      const q = window.matchMedia(UPRIGHT);
-      q.addEventListener("change", l);
-      return () => q.removeEventListener("change", l);
-    },
-    () => window.matchMedia(UPRIGHT).matches,
-  );
 }
 
 // before the first render: Display mode reads it as it mounts (it asks for full screen only in

@@ -1,13 +1,14 @@
 import type { RefObject } from "react";
-import { Minus, Moon, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
+import { Moon, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import type { TransportAbilities } from "@shared/transport";
 import { ArtImage } from "@/components/media/ArtImage";
 import { artSrc } from "@/lib/artSrc";
-import { cx, deriveNowPlaying } from "@/lib/format";
+import { deriveNowPlaying } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
 import { Disc, MuteDisc, type Say } from "./pagePress";
+import { VolumeCapsule } from "./PageVolume";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
 import { type ListTab } from "./pageSettings";
@@ -151,7 +152,6 @@ export function RemoteControls({
   live: boolean;
   say: Say;
 }): React.JSX.Element {
-  const level = vol?.percent ?? vol?.step ?? null;
   return (
     <>
       <div className="flex items-center gap-2">
@@ -185,26 +185,9 @@ export function RemoteControls({
         {vol && (
           <>
             <MuteDisc muted={vol.muted === true} size="bar" />
-            <Disc verb="volumeDown" label="Volume down" size="bar">
-              <Minus size={18} />
-            </Disc>
-            {level != null && (
-              <button
-                type="button"
-                data-page-volume-level
-                aria-label={`Volume ${level}, turn to change`}
-                onClick={() => onVolume(!volumeOpen)}
-                className={cx(
-                  "h-11 w-10 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
-                  vol.muted && "opacity-40",
-                )}
-              >
-                {level}
-              </button>
-            )}
-            <Disc verb="volumeUp" label="Volume up" size="bar">
-              <Plus size={18} />
-            </Disc>
+            {/* minus, the level and plus in one capsule, as the display layout's phone row has
+                them (display/PageVolume) */}
+            <VolumeCapsule vol={vol} open={volumeOpen} onVolume={onVolume} />
           </>
         )}
         {sleep && (

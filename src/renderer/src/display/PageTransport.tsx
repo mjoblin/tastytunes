@@ -1,16 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  Hand,
-  Minus,
-  Moon,
-  Pause,
-  Play,
-  Plus,
-  Power,
-  SkipBack,
-  SkipForward,
-  Square,
-} from "lucide-react";
+import { Hand, Moon, Pause, Play, Power, SkipBack, SkipForward, Square } from "lucide-react";
 import { transportAbilities, type TransportAbilities } from "@shared/transport";
 import { cx } from "@/lib/format";
 import { useFadePresence } from "@/hooks/useFadePresence";
@@ -29,7 +18,9 @@ import { onControl } from "./touch";
 import { isPhone } from "./pageSettings";
 import { useLocked, useRemoteLayout, useSheetBarSetting } from "./controlSettings";
 import { useBarRoom } from "./sheetBar";
-import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine } from "./pagePress";
+import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
+import { VolumeCapsule, VolumeDiscs } from "./PageVolume";
+import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
 import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
@@ -166,6 +157,8 @@ export function PageTransport({
   const onQueue = useCallback((open: boolean) => setLayer("list", open), [setLayer]);
   const onSleep = useCallback((open: boolean) => setLayer("sleep", open), [setLayer]);
   const onVolume = useCallback((open: boolean) => setLayer("volume", open), [setLayer]);
+  // a phone held upright: the volume, sleep timer and power in one row of the controls bar's size
+  const phone = useUpright();
   const onSheet = layers.openSheet;
   const control = useControl();
   const [lockedHere] = useLocked();
@@ -224,7 +217,6 @@ export function PageTransport({
   if (lockedHere || control.state === "off" || control.state === "declined") return null;
   const asking = control.state === "asking";
   const vol = control.volume;
-  const level = vol?.percent ?? vol?.step ?? null;
   const showing = shown ? "opacity-100" : "pointer-events-none opacity-0";
   const queue = control.queue;
   const presets = control.presets;
@@ -234,6 +226,24 @@ export function PageTransport({
   const sleep = control.sleep;
   // over a scene a little higher (styles.css, --page-transport-lift)
   const bottom = "calc(env(safe-area-inset-bottom, 0px) + var(--page-transport-lift, 0.75rem))";
+  // the sleep timer's button, at its row's size (the phone's row is the controls bar's)
+  const moonDisc = (size: DiscSize): React.ReactNode =>
+    sleep && (
+      <Disc
+        label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
+        size={size}
+        active={sleepOpen}
+        lit={sleepOpen || sleep.armed != null}
+        onPress={() => onSleep(!sleepOpen)}
+        buttonRef={moon}
+        attrs={{ "data-page-sleep-button": "" }}
+      >
+        <Moon size={size === "bar" ? 18 : 22} />
+        {sleep.armed && (
+          <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
+        )}
+      </Disc>
+    );
   return (
     <PressSay.Provider value={sayPress}>
       {/* the picture dims while the buttons show, deepest under them; black in either theme (a
@@ -467,56 +477,37 @@ export function PageTransport({
                     <SkipForward size={24} fill="currentColor" />
                   </Disc>
                 </div>
-                {vol && (
-                  <div data-page-volume className="flex items-center gap-1">
-                    <MuteDisc muted={vol.muted === true} size="side" />
-                    <Disc verb="volumeDown" label="Volume down" size="side">
-                      <Minus size={22} />
-                    </Disc>
-                    {level != null && (
-                      // the level opens the ring, to turn as the streamer's knob turns
-                      <button
-                        type="button"
-                        data-page-volume-level
-                        aria-label={`Volume ${level}, turn to change`}
-                        onClick={() => onVolume?.(!volumeOpen)}
-                        className={cx(
-                          "h-11 w-12 rounded-full text-center font-mono text-[15px] tabular-nums text-ink [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95 transition-opacity",
-                          vol.muted && "opacity-40",
-                        )}
-                      >
-                        {level}
-                      </button>
+                {phone ? (
+                  // A PHONE HELD UPRIGHT (0.18.0): under the transport, one row at the controls
+                  // bar's size, minus, the level and plus a capsule (display/PageVolume), every
+                  // control kept: three rows of large circles read as too much on a phone
+                  (vol || sleep || control.standby) && (
+                    <div data-page-phone-row className="flex items-center gap-2">
+                      {vol && <MuteDisc muted={vol.muted === true} size="bar" />}
+                      {vol && (
+                        <VolumeCapsule
+                          vol={vol}
+                          open={volumeOpen}
+                          onVolume={(o) => onVolume?.(o)}
+                        />
+                      )}
+                      {moonDisc("bar")}
+                      {control.standby && <PowerDisc live={shown} say={say} size="bar" />}
+                    </div>
+                  )
+                ) : (
+                  <>
+                    {vol && (
+                      <VolumeDiscs vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
-                    <Disc verb="volumeUp" label="Volume up" size="side">
-                      <Plus size={22} />
-                    </Disc>
-                  </div>
-                )}
-                {/* the sleep timer and standby at the end, as in the window's playback bar */}
-                {(sleep || control.standby) && (
-                  <div data-page-power className="flex items-center gap-2">
-                    {sleep && (
-                      <Disc
-                        label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
-                        size="side"
-                        active={sleepOpen}
-                        lit={sleepOpen || sleep.armed != null}
-                        onPress={() => onSleep(!sleepOpen)}
-                        buttonRef={moon}
-                        attrs={{ "data-page-sleep-button": "" }}
-                      >
-                        <Moon size={22} />
-                        {sleep.armed && (
-                          <SleepBadge
-                            key={String(sleep.armed.firesAt)}
-                            firesAt={sleep.armed.firesAt}
-                          />
-                        )}
-                      </Disc>
+                    {/* the sleep timer and standby at the end, as in the window's playback bar */}
+                    {(sleep || control.standby) && (
+                      <div data-page-power className="flex items-center gap-2">
+                        {moonDisc("side")}
+                        {control.standby && <PowerDisc live={shown} say={say} />}
+                      </div>
                     )}
-                    {control.standby && <PowerDisc live={shown} say={say} />}
-                  </div>
+                  </>
                 )}
               </div>
             )}

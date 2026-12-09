@@ -1,9 +1,10 @@
 import { Minus, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
-import { cx, deriveNowPlaying } from "@/lib/format";
+import { deriveNowPlaying } from "@/lib/format";
 import { useStore } from "@/store";
 import { useControl } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
 import { Disc, MuteDisc } from "./pagePress";
+import { LevelFace } from "./PageVolume";
 import { useAbilities } from "./PageTransport";
 import { musicGoing } from "./rest";
 import { barShows, useBarRoom } from "./sheetBar";
@@ -77,16 +78,7 @@ export function PageSheetBar(): React.JSX.Element | null {
             <Disc verb="volumeDown" label="Volume down" size="bar">
               <Minus size={18} />
             </Disc>
-            {level != null && (
-              <span
-                className={cx(
-                  "w-10 text-center font-mono text-[14px] tabular-nums text-ink transition-opacity",
-                  vol.muted && "opacity-40",
-                )}
-              >
-                {level}
-              </span>
-            )}
+            {level != null && <LevelFace vol={vol} />}
             <Disc verb="volumeUp" label="Volume up" size="bar">
               <Plus size={18} />
             </Disc>

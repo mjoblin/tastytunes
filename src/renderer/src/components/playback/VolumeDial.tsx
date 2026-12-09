@@ -81,7 +81,9 @@ export function VolumeDial({
  * display at its own scale. `size` is a NAMED VARIANT, the MediaArt rule: the
  * point of the token is that no caller picks its own number. 'panel' is the
  * tray panel's 36px arc with the 10.5px readout; 'mini' is the mini player's
- * 28px with 9.5px, matching the mono sizes beside it there.
+ * 28px with 9.5px, matching the mono sizes beside it there. 'side' and 'bar'
+ * are a second screen's (0.18.0, display/PageVolume): the level among its round
+ * buttons, 48px inside a 56px button and 36px inside a 44px one, a finer line.
  */
 /** How far round an arc a level is, the ceiling the volume limit (the arc full when the app will
  *  go no louder): one rule for the window's arcs and a second screen's ring. */
@@ -95,15 +97,22 @@ export function VolumeArc({
   muted,
   enabled,
   size,
+  limit: given,
+  readout,
 }: {
   /** Device level 0..100, or null when the model reports none (Control Bus). */
   level: number | null;
   muted: boolean;
   enabled: boolean;
-  size: "panel" | "mini";
+  size: "panel" | "mini" | "side" | "bar";
+  /** The volume limit as a second screen is told it (the window reads its own settings). */
+  limit?: number | null;
+  /** What the arc says where it isn't the level: a second screen's steps on Control Bus. */
+  readout?: number | null;
 }): React.JSX.Element {
-  const limit = useStore((s) => s.settings.volumeLimitPercent);
-  const ratio = volumeRatio(level, limit);
+  const ownLimit = useStore((s) => s.settings.volumeLimitPercent);
+  const ratio = volumeRatio(level, given === undefined ? ownLimit : given);
+  const page = size === "side" || size === "bar";
 
   // A 270° arc, the gap at the bottom — the dial idiom, and the gap is what
   // makes "empty" distinguishable from "not a dial".
@@ -120,7 +129,7 @@ export function VolumeArc({
       // there is no drag region, so the panel is unaffected.
       className={cx(
         "no-drag relative shrink-0 flex items-center justify-center",
-        size === "panel" ? "h-9 w-9" : "h-7 w-7",
+        { panel: "h-9 w-9", mini: "h-7 w-7", side: "h-12 w-12", bar: "h-9 w-9" }[size],
       )}
     >
       <svg viewBox="0 0 32 32" className="absolute inset-0 h-full w-full -rotate-[225deg]">
@@ -129,7 +138,7 @@ export function VolumeArc({
           cy="16"
           r={R}
           fill="none"
-          strokeWidth="2.5"
+          strokeWidth={page ? 1.75 : 2.5}
           strokeLinecap="round"
           className="stroke-edge2"
           strokeDasharray={`${C * SWEEP} ${C}`}
@@ -139,7 +148,7 @@ export function VolumeArc({
           cy="16"
           r={R}
           fill="none"
-          strokeWidth="2.5"
+          strokeWidth={page ? 1.75 : 2.5}
           strokeLinecap="round"
           className={cx(
             "transition-[stroke-dasharray,stroke] duration-200",
@@ -156,11 +165,16 @@ export function VolumeArc({
           // panel: 10.5px, not 11.5 — it sat a size above the readouts either
           // side of it, and a three-digit level needs the room inside the arc.
           "relative font-mono tabular-nums leading-none",
-          size === "panel" ? "text-[10.5px]" : "text-[9.5px]",
+          {
+            panel: "text-[10.5px]",
+            mini: "text-[9.5px]",
+            side: "text-[15px]",
+            bar: "text-[12.5px]",
+          }[size],
           muted ? "text-faint" : enabled ? "text-ink" : "text-faint/50",
         )}
       >
-        {level ?? "–"}
+        {level ?? readout ?? "–"}
       </span>
     </div>
   );

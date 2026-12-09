@@ -103,6 +103,29 @@ export function Disc({
   disabled?: boolean;
   children: React.ReactNode;
 }): React.JSX.Element {
+  const { press, busy } = useVerbPress();
+  return (
+    <button
+      type="button"
+      ref={buttonRef}
+      {...attrs}
+      data-page-verb={verb}
+      aria-label={label}
+      aria-pressed={onPress ? active : undefined}
+      aria-busy={busy || undefined}
+      disabled={disabled}
+      onClick={() => (onPress ? onPress() : verb && press(verb))}
+      className={DISC_BUTTON}
+    >
+      <span className={discFace(size, lit, disabled)}>{children}</span>
+    </button>
+  );
+}
+
+/** A BUTTON'S PRESS, ONE AT A TIME (Disc's, and the steps in a phone's volume capsule,
+ *  display/PageVolume): the verb asked on release, the button taking no other until the app
+ *  answers (and PRESS_HOLD_MS after one it did). */
+export function useVerbPress(): { press(v: ButtonVerb): void; busy: boolean } {
   const sayPress = useSaidPress();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -129,22 +152,7 @@ export function Disc({
       );
     });
   };
-  return (
-    <button
-      type="button"
-      ref={buttonRef}
-      {...attrs}
-      data-page-verb={verb}
-      aria-label={label}
-      aria-pressed={onPress ? active : undefined}
-      aria-busy={busy || undefined}
-      disabled={disabled}
-      onClick={() => (onPress ? onPress() : verb && press(verb))}
-      className={DISC_BUTTON}
-    >
-      <span className={discFace(size, lit, disabled)}>{children}</span>
-    </button>
-  );
+  return { press, busy };
 }
 
 /** How long a passing line above the buttons stays: the hint after a short press, a standby or a
