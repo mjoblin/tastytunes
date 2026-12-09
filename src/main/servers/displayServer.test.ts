@@ -12,6 +12,7 @@ import {
   PRESETS_MAX,
   QUEUE_AFTER,
   QUEUE_BEFORE,
+  VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayVerb,
 } from "@shared/displayControl";
@@ -26,8 +27,7 @@ import {
   READ_RATE,
   READ_WAITING,
   READ_WAITING_ALL,
-  VOLUME_DOWN_RATE,
-  VOLUME_UP_RATE,
+  VOLUME_RATE,
   pictureLine,
 } from "./displayServer";
 
@@ -97,6 +97,7 @@ async function rig(
     album?: { server: string; id: string; from?: number };
     favorite?: string;
     station?: string;
+    count?: number;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -177,7 +178,12 @@ async function rig(
     },
     listeningFor: opts.listening ?? (() => true),
     controlFor: () => control.now,
-    steer: (screen, name, verb, { id, secs, playlist, minutes, album, favorite, station }) => {
+    steer: (
+      screen,
+      name,
+      verb,
+      { id, secs, playlist, minutes, album, favorite, station, count },
+    ) => {
       steered.push({
         screen,
         name,
@@ -189,6 +195,7 @@ async function rig(
         ...(album !== undefined ? { album } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
         ...(station !== undefined ? { station } : {}),
+        ...(count !== undefined ? { count } : {}),
       });
       return { done: true };
     },
@@ -246,6 +253,7 @@ async function rig(
       album?: unknown;
       favorite?: unknown;
       station?: unknown;
+      count?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -268,6 +276,7 @@ async function rig(
         ...("album" in opts ? { album: opts.album } : {}),
         ...("favorite" in opts ? { favorite: opts.favorite } : {}),
         ...("station" in opts ? { station: opts.station } : {}),
+        ...("count" in opts ? { count: opts.count } : {}),
       }),
     });
   /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
@@ -672,20 +681,33 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("caps one screen's commands, and its volume steps by a budget of their own, down faster than up", async () => {
+  it("caps one screen's commands, and its volume posts by a budget of their own, up and down alike", async () => {
     const { steer, steered } = await rig();
-    for (let i = 0; i < VOLUME_UP_RATE.count; i++)
-      expect((await steer("volumeUp")).status).toBe(200);
+    for (let i = 0; i < VOLUME_RATE.count; i++)
+      expect((await steer(i % 2 ? "volumeDown" : "volumeUp")).status).toBe(200);
     expect((await steer("volumeUp")).status).toBe(429);
-    for (let i = 0; i < VOLUME_DOWN_RATE.count; i++)
-      expect((await steer("volumeDown")).status).toBe(200);
     expect((await steer("volumeDown")).status).toBe(429);
     // a turn of the ring at its cap takes no place from Pause: the commands' cap is whole
     for (let i = 0; i < CONTROL_RATE.count; i++) expect((await steer("toggle")).status).toBe(200);
     expect((await steer("next")).status).toBe(429);
-    expect(steered).toHaveLength(
-      VOLUME_UP_RATE.count + VOLUME_DOWN_RATE.count + CONTROL_RATE.count,
-    );
+    expect(steered).toHaveLength(VOLUME_RATE.count + CONTROL_RATE.count);
+  });
+
+  it("takes a count of volume steps in one post, 1 when not said, and no count on any other verb", async () => {
+    const { steer, steered } = await rig();
+    expect((await steer("volumeUp", { count: 7 })).status).toBe(200);
+    expect((await steer("volumeDown")).status).toBe(200);
+    expect((await steer("volumeUp", { count: VOLUME_COUNT_MAX })).status).toBe(200);
+    // a count past the most, under one, not whole or not a number is no ask
+    for (const count of [VOLUME_COUNT_MAX + 1, 0, -2, 1.5, "3"])
+      expect((await steer("volumeUp", { count })).status).toBe(400);
+    expect((await steer("next", { count: 3 })).status).toBe(200);
+    expect(steered.map(({ verb, count }) => [verb, count])).toEqual([
+      ["volumeUp", 7],
+      ["volumeDown", 1],
+      ["volumeUp", VOLUME_COUNT_MAX],
+      ["next", undefined],
+    ]);
   });
 
   it("remembers a bounded number of screens for the cap, however many made-up ids arrive", async () => {
@@ -699,7 +721,7 @@ describe("Display on other screens' server", () => {
     expect(server.rateKeys).toBe(MAX_RATE_KEYS);
     // the screen heard last keeps its count: its next steps are still capped
     const last = (MAX_RATE_KEYS - 1).toString(16).padStart(32, "0");
-    for (let i = 1; i < VOLUME_UP_RATE.count; i++)
+    for (let i = 1; i < VOLUME_RATE.count; i++)
       expect((await steer("volumeUp", { cookie: `${cookie}; tt_screen=${last}` })).status).toBe(
         200,
       );

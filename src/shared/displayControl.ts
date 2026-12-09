@@ -63,12 +63,18 @@ export type DisplayVerb = (typeof DISPLAY_VERBS)[number];
 export const isDisplayVerb = (v: unknown): v is DisplayVerb =>
   typeof v === "string" && (DISPLAY_VERBS as readonly string[]).includes(v);
 
+/** The most volume steps one post may carry (volumeUp and volumeDown's `count`): a finger's turn
+ *  between two posts of the ring (display/volumeAsk), never a jump to a level. */
+export const VOLUME_COUNT_MAX = 10;
+
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
  *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
- *  (playFavorite); `station`, a station's id in the directory (playStation). */
+ *  (playFavorite); `station`, a station's id in the directory (playStation); `count`, how many
+ *  steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not said). */
 export interface DisplayVerbArgs {
   id?: number;
+  count?: number;
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;

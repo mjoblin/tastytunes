@@ -92,8 +92,8 @@ describe("the screens over the page", () => {
     // volume row under the buttons while it is drawn
     expect(html).toContain("data-page-remote-dial");
     expect(html).toMatch(/<svg[^>]*role="slider"[^>]*aria-valuenow="42"/);
-    expect(html).toContain('data-page-verb="volumeDown"');
-    expect(html).toContain('data-page-verb="volumeUp"');
+    expect(html).toContain('data-page-dial-step="down"');
+    expect(html).toContain('data-page-dial-step="up"');
     expect(html).toContain('data-page-mute="on"');
     expect(html).not.toContain("data-page-remote-volume");
     // the list's own disc is the tiles' in the remote

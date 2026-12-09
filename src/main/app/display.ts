@@ -381,6 +381,43 @@ function controlFor(screen: string | null): DisplayControl {
 
 const log = (text: string): void => deviceManager.log("info", "display", text);
 
+/** ONE LOG LINE FOR A TURN (0.18.0): a screen's volume steps are said together once it has been
+ *  quiet this long ("volume up 12 from iPad"), not a line for every post (each a file append and a
+ *  push to every window; a turn of the ring made dozens). */
+const VOLUME_SAID_MS = 1_500;
+const volumeSaid = new Map<
+  string,
+  { name: string; up: number; down: number; timer: ReturnType<typeof setTimeout> }
+>();
+
+/** A turn's line: what went up and what went down, from which screen. */
+export const volumeLine = ({
+  name,
+  up,
+  down,
+}: {
+  name: string;
+  up: number;
+  down: number;
+}): string =>
+  `volume ${[up ? `up ${up}` : null, down ? `down ${down}` : null].filter(Boolean).join(", ")} from ${name}`;
+
+function sayVolume(screen: string, name: string, delta: number): void {
+  const was = volumeSaid.get(screen);
+  if (was) clearTimeout(was.timer);
+  const said = {
+    name,
+    up: (was?.up ?? 0) + Math.max(0, delta),
+    down: (was?.down ?? 0) + Math.max(0, -delta),
+    timer: setTimeout(() => {
+      volumeSaid.delete(screen);
+      log(volumeLine(said));
+    }, VOLUME_SAID_MS),
+  };
+  said.timer.unref?.();
+  volumeSaid.set(screen, said);
+}
+
 /**
  * AN ALBUM PLAYED FOR A SCREEN (0.18.0, the Liner Notes Album tab): as the agents' play_media plays
  * one, its own browse giving the ids (one rotted by a re-mounted drive found again first), from the
@@ -408,7 +445,7 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite, station }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite, station, count }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -423,11 +460,14 @@ function steer(
   if (verb === "ask") return { done: true };
   if (verb === "volumeUp" || verb === "volumeDown") {
     if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
-    const cmd: StreamerCommand = { type: "volumeStepChange", delta: verb === "volumeUp" ? 1 : -1 };
+    // a post's count of steps (a turn of the ring sends what it owes in one), as one step change
+    // the one command path holds to the limit, as the agents' change_volume and the links send it
+    const delta = (verb === "volumeUp" ? 1 : -1) * (count ?? 1);
+    const cmd: StreamerCommand = { type: "volumeStepChange", delta };
     // a step that sends nothing (up at the limit) is nothing to do, so a turn of the ring stops
     // paying off steps that never reached the streamer
     if (!deviceManager.writesAnything(cmd)) return { refused: "nothing" };
-    log(`volume ${verb === "volumeUp" ? "up" : "down"} from ${name}`);
+    sayVolume(screen, name, delta);
     deviceManager.fire(cmd);
     return { done: true };
   }

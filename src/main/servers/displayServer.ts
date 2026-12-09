@@ -12,6 +12,7 @@ import {
   isSleepChoice,
   LINE_PICTURES_MAX,
   screenName,
+  VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayControlAnswer,
   type DisplayVerb,
@@ -175,13 +176,13 @@ const READ_FAIL_SAID_MS = 60_000;
  *  isn't one. */
 const MAX_CONTROL_BODY = 4096;
 /** At most this many commands from one screen in a few seconds: a screen's runaway repeat stops
- *  here as well as on the page. VOLUME STEPS HAVE A BUDGET OF THEIR OWN (0.18.0): counted against
- *  the shared cap, a turn of the ring held all eight places and Pause was refused while it ran
- *  (too loud, thirty steps down, fifteen seconds, and no Pause). Down may go faster than up: a
- *  turn down is the one that is urgent, and the limit holds every step up. */
+ *  here as well as on the page. THE VOLUME HAS A BUDGET OF ITS OWN (0.18.0): counted against the
+ *  shared cap, a turn of the ring held all eight places and Pause was refused while it ran (too
+ *  loud, thirty steps down, fifteen seconds, and no Pause). A post carries up to VOLUME_COUNT_MAX
+ *  steps, at most every 150 ms from a turn (display/volumeAsk), so a turn rides in posts, not in
+ *  steps; up and down share the budget, and the limit holds every step up in main. */
 export const CONTROL_RATE = { count: 8, ms: 4_000 } as const;
-export const VOLUME_UP_RATE = { count: 4, ms: 1_000 } as const;
-export const VOLUME_DOWN_RATE = { count: 8, ms: 1_000 } as const;
+export const VOLUME_RATE = { count: 8, ms: 1_000 } as const;
 /** The picture ids kept: room for two whole control lines (a screen still fetching the pictures
  *  of the one before as the next arrives) and the playing cover, which its push names before the
  *  line does. Worked out from what a line can name, so the two can't drift apart. */
@@ -764,6 +765,7 @@ export class DisplayServer {
       album?: unknown;
       favorite?: unknown;
       station?: unknown;
+      count?: unknown;
       touch?: unknown;
     } | null;
     if (!body || !isDisplayVerb(body.verb)) return this.refuse(res, 400);
@@ -802,6 +804,18 @@ export class DisplayServer {
     // a station a directory answer handed a screen
     const station = verb === "playStation" && isStationId(body.station) ? body.station : undefined;
     if (verb === "playStation" && station === undefined) return this.refuse(res, 400);
+    // a volume step takes a count of steps (1 when not said), and no other verb takes one
+    const stepping = verb === "volumeUp" || verb === "volumeDown";
+    const count =
+      body.count === undefined
+        ? 1
+        : typeof body.count === "number" &&
+            Number.isSafeInteger(body.count) &&
+            body.count >= 1 &&
+            body.count <= VOLUME_COUNT_MAX
+          ? body.count
+          : undefined;
+    if (stepping && count === undefined) return this.refuse(res, 400);
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -812,6 +826,7 @@ export class DisplayServer {
       album: album && { server: album.server, id: album.id, from: album.from },
       favorite,
       station,
+      count: stepping ? count : undefined,
     });
     this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)
@@ -838,11 +853,11 @@ export class DisplayServer {
     return screenOf(req) ?? no(403);
   }
 
-  /** Within the rate cap: a volume step its own (VOLUME_UP_RATE, VOLUME_DOWN_RATE) and no other,
-   *  every other verb CONTROL_RATE. */
+  /** Within the rate cap: a volume post its own (VOLUME_RATE) and no other, every other verb
+   *  CONTROL_RATE. */
   private withinRate(screen: string, verb: DisplayVerb): boolean {
-    if (verb === "volumeUp") return this.within([`${screen}:up`], [VOLUME_UP_RATE]);
-    if (verb === "volumeDown") return this.within([`${screen}:down`], [VOLUME_DOWN_RATE]);
+    if (verb === "volumeUp" || verb === "volumeDown")
+      return this.within([`${screen}:volume`], [VOLUME_RATE]);
     return this.within([screen], [CONTROL_RATE]);
   }
 

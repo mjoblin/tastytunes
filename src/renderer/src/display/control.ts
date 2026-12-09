@@ -85,6 +85,11 @@ export type ButtonVerb = Exclude<
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
   post({ verb, ...(id != null ? { id } : {}) });
 
+/** A turn's steps of the volume in one post (display/volumeAsk): `count` steps up or down, held to
+ *  the volume limit by main as every step is. */
+export const stepVolume = (up: boolean, count: number): Promise<DisplayControlAnswer | null> =>
+  post({ verb: up ? "volumeUp" : "volumeDown", count });
+
 /** A seek to a point in the playing track (step four), in seconds from its start: one for each
  *  lift of a finger, never a stream during a drag (components/media/Waveform's PageSeekBar). */
 export const seekTo = (secs: number): Promise<DisplayControlAnswer | null> =>
@@ -148,6 +153,7 @@ async function post(what: {
   album?: DisplayAlbumAsk;
   favorite?: string;
   station?: string;
+  count?: number;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

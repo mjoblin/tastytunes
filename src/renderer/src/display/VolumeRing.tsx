@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { cx } from "@/lib/format";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
-import { steer } from "./control";
+import { stepVolume } from "./control";
 import { outOfCenter, STEP_DEG, turnBetween } from "./volumeTurn";
-import { volumeSteps } from "./volumeSteps";
+import { volumeAsk, type VolumeAsk } from "./volumeAsk";
 
 /**
  * THE VOLUME RING (0.18.0): a finger turns a ring, as the streamer's own knob turns, where the
  * minus and plus take a tap a step. Opened from the level between them, on a screen allowed to
- * change the volume; in the phone remote, its dial, always there (display/PageRemote RemoteDial). The ring is the window's arc made large (volumeRatio: full at the volume
- * limit, the app going no louder), filled to the streamer's level as the line reports it; a turn
- * owes a step for each STEP_DEG of travel, sent one at a time at the buttons' pace and waiting out
- * the route's cap when it answers busy, a faint knob showing where the finger has asked to go. The
- * steps are the minus's and the plus's own verbs, so main's one command path and its limit apply
+ * change the volume; in the phone remote, its dial, always there (display/PageRemote RemoteDial).
+ * The ring is the window's arc made large (volumeRatio: full at the volume limit, the app going no
+ * louder). It draws the level the finger has asked for as the finger moves, the streamer's report a
+ * faint mark until it catches up, and sends what is owed as one counted step change at the window
+ * slider's pace (display/volumeAsk): steps, so main's one command path and its limit apply
  * (decisions/0017).
  */
 
@@ -24,17 +24,31 @@ const SWEEP = 270;
 /** Where on the arc a ratio sits, in degrees clockwise from the right. */
 const angleOf = (ratio: number): number => START + SWEEP * ratio;
 
+/** A screen's ask of the volume (display/volumeAsk), told the streamer's level and the limit as the
+ *  line reports them, drawn again as it changes, and let go when it isn't `live` (the ring closed,
+ *  the dial gone). */
+export function useVolumeAsk(level: number | null, limit: number | null, live: boolean): VolumeAsk {
+  const [, drew] = useReducer((n: number) => n + 1, 0);
+  const [ask] = useState(() => volumeAsk(level, limit, { send: stepVolume, heard: drew }));
+  useEffect(() => ask.report(level, limit), [ask, level, limit]);
+  useEffect(() => {
+    if (!live) ask.close();
+  }, [live, ask]);
+  useEffect(() => () => ask.close(), [ask]);
+  return ask;
+}
+
 /**
- * THE RING ITSELF, turned by a finger: the window's arc made large, filled to the level, a knob at
- * the level and a fainter one where the turn has asked to go, the number inside. The steps a turn
- * owes are sent while it is `live` (the ring open, the remote's dial shown) and forgotten when it
- * isn't. A slider to the page (the remote's standing controls are pressed, never swallowed,
- * display/touch) and to the keys: the arrows step it as the minus and the plus do.
+ * THE RING ITSELF, turned by a finger: the window's arc made large, filled to the level asked for
+ * as the finger moves (nothing gliding while it is down), a knob there, the streamer's report a
+ * fainter knob until it catches up, the number inside. A slider to the page (the remote's standing
+ * controls are pressed, never swallowed, display/touch) and to the keys: the arrows step it as the
+ * minus and the plus do.
  */
 export function VolumeTurn({
   level,
   limit,
-  live,
+  ask,
   caption = true,
   muted = false,
   className,
@@ -44,7 +58,8 @@ export function VolumeTurn({
   /** The app's volume limit, as the line carries it (a page isn't sent the app's settings for
    *  it); null for none. */
   limit: number | null;
-  live: boolean;
+  /** The screen's ask (useVolumeAsk): what the turn asks for, and what is drawn. */
+  ask: VolumeAsk;
   /** The limit's line under the number (the ring's; the remote's dial is too small to read it). */
   caption?: boolean;
   /** Muted: the level drawn dimmed, as the arc in the capsule draws it. */
@@ -53,17 +68,6 @@ export function VolumeTurn({
 }): React.JSX.Element {
   const ceiling = limit ?? 100;
   const ring = useRef<SVGSVGElement | null>(null);
-  // the steps a turn owes, sent one at a time at the route's pace, a closed ring's forgotten
-  // (display/volumeSteps)
-  const [owed, setOwed] = useState(0);
-  const [steps] = useState(() =>
-    volumeSteps((up) => steer(up ? "volumeUp" : "volumeDown"), setOwed),
-  );
-  useEffect(() => {
-    if (!live) steps.close();
-  }, [live, steps]);
-  useEffect(() => () => steps.close(), [steps]);
-
   const last = useRef<{ angle: number | null; travel: number } | null>(null);
   // ONE FINGER TURNS IT: the first down, the rest ignored (with two, each move was measured from
   // the other's angle, and the turn swung by up to half a circle)
@@ -74,13 +78,6 @@ export function VolumeTurn({
     const x = e.clientX - (box.left + box.width / 2);
     const y = e.clientY - (box.top + box.height / 2);
     return outOfCenter(x, y, box.width / 2) ? (Math.atan2(y, x) * 180) / Math.PI : null;
-  };
-  const target = level == null ? null : Math.max(0, Math.min(ceiling, level + owed));
-  /** Owe `turned` steps more, never past the limit or under nothing where the level is known. */
-  const oweMore = (turned: number): void => {
-    let next = steps.owed() + turned;
-    if (level != null) next = Math.max(-level, Math.min(ceiling - level, next));
-    steps.owe(next);
   };
   const turn = (e: React.PointerEvent): void => {
     const was = last.current;
@@ -94,23 +91,37 @@ export function VolumeTurn({
     const travel = was.travel + turnBetween(was.angle, angle);
     const turned = Math.trunc(travel / STEP_DEG);
     last.current = { angle, travel: travel - turned * STEP_DEG };
-    if (turned !== 0) oweMore(turned);
+    // the ask holds it between nothing and the limit, and draws it at once
+    if (turned !== 0) ask.bump(turned);
+  };
+  const letGo = (e: React.PointerEvent): void => {
+    if (e.pointerId !== finger.current) return;
+    finger.current = null;
+    last.current = null;
+    ask.lift();
   };
 
   const R = 120;
   const C = 2 * Math.PI * R;
-  const ratio = volumeRatio(level, limit);
+  const asked = ask.asked();
+  // what the finger asked for while it asks, else the streamer's report
+  const shown = asked ?? level;
+  const ratio = volumeRatio(shown, limit);
   const knob = (r: number): { x: number; y: number } => {
     const a = (angleOf(r) * Math.PI) / 180;
     return { x: 150 + R * Math.cos(a), y: 150 + R * Math.sin(a) };
   };
   const here = knob(ratio);
-  const there = target == null ? null : knob(volumeRatio(target, limit));
-  const shown = owed !== 0 ? target : level;
+  // the streamer's report, faint, while it hasn't caught up with the ask
+  const behind =
+    asked != null && level != null && level !== asked ? knob(volumeRatio(level, limit)) : null;
+  // nothing glides under a finger: the arc follows it in the same frame
+  const glide = ask.held() ? "" : "transition-[stroke-dasharray,opacity] duration-200";
   return (
     <svg
       ref={ring}
       data-page-volume-turn
+      data-asking={asked != null || undefined}
       role="slider"
       aria-label="Volume"
       aria-valuemin={0}
@@ -126,7 +137,7 @@ export function VolumeTurn({
         const up = e.key === "ArrowUp" || e.key === "ArrowRight";
         if (!up && e.key !== "ArrowDown" && e.key !== "ArrowLeft") return;
         e.preventDefault();
-        oweMore(up ? 1 : -1);
+        ask.bump(up ? 1 : -1);
       }}
       onPointerDown={(e) => {
         if (finger.current != null) return;
@@ -139,18 +150,11 @@ export function VolumeTurn({
           // turned without the capture
         }
         last.current = { angle: angleAt(e), travel: 0 };
+        ask.press();
       }}
       onPointerMove={turn}
-      onPointerUp={(e) => {
-        if (e.pointerId !== finger.current) return;
-        finger.current = null;
-        last.current = null;
-      }}
-      onPointerCancel={(e) => {
-        if (e.pointerId !== finger.current) return;
-        finger.current = null;
-        last.current = null;
-      }}
+      onPointerUp={letGo}
+      onPointerCancel={letGo}
     >
       <g transform={`rotate(${START} 150 150)`}>
         <circle
@@ -170,15 +174,12 @@ export function VolumeTurn({
           fill="none"
           strokeWidth="18"
           strokeLinecap="round"
-          className={cx(
-            "stroke-gold transition-[stroke-dasharray,opacity] duration-200",
-            muted && "opacity-40",
-          )}
+          className={cx("stroke-gold", glide, muted && "opacity-40")}
           strokeDasharray={`${((C * SWEEP) / 360) * ratio} ${C}`}
         />
       </g>
-      {there && owed !== 0 && <circle cx={there.x} cy={there.y} r="15" className="fill-ink/25" />}
-      {level != null && <circle cx={here.x} cy={here.y} r="17" className="fill-ink" />}
+      {behind && <circle cx={behind.x} cy={behind.y} r="15" className="fill-ink/25" />}
+      {shown != null && <circle cx={here.x} cy={here.y} r="17" className="fill-ink" />}
       <text
         x="150"
         y={caption ? 158 : 168}
@@ -188,6 +189,7 @@ export function VolumeTurn({
           caption ? "text-[52px]" : "text-[64px]",
           muted ? "fill-faint" : "fill-ink",
         )}
+        data-page-volume-number
       >
         {shown ?? "–"}
       </text>
@@ -221,6 +223,7 @@ export function VolumeRing({
   faded: string;
   onClose(): void;
 }): React.JSX.Element {
+  const ask = useVolumeAsk(level, limit, open);
   return (
     <>
       {open && <div className="absolute inset-0 z-[55]" onClick={onClose} />}
@@ -238,7 +241,7 @@ export function VolumeRing({
         <VolumeTurn
           level={level}
           limit={limit}
-          live={open}
+          ask={ask}
           className="aspect-square w-[min(17rem,70vw)]"
         />
         <p className="text-center text-[14px] text-dim">Turn the ring to change the volume.</p>

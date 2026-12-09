@@ -7,11 +7,11 @@ import { artSrc } from "@/lib/artSrc";
 import { deriveNowPlaying } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
-import { Disc, MuteDisc, type Say } from "./pagePress";
+import { Disc, discFace, MuteDisc, type Say } from "./pagePress";
 import { VolumeCapsule } from "./PageVolume";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
-import { VolumeTurn } from "./VolumeRing";
+import { useVolumeAsk, VolumeTurn } from "./VolumeRing";
 import { type ListTab } from "./pageSettings";
 import { LIST_TABS, TILE_ICON } from "./PageList";
 
@@ -120,30 +120,56 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
   );
 }
 
+/** One of the dial's steps: a disc at the side buttons' size whose tap bumps the dial's own ask, so
+ *  the level moves under the thumb at once, sent with the turn's (display/volumeAsk). */
+function DialStep({
+  up,
+  onStep,
+  children,
+}: {
+  up: boolean;
+  onStep(): void;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      data-page-dial-step={up ? "up" : "down"}
+      aria-label={up ? "Volume up" : "Volume down"}
+      onClick={onStep}
+      className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
+    >
+      <span className={discFace("side", false)}>{children}</span>
+    </button>
+  );
+}
+
 /**
  * THE PHONE REMOTE'S VOLUME DIAL (0.18.0): the volume as often at hand as the transport, so in the
  * open space between the tiles and the buttons the volume ring stands, always there: turned as the
  * streamer's knob is (VolumeTurn, the ring the level opens elsewhere), minus and plus beside it at
- * the side buttons' size, mute in its gap. As large as the space allows, up to 13rem.
+ * the side buttons' size, mute in its gap. As large as the space allows, up to 13rem. The turn and
+ * the steps are one ask (useVolumeAsk): drawn at once, sent as what is owed.
  */
 export function RemoteDial({
   vol,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
 }): React.JSX.Element {
+  const ask = useVolumeAsk(vol.percent ?? null, vol.limit ?? null, true);
   return (
     <div
       data-page-remote-dial
       className="flex min-h-24 w-full flex-1 items-center justify-center gap-4 [container-type:size]"
     >
-      <Disc verb="volumeDown" label="Volume down" size="side">
+      <DialStep up={false} onStep={() => ask.bump(-1)}>
         <Minus size={24} />
-      </Disc>
+      </DialStep>
       <div className="relative aspect-square h-[min(13rem,calc(100cqh_-_0.5rem))]">
         <VolumeTurn
           level={vol.percent ?? null}
           limit={vol.limit ?? null}
-          live
+          ask={ask}
           caption={false}
           muted={vol.muted === true}
           className="h-full w-full"
@@ -153,9 +179,9 @@ export function RemoteDial({
           <MuteDisc muted={vol.muted === true} size="bar" />
         </div>
       </div>
-      <Disc verb="volumeUp" label="Volume up" size="side">
+      <DialStep up onStep={() => ask.bump(1)}>
         <Plus size={24} />
-      </Disc>
+      </DialStep>
     </div>
   );
 }
