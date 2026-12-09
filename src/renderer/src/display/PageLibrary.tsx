@@ -5,11 +5,11 @@ import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
 import { albumSecs, FACT_SEP } from "@/lib/mediaFacts";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
-import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { useIndexPools } from "@/hooks/useIndexPools";
-import { GAP_BETWEEN, ScreenTitle } from "@/components/chrome/Chrome";
+import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -210,12 +210,11 @@ export function PageLibrary(): React.JSX.Element {
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
-      {/* level with the close at the top right (lib/pageSheet), spaced as Liner Notes' head is
-          (the toolbar rows' gap: a wrapped row close under the one above) */}
+      {/* level with the close at the top right, spaced as every head on the page (lib/pageSheet) */}
       <header
         className={cx(
           "flex flex-wrap items-center pb-4 pl-[var(--sheet-side)] pr-[4.5rem]",
-          GAP_BETWEEN,
+          SHEET_HEAD_GAP,
           SHEET_HEAD_TOP,
         )}
       >

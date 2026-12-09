@@ -13,6 +13,11 @@ export const SHEET_CLOSE_TOP = "top-[calc(env(safe-area-inset-top,0px)+1rem)]";
 /** A screen's head on the page: 1rem down too (the safe area is the host's own padding). */
 export const SHEET_HEAD_TOP = "pt-4";
 
+/** The gap between a head's controls on the page, across and between its wrapped rows (Liner
+ *  Notes, the Library, Radio): 12px both ways, a finger's controls given the air (the window's
+ *  toolbars stack theirs closer, Chrome's GAP_BETWEEN). */
+export const SHEET_HEAD_GAP = "gap-3";
+
 /** The column a screen over the page reads in (Liner Notes, Radio): 820px at most, centered, the
  *  screens' one margin at the left at least (the way back hangs in it) and 2rem at the right. A
  *  phone's is narrower (styles.css). */

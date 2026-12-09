@@ -2,7 +2,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Locate, LocateFixed } from "lucide-react";
 import { nameKey } from "@shared/keys";
 import { cx } from "@/lib/format";
-import { PANEL_ON_SHEET, SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import {
+  PANEL_ON_SHEET,
+  SHEET_COLUMN,
+  SHEET_HEAD_COLUMN,
+  SHEET_HEAD_GAP,
+  SHEET_HEAD_TOP,
+} from "@/lib/pageSheet";
 import { Segmented } from "@/components/controls/Segmented";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
@@ -115,7 +121,8 @@ export function LinerNotesScreen(): React.JSX.Element {
       <header
         className={cx(
           "drag-region flex flex-wrap items-center pb-4",
-          GAP_BETWEEN,
+          // on a second screen spaced as every head on the page, in the window as its toolbars
+          onDisplayPage() ? SHEET_HEAD_GAP : GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
           // in the window the head as wide as the panel under it (820 px and its gutters), the find

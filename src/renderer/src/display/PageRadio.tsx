@@ -6,7 +6,13 @@ import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { PANEL_ON_SHEET, SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import {
+  PANEL_ON_SHEET,
+  SHEET_COLUMN,
+  SHEET_HEAD_COLUMN,
+  SHEET_HEAD_GAP,
+  SHEET_HEAD_TOP,
+} from "@/lib/pageSheet";
 import {
   RADIO_CATEGORIES,
   RADIO_DECADES,
@@ -14,7 +20,7 @@ import {
   RADIO_GENRES,
   stationLines,
 } from "@/lib/radio";
-import { GAP_BETWEEN, ScreenTitle } from "@/components/chrome/Chrome";
+import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
 import { playStation, wasDone } from "./control";
@@ -132,12 +138,12 @@ export function PageRadio(): React.JSX.Element {
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right, in Liner Notes' column (lib/pageSheet): the title,
           the categories and the search on one row, as Liner Notes' and the Library's heads are,
-          the search wrapping under them where the column is narrow, close under the row above
-          (the toolbar rows' gap, as theirs) */}
+          the search wrapping under them where the column is narrow, spaced as every head on the
+          page */}
       <header
         className={cx(
           "flex flex-wrap items-center pb-3",
-          GAP_BETWEEN,
+          SHEET_HEAD_GAP,
           SHEET_HEAD_COLUMN,
           SHEET_HEAD_TOP,
         )}
