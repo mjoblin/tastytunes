@@ -1,4 +1,4 @@
-import { nativeImage } from "electron";
+import { nativeImage, type NativeImage } from "electron";
 import type { ArtistInfo, ArtistLogo } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { DiskCache } from "./diskCache";
@@ -17,7 +17,8 @@ import { logoVerdict } from "./logoVerdict";
  * standard width, a PNG even for the many that are SVGs). Asked
  * only when someone looks (the artist's page or the Artist tab, never the background pass), and
  * at most one picture from each source. A picture without real transparency is not shown
- * (logoVerdict); the one shown is cut to its own box and kept small, as a PNG. Settled answers
+ * (logoVerdict); the one shown is cut to its own box and kept small, as a PNG, with a larger copy
+ * for the Gallery's artist moment (0.18.0; a logo kept before that is asked again once). Settled answers
  * are kept per artist and per whether a key is saved, so saving a key later asks again; a source
  * that didn't answer is asked again on the next look.
  */
@@ -26,6 +27,10 @@ import { logoVerdict } from "./logoVerdict";
 const LOGO_PX = 64;
 /** ...and at most this wide (a very long wordmark). */
 const LOGO_MAX_W = 640;
+/** The larger copy kept beside it, for the Gallery's artist moment (a mark across a screen), at
+ *  most this tall and this wide. */
+const LOGO_LARGE_PX = 240;
+const LOGO_LARGE_MAX_W = 2400;
 /** The width a Wikidata logo is asked at: one of Wikimedia's standard widths (one off the list is
  *  made on demand and rate-limited); the mark kept is far smaller. */
 const COMMONS_PX = 500;
@@ -89,15 +94,29 @@ function asLogo(raw: Buffer, source: ArtistLogo["source"]): ArtistLogo | null {
   const { width, height } = img.getSize();
   const crop = logoVerdict(img.toBitmap(), width, height);
   if (!crop) return null;
-  let mark = img.crop(crop);
-  if (crop.height > LOGO_PX) mark = mark.resize({ height: LOGO_PX, quality: "best" });
-  if (mark.getSize().width > LOGO_MAX_W) mark = mark.resize({ width: LOGO_MAX_W, quality: "best" });
+  const cut = img.crop(crop);
+  const mark = keptAt(cut, LOGO_PX, LOGO_MAX_W);
+  return {
+    ...mark,
+    source,
+    large: crop.height > LOGO_PX ? keptAt(cut, LOGO_LARGE_PX, LOGO_LARGE_MAX_W) : null,
+  };
+}
+
+/** A cut mark at most `tall` high and `wide` across, as a PNG's data address and its size. */
+function keptAt(
+  cut: NativeImage,
+  tall: number,
+  wide: number,
+): { src: string; width: number; height: number } {
+  let mark = cut;
+  if (mark.getSize().height > tall) mark = mark.resize({ height: tall, quality: "best" });
+  if (mark.getSize().width > wide) mark = mark.resize({ width: wide, quality: "best" });
   const size = mark.getSize();
   return {
     src: `data:image/png;base64,${mark.toPNG().toString("base64")}`,
     width: size.width,
     height: size.height,
-    source,
   };
 }
 
@@ -114,7 +133,11 @@ export function fetchArtistLogo(
   if (pending) return pending;
   const run = (async () => {
     const key = `${name}|${(await fanartKeySaved()) ? "key" : "-"}`;
-    if (cache.has(key)) return cache.get(key) ?? null;
+    // a logo kept before the larger copy (no `large` at all) is asked again, once
+    if (cache.has(key)) {
+      const kept = cache.get(key) ?? null;
+      if (kept === null || "large" in kept) return kept;
+    }
     let missed = false;
     for (const next of sources(info)) {
       const c = await next();

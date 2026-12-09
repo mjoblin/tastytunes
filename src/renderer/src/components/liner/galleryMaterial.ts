@@ -3,6 +3,7 @@ import type { PictureCredit } from "@shared/model";
 import { wikiThumbAt } from "@shared/artUrl";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { artistFactLines } from "@/lib/artistFacts";
 import { useArtistAbout, useArtistLogo } from "@/components/media/ArtistAbout";
 import { useArtistChoice } from "@/lib/artistPictures";
@@ -81,7 +82,8 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const about = useArtistAbout(name ?? "", on && !!name && settled, mbid);
   const logo = useArtistLogo(name ?? "", about.status === "ready", mbid);
   const [mark] = usePictures(
-    useMemo(() => (logo ? [logo.src] : []), [logo]),
+    // the mark kept larger where there is one (lookups/artistLogo), the Gallery drawing it large
+    useMemo(() => (logo ? [logo.large?.src ?? logo.src] : []), [logo]),
     MARK_PX,
   );
   // their photo: the Wikipedia image a person chose, else (nothing chosen) the article's own lead
@@ -95,7 +97,11 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
         ? chosen.offered
         : null
       : chosen === null && about.info?.image
-        ? (wikiThumbAt(about.info.image, PHOTO_PX / 2) ?? about.info.image)
+        ? // on a second screen the address its lookup handed the page, the one the page may fetch
+          // (the display server serves no other); in the window a larger copy of the same file
+          onDisplayPage()
+          ? about.info.image
+          : (wikiThumbAt(about.info.image, PHOTO_PX / 2) ?? about.info.image)
         : null;
   const picCredit = usePictureCredit(on && settled ? photoUrl : null);
   const credit = useMemo(() => creditOf(picCredit), [picCredit]);

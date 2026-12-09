@@ -83,6 +83,10 @@ export interface ArtistLogo {
   width: number;
   height: number;
   source: "fanart.tv" | "wikidata";
+  /** The same mark kept larger (0.18.0), for the Gallery's artist moment, which fills a screen
+   *  with it; null where the picture was no taller than the small one. A logo kept before it has
+   *  none (lookups/artistLogo asks again for those). */
+  large?: { src: string; width: number; height: number } | null;
 }
 
 /** What MusicBrainz's own artist answer says (0.17.0-rc.5): the facts line's second source, for
