@@ -14,7 +14,7 @@ import {
   RADIO_GENRES,
   stationLines,
 } from "@/lib/radio";
-import { ScreenTitle } from "@/components/chrome/Chrome";
+import { GAP_BETWEEN, ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
 import { playStation, wasDone } from "./control";
@@ -132,9 +132,15 @@ export function PageRadio(): React.JSX.Element {
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
       {/* level with the close at the top right, in Liner Notes' column (lib/pageSheet): the title,
           the categories and the search on one row, as Liner Notes' and the Library's heads are,
-          the search wrapping under them where the column is narrow */}
+          the search wrapping under them where the column is narrow, close under the row above
+          (the toolbar rows' gap, as theirs) */}
       <header
-        className={cx("flex flex-wrap items-center gap-3 pb-3", SHEET_HEAD_COLUMN, SHEET_HEAD_TOP)}
+        className={cx(
+          "flex flex-wrap items-center pb-3",
+          GAP_BETWEEN,
+          SHEET_HEAD_COLUMN,
+          SHEET_HEAD_TOP,
+        )}
       >
         <ScreenTitle>Radio</ScreenTitle>
         {/* the categories as the window's Radio has them (lib/radio's two pickers, one choice): Top

@@ -9,7 +9,7 @@ import { SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { useIndexPools } from "@/hooks/useIndexPools";
-import { ScreenTitle } from "@/components/chrome/Chrome";
+import { GAP_BETWEEN, ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -210,10 +210,12 @@ export function PageLibrary(): React.JSX.Element {
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
-      {/* level with the close at the top right (lib/pageSheet) */}
+      {/* level with the close at the top right (lib/pageSheet), spaced as Liner Notes' head is
+          (the toolbar rows' gap: a wrapped row close under the one above) */}
       <header
         className={cx(
-          "flex flex-wrap items-center gap-3 pb-4 pl-[var(--sheet-side)] pr-[4.5rem]",
+          "flex flex-wrap items-center pb-4 pl-[var(--sheet-side)] pr-[4.5rem]",
+          GAP_BETWEEN,
           SHEET_HEAD_TOP,
         )}
       >
