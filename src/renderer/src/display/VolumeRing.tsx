@@ -3,7 +3,7 @@ import { cx } from "@/lib/format";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { steer } from "./control";
-import { STEP_DEG, turnBetween } from "./volumeTurn";
+import { outOfCenter, STEP_DEG, turnBetween } from "./volumeTurn";
 import { volumeSteps } from "./volumeSteps";
 
 /**
@@ -64,15 +64,16 @@ export function VolumeTurn({
   }, [live, steps]);
   useEffect(() => () => steps.close(), [steps]);
 
-  const last = useRef<{ angle: number; travel: number } | null>(null);
+  const last = useRef<{ angle: number | null; travel: number } | null>(null);
   // ONE FINGER TURNS IT: the first down, the rest ignored (with two, each move was measured from
   // the other's angle, and the turn swung by up to half a circle)
   const finger = useRef<number | null>(null);
-  const angleAt = (e: React.PointerEvent): number => {
+  /** The finger's angle round the ring, or null near its middle (volumeTurn's DEAD_CENTER). */
+  const angleAt = (e: React.PointerEvent): number | null => {
     const box = ring.current!.getBoundingClientRect();
     const x = e.clientX - (box.left + box.width / 2);
     const y = e.clientY - (box.top + box.height / 2);
-    return (Math.atan2(y, x) * 180) / Math.PI;
+    return outOfCenter(x, y, box.width / 2) ? (Math.atan2(y, x) * 180) / Math.PI : null;
   };
   const target = level == null ? null : Math.max(0, Math.min(ceiling, level + owed));
   /** Owe `turned` steps more, never past the limit or under nothing where the level is known. */
@@ -85,6 +86,11 @@ export function VolumeTurn({
     const was = last.current;
     if (!was || e.pointerId !== finger.current) return;
     const angle = angleAt(e);
+    // near the middle nothing counts, and a finger coming out starts afresh where it comes out
+    if (angle == null || was.angle == null) {
+      last.current = { angle, travel: was.travel };
+      return;
+    }
     const travel = was.travel + turnBetween(was.angle, angle);
     const turned = Math.trunc(travel / STEP_DEG);
     last.current = { angle, travel: travel - turned * STEP_DEG };
