@@ -22,6 +22,17 @@ export const swallows = (
   standing = false,
 ): boolean => !(standing && control) && (!shown || (touch && control && sinceShown < SETTLING_MS));
 
+/** Whether a press brings the buttons up: not one that puts them away (`away`), none while a
+ *  screen covers the page, and none on a control while the buttons stand (`standing`: the phone
+ *  remote's own are already up, so a press on Next or a tile brings up nothing more, and the
+ *  corner buttons that would come over the remote's head come only for a touch away from them). */
+export const raises = (
+  away: boolean,
+  covered: boolean,
+  standing: boolean,
+  control: boolean,
+): boolean => !away && !covered && !(standing && control);
+
 /** Whether a swallowed press is kept whole from what it landed on: a control that acts on the
  *  finger itself, going down and lifting, rather than on its click (the seek bar, which seeks at
  *  the lift; the power disc, which acts on a hold), where swallowing the click alone would still
@@ -57,7 +68,8 @@ export const lapsed = (hold: boolean, down: boolean): "close" | "hide" | null =>
  * Liner Notes took a second tap, or a longer press, four seconds after the last).
  * STANDING, NOTHING ON A CONTROL IS SWALLOWED: while the phone remote's layout keeps the buttons up
  * (`standing`), a tap on one is meant (four quiet seconds made every first tap on Pause, a tile or
- * the level only show buttons already showing).
+ * the level only show buttons already showing), and brings up nothing more (raises): the corner
+ * buttons, over the remote's head, come for a touch away from its controls.
  */
 
 /** A control, or anything a touch on means to use (a panel's, a list's, the sleep timer's sheet's
@@ -175,8 +187,8 @@ export function useTouchShown(
       away = shownRef.current && !holdRef.current && !onControl(e.target);
       down.current = true;
       // a touch on a screen over the page (Liner Notes, the Library, Radio) is that screen's, and
-      // brings up nothing under it
-      if (!away && !coveredRef.current) show(true);
+      // brings up nothing under it; nor does one on the remote's standing controls (raises)
+      if (raises(away, coveredRef.current, standingRef.current, onControl(e.target))) show(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };

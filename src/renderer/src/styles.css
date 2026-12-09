@@ -1433,6 +1433,16 @@ html [data-text-peek-host]:has([data-text-peek]) {
   pointer-events: none;
   transition: opacity 300ms ease;
 }
+/* and the remote's head (its cover, the title, the artist and what's next) fades down while the
+   corner buttons a touch brings up stand over it, in its row, so they read on their own; it comes
+   back as they go. A press on the remote's own buttons brings them up no more (display/touch
+   raises), so Next never fades the title it changes */
+.display-page [data-page-remote-head] {
+  transition: opacity 300ms ease;
+}
+.display-page [data-page-remote][data-page-corners] [data-page-remote-head] {
+  opacity: 0.2;
+}
 /* the seek bar (step four, display/PageTransport) is the strip at the bottom edge raised above the
    buttons: while it is up, the strip steps back from the edge as the bar rises (the format chips,
    whose band it reaches into, are gone already with the details), and the scene's name keeps

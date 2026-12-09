@@ -349,6 +349,8 @@ function Page(): React.JSX.Element {
       data-page-awake={awakeHow ?? undefined}
       data-controls-shown={transportShown || undefined}
       data-page-remote={remote || undefined}
+      // the corner buttons up (a touch): the phone remote's head fades under them (styles.css)
+      data-page-corners={shown || undefined}
       className="h-dvh w-screen overflow-hidden"
       style={{
         opacity: resting ? REST_OPACITY : 1,

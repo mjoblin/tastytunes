@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SETTLING_MS, keptWhole, lapsed, swallows } from "./touch";
+import { SETTLING_MS, keptWhole, lapsed, raises, swallows } from "./touch";
 
 describe("a touch that only shows the buttons", () => {
   it("is the first touch, wherever it lands", () => {
@@ -67,5 +67,19 @@ describe("a minute with nobody at the screen", () => {
 
   it("has nothing to let go of otherwise", () => {
     expect(lapsed(false, false)).toBeNull();
+  });
+});
+
+describe("a press that brings the buttons up", () => {
+  it("brings them up anywhere, but for a touch that puts them away or one on a covering screen", () => {
+    expect(raises(false, false, false, false)).toBe(true);
+    expect(raises(false, false, false, true)).toBe(true);
+    expect(raises(true, false, false, false)).toBe(false);
+    expect(raises(false, true, false, false)).toBe(false);
+  });
+
+  it("on the remote's standing controls brings up nothing more, away from them it does", () => {
+    expect(raises(false, false, true, true)).toBe(false);
+    expect(raises(false, false, true, false)).toBe(true);
   });
 });
