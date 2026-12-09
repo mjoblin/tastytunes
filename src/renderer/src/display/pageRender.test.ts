@@ -69,7 +69,7 @@ describe("the screens over the page", () => {
     expect(renderToString(createElement(PageSheetBar))).toContain("data-page-sheet-bar-volume");
   });
 
-  it("draw the phone remote top to bottom: its head, its tiles, the controls and one bar-size row", async () => {
+  it("draw the phone remote top to bottom: its head, its tiles, the volume's dial and the transport", async () => {
     const { PageTransport } = await import("./PageTransport");
     const layers = {
       layer: null,
@@ -88,7 +88,14 @@ describe("the screens over the page", () => {
     expect(html).toContain("data-page-remote-head");
     expect(html).toContain("data-page-remote-tiles");
     expect(html).toContain("data-page-remote-row");
+    // the volume a dial to turn in the open space, minus and plus beside it, mute in its gap; no
+    // volume row under the buttons while it is drawn
+    expect(html).toContain("data-page-remote-dial");
+    expect(html).toMatch(/<svg[^>]*role="slider"[^>]*aria-valuenow="42"/);
+    expect(html).toContain('data-page-verb="volumeDown"');
+    expect(html).toContain('data-page-verb="volumeUp"');
     expect(html).toContain('data-page-mute="on"');
+    expect(html).not.toContain("data-page-remote-volume");
     // the list's own disc is the tiles' in the remote
     expect(html).not.toContain("data-page-queue-button");
   });

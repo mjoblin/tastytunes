@@ -1,5 +1,5 @@
 import type { RefObject } from "react";
-import { Moon, Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
+import { Minus, Moon, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import type { TransportAbilities } from "@shared/transport";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -11,6 +11,7 @@ import { Disc, MuteDisc, type Say } from "./pagePress";
 import { VolumeCapsule } from "./PageVolume";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
+import { VolumeTurn } from "./VolumeRing";
 import { type ListTab } from "./pageSettings";
 import { LIST_TABS, TILE_ICON } from "./PageList";
 
@@ -120,10 +121,52 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
 }
 
 /**
- * THE PHONE REMOTE'S CONTROLS (0.18.0): previous, play or pause and next; then one row at the
- * controls bar's size, the moon, the volume with mute, and power. The list's own disc is the
- * tiles' in the remote, so it isn't drawn; each disc on the display's own rules (a disc the source
- * can't use dimmed in its place, Stop for a station, the volume only where there is one).
+ * THE PHONE REMOTE'S VOLUME DIAL (0.18.0): the volume as often at hand as the transport, so in the
+ * open space between the tiles and the buttons the volume ring stands, always there: turned as the
+ * streamer's knob is (VolumeTurn, the ring the level opens elsewhere), minus and plus beside it at
+ * the side buttons' size, mute in its gap. As large as the space allows, up to 13rem.
+ */
+export function RemoteDial({
+  vol,
+}: {
+  vol: NonNullable<DisplayControl["volume"]>;
+}): React.JSX.Element {
+  return (
+    <div
+      data-page-remote-dial
+      className="flex min-h-24 w-full flex-1 items-center justify-center gap-4 [container-type:size]"
+    >
+      <Disc verb="volumeDown" label="Volume down" size="side">
+        <Minus size={24} />
+      </Disc>
+      <div className="relative aspect-square h-[min(13rem,calc(100cqh_-_0.5rem))]">
+        <VolumeTurn
+          level={vol.percent ?? null}
+          limit={vol.limit ?? null}
+          live
+          caption={false}
+          muted={vol.muted === true}
+          className="h-full w-full"
+        />
+        {/* in the ring's gap, at the foot of its 270 degrees */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+          <MuteDisc muted={vol.muted === true} size="bar" />
+        </div>
+      </div>
+      <Disc verb="volumeUp" label="Volume up" size="side">
+        <Plus size={24} />
+      </Disc>
+    </div>
+  );
+}
+
+/**
+ * THE PHONE REMOTE'S CONTROLS (0.18.0): previous, play or pause and next, the moon and power small
+ * at either side of them (used seldom); under them, while the dial isn't drawn (the list or the
+ * sleep timer's sheet open over the tiles), the volume with mute at the controls bar's size. The
+ * list's own disc is the tiles' in the remote, so it isn't drawn; each disc on the display's own
+ * rules (a disc the source can't use dimmed in its place, Stop for a station, the volume only
+ * where there is one).
  */
 export function RemoteControls({
   can,
@@ -133,6 +176,7 @@ export function RemoteControls({
   onSleep,
   moon,
   vol,
+  dial,
   volumeOpen,
   onVolume,
   standby,
@@ -146,15 +190,41 @@ export function RemoteControls({
   onSleep(open: boolean): void;
   moon: RefObject<HTMLButtonElement | null>;
   vol: DisplayControl["volume"];
+  /** The dial is drawn over the buttons (RemoteDial), so no volume row under them. */
+  dial: boolean;
   volumeOpen: boolean;
   onVolume(open: boolean): void;
   standby: boolean;
   live: boolean;
   say: Say;
 }): React.JSX.Element {
+  // a side without its disc keeps the room, so the transport stays centered
+  const room = <span className="h-11 w-11" aria-hidden />;
+  const flanked = !!sleep || standby;
   return (
     <>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2" data-page-remote-row>
+        {flanked &&
+          (sleep ? (
+            <span className="mr-2">
+              <Disc
+                label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
+                size="bar"
+                active={sleepOpen}
+                lit={sleepOpen || sleep.armed != null}
+                onPress={() => onSleep(!sleepOpen)}
+                buttonRef={moon}
+                attrs={{ "data-page-sleep-button": "" }}
+              >
+                <Moon size={18} />
+                {sleep.armed && (
+                  <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
+                )}
+              </Disc>
+            </span>
+          ) : (
+            <span className="mr-2">{room}</span>
+          ))}
         <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
           <SkipBack size={24} fill="currentColor" />
         </Disc>
@@ -179,35 +249,20 @@ export function RemoteControls({
         <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
           <SkipForward size={24} fill="currentColor" />
         </Disc>
-      </div>
-      <div className="flex items-center gap-1.5" data-page-remote-row>
-        {/* the volume, then the moon and the power, in the controls bar's order (0.18.0) */}
-        {vol && (
-          <>
-            <MuteDisc muted={vol.muted === true} size="bar" />
-            {/* minus, the level and plus in one capsule, as the display layout's phone row has
-                them (display/PageVolume) */}
-            <VolumeCapsule vol={vol} size="bar" open={volumeOpen} onVolume={onVolume} />
-          </>
+        {flanked && (
+          <span className="ml-2">
+            {standby ? <PowerDisc live={live} say={say} size="bar" /> : room}
+          </span>
         )}
-        {sleep && (
-          <Disc
-            label={sleepOpen ? "Close the sleep timer" : "Sleep timer"}
-            size="bar"
-            active={sleepOpen}
-            lit={sleepOpen || sleep.armed != null}
-            onPress={() => onSleep(!sleepOpen)}
-            buttonRef={moon}
-            attrs={{ "data-page-sleep-button": "" }}
-          >
-            <Moon size={18} />
-            {sleep.armed && (
-              <SleepBadge key={String(sleep.armed.firesAt)} firesAt={sleep.armed.firesAt} />
-            )}
-          </Disc>
-        )}
-        {standby && <PowerDisc live={live} say={say} size="bar" />}
       </div>
+      {vol && !dial && (
+        <div className="flex items-center gap-1.5" data-page-remote-volume>
+          <MuteDisc muted={vol.muted === true} size="bar" />
+          {/* minus, the level and plus in one capsule, as the display layout's phone row has
+              them (display/PageVolume) */}
+          <VolumeCapsule vol={vol} size="bar" open={volumeOpen} onVolume={onVolume} />
+        </div>
+      )}
     </>
   );
 }

@@ -24,7 +24,7 @@ import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
 import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
-import { RemoteControls, RemoteHead, RemoteTiles } from "./PageRemote";
+import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 
 /**
  * CONTROLS ON THE OTHER SCREENS, THE PAGE'S HALF (0.17.0): previous, play or pause, and next, low
@@ -358,7 +358,10 @@ export function PageTransport({
             onSheet={(screen) => onSheet?.(screen)}
           />
         )}
-        {remoteFull && <div className="min-h-2 flex-1" aria-hidden />}
+        {/* the open space between the tiles and the buttons: the volume's dial where there is a
+            volume to turn (RemoteDial) */}
+        {remoteFull &&
+          (vol ? <RemoteDial vol={vol} /> : <div className="min-h-2 flex-1" aria-hidden />)}
         {asking ? (
           <div
             data-page-transport-asking
@@ -414,6 +417,7 @@ export function PageTransport({
                 onSleep={onSleep}
                 moon={moon}
                 vol={vol}
+                dial={remoteFull}
                 volumeOpen={volumeOpen}
                 onVolume={onVolume}
                 standby={control.standby}
