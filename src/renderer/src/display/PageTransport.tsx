@@ -676,7 +676,7 @@ export function ControlsSetting(): React.JSX.Element | null {
   if (control.state === "off") return null;
   const hint =
     control.state === "declined"
-      ? "TastyTunes didn't allow this screen. It can be allowed in TastyTunes, in Settings › Integrations."
+      ? "TastyTunes didn't allow this screen. It can be allowed in TastyTunes, in Settings › Second screen."
       : control.state === "asking"
         ? "Waiting for TastyTunes to allow this screen."
         : control.state === "ask"
