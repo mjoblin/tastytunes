@@ -23,7 +23,7 @@ export function ArtistPortrait({
   const libraryPicture = useArtistPictureAnswer(byId ? "" : name);
   const picture = byId ? byId.image : libraryPicture;
   return (
-    <div className="w-full max-w-[250px]">
+    <div className="w-full max-w-[250px]" data-liner-portrait>
       <div className={LINER_SLEEVE} data-liner-artist-picture={picture ? "" : undefined}>
         <ArtImage
           // the app's 480 px copy (lib/artSrc's card tier): a photo from Wikimedia can be an

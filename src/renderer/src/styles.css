@@ -1596,6 +1596,11 @@ html [data-text-peek-host]:has([data-text-peek]) {
     > h1 {
     padding-left: 48px;
   }
+  /* Liner Notes' head picture (the Album tab's cover, the Artist tab's photo) the column's width,
+     stacked over the words on a phone, where 250px at the left left a quarter of the panel empty */
+  .display-page :is([data-liner-sleeve], [data-liner-portrait]) {
+    max-width: none;
+  }
   /* (and each one's find fills its row, the tablet's cap leaving a phone's row short) */
   .display-page :is([data-liner-find], [data-page-library-search], [data-page-radio-search]) {
     max-width: none;
