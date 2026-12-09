@@ -463,7 +463,7 @@ function Grid({
           current={current}
           letters={[...letterStarts.keys()]}
           onJump={jump}
-          className="absolute top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2 flex flex-col items-center justify-center select-none max-sm:right-0.5"
+          className="absolute top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2 flex flex-col items-center justify-center select-none max-sm:right-1.5"
         />
       )}
     </div>

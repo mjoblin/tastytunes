@@ -1387,14 +1387,14 @@ html.display-page body {
 /* and the Sleeve's details (the title, the artist and album, the format chips) step back with the
    lyric: the buttons, the next track and the seek bar stand taller than the lyric's band, and on a
    tablet they met the artist, or the title once the lyric line was off and the cover took the band
-   back. The cover stays; the details fade with the class's own 300ms (DisplayMode) */
+   back, and on a phone on its side, however wide, the next track and the seek bar reached the
+   title beside the cover. The cover stays; the details fade with the class's own 300ms
+   (DisplayMode) */
 @media not all and (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
-  @media not all and (orientation: landscape) and (max-height: 500px) and (min-width: 660px) {
-    /* not in the phone remote's layout, whose buttons always show: its own rules make room
-       (the cover smaller, the band taller), and the title and the artist stay */
-    .display-page [data-controls-shown]:not([data-page-remote]) [data-display-details] {
-      opacity: 0;
-    }
+  /* not in the phone remote's layout, whose buttons always show: its own rules make room
+     (the cover smaller, the band taller), and the title and the artist stay */
+  .display-page [data-controls-shown]:not([data-page-remote]) [data-display-details] {
+    opacity: 0;
   }
 }
 /* A TEXT SIZE PICKED (Show's four A's, ScenePicker's SyncRow): the panel over the Sleeve, the
@@ -1569,15 +1569,36 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-liner-page] {
     padding-inline: 12px;
   }
-  .display-page [data-liner-notes] > header {
-    padding-left: 16px;
-  }
-  /* and Radio, in Liner Notes' column and panel, as wide (display/PageRadio) */
+  /* and Radio, in Liner Notes' column and panel, as wide (display/PageRadio), and the Library's
+     cards as wide again (the back's 4rem margin left them one to a row) */
   .display-page [data-page-radio] > :not(header) {
     padding-inline: 12px;
   }
-  .display-page [data-page-radio] > header {
+  .display-page :is([data-page-library-grid], [data-page-library-updating]) {
+    padding-left: 12px;
+  }
+  /* the three screens' heads alike: the title on a row of its own, level with the close, so the
+     rows under it (the tabs, the categories, the search) take the whole width, never wrapping
+     short of a close that isn't beside them; and with the way back showing, the title stands
+     clear of its disc, 12px on (it covered the title's first letters) */
+  .display-page :is([data-liner-notes], [data-page-library], [data-page-radio]) > header {
     padding-left: 16px;
+    padding-right: 16px;
+  }
+  .display-page :is([data-liner-notes], [data-page-library], [data-page-radio]) > header > h1 {
+    flex-basis: 100%;
+    padding-right: 3.5rem;
+  }
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-back])
+    :is([data-liner-notes], [data-page-library], [data-page-radio])
+    > header
+    > h1 {
+    padding-left: 48px;
+  }
+  /* (and each one's find fills its row, the tablet's cap leaving a phone's row short) */
+  .display-page :is([data-liner-find], [data-page-library-search], [data-page-radio-search]) {
+    max-width: none;
   }
   .display-page [data-liner-panel-body] {
     padding: 14px;
@@ -1720,9 +1741,8 @@ html [data-text-peek-host]:has([data-text-peek]) {
     justify-content: flex-start;
     padding-top: 1rem;
   }
-  /* while the buttons show, the details beside the cover stay where the buttons are one row (660px
-     and wider; the media query near the top steps them back otherwise), the
-     cover dims under them without moving, and the clock steps back with the lyric */
+  /* while the buttons show, the details beside the cover step back (the media query near the
+     top), the cover dims under them without moving, and the clock steps back with the lyric */
   .display-page [data-display-stack] > div > :first-child,
   .display-page [data-display-clock] {
     transition: opacity 300ms ease;

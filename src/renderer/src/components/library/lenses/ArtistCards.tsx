@@ -6,7 +6,9 @@ import { type LensArtist } from "./useLensIndex";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { SortBreak } from "./SortBreak";
 import { cardRows, stepInRows } from "./cardRows";
+import { letterAlong, litMark, railMarks } from "./railMarks";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
+import { useHeight } from "@/hooks/useWidth";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx } from "@/lib/format";
 
@@ -46,6 +48,9 @@ export const artistLine = (a: LensArtist): string =>
     ? `${a.albums.length} album${a.albums.length === 1 ? "" : "s"}`
     : `${a.tracks.length} track${a.tracks.length === 1 ? "" : "s"}`;
 
+/** A finger's rail gives each mark this much room at the least (an 11px letter and its air). */
+const RAIL_MARK_PX = 16;
+
 /** The A-Z rail: fast travel through a long list in name order (the rows' column, the cards). */
 export function AzRail({
   letters,
@@ -68,10 +73,25 @@ export function AzRail({
   current?: string | null;
 }): React.JSX.Element {
   const last = useRef<string | null>(null);
-  const under = (e: React.PointerEvent): void => {
-    const l = document
-      .elementFromPoint(e.clientX, e.clientY)
-      ?.closest<HTMLElement>("[data-az-letter]")?.dataset.azLetter;
+  // a finger's rail measures its room: short (a phone on its side), it shows the marks that fit
+  // (railMarks: the first and last letters, dots between), and a finger is read along the whole
+  // alphabet, so every letter stays in reach
+  const [measure, room] = useHeight();
+  const marks = touch
+    ? railMarks(letters, Math.floor(room / RAIL_MARK_PX))
+    : letters.map((letter) => ({ letter, dot: false }));
+  const collapsed = marks.length < letters.length;
+  const lit = collapsed ? litMark(marks, letters, current) : -1;
+  const under = (e: React.PointerEvent<HTMLDivElement>): void => {
+    let l: string | undefined;
+    if (collapsed) {
+      const first = e.currentTarget.firstElementChild?.getBoundingClientRect();
+      const end = e.currentTarget.lastElementChild?.getBoundingClientRect();
+      if (first && end && end.bottom > first.top)
+        l = letterAlong(letters, (e.clientY - first.top) / (end.bottom - first.top));
+    } else
+      l = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-az-letter]")
+        ?.dataset.azLetter;
     if (l && l !== last.current) {
       last.current = l;
       onJump(l);
@@ -79,7 +99,9 @@ export function AzRail({
   };
   return (
     <div
+      ref={touch ? measure : undefined}
       data-az-rail
+      data-az-collapsed={collapsed || undefined}
       className={cx(
         className ?? "shrink-0 flex flex-col items-center justify-center gap-px pl-0.5 select-none",
         quiet && "group",
@@ -97,31 +119,36 @@ export function AzRail({
         },
       })}
     >
-      {letters.map((l) => (
-        <button
-          key={l}
-          type="button"
-          data-az-letter={l}
-          data-az-current={l === current || undefined}
-          // the keys' way too; after a finger's press it lands where the press already did
-          onClick={() => onJump(l)}
-          className={cx(
-            touch
-              ? cx(
-                  "min-h-0 max-h-7 flex-1 basis-0 w-7 rounded-full text-[11px] [-webkit-tap-highlight-color:transparent] transition-colors duration-150",
-                  // the letter the grid is at, a filled disc: in the accent's ink alone it was
-                  // hard to find across the room
-                  l === current ? "bg-accent font-bold text-bg" : "font-medium text-faint",
-                )
-              : "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
-            quiet
-              ? "opacity-0 group-hover/az:opacity-100 group-kbd:opacity-100 transition-[color,opacity] duration-200"
-              : "transition-colors",
-          )}
-        >
-          {l}
-        </button>
-      ))}
+      {marks.map(({ letter: l, dot }, i) => {
+        // the letter the grid is at; on a short rail the mark before it lit, showing that letter
+        const on = collapsed ? i === lit : l === current;
+        return (
+          <button
+            key={`${l}|${i}`}
+            type="button"
+            data-az-letter={l}
+            data-az-current={on || undefined}
+            aria-label={dot ? l : undefined}
+            // the keys' way too; after a finger's press it lands where the press already did
+            onClick={() => onJump(l)}
+            className={cx(
+              touch
+                ? cx(
+                    "min-h-0 max-h-7 flex-1 basis-0 w-7 rounded-full text-[11px] [-webkit-tap-highlight-color:transparent] transition-colors duration-150",
+                    // the letter the grid is at, a filled disc: in the accent's ink alone it was
+                    // hard to find across the room
+                    on ? "bg-accent font-bold text-bg" : "font-medium text-faint",
+                  )
+                : "px-1 text-[10px] leading-[13px] font-medium text-faint hover:text-accent",
+              quiet
+                ? "opacity-0 group-hover/az:opacity-100 group-kbd:opacity-100 transition-[color,opacity] duration-200"
+                : "transition-colors",
+            )}
+          >
+            {on && collapsed ? current : dot ? "•" : l}
+          </button>
+        );
+      })}
     </div>
   );
 }

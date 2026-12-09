@@ -6,19 +6,34 @@ import { useCallback, useEffect, useRef, useState } from "react";
  * narrows below some width starts wide.
  */
 export function useWidth(): [attach: (node: HTMLElement | null) => void, width: number] {
-  const [width, setWidth] = useState(Number.POSITIVE_INFINITY);
+  return useSide("width");
+}
+
+/** Its height, the same way (a finger's A-Z rail, which shows fewer marks where it is short):
+ *  Infinity until measured, so it starts with room for all. */
+export function useHeight(): [attach: (node: HTMLElement | null) => void, height: number] {
+  return useSide("height");
+}
+
+function useSide(
+  side: "width" | "height",
+): [attach: (node: HTMLElement | null) => void, size: number] {
+  const [size, setSize] = useState(Number.POSITIVE_INFINITY);
   const obs = useRef<ResizeObserver | null>(null);
-  const attach = useCallback((node: HTMLElement | null): void => {
-    obs.current?.disconnect();
-    obs.current = null;
-    if (!node) return;
-    setWidth(node.clientWidth);
-    const ro = new ResizeObserver((entries) => {
-      for (const e of entries) setWidth(e.contentRect.width);
-    });
-    ro.observe(node);
-    obs.current = ro;
-  }, []);
+  const attach = useCallback(
+    (node: HTMLElement | null): void => {
+      obs.current?.disconnect();
+      obs.current = null;
+      if (!node) return;
+      setSize(side === "width" ? node.clientWidth : node.clientHeight);
+      const ro = new ResizeObserver((entries) => {
+        for (const e of entries) setSize(e.contentRect[side]);
+      });
+      ro.observe(node);
+      obs.current = ro;
+    },
+    [side],
+  );
   useEffect(() => () => obs.current?.disconnect(), []);
-  return [attach, width];
+  return [attach, size];
 }

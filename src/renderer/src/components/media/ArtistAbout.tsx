@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ExternalLink, Globe, RotateCw } from "lucide-react";
-import { FACT_SEP, type ArtistInfo, type ArtistLogo } from "@shared/model";
+import { type ArtistInfo, type ArtistLogo } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -347,15 +347,21 @@ export function ArtistFactLines({
   return (
     <div className={cx("text-[12.5px]", className)} data-artist-about-facts>
       {/* who they are before when they began: the members first */}
-      {/* each name kept whole: the line wraps between names, never inside one */}
+      {/* each name kept whole: the line wraps between names, never inside one; the dot before
+          each name stands in a box the row pulls past its left edge and clips, so a line never
+          ends on a dot, nor starts on one (one was left hanging at a wrap) */}
       {members && (
-        <div data-artist-members aria-label={members}>
-          {[...named, ...(rest ? [rest] : [])].map((part, i) => (
-            <Fragment key={part}>
-              {i > 0 && FACT_SEP}
-              <span className="whitespace-nowrap">{part}</span>
-            </Fragment>
-          ))}
+        <div data-artist-members aria-label={members} className="overflow-hidden">
+          <div className="-ml-[1.3em] flex flex-wrap">
+            {[...named, ...(rest ? [rest] : [])].map((part) => (
+              <span
+                key={part}
+                className="whitespace-nowrap before:inline-block before:w-[1.3em] before:text-center before:content-['·']"
+              >
+                {part}
+              </span>
+            ))}
+          </div>
         </div>
       )}
       {life && (
