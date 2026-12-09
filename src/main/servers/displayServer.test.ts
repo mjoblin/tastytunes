@@ -826,6 +826,41 @@ describe("Display on other screens' server", () => {
     expect(opened.more().length).toBe(sent);
   });
 
+  it("sends the volume on a line of its own, so a step sends no control line again", async () => {
+    const { live, control, server } = await rig();
+    const at = (percent: number): DisplayControl => ({
+      state: "allowed",
+      volume: { percent, step: null, limit: 40, muted: false },
+      next: null,
+      queue: null,
+      presets: null,
+      playlists: null,
+      wake: null,
+      resume: null,
+      standby: false,
+      sleep: null,
+    });
+    control.now = at(20);
+    const opened = await live(`${cookie}; tt_screen=${SCREEN}`);
+    await vi.waitFor(() =>
+      expect(opened.more()).toContain('event: volume\ndata: {"percent":20,"step":null'),
+    );
+    expect(opened.more()).toMatch(/event: control\ndata: \{"state":"allowed"[^\n]*"volume":null/);
+    const lines = () => opened.more().split("event: control").length - 1;
+    const before = lines();
+    control.now = at(27);
+    server.pushControl();
+    await vi.waitFor(() =>
+      expect(opened.more()).toContain('event: volume\ndata: {"percent":27,"step":null'),
+    );
+    expect(lines()).toBe(before);
+    // the same again sends nothing
+    const sent = opened.more().length;
+    server.pushControl();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opened.more().length).toBe(sent);
+  });
+
   it("tells an open screen of the sleep timer as it is armed", async () => {
     const { live, control, server } = await rig();
     const sleep = { action: "standby" as const, endOfTrack: true, armed: null };

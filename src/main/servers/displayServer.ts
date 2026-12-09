@@ -432,10 +432,11 @@ export function playingCoverKey(snap: Snapshot): string | null {
 
 export class DisplayServer {
   private http: Server | null = null;
-  /** Each open screen: the token it was let in under, its id, and the control line it last heard. */
+  /** Each open screen: the token it was let in under, its id, and the control line and the volume
+   *  it last heard. */
   private readonly clients = new Map<
     ServerResponse,
-    { token: string; screen: string | null; control: string | null }
+    { token: string; screen: string | null; control: string | null; volume: string | null }
   >();
   /** Each screen's last few commands, for the rate cap. */
   private readonly sent = new Map<string, number[]>();
@@ -552,14 +553,23 @@ export class DisplayServer {
     if (CONTROL_KINDS.has(msg.kind)) this.pushControl();
   }
 
-  /** Each open screen hears where it stands, when that changed since it last heard. */
+  /** Each open screen hears where it stands, when that changed since it last heard; and its volume
+   *  on a line of its own, when that changed, so a step neither sends the queue again nor draws the
+   *  page again from its root. */
   pushControl(): void {
     for (const [c, client] of this.clients) {
-      const line = this.controlLine(client.screen);
-      if (line === client.control) continue;
-      client.control = line;
-      if (!this.write(c, `event: control\ndata: ${clockedLine(line, Date.now())}\n\n`))
-        this.clients.delete(c);
+      const { line, volume } = this.controlLines(client.screen);
+      if (line !== client.control) {
+        client.control = line;
+        if (!this.write(c, `event: control\ndata: ${clockedLine(line, Date.now())}\n\n`)) {
+          this.clients.delete(c);
+          continue;
+        }
+      }
+      if (volume !== client.volume) {
+        client.volume = volume;
+        if (!this.write(c, `event: volume\ndata: ${volume}\n\n`)) this.clients.delete(c);
+      }
     }
   }
 
@@ -580,10 +590,14 @@ export class DisplayServer {
     for (const c of this.clients.keys()) if (!this.write(c, line)) this.clients.delete(c);
   }
 
-  /** Where a screen stands, as sent: its queue's pictures by an id this server handed out. Written
-   *  with the app's clock (clockedLine), which this leaves out so a line is compared without it. */
-  private controlLine(screen: string | null): string {
-    return JSON.stringify(displayControlLine(this.deps.controlFor(screen), this.art));
+  /** Where a screen stands, as sent: its queue's pictures by an id this server handed out, written
+   *  with the app's clock (clockedLine), which this leaves out so a line is compared without it;
+   *  and THE VOLUME ON A LINE OF ITS OWN (0.18.0): a step changes the streamer's level, and inside
+   *  the line it sent the whole of it again (the queue up to its rows, the presets, the playlists)
+   *  and drew the page again from its root, at every step. The line carries none. */
+  private controlLines(screen: string | null): { line: string; volume: string } {
+    const { volume, ...rest } = displayControlLine(this.deps.controlFor(screen), this.art);
+    return { line: JSON.stringify({ ...rest, volume: null }), volume: JSON.stringify(volume) };
   }
 
   /** One screen's line, or false for a screen that stopped reading (it is let go). */
@@ -894,9 +908,10 @@ export class DisplayServer {
     const snap = displaySnapshot(this.deps.snapshot(), this.art);
     res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
     const screen = screenOf(req);
-    const control = this.controlLine(screen);
+    const { line: control, volume } = this.controlLines(screen);
     res.write(`event: control\ndata: ${clockedLine(control, Date.now())}\n\n`);
-    this.clients.set(res, { token, screen, control });
+    res.write(`event: volume\ndata: ${volume}\n\n`);
+    this.clients.set(res, { token, screen, control, volume });
     req.on("close", () => this.clients.delete(res));
   }
 

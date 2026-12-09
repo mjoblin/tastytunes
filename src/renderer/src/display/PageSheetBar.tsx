@@ -1,7 +1,7 @@
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { deriveNowPlaying } from "@/lib/format";
 import { useStore } from "@/store";
-import { useControl } from "./control";
+import { useControl, useVolume } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
 import { Disc, MuteDisc } from "./pagePress";
 import { VolumeCapsule } from "./PageVolume";
@@ -27,8 +27,9 @@ export function PageSheetBar(): React.JSX.Element | null {
   // store's subscription (zustand 5 compares by identity) until React gives up, and the sheet with it
   const title = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).title);
   const subtitle = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).subtitle);
+  // the volume on its own line (display/control): the bar drawn again at a step, the page not
+  const vol = useVolume();
   if (!barShows({ room, on, locked, state: control.state })) return null;
-  const vol = control.volume;
   return (
     <div
       data-page-sheet-bar

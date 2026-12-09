@@ -23,7 +23,16 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, playAlbum, seekTo, steer, touchScreen, useControl } from "./control";
+import {
+  hearControl,
+  hearVolume,
+  playAlbum,
+  seekTo,
+  steer,
+  touchScreen,
+  useControl,
+  useVolumeHere,
+} from "./control";
 import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
@@ -134,6 +143,7 @@ function Page(): React.JSX.Element {
         },
         reachable: setHeard,
         control: hearControl,
+        volume: hearVolume,
         measured: storedNow,
       }),
     [],
@@ -211,6 +221,8 @@ function Page(): React.JSX.Element {
   useEffect(() => back.current?.update(steps), [steps]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
+  // whether there is a volume here, never its level: the root isn't drawn again at a step
+  const hasVolume = useVolumeHere();
   const [locked] = useLocked();
   // the listening record only where the app allowed this screen (pageSettings): its surfaces drawn
   // again as that changes, absent until the line says so
@@ -294,7 +306,7 @@ function Page(): React.JSX.Element {
     if (!sleepHere) setLayer("sleep", false);
   }, [sleepHere, setLayer]);
   // and the volume ring when the volume isn't offered (its switch off, no level to change)
-  const volumeHere = transport && control.volume != null;
+  const volumeHere = transport && hasVolume;
   useEffect(() => {
     if (!volumeHere) setLayer("volume", false);
   }, [volumeHere, setLayer]);

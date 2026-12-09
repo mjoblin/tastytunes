@@ -40,6 +40,9 @@ export interface Follow {
   snapshot(snap: Snapshot): void;
   /** Where this screen stands with the controls, at every connection and when it changes. */
   control?(control: DisplayControl): void;
+  /** The volume, on a line of its own (display/control hearVolume), at every connection and when
+   *  it changes. */
+  volume?(volume: DisplayControl["volume"]): void;
   /** The app stored the analysis under this key (a track the page asked about). */
   measured?(contentKey: string): void;
   /** Whether the app is heard: false after LOST_MS of silence, true at the next word. */
@@ -90,6 +93,10 @@ export function followApp(follow: Follow): () => void {
     live.addEventListener("control", (e: MessageEvent<string>) => {
       hear();
       follow.control?.(JSON.parse(e.data) as DisplayControl);
+    });
+    live.addEventListener("volume", (e: MessageEvent<string>) => {
+      hear();
+      follow.volume?.(JSON.parse(e.data) as DisplayControl["volume"]);
     });
     live.addEventListener("measured", (e: MessageEvent<string>) => {
       hear();

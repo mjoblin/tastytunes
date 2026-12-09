@@ -9,7 +9,7 @@ import { Switch } from "@/components/controls/Switch";
 import { TtMark } from "@/components/chrome/TtMark";
 import { SettingLine } from "@/components/display/ScenePicker";
 import { PageSeekBar } from "@/components/media/Waveform";
-import { seekTo, steer, useControl, wasDone, type ButtonVerb } from "./control";
+import { seekTo, steer, useControl, useVolume, wasDone, type ButtonVerb } from "./control";
 import type { PageLayers } from "./layers";
 import { whyDark } from "./dark";
 import { musicGoing } from "./rest";
@@ -173,7 +173,9 @@ export function PageTransport({
   const moon = useRef<HTMLButtonElement | null>(null);
   const sheetAt = useSheetPlace(moon, strip, sleepOpen);
   const sleepFade = useFadePresence(sleepOpen && control.sleep != null, { rise: true });
-  const volumeFade = useFadePresence(volumeOpen && control.volume != null, { rise: true });
+  // the volume on its own line (display/control): drawn again at a step, the page's root not
+  const vol = useVolume();
+  const volumeFade = useFadePresence(volumeOpen && vol != null, { rise: true });
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -216,7 +218,6 @@ export function PageTransport({
   }, [usable, clear]);
   if (lockedHere || control.state === "off" || control.state === "declined") return null;
   const asking = control.state === "asking";
-  const vol = control.volume;
   const showing = shown ? "opacity-100" : "pointer-events-none opacity-0";
   const queue = control.queue;
   const presets = control.presets;

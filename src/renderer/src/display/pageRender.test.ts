@@ -16,6 +16,9 @@ vi.mock("./control", async (orig) => ({
     standby: false,
     sleep: null,
   }),
+  // the volume on a line of its own (display/control)
+  useVolume: () => ({ percent: 42, step: null, limit: null, muted: true }),
+  useVolumeHere: () => true,
 }));
 const store: Record<string, string> = {};
 vi.stubGlobal("window", globalThis);

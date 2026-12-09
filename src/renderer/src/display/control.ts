@@ -54,6 +54,39 @@ function tell(next: DisplayControl): void {
   for (const l of heard) l();
 }
 
+/** THE VOLUME ON A LINE OF ITS OWN (0.18.0): the streamer's level, the limit and mute, heard apart
+ *  from where the screen stands (display/live's volume event; the control line carries none), so a
+ *  step draws again only what shows the volume, never the page from its root. */
+type Volume = DisplayControl["volume"];
+let volume: Volume = null;
+const volumeHeard = new Set<() => void>();
+const onVolume = (l: () => void): (() => void) => {
+  volumeHeard.add(l);
+  return () => volumeHeard.delete(l);
+};
+
+export function hearVolume(next: Volume): void {
+  volume = next;
+  for (const l of volumeHeard) l();
+}
+
+/** The volume, for what shows it. */
+export const useVolume = (): Volume =>
+  useSyncExternalStore(
+    onVolume,
+    () => volume,
+    () => volume,
+  );
+
+/** Whether there is a volume here at all, for what only places it: drawn again when it comes or
+ *  goes, never at a step. */
+export const useVolumeHere = (): boolean =>
+  useSyncExternalStore(
+    onVolume,
+    () => volume != null,
+    () => volume != null,
+  );
+
 export function useControl(): DisplayControl {
   return useSyncExternalStore(
     (l) => {
