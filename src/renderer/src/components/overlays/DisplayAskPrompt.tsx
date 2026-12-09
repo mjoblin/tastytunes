@@ -10,7 +10,7 @@ import { ConfirmActions } from "@/components/chrome/Confirm";
  * other screens that hasn't been allowed asks at its first tap, and the app asks here, one screen
  * at a time, naming it by its device and browser, and by the short code the screen shows while it
  * asks where another screen shares its name (two iPads in Safari are told apart by it). "Not now" keeps that screen from asking again
- * for a while (main/servers/displayScreens); Settings › Integrations can still allow it. An ask
+ * for a while (main/servers/displayScreens); Settings › Second screen can still allow it. An ask
  * nobody answers lapses, and the dialog goes with it. A centred dialog: the ask comes from another
  * room, with no control here to anchor to. Mounted once, in the main window.
  */

@@ -23,7 +23,7 @@ export function qrPath(modules: boolean[][], quiet: number): string {
 }
 
 /**
- * A QR CODE, MADE HERE (Display on other screens' address, Settings › Integrations): encoded by
+ * A QR CODE, MADE HERE (a second screen's address, Settings › Second screen): encoded by
  * qrcode-generator in the window, nothing sent anywhere, drawn as one SVG path. Always dark on
  * white with the standard four-module quiet zone, whatever the theme: a phone's camera reads
  * that, and a light-on-dark code many don't.

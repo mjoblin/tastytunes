@@ -14,6 +14,7 @@ import { HistorySection } from "@/components/settings/HistorySection";
 import { UpdatesSection } from "@/components/settings/UpdatesSection";
 import { SchedulesSection } from "@/components/settings/SchedulesSection";
 import { IntegrationsSection } from "@/components/settings/IntegrationsSection";
+import { DisplayServerSection } from "@/components/settings/DisplayServerSection";
 import { type SectionProps } from "@/components/settings/SettingsKit";
 import { SETTINGS_TABS, type SettingsTab } from "@/components/settings/settingsTabs";
 
@@ -32,6 +33,7 @@ const PANELS: Record<SettingsTab, (props: SectionProps) => React.JSX.Element> = 
   libraries: LibrariesSection,
   history: HistorySection,
   schedules: SchedulesSection,
+  "second-screen": DisplayServerSection,
   integrations: IntegrationsSection,
   updates: UpdatesSection,
 };

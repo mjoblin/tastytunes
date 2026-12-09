@@ -64,7 +64,7 @@ export function ScenePicker({
   art: string | null;
   host?: PickerHost;
   /** The window's display mode alone (never a second screen's own page, nor the Now Playing
-   *  tile): a line under All scenes that leads to Settings › Integrations' Second screen, for
+   *  tile): a line under All scenes that leads to Settings › Second screen, for
    *  anyone in display mode who would like it on a tablet. */
   otherScreens?: { on: boolean; open(): void };
   /** The host's presence classes (useFadePresence): the picker fades in and out at the
@@ -315,7 +315,7 @@ function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JS
       {on
         ? "Second screen is on. Its address is in "
         : "To show this on a tablet or another computer, turn on Second screen in "}
-      <Path to={{ settings: "integrations" }} go={open} />.
+      <Path to={{ settings: "second-screen" }} go={open} />.
     </p>
   );
 }

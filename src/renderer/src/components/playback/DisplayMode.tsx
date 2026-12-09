@@ -417,7 +417,7 @@ export function DisplayMode(): React.JSX.Element {
                   on: settings.displayServer.enabled,
                   open: () => {
                     setDisplayMode(false);
-                    jumpToSettingsTab("integrations");
+                    jumpToSettingsTab("second-screen");
                   },
                 }
           }

@@ -66,7 +66,7 @@ import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
- * switch in Settings › Integrations, answers from the app's own state, and serves the built page
+ * switch in Settings › Second screen, answers from the app's own state, and serves the built page
  * (out/renderer/display.html). Settings shows the address it reports here: worked out each time
  * it is asked (the computer's address can change under a running server), and pushed to the
  * windows whenever the server starts, stops or fails.

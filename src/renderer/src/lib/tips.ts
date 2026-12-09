@@ -64,7 +64,7 @@ export const TIPS: readonly Tip[] = [
     group: "around",
     pieces: [
       "Show full-screen display mode on a tablet with Second screen, in ",
-      { place: { settings: "integrations" } },
+      { place: { settings: "second-screen" } },
       ".",
     ],
   },

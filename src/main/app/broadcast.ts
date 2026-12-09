@@ -27,7 +27,7 @@ export function alsoHearSettings(hear: (settings: AppSettings) => void): void {
   settingsHeard.push(hear);
 }
 
-/** Settings › Integrations' card shows the display server's address as it changes. */
+/** Settings › Second screen shows the display server's address as it changes. */
 export function broadcastDisplayStatus(status: DisplayStatus): void {
   for (const w of BrowserWindow.getAllWindows())
     w.webContents.send(IPC.push, { kind: "displayStatus", status });

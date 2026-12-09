@@ -721,8 +721,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
       "settings ai agents mcp tools model context protocol action links url scheme stream deck shortcuts",
     run: () => jumpToSettingsTab("integrations"),
   });
-  // the second screen by its own name: its switch is Integrations' second row, and someone looking
-  // for full-screen display mode on a tablet searches for the tablet, not the tab
+  // the second screen by its own name, its own tab since 0.18.0: someone looking for full-screen
+  // display mode on a tablet searches for the tablet
   cmds.push({
     id: "settings:second-screen",
     label: "Set up a second screen",
@@ -730,7 +730,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     icon: Tablet,
     keywords:
       "settings second screen tablet ipad phone another computer browser web display mode other screens qr code address",
-    run: () => jumpToSettingsTab("integrations"),
+    run: () => jumpToSettingsTab("second-screen"),
   }); // the other tabs, so a setting is findable by what it governs (the terminology
   // pass, 2026-09-17: "privacy", "tracking" and "lyrics" found nothing here)
   cmds.push({
