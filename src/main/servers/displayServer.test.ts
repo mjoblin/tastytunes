@@ -1221,6 +1221,21 @@ describe("Display on other screens' server", () => {
     expect(thumbs).toHaveLength(2);
   });
 
+  it("serves a logo's larger copy a read named as it is, never a small copy of it", async () => {
+    const large = `tt-art://logo/${"a".repeat(24)}.png`;
+    const logo = { src: "data:image/png;base64,AA", width: 2, height: 1, source: "wikidata" };
+    const { get, read, fetched, thumbs } = await rig({
+      answers: { artistLogo: { ...logo, large: { src: large, width: 4, height: 2 } } },
+    });
+    const pic = (u: string, size = "") =>
+      get(`/api/picture?u=${encodeURIComponent(u)}${size}`, { cookie });
+    expect((await pic(large)).status).toBe(404);
+    expect((await read("artistLogo", ["Band"])).status).toBe(200);
+    expect((await pic(large, "&size=card")).status).toBe(200);
+    expect(fetched).toEqual([large]);
+    expect(thumbs).toEqual([]);
+  });
+
   it("makes a small copy only of a picture it handed out, and answers one it couldn't make as missing", async () => {
     const { get, thumbs } = await rig();
     expect((await get(`/art/${"0".repeat(24)}?size=thumb`, { cookie })).status).toBe(404);

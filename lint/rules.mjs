@@ -545,6 +545,26 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "kept-art-one-check",
+    was: "none (0.18.0: an artist logo's larger copy became a picture the app keeps beside a chosen picture's copy, and the places that knew only the chosen kind took isKeptArt)",
+    // a picture the app keeps on disk is told by its address in one check and read by one reader;
+    // only the homes of its kinds look at a prefix themselves
+    selector:
+      "CallExpression[callee.property.name='startsWith'][arguments.0.name=/^(PICKED_ART|LOGO_ART)$/]",
+    allow: [
+      "^src/shared/artUrl\\.ts$",
+      "^src/main/lookups/keptArt\\.ts$",
+      "^src/main/lookups/artistLogo\\.ts$",
+      "^src/main/data/artistChoices\\.ts$",
+    ],
+    message:
+      "A picture the app keeps is told by isKeptArt (shared/artUrl) and read by readKeptArt (lookups/keptArt), so a new kind is added once",
+    bad: {
+      file: "src/main/servers/displayServer.ts",
+      code: "const kept = v.startsWith(PICKED_ART);",
+    },
+  },
+  {
     id: "card-badge",
     was: "none (0.13.0-rc.4: the album chip's tip arrived, and its three hand-written copies became CardBadge)",
     // a set's volume count or which copy an album is, at the end of its line

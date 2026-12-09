@@ -1,6 +1,6 @@
 import { protocol } from "electron";
 import { isDeviceArt } from "@shared/artUrl";
-import { readPicked } from "../data/artistChoices";
+import { readKeptArt } from "../lookups/keptArt";
 import { artHostTrust } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
 import { deviceManager } from "./runtime";
@@ -13,10 +13,11 @@ export function serveArtProtocol(): void {
   // so the browser cache answers re-draws without asking main
   protocol.handle("tt-art", async (req) => {
     const url = new URL(req.url);
-    // tt-art://picked/<file>: a picture file chosen for an artist, read only from the folder the
-    // app copied it into, by a name the app made (data/artistChoices)
-    if (url.host === "picked") {
-      const got = await readPicked(req.url);
+    // tt-art://picked/<file> and tt-art://logo/<file>: a picture file chosen for an artist, or an
+    // artist logo's larger copy, read only from the folder the app keeps it in, by a name the app
+    // made (lookups/keptArt)
+    if (url.host === "picked" || url.host === "logo") {
+      const got = await readKeptArt(req.url);
       if (!got) return new Response(null, { status: 404 });
       return new Response(new Uint8Array(got.bytes), {
         headers: {

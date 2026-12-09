@@ -17,7 +17,7 @@ import {
   type DisplayVerb,
   type DisplayVerbArgs,
 } from "@shared/displayControl";
-import { PICKED_ART } from "@shared/artUrl";
+import { isKeptArt } from "@shared/artUrl";
 import { splitRadioTitle } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
@@ -1060,8 +1060,8 @@ export class DisplayServer {
   private noteAddresses(v: unknown, depth = 0): void {
     if (depth > 12 || v == null) return;
     if (typeof v === "string") {
-      // a web address, or a picture chosen for an artist and kept by the app (its own address)
-      if (!/^https?:\/\//i.test(v) && !v.startsWith(PICKED_ART)) return;
+      // a web address, or a picture the app keeps (a chosen picture's copy, a logo's larger copy)
+      if (!/^https?:\/\//i.test(v) && !isKeptArt(v)) return;
       const id = artIdOf(v);
       this.readIds.delete(id);
       this.readIds.set(id, v);
@@ -1107,13 +1107,13 @@ export class DisplayServer {
   }
 
   /** A picture by the id handed out: its small copy when a list asks for one, else as it is (a
-   *  picture the app kept for an artist always as it is: it has no web address to shrink from). */
+   *  picture the app keeps always as it is, isKeptArt: it has no web address to shrink from). */
   private async picture(res: ServerResponse, id: string, size: string | null): Promise<void> {
     const url = this.artIds.get(id) ?? this.coverIds.get(id) ?? this.readIds.get(id);
     const asked = Date.now();
     const got = !url
       ? null
-      : isTier(size) && !url.startsWith(PICKED_ART)
+      : isTier(size) && !isKeptArt(url)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
     if (url && !got) this.notePicture(this.deps.pictureWhy?.(url) ?? "failed", id);

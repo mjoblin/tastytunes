@@ -15,7 +15,7 @@ import {
   type DisplayVerbArgs,
   type PowerFacts,
 } from "@shared/displayControl";
-import { isDeviceArt, PICKED_ART } from "@shared/artUrl";
+import { isDeviceArt, isKeptArt } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
@@ -57,7 +57,7 @@ import {
   broadcastDisplayScreens,
   broadcastDisplayStatus,
 } from "./broadcast";
-import { readPicked } from "../data/artistChoices";
+import { readKeptArt } from "../lookups/keptArt";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { pools, poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
@@ -661,10 +661,11 @@ export const displayServer = new DisplayServer({
   },
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,
-  // a picture chosen for an artist is the app's own copy, read from its folder; the rest fetched
+  // a picture the app keeps (a chosen picture's copy, a logo's larger copy) read from its folder;
+  // the rest fetched
   picture: (url) =>
-    url.startsWith(PICKED_ART)
-      ? readPicked(url)
+    isKeptArt(url)
+      ? readKeptArt(url)
       : fetchPicture(url, artHostTrust(connectedHost()), {
           maxBytes: MAX_PICTURE_BYTES,
           timeoutMs: 8_000,

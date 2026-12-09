@@ -50,6 +50,8 @@ import {
 } from "../lookups/fanart";
 import { checkDiscogsToken, forgetDiscogs } from "../lookups/discogs";
 import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
+import { readKeptArt } from "../lookups/keptArt";
+import { isKeptArt } from "@shared/artUrl";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
@@ -535,6 +537,11 @@ export function registerLookupsIpc(): void {
   handle(IPC.radioByTags, (_e, tags: string[]) => radioByTags(tags));
   handle(IPC.embeddedArt, (_e, query: EmbeddedArtQuery) => embeddedArtFor(connectedHost(), query));
   handle(IPC.fetchArt, async (_e, url: string) => {
+    // a picture the app keeps (a logo's larger copy, for the Gallery) from its folder, never the web
+    if (typeof url === "string" && isKeptArt(url)) {
+      const got = await readKeptArt(url);
+      return got ? { dataUrl: `data:${got.type};base64,${got.bytes.toString("base64")}` } : null;
+    }
     // a private address only for the streamer or a media server the app knows (lookups/artFetch);
     // one not known yet waits for the server listing in flight, however long it takes
     // (serversListed: the wash's first fetch came before the listing, 0.13.0-rc.5)
