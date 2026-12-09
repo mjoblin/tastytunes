@@ -19,7 +19,7 @@ import { isPhone } from "./pageSettings";
 import { useLocked, useRemoteLayout, useSheetBarSetting } from "./controlSettings";
 import { useBarRoom } from "./sheetBar";
 import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
-import { VolumeCapsule, VolumeDiscs } from "./PageVolume";
+import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
@@ -487,6 +487,7 @@ export function PageTransport({
                       {vol && (
                         <VolumeCapsule
                           vol={vol}
+                          size="bar"
                           open={volumeOpen}
                           onVolume={(o) => onVolume?.(o)}
                         />
@@ -498,7 +499,7 @@ export function PageTransport({
                 ) : (
                   <>
                     {vol && (
-                      <VolumeDiscs vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
+                      <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
                     {/* the sleep timer and standby at the end, as in the window's playback bar */}
                     {(sleep || control.standby) && (

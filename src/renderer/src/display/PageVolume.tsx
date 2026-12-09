@@ -1,22 +1,31 @@
 import { Minus, Plus } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import { VolumeArc } from "@/components/playback/VolumeDial";
-import { Disc, MuteDisc, discFace, useVerbPress, type DiscSize } from "./pagePress";
+import { cx } from "@/lib/format";
+import { MuteDisc, useVerbPress } from "./pagePress";
 import type { ButtonVerb } from "./control";
 
 /**
- * THE VOLUME ON A SECOND SCREEN (0.18.0): the level drawn as the tray panel's arc (VolumeArc),
- * filled to the level and full at the volume limit, the number inside it, wherever a second
- * screen shows it: among the round buttons, where a tap opens the volume ring, and along the foot
- * of the screens over the page. On a phone held upright, minus, the level and plus share one
- * capsule, so the row under the transport reads as one control rather than three more circles.
+ * THE VOLUME ON A SECOND SCREEN (0.18.0): minus, the level and plus in one capsule wherever a
+ * second screen shows the volume (beside the transport, in a phone's row under it, along the foot
+ * of the screens over the page), mute a round button before it. The level is drawn as the tray
+ * panel's arc (VolumeArc), filled to the level and full at the volume limit, the number inside it;
+ * beside the transport a tap on it opens the volume ring. One control where three circles stood.
  */
 
 type Volume = NonNullable<DisplayControl["volume"]>;
 
+/** The capsule at a round button's size beside the transport (56px), or the controls bar's (44px:
+ *  a phone's row, the foot of the screens over the page). */
+type CapsuleSize = "side" | "bar";
+const CAPSULE: Record<CapsuleSize, { tall: string; step: string; level: string; icon: number }> = {
+  side: { tall: "h-14", step: "h-14 w-14", level: "h-14 w-14", icon: 22 },
+  bar: { tall: "h-11", step: "h-11 w-11", level: "h-11 w-10", icon: 18 },
+};
+
 /** The arc for a level as a second screen is told it: its percent where the streamer reports one,
  *  its steps (Control Bus) said with the arc left empty. */
-function LevelArc({ vol, size }: { vol: Volume; size: "side" | "bar" }): React.JSX.Element {
+function LevelArc({ vol, size }: { vol: Volume; size: CapsuleSize }): React.JSX.Element {
   return (
     <VolumeArc
       size={size}
@@ -29,80 +38,16 @@ function LevelArc({ vol, size }: { vol: Volume; size: "side" | "bar" }): React.J
   );
 }
 
-/** The level among the round buttons, in a button's face: a tap opens the ring, to turn as the
- *  streamer's knob turns. */
-export function LevelButton({
-  vol,
-  size,
-  open,
-  onVolume,
-}: {
-  vol: Volume;
-  size: DiscSize;
-  open: boolean;
-  onVolume(open: boolean): void;
-}): React.JSX.Element {
-  const level = vol.percent ?? vol.step ?? null;
-  return (
-    <button
-      type="button"
-      data-page-volume-level
-      aria-label={`Volume ${level ?? ""}, turn to change`}
-      onClick={() => onVolume(!open)}
-      className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
-    >
-      <span className={discFace(size, false)}>
-        <LevelArc vol={vol} size={size === "side" || size === "main" ? "side" : "bar"} />
-      </span>
-    </button>
-  );
-}
-
-/** THE VOLUME AMONG THE ROUND BUTTONS, on a tablet or a computer: mute, minus, the level in its arc
- *  (a tap opens the ring) and plus, at the buttons' size beside the transport. */
-export function VolumeDiscs({
-  vol,
-  open,
-  onVolume,
-}: {
-  vol: Volume;
-  open: boolean;
-  onVolume(open: boolean): void;
-}): React.JSX.Element {
-  const level = vol.percent ?? vol.step ?? null;
-  return (
-    <div data-page-volume className="flex items-center gap-1">
-      <MuteDisc muted={vol.muted === true} size="side" />
-      <Disc verb="volumeDown" label="Volume down" size="side">
-        <Minus size={22} />
-      </Disc>
-      {level != null && <LevelButton vol={vol} size="side" open={open} onVolume={onVolume} />}
-      <Disc verb="volumeUp" label="Volume up" size="side">
-        <Plus size={22} />
-      </Disc>
-    </div>
-  );
-}
-
-/** The level along the foot of the screens over the page, where it says and opens nothing. */
-export function LevelFace({ vol }: { vol: Volume }): React.JSX.Element {
-  return (
-    <span data-page-volume-level className="grid place-items-center p-1">
-      <span className={discFace("bar", false)}>
-        <LevelArc vol={vol} size="bar" />
-      </span>
-    </span>
-  );
-}
-
 /** One of the capsule's steps: a press's verb, one at a time, as a round button's. */
 function Step({
   verb,
   label,
+  size,
   children,
 }: {
   verb: ButtonVerb;
   label: string;
+  size: CapsuleSize;
   children: React.ReactNode;
 }): React.JSX.Element {
   const { press, busy } = useVerbPress();
@@ -113,16 +58,72 @@ function Step({
       aria-label={label}
       aria-busy={busy || undefined}
       onClick={() => press(verb)}
-      className="grid h-11 w-11 touch-manipulation place-items-center rounded-full text-ink [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-90 motion-reduce:transition-none"
+      className={cx(
+        "grid touch-manipulation place-items-center rounded-full text-ink [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-90 motion-reduce:transition-none",
+        CAPSULE[size].step,
+      )}
     >
       {children}
     </button>
   );
 }
 
-/** A PHONE'S VOLUME CAPSULE: minus, the level in its arc (a tap opens the ring) and plus, in one
- *  pill at the controls bar's height, beside the mute, sleep timer and power buttons. */
+/** THE VOLUME CAPSULE: minus, the level in its arc and plus, in one pill. The level opens the ring
+ *  where there is one to open (`onVolume`), and only says the level where there isn't (the foot of
+ *  the screens over the page). */
 export function VolumeCapsule({
+  vol,
+  size,
+  open = false,
+  onVolume,
+}: {
+  vol: Volume;
+  size: CapsuleSize;
+  open?: boolean;
+  onVolume?(open: boolean): void;
+}): React.JSX.Element {
+  const level = vol.percent ?? vol.step ?? null;
+  const { tall, level: slot, icon } = CAPSULE[size];
+  return (
+    <div
+      data-page-volume-capsule={size}
+      className={cx(
+        "flex items-center rounded-full bg-panel/85 shadow-lg ring-1 ring-edge backdrop-blur",
+        tall,
+      )}
+    >
+      <Step verb="volumeDown" label="Volume down" size={size}>
+        <Minus size={icon} />
+      </Step>
+      {level != null &&
+        (onVolume ? (
+          <button
+            type="button"
+            data-page-volume-level
+            aria-label={`Volume ${level}, turn to change`}
+            onClick={() => onVolume(!open)}
+            className={cx(
+              "grid place-items-center [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-95 motion-reduce:transition-none",
+              slot,
+            )}
+          >
+            <LevelArc vol={vol} size={size} />
+          </button>
+        ) : (
+          <span data-page-volume-level className={cx("grid place-items-center", slot)}>
+            <LevelArc vol={vol} size={size} />
+          </span>
+        ))}
+      <Step verb="volumeUp" label="Volume up" size={size}>
+        <Plus size={icon} />
+      </Step>
+    </div>
+  );
+}
+
+/** THE VOLUME BESIDE THE TRANSPORT, on a tablet or a computer: mute, then the capsule at the round
+ *  buttons' size. */
+export function VolumeRow({
   vol,
   open,
   onVolume,
@@ -131,29 +132,10 @@ export function VolumeCapsule({
   open: boolean;
   onVolume(open: boolean): void;
 }): React.JSX.Element {
-  const level = vol.percent ?? vol.step ?? null;
   return (
-    <div
-      data-page-volume-capsule
-      className="flex h-11 items-center rounded-full bg-panel/85 shadow-lg ring-1 ring-edge backdrop-blur"
-    >
-      <Step verb="volumeDown" label="Volume down">
-        <Minus size={18} />
-      </Step>
-      {level != null && (
-        <button
-          type="button"
-          data-page-volume-level
-          aria-label={`Volume ${level}, turn to change`}
-          onClick={() => onVolume(!open)}
-          className="grid h-11 w-10 place-items-center [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-95 motion-reduce:transition-none"
-        >
-          <LevelArc vol={vol} size="bar" />
-        </button>
-      )}
-      <Step verb="volumeUp" label="Volume up">
-        <Plus size={18} />
-      </Step>
+    <div data-page-volume className="flex items-center gap-2">
+      <MuteDisc muted={vol.muted === true} size="side" />
+      <VolumeCapsule vol={vol} size="side" open={open} onVolume={onVolume} />
     </div>
   );
 }

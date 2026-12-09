@@ -1,10 +1,10 @@
-import { Minus, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
+import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { deriveNowPlaying } from "@/lib/format";
 import { useStore } from "@/store";
 import { useControl } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
 import { Disc, MuteDisc } from "./pagePress";
-import { LevelFace } from "./PageVolume";
+import { VolumeCapsule } from "./PageVolume";
 import { useAbilities } from "./PageTransport";
 import { musicGoing } from "./rest";
 import { barShows, useBarRoom } from "./sheetBar";
@@ -29,7 +29,6 @@ export function PageSheetBar(): React.JSX.Element | null {
   const subtitle = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).subtitle);
   if (!barShows({ room, on, locked, state: control.state })) return null;
   const vol = control.volume;
-  const level = vol?.percent ?? vol?.step ?? null;
   return (
     <div
       data-page-sheet-bar
@@ -71,17 +70,13 @@ export function PageSheetBar(): React.JSX.Element | null {
           <SkipForward size={18} fill="currentColor" />
         </Disc>
       </div>
-      <div className="flex items-center justify-end gap-1" data-page-sheet-bar-volume>
+      <div className="flex items-center justify-end gap-2" data-page-sheet-bar-volume>
         {vol && (
           <>
             <MuteDisc muted={vol.muted === true} size="bar" />
-            <Disc verb="volumeDown" label="Volume down" size="bar">
-              <Minus size={18} />
-            </Disc>
-            {level != null && <LevelFace vol={vol} />}
-            <Disc verb="volumeUp" label="Volume up" size="bar">
-              <Plus size={18} />
-            </Disc>
+            {/* minus, the level and plus in one capsule, as beside the transport; the level here
+                says it and opens nothing (display/PageVolume) */}
+            <VolumeCapsule vol={vol} size="bar" />
           </>
         )}
       </div>

@@ -187,7 +187,7 @@ export function RemoteControls({
             <MuteDisc muted={vol.muted === true} size="bar" />
             {/* minus, the level and plus in one capsule, as the display layout's phone row has
                 them (display/PageVolume) */}
-            <VolumeCapsule vol={vol} open={volumeOpen} onVolume={onVolume} />
+            <VolumeCapsule vol={vol} size="bar" open={volumeOpen} onVolume={onVolume} />
           </>
         )}
         {sleep && (
