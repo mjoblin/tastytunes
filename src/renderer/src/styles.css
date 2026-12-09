@@ -1588,6 +1588,11 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page :is([data-liner-notes], [data-page-library], [data-page-radio]) > header > h1 {
     flex-basis: 100%;
     padding-right: 3.5rem;
+    /* as tall as the close and the way back beside it (44px), the title centered on them, so the
+       row under it starts the head's gap below their discs, not against them */
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
   }
   .display-page
     [data-sheet-slot]:has(> [data-page-sheet-back])
