@@ -67,7 +67,7 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
       <div data-display-server className="space-y-3">
         <Toggle
           label="Second screen"
-          hint="Show full-screen display mode in a web browser on a tablet or another computer on your network. Each screen can have its own scene and settings. Lyrics are looked up for each track, as on this computer."
+          hint="Show full-screen display mode in a web browser on a tablet, phone or another computer on your network. Each second screen keeps its own scene and settings."
           checked={on}
           onChange={(enabled) =>
             void save({ displayServer: { ...settings.displayServer, enabled } })
@@ -104,7 +104,8 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
             <div className="flex items-center justify-between gap-4">
               <div className="text-[11.5px] text-faint max-w-sm space-y-1">
                 <p>
-                  Open this address once on each screen. Anyone who has it can see what's playing.
+                  Open this address once on each screen. Anyone who has it can see what's playing,
+                  browse your library and read its Liner Notes.
                 </p>
                 {FIREWALL && <p data-display-firewall>{FIREWALL}</p>}
               </div>
@@ -124,13 +125,12 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
                 <QrCode text={status.url} label="QR code for the display's address" />
                 <div className="text-[11.5px] text-faint max-w-[16rem] space-y-2">
                   <p>Point the tablet's camera at the QR code to open the address.</p>
-                  <p>Turn off auto-lock on the tablet to keep its screen on.</p>
                   <p>
                     For a full-screen app with no browser bars, add it to the Home Screen from the
                     browser's Share menu.
                   </p>
                   <p>
-                    If the address stops working after a restart, give this computer a fixed address
+                    If the address stops working after a restart, give your computer a fixed address
                     in your router.
                   </p>
                 </div>
@@ -222,7 +222,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
         <div className="pl-4 ml-1 border-l-2 border-edge/50 space-y-2">
           <Toggle
             label="Volume buttons"
-            hint="Change the volume one step for each tap, up to the volume limit (when the streamer reports its level)."
+            hint="Change the volume from second screens, up to the volume limit."
             checked={settings.displayControlVolume}
             onChange={(displayControlVolume) => void save({ displayControlVolume })}
           />

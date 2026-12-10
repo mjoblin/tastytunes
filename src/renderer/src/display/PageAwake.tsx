@@ -45,7 +45,7 @@ export function AwakeCue(): React.JSX.Element {
       aria-live="polite"
       className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+1.25rem)] z-40 -translate-x-1/2 whitespace-nowrap rounded-full bg-panel/80 px-3.5 py-1.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur"
     >
-      Tap once to keep this screen on
+      Tap anywhere to keep this screen on
     </div>
   );
 }

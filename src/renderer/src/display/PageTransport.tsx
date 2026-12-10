@@ -681,12 +681,12 @@ export function ControlsSetting(): React.JSX.Element | null {
   if (control.state === "off") return null;
   const hint =
     control.state === "declined"
-      ? "TastyTunes didn't allow this screen. It can be allowed in TastyTunes, in Settings › Second screen."
+      ? "TastyTunes didn't allow this screen. To allow it, open Settings › Second screen in TastyTunes."
       : control.state === "asking"
         ? "Waiting for TastyTunes to allow this screen."
         : control.state === "ask"
-          ? "The first tap on a button asks TastyTunes to allow this screen."
-          : "Locked, a touch shows only these settings and full screen.";
+          ? "Tap any button to ask TastyTunes to allow this screen."
+          : "Lock hides the playback buttons on this screen.";
   return (
     <div data-page-controls-setting className="border-t border-edge text-[14px] text-dim">
       {/* the controls bar's switch beside Lock, in the one Controls row (a row of its own, "Screens",
@@ -696,7 +696,7 @@ export function ControlsSetting(): React.JSX.Element | null {
         label="Controls"
         hint={
           room && (control.state === "allowed" || control.state === "ask")
-            ? `${hint} The controls bar runs along the foot of Liner Notes, the Library and Radio.`
+            ? `${hint} The controls bar shows playback buttons at the bottom of Liner Notes, the Library and Radio.`
             : hint
         }
       >
@@ -717,7 +717,7 @@ export function ControlsSetting(): React.JSX.Element | null {
         <SettingLine
           touch
           label="Remote"
-          hint="Held upright, the buttons stay up, with the queue, presets, playlists, favorites, Library and Radio a tap away."
+          hint="Use the phone as a remote when it's held upright, with the playback buttons always showing."
         >
           <label className="flex items-center gap-2.5">
             <Switch size="lg" checked={remoteOn} onChange={setRemote} />

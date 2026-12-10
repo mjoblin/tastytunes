@@ -314,7 +314,7 @@ function OtherScreensLine({ on, open }: { on: boolean; open(): void }): React.JS
     >
       {on
         ? "Second screen is on. Its address is in "
-        : "To show this on a tablet or another computer, turn on Second screen in "}
+        : "To show this on a tablet or another computer, turn it on in "}
       <Path to={{ settings: "second-screen" }} go={open} />.
     </p>
   );
@@ -533,7 +533,7 @@ export function SyncRow({
       {host === "display" && (
         <SettingLine
           label="Show"
-          hint="The track's name, the time, the track's progress along the bottom, and its source and format under the cover."
+          hint="Choose what's displayed along with the scene."
           touch={touch}
         >
           <label className={labelled}>
@@ -599,7 +599,7 @@ export function SyncRow({
       {host === "display" && (
         <SettingLine
           label="Text"
-          hint="The size of the track's name and artist under the cover, and of the line being sung."
+          hint="The size of the track name, artist and lyrics."
           touch={touch}
         >
           <div data-display-text-size>
