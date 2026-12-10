@@ -68,7 +68,9 @@ function scales(step: (pools: MediaIndexPools[]) => unknown, budgetMs: number): 
   expect(t50 / t5, `${(t50 / t5).toFixed(1)}x from 5,000 to 50,000`).toBeLessThan(25);
 }
 
-describe("the Library at 50,000 tracks", () => {
+// each step runs three times at each size, so a test's wall time is several of its budgets: about
+// 4 s on a Windows runner for the tallies, too near the default 5 s. The budgets stay the checks.
+describe("the Library at 50,000 tracks", { timeout: 30_000 }, () => {
   it("the fixture is the size it says, with its copies", () => {
     expect(large[0].tracks).toHaveLength(50_000);
     expect(large[0].albums).toHaveLength(5_000);
