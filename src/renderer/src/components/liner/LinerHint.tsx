@@ -29,7 +29,15 @@ const ASKS: Record<LinerHintId, { before: string; after: string }> = {
  * Its × puts it away for good (the app's settings; a second screen keeps its own), until what it
  * asks for is switched on and off again. The caller says when it applies.
  */
-export function LinerHint({ id }: { id: LinerHintId }): React.JSX.Element | null {
+export function LinerHint({
+  id,
+  after,
+}: {
+  id: LinerHintId;
+  /** What it's for, where the place it's shown needs saying (Settings › Second screen's "on
+   *  second screens"); the same hint otherwise, put away with it. */
+  after?: string;
+}): React.JSX.Element | null {
   const page = onDisplayPage();
   const hidden = useStore((s) => s.settings.linerHintsHidden);
   const saveSettings = useStore((s) => s.saveSettings);
@@ -65,7 +73,7 @@ export function LinerHint({ id }: { id: LinerHintId }): React.JSX.Element | null
             Settings › Connections
           </button>
         )}{" "}
-        {ask.after}
+        {after ?? ask.after}
       </p>
       <button
         type="button"

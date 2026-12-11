@@ -469,6 +469,11 @@ export interface TastyTunesApi {
     fanartKey: { saved: boolean; ends: string | null };
     discogsToken: { saved: boolean; ends: string | null };
   }>;
+  /** Whether the reader's own fanart.tv key and Discogs token are saved, yes or no and nothing
+   *  more (0.18.0-rc.2), for the Liner Notes hints that ask for one, in a window and on a second
+   *  screen (a page read, shared/pageReads); the store's status, with how each one ends, stays a
+   *  window's (secretsStatus). */
+  keysSaved(): Promise<{ fanartKey: boolean; discogsToken: boolean }>;
   /** Save a personal fanart.tv key once fanart.tv takes it (refused: not saved; unreachable:
    *  saved, unchecked), or forget it (null). 0.13.0 round 11. */
   setFanartKey(key: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
@@ -863,6 +868,7 @@ export const IPC = {
   fetchLyrics: "tt:fetchLyrics",
   lbValidate: "tt:lbValidate",
   secretsStatus: "tt:secretsStatus",
+  keysSaved: "tt:keysSaved",
   setLbToken: "tt:setLbToken",
   mcpTokenReveal: "tt:mcpTokenReveal",
   mcpTokenNew: "tt:mcpTokenNew",
