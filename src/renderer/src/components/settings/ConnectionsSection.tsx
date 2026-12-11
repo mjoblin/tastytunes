@@ -27,8 +27,9 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
               notes below, and the scrobble switch waits on the token here */}
       <SettingsCard mark="data-connections-keys">
         {/* the info mark hangs beside the first line in a box one line tall (1lh), so that
-            line is no taller than the rest and the wrapped lines start under the text */}
-        <p className="flex gap-1.5 text-[11.5px] text-accent max-w-md">
+            line is no taller than the rest and the wrapped lines start under the text; boxed in
+            the accent, as no other settings line is, since what the keys add is easy to miss */}
+        <p className="flex gap-1.5 rounded-lg ring-1 ring-accent/50 px-3 py-2.5 text-[11.5px] text-accent">
           <span aria-hidden className="flex h-[1lh] shrink-0 items-center" data-keys-info>
             <Info size={12} strokeWidth={2} />
           </span>
