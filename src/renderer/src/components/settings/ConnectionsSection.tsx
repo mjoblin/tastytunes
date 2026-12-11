@@ -19,12 +19,13 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
   const lb = useLbToken();
   return (
     <section className="space-y-3">
-      {/* THE KEYS FIRST, TOGETHER (0.19.0): the three a reader makes at a service's site, which
-              add the most when they're there, were spread between the switches they belong to.
+      {/* THE KEYS FIRST, TOGETHER (0.18.0-rc.2): the three a reader makes at a service's site,
+              which add the most when they're there, were spread between the switches they belong
+              to; its line in the accent, so it is read first.
               Each row still says what it adds; the fanart.tv and Discogs rows wait on Liner
               notes below, and the scrobble switch waits on the token here */}
       <SettingsCard mark="data-connections-keys">
-        <p className="text-[11.5px] text-faint max-w-md">
+        <p className="text-[11.5px] text-accent max-w-md">
           Keys from these services add many more artist logos and photos, an edition&apos;s details
           on the Liner Notes screen, and scrobbling to ListenBrainz. An account at each is free.
         </p>
