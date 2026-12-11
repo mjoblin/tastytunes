@@ -2,7 +2,11 @@
 // each tab its own section, as Libraries, History, Updates, Schedules and AI agents already were).
 import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
-import { ListenBrainzSection } from "@/components/settings/ListenBrainzSection";
+import {
+  ListenBrainzTokenRow,
+  ScrobbleToggle,
+  useLbToken,
+} from "@/components/settings/ListenBrainzRows";
 import {
   CacheRow,
   SettingsCard,
@@ -11,12 +15,28 @@ import {
 } from "@/components/settings/SettingsKit";
 
 export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.Element {
+  // one state for the ListenBrainz token's row in the first card and the switch it unlocks in the second
+  const lb = useLbToken();
   return (
     <section className="space-y-3">
+      {/* THE KEYS FIRST, TOGETHER (0.19.0): the three a reader makes at a service's site, which
+              add the most when they're there, were spread between the switches they belong to.
+              Each row still says what it adds; the fanart.tv and Discogs rows wait on Liner
+              notes below, and the scrobble switch waits on the token here */}
+      <SettingsCard mark="data-connections-keys">
+        <p className="text-[11.5px] text-faint max-w-md">
+          Keys from these services add many more artist logos and photos, an edition&apos;s details
+          on the Liner Notes screen, and scrobbling to ListenBrainz. An account at each is free.
+        </p>
+        <FanartKeyRow lookups={settings.artistInfo} />
+        <DiscogsTokenRow lookups={settings.artistInfo} />
+        <ListenBrainzTokenRow lb={lb} scrobbling={settings.lbEnabled} />
+      </SettingsCard>
+
       {/* everything here talks to a service outside the LAN — each row says
               exactly what leaves the machine, and off always means zero requests */}
-      <SettingsCard>
-        {/* said once for the tab, where each row had ended on it */}
+      <SettingsCard mark="data-connections-switches">
+        {/* said once for the switches, where each row had ended on it */}
         <p className="text-[11.5px] text-faint max-w-md">
           These use services on the internet. Each one says what it sends, and nothing is sent while
           it&apos;s off.
@@ -35,10 +55,6 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
           onChange={(artistInfo) => void save({ artistInfo })}
         />
 
-        <FanartKeyRow lookups={settings.artistInfo} />
-
-        <DiscogsTokenRow lookups={settings.artistInfo} />
-
         <Toggle
           label="Missing album art"
           hint="Fills in album art your media server doesn't have, and shows an album's booklet and the covers of an artist's other albums on the Liner Notes screen. For internet radio, it also finds the song's cover. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
@@ -53,7 +69,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
           onChange={(radioDirectory) => void save({ radioDirectory })}
         />
 
-        <ListenBrainzSection settings={settings} save={save} />
+        <ScrobbleToggle lb={lb} settings={settings} save={save} />
 
         <CacheRow />
       </SettingsCard>

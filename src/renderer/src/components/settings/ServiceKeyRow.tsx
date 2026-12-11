@@ -37,7 +37,7 @@ export function ServiceKeyRow({
       .catch(() => {});
   }, [spec.id]);
   useEffect(() => refresh(), [refresh]);
-  const said = !lookups ? `Turn on Liner notes above to use a ${spec.title}.` : hint;
+  const said = !lookups ? `Turn on Liner notes below to use a ${spec.title}.` : hint;
   const kept =
     stored?.saved && !stored.encrypted
       ? ` This system has no keyring, so the ${spec.noun} is kept unencrypted in a file only your account can read.`
