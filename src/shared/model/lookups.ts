@@ -461,7 +461,8 @@ export interface DiscogsPressing {
 /** What kind of album MusicBrainz files a release group as, by its secondary types: a studio album
  *  has none; a live compilation is live; anything else MusicBrainz names (a soundtrack, a remix
  *  album, a mixtape) is other. */
-export type AlbumKind = "studio" | "live" | "compilation" | "demo" | "other";
+export const ALBUM_KINDS = ["studio", "live", "compilation", "demo", "other"] as const;
+export type AlbumKind = (typeof ALBUM_KINDS)[number];
 
 export interface ArtistAlbum {
   /** The release group's id. */

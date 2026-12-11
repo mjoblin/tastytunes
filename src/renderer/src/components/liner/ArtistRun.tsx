@@ -19,7 +19,11 @@ import { useAlbumOpen } from "./AlbumCard";
  * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
  * same-named one), the ones the library has in color and the rest dimmed. Kinds of album are
  * toggles with their counts (studio albums at first, the choice kept for every artist in
- * settings). An album the library has holds the screen on it (main knows a copy by the release it
+ * settings, and on a second screen kept by that screen, display/pageSettings). YOUR ALBUMS ALWAYS
+ * SHOW (0.19.0): the kinds choose which missing albums show, never which of yours, so an album the
+ * library has is on the shelf whatever is chosen, one of a kind not chosen with its kind named
+ * under its title (an artist held only by a live album or a compilation had shown nothing of
+ * theirs, its one sign a link under the shelf). An album the library has holds the screen on it (main knows a copy by the release it
  * was matched to, so a title spelled otherwise is still yours), and a missing one holds it on that
  * album's own page, with nothing to play (useAlbumOpen). Covers (main's, ArtistAlbum.cover): yours from the library, asking nothing; a
  * missing one's from the Cover Art Archive by its release group, only with Missing album art on,
@@ -43,11 +47,14 @@ export function ArtistRun({
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
   if (!albums?.length) return null;
-  const list = albums.filter((a) => shown.includes(a.kind));
-  const have = list.filter((a) => a.copy).length;
+  // the shelf: the kinds chosen, and every album the library has whatever its kind
+  const list = albums.filter((a) => shown.includes(a.kind) || a.copy != null);
+  // the count: of the kinds chosen
+  const counted = albums.filter((a) => shown.includes(a.kind));
+  const have = counted.filter((a) => a.copy).length;
   // WHAT YOU HOLD OF THE KINDS NOT SHOWN (0.18.0): "0 of 9 studio albums" read as none of theirs
-  // where the one album held was a compilation, its chip off; each such kind named after the count,
-  // a tap showing it
+  // where the one album held was a compilation, its chip off; each such kind named after the
+  // count (0.19.0: those albums are on the shelf now, so the words are no longer a tap)
   const heldElsewhere = present
     .filter((k) => !shown.includes(k))
     .map((k) => ({ k, n: albums.filter((a) => a.kind === k && a.copy).length }))
@@ -86,6 +93,8 @@ export function ArtistRun({
         {list.map((a) => {
           const owned = a.copy != null;
           const named = a.note ? `${a.title} (${a.note})` : a.title;
+          // one of yours of a kind not chosen says which, so it's plain why it's here
+          const kindNamed = shown.includes(a.kind) ? null : TAG[a.kind];
           return (
             <li
               key={a.id}
@@ -129,6 +138,14 @@ export function ArtistRun({
                 >
                   {a.title}
                 </span>
+                {kindNamed && (
+                  <span
+                    className="text-[11px] leading-snug text-faint truncate"
+                    data-liner-run-kind-named={a.kind}
+                  >
+                    {kindNamed}
+                  </span>
+                )}
                 {a.note && (
                   <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
                 )}
@@ -138,18 +155,13 @@ export function ArtistRun({
         })}
       </ol>
       <div className="text-[12px] text-faint">
-        <span data-liner-run-have={have}>{`${have} of ${list.length}${noun} in your library`}</span>
+        <span
+          data-liner-run-have={have}
+        >{`${have} of ${counted.length}${noun} in your library`}</span>
         {heldElsewhere.map(({ k, n }, i) => (
           <Fragment key={k}>
             {i === 0 ? ", and " : ", "}
-            <button
-              type="button"
-              onClick={() => toggle(k)}
-              data-liner-run-held={k}
-              className="text-dim underline decoration-edge2 underline-offset-2 hover:text-ink"
-            >
-              {`${n} ${n === 1 ? ONE[k] : NOUN[k]}`}
-            </button>
+            <span data-liner-run-held={k}>{`${n} ${n === 1 ? ONE[k] : NOUN[k]}`}</span>
           </Fragment>
         ))}
       </div>
@@ -171,6 +183,14 @@ const ONE: Record<AlbumKind, string> = {
   compilation: "compilation",
   demo: "demo",
   other: "other album",
+};
+/** An album's kind, named under its title when the kind isn't among those chosen. */
+const TAG: Record<AlbumKind, string> = {
+  studio: "Studio album",
+  live: "Live",
+  compilation: "Compilation",
+  demo: "Demo",
+  other: "Other",
 };
 const NOUN: Record<AlbumKind, string> = {
   studio: "studio albums",
