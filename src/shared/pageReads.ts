@@ -157,6 +157,9 @@ const ROWS = {
     refresh: 1,
     args: [trackQuery, maybe(flag)],
   },
+  // whether the fanart.tv key and the Discogs token are saved, two yes-or-nos (never the store's
+  // status, which says how each ends), for the Liner Notes hints that ask for one
+  keysSaved: { cost: "held", listening: false, refresh: null, args: [] },
   libraryArtByKeys: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   listeningYear: { cost: "held", listening: true, refresh: null, args: [year] },
   listeningYears: { cost: "held", listening: true, refresh: null, args: [] },

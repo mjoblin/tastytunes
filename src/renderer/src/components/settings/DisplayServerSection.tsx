@@ -9,6 +9,8 @@ import type { DisplayStatus } from "@shared/ipc";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { HeaderChip } from "@/components/chrome/Chrome";
+import { LinerHint } from "@/components/liner/LinerHint";
+import { useKeySaved } from "@/components/liner/useKeySaved";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { QrCode } from "@/components/settings/QrCode";
 import { maskedAddress } from "@/lib/displayAddress";
@@ -152,9 +154,27 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
             />
           </SettingRow>
         )}
+        {on && <ConnectionsHint notesOn={settings.artistInfo} />}
       </div>
     </SettingsCard>
   );
+}
+
+/**
+ * WHAT SECOND SCREENS COULD SHOW (0.18.0-rc.2): Liner Notes and its pictures on a second screen
+ * come from Settings › Connections, as in the window, so the card ends on the Liner Notes hint the
+ * Gallery would show (LinerHint, the same hint and put away with it): Liner notes off, else no
+ * fanart.tv key, said for second screens. Nothing while both are there.
+ */
+function ConnectionsHint({ notesOn }: { notesOn: boolean }): React.JSX.Element | null {
+  const fanart = useKeySaved("fanartKey");
+  if (!notesOn) return <LinerHint id="notes-off" after="to show Liner Notes on second screens." />;
+  return fanart === false ? (
+    <LinerHint
+      id="fanart"
+      after="for backdrops, album discs and many more artist logos on second screens."
+    />
+  ) : null;
 }
 
 /** What a New address says in the card (NewAddress). */

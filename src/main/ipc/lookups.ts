@@ -22,7 +22,7 @@ import type {
 import { TIES_SHOWN } from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
-import { encryptsHere, getSecret, secretHint, setSecret } from "../data/secrets";
+import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
 import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
 import { artHostTrust, fetchArtDataUrl } from "../lookups/artFetch";
 import { localOnly } from "../lookups/fetchGuard";
@@ -222,6 +222,12 @@ export function registerLookupsIpc(): void {
     mcpToken: await secretHint("mcpToken"),
     fanartKey: await secretHint("fanartKey"),
     discogsToken: await secretHint("discogsToken"),
+  }));
+  // whether the two Liner Notes keys are saved, and nothing else of them: a second screen asks
+  // it too (shared/pageReads), for the hints that ask for one
+  handle(IPC.keysSaved, () => ({
+    fanartKey: hasSecret("fanartKey"),
+    discogsToken: hasSecret("discogsToken"),
   }));
   // a personal fanart.tv key (0.13.0 round 11): checked with fanart.tv before it is kept; a key
   // it refuses is not kept, one it could not be asked about is (checked again in use)
