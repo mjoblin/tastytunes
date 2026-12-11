@@ -7,7 +7,7 @@ import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
  * other than the one TastyTunes shows (the lyrics on a tablet across the room, say), and set the
  * scenes' display-wide settings its own way (the glass's flicker, the corners, the lyric line, the
  * drops, the sync with the sound, which a screen across the network may want to differ), and choose
- * the kinds of album Liner Notes' Discography shows (0.19.0). Kept in
+ * the kinds of album Liner Notes' Discography shows (0.18.0-rc.2). Kept in
  * this browser only and never sent to the app: the page has no way back (the plan's rule 5, a
  * choice made on the page stays on the page). A setting the screen hasn't set is the app's.
  */

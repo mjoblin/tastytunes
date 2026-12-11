@@ -20,7 +20,7 @@ import { useAlbumOpen } from "./AlbumCard";
  * same-named one), the ones the library has in color and the rest dimmed. Kinds of album are
  * toggles with their counts (studio albums at first, the choice kept for every artist in
  * settings, and on a second screen kept by that screen, display/pageSettings). YOUR ALBUMS ALWAYS
- * SHOW (0.19.0): the kinds choose which missing albums show, never which of yours, so an album the
+ * SHOW (0.18.0-rc.2): the kinds choose which missing albums show, never which of yours, so an album the
  * library has is on the shelf whatever is chosen, one of a kind not chosen with its kind named
  * under its title (an artist held only by a live album or a compilation had shown nothing of
  * theirs, its one sign a link under the shelf). An album the library has holds the screen on it (main knows a copy by the release it
@@ -54,7 +54,7 @@ export function ArtistRun({
   const have = counted.filter((a) => a.copy).length;
   // WHAT YOU HOLD OF THE KINDS NOT SHOWN (0.18.0): "0 of 9 studio albums" read as none of theirs
   // where the one album held was a compilation, its chip off; each such kind named after the
-  // count (0.19.0: those albums are on the shelf now, so the words are no longer a tap)
+  // count (0.18.0-rc.2: those albums are on the shelf now, so the words are no longer a tap)
   const heldElsewhere = present
     .filter((k) => !shown.includes(k))
     .map((k) => ({ k, n: albums.filter((a) => a.kind === k && a.copy).length }))
