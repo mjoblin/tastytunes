@@ -24,8 +24,22 @@ export interface SectionProps {
 
 /** A settings card: its ring, its ground and its rows' spacing, the look's one home (0.16.0's tidy;
  *  ten copies of the class list before). */
-export function SettingsCard({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-5">{children}</div>;
+export function SettingsCard({
+  children,
+  mark,
+}: {
+  children: React.ReactNode;
+  /** A data attribute naming the card, for the suite ("data-connections-keys"). */
+  mark?: `data-${string}`;
+}): React.JSX.Element {
+  return (
+    <div
+      {...(mark ? { [mark]: "" } : {})}
+      className="rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-5"
+    >
+      {children}
+    </div>
+  );
 }
 
 export const fmtBytes = (b: number): string =>
