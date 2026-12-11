@@ -1,5 +1,6 @@
 // THE CONNECTIONS TAB (moved out of SettingsScreen.tsx as it was, 0.16.0's tidy before the design pass:
 // each tab its own section, as Libraries, History, Updates, Schedules and AI agents already were).
+import { Info } from "lucide-react";
 import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
 import {
@@ -25,9 +26,17 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
               Each row still says what it adds; the fanart.tv and Discogs rows wait on Liner
               notes below, and the scrobble switch waits on the token here */}
       <SettingsCard mark="data-connections-keys">
-        <p className="text-[11.5px] text-accent max-w-md">
-          Keys from these services add many more artist logos and photos, an edition&apos;s details
-          on the Liner Notes screen, and scrobbling to ListenBrainz. An account at each is free.
+        {/* the info mark hangs beside the first line in a box one line tall (1lh), so that
+            line is no taller than the rest and the wrapped lines start under the text */}
+        <p className="flex gap-1.5 text-[11.5px] text-accent max-w-md">
+          <span aria-hidden className="flex h-[1lh] shrink-0 items-center" data-keys-info>
+            <Info size={12} strokeWidth={2} />
+          </span>
+          <span>
+            Keys from these services add many more artist logos and photos, an edition&apos;s
+            details on the Liner Notes screen, and scrobbling to ListenBrainz. An account at each is
+            free.
+          </span>
         </p>
         <FanartKeyRow lookups={settings.artistInfo} />
         <DiscogsTokenRow lookups={settings.artistInfo} />
