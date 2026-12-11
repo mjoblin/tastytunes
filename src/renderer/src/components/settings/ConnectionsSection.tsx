@@ -35,8 +35,9 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
           </span>
           <span>
             Keys from these services add many more artist logos and photos, an edition&apos;s
-            details on the Liner Notes screen, and scrobbling to ListenBrainz. An account at each is
-            free.
+            details on the Liner Notes screen, and scrobbling to ListenBrainz. If you add only one,
+            make it fanart.tv&apos;s, since its pictures are shown in the most places. An account at
+            each is free.
           </span>
         </p>
         <FanartKeyRow lookups={settings.artistInfo} />
