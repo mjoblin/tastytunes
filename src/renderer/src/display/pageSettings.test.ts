@@ -30,6 +30,31 @@ afterEach(() => {
   drawsScenes(true);
 });
 
+describe("the Discography's kinds on a screen", () => {
+  it("are the app's until a chip is tapped here, then this screen's, outlasting the app's pushes", () => {
+    store();
+    expect(forThisPage(app).linerAlbumKinds).toEqual(["studio"]);
+    keepOwn({ linerAlbumKinds: ["studio", "live"] });
+    // the app's next push carries its own choice; the screen's stands over it
+    expect(forThisPage({ ...app, linerAlbumKinds: ["studio"] }).linerAlbumKinds).toEqual([
+      "studio",
+      "live",
+    ]);
+  });
+
+  it("keeps only real kinds, and isn't among the scenes' settings a screen lets go of", () => {
+    store();
+    keepOwn({
+      linerAlbumKinds: ["studio", "bootleg"] as unknown as AppSettings["linerAlbumKinds"],
+    });
+    expect(ownSettings().linerAlbumKinds).toBeUndefined();
+    keepOwn({ linerAlbumKinds: ["compilation"] });
+    forgetOwn(ALL_SCENES_KEYS);
+    expect(ownSettings().linerAlbumKinds).toEqual(["compilation"]);
+    expect(ALL_SCENES_KEYS).not.toContain("linerAlbumKinds");
+  });
+});
+
 describe("what a screen keeps for itself", () => {
   it("shows the app's until the screen sets its own, and the app's again once let go", () => {
     store();

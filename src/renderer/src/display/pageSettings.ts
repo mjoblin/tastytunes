@@ -1,4 +1,4 @@
-import { DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
+import { ALBUM_KINDS, DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
 
@@ -6,7 +6,8 @@ import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
  * WHAT A SCREEN KEEPS FOR ITSELF (0.17.0, Display on other screens): a screen can show a scene
  * other than the one TastyTunes shows (the lyrics on a tablet across the room, say), and set the
  * scenes' display-wide settings its own way (the glass's flicker, the corners, the lyric line, the
- * drops, the sync with the sound, which a screen across the network may want to differ). Kept in
+ * drops, the sync with the sound, which a screen across the network may want to differ), and choose
+ * the kinds of album Liner Notes' Discography shows (0.19.0). Kept in
  * this browser only and never sent to the app: the page has no way back (the plan's rule 5, a
  * choice made on the page stays on the page). A setting the screen hasn't set is the app's.
  */
@@ -14,8 +15,8 @@ const KEY = "tastytunes.display";
 
 const isBool = (v: unknown): boolean => typeof v === "boolean";
 const SCENE_IDS = new Set<string>(SCENE_TEXT.map((s) => s.id));
-/** The settings a screen may keep, each with what a kept value may be. */
-const OWN = {
+/** The scenes' settings a screen may keep, each with what a kept value may be. */
+const SCENES = {
   displayScene: (v: unknown) => typeof v === "string" && SCENE_IDS.has(v),
   displayFinish: (v: unknown) => v === "plain" || v === "cathode",
   displayCathodeCurve: (v: unknown) => v === "gentle" || v === "deep",
@@ -32,6 +33,13 @@ const OWN = {
   displayLyrics: isBool,
   displayDrops: (v: unknown) => v === "off" || v === "loose" || v === "normal" || v === "strict",
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
+} satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
+/** Every setting a screen may keep: the scenes', and the kinds of album Liner Notes' Discography
+ *  shows (ArtistRun's chips), which otherwise went back to the app's at its next settings push. */
+const OWN = {
+  ...SCENES,
+  linerAlbumKinds: (v: unknown) =>
+    Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 
@@ -104,9 +112,11 @@ const VIEW_FIRST: Record<ListTab, ListView> = {
 /** Every setting a screen may keep. */
 export const OWN_KEYS = Object.keys(OWN) as OwnKey[];
 type Own = Partial<Pick<AppSettings, OwnKey>>;
-/** The scenes' display-wide settings (the window's All scenes, and the lyric line): every kept
- *  key but the scene. */
-export const ALL_SCENES_KEYS = OWN_KEYS.filter((k) => k !== "displayScene");
+/** The scenes' display-wide settings (the window's All scenes, and the lyric line): every
+ *  scene key but the scene. */
+export const ALL_SCENES_KEYS = (Object.keys(SCENES) as OwnKey[]).filter(
+  (k) => k !== "displayScene",
+);
 
 // what this screen keeps when the browser's storage refuses it (a private window), for the
 // page's life
