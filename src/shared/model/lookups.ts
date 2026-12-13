@@ -104,8 +104,13 @@ export interface BandMember {
   ended: boolean;
   /** Their instruments and voice as MusicBrainz names them ("lead vocals", "drums (drum set)"). */
   roles: string[];
-  /** An additional member: on tour, or alongside the band rather than in it. */
+  /** An additional member: on tour, or alongside the band rather than in it (a supporting
+   *  musician is one too). */
   additional: boolean;
+  /** A supporting musician, never a member: MusicBrainz's way of entering a touring player (Iron
+   *  Maiden's keyboardist on tour since 1988). Absent on a lineup saved before they were read:
+   *  asked again when someone looks. */
+  supporting?: boolean;
   /** The name the band credits them under in this stint, where MusicBrainz records one that isn't
    *  their own (a stage persona: Ghost's singer as Papa Emeritus II); null where it records none.
    *  Absent on a lineup saved before it was read: asked again when someone looks. */
