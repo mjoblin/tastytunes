@@ -1474,6 +1474,10 @@ describe("the covers past the streamer's picture", () => {
       artist: "Sam Fender feat. Olivia Dean",
       song: "Rein Me In",
     });
+    // a station that sends its song's artist apart: the line the page splits
+    const apart = station("It Wasn't Me");
+    (apart.playState?.metadata as { artist?: string }).artist = "Shaggy";
+    expect(playingRadioSong(apart)).toEqual({ artist: "Shaggy", song: "It Wasn't Me" });
     // a show's name, the station's own message, or nothing announced: no song
     expect(playingRadioSong(station("Breakfast with the Team"))).toBeNull();
     expect(playingRadioSong(station(null))).toBeNull();

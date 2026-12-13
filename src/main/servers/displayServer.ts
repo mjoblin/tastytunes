@@ -19,7 +19,7 @@ import {
   type DisplayVerbArgs,
 } from "@shared/displayControl";
 import { isKeptArt } from "@shared/artUrl";
-import { splitRadioTitle } from "@shared/elsewhere";
+import { splitRadioTitle, stationSongLine } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
   PAGE_READS_HELD,
@@ -413,7 +413,8 @@ export function playingRadioSong(snap: Snapshot): { artist: string; song: string
   const md = snap.playState?.metadata;
   const d = snap.nowPlaying?.display;
   const radio = /radio/i.test(md?.class ?? d?.class ?? "") || md?.station != null;
-  const text = md?.title ?? d?.line2 ?? null;
+  // the line as the window shows it (shared/elsewhere stationSongLine): an artist sent apart joined
+  const text = stationSongLine(md, d);
   if (!radio || !text) return null;
   const { artist, song } = splitRadioTitle(text, null);
   return artist && song ? { artist, song } : null;

@@ -88,6 +88,44 @@ export function splitRadioTitle(
     : { artist: null, song: title.trim() };
 }
 
+/** Letters and digits alone, lower-cased: how a radio line's artist is looked for in its title. */
+const loose = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * A STATION'S SONG AS ONE LINE (0.18.0-rc.2): most stations announce a song as one "Artist - Song"
+ * title, which the song covers, the lyrics and the heart read; some send the artist apart (a
+ * station heard through its own player's stream: "It Wasn't Me", artist "Shaggy"), and the line
+ * showed the song alone and nothing could split it. The artist goes before the song unless the
+ * title already names it or the artist is the station's own name.
+ */
+export function radioLine(
+  title: string | null,
+  artist: string | null,
+  station: string | null,
+): string | null {
+  const who = artist?.trim();
+  if (!title || !who || !loose(who)) return title;
+  if (loose(title).includes(loose(who)) || (station && loose(station) === loose(who))) return title;
+  return `${who} - ${title}`;
+}
+
+/**
+ * THE PLAYING STATION'S SONG LINE from what the streamer reports (play_state's metadata, else
+ * now_playing's lines): ONE rule for the window's Now Playing (lib/format) and the display server's
+ * check of a page's cover ask (playingRadioSong), which had kept its own reading of the title
+ * alone and refused every cover a page asked for a station that sends its artist apart.
+ */
+export function stationSongLine(
+  md: { title?: string | null; artist?: string | null; station?: string | null } | null | undefined,
+  display: { line1?: string | null; line2?: string | null } | null | undefined,
+): string | null {
+  return radioLine(
+    md?.title ?? display?.line2 ?? null,
+    md?.artist ?? null,
+    md?.station ?? display?.line1 ?? null,
+  );
+}
+
 /** A tally of names, read back most-counted first. */
 class Tally {
   private counts = new Map<string, number>();
