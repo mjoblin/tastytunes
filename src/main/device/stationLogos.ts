@@ -83,6 +83,17 @@ export function playStateWithLogo(
   return logo ? { ...playState, metadata: { ...md, art_url: logo } } : playState;
 }
 
+/** The logo the playing station is passed on with, or null where it carries none (its own
+ *  picture, now_playing's, no logo kept, not a station). */
+export function logoFill(
+  playState: ZonePlayState | null | undefined,
+  nowPlaying: ZoneNowPlaying | null | undefined,
+  logoOf: LogoOf,
+): string | null {
+  const filled = playStateWithLogo(playState, nowPlaying, logoOf);
+  return filled && filled !== playState ? (filled.metadata?.art_url ?? null) : null;
+}
+
 /** The presets with a station's logo on each that has no picture of its own: otherwise the same
  *  object. */
 export function presetsWithLogos(

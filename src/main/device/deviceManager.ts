@@ -63,6 +63,7 @@ import { decorateRecents } from "../lookups/recentArt";
 import { listeningRecord } from "../data/listeningRecord";
 import { getFavorites } from "../data/favorites";
 import {
+  logoFill,
   logoOfFrom,
   playStateWithLogo,
   presetsWithLogos,
@@ -824,7 +825,14 @@ export class DeviceManager {
         const nowPlaying = data as ZoneNowPlaying;
         this.sourceChanged((data as ZoneNowPlaying).source?.id);
         this.noteHeld();
-        return this.push({ kind: "nowPlaying", data: nowPlaying });
+        this.push({ kind: "nowPlaying", data: nowPlaying });
+        // a station's logo stands only where now_playing has no picture either: its picture
+        // clearing after the station's play_state was passed on (the last album's, a moment
+        // late) passes the station on again, with the logo
+        const ps = this.cache.playState;
+        if (ps && logoFill(ps, nowPlaying, this.logoOf()) !== this.filledLogo)
+          this.push({ kind: "playState", data: ps });
+        return;
       }
       case "/zone/state": {
         const zoneState = data as ZoneState;
@@ -1153,14 +1161,19 @@ export class DeviceManager {
     return logoOfFrom(getSettings().stationLogos, getFavorites());
   }
 
+  /** The logo the playing station was last passed on with (null for none). */
+  private filledLogo: string | null = null;
+
   /** The playing station and the presets as passed on: a station's logo where the streamer gave
    *  no picture (device/stationLogos); the cache keeps what the streamer said. */
   private withLogos(msg: PushMessage): PushMessage {
-    if (msg.kind === "playState")
+    if (msg.kind === "playState") {
+      this.filledLogo = logoFill(msg.data, this.cache.nowPlaying, this.logoOf());
       return {
         ...msg,
         data: playStateWithLogo(msg.data, this.cache.nowPlaying, this.logoOf()) ?? msg.data,
       };
+    }
     if (msg.kind === "presets")
       return { ...msg, data: presetsWithLogos(msg.data, this.logoOf()) ?? msg.data };
     return msg;
