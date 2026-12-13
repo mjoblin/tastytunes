@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Presets, ZonePlayState } from "@shared/smoip";
 import {
+  logoFill,
   logoOfFrom,
   playStateWithLogo,
   presetsWithLogos,
@@ -66,6 +67,17 @@ describe("a station's logo", () => {
     expect(playStateWithLogo(other, null, logoOf)).toBe(other);
     const track = { state: "play", metadata: { class: "md.track", title: "The Hits" } } as never;
     expect(playStateWithLogo(track, null, logoOf)).toBe(track);
+  });
+
+  it("names the logo a playing station is passed on with, and none while now_playing has a picture", () => {
+    const logoOf = logoOfFrom({ "the hits": LOGO }, []);
+    expect(logoFill(radio(null), null, logoOf)).toBe(LOGO);
+    // the last album's picture still in now_playing a moment after the station starts: none yet,
+    // and the logo once it clears (DeviceManager passes the station on again then)
+    const stale = { display: { art_url: "http://evo/last-album.jpg" } } as never;
+    expect(logoFill(radio(null), stale, logoOf)).toBeNull();
+    expect(logoFill(radio("http://evo/art.jpg"), null, logoOf)).toBeNull();
+    expect(logoFill(null, null, logoOf)).toBeNull();
   });
 
   it("fills a preset's picture where it has none", () => {
