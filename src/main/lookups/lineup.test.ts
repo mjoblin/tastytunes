@@ -10,6 +10,11 @@ import type { ArtistInfo } from "@shared/model";
 const weezer = JSON.parse(
   readFileSync(join(__dirname, "__fixtures__", "musicbrainz-artist-weezer-members.json"), "utf8"),
 ) as Parameters<typeof lineupOf>[0];
+// Ghost's, as it answered them (2026-12-12): its singer six stints in turn, each credited under a
+// persona, and its anonymous members without years.
+const ghost = JSON.parse(
+  readFileSync(join(__dirname, "__fixtures__", "musicbrainz-artist-ghost-members.json"), "utf8"),
+) as Parameters<typeof lineupOf>[0];
 
 describe("a band's lineup", () => {
   it("is one stint a person, every instrument they played in it, the band by when they joined, additional members after", () => {
@@ -61,6 +66,39 @@ describe("a band's lineup", () => {
     expect(mbArtistFacts(weezer).lineup).toHaveLength(10);
   });
 
+  it("keeps the name each stint is credited under where it isn't the member's own", () => {
+    const lineup = lineupOf(ghost);
+    const singer = lineup.filter((m) => m.name === "Tobias Forge");
+    expect(singer.map((m) => [m.credit, m.begin, m.end])).toEqual([
+      ["Papa Emeritus", "2008", "2012"],
+      ["Papa Emeritus II", "2012", "2015"],
+      ["Papa Emeritus III", "2015", "2017"],
+      ["Papa Emeritus 0", "2017", "2018"],
+      ["Cardinal Copia", "2018", "2020"],
+      ["Papa Emeritus IV", "2020", null],
+    ]);
+    // a member credited under no other name has none
+    expect(lineup.filter((m) => m.name !== "Tobias Forge").every((m) => m.credit === null)).toBe(
+      true,
+    );
+    // nor one credited under their own
+    const own = lineupOf({
+      type: "Group",
+      relations: [
+        {
+          type: "member of band",
+          direction: "backward",
+          begin: "1990",
+          end: null,
+          attributes: ["drums"],
+          "target-credit": "Dee Moss",
+          artist: { id: "d1", name: "Dee Moss" },
+        },
+      ],
+    });
+    expect(own[0].credit).toBeNull();
+  });
+
   it("asks again once for an answer saved before the lineup was read", () => {
     const held = {
       name: "Weezer",
@@ -74,5 +112,25 @@ describe("a band's lineup", () => {
     expect(artistBehind(held)).toBe(true);
     expect(artistBehind({ ...held, musicbrainzFacts: mbArtistFacts(weezer) })).toBe(false);
     expect(artistBehind({ ...held, musicbrainzFacts: null })).toBe(false);
+  });
+
+  it("asks again once for a lineup saved before its credited names were read", () => {
+    const facts = mbArtistFacts(weezer);
+    const held = {
+      name: "Weezer",
+      summary: null,
+      wikipediaUrl: null,
+      musicbrainzUrl: null,
+      wikidata: null,
+      wikidataFacts: null,
+      musicbrainzFacts: {
+        ...facts,
+        lineup: (facts.lineup ?? []).map(({ credit: _credit, ...m }) => m),
+      },
+    } satisfies ArtistInfo;
+    expect(artistBehind(held)).toBe(true);
+    expect(artistBehind({ ...held, musicbrainzFacts: facts })).toBe(false);
+    // an empty lineup (a person) has nothing to ask again for
+    expect(artistBehind({ ...held, musicbrainzFacts: { ...facts, lineup: [] } })).toBe(false);
   });
 });

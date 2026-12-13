@@ -37,6 +37,10 @@ describe("a bar's name", () => {
     expect(surnameOf("Eddie Van Halen")).toBe("Van Halen");
     expect(surnameOf("Zack de la Rocha")).toBe("de la Rocha");
     expect(surnameOf("Harry Connick Jr.")).toBe("Connick Jr.");
+    // a persona's numeral, Roman or not, stays with the name before it
+    expect(surnameOf("Papa Emeritus III")).toBe("Emeritus III");
+    expect(surnameOf("Papa Emeritus 0")).toBe("Emeritus 0");
+    expect(surnameOf("Kenny G")).toBe("G");
     expect(surnameOf("Bono")).toBeNull();
   });
 
