@@ -416,7 +416,7 @@ export function collectionTools(ctx: ToolContext): Record<string, ToolImpl> {
         const fav = s.favorites.find((f) => favoriteKey(f) === a.key);
         if (!fav) return err(`No favorite '${String(a.key)}'. Use list_favorites.`);
         if (fav.kind === "station") {
-          await dm.command({ type: "streamRadio", url: fav.url, name: fav.name });
+          await dm.command({ type: "streamRadio", url: fav.url, name: fav.name, art: fav.favicon });
           return settle(t, before, `Tuning to ${fav.name}.`, trackMoved);
         }
         const host = s.connection.host;

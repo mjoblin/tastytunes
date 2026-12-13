@@ -246,7 +246,12 @@ function favoritesHere(): DisplayControl["favorites"] {
  *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
 async function playFavoriteHere(fav: Favorite): Promise<void> {
   if (fav.kind === "station") {
-    await deviceManager.command({ type: "streamRadio", url: fav.url, name: fav.name });
+    await deviceManager.command({
+      type: "streamRadio",
+      url: fav.url,
+      name: fav.name,
+      art: fav.favicon,
+    });
     return;
   }
   if (fav.kind === "track") {
@@ -278,7 +283,7 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
 /** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
  *  there: the only stations a screen may play, so a page can't have the streamer play an address
  *  it made up. The newest kept, the oldest let go past the cap. */
-const heardStations = new Map<string, { url: string; name: string }>();
+const heardStations = new Map<string, { url: string; name: string; favicon: string | null }>();
 const HEARD_STATIONS_MAX = 2000;
 function noteStations(answer: unknown): void {
   if (!Array.isArray(answer)) return;
@@ -286,7 +291,11 @@ function noteStations(answer: unknown): void {
     if (typeof st?.uuid !== "string" || typeof st.url !== "string" || typeof st.name !== "string")
       continue;
     heardStations.delete(st.uuid);
-    heardStations.set(st.uuid, { url: st.url, name: st.name });
+    heardStations.set(st.uuid, {
+      url: st.url,
+      name: st.name,
+      favicon: typeof st.favicon === "string" ? st.favicon : null,
+    });
     while (heardStations.size > HEARD_STATIONS_MAX)
       heardStations.delete(heardStations.keys().next().value!);
   }
@@ -585,7 +594,7 @@ function steer(
       log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
       if (why || !st) return { refused: "nothing" };
       void deviceManager
-        .command({ type: "streamRadio", url: st.url, name: st.name })
+        .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
         .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
       return { done: true };
     }

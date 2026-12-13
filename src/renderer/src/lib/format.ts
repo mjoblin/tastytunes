@@ -102,6 +102,27 @@ export interface NowPlayingMeta {
   disc: { tracks: number; secs: number } | null;
 }
 
+/** Letters and digits alone, lower-cased: how a radio line's artist is looked for in its title. */
+const loose = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * A STATION'S SONG AS ONE LINE (0.18.0-rc.2): most stations announce a song as one "Artist - Song"
+ * title, which the song covers, the lyrics and the heart read; some send the artist apart (a
+ * station heard through its own player's stream: "It Wasn't Me", artist "Shaggy"), and the line
+ * showed the song alone and nothing could split it. The artist goes before the song unless the
+ * title already names it or the artist is the station's own name.
+ */
+export function radioLine(
+  title: string | null,
+  artist: string | null,
+  station: string | null,
+): string | null {
+  const who = artist?.trim();
+  if (!title || !who || !loose(who)) return title;
+  if (loose(title).includes(loose(who)) || (station && loose(station) === loose(who))) return title;
+  return `${who} - ${title}`;
+}
+
 /**
  * Merge /zone/play_state metadata with /zone/now_playing display info into
  * something displayable, with the radio special-casing both reference apps use.
@@ -133,9 +154,10 @@ export function deriveNowPlaying(
   if (md?.mqa && md.mqa !== "none") badges.push(`MQA ${md.mqa}`);
 
   if (isRadio) {
+    const station = md?.station ?? display?.line1 ?? md?.title ?? null;
     return {
-      title: md?.station ?? display?.line1 ?? md?.title ?? null,
-      subtitle: md?.title ?? display?.line2 ?? null,
+      title: station,
+      subtitle: radioLine(md?.title ?? display?.line2 ?? null, md?.artist ?? null, station),
       album: null,
       artUrl: md?.art_url ?? display?.art_url ?? null,
       isRadio,

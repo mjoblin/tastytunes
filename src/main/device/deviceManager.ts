@@ -62,6 +62,14 @@ import { getRecents } from "../data/recents";
 import { decorateRecents } from "../lookups/recentArt";
 import { listeningRecord } from "../data/listeningRecord";
 import { getFavorites } from "../data/favorites";
+import {
+  logoOfFrom,
+  playStateWithLogo,
+  presetsWithLogos,
+  renamedLogo,
+  withLogo,
+  type LogoOf,
+} from "./stationLogos";
 import { getPlaylists } from "../data/playlists";
 import { QueueOps } from "./queueOps";
 import { Collections } from "./collections";
@@ -678,7 +686,8 @@ export class DeviceManager {
             );
           },
         );
-      case "presetRename":
+      case "presetRename": {
+        const was = this.cache.presets?.presets?.find((p) => p.id === cmd.slot)?.name;
         return this.presetWrite(
           socket,
           () => smoipHttp.presetRename(host, cmd.slot, cmd.name),
@@ -686,12 +695,17 @@ export class DeviceManager {
             // a level set for this preset keeps holding, under the name the streamer kept
             const renamed = renamedSlotFacts(this.cache.systemInfo?.udn, cmd.slot, getSettings());
             if (renamed) this.saveSlotFacts(renamed);
+            // and a station's logo goes with its preset's new name
+            this.keepLogos(renamedLogo(getSettings().stationLogos, was, cmd.name));
           },
         );
+      }
       case "queueSavePreset":
         return this.presetWrite(socket, () => smoipHttp.queueSavePreset(host, cmd.slot, cmd.name));
       case "streamRadio":
-        return smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        await smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        // the logo the app showed for it, which the streamer takes no part of
+        return this.keepLogos(withLogo(getSettings().stationLogos, cmd.name, cmd.art));
       case "zoneSavePreset":
         return this.presetWrite(socket, () => smoipHttp.zoneSavePreset(host, cmd.slot));
       case "presetMove": {
@@ -779,10 +793,15 @@ export class DeviceManager {
       case "/zone/play_state": {
         const playState = data as ZonePlayState;
         this.trackNotifier.note(playState);
-        this.collections.recordRecentlyPlayed(playState, {
-          nowPlaying: this.cache.nowPlaying ?? null,
-          streamer: this.cache.systemInfo?.udn ?? null,
-        });
+        // Recently Played keeps the picture every surface draws: a station's logo where the
+        // streamer gave none (device/stationLogos)
+        this.collections.recordRecentlyPlayed(
+          playStateWithLogo(playState, this.cache.nowPlaying, this.logoOf()) ?? playState,
+          {
+            nowPlaying: this.cache.nowPlaying ?? null,
+            streamer: this.cache.systemInfo?.udn ?? null,
+          },
+        );
         this.sleeper.boundaryCheck(playState);
         this.recallWatch.onPlayback();
         this.presetLevel.onPlayback();
@@ -1121,11 +1140,39 @@ export class DeviceManager {
    */
   onRecallSent: ((presetId: number, lit: boolean, station: boolean) => void) | null = null;
 
-  private push(msg: PushMessage): void {
+  private push(sent: PushMessage): void {
+    const msg = this.withLogos(sent);
     for (const wc of webContents.getAllWebContents()) {
       if (!wc.isDestroyed()) wc.send("tt:push", msg);
     }
     this.onPush?.(msg);
+  }
+
+  /** A station's logo by its name: the one the app kept, else a hearted station's. */
+  private logoOf(): LogoOf {
+    return logoOfFrom(getSettings().stationLogos, getFavorites());
+  }
+
+  /** The playing station and the presets as passed on: a station's logo where the streamer gave
+   *  no picture (device/stationLogos); the cache keeps what the streamer said. */
+  private withLogos(msg: PushMessage): PushMessage {
+    if (msg.kind === "playState")
+      return {
+        ...msg,
+        data: playStateWithLogo(msg.data, this.cache.nowPlaying, this.logoOf()) ?? msg.data,
+      };
+    if (msg.kind === "presets")
+      return { ...msg, data: presetsWithLogos(msg.data, this.logoOf()) ?? msg.data };
+    return msg;
+  }
+
+  /** Keeps the logos when they changed, and passes the playing station and the presets on again
+   *  with them. */
+  private keepLogos(next: Record<string, string> | null): void {
+    if (!next) return;
+    this.push({ kind: "settings", settings: updateSettings({ stationLogos: next }) });
+    if (this.cache.playState) this.push({ kind: "playState", data: this.cache.playState });
+    if (this.cache.presets) this.push({ kind: "presets", data: this.cache.presets });
   }
 
   private setRecalledPreset(id: number | null): void {
@@ -1215,6 +1262,11 @@ export class DeviceManager {
       discovering: this.discovering,
       settings: getSettings(),
       ...this.cache,
+      // a station's logo where the streamer gave no picture, as every push carries it
+      playState:
+        this.cache.playState &&
+        playStateWithLogo(this.cache.playState, this.cache.nowPlaying, this.logoOf()),
+      presets: this.cache.presets && presetsWithLogos(this.cache.presets, this.logoOf()),
       sleep: this.sleeper.current,
       lastRecalledPresetId: this.lastRecalledPresetId,
       // the snapshot carries the captured pictures too (a capture that landed
