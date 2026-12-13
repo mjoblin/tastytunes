@@ -62,6 +62,8 @@ interface MbArtistAnswer {
       end?: string | null;
       attributes?: string[];
       artist?: { id?: string; name?: string };
+      /** The name the relation credits the member under (a band's answer: its member's). */
+      "target-credit"?: string;
     }
   >;
 }
@@ -75,7 +77,10 @@ const NOT_ROLES = new Set(["original", "additional", "founder"]);
  * relations pointing back at it, one stint each. MusicBrainz answers a relation per instrument
  * (Rivers Cuomo's lead vocals, guitar and keyboard are three), so relations of one person with
  * the same dates are one stint with every instrument; a person who left and came back has two.
- * The band first by when they joined (undated last), additional members after.
+ * Each stint keeps the name the band credited them under where it isn't their own (Ghost's
+ * singer is six stints, Papa Emeritus to Papa Emeritus IV and Cardinal Copia: the chart gives such
+ * a person a row a name). The band first by when they joined (undated last), additional members
+ * after.
  */
 export function lineupOf(body: MbArtistAnswer): BandMember[] {
   const stints = new Map<string, BandMember>();
@@ -87,10 +92,13 @@ export function lineupOf(body: MbArtistAnswer): BandMember[] {
     const end = r.end?.trim() || null;
     const key = [r.artist.id ?? r.artist.name, begin, end, additional].join("|");
     const roles = attrs.filter((a) => !NOT_ROLES.has(a));
+    const credited = r["target-credit"]?.trim();
+    const credit = credited && credited !== r.artist.name ? credited : null;
     const was = stints.get(key);
     if (was) {
       for (const role of roles) if (!was.roles.includes(role)) was.roles.push(role);
       was.ended ||= r.ended === true || end != null;
+      was.credit ??= credit;
     } else
       stints.set(key, {
         name: r.artist.name,
@@ -100,6 +108,7 @@ export function lineupOf(body: MbArtistAnswer): BandMember[] {
         ended: r.ended === true || end != null,
         roles,
         additional,
+        credit,
       });
   }
   return [...stints.values()].sort(
@@ -379,6 +388,8 @@ export function artistBehind(a: ArtistInfo): boolean {
     a.musicbrainzFacts === undefined ||
     // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
     (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined) ||
+    // and its members' credited names (0.18.0-rc.2) with it
+    (a.musicbrainzFacts?.lineup?.some((m) => m.credit === undefined) ?? false) ||
     // and the influences (0.18.0) from the same entry
     (a.wikidataFacts != null && a.wikidataFacts.influences === undefined)
   );

@@ -106,6 +106,10 @@ export interface BandMember {
   roles: string[];
   /** An additional member: on tour, or alongside the band rather than in it. */
   additional: boolean;
+  /** The name the band credits them under in this stint, where MusicBrainz records one that isn't
+   *  their own (a stage persona: Ghost's singer as Papa Emeritus II); null where it records none.
+   *  Absent on a lineup saved before it was read: asked again when someone looks. */
+  credit?: string | null;
 }
 
 export interface MbArtistFacts {

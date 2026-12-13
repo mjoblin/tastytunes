@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import type { ArtistAlbum, BandMember, MbArtistFacts } from "@shared/model";
+import type { ArtistAlbum, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -9,6 +9,16 @@ import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
+import {
+  ROLES,
+  at,
+  byInstrument,
+  byMember,
+  memberTip,
+  until,
+  yearsOf,
+  type Row,
+} from "./bandLayout";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 import { PersonLink } from "./PersonLink";
 
@@ -65,10 +75,11 @@ export function BandChart({
   const x = (t: number): number => ((t - t0) / Math.max(t1 - t0, 1)) * 100;
 
   const rows =
-    dated.length === 0 ? [] : by === "instrument" ? byInstrument(dated) : byMember(dated);
+    dated.length === 0 ? [] : by === "instrument" ? byInstrument(dated, now) : byMember(dated, now);
   const plotW = Number.isFinite(width) ? width : 600;
-  // surnames two people share, so each is told apart by an initial (fitName)
-  const shared = sharedSurnames(dated);
+  // surnames two people share, so each is told apart by an initial (fitName), among the names
+  // the bars are drawn under (a persona's, for a person the band credits under several)
+  const shared = sharedSurnames(rows.flatMap((r) => r.lanes.flat()));
   const tiers = coverTiers(
     list.map((a) => (x(a.year as number) / 100) * plotW),
     COVER + 3,
@@ -116,7 +127,8 @@ export function BandChart({
           <div className="w-[112px] shrink-0 pr-3" style={{ paddingTop: coversH }}>
             {rows.map((r, i) => (
               <div
-                key={r.label}
+                key={`${r.label}|${i}`}
+                data-liner-band-row={r.label}
                 className={cx(
                   "text-[11.5px] leading-[15px] truncate text-right",
                   r.additional ? "text-faint" : "text-ink",
@@ -129,11 +141,14 @@ export function BandChart({
                 {/* a member's name leads to their Liner Notes, by their id (PersonLink); an
                     instrument's is words */}
                 {by === "member" ? (
+                  // a persona's row leads to the person, under their own name
                   <PersonLink
-                    name={r.label}
+                    name={r.lanes.flat()[0]?.m.name ?? r.label}
                     id={r.lanes.flat()[0]?.m.id}
                     className="max-w-full truncate text-right"
-                  />
+                  >
+                    {r.label}
+                  </PersonLink>
                 ) : (
                   r.label
                 )}
@@ -169,9 +184,7 @@ export function BandChart({
             {/* the members */}
             {rows.map((r, ri) =>
               r.lanes.map((lane, li) =>
-                lane.map(({ m, key, others }) => {
-                  const b = at(m.begin);
-                  const e = until(m, now);
+                lane.map(({ m, key, others, b, e, name }) => {
                   const top = rowTops[ri] + li * (BAR + 3);
                   return (
                     <span
@@ -189,7 +202,7 @@ export function BandChart({
                         background: `var(--color-role-${key})`,
                         opacity: m.additional ? 0.5 : 0.92,
                       }}
-                      data-tip={memberTip(m, now)}
+                      data-tip={memberTip(m, now, name)}
                       data-liner-band-bar={m.name}
                       // by instrument a bar names its player: it leads to them, by their id
                       {...(by === "instrument" && m.id
@@ -220,7 +233,7 @@ export function BandChart({
                         (() => {
                           // as much of the name as the bar holds, never cut (its tip says it whole)
                           const fit = fitName(
-                            m.name,
+                            name,
                             ((x(e) - x(b)) / 100) * plotW - LABEL_INSET,
                             measure,
                             shared,
@@ -394,87 +407,6 @@ function useNameMeasure(): (text: string) => number {
   }, []);
 }
 
-type RoleKey = "voc" | "drm" | "bass" | "gtr" | "key" | "other";
-/** The instruments, in the order that picks a member's main one, and how each reads. */
-const ROLES: ReadonlyArray<readonly [RoleKey, RegExp, string]> = [
-  ["voc", /^(lead )?vocals?$/i, "Vocals"],
-  ["drm", /drum|percussion/i, "Drums"],
-  ["bass", /bass/i, "Bass"],
-  ["gtr", /guitar|banjo|mandolin/i, "Guitar"],
-  ["key", /keyboard|piano|synth|organ|mellotron/i, "Keyboards"],
-];
-/** A member's instruments as role keys, their main one first; background vocals aren't one. */
-function rolesOf(m: BandMember): RoleKey[] {
-  const keys = ROLES.filter(([, re]) => m.roles.some((r) => re.test(r))).map(([k]) => k);
-  const other = m.roles.some(
-    (r) => !/background vocals/i.test(r) && !ROLES.some(([, re]) => re.test(r)),
-  );
-  return other ? [...keys, "other"] : keys.length ? keys : ["other"];
-}
-
-interface Row {
-  label: string;
-  additional: boolean;
-  /** Lanes of stints that don't overlap; a row a member has one. */
-  lanes: Array<Array<{ m: BandMember; key: RoleKey; others: RoleKey[] }>>;
-}
-
-/** A stint into a row's first lane it doesn't overlap, a new lane when it overlaps them all (one
- *  rule for both views: a member's drums and later lead vocals as well, two players of one
- *  instrument at once). */
-function placeInLane(lanes: Row["lanes"], item: Row["lanes"][number][number], now: number): void {
-  const b = at(item.m.begin);
-  const e = until(item.m, now);
-  let lane = lanes.findIndex((ln) => ln.every((p) => e <= at(p.m.begin) || b >= until(p.m, now)));
-  if (lane < 0) lane = lanes.push([]) - 1;
-  lanes[lane].push(item);
-}
-
-/** A row a member (a person's stints share it, overlapping ones in lanes), the band first. */
-function byMember(members: readonly BandMember[]): Row[] {
-  const now = yearsOf(new Date());
-  const rows = new Map<string, Row>();
-  for (const m of members) {
-    const k = `${m.id ?? m.name}|${m.additional}`;
-    const [key, ...others] = rolesOf(m);
-    const row = rows.get(k) ?? { label: m.name, additional: m.additional, lanes: [] };
-    placeInLane(row.lanes, { m, key, others: others.slice(0, 3) }, now);
-    rows.set(k, row);
-  }
-  return [...rows.values()];
-}
-
-/** A row an instrument, its players in turn by when they joined, overlapping ones in lanes. */
-function byInstrument(members: readonly BandMember[]): Row[] {
-  const now = yearsOf(new Date());
-  const out: Row[] = [];
-  for (const [key, , label] of [...ROLES, ["other", /./, "Other"] as const]) {
-    const players = members.filter((m) => rolesOf(m)[0] === key);
-    if (players.length === 0) continue;
-    const lanes: Row["lanes"] = [];
-    for (const m of players) placeInLane(lanes, { m, key, others: [] }, now);
-    out.push({ label, additional: players.every((m) => m.additional), lanes });
-  }
-  return out;
-}
-
-/** A MusicBrainz date as a fraction of years ("1998-02" is early 1998). */
-function at(date: string | null): number {
-  const [y, m, d] = (date ?? "").split("-").map(Number);
-  if (!y) return Number.NaN;
-  return y + ((m || 1) - 1) / 12 + ((d || 1) - 1) / 365;
-}
-/** When a stint ends on the chart: its end (a year alone, the middle of it), today while they're
- *  in the band. */
-function until(m: BandMember, now: number): number {
-  if (!m.end) return now;
-  const [y, mo] = m.end.split("-").map(Number);
-  return mo ? at(m.end) + 1 / 24 : y + 0.5;
-}
-function yearsOf(d: Date): number {
-  return d.getFullYear() + d.getMonth() / 12 + (d.getDate() - 1) / 365;
-}
-
 /** The years marked along the bottom: every year, a label every five (every ten past 40 years). */
 function yearTicks(t0: number, t1: number): Array<{ year: number; major: boolean }> {
   const step = t1 - t0 > 40 ? 10 : 5;
@@ -492,14 +424,6 @@ function coverTiers(xs: readonly number[], room: number): number[] {
     last[tier] = px;
     return tier;
   });
-}
-
-function memberTip(m: BandMember, now: number): string {
-  const years = `${m.begin?.slice(0, 4) ?? "?"}–${m.end ? m.end.slice(0, 4) : until(m, now) >= now ? "today" : "?"}`;
-  const roles = m.roles.map((r) => r.replace(/\s*\(.*\)$/, "")).join(", ");
-  return [m.name, m.additional ? "additional" : null, roles || null, years]
-    .filter(Boolean)
-    .join(" · ");
 }
 
 /** The instruments the chart shows, and what its hatching means (yours or not is the covers' own

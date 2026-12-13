@@ -1,5 +1,3 @@
-import type { BandMember } from "@shared/model";
-
 /*
  * A BAND CHART BAR'S NAME (0.18.0, Liner Notes): a bar too short for its player's whole name shows
  * as much as it holds rather than cutting it, the surname, then the initials, then nothing; the
@@ -21,12 +19,13 @@ export function fitName(
 }
 
 /** The surname: after the first name, a particle kept with it (Van Halen, de la Rocha) and a
- *  suffix after it (Jr.); null for one name alone. */
+ *  suffix after it (Jr., a numeral: a persona's Papa Emeritus 0 is "Emeritus 0"); null for one
+ *  name alone. */
 export function surnameOf(name: string): string | null {
   const words = name.trim().split(/\s+/);
   if (words.length < 2) return null;
   let i = words.length - 1;
-  if (i > 1 && /^(jr\.?|sr\.?|ii|iii|iv)$/i.test(words[i])) i--;
+  if (i > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v|vi|vii|viii|ix|x|\d+)$/i.test(words[i])) i--;
   while (i > 1 && /^(van|von|de|der|den|da|del|della|di|du|la|le|st\.?)$/i.test(words[i - 1])) i--;
   return words.slice(i).join(" ");
 }
@@ -42,8 +41,9 @@ export function initialsOf(name: string): string {
   return (caps.length ? caps : firsts).join("").slice(0, 3).toUpperCase();
 }
 
-/** The surnames (lower case) more than one person in the lineup shares. */
-export function sharedSurnames(members: readonly BandMember[]): Set<string> {
+/** The surnames (lower case) more than one name in the lineup shares (the names its bars are
+ *  drawn under). */
+export function sharedSurnames(members: ReadonlyArray<{ name: string }>): Set<string> {
   const by = new Map<string, Set<string>>();
   for (const m of members) {
     const sur = surnameOf(m.name)?.toLowerCase();
