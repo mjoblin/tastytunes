@@ -313,11 +313,18 @@ export function BandChart({
         </div>
       </div>
       {!solo && <Legend rows={rows} />}
-      {undated.length > 0 && (
-        <div className="text-[11.5px] text-faint">
-          {`Also in the band, years unknown: ${[...new Set(undated.map((m) => m.name))].join(", ")}`}
-        </div>
-      )}
+      {/* the members without years in words, and the touring players without years apart (they
+          weren't in the band) */}
+      {[
+        ["Also in the band", undated.filter((m) => !m.supporting)] as const,
+        ["Also on tour", undated.filter((m) => m.supporting)] as const,
+      ]
+        .filter(([, who]) => who.length > 0)
+        .map(([lead, who]) => (
+          <div key={lead} className="text-[11.5px] text-faint">
+            {`${lead}, years unknown: ${[...new Set(who.map((m) => m.name))].join(", ")}`}
+          </div>
+        ))}
     </section>
   );
 }
@@ -426,13 +433,18 @@ function coverTiers(xs: readonly number[], room: number): number[] {
   });
 }
 
-/** The instruments the chart shows, and what its hatching means (yours or not is the covers' own
- *  look, color or dimmed, as on the shelf above: the legend no longer says it). */
+/** The instruments the chart shows, and what its hatching means: touring players, additional
+ *  members, or both, as the chart has them (yours or not is the covers' own look, color or
+ *  dimmed, as on the shelf above: the legend no longer says it). */
 function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
   const keys = new Set(
     rows.flatMap((r) => r.lanes.flat().flatMap((p) => [p.key, ...p.stripes.map((st) => st.key)])),
   );
-  const additional = rows.some((r) => r.lanes.flat().some((p) => p.m.additional));
+  const bars = rows.flatMap((r) => r.lanes.flat());
+  const touring = bars.some((p) => p.m.supporting);
+  const added = bars.some((p) => p.m.additional && !p.m.supporting);
+  const hatched =
+    touring && added ? "Touring or additional" : touring ? "Touring" : added ? "Additional" : null;
   return (
     <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[11px] text-dim" aria-hidden>
       {[...ROLES.map(([k, , l]) => [k, l] as const), ["other", "Other"] as const]
@@ -446,10 +458,10 @@ function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
             {l}
           </span>
         ))}
-      {additional && (
-        <span className="inline-flex items-center gap-1.5">
+      {hatched && (
+        <span className="inline-flex items-center gap-1.5" data-liner-band-hatched={hatched}>
           <i className="inline-block w-3.5 h-2 rounded-[2px] bg-dim/60 band-hatch" />
-          Additional
+          {hatched}
         </span>
       )}
     </div>

@@ -68,12 +68,13 @@ export function at(date: string | null): number {
   if (!y) return Number.NaN;
   return y + ((m || 1) - 1) / 12 + ((d || 1) - 1) / 365;
 }
-/** When a stint ends on the chart: its end (a year alone, the middle of it), today while they're
- *  in the band. */
+/** When a stint ends on the chart: a day's end, a month's middle or a year's, today while they're
+ *  in the band. A day had ended half a month on, so a drummer leaving on the 7th and the next
+ *  joining on the 8th overlapped and split into two lanes. */
 export function until(m: BandMember, now: number): number {
   if (!m.end) return now;
-  const [y, mo] = m.end.split("-").map(Number);
-  return mo ? at(m.end) + 1 / 24 : y + 0.5;
+  const [y, mo, d] = m.end.split("-").map(Number);
+  return d ? at(m.end) + 1 / 365 : mo ? at(m.end) + 1 / 24 : y + 0.5;
 }
 export function yearsOf(d: Date): number {
   return d.getFullYear() + d.getMonth() / 12 + (d.getDate() - 1) / 365;
@@ -224,9 +225,12 @@ function runsOf(
   return out;
 }
 
+/** How far apart two moments on the years may be and still be one (a day's end and the next
+ *  day's start, summed apart). */
+const SAME = 1e-9;
 /** A bar first in its lane it doesn't overlap, a new lane when it overlaps them all. */
 function placeInLane(lanes: Row["lanes"], item: Bar): void {
-  let lane = lanes.findIndex((ln) => ln.every((p) => item.e <= p.b || item.b >= p.e));
+  let lane = lanes.findIndex((ln) => ln.every((p) => item.e <= p.b + SAME || item.b >= p.e - SAME));
   if (lane < 0) lane = lanes.push([]) - 1;
   lanes[lane].push(item);
 }
@@ -287,7 +291,8 @@ function rank(role: string): number {
 }
 
 /** A member's tip: the name they are drawn under (a persona with the person's own after it),
- *  whether they were an additional member, and their instruments with their years, one span for
+ *  whether they were on tour (a supporting musician) or an additional member, and their
+ *  instruments with their years, one span for
  *  all where they share it ("lead vocals, guitar · 2006–today"), else each group with its own
  *  ("lead vocals, guitar 2002–today · keyboard 2006–2009, 2017–today"). */
 export function memberTip(stints: readonly BandMember[], now: number, name?: string): string {
@@ -311,7 +316,7 @@ export function memberTip(stints: readonly BandMember[], now: number, name?: str
   }
   const shown = name ?? m.name;
   const who = shown === m.name ? shown : `${shown} (${m.name})`;
-  const head = [who, m.additional ? "additional" : null];
+  const head = [who, m.supporting ? "touring" : m.additional ? "additional" : null];
   const all = [...groups];
   const said =
     all.length === 1

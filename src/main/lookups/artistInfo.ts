@@ -68,6 +68,10 @@ interface MbArtistAnswer {
   >;
 }
 
+/** A supporting musician's relation, any kind ("instrumental supporting musician", "vocal ...",
+ *  or plain). */
+const SUPPORTING = /^(instrumental |vocal )?supporting musician$/;
+
 /** The attributes of a membership that aren't instruments: whether they were there from the
  *  start, and whether they were an additional member. */
 const NOT_ROLES = new Set(["original", "additional", "founder"]);
@@ -79,18 +83,23 @@ const NOT_ROLES = new Set(["original", "additional", "founder"]);
  * the same dates are one stint with every instrument; a person who left and came back has two.
  * Each stint keeps the name the band credited them under where it isn't their own (Ghost's
  * singer is six stints, Papa Emeritus to Papa Emeritus IV and Cardinal Copia: the chart gives such
- * a person a row a name). The band first by when they joined (undated last), additional members
- * after.
+ * a person a row a name). Its supporting musicians pointing back at it are touring stints, drawn
+ * as additional members are: MusicBrainz enters a touring player either way (Weezer's as
+ * additional members, Iron Maiden's keyboardist and the Beatles' 1964 stand-in drummer as
+ * supporting musicians), and the chart had shown the one and left out the other. The band first by
+ * when they joined (undated last), additional members and touring players after.
  */
 export function lineupOf(body: MbArtistAnswer): BandMember[] {
   const stints = new Map<string, BandMember>();
   for (const r of body.relations ?? []) {
-    if (r.type !== "member of band" || r.direction !== "backward" || !r.artist?.name) continue;
+    const supporting = SUPPORTING.test(r.type ?? "");
+    if ((r.type !== "member of band" && !supporting) || r.direction !== "backward") continue;
+    if (!r.artist?.name) continue;
     const attrs = (r.attributes ?? []).map((a) => a.trim()).filter(Boolean);
-    const additional = attrs.includes("additional");
+    const additional = supporting || attrs.includes("additional");
     const begin = r.begin?.trim() || null;
     const end = r.end?.trim() || null;
-    const key = [r.artist.id ?? r.artist.name, begin, end, additional].join("|");
+    const key = [r.artist.id ?? r.artist.name, begin, end, additional, supporting].join("|");
     const roles = attrs.filter((a) => !NOT_ROLES.has(a));
     const credited = r["target-credit"]?.trim();
     const credit = credited && credited !== r.artist.name ? credited : null;
@@ -109,6 +118,7 @@ export function lineupOf(body: MbArtistAnswer): BandMember[] {
         roles,
         additional,
         credit,
+        supporting,
       });
   }
   return [...stints.values()].sort(
@@ -388,8 +398,11 @@ export function artistBehind(a: ArtistInfo): boolean {
     a.musicbrainzFacts === undefined ||
     // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
     (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined) ||
-    // and its members' credited names (0.18.0-rc.2) with it
-    (a.musicbrainzFacts?.lineup?.some((m) => m.credit === undefined) ?? false) ||
+    // and its members' credited names and its touring players (0.18.0-rc.2) with it
+    (a.musicbrainzFacts?.lineup?.some(
+      (m) => m.credit === undefined || m.supporting === undefined,
+    ) ??
+      false) ||
     // and the influences (0.18.0) from the same entry
     (a.wikidataFacts != null && a.wikidataFacts.influences === undefined)
   );

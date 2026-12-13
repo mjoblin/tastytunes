@@ -99,6 +99,35 @@ describe("a band's lineup", () => {
     expect(own[0].credit).toBeNull();
   });
 
+  it("reads the supporting musicians pointing back at it as touring stints, after the band", () => {
+    const rel = (type: string, name: string, begin: string | null, attributes: string[]) => ({
+      type,
+      direction: "backward",
+      begin,
+      end: null,
+      attributes,
+      artist: { id: `id-${name}`, name },
+    });
+    const lineup = lineupOf({
+      type: "Group",
+      relations: [
+        rel("instrumental supporting musician", "Michael Kenney", "1988", ["keyboard"]),
+        rel("member of band", "Nicko McBrain", "1982-12-01", ["drums (drum set)"]),
+        rel("vocal supporting musician", "Val Choir", "1995", ["background vocals"]),
+        rel("supporting musician", "Tom Rowley", "2013", []),
+        // the band supporting someone else: not its lineup
+        { ...rel("supporting musician", "Johnny Gentle", "1960", []), direction: "forward" },
+      ],
+    });
+    expect(lineup.map((m) => [m.name, m.additional, m.supporting])).toEqual([
+      ["Nicko McBrain", false, false],
+      ["Michael Kenney", true, true],
+      ["Val Choir", true, true],
+      ["Tom Rowley", true, true],
+    ]);
+    expect(lineup[1].roles).toEqual(["keyboard"]);
+  });
+
   it("asks again once for an answer saved before the lineup was read", () => {
     const held = {
       name: "Weezer",
@@ -129,6 +158,16 @@ describe("a band's lineup", () => {
       },
     } satisfies ArtistInfo;
     expect(artistBehind(held)).toBe(true);
+    // and one saved before its touring players were read
+    expect(
+      artistBehind({
+        ...held,
+        musicbrainzFacts: {
+          ...facts,
+          lineup: (facts.lineup ?? []).map(({ supporting: _supporting, ...m }) => m),
+        },
+      }),
+    ).toBe(true);
     expect(artistBehind({ ...held, musicbrainzFacts: facts })).toBe(false);
     // an empty lineup (a person) has nothing to ask again for
     expect(artistBehind({ ...held, musicbrainzFacts: { ...facts, lineup: [] } })).toBe(false);

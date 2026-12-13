@@ -197,6 +197,36 @@ describe("the band chart's rows", () => {
     expect(andy.e).toBeCloseTo(2006 + 4 / 12 + 1 / 24, 10);
   });
 
+  it("draws a touring player hatched after the band, and a drummer leaving on a day met by the next joining the day after", () => {
+    // Iron Maiden as MusicBrainz lists them: one drummer's membership ending on a day and the
+    // next a member from the day after, the keyboardist on tour a supporting musician
+    const maiden = [
+      stint("Clive Burr", "1979-12-26", "1982-12", ["drums (drum set)"]),
+      stint("Nicko McBrain", "1982-12-01", "2024-12-07", ["drums (drum set)", "percussion"]),
+      stint("Simon Dawson", "2024-12-08", null, ["drums (drum set)"]),
+      {
+        ...stint("Michael Kenney", "1988", null, ["keyboard"]),
+        additional: true,
+        supporting: true,
+      },
+    ];
+    const members = byMember(maiden, NOW);
+    expect(members.map((r) => [r.label, r.additional])).toEqual([
+      ["Clive Burr", false],
+      ["Nicko McBrain", false],
+      ["Simon Dawson", false],
+      ["Michael Kenney", true],
+    ]);
+    expect(members[3].lanes[0][0].tip).toBe("Michael Kenney · touring · keyboard · 1988–today");
+    const rows = byInstrument(maiden, NOW);
+    const drums = rows.find((r) => r.label === "Drums");
+    // three drummers in turn on one lane: a month's end met by a day in it, a day by the next
+    expect(drums?.lanes.map((ln) => ln.map((bar) => bar.name))).toEqual([
+      ["Clive Burr", "Nicko McBrain", "Simon Dawson"],
+    ]);
+    expect(rows.find((r) => r.label === "Keyboards")?.additional).toBe(true);
+  });
+
   it("tells each group of instruments' own years in a tip where they differ", () => {
     expect(
       memberTip(
