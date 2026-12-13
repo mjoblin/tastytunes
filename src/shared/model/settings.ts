@@ -617,6 +617,14 @@ export interface AppSettings {
    */
   presetArtists: Record<string, string>;
   /**
+   * A station's logo by its name (nameKey), kept when the app starts a station from the radio
+   * directory or the favorites (0.18.0-rc.2): the streamer takes a stream with no picture, so it
+   * reports none for the station and a preset saved from it has none. The state main passes on
+   * carries it where the streamer gave no picture (main/device/stationLogos); the most recent
+   * LOGOS_MAX kept.
+   */
+  stationLogos: Record<string, string>;
+  /**
    * Each media server's own Recently added list, as the reader set it (0.13.0 round 9): a
    * container chosen in the Library (a folder's ⋯, Use as Recently added), with the titles of
    * the folders down to it so an id the server re-mints is found again, or "off" (Settings ›
@@ -780,6 +788,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   miniBounds: null,
   mainBounds: null,
   presetArtists: {},
+  stationLogos: {},
   recentlyAddedLists: {},
   eqPresets: [],
 };

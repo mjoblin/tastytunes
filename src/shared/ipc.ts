@@ -276,7 +276,14 @@ export type StreamerCommand =
   /** Rename an existing preset (lets album saves carry a custom name). */
   | { type: "presetRename"; slot: number; name: string }
   /** Play an internet-radio stream by direct URL (/stream/radio — url+name both required). */
-  | { type: "streamRadio"; url: string; name: string }
+  | {
+      type: "streamRadio";
+      url: string;
+      name: string;
+      /** The station's logo as the app showed it (the directory's or a favorite's): the streamer
+       *  takes none with a stream, so main keeps it by the name (device/stationLogos). */
+      art?: string | null;
+    }
   /** Save the CURRENT playback to a preset slot (/zone/save_preset — the
    *  "save what's playing" verb; track-level for media, the natural verb for radio). */
   | { type: "zoneSavePreset"; slot: number }

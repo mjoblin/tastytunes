@@ -226,6 +226,17 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
     expect(deriveNowPlaying(ps({}, { station: "A Station" }), null).isRadio).toBe(true);
   });
 
+  it("puts a station's song artist sent apart before the song, as one line the rest can split", () => {
+    const line = (title: string | null, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null).subtitle;
+    expect(line("It Wasn't Me", "Shaggy")).toBe("Shaggy - It Wasn't Me");
+    // a title that already names the artist, the station as its own artist, no artist at all
+    expect(line("Shaggy - It Wasn't Me", "Shaggy")).toBe("Shaggy - It Wasn't Me");
+    expect(line("Breakfast with Jono", "The Hits")).toBe("Breakfast with Jono");
+    expect(line("Advertisement", null)).toBe("Advertisement");
+    expect(line(null, "Shaggy")).toBeNull();
+  });
+
   it("NOTHING LOADED: an emptied queue's stale title reads as empty", () => {
     // state ready, no queue id and no duration, still carrying the last title
     const idle = ps({ state: "ready", queue_id: null }, { title: "Last Track" });

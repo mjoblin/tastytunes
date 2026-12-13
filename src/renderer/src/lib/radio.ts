@@ -37,7 +37,12 @@ export interface PlayableStation {
  */
 export async function playStation(station: PlayableStation): Promise<boolean> {
   try {
-    await tt.command({ type: "streamRadio", url: station.url, name: station.name });
+    await tt.command({
+      type: "streamRadio",
+      url: station.url,
+      name: station.name,
+      art: station.favicon,
+    });
   } catch {
     return false;
   }
