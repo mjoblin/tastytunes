@@ -26,8 +26,13 @@ export function ConfirmActions({
   busy = false,
   cancel = "Cancel",
   focusCancel = true,
+  widest,
 }: {
   verb: string;
+  /** The verb at its widest, for a verb that changes as it is chosen ("Set 25%" while a slider
+   *  moves): the button keeps that width, its digits even, so it and Cancel beside it hold still
+   *  (the widest as an invisible ::after, never in the button's text). */
+  widest?: string;
   /** The safe answer's word ("Not now", where the question is a request, not a command). */
   cancel?: string;
   onCancel(): void;
@@ -56,13 +61,16 @@ export function ConfirmActions({
       <button
         onClick={onConfirm}
         disabled={busy}
+        data-widest={widest}
         className={cx(
           "px-2.5 py-1 rounded-lg text-[12px] hover:brightness-110 disabled:opacity-50",
           tone === "accent" ? "bg-accent text-bg font-medium" : "bg-alert text-white",
           !modal && "motion-safe:active:scale-95 transition-all",
+          widest &&
+            "inline-grid justify-items-center tabular-nums after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-widest)]",
         )}
       >
-        {verb}
+        {widest ? <span className="col-start-1 row-start-1">{verb}</span> : verb}
       </button>
     </div>
   );

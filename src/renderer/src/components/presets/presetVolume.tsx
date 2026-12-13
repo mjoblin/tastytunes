@@ -87,6 +87,8 @@ export function usePresetVolumePopover(
         <ConfirmActions
           tone="accent"
           verb={`Set ${level}%`}
+          // the button holds its width as the slider moves ("Set 5%" to "Set 100%")
+          widest="Set 100%"
           onCancel={() => setAt(null)}
           onConfirm={() => {
             onVolume(level);
