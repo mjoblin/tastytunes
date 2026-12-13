@@ -9,25 +9,17 @@ import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
-import {
-  ROLES,
-  at,
-  byInstrument,
-  byMember,
-  memberTip,
-  until,
-  yearsOf,
-  type Row,
-} from "./bandLayout";
+import { ROLES, at, byInstrument, byMember, until, yearsOf, type Row } from "./bandLayout";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 import { PersonLink } from "./PersonLink";
 
 /**
  * WHO PLAYED, AND WHEN (0.18.0, Liner Notes; Wikipedia's members chart, from the band chart
  * calls), under the albums shelf: a band's lineup across the years as MusicBrainz lists it (its
- * "member of band" relations, read with the artist's notes), a row a member in their main
- * instrument's color with thin stripes for their others, or a row an instrument with its players
- * in turn (settings.linerBandChartBy); additional members hatched and lighter. The albums the
+ * "member of band" relations, read with the artist's notes), a row a member, one bar along their
+ * years in their main instrument's color with thin stripes for their others only where they played
+ * them, or a row an instrument with its players in turn (settings.linerBandChartBy; the layout is
+ * bandLayout's); additional members hatched and lighter. The albums the
  * shelf shows (its kind toggles) are lines where they came out, a small cover above each, yours
  * solid and in color, the rest dashed and dimmed, staggered where they come close. An artist
  * with no dated lineup (a person, a band MusicBrainz lists no years for) gets the albums alone on
@@ -184,11 +176,11 @@ export function BandChart({
             {/* the members */}
             {rows.map((r, ri) =>
               r.lanes.map((lane, li) =>
-                lane.map(({ m, key, others, b, e, name }) => {
+                lane.map(({ m, key, stripes, b, e, name, tip }) => {
                   const top = rowTops[ri] + li * (BAR + 3);
                   return (
                     <span
-                      key={`${m.name}|${m.begin ?? ""}|${ri}`}
+                      key={`${m.name}|${b}|${ri}`}
                       className={cx(
                         "absolute rounded-[3px] overflow-hidden tip-bottom",
                         m.additional && "band-hatch",
@@ -202,7 +194,7 @@ export function BandChart({
                         background: `var(--color-role-${key})`,
                         opacity: m.additional ? 0.5 : 0.92,
                       }}
-                      data-tip={memberTip(m, now, name)}
+                      data-tip={tip}
                       data-liner-band-bar={m.name}
                       // by instrument a bar names its player: it leads to them, by their id
                       {...(by === "instrument" && m.id
@@ -221,12 +213,20 @@ export function BandChart({
                           }
                         : {})}
                     >
-                      {others.map((o, i) => (
+                      {/* another instrument, a thin stripe at its row's height, only along the
+                          years it was played */}
+                      {stripes.map((st) => (
                         <span
-                          key={o}
+                          key={`${st.key}|${st.b}`}
                           aria-hidden
-                          className="absolute inset-x-0 h-[2.5px]"
-                          style={{ bottom: 1 + i * 3.5, background: `var(--color-role-${o})` }}
+                          className="absolute h-[2.5px]"
+                          data-liner-band-stripe={st.key}
+                          style={{
+                            left: `${((st.b - b) / (e - b)) * 100}%`,
+                            width: `${((st.e - st.b) / (e - b)) * 100}%`,
+                            bottom: 1 + st.slot * 3.5,
+                            background: `var(--color-role-${st.key})`,
+                          }}
                         />
                       ))}
                       {by === "instrument" &&
@@ -429,7 +429,9 @@ function coverTiers(xs: readonly number[], room: number): number[] {
 /** The instruments the chart shows, and what its hatching means (yours or not is the covers' own
  *  look, color or dimmed, as on the shelf above: the legend no longer says it). */
 function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
-  const keys = new Set(rows.flatMap((r) => r.lanes.flat().flatMap((p) => [p.key, ...p.others])));
+  const keys = new Set(
+    rows.flatMap((r) => r.lanes.flat().flatMap((p) => [p.key, ...p.stripes.map((st) => st.key)])),
+  );
   const additional = rows.some((r) => r.lanes.flat().some((p) => p.m.additional));
   return (
     <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 text-[11px] text-dim" aria-hidden>

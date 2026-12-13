@@ -31,6 +31,21 @@ const singer = [
   stint("Tobias Forge", "2020", null, ["lead vocals"], "Papa Emeritus IV"),
 ];
 
+// Arctic Monkeys as MusicBrainz lists them: an instrument's own dates, so a person is several
+// stints at once (in the lineup's order, by when each began)
+const monkeys = [
+  stint("Alex Turner", "2002", "2006", ["percussion"]),
+  stint("Alex Turner", "2002", null, ["guitar", "lead vocals"]),
+  stint("Andy Nicholson", "2002", "2006-05", ["background vocals", "bass guitar"]),
+  stint("Jamie Cook", "2002", "2007", ["background vocals"]),
+  stint("Jamie Cook", "2002", null, ["guitar"]),
+  stint("Matt Helders", "2002", null, ["background vocals", "drums (drum set)", "percussion"]),
+  stint("Alex Turner", "2006", "2009", ["keyboard"]),
+  stint("Nick O'Malley", "2006-05", null, ["background vocals", "bass guitar"]),
+  stint("Alex Turner", "2017", null, ["keyboard"]),
+  stint("Jamie Cook", "2017", null, ["keyboard", "lap steel guitar"]),
+];
+
 describe("the band chart's rows", () => {
   it("gives a person credited under several names a row a name, each meeting the next", () => {
     const rows = byMember(singer, NOW);
@@ -133,9 +148,63 @@ describe("the band chart's rows", () => {
   });
 
   it("names a persona's person in its bar's tip", () => {
-    expect(memberTip(singer[1], NOW, "Papa Emeritus II")).toBe(
+    expect(memberTip([singer[1]], NOW, "Papa Emeritus II")).toBe(
       "Papa Emeritus II (Tobias Forge) · lead vocals · 2012–2015",
     );
-    expect(memberTip(singer[5], NOW)).toBe("Tobias Forge · lead vocals · 2020–today");
+    expect(memberTip([singer[5]], NOW)).toBe("Tobias Forge · lead vocals · 2020–today");
+  });
+
+  it("draws a person as one bar in each stretch's main instrument, the others stripes only where they played them", () => {
+    const rows = byMember(monkeys, NOW);
+    expect(rows.map((r) => r.label)).toEqual([
+      "Alex Turner",
+      "Andy Nicholson",
+      "Jamie Cook",
+      "Matt Helders",
+      "Nick O'Malley",
+    ]);
+    const [alex, , jamie] = rows;
+    // one lane each, one bar: no second row for their own instruments
+    expect(alex.lanes).toHaveLength(1);
+    expect(alex.lanes[0].map((bar) => [bar.key, bar.b, bar.e])).toEqual([["voc", 2002, NOW]]);
+    // percussion to 2006, guitar throughout, keyboard 2006 to 2009 and from 2017, each at its
+    // own height (the percussion's end and the keyboard's start meeting mid-2006)
+    expect(alex.lanes[0][0].stripes.map((st) => [st.key, st.slot, st.b, st.e])).toEqual([
+      ["drm", 0, 2002, 2006.5],
+      ["gtr", 1, 2002, NOW],
+      ["key", 2, 2006.5, 2009.5],
+      ["key", 2, 2017, NOW],
+    ]);
+    // background vocals aren't a stripe; the lap steel is his guitar, the keyboard a stripe
+    expect(jamie.lanes[0].map((bar) => [bar.key, bar.b, bar.e])).toEqual([["gtr", 2002, NOW]]);
+    expect(jamie.lanes[0][0].stripes.map((st) => [st.key, st.b, st.e])).toEqual([
+      ["key", 2017, NOW],
+    ]);
+  });
+
+  it("makes a person a player only of their main instrument by instrument, and meets a hand-off in a month", () => {
+    const rows = byInstrument(monkeys, NOW);
+    const names = (label: string) =>
+      rows.find((r) => r.label === label)?.lanes.map((ln) => ln.map((bar) => bar.name));
+    expect(rows.map((r) => r.label)).toEqual(["Vocals", "Drums", "Bass", "Guitar"]);
+    expect(names("Vocals")).toEqual([["Alex Turner"]]);
+    expect(names("Drums")).toEqual([["Matt Helders"]]);
+    expect(names("Guitar")).toEqual([["Jamie Cook"]]);
+    // one bassist leaving in May 2006 and the next joining that May: one lane, meeting mid-May
+    expect(names("Bass")).toEqual([["Andy Nicholson", "Nick O'Malley"]]);
+    const [andy, nick] = rows.find((r) => r.label === "Bass")?.lanes[0] ?? [];
+    expect(andy.e).toBe(nick.b);
+    expect(andy.e).toBeCloseTo(2006 + 4 / 12 + 1 / 24, 10);
+  });
+
+  it("tells each group of instruments' own years in a tip where they differ", () => {
+    expect(
+      memberTip(
+        monkeys.filter((m) => m.name === "Alex Turner"),
+        NOW,
+      ),
+    ).toBe(
+      "Alex Turner · lead vocals, guitar 2002–today · percussion 2002–2006 · keyboard 2006–2009, 2017–today",
+    );
   });
 });
