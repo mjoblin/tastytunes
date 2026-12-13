@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BandMember } from "@shared/model";
-import { byInstrument, byMember, memberTip } from "./bandLayout";
+import { byInstrument, byMember, memberTip, rolesOf } from "./bandLayout";
 
 const NOW = 2026.9;
 const stint = (
@@ -120,6 +120,16 @@ describe("the band chart's rows", () => {
     ]);
     // months both give that overlap: they played together, two lanes
     expect(lanes("2013-09", "2013-03")).toHaveLength(2);
+  });
+
+  it("reads a bass guitar as a bass alone, and a guitar beside it as a guitar", () => {
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar"]))).toEqual(["bass"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["electric bass guitar"]))).toEqual(["bass"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar", "guitar"]))).toEqual([
+      "bass",
+      "gtr",
+    ]);
+    expect(rolesOf(stint("Ada Lane", "2008", null, ["guitar"]))).toEqual(["gtr"]);
   });
 
   it("names a persona's person in its bar's tip", () => {
