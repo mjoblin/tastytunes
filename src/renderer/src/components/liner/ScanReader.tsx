@@ -7,13 +7,14 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { ScreenTitle } from "@/components/chrome/Chrome";
-import { scanName, useScanPicture } from "./scans";
+import { preloadScans, scanName, useScanPicture } from "./scans";
 
 /**
  * THE SCANS' READER (0.18.0, Liner Notes step 2): a release's scans read as a booklet, two pages
  * at a time (a raw scan dropped on the screen is a print layout nobody can read), the arrow keys
  * and the two arrows turning a spread; a page clicked opens alone at its full size to pan around,
- * and clicked again returns to the spread. Escape closes it.
+ * and clicked again returns to the spread. Escape closes it. The next two spreads and the one
+ * before are asked for while a spread is read, so a turn shows its pages at once.
  */
 export function ScanReader({
   scans,
@@ -36,6 +37,20 @@ export function ScanReader({
   // the reader takes the keyboard as it opens, so the arrows reach it (the modal holds focus)
   const keys = useRef<HTMLDivElement | null>(null);
   useEffect(() => keys.current?.focus(), []);
+  // the pages around the spread asked for ahead (scans' kept pictures), after the spread's own
+  const [ahead, setAhead] = useState(0);
+  useEffect(() => {
+    let stale = false;
+    const near = [at + 2, at + 3, at + 4, at + 5, at - 2, at - 1].filter(
+      (i) => i >= 0 && i <= last,
+    );
+    void preloadScans(near.map((i) => scans[i].url)).then((n) => {
+      if (!stale) setAhead(n);
+    });
+    return () => {
+      stale = true;
+    };
+  }, [at, last, scans]);
   const pages = zoomed != null ? [zoomed] : [at, at + 1].filter((i) => i <= last);
   const where = pages.length === 2 ? `${pages[0] + 1}–${pages[1] + 1}` : `${pages[0] + 1}`;
   return (
@@ -57,7 +72,7 @@ export function ScanReader({
         }}
       >
         {/* named as Liner Notes is, by a title (a second screen's button for it is its picture) */}
-        <div className="flex items-center gap-3 pb-3" data-scan-reader>
+        <div className="flex items-center gap-3 pb-3" data-scan-reader data-scan-ahead={ahead}>
           <ScreenTitle>Booklet</ScreenTitle>
           <div className="flex-1 min-w-0 microlabel text-dim truncate pt-1">
             {pages.map((i) => scanName(scans[i])).join(" / ")}
