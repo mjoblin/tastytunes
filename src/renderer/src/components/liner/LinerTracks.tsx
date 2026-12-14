@@ -84,7 +84,7 @@ function DrBars({
   return (
     <div className="flex flex-col gap-1" data-liner-dr-bars>
       <div className="microlabel text-dim">Dynamic range</div>
-      <div className="flex items-end gap-[3px] h-[46px] mt-2">
+      <div className="flex items-end gap-[3px] h-[46px]">
         {tracks.map((t, i) => {
           const dr = drs[keys[i]];
           return (
