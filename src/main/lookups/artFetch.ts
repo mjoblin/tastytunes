@@ -98,12 +98,96 @@ export interface PictureLimits {
   logged: boolean;
 }
 
-/** A picture from `raw`, checked at every hop, capped, and typed; null for anything else. */
+type Picture = { bytes: Buffer; type: string };
+
+/**
+ * A STREAMER'S PASSING COVER, ASKED FOR ONCE AND HELD (0.18.0): an AirPlay or cast track's cover
+ * comes from an address the streamer serves for that track only (lookups/recentArt), and its small
+ * server answers it unreliably. It answers 500 for the cover being left while a track changes (the
+ * first frame of a new track still names it), then 400 once it is retired, and for stretches of a
+ * session it answers 500 to most asks for the current cover too, while an ask a moment later gets
+ * it. Every surface used to ask on its own (the window's thumbnails, the macOS tile, each second
+ * screen's cover, the log's copy a second on), and a second screen that lost showed no cover for
+ * the track. So main asks once, the moment the address arrives (holdPicture, from the device
+ * manager), and again a few times a beat apart while the server answers with an error rather
+ * than "gone" (HOLD_RETRY_MS); every fetchPicture of a held address waits on that one answer
+ * instead of asking the streamer. The last HELD_MAX are kept: a page opened mid-track, and an ask
+ * for the cover being left while the track changes, are answered from them.
+ */
+const HELD_MAX = 4;
+/** When a held ask that failed is made again: about twenty seconds in all. */
+export const HOLD_RETRY_MS = [700, 2_000, 5_000, 12_000] as const;
+const HOLD_LIMITS: PictureLimits = { maxBytes: 16 * 1024 * 1024, timeoutMs: 8_000, logged: false };
+const held = new Map<string, Promise<Picture | null>>();
+
+/** Ask for a passing cover now and hold the answer for every later fetchPicture of `raw`. */
+export function holdPicture(raw: string, trusted: (hostname: string) => boolean): void {
+  const have = held.get(raw);
+  if (have) {
+    held.delete(raw);
+    held.set(raw, have);
+    return;
+  }
+  const ask = async (): Promise<Picture | null> => {
+    for (let n = 0; ; n++) {
+      const got = await fetchOnce(raw, trusted, HOLD_LIMITS).catch(() => null);
+      if (got) return got;
+      // a retired address (400, 404) never comes back; an error or no answer may, a beat on
+      const why = failures.get(raw) ?? "";
+      if (n >= HOLD_RETRY_MS.length || /^(answered 4\d\d|not there|not allowed)/.test(why))
+        return null;
+      await new Promise((r) => setTimeout(r, HOLD_RETRY_MS[n]).unref?.());
+    }
+  };
+  const answer: Promise<Picture | null> = ask().then((got) => {
+    // a hold that came to nothing lets go, so the address is asked as any other
+    if (!got && held.get(raw) === answer) held.delete(raw);
+    return got;
+  });
+  held.set(raw, answer);
+  while (held.size > HELD_MAX) held.delete(held.keys().next().value!);
+}
+
+/** The held answer, or null once `ms` has passed without one. */
+function heldWithin(answer: Promise<Picture | null>, ms: number): Promise<Picture | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((r) => {
+    timer = setTimeout(() => r(null), ms);
+    timer.unref?.();
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/** A picture from `raw`, checked at every hop, capped, and typed; null for anything else. A held
+ *  passing cover (holdPicture) is the held answer, never a second ask of the streamer. */
 export async function fetchPicture(
   raw: string,
   trusted: (hostname: string) => boolean,
   limits: PictureLimits,
-): Promise<{ bytes: Buffer; type: string } | null> {
+): Promise<Picture | null> {
+  const hold = held.get(raw);
+  if (hold) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return null;
+    }
+    if (!(await allowed(url, trusted))) return noteFailure(raw, "not allowed");
+    const got = await heldWithin(hold, limits.timeoutMs);
+    if (got && got.bytes.length > limits.maxBytes) return noteFailure(raw, "too big");
+    if (got || held.get(raw) === hold) return got;
+    // the hold came to nothing and let go: asked as any other
+  }
+  return fetchOnce(raw, trusted, limits);
+}
+
+/** One picture fetch, as fetchPicture's callers knew it before a cover could be held. */
+async function fetchOnce(
+  raw: string,
+  trusted: (hostname: string) => boolean,
+  limits: PictureLimits,
+): Promise<Picture | null> {
   let url: URL;
   try {
     url = new URL(raw);

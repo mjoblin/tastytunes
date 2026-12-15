@@ -59,7 +59,8 @@ import { isStationPreset } from "@shared/litPresets";
 import * as smoipHttp from "./smoipHttp";
 import { getSettings, updateSettings } from "../data/persist";
 import { getRecents } from "../data/recents";
-import { decorateRecents } from "../lookups/recentArt";
+import { decorateRecents, passingCovers } from "../lookups/recentArt";
+import { artHostTrust, holdPicture } from "../lookups/artFetch";
 import { listeningRecord } from "../data/listeningRecord";
 import { getFavorites } from "../data/favorites";
 import {
@@ -508,6 +509,15 @@ export class DeviceManager {
     return this.wakePromise;
   }
 
+  /** A passing cover (AirPlay, a cast) asked for once, the moment its address arrives, and held
+   *  for every surface that draws it: the window's thumbnails, the macOS tile, each second
+   *  screen, the log's copy (lookups/artFetch holdPicture). */
+  private holdCovers(): void {
+    const host = this.connection.phase === "connected" ? this.connection.host : null;
+    const urls = passingCovers(this.cache.playState ?? null, this.cache.nowPlaying ?? null, host);
+    for (const url of urls) holdPicture(url, artHostTrust(host));
+  }
+
   /** Keeps the live copy of what the streamer is doing (see HeldState), saved whenever what
    *  it is doing changes (a track, a station, a source), so a standby the app never saw (it
    *  was closed first) still has an offer; the position is saved at the standby itself. */
@@ -793,6 +803,7 @@ export class DeviceManager {
     switch (frame.path) {
       case "/zone/play_state": {
         const playState = data as ZonePlayState;
+        this.holdCovers();
         this.trackNotifier.note(playState);
         // Recently Played keeps the picture every surface draws: a station's logo where the
         // streamer gave none (device/stationLogos)
@@ -823,6 +834,7 @@ export class DeviceManager {
       }
       case "/zone/now_playing": {
         const nowPlaying = data as ZoneNowPlaying;
+        this.holdCovers();
         this.sourceChanged((data as ZoneNowPlaying).source?.id);
         this.noteHeld();
         this.push({ kind: "nowPlaying", data: nowPlaying });
