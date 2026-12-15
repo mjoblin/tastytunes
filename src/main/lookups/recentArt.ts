@@ -1,5 +1,7 @@
 import { nativeImage } from "electron";
 import { playAlbumKey, playKey, type RecentTrack } from "@shared/model";
+import { isDeviceArt } from "@shared/artUrl";
+import { isRadioMetadata, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
 import { DiskCache } from "./diskCache";
 import { fetchPicture } from "./artFetch";
 
@@ -36,10 +38,36 @@ let onCaptured: ((key: string) => void) | null = null;
 export const recentArtKey = (e: Pick<RecentTrack, "title" | "artist" | "album">): string =>
   playKey(e.title, e.artist, e.album);
 
-/** Whose art dies with the session: a titled, non-radio play from any source
- *  but the library. */
-const transient = (e: RecentTrack): boolean =>
-  !e.isRadio && e.sourceId !== "MEDIA_PLAYER" && !!e.title && !!e.artUrl;
+/** Whose art dies with the session: a titled play from any source but the library and the
+ *  radio. One rule for the log's copy and the held cover (passingCovers). */
+export const passingPlay = (p: {
+  isRadio: boolean;
+  sourceId: string | null;
+  title: string | null;
+}): boolean => !p.isRadio && p.sourceId !== "MEDIA_PLAYER" && !!p.title;
+
+const transient = (e: RecentTrack): boolean => passingPlay(e) && !!e.artUrl;
+
+/** The passing covers a frame names, to hold the moment they arrive (artFetch holdPicture):
+ *  play_state's and now_playing's, on the streamer's own art server, for a passing play; none for
+ *  the library, the radio, or a picture from anywhere else (a durable address). */
+export function passingCovers(
+  ps: ZonePlayState | null,
+  np: ZoneNowPlaying | null,
+  host: string | null,
+): string[] {
+  const md = ps?.metadata ?? null;
+  const play = {
+    isRadio: isRadioMetadata(md),
+    sourceId: md?.source ?? np?.source?.id ?? null,
+    title: md?.title ?? np?.display?.line1 ?? null,
+  };
+  if (!passingPlay(play)) return [];
+  const urls = [md?.art_url, np?.display?.art_url].filter(
+    (u): u is string => !!u && isDeviceArt(u, host),
+  );
+  return [...new Set(urls)];
+}
 
 export function recentArtGet(key: string): string | null {
   return cache.get(key) ?? null;
@@ -116,7 +144,7 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
 export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
   let byAlbum: Map<string, string> | null = null;
   return list.map((e) => {
-    if (e.isRadio || e.sourceId === "MEDIA_PLAYER" || !e.title) return e;
+    if (!passingPlay(e)) return e;
     const key = recentArtKey(e);
     const album = playAlbumKey(key);
     // the play's own capture, else its album's (capturesByAlbum)

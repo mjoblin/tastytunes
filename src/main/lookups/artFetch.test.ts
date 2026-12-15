@@ -179,3 +179,81 @@ describe("why a picture didn't come", () => {
     expect(whyMissing(b)).toBeNull();
   });
 });
+
+// An AirPlay cover's address answers unreliably: 500 for the cover being left while a track
+// changes, 400 once retired, and for stretches 500 to most asks for the current cover. Main asks
+// once when the address arrives, again a beat on after an error, and every surface waits on that
+// one answer (holdPicture).
+describe("a held cover", () => {
+  let answers: number[] = [];
+  let sent = 0;
+  const cover = "http://192.168.1.45:80/album-art-8f41?id=5:323";
+  const streamer = (host: string): boolean => host === "192.168.1.45";
+  let holdPicture: typeof import("./artFetch").holdPicture;
+  beforeEach(async () => {
+    answers = [];
+    sent = 0;
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", () => {
+      const status = answers[sent] ?? answers[answers.length - 1] ?? 200;
+      sent++;
+      return Promise.resolve(
+        new Response(status === 200 ? "cover" : null, {
+          status,
+          headers: { "content-type": "image/jpeg" },
+        }),
+      );
+    });
+    vi.resetModules();
+    ({ fetchPicture, holdPicture } = await import("./artFetch"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is asked once for every surface that draws it", async () => {
+    answers = [200];
+    holdPicture(cover, streamer);
+    const got = await Promise.all([
+      fetchPicture(cover, streamer, limits),
+      fetchPicture(cover, streamer, limits),
+      fetchPicture(cover, streamer, limits),
+    ]);
+    expect(got.map((g) => g?.bytes.toString())).toEqual(["cover", "cover", "cover"]);
+    expect(sent).toBe(1);
+  });
+
+  it("is asked again a beat on after an error, and a surface waiting gets the late answer", async () => {
+    answers = [500, 500, 200];
+    holdPicture(cover, streamer);
+    const waiting = fetchPicture(cover, streamer, limits);
+    await vi.advanceTimersByTimeAsync(700 + 2_000);
+    expect((await waiting)?.bytes.toString()).toBe("cover");
+    expect(sent).toBe(3);
+  });
+
+  it("answers the cover being left from its hold while the track changes", async () => {
+    answers = [200, 500];
+    holdPicture(cover, streamer);
+    await fetchPicture(cover, streamer, limits);
+    // the first frame of the next track names it again: held, never asked of the streamer
+    holdPicture(cover, streamer);
+    expect((await fetchPicture(cover, streamer, limits))?.bytes.toString()).toBe("cover");
+    expect(sent).toBe(1);
+  });
+
+  it("gives up on a retired address at once", async () => {
+    answers = [400];
+    holdPicture(cover, streamer);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(sent).toBe(1);
+  });
+
+  it("keeps the last four", async () => {
+    answers = [200];
+    const ids = [1, 2, 3, 4, 5].map((n) => cover.replace("5:323", `5:${n}`));
+    for (const id of ids) holdPicture(id, streamer);
+    await Promise.all(ids.map((id) => fetchPicture(id, streamer, limits)));
+    expect(sent).toBe(5 + 1);
+  });
+});
