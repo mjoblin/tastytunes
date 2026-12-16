@@ -22,6 +22,7 @@
 // or fetch is nobody's verdict and is asked again. Gated at the IPC layer by the Missing album art
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
 import { DiskCache } from "./diskCache";
+import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import { MB, hitsWithoutVideos, mbFetch, type Fetched } from "./mb";
 import { archiveFetch, CAA } from "./servicePause";
 import { getSettings } from "../data/persist";
@@ -53,11 +54,6 @@ export function keptAnswer(kept: Kept | undefined, now: number): string | null |
 }
 const asking = new Map<string, Promise<string | null>>();
 
-interface MbCredit {
-  name?: string;
-  joinphrase?: string;
-  artist?: { name?: string };
-}
 interface MbRelease {
   status?: string | null;
   date?: string | null;
@@ -74,40 +70,10 @@ export interface MbRecording {
   releases?: MbRelease[];
 }
 
-/** Letters and digits only, lower-cased, marks dropped: "Hey, Soul Sister" and "Hey Soul
- *  Sister" agree, and so do "Beyoncé" and "Beyonce". */
-export const looseKey = (s: string): string =>
-  s
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "");
-
 /** The song without a closing version's note: "Love Story (Taylor's Version)" → "Love Story",
  *  "Something Better [Cydelix Remix]" → "Something Better". A note that opens the title stays. */
 export const withoutVersion = (s: string): string =>
   s.replace(/\s*[([][^()[\]]*[)\]]\s*$/u, "").trim() || s.trim();
-
-/** The first artist a station credits: "Sam Fender feat. Olivia Dean" → "Sam Fender", "Lady
- *  Gaga & Bruno Mars" → "Lady Gaga", "ROSE, Bruno Mars" → "ROSE". A band whose name holds an
- *  ampersand or a comma still matches (see creditsLead). */
-export const leadArtist = (artist: string): string =>
-  artist.split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,+]\s*/iu)[0]?.trim() ||
-  artist.trim();
-
-/** Whether a recording's credit names the station's lead artist: one of its artists by name,
- *  or the credit as written starting with it ("Mumford & Sons" for "Mumford"). */
-function creditsLead(credit: MbCredit[] | undefined, lead: string): boolean {
-  if (!lead || !credit?.length) return false;
-  const phrase = looseKey(
-    credit.map((a) => `${a.name ?? a.artist?.name ?? ""}${a.joinphrase ?? ""}`).join(""),
-  );
-  return (
-    credit.some(
-      (a) => looseKey(a.name ?? "") === lead || looseKey(a.artist?.name ?? "") === lead,
-    ) || phrase.startsWith(lead)
-  );
-}
 
 const TYPE_RANK: Record<string, number> = { album: 0, single: 1, ep: 2 };
 const NEVER = new Set(["compilation", "live", "dj-mix", "mixtape/street"]);

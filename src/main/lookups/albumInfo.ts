@@ -4,9 +4,11 @@
 // cache per artist+album in a bounded disk-persisted LRU (diskCache.ts),
 // including DEFINITIVE misses; transient failures return the best partial
 // answer but are never cached, so the next request retries. `force` bypasses
-// the cache read for the panel's refresh.
+// the cache read for the panel's refresh. A credit naming several artists that finds nothing is
+// asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
+import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import {
   MB,
   mbFetch,
@@ -43,15 +45,32 @@ export function albumKey(artist: string, album: string): string {
  *  for a reader that gets null from fetchAlbumInfo and must know whether that
  *  was an answer or a search that never happened (coverArt). */
 export function albumInfoKnown(artist: string, album: string): boolean {
-  return cache.has(albumKey(artist, album));
+  return cachedAlbumInfo(artist, album) !== undefined;
 }
 
 /** The cache's answer without asking anyone: the notes, null for a settled none, or undefined
- *  when nothing is known. */
+ *  when nothing is known. A credit of several artists that found nothing is settled only with its
+ *  lead artist's answer beside it (byLead). */
 export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null | undefined {
   const key = albumKey(artist, album);
-  return cache.has(key) ? (cache.get(key) ?? null) : undefined;
+  if (!cache.has(key)) return undefined;
+  const hit = cache.get(key) ?? null;
+  const lead = hit == null ? joinedLead(artist) : null;
+  if (lead == null) return hit;
+  const byLeadKey = leadKey(lead, album);
+  return cache.has(byLeadKey) ? (cache.get(byLeadKey) ?? null) : undefined;
 }
+
+/** A credit's lead artist when it names several ("NURKO & Dia Frampton" → "NURKO"), else null. */
+function joinedLead(artist: string): string | null {
+  const lead = leadArtist(artist);
+  return looseKey(lead) !== "" && looseKey(lead) !== looseKey(artist) ? lead : null;
+}
+/** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
+const leadKey = (lead: string, album: string): string => `lead:${albumKey(lead, album)}`;
+/** Release groups a lead artist's search reads: the lead's own records of a like title (its
+ *  remixes, a deluxe edition) can outscore the one titled as the album. */
+const LEAD_LIMIT = 10;
 const MAX_GENRES = 4;
 const MAX_CREDITS = 6;
 
@@ -64,6 +83,7 @@ interface MbReleaseGroup {
   "first-release-date"?: string;
   "primary-type"?: string;
   "secondary-types"?: string[];
+  "artist-credit"?: MbCredit[];
 }
 
 // Same-titled release groups tie on search score, and the plain studio album
@@ -289,6 +309,89 @@ export async function fetchAlbumInfoOfGroup(id: string, force = false): Promise<
   return result;
 }
 
+/** A held answer as a reader takes it: for someone looking (0.17.0-rc.5) its Wikidata facts
+ *  filled, and one saved before they were read topped up by its release group's id (toppedUp),
+ *  never searched for again; cover art for a list scrolling past takes the answer as it is. */
+async function heldFor(
+  key: string,
+  hit: AlbumInfo | null,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<AlbumInfo | null> {
+  if (!hit || !urgent) return hit;
+  return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+}
+
+/**
+ * One release-group search and, when a group passes, its notes filled: kept under the key when
+ * every request was answered (a search that found nothing is an answer, and its null is kept).
+ * Undefined when the search itself went unanswered: nothing to show, nothing to remember.
+ */
+async function searchedFor(
+  key: string,
+  query: string,
+  limit: number,
+  passes: (rg: MbReleaseGroup) => boolean,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<AlbumInfo | null | undefined> {
+  const searchGot = await ask(
+    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=${limit}`,
+  );
+  if (searchGot.kind !== "ok") return undefined;
+  const candidates = (
+    (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
+  ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE && passes(rg));
+  const match = pickReleaseGroup(candidates);
+
+  let result: AlbumInfo | null = null;
+  // Only a conclusion built purely from real answers goes into the cache.
+  let definitive = true;
+  if (match) {
+    result = baseOf(match);
+    const lookupGot = await ask(groupLookupUrl(match.id));
+    if (!(await filledFrom(result, lookupGot, ask, urgent))) definitive = false;
+  }
+  // no match / low score with an OK search: an answer — cache the null
+
+  if (urgent && result) result = await withFacts(result, readAlbumFacts);
+  if (definitive) cache.set(key, result);
+  return result;
+}
+
+/**
+ * AN ALBUM CREDITED TO SEVERAL ARTISTS (0.18.0), when the whole credit found nothing. AirPlay
+ * joins the names its own way ("NURKO & Dia Frampton") and MusicBrainz its own ("NURKO feat. Dia
+ * Frampton"), so the whole credit can miss a record MusicBrainz has. Searched again by the lead
+ * artist, a release group counts only when titled as the album (letters and digits compared) and
+ * credited to the lead: "Faith (The Remixes)" never stands for "Faith", nor another artist's
+ * record of the same name for this one. Kept under its own key beside the whole credit's miss,
+ * so a miss kept before the lead was asked has none beside it, and is asked again.
+ */
+async function byLead(
+  lead: string,
+  album: string,
+  force: boolean,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<AlbumInfo | null> {
+  const key = leadKey(lead, album);
+  if (!force && cache.has(key)) return heldFor(key, cache.get(key) ?? null, ask, urgent);
+  const title = albumSearchTitle(album);
+  const named = looseKey(title);
+  const who = looseKey(lead);
+  const query = `releasegroup:${JSON.stringify(title)} AND artist:${JSON.stringify(lead)}`;
+  const found = await searchedFor(
+    key,
+    query,
+    LEAD_LIMIT,
+    (rg) => looseKey(rg.title) === named && creditsLead(rg["artist-credit"], who),
+    ask,
+    urgent,
+  );
+  return found ?? null;
+}
+
 export async function fetchAlbumInfo(
   artist: string,
   album: string,
@@ -300,40 +403,17 @@ export async function fetchAlbumInfo(
   const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
-  // for someone looking (0.17.0-rc.5): a held answer has its Wikidata facts filled, and one saved
-  // before they were read is topped up by its release group's id (toppedUp), never searched for
-  // again; cover art for a list scrolling past takes the answer as it is
+  const lead = joinedLead(artist);
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
-    if (!hit || !urgent) return hit;
-    return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+    // a credit of several artists that found nothing is answered by its lead artist (byLead)
+    if (hit == null && lead != null) return byLead(lead, album, false, ask, urgent);
+    return heldFor(key, hit, ask, urgent);
   }
-
-  let result: AlbumInfo | null = null;
-  // Only a conclusion built purely from real answers goes into the cache.
-  let definitive = true;
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
-  const searchGot = await ask(
-    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
-  );
-  if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing to show, nothing to remember
-    return null;
-  }
-  const candidates = (
-    (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
-  ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE);
-  const match = pickReleaseGroup(candidates);
-
-  if (match) {
-    result = baseOf(match);
-    const lookupGot = await ask(groupLookupUrl(match.id));
-    if (!(await filledFrom(result, lookupGot, ask, urgent))) definitive = false;
-  }
-  // no match / low score with an OK search: an answer — cache the null
-
-  if (urgent && result) result = await withFacts(result, readAlbumFacts);
-  if (definitive) cache.set(key, result);
-  return result;
+  const whole = await searchedFor(key, query, 5, () => true, ask, urgent);
+  // a search that went unanswered asks nothing more: MusicBrainz is busy or away
+  if (whole !== null || lead == null) return whole ?? null;
+  return byLead(lead, album, force, ask, urgent);
 }

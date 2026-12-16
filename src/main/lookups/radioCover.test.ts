@@ -10,16 +10,9 @@ vi.mock("./mb", async (importOriginal) => ({
   MB: "http://mb.test",
   mbFetch: (url: string, urgent?: boolean) => mbFetch(url, urgent),
 }));
-const {
-  coverGroups,
-  keptAnswer,
-  leadArtist,
-  looseKey,
-  MISS_LIFE_MS,
-  songGroups,
-  wantedRadioCover,
-  withoutVersion,
-} = await import("./radioCover");
+const { coverGroups, keptAnswer, MISS_LIFE_MS, songGroups, wantedRadioCover, withoutVersion } =
+  await import("./radioCover");
+const { leadArtist, looseKey } = await import("./leadCredit");
 type Rec = Parameters<typeof coverGroups>[0][number];
 
 const rec = (
