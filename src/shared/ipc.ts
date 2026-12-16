@@ -188,6 +188,9 @@ export type PushMessage =
   | { kind: "frame"; entry: FrameEntry }
   | { kind: "log"; entry: LogEntry }
   | { kind: "recents"; data: RecentTrack[] }
+  /** A passing play's cover was copied from the streamer (by its play key): a big surface showing
+   *  a fallback for that play asks again (lib/bestArt). Second screens hear it too. */
+  | { kind: "coverCaptured"; key: string }
   /** An album's DR, recorded by main the moment its last track was measured (2026-10-12). */
   | { kind: "albumDr"; key: string; entry: AlbumDr }
   | { kind: "analysisStats" }

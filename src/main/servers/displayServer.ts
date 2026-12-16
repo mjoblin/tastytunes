@@ -122,8 +122,9 @@ export interface DisplayDeps {
   analysis(contentKey: string): AudioAnalysis | null;
   /** A radio song's own cover, when the switches want one (lookups/radioCover). */
   radioCover(artist: string, song: string): Promise<string | null>;
-  /** The log's own copy of a cover whose address died, by the play's key (lookups/recentArt). */
-  recentCover(key: string): string | null;
+  /** A passing play's cover when the streamer won't hand it over, by the play's key: the app's
+   *  copy, its album's, or the archive's (lookups/passingCover). */
+  recentCover(key: string): Promise<string | null>;
   token(): Promise<string>;
   /** The built renderer (out/renderer): display.html and its assets. */
   pageDir: string;
@@ -995,8 +996,8 @@ export class DisplayServer {
   }
 
   /** A cover past the streamer's picture, for the playing track only, as a data URL or null: a
-   *  radio song's own (asked by its artist and song), or the log's copy of a cover whose address
-   *  died (asked by the play's key). */
+   *  radio song's own (asked by its artist and song), or a passing play's when the streamer won't
+   *  hand its own over (asked by the play's key: lookups/passingCover). */
   private async cover(res: ServerResponse, url: URL): Promise<void> {
     const p = url.searchParams;
     const snap = this.deps.snapshot();
@@ -1004,7 +1005,7 @@ export class DisplayServer {
     if (key != null)
       return this.json(
         res,
-        key === playingCoverKey(snap) ? this.coverAddress(this.deps.recentCover(key)) : null,
+        key === playingCoverKey(snap) ? this.coverAddress(await this.deps.recentCover(key)) : null,
       );
     const playing = playingRadioSong(snap);
     if (!playing || p.get("artist") !== playing.artist || p.get("song") !== playing.song)

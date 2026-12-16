@@ -303,6 +303,9 @@ export function displayPush(msg: PushMessage, art: ArtRegistry): PushMessage | n
       return { kind: "albumDr", key: msg.key, entry: msg.entry };
     case "analysisStats":
       return { kind: "analysisStats" };
+    // a passing cover copied from the streamer: the page's big pictures ask again (lib/bestArt)
+    case "coverCaptured":
+      return { kind: "coverCaptured", key: msg.key };
     case "playEvent":
       return { kind: "playEvent", event: msg.event };
     case "playStats":

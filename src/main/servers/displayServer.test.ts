@@ -162,7 +162,9 @@ async function rig(
       return Promise.resolve("data:image/png;base64,c29uZw==");
     },
     recentCover: (key) =>
-      key === playKey("Song", "Band", "Record") ? "data:image/png;base64,c2F2ZWQ=" : null,
+      Promise.resolve(
+        key === playKey("Song", "Band", "Record") ? "data:image/png;base64,c2F2ZWQ=" : null,
+      ),
     token: opts.token ?? (() => Promise.resolve(token)),
     pageDir: page,
     log: (text) => logged.push(text),
@@ -1223,7 +1225,7 @@ describe("Display on other screens' server", () => {
     expect(asked).toEqual(["Band|Song"]);
   });
 
-  it("hands over the log's copy of a cover only for the track that is playing", async () => {
+  it("hands over a passing play's cover only for the track that is playing", async () => {
     const { get, covers } = await rig();
     const key = encodeURIComponent(playKey("Song", "Band", "Record"));
     const saved = await get(`/api/cover?key=${key}`, { cookie });

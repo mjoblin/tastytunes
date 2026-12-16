@@ -93,6 +93,13 @@ describe("what a screen on the network may see", () => {
     expect(displayPush({ kind: "recents", data: [] }, art)).toBeNull();
   });
 
+  it("passes on a passing cover copied from the streamer, so a page's big pictures ask again", () => {
+    expect(displayPush({ kind: "coverCaptured", key: "song|band|record" }, art)).toEqual({
+      kind: "coverCaptured",
+      key: "song|band|record",
+    });
+  });
+
   it("passes on only the pushes a page draws from, reduced", () => {
     expect(displayPush({ kind: "logs", logs: [] } as never, art)).toBeNull();
     expect(displayPush({ kind: "devices", devices: [], discovering: false }, art)).toBeNull();
