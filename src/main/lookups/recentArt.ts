@@ -32,7 +32,14 @@ const FETCH_MS = 8000;
  *  the time a restart can take the URL away (2026-09-15: three seconds plus the cache's write
  *  delay lost a cover to a restart five seconds after the track began). */
 export const CAPTURE_DELAY_MS = 1000;
-const inflight = new Set<string>();
+/** The asks again while a capture has not landed and its play is still the latest: the streamer can
+ *  refuse a passing cover for a whole track while its own display shows it, and may come good
+ *  partway through. Each a wait after the last ask ended; TASTYTUNES_RECAPTURE_MS (commas) for the
+ *  suite, which cannot wait minutes. */
+export const RECAPTURE_MS: readonly number[] = (
+  process.env["TASTYTUNES_RECAPTURE_MS"]?.split(",").map(Number) ?? [15_000, 30_000, 60_000]
+).filter((n) => Number.isFinite(n) && n > 0);
+const inflight = new Map<string, Promise<boolean>>();
 let onCaptured: ((key: string) => void) | null = null;
 
 export const recentArtKey = (e: Pick<RecentTrack, "title" | "artist" | "album">): string =>
@@ -51,18 +58,37 @@ const transient = (e: RecentTrack): boolean => passingPlay(e) && !!e.artUrl;
 /** The passing covers a frame names, to hold the moment they arrive (artFetch holdPicture):
  *  play_state's and now_playing's, on the streamer's own art server, for a passing play; none for
  *  the library, the radio, or a picture from anywhere else (a durable address). */
+/** The play a pair of frames names, read once for every rule that asks: play_state's metadata
+ *  first, now_playing's display lines where it has none (the window's and the display server's
+ *  reading of the playing track). */
+export function framePlay(
+  ps: ZonePlayState | null,
+  np: ZoneNowPlaying | null,
+): {
+  isRadio: boolean;
+  sourceId: string | null;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+} {
+  const md = ps?.metadata ?? null;
+  const d = np?.display;
+  return {
+    isRadio: isRadioMetadata(md),
+    sourceId: md?.source ?? np?.source?.id ?? null,
+    title: md?.title ?? d?.line1 ?? null,
+    artist: md?.artist ?? d?.line2 ?? null,
+    album: md?.album ?? d?.line3 ?? null,
+  };
+}
+
 export function passingCovers(
   ps: ZonePlayState | null,
   np: ZoneNowPlaying | null,
   host: string | null,
 ): string[] {
   const md = ps?.metadata ?? null;
-  const play = {
-    isRadio: isRadioMetadata(md),
-    sourceId: md?.source ?? np?.source?.id ?? null,
-    title: md?.title ?? np?.display?.line1 ?? null,
-  };
-  if (!passingPlay(play)) return [];
+  if (!passingPlay(framePlay(ps, np))) return [];
   const urls = [md?.art_url, np?.display?.art_url].filter(
     (u): u is string => !!u && isDeviceArt(u, host),
   );
@@ -90,18 +116,30 @@ export function recentCoverGet(key: string): string | null {
   return covers.get(key) ?? null;
 }
 
+/** A hero-size copy captured for another track of the album (playAlbumKey), the first found: a
+ *  play the streamer would not hand its cover for shows its album's, as the log's rows do. */
+export function recentAlbumCoverGet(album: string): string | null {
+  for (const [k, v] of covers.snapshot()) if (playAlbumKey(k) === album) return v;
+  return null;
+}
+
 export function setRecentArtNotifier(fn: (key: string) => void): void {
   onCaptured = fn;
 }
 
-/** Capture a log entry's art while its URL is alive (no-op for durable art,
- *  a known key, or a capture already in flight). Failures leave the icon. */
-export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => boolean): void {
-  if (!transient(e)) return;
+/** Capture a log entry's art while its URL is alive (no-op for durable art or a known key; a
+ *  capture already in flight is joined). Resolves whether the copy is kept: false leaves the
+ *  icon, and the caller may ask again while the play is current (RECAPTURE_MS). */
+export function captureRecentArt(
+  e: RecentTrack,
+  trusted: (hostname: string) => boolean,
+): Promise<boolean> {
+  if (!transient(e)) return Promise.resolve(false);
   const key = recentArtKey(e);
-  if ((cache.has(key) && covers.has(key)) || inflight.has(key)) return;
-  inflight.add(key);
-  void (async () => {
+  if (cache.has(key) && covers.has(key)) return Promise.resolve(true);
+  const running = inflight.get(key);
+  if (running) return running;
+  const capture = (async (): Promise<boolean> => {
     try {
       // through the one picture fetch (lookups/artFetch): every hop checked, capped as it
       // arrives, and in the requests console when it leaves the local network (0.16.0: a bare
@@ -115,11 +153,11 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
       // answers 400 (or 500) for any earlier one. Expected in the ordinary course of a session
       // (the first frame of a new AirPlay track names the previous cover), so not a warning; the
       // row keeps its icon and a later frame's URL gets its own capture.
-      if (!got) return;
+      if (!got) return false;
       const buf = got.bytes;
-      if (buf.length === 0) return;
+      if (buf.length === 0) return false;
       const img = nativeImage.createFromBuffer(buf);
-      if (img.isEmpty()) return; // a format nativeImage cannot read (SVG)
+      if (img.isEmpty()) return false; // a format nativeImage cannot read (SVG)
       const { width } = img.getSize();
       const shown = width > THUMB ? img.resize({ width: THUMB, quality: "good" }) : img;
       cache.set(key, `data:image/jpeg;base64,${shown.toJPEG(82).toString("base64")}`);
@@ -130,13 +168,17 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
       cache.flush();
       covers.flush();
       onCaptured?.(key);
+      return true;
     } catch (err) {
       // a dead or slow URL: the row keeps its icon
       console.warn(`[recentart] capture failed for ${e.artUrl}: ${String(err)}`);
+      return false;
     } finally {
       inflight.delete(key);
     }
   })();
+  inflight.set(key, capture);
+  return capture;
 }
 
 /** The log for the renderer: a transient entry whose picture was captured

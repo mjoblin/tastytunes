@@ -14,7 +14,12 @@ import {
   restorePlaylist,
   setPlaylistItems,
 } from "../data/playlists";
-import { CAPTURE_DELAY_MS, captureRecentArt, decorateRecents } from "../lookups/recentArt";
+import {
+  CAPTURE_DELAY_MS,
+  RECAPTURE_MS,
+  captureRecentArt,
+  decorateRecents,
+} from "../lookups/recentArt";
 import { artHostTrust } from "../lookups/artFetch";
 
 /** What the recents log reads off the device besides the play_state: the source and the streamer. */
@@ -95,18 +100,34 @@ export class Collections {
       // capture the head AS IT IS when the timer fires, not as it was: a second
       // frame for the same track may have replaced the cover URL meanwhile
       // (the AirPlay first-frame case), and the merge now takes the newer one
+      // and again while it hasn't landed and the play is still the latest: the streamer can refuse
+      // a passing cover for a whole track and come good partway through (RECAPTURE_MS)
       const key = recentKey(list[0]);
-      setTimeout(() => {
-        const head = getRecents()[0];
-        if (head && recentKey(head) === key) captureRecentArt(head, artHostTrust(this.host()));
-      }, CAPTURE_DELAY_MS);
+      const ask = (wait: number, next: number): void => {
+        setTimeout(() => {
+          const head = getRecents()[0];
+          if (!head || recentKey(head) !== key) return;
+          void captureRecentArt(head, artHostTrust(this.host())).then((kept) => {
+            if (!kept && next < RECAPTURE_MS.length) ask(RECAPTURE_MS[next], next + 1);
+          });
+        }, wait);
+      };
+      ask(CAPTURE_DELAY_MS, 0);
     }
     if (changed) this.push({ kind: "recents", data: decorateRecents(list) });
   }
 
-  /** The log again, with any picture captured since (the art cache's notifier). */
+  /** The log again, with any picture captured since. */
   repushRecents(): void {
     this.push({ kind: "recents", data: decorateRecents(getRecents()) });
+  }
+
+  /** A passing cover's copy landed (the art cache's notifier): the log again, and every window and
+   *  second screen told, so a big surface showing a fallback for that play asks again and the
+   *  streamer's picture wins (lib/bestArt). */
+  captured(key: string): void {
+    this.repushRecents();
+    this.push({ kind: "coverCaptured", key });
   }
 
   clearRecents(): void {

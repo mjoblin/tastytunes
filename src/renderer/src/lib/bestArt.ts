@@ -19,11 +19,14 @@ const albumOf = (q: EmbeddedArtQuery | null): string | null =>
  * from audio files.
  *
  * When the server's art is missing or its URL is DEAD (2026-09-06: the Evo's
- * per-session AirPlay art URL answered 500 for a whole track after an app
- * restart while the device's display showed the cover), the chain continues
- * past the file to the device log's own hero-size copy of a transient cover,
- * captured while the URL lived. That fallback does not depend on the
- * art-from-files setting: it is the app's own picture, not a file read.
+ * per-session AirPlay art URL answered 500 for a whole track while the
+ * device's display showed the cover), the chain continues past the file to a
+ * passing play's cover as main keeps it (lookups/passingCover): the copy
+ * captured while the URL lived, else one of its album's, else the album's
+ * cover from the Cover Art Archive with Missing album art on. That fallback
+ * does not depend on the art-from-files setting. The streamer's picture
+ * still wins: when main copies it later in the track (coverCaptured), every
+ * surface showing that play asks again.
  */
 const SMALL_PX = 600;
 /** The embedded pictures asked for, by query: each answer is a data URL that can run to a
@@ -59,6 +62,12 @@ export function useBestArt(
   key?: string,
 ): string | null {
   const enabled = useStore((s) => s.settings.artFromFiles) && fileLookup;
+  // the streamer's cover for this play copied since (main's coverCaptured): asked again
+  const playing =
+    query && "title" in query ? playKey(query.title, query.artist, query.album) : null;
+  const captured = useStore((s) =>
+    playing != null && s.coverCaptured?.key === playing ? s.coverCaptured.n : 0,
+  );
   const [best, setBest] = useState<string | null>(serverUrl ?? null);
   const queryKey = query ? JSON.stringify(query) : null;
   const lastServer = useRef(serverUrl);
@@ -101,7 +110,8 @@ export function useBestArt(
           return;
         }
       }
-      // no server art, or a dead URL: the log's own copy of a transient cover
+      // no server art, or a dead URL: a passing play's cover as main keeps it (its copy, its
+      // album's, the archive's: lookups/passingCover)
       if (serverWidth == null && "title" in query) {
         const cover = await tt
           .recentCover(playKey(query.title, query.artist, query.album))
@@ -120,6 +130,6 @@ export function useBestArt(
     };
     // queryKey stands for query (a fresh object every render)
   });
-  useEffect(() => findBest(), [serverUrl, queryKey, enabled]);
+  useEffect(() => findBest(), [serverUrl, queryKey, enabled, captured]);
   return best;
 }
