@@ -38,8 +38,8 @@ export function firstReleasedLine(info: TrackInfo, album: string | null): string
 export function PartialNote({ className }: { className?: string }): React.JSX.Element {
   return (
     <p className={cx("text-[12.5px] text-faint", className)} data-notes-partial>
-      Couldn&apos;t load every detail. MusicBrainz didn&apos;t answer, and they&apos;ll be asked for
-      again next time.
+      Some details couldn&apos;t be loaded from MusicBrainz. They&apos;ll be asked for again next
+      time.
     </p>
   );
 }
