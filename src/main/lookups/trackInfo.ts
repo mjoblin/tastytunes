@@ -24,6 +24,7 @@ import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
 import { onMatchKept } from "./albumMatch";
 import { albumSearchTitle } from "./albumInfo";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
+import { notesReport, troubleOf } from "./lookupReport";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
@@ -420,6 +421,12 @@ export async function fetchTrackInfo(
     const read = await fromRelease(onRelease, title);
     const result = await withFacts(read.result, readSongFacts);
     if (read.definitive) cache.set(key, result);
+    else {
+      result.incomplete = true;
+      notesReport(
+        `"${artist} - ${title}": shown without part of its release's answer, asked again`,
+      );
+    }
     return result;
   }
 
@@ -452,10 +459,14 @@ async function searchedFor(
   const searchGot = await ask(
     `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=${SEARCH_HITS}`,
   );
+  const told = `"${artist} - ${title}"`;
   if (searchGot.kind !== "ok") {
     // couldn't even search — nothing to show, nothing to remember
+    notesReport(`${told}: couldn't ask, ${troubleOf(searchGot)}`);
     return undefined;
   }
+  /** What the answer is shown without, and why: the request that went unanswered. */
+  const without: { what: string | null } = { what: null };
   const candidates = trackCandidates(
     (searchGot.body as { recordings?: MbRecording[] }).recordings ?? [],
     title,
@@ -482,14 +493,16 @@ async function searchedFor(
     const recGot = await ask(`${MB}/ws/2/recording/${match.id}?inc=artist-rels+work-rels&fmt=json`);
     if (recGot.kind !== "ok") {
       definitive = false; // credit state unknown — show the match, retry later
+      without.what = `its credits (${troubleOf(recGot)})`;
     } else {
       // writers live on the WORK, one hop away: its own lookup
       const rels = (recGot.body as { relations?: MbArtistRel[] }).relations ?? [];
       definitive = await fillFromLinks(result, rels, async (workId) => {
         const workGot = await ask(`${MB}/ws/2/work/${workId}?inc=artist-rels+url-rels&fmt=json`);
-        return workGot.kind === "ok"
-          ? ((workGot.body as { relations?: MbArtistRel[] }).relations ?? [])
-          : null;
+        if (workGot.kind === "ok")
+          return (workGot.body as { relations?: MbArtistRel[] }).relations ?? [];
+        without.what = `its song's writers (${troubleOf(workGot)})`;
+        return null;
       });
     }
   }
@@ -497,6 +510,12 @@ async function searchedFor(
 
   if (result) result = await withFacts(result, readSongFacts);
   if (definitive) cache.set(key, result);
+  else if (result) {
+    // shown as far as it goes, never kept: the view asks again (components/notes/useNotes)
+    result.incomplete = true;
+    const what = without.what ?? "its song's summary (Wikipedia or Wikidata didn't answer)";
+    notesReport(`${told}: shown without ${what}, asked again`);
+  }
   return result;
 }
 

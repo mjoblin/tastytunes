@@ -232,6 +232,9 @@ export interface AlbumInfo {
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: AlbumFacts | null;
+  /** Some of the answer's requests went unanswered (MusicBrainz busy or away): shown as far as it
+   *  goes, never kept, and asked again (0.18.0). Absent on a whole answer. */
+  incomplete?: boolean;
 }
 
 export interface TrackInfoQuery {
@@ -579,6 +582,9 @@ export interface TrackInfo {
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: SongFacts | null;
+  /** Some of the answer's requests went unanswered (MusicBrainz busy or away): shown as far as it
+   *  goes, never kept, and asked again (0.18.0). Absent on a whole answer. */
+  incomplete?: boolean;
 }
 
 // ------------------------------------------------------------------- lyrics

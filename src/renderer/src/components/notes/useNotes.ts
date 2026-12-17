@@ -11,6 +11,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { notesRetryIn } from "@/lib/notesRetry";
 
 /**
  * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
@@ -102,6 +103,9 @@ export type NotesStatus = "loading" | "ready" | "none";
 export interface Notes<T> {
   status: NotesStatus;
   info: T | null;
+  /** The notes shown came in part and no more asks are coming while the view stays (the view says
+   *  some details are missing; lib/notesRetry). */
+  partial: boolean;
 }
 
 /**
@@ -116,9 +120,11 @@ export const TRACK_SETTLE_MS = 2000;
  * skip); becoming active asks at once. A new refresh count asks past main's cache, once, by the
  * view that is showing; again asks once more without counting as a change (a length arriving
  * after the title, a release chosen), the notes shown standing while it does. Notes had before
- * for the key (lib/rememberedAnswers, under `kind`) show at once while they are asked again.
+ * for the key (lib/rememberedAnswers, under `kind`) show at once while they are asked again. Notes
+ * that came in part, or not at all, are asked again while the view stays on them (lib/notesRetry),
+ * what is shown standing until a fuller answer replaces it.
  */
-function useNotesAsk<T>(
+function useNotesAsk<T extends { incomplete?: boolean }>(
   /** What is asked, naming its answers in the screen's memory ("album-notes"). */
   kind: string,
   key: string | null,
@@ -141,6 +147,8 @@ function useNotesAsk<T>(
     info: T | null;
     /** Asked past main's cache: says it is asking, rather than showing the notes had before. */
     forced?: boolean;
+    /** Another ask is coming for these notes (they came in part, or not at all). */
+    retrying?: boolean;
   } | null>(null);
   const askRef = useRef(ask);
   askRef.current = ask;
@@ -166,22 +174,37 @@ function useNotesAsk<T>(
         ? g
         : { key, status: "loading", info: null, forced: force },
     );
-    const timer = window.setTimeout(() => {
-      // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
-      void answeredOrHad(kind, key, askRef.current(force)).then((info) => {
-        if (!stale) setGot({ key, status: info ? "ready" : "none", info });
-      });
-    }, settle);
+    let timer = 0;
+    const askAfter = (wait: number, force: boolean, asked: number): void => {
+      timer = window.setTimeout(() => {
+        // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
+        void answeredOrHad(kind, key, askRef.current(force)).then((info) => {
+          if (stale) return;
+          const next = notesRetryIn(info, asked);
+          setGot({ key, status: info ? "ready" : "none", info, retrying: next != null });
+          // in part or not at all: asked again while the view stays, never past main's cache
+          if (next != null) askAfter(next, false, asked + 1);
+        });
+      }, wait);
+    };
+    askAfter(settle, force, 0);
     return () => {
       stale = true;
       window.clearTimeout(timer);
     };
   }, [kind, key, active, refresh, settleMs, again]);
-  if (!key) return { status: "none", info: null };
-  if (got?.key === key && got.status !== "loading") return { status: got.status, info: got.info };
+  if (!key) return { status: "none", info: null, partial: false };
+  if (got?.key === key && got.status !== "loading")
+    return {
+      status: got.status,
+      info: got.info,
+      partial: !!got.info?.incomplete && !got.retrying,
+    };
   // asking: a refresh says so; otherwise the notes had before, where there were any
   const had = got?.key === key && got.forced ? undefined : recall<T>(kind, key);
-  return had !== undefined ? { status: "ready", info: had } : { status: "loading", info: null };
+  return had !== undefined
+    ? { status: "ready", info: had, partial: false }
+    : { status: "loading", info: null, partial: false };
 }
 
 /** A track's notes: its summary, first release, credits and video, by its names and length. A
