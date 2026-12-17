@@ -9,6 +9,7 @@
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
+import { notesReport, troubleOf } from "./lookupReport";
 import {
   MB,
   mbFetch,
@@ -292,7 +293,10 @@ export async function fetchAlbumInfoOfGroup(id: string, force = false): Promise<
     return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
   }
   const got = await ask(groupLookupUrl(id));
-  if (got.kind === "error") return null;
+  if (got.kind === "error") {
+    notesReport(`release group ${id}: couldn't ask, ${troubleOf(got)}`);
+    return null;
+  }
   if (got.kind !== "ok") {
     cache.set(key, null);
     return null;
@@ -301,6 +305,10 @@ export async function fetchAlbumInfoOfGroup(id: string, force = false): Promise<
   const definitive = await filledFrom(result, got, ask, true);
   result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
+  else {
+    result.incomplete = true;
+    notesReport(`release group ${id}: shown without part of its notes, asked again`);
+  }
   return result;
 }
 
@@ -329,11 +337,17 @@ async function searchedFor(
   passes: (rg: MbReleaseGroup) => boolean,
   ask: (url: string) => Promise<Fetched>,
   urgent: boolean,
+  /** The album as the log names it ("Artist - Album"). */
+  told: string,
 ): Promise<AlbumInfo | null | undefined> {
   const searchGot = await ask(
     `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=${limit}`,
   );
-  if (searchGot.kind !== "ok") return undefined;
+  if (searchGot.kind !== "ok") {
+    // told only for someone looking: cover art for a list scrolling past would fill the log
+    if (urgent) notesReport(`${told}: couldn't ask, ${troubleOf(searchGot)}`);
+    return undefined;
+  }
   const candidates = (
     (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
   ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE && passes(rg));
@@ -351,6 +365,11 @@ async function searchedFor(
 
   if (urgent && result) result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
+  else if (result) {
+    // shown as far as it goes, never kept: the view asks again (components/notes/useNotes)
+    result.incomplete = true;
+    if (urgent) notesReport(`${told}: shown without part of its notes, asked again`);
+  }
   return result;
 }
 
@@ -383,6 +402,7 @@ async function byLead(
     (rg) => looseKey(rg.title) === named && creditsLead(rg["artist-credit"], who),
     ask,
     urgent,
+    `"${lead} - ${title}"`,
   );
   return found ?? null;
 }
@@ -407,7 +427,7 @@ export async function fetchAlbumInfo(
   }
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
-  const whole = await searchedFor(key, query, 5, () => true, ask, urgent);
+  const whole = await searchedFor(key, query, 5, () => true, ask, urgent, `"${artist} - ${album}"`);
   // a search that went unanswered asks nothing more: MusicBrainz is busy or away
   if (whole !== null || lead == null) return whole ?? null;
   return byLead(lead, album, force, ask, urgent);

@@ -33,6 +33,17 @@ export function firstReleasedLine(info: TrackInfo, album: string | null): string
   return `First released ${today ? yearsAgoText(today) : `in ${firstOut.year}`}${firstOut.album ? `, on ${firstOut.album}` : ""}.`;
 }
 
+/** Said under notes that came in part, once no more asks are coming (components/notes/useNotes),
+ *  so a detail MusicBrainz didn't answer for is never taken for one it doesn't have. */
+export function PartialNote({ className }: { className?: string }): React.JSX.Element {
+  return (
+    <p className={cx("text-[12.5px] text-faint", className)} data-notes-partial>
+      Couldn&apos;t load every detail. MusicBrainz didn&apos;t answer, and they&apos;ll be asked for
+      again next time.
+    </p>
+  );
+}
+
 /** Who is on the recording, by kind, each kind only when it has someone. */
 export function creditGroups(info: TrackInfo): Array<{ label: string; credits: TrackCredit[] }> {
   return [

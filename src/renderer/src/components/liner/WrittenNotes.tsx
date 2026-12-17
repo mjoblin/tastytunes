@@ -15,6 +15,7 @@ import {
   ArtistNotesText,
   hasLinks,
   NotesLinkChips,
+  PartialNote,
   TrackCredits,
   TrackLead,
   trackLinks,
@@ -184,6 +185,7 @@ export function ThisTrack({
           className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-x-6 gap-y-2 pt-3"
         />
       )}
+      {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
       {info && <Lineage info={info} />}
       {copy && subject.playing && <YouMayNotKnow copy={copy} />}
@@ -257,6 +259,7 @@ export function AlbumAbout({
         facts={showsAlbumFacts(!!copy, info)}
         neighbors={false}
       />
+      {asked.partial && <PartialNote />}
       <AlbumRun
         subject={subject}
         info={info}

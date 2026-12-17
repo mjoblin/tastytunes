@@ -23,7 +23,8 @@
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
 import { DiskCache } from "./diskCache";
 import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
-import { MB, hitsWithoutVideos, mbFetch, type Fetched } from "./mb";
+import { troubleOf } from "./lookupReport";
+import { MB, hitsWithoutVideos, mbFetch } from "./mb";
 import { archiveFetch, CAA } from "./servicePause";
 import { getSettings } from "../data/persist";
 
@@ -196,14 +197,6 @@ export function setRadioCoverReport(fn: (text: string) => void): void {
   report = fn;
 }
 
-/** Why a MusicBrainz search gave no answer, as the log says it. */
-const searchTrouble = (got: Fetched): string =>
-  got.kind === "error" && got.status === 503
-    ? "MusicBrainz busy (503)"
-    : got.kind === "error" && got.status != null
-      ? `MusicBrainz answered ${got.status}`
-      : "MusicBrainz didn't answer";
-
 async function find(artist: string, song: string, key: string): Promise<string | null> {
   const started = Date.now();
   const told = (outcome: string): void =>
@@ -212,7 +205,7 @@ async function find(artist: string, song: string, key: string): Promise<string |
   let got = await search(lead, song);
   // no answer: nothing to show, nothing to remember
   if (got.kind === "error") {
-    told(`couldn't ask, ${searchTrouble(got)}`);
+    told(`couldn't ask, ${troubleOf(got)}`);
     return null;
   }
   let groups = got.kind === "ok" ? coverGroups(recordingsOf(got.body), artist, song) : [];
@@ -222,7 +215,7 @@ async function find(artist: string, song: string, key: string): Promise<string |
   if (groups.length === 0 && bare !== song) {
     got = await search(lead, bare);
     if (got.kind === "error") {
-      told(`couldn't ask, ${searchTrouble(got)}`);
+      told(`couldn't ask, ${troubleOf(got)}`);
       return null;
     }
     groups = got.kind === "ok" ? coverGroups(recordingsOf(got.body), artist, bare) : [];
@@ -231,7 +224,7 @@ async function find(artist: string, song: string, key: string): Promise<string |
   if (groups.length === 0) {
     got = await searchGroups(lead, song);
     if (got.kind === "error") {
-      told(`couldn't ask, ${searchTrouble(got)}`);
+      told(`couldn't ask, ${troubleOf(got)}`);
       return null;
     }
     groups = got.kind === "ok" ? songGroups(groupsOf(got.body), artist, song) : [];

@@ -72,6 +72,7 @@ import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
+import { setNotesReport } from "../lookups/lookupReport";
 import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
@@ -105,6 +106,7 @@ const artistFor = (name: string, mbid: string | null): Promise<ArtistInfo | null
 export function registerLookupsIpc(): void {
   // each radio cover lookup's outcome in the app's log, so a slow or missing cover says why
   setRadioCoverReport((text) => deviceManager.log("info", "covers", text));
+  setNotesReport((text) => deviceManager.log("info", "notes", text));
   // the rows' and cards' artist pictures: never a lookup (MusicBrainz answers one request a
   // second), only what is known; a photo only with the artist lookups on
   handle(IPC.artistPictures, (_e, names: unknown) => {
