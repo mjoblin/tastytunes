@@ -1,5 +1,5 @@
 // A CREDIT'S LEAD ARTIST, for the lookups that find a record by a credit naming several artists
-// (radio song covers since 0.17.0, an album's notes and cover since 0.18.0). A station or AirPlay
+// (radio song covers since 0.17.0, an album's notes and cover and a track's credits since 0.18.0). A station or AirPlay
 // joins the names its own way ("NURKO & Dia Frampton") while MusicBrainz writes its own ("NURKO
 // feat. Dia Frampton"), so a search by the whole credit can miss a record MusicBrainz has. The
 // lead name finds it, and a record counts only when it credits that artist.
@@ -26,6 +26,12 @@ export const looseKey = (s: string): string =>
 export const leadArtist = (artist: string): string =>
   artist.split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,+]\s*/iu)[0]?.trim() ||
   artist.trim();
+
+/** A credit's lead artist when it names several ("NURKO & Dia Frampton" → "NURKO"), else null. */
+export function joinedLead(artist: string): string | null {
+  const lead = leadArtist(artist);
+  return looseKey(lead) !== "" && looseKey(lead) !== looseKey(artist) ? lead : null;
+}
 
 /** Whether a record's credit names the lead artist (a looseKey): one of its artists by name, or
  *  the credit as written starting with it ("Mumford & Sons" for "Mumford"). */
