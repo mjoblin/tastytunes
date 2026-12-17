@@ -8,7 +8,7 @@
 // asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
+import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import {
   MB,
   mbFetch,
@@ -61,11 +61,6 @@ export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null
   return cache.has(byLeadKey) ? (cache.get(byLeadKey) ?? null) : undefined;
 }
 
-/** A credit's lead artist when it names several ("NURKO & Dia Frampton" → "NURKO"), else null. */
-function joinedLead(artist: string): string | null {
-  const lead = leadArtist(artist);
-  return looseKey(lead) !== "" && looseKey(lead) !== looseKey(artist) ? lead : null;
-}
 /** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
 const leadKey = (lead: string, album: string): string => `lead:${albumKey(lead, album)}`;
 /** Release groups a lead artist's search reads: the lead's own records of a like title (its

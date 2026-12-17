@@ -22,6 +22,8 @@ import { nameKey } from "@shared/keys";
 import { albumCoreKey, yearOf } from "@shared/songNotes";
 import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
 import { onMatchKept } from "./albumMatch";
+import { albumSearchTitle } from "./albumInfo";
+import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
@@ -54,6 +56,7 @@ export interface MbRecording {
   /** When the recording first came out ("1997-01-29", or a year alone). */
   "first-release-date"?: string;
   releases?: Array<{ title?: string; date?: string }>;
+  "artist-credit"?: MbCredit[];
 }
 
 /** Whether a recording's title is the playing one's: the same, or the playing one followed by
@@ -247,13 +250,21 @@ function collect(
   }
 }
 
-/** The cache's key for a recording, or null when the query names none. */
+/** The cache's key for a recording, or null when the query names none. The album as MusicBrainz
+ *  names it (albumSearchTitle: Apple's " - Single" and " - EP" off), so a suffixed and a bare
+ *  spelling are one entry, and the misses kept under the suffix (every one: the search with it
+ *  found nothing) are simply unread and asked again. */
 function trackKey(query: TrackInfoQuery): string | null {
   const artist = query.artist.trim();
   const title = query.title.trim();
   if (!artist || !title) return null;
-  return `${artist}|${query.album?.trim() || ""}|${title}`.toLowerCase();
+  return `${artist}|${albumSearchTitle(query.album ?? "")}|${title}`.toLowerCase();
 }
+/** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
+const leadKey = (query: TrackInfoQuery, lead: string): string | null => {
+  const key = trackKey({ ...query, artist: lead });
+  return key == null ? null : `lead:${key}`;
+};
 
 /** Forgets the held answers for these tracks (their album's release was chosen or matched
  *  again, lookups/releaseChoices): each is read again when someone looks. */
@@ -261,6 +272,9 @@ export function forgetTrackInfo(queries: readonly TrackInfoQuery[]): void {
   for (const q of queries) {
     const key = trackKey(q);
     if (key != null) cache.delete(key);
+    const lead = joinedLead(q.artist.trim());
+    const byLeadKey = lead != null ? leadKey(q, lead) : null;
+    if (byLeadKey != null) cache.delete(byLeadKey);
   }
 }
 
@@ -280,10 +294,16 @@ export function forgetAlbumTracks(album: MediaNode, tracks: readonly MediaNode[]
 onMatchKept(forgetAlbumTracks);
 
 /** The cache's verdict without asking anyone: the credits, null for a settled none, or
- *  undefined when nothing is known. */
+ *  undefined when nothing is known. A credit of several artists that found nothing is settled
+ *  only with its lead artist's answer beside it (byLead). */
 export function cachedTrackInfo(query: TrackInfoQuery): TrackInfo | null | undefined {
   const key = trackKey(query);
-  return key != null && cache.has(key) ? (cache.get(key) ?? null) : undefined;
+  if (key == null || !cache.has(key)) return undefined;
+  const hit = cache.get(key) ?? null;
+  const lead = hit == null ? joinedLead(query.artist.trim()) : null;
+  const byLeadKey = lead != null ? leadKey(query, lead) : null;
+  if (byLeadKey == null) return hit;
+  return cache.has(byLeadKey) ? (cache.get(byLeadKey) ?? null) : undefined;
 }
 
 /** How the recording performs its one song: the attributes MusicBrainz marks on its link to that
@@ -384,11 +404,13 @@ export async function fetchTrackInfo(
   const album = query.album?.trim() || null;
   const key = trackKey(query);
   if (key == null) return null;
+  const lead = joinedLead(artist);
   // a held answer is whole (the cache's version 3 set every earlier one aside); a look fills its
   // song's names where they wait
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
-    if (!hit) return null;
+    // a credit of several artists that found nothing is answered by its lead artist (byLead)
+    if (!hit) return lead != null ? byLead(query, lead, false) : null;
     return lookedAt(cache, key, hit, readSongFacts);
   }
 
@@ -401,6 +423,26 @@ export async function fetchTrackInfo(
     return result;
   }
 
+  const named = album ? albumSearchTitle(album) || null : null;
+  const whole = await searchedFor(key, artist, title, named, query.duration, () => true);
+  // a search that went unanswered asks nothing more: MusicBrainz is busy or away
+  if (whole !== null || lead == null) return whole ?? null;
+  return byLead(query, lead, force);
+}
+
+/**
+ * One recording search, by the given artist and the album as MusicBrainz names it, and the passing
+ * hit's credits filled: kept under the key when every request was answered (a search that found
+ * nothing is an answer, and its null is kept). Undefined when the search itself went unanswered.
+ */
+async function searchedFor(
+  key: string,
+  artist: string,
+  title: string,
+  album: string | null,
+  duration: number | null,
+  passes: (r: MbRecording) => boolean,
+): Promise<TrackInfo | null | undefined> {
   let result: TrackInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
   let definitive = true;
@@ -412,13 +454,13 @@ export async function fetchTrackInfo(
   );
   if (searchGot.kind !== "ok") {
     // couldn't even search — nothing to show, nothing to remember
-    return null;
+    return undefined;
   }
   const candidates = trackCandidates(
     (searchGot.body as { recordings?: MbRecording[] }).recordings ?? [],
     title,
-  );
-  const match = pickRecording(candidates, title, album, query.duration);
+  ).filter(passes);
+  const match = pickRecording(candidates, title, album, duration);
 
   if (match) {
     result = {
@@ -456,4 +498,38 @@ export async function fetchTrackInfo(
   if (result) result = await withFacts(result, readSongFacts);
   if (definitive) cache.set(key, result);
   return result;
+}
+
+/**
+ * A TRACK CREDITED TO SEVERAL ARTISTS (0.18.0), when the whole credit found nothing: AirPlay joins
+ * the names its own way ("NURKO & Dia Frampton") and MusicBrainz its own ("NURKO feat. Dia
+ * Frampton"), so the whole credit can miss a recording MusicBrainz has. Searched again by the lead
+ * artist, the album still in the search, a recording counts only when titled as the song
+ * (sameSongTitle) and credited to the lead, never a remix or another artist's song of the name.
+ * Kept under its own key beside the whole credit's miss, so a miss kept before the lead was asked
+ * has none beside it, and is asked again (the album lookup's byLead, lookups/albumInfo).
+ */
+async function byLead(
+  query: TrackInfoQuery,
+  lead: string,
+  force: boolean,
+): Promise<TrackInfo | null> {
+  const key = leadKey(query, lead);
+  if (key == null) return null;
+  if (!force && cache.has(key)) {
+    const hit = cache.get(key) ?? null;
+    return hit ? lookedAt(cache, key, hit, readSongFacts) : null;
+  }
+  const title = query.title.trim();
+  const album = query.album?.trim() ? albumSearchTitle(query.album) || null : null;
+  const who = looseKey(lead);
+  const found = await searchedFor(
+    key,
+    lead,
+    title,
+    album,
+    query.duration,
+    (r) => sameSongTitle(r.title, title) && creditsLead(r["artist-credit"], who),
+  );
+  return found ?? null;
 }
