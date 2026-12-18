@@ -164,6 +164,11 @@ const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu
 const VERSION_NOTE =
   /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?|(?:radio|single|album|extended|original|club|clean|explicit|edited)\s+(?:edit|version|mix)|(?:\d{4}\s+)?(?:re)?mix|live(?:\s+(?:at|from|in|on)\b.*)?|acoustic(?:\s+version)?|mono|stereo|demo|instrumental|edit)$/i;
 
+/** A station's ad break as its title says it, the whole of the title: "Advertisement" (The Hits
+ *  sends it between songs, the last song's artist standing beside it or none), and its plain
+ *  variants. Never a song, whatever artist stands beside it. */
+const AD_BREAK = /^(?:advertisements?|adverts?|ad break|commercial break)$/i;
+
 /**
  * A STATION'S OWN LINE, not a song (0.18.0-rc.4). A station that sends each song's artist apart
  * fills the time between songs with a line of its own in the title, the last song's artist still
@@ -172,13 +177,15 @@ const VERSION_NOTE =
  * a song heard, its cover looked up. Such a line opens with the station's name, word for word,
  * before a " - " of its own, and what follows is no version's note. Only for a station sending
  * an artist apart: one that packs "Artist - Song" into the title opens it with the artist, who may
- * share the station's first words (Capital Cities on Capital).
+ * share the station's first words (Capital Cities on Capital). An ad break's title
+ * ("Advertisement", AD_BREAK) is the station's own line too, with or without an artist beside it.
  */
 export function isStationLine(
   title: string | null | undefined,
   station: string | null | undefined,
   artist: string | null | undefined,
 ): boolean {
+  if (title && AD_BREAK.test(title.trim())) return true;
   const name = wordsOf(station ?? "");
   if (!title || name.length === 0 || !artist?.trim()) return false;
   const i = title.indexOf(" - ");
