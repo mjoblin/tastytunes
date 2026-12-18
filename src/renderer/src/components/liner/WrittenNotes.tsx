@@ -36,7 +36,6 @@ import { WorkedWith } from "./WorkedWith";
 import { SimilarArtists } from "./SimilarArtists";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
-import { YouMayNotKnow } from "./YouMayNotKnow";
 import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
@@ -148,7 +147,7 @@ export function ThisTrack({
   copy,
 }: {
   subject: LinerSubject;
-  /** The copy the track is on, its place among the tracks (for one thing you may not know). */
+  /** The copy the track is on, its place among the tracks (for its head). */
   copy: TrackOnCopy | null;
 }): React.JSX.Element {
   const names = useAskedNames(subject);
@@ -188,7 +187,6 @@ export function ThisTrack({
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
       {info && <Lineage info={info} />}
-      {copy && subject.playing && <YouMayNotKnow copy={copy} />}
       {live && <LyricsFollowing />}
     </Part>
   );

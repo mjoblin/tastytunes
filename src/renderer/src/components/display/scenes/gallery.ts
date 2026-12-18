@@ -19,15 +19,14 @@ export const GALLERY_KEY: SceneKey = {
     { shows: "The booklet", means: "The album's booklet, two pages at a time." },
     { shows: "The artist", means: "Their mark, and a line of who they are." },
     { shows: "The wall", means: "Their albums, the ones in your library lit." },
-    { shows: "One line", means: "Something you may not know about the track." },
   ],
   honesty: [
     "The poster and the booklet need the album measured and its booklet found; until then they are skipped.",
   ],
 };
 
-type Moment = "sleeve" | "poster" | "booklet" | "artist" | "wall" | "fact";
-const MOMENTS: readonly Moment[] = ["sleeve", "poster", "booklet", "artist", "wall", "fact"];
+type Moment = "sleeve" | "poster" | "booklet" | "artist" | "wall";
+const MOMENTS: readonly Moment[] = ["sleeve", "poster", "booklet", "artist", "wall"];
 /** Seconds a moment holds, a fade between two, and a booklet's page turn. */
 const HOLD = 14;
 const FADE = 1.2;
@@ -48,8 +47,6 @@ function shows(m: Moment, l: SceneLiner | null): boolean {
       return !!(l?.photo || l?.mark || l?.about);
     case "wall":
       return (l?.wall.length ?? 0) >= 3;
-    case "fact":
-      return !!l?.fact;
   }
 }
 
@@ -156,8 +153,6 @@ export class Gallery implements Scene {
         return l ? this.artist(ctx, f, l) : undefined;
       case "wall":
         return l ? this.wall(ctx, f, l) : undefined;
-      case "fact":
-        return l ? this.fact(ctx, f, l) : undefined;
     }
   }
 
@@ -509,27 +504,5 @@ export class Gallery implements Scene {
     ctx.textAlign = "right";
     this.label(ctx, f, `${owned} of ${n} are yours`, w * 0.92, h * 0.94, rgb(P.gold), size);
     ctx.textAlign = "left";
-  }
-
-  private fact(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
-    const P = f.palette;
-    const { w, h } = f;
-    const x = w * 0.12;
-    const tw = w * 0.62;
-    this.label(ctx, f, "You may not know", x, h * 0.32, rgb(P.gold), Math.max(10, h * 0.024));
-    const px = sceneFont(ctx, f, Math.max(20, Math.min(h * 0.075, w * 0.05)), 600);
-    ctx.fillStyle = rgb(P.ink);
-    let y = h * 0.32 + px * 1.6;
-    for (const line of wrap(ctx, l.fact ?? "", tw).slice(0, 4)) {
-      ctx.fillText(line, x, y);
-      y += px * 1.18;
-    }
-    const by = [l.title, l.artist].filter(Boolean).join(" · ");
-    if (by) this.label(ctx, f, by, x, y + px * 0.6, rgb(P.dim), Math.max(10, h * 0.022));
-    const art = l.cover ?? (l.playing ? f.deck.art : null);
-    if (art) {
-      const s = Math.min(h * 0.22, w * 0.16);
-      ctx.drawImage(art, w * 0.9 - s, h * 0.88 - s, s, s);
-    }
   }
 }

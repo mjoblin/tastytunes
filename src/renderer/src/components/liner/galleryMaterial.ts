@@ -17,7 +17,6 @@ import { useSubjectSettled } from "./useSubjectSettled";
 import { useAlbumLoudness } from "./AlbumRidge";
 import { useArtistAlbums } from "./ArtistRun";
 import { useArtistBackdrop, useDiscArt } from "./useDiscArt";
-import { useMayNotKnow } from "./YouMayNotKnow";
 import { shownPersonName } from "./personName";
 
 /** Scans the booklet moment turns through (BOOKLET_PAGES: what it draws in its time), and their
@@ -134,7 +133,6 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     ),
     SCAN_PX,
   );
-  const facts = useMayNotKnow(on ? copy : null);
   const aboutLine = about.info ? (artistFactLines(artistNotes(about.info)).life ?? null) : null;
   return useMemo(() => {
     if (!on || !subject) return null;
@@ -167,7 +165,6 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       present(backdropPicture ?? null),
       present(disc ?? null),
       wall.map((w) => present(w.cover)).join(""),
-      facts[0] ?? "",
     ].join("|");
     return {
       key,
@@ -196,7 +193,6 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
             : null,
       disc: disc ?? null,
       wall,
-      fact: facts[0] ?? null,
     };
   }, [
     on,
@@ -218,7 +214,6 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     disc,
     albums,
     covers,
-    facts,
   ]);
 }
 
