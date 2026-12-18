@@ -735,7 +735,7 @@ export const displayServer = new DisplayServer({
   // the covers past the streamer's picture, as the window asks them: a radio song's own, and a
   // passing play's when the streamer won't hand it over (its kept copy, its album's, the archive's)
   radioCover: (artist, song) => wantedRadioCover(artist, song),
-  recentCover: (key) => passingCover(key, deviceManager.snapshot()),
+  recentCover: (key) => passingCover(key, () => deviceManager.snapshot()),
   // a saved address that couldn't be read matches nothing (the server isn't started under one)
   token: async () => (await displayToken()) ?? "",
   pageDir: join(__dirname, "../renderer"),

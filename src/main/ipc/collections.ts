@@ -4,16 +4,17 @@ import { deviceManager } from "../app/runtime";
 import { isPanelSender, notePanelActivationEnd, notePanelActivationStart } from "../app/tray";
 import { getRecents } from "../data/recents";
 import { decorateRecents, setRecentArtNotifier } from "../lookups/recentArt";
-import { passingCover } from "../lookups/passingCover";
+import { passingCover, setPassingCoverNotifier } from "../lookups/passingCover";
 import { handle } from "../app/guard";
 
 /** The collections: recently played, favorites, playlists and the queue restore. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 export function registerCollectionsIpc(): void {
   handle(IPC.getRecents, () => decorateRecents(getRecents()));
   handle(IPC.recentCover, (_e, key: string) =>
-    typeof key === "string" ? passingCover(key, deviceManager.snapshot()) : null,
+    typeof key === "string" ? passingCover(key, () => deviceManager.snapshot()) : null,
   );
   setRecentArtNotifier((key) => deviceManager.collections.captured(key));
+  setPassingCoverNotifier((key) => deviceManager.collections.coverFound(key));
   handle(IPC.clearRecents, () => deviceManager.collections.clearRecents());
   handle(IPC.recentsRestore, (_e, list: RecentTrack[]) =>
     deviceManager.collections.recentsRestore(list),
