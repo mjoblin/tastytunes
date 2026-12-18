@@ -158,8 +158,6 @@ export interface SceneLiner {
     owned: boolean;
     playing: boolean;
   }>;
-  /** One thing you may not know about the track. */
-  fact: string | null;
   /** Moved by the Gallery tab's next and previous: the scene steps by the change. */
   step: number;
 }
