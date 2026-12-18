@@ -1,8 +1,10 @@
-import { nativeImage } from "electron";
+import { join } from "node:path";
+import { app, nativeImage } from "electron";
 import { playAlbumKey, playKey, type RecentTrack } from "@shared/model";
 import { isDeviceArt } from "@shared/artUrl";
 import { isRadioMetadata, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
-import { DiskCache } from "./diskCache";
+import { DiskCache, registerCache } from "./diskCache";
+import { EntryStore } from "./entryStore";
 import { fetchPicture } from "./artFetch";
 
 /**
@@ -19,13 +21,30 @@ import { fetchPicture } from "./artFetch";
  * Library art (the media server's) and radio art (Airable's logos) are
  * durable URLs and are never captured.
  */
-const cache = new DiskCache<string>("recentart", 600);
+/** The log's thumbnails kept: about 8 KB each, one file. */
+export const THUMBS_MAX = 600;
+const cache = new DiskCache<string>("recentart", THUMBS_MAX);
 const THUMB = 160;
 /** The same capture at hero size, for the Now Playing tile and display mode
  *  when the streamer's URL has died (2026-09-06: an AirPlay cover's URL
  *  answered 500 for the whole track after an app restart while the Evo's own
- *  display showed it). Few and larger: 48 × ~80 KB. */
-const covers = new DiskCache<string>("recentcover", 48);
+ *  display showed it). One for every play the log keeps a thumbnail for, about
+ *  60 KB each (36 MB in all), EACH IN ITS OWN FILE (lookups/entryStore): one
+ *  file of 48 had been rewritten whole on every capture, and a cover kept days
+ *  before was gone when its track played again and the streamer refused it
+ *  (0.18.0-rc.4). No size setting: Settings' cache row shows it and clears it,
+ *  like every lookup cache. The 48 kept in the old file move over on the first
+ *  read. */
+export const COVERS_MAX = THUMBS_MAX;
+const covers = new EntryStore<string, null>({
+  dir: () => join(app.getPath("userData"), "cache"),
+  name: "recentcover",
+  cap: COVERS_MAX,
+  summarize: () => null,
+  legacyFile: "recentcover.json",
+  isValue: (v): v is string => typeof v === "string" && v.startsWith("data:image/"),
+});
+registerCache(covers);
 const COVER = 640;
 const FETCH_MS = 8000;
 /** How long after a track is logged its cover is fetched: past the startup burst, well inside
@@ -116,10 +135,15 @@ export function recentCoverGet(key: string): string | null {
   return covers.get(key) ?? null;
 }
 
-/** A hero-size copy captured for another track of the album (playAlbumKey), the first found: a
- *  play the streamer would not hand its cover for shows its album's, as the log's rows do. */
+/** A hero-size copy captured for another track of the album (playAlbumKey), the most recently
+ *  used found: a play the streamer would not hand its cover for shows its album's, as the log's
+ *  rows do. */
 export function recentAlbumCoverGet(album: string): string | null {
-  for (const [k, v] of covers.snapshot()) if (playAlbumKey(k) === album) return v;
+  for (const k of covers.keys().reverse()) {
+    if (playAlbumKey(k) !== album) continue;
+    const v = covers.get(k);
+    if (v) return v;
+  }
   return null;
 }
 

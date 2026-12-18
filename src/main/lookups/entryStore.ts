@@ -148,6 +148,12 @@ export class EntryStore<T, S> {
     return this.load().has(key);
   }
 
+  /** Every key, least recently used first, WITHOUT counting a use: for a search over the keys
+   *  themselves (a cover kept for another track of an album), which reads no entry file. */
+  keys(): string[] {
+    return [...this.load().keys()];
+  }
+
   /** The entry's summary WITHOUT counting a use: for a sweep over every entry (the album DR
    *  check), which must not make the whole store equally young. */
   peekSummary(key: string): S | undefined {
