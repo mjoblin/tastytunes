@@ -1,6 +1,6 @@
 import { isHiRes, LOSSLESS_CODECS, type MediaFormat } from "@shared/model";
 import { cdToc, isCdPlayback, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
-import { stationSongLine } from "@shared/elsewhere";
+import { stationSong, stationSongLine } from "@shared/elsewhere";
 import { matchesQuery } from "@shared/keys";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -96,6 +96,10 @@ export interface NowPlayingMeta {
   album: string | null;
   artUrl: string | null;
   isRadio: boolean;
+  /** On the radio, the song the station announces as artist and song (shared/elsewhere
+   *  stationSong): null between songs, for the station's own line, or a title that won't split;
+   *  absent off the radio. */
+  song?: { artist: string; song: string } | null;
   badges: string[];
   /** A stopped disc (0.10.0, the CD): the title is the disc's album (so no track's: no lyrics,
    *  no heart, no track facts), and this is its track count and length from the table of
@@ -138,6 +142,7 @@ export function deriveNowPlaying(
       title: md?.station ?? display?.line1 ?? md?.title ?? null,
       // the station's song as one line, the app's and the display server's one rule
       subtitle: stationSongLine(md, display),
+      song: stationSong(md, display),
       album: null,
       artUrl: md?.art_url ?? display?.art_url ?? null,
       isRadio,

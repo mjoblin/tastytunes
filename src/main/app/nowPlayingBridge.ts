@@ -4,6 +4,7 @@ import type { StreamerCommand } from "@shared/ipc";
 import {
   cdToc,
   isCdPlayback,
+  isStationLine,
   playKindOf,
   radioTrackTitle,
   trackTitle,
@@ -341,7 +342,15 @@ export class NowPlayingBridge {
       t: "info",
       title,
       artist:
-        (radio ? (md?.station !== title ? md?.station : md?.artist) : md?.artist) ??
+        (radio
+          ? md?.station !== title
+            ? md?.station
+            : // the station's own line between songs goes under its name, as the window shows it,
+              // never the last song's artist left standing beside it
+              isStationLine(md?.title, md?.station, md?.artist)
+              ? md?.title
+              : md?.artist
+          : md?.artist) ??
         disc?.line2 ??
         "",
       album: md?.album ?? disc?.line3 ?? "",

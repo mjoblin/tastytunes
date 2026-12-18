@@ -361,6 +361,29 @@ describe("the Now Playing bridge", () => {
     expect(r.lines()[0]).not.toHaveProperty("duration");
   });
 
+  it("shows a station's own line between songs under its name, never the last song's artist", async () => {
+    const line = "The Hits Hawkes Bay - All the Hits from the 90s 'til Now";
+    const r = rig({
+      view: {
+        playState: {
+          state: "play",
+          queue_id: null,
+          metadata: {
+            class: "stream.radio",
+            station: "The Hits",
+            title: line,
+            artist: "Post Malone feat. Morgan Wallen",
+            source: "IR",
+          },
+        } as unknown as ZonePlayState,
+        nowPlaying: { controls: ["play_pause", "stop"] } as unknown as ZoneNowPlaying,
+      },
+    });
+    r.bridge.start();
+    await vi.waitFor(() => expect(r.lines().length).toBe(1), { timeout: 5_000 });
+    expect(r.lines()[0]).toMatchObject({ title: "The Hits", artist: line, live: true });
+  });
+
   it("keeps a station it claimed through the stop a toggle makes, shown paused, and resumes it", async () => {
     const station = (state: string) =>
       ({
