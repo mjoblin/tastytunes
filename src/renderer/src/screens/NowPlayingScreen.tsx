@@ -296,13 +296,14 @@ export function NowPlayingScreen(): React.JSX.Element {
   // playing track, Now Playing only through its name links): the Queue's own track menu for the
   // playing entry, from a ⋯ on the art that shows under the cursor or from a right-click there.
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
-  const playlistAvailable = !meta.isRadio && !meta.disc && !!meta.title;
+  const playlistAvailable = !meta.isRadio && !meta.disc && !meta.input && !!meta.title;
   // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
   // on is there (a title for Liner Notes, an artist too for the heart and the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
   // row emptied and refilled. As the queue place does, the set holds as last settled until the new
   // track settles; a source that truly has none (a station, a CD) settles without them.
-  // Liner Notes follows whatever has a title, a station's song too (its notes look for themselves)
-  const linerAvailable = meta.title != null && meta.title !== "";
+  // Liner Notes follows whatever has a title, a station's song too (its notes look for
+  // themselves), but not a wired input, whose title is its own name (format.ts input)
+  const linerAvailable = meta.title != null && meta.title !== "" && !meta.input;
   const liveIcons = {
     heart: heartAvailable,
     liner: linerAvailable,

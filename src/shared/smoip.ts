@@ -97,12 +97,33 @@ export function cdToc(title: string | null | undefined): { tracks: number; secs:
   return { tracks: Number(m[1]), secs: hours * 3600 + Number(m[3]) * 60 + Number(m[4]) };
 }
 
+/**
+ * A WIRED INPUT: the TV's ARC, optical, coax, USB audio, the analog inputs (the sources list
+ * classes them digital.arc, digital.toslink, digital.coax, digital.usb, analogue.rca and so on).
+ * The streamer names the input where a track's names go (the TV's reads "TV ARC" over "ARC", its
+ * name over its description), so nothing reads those lines as a track: no notes, lyrics, heart
+ * or search for a song the input never names. The CD is a digital class too and names its
+ * tracks; Bluetooth is left to what it sends.
+ */
+export const isInputPlayback = (
+  md: Pick<ZonePlayStateMetadata, "class"> | null | undefined,
+  display: { class: string | null } | null | undefined,
+): boolean =>
+  [md?.class, display?.class].some(
+    (c) => c != null && /^(?:digital|analogue)\.(?!cd$|bluetooth$)/.test(c),
+  );
+
 /** play_state's title as a track's name: null for a disc's table of contents, which names the
- *  disc, never a track, so nothing records, scrobbles or announces it as one. */
+ *  disc, never a track, and for a wired input's name, so nothing records, scrobbles or announces
+ *  either as one. */
 export const trackTitle = (
   md: Pick<ZonePlayStateMetadata, "class" | "title"> | null | undefined,
 ): string | null =>
-  md?.title != null && !(md.class === "md.track.cd" && cdToc(md.title)) ? md.title : null;
+  md?.title != null &&
+  !(md.class === "md.track.cd" && cdToc(md.title)) &&
+  !isInputPlayback(md, null)
+    ? md.title
+    : null;
 
 /** What a play is, by who drives it: radio; a play from the streamer's own queue (the Library and
  *  its USB drive; a queue_id is the tell); or a source another app or the streamer's own services

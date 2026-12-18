@@ -1,5 +1,11 @@
 import { isHiRes, LOSSLESS_CODECS, type MediaFormat } from "@shared/model";
-import { cdToc, isCdPlayback, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
+import {
+  cdToc,
+  isCdPlayback,
+  isInputPlayback,
+  type ZoneNowPlaying,
+  type ZonePlayState,
+} from "@shared/smoip";
 import { stationSong, stationSongLine } from "@shared/elsewhere";
 import { matchesQuery } from "@shared/keys";
 
@@ -105,6 +111,9 @@ export interface NowPlayingMeta {
    *  no heart, no track facts), and this is its track count and length from the table of
    *  contents the streamer titles it with. */
   disc: { tracks: number; secs: number } | null;
+  /** A wired input (shared/smoip isInputPlayback): the title is the input's name, no track's,
+   *  and there is no artist or album, so nothing looks a song up by it; absent for anything else. */
+  input?: true;
 }
 
 /**
@@ -172,6 +181,21 @@ export function deriveNowPlaying(
       isRadio,
       badges,
       disc: null,
+    };
+  }
+
+  // A WIRED INPUT (the TV's ARC, optical, coax): its lines name the input, so it reads as the
+  // input's name alone, never a song by its description
+  if (isInputPlayback(md, display)) {
+    return {
+      title: md?.title ?? display?.line1 ?? md?.name ?? null,
+      subtitle: null,
+      album: null,
+      artUrl: md?.art_url ?? display?.art_url ?? null,
+      isRadio,
+      badges,
+      disc: null,
+      input: true,
     };
   }
 
