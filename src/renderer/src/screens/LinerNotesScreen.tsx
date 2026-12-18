@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Locate, LocateFixed } from "lucide-react";
+import { BookOpen, Library, Locate, LocateFixed, RadioTower } from "lucide-react";
 import { nameKey } from "@shared/keys";
-import { cx } from "@/lib/format";
+import { cx, deriveNowPlaying } from "@/lib/format";
+import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
 import {
   PANEL_ON_SHEET,
   SHEET_COLUMN,
@@ -174,12 +175,38 @@ export function LinerNotesScreen(): React.JSX.Element {
       ) : subject && tab !== "gallery" ? (
         <Pages subject={subject} copy={copy} tab={tab} />
       ) : (
-        <div className="flex-1 flex flex-col items-center justify-center gap-1 px-8 pb-16 text-center">
-          <div className="text-[15px] text-ink">Nothing playing yet</div>
-          <div className="text-[12.5px] text-dim">Play an album to see its liner notes.</div>
-        </div>
+        <NothingToFollow />
       )}
     </div>
+  );
+}
+
+/** NOTHING TO FOLLOW (nothing played yet this session): the screen empty-state idiom, Liner Notes'
+ *  book over what fills it, which is any track from anywhere, not only an album. An input playing
+ *  (the TV's, optical: lib/format input) has no notes and is named as the reason, never "nothing
+ *  playing". The window's ways on lead to music; a second screen has its own, so none there. */
+function NothingToFollow(): React.JSX.Element {
+  const input = useStore((s) => {
+    const meta = deriveNowPlaying(s.playState, s.nowPlaying);
+    return meta.input ? meta.title : null;
+  });
+  const setScreen = useStore((s) => s.setScreen);
+  return (
+    <EmptyState
+      icon={BookOpen}
+      title={input ? `${input} has no liner notes` : "Nothing playing yet"}
+      caption="Liner notes show up here for whatever plays, from the Library, the radio or another app."
+      className="pb-16"
+    >
+      {!onDisplayPage() && (
+        <EmptyActions
+          actions={[
+            { label: "Library", icon: Library, keyHint: "I", onClick: () => setScreen("library") },
+            { label: "Radio", icon: RadioTower, keyHint: "R", onClick: () => setScreen("radio") },
+          ]}
+        />
+      )}
+    </EmptyState>
   );
 }
 
