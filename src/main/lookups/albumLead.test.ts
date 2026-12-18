@@ -142,7 +142,8 @@ describe("an album credited to several artists", () => {
   it("keeps no answer when the lead artist's search goes unanswered, and asks it again", async () => {
     leadStatus = 500;
     const { fetchAlbumInfo, albumInfoKnown } = await import("./albumInfo");
-    expect(await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"))).toBeNull();
+    // unanswered, never nothing on record
+    expect(await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"))).toBeUndefined();
     expect(albumInfoKnown("NURKO & Dia Frampton", "Faith - Single")).toBe(false);
     leadStatus = 200;
     const a = await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"));

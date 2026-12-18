@@ -19,7 +19,7 @@ import type {
   TrackInfoQuery,
   WdRef,
 } from "@shared/model";
-import { TIES_SHOWN } from "@shared/model";
+import { NOTES_UNANSWERED, TIES_SHOWN, type NotesUnanswered } from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
@@ -312,9 +312,11 @@ export function registerLookupsIpc(): void {
     (_e, artist: string, album: string, force?: boolean, ref?: AlbumReleaseRef) => {
       if (!getSettings().artistInfo) return null;
       const group = ref !== undefined && isReleaseRef(ref) ? matchedGroupOfRef(ref) : null;
-      return group
-        ? fetchAlbumInfoOfGroup(group, !!force)
-        : fetchAlbumInfo(artist, album, !!force, true);
+      return told(
+        group
+          ? fetchAlbumInfoOfGroup(group, !!force)
+          : fetchAlbumInfo(artist, album, !!force, true),
+      );
     },
   );
   // a disc's track names ride the same switch as the other MusicBrainz lookups: off, the
@@ -334,7 +336,7 @@ export function registerLookupsIpc(): void {
     getSettings().artistInfo &&
     typeof query?.artist === "string" &&
     typeof query?.title === "string"
-      ? fetchTrackInfo(query, !!force, connectedHost())
+      ? told(fetchTrackInfo(query, !!force, connectedHost()))
       : null,
   );
   // CHOOSING AN ALBUM COPY'S RELEASE (0.18.0, Liner Notes step 1, lookups/releaseChoices): a
@@ -647,3 +649,9 @@ function relatedTies<T extends { name: string; mbid?: string | null }>(
   });
   return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
 }
+
+/** A notes lookup's answer as the window and a second screen are told it: a search MusicBrainz
+ *  never answered (undefined among main's lookups) said as such, never as nothing on record, so
+ *  the view can say so and ask again (renderer components/notes/useNotes). */
+const told = <T>(asked: Promise<T | null | undefined>): Promise<T | NotesUnanswered | null> =>
+  asked.then((v) => (v === undefined ? NOTES_UNANSWERED : v));

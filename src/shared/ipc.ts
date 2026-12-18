@@ -38,6 +38,7 @@ import type {
 import type { DisplayScreens } from "./displayControl";
 import type {
   AlbumInfo,
+  NotesUnanswered,
   AppSettings,
   ArtistChoice,
   ArtistInfo,
@@ -543,16 +544,20 @@ export interface TastyTunesApi {
   /** Album details via MusicBrainz + Wikipedia (main process, cached; null = no match).
    *  `force` bypasses the cache read — the user-driven refresh. */
   /** An album's notes: a matched copy's (the ref names which copy) by its release group, else by
-   *  the names. */
+   *  the names. Null is nothing on record; NotesUnanswered a search MusicBrainz never answered. */
   fetchAlbumInfo(
     artist: string,
     album: string,
     force?: boolean,
     ref?: AlbumReleaseRef,
-  ): Promise<AlbumInfo | null>;
+  ): Promise<AlbumInfo | NotesUnanswered | null>;
   /** Recording-level credits for the playing track via MusicBrainz (main
-   *  process, cached; null = no match). `force` bypasses the cache read. */
-  fetchTrackInfo(query: TrackInfoQuery, force?: boolean): Promise<TrackInfo | null>;
+   *  process, cached; null = no match, NotesUnanswered = MusicBrainz never answered). `force`
+   *  bypasses the cache read. */
+  fetchTrackInfo(
+    query: TrackInfoQuery,
+    force?: boolean,
+  ): Promise<TrackInfo | NotesUnanswered | null>;
   /** An album copy's release as the chooser opens on it, asking nothing (0.18.0, Liner Notes);
    *  null when no ready index holds the copy, or Liner notes is off. */
   albumRelease(ref: AlbumReleaseRef): Promise<AlbumReleaseState | null>;

@@ -14,7 +14,7 @@ let fetchAlbumInfo: (
   b: string,
   force?: boolean,
   urgent?: boolean,
-) => Promise<AlbumInfo | null>;
+) => Promise<AlbumInfo | null | undefined>;
 let asked: string[] = [];
 let byIdStatus = 200;
 

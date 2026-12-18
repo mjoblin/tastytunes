@@ -193,7 +193,8 @@ describe("a track credited to several artists", () => {
 
   it("keeps no answer when the lead artist's search goes unanswered, and asks it again", async () => {
     leadOk = false;
-    expect(await info.fetchTrackInfo(faith, false, null)).toBeNull();
+    // unanswered, never nothing on record
+    expect(await info.fetchTrackInfo(faith, false, null)).toBeUndefined();
     expect(info.cachedTrackInfo(faith)).toBeUndefined();
     leadOk = true;
     const got = await info.fetchTrackInfo(faith, false, null);

@@ -554,6 +554,18 @@ export interface TrackCredit {
  * engineering, mixing), and writing (composer/lyricist from the linked work).
  * Any group can be empty; coverage varies a lot by catalogue era.
  */
+/**
+ * A NOTES LOOKUP MUSICBRAINZ NEVER ANSWERED (busy or away), as the window and a second screen are
+ * told it: nothing to show and nothing kept, so it is asked again, and the view can say so. Never
+ * "nothing on record", which is null and kept. Main's lookups say it among themselves as undefined.
+ */
+export interface NotesUnanswered {
+  unanswered: true;
+}
+export const NOTES_UNANSWERED: NotesUnanswered = { unanswered: true };
+export const isUnanswered = (v: unknown): v is NotesUnanswered =>
+  typeof v === "object" && v != null && (v as { unanswered?: unknown }).unanswered === true;
+
 export interface TrackInfo {
   /** MusicBrainz's canonical title for the matched recording. */
   title: string;

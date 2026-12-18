@@ -272,7 +272,8 @@ describe("the Track tab's answer for a library track", () => {
 
   it("looks up a track no library holds by its names, as before", async () => {
     pools = [];
-    expect(await info.fetchTrackInfo(song2, false, null)).toBeNull();
+    // this stand-in answers the search with an error: unanswered, never nothing on record
+    expect(await info.fetchTrackInfo(song2, false, null)).toBeUndefined();
     expect(asked).toEqual([expect.stringContaining("/ws/2/recording?query=")]);
   });
 });

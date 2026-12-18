@@ -35,6 +35,28 @@ export function firstReleasedLine(info: TrackInfo, album: string | null): string
 
 /** Said under notes that came in part, once no more asks are coming (components/notes/useNotes),
  *  so a detail MusicBrainz didn't answer for is never taken for one it doesn't have. */
+/** NOTES MUSICBRAINZ NEVER ANSWERED (busy or away), in PartialNote's quiet line: asking again while
+ *  the view stays, then that the next visit asks. Never shown for nothing on record. */
+export function UnansweredNote({
+  again,
+  className,
+}: {
+  /** Another ask is coming while the view stays. */
+  again: boolean;
+  className?: string;
+}): React.JSX.Element {
+  return (
+    <p
+      className={cx("text-[12.5px] text-faint", className)}
+      data-notes-unanswered={again ? "again" : "spent"}
+    >
+      {again
+        ? "MusicBrainz didn't answer. Asking again in a moment."
+        : "MusicBrainz didn't answer. These notes will be asked for again next time."}
+    </p>
+  );
+}
+
 export function PartialNote({ className }: { className?: string }): React.JSX.Element {
   return (
     <p className={cx("text-[12.5px] text-faint", className)} data-notes-partial>

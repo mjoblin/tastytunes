@@ -15,12 +15,16 @@ const RG = "3b0c1a2e-0000-4000-8000-000000000003";
 let asked: string[] = [];
 let workAnswers = true;
 let searchAnswers = true;
+let searchFinds = true;
+let groupSearchAnswers = true;
 let groupAnswers = true;
 const busy: Fetched = { kind: "error", status: 503 };
 
 const answer = (url: string): Promise<Fetched> => {
   asked.push(url);
   const ok = (body: unknown): Promise<Fetched> => Promise.resolve({ kind: "ok", body });
+  if (url.includes("/ws/2/recording?") && searchAnswers && !searchFinds)
+    return ok({ recordings: [] });
   if (url.includes("/ws/2/recording?"))
     return searchAnswers
       ? ok({
@@ -51,7 +55,9 @@ const answer = (url: string): Promise<Fetched> => {
         })
       : Promise.resolve(busy);
   if (url.includes("/ws/2/release-group?"))
-    return ok({ "release-groups": [{ id: RG, title: "Think Tank", score: 100 }] });
+    return groupSearchAnswers
+      ? ok({ "release-groups": [{ id: RG, title: "Think Tank", score: 100 }] })
+      : Promise.resolve(busy);
   if (url.includes(`/ws/2/release-group/${RG}?`))
     return groupAnswers ? ok({ relations: [], releases: [] }) : Promise.resolve(busy);
   return Promise.resolve({ kind: "error" });
@@ -85,6 +91,8 @@ beforeEach(async () => {
   told = [];
   workAnswers = true;
   searchAnswers = true;
+  searchFinds = true;
+  groupSearchAnswers = true;
   groupAnswers = true;
   vi.resetModules();
   (await import("./lookupReport")).setNotesReport((text) => told.push(text));
@@ -124,7 +132,7 @@ describe("a track's notes that come in part", () => {
 
   it("say in the log when the search itself went unanswered, nothing shown or kept", async () => {
     searchAnswers = false;
-    expect(await info.fetchTrackInfo(q, false, null)).toBeNull();
+    expect(await info.fetchTrackInfo(q, false, null)).toBeUndefined();
     expect(info.cachedTrackInfo(q)).toBeUndefined();
     expect(told[0]).toBe(
       `"Seven Lions & Kill the Noise - I Need": couldn't ask, MusicBrainz busy (503)`,
@@ -142,5 +150,26 @@ describe("an album's notes that come in part", () => {
     expect(looked?.incomplete).toBe(true);
     expect(album.cachedAlbumInfo("Blur", "Think Tank")).toBeUndefined();
     expect(told).toEqual([`"Blur - Think Tank": shown without part of its notes, asked again`]);
+  });
+});
+
+describe("notes MusicBrainz never answered, apart from nothing on record", () => {
+  it("are a track's unanswered (undefined, nothing kept, its lead name never asked past it), and a search that found nothing is null, kept", async () => {
+    searchAnswers = false;
+    expect(await info.fetchTrackInfo(q, false, null)).toBeUndefined();
+    expect(asked.filter((u) => u.includes("/ws/2/recording?"))).toHaveLength(1);
+    expect(info.cachedTrackInfo(q)).toBeUndefined();
+    searchAnswers = true;
+    searchFinds = false;
+    expect(await info.fetchTrackInfo(q, false, null)).toBeNull();
+    expect(info.cachedTrackInfo(q)).toBeNull();
+  });
+
+  it("are an album's unanswered, by its names or its release group, and nothing kept", async () => {
+    groupSearchAnswers = false;
+    expect(await album.fetchAlbumInfo("Blur", "Think Tank", false, true)).toBeUndefined();
+    expect(album.cachedAlbumInfo("Blur", "Think Tank")).toBeUndefined();
+    groupAnswers = false;
+    expect(await album.fetchAlbumInfoOfGroup(RG)).toBeUndefined();
   });
 });
