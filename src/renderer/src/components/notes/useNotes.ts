@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  isUnanswered,
   playingFacts,
   type AlbumInfo,
   type AlbumReleaseRef,
   type CopyFacts,
+  type NotesUnanswered,
   type TrackInfo,
   type TrackInfoQuery,
 } from "@shared/model";
@@ -106,6 +108,10 @@ export interface Notes<T> {
   /** The notes shown came in part and no more asks are coming while the view stays (the view says
    *  some details are missing; lib/notesRetry). */
   partial: boolean;
+  /** MusicBrainz never answered and there is nothing to show: "again" while another ask is coming
+   *  (lib/notesRetry), "spent" once the asks are spent, the next visit asking again. Null
+   *  otherwise: a settled none is nothing on record and says nothing. */
+  unanswered: "again" | "spent" | null;
 }
 
 /**
@@ -128,7 +134,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
   /** What is asked, naming its answers in the screen's memory ("album-notes"). */
   kind: string,
   key: string | null,
-  ask: (force: boolean) => Promise<T | null>,
+  ask: (force: boolean) => Promise<T | NotesUnanswered | null>,
   {
     active,
     refresh,
@@ -149,6 +155,8 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     forced?: boolean;
     /** Another ask is coming for these notes (they came in part, or not at all). */
     retrying?: boolean;
+    /** MusicBrainz never answered this ask (main's NotesUnanswered). */
+    unanswered?: boolean;
   } | null>(null);
   const askRef = useRef(ask);
   askRef.current = ask;
@@ -177,11 +185,24 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     let timer = 0;
     const askAfter = (wait: number, force: boolean, asked: number): void => {
       timer = window.setTimeout(() => {
-        // a failed ask shows the notes had, never "none" over them (lib/rememberedAnswers)
-        void answeredOrHad(kind, key, askRef.current(force)).then((info) => {
+        // an ask MusicBrainz never answered is a failed ask: the notes had stand, never kept as
+        // "none" (lib/rememberedAnswers), and the view can say it went unanswered
+        let unanswered = false;
+        const answer = askRef.current(force).then((v) => {
+          if (!isUnanswered(v)) return v;
+          unanswered = true;
+          throw new Error("unanswered");
+        });
+        void answeredOrHad(kind, key, answer).then((info) => {
           if (stale) return;
-          const next = notesRetryIn(info, asked);
-          setGot({ key, status: info ? "ready" : "none", info, retrying: next != null });
+          const next = notesRetryIn(unanswered ? null : info, asked);
+          setGot({
+            key,
+            status: info ? "ready" : "none",
+            info,
+            retrying: next != null,
+            unanswered,
+          });
           // in part or not at all: asked again while the view stays, never past main's cache
           if (next != null) askAfter(next, false, asked + 1);
         });
@@ -193,18 +214,19 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
       window.clearTimeout(timer);
     };
   }, [kind, key, active, refresh, settleMs, again]);
-  if (!key) return { status: "none", info: null, partial: false };
+  if (!key) return { status: "none", info: null, partial: false, unanswered: null };
   if (got?.key === key && got.status !== "loading")
     return {
       status: got.status,
       info: got.info,
       partial: !!got.info?.incomplete && !got.retrying,
+      unanswered: got.unanswered && !got.info ? (got.retrying ? "again" : "spent") : null,
     };
   // asking: a refresh says so; otherwise the notes had before, where there were any
   const had = got?.key === key && got.forced ? undefined : recall<T>(kind, key);
   return had !== undefined
-    ? { status: "ready", info: had, partial: false }
-    : { status: "loading", info: null, partial: false };
+    ? { status: "ready", info: had, partial: false, unanswered: null }
+    : { status: "loading", info: null, partial: false, unanswered: null };
 }
 
 /** A track's notes: its summary, first release, credits and video, by its names and length. A

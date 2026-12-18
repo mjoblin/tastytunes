@@ -110,7 +110,8 @@ export async function lookup<T>(
   on: boolean,
   fill: boolean,
   cached: () => T | null | undefined,
-  ask: () => Promise<T | null | "unreachable">,
+  /** Undefined, like "unreachable", is a service that never answered (a notes lookup's way). */
+  ask: () => Promise<T | null | undefined | "unreachable">,
   /** A held answer that isn't yet a whole record (0.17.0-rc.5: saved before its newer facts were
    *  read, or not yet filled): with fill it is asked again, the path a look takes; without, it is
    *  written as it is, its gap said under missing, never as a null fact. */
@@ -126,7 +127,7 @@ export async function lookup<T>(
       ? { kind: "found", value: held, behind: "not_asked" }
       : { kind: "not_asked" };
   const got = await ask();
-  if (got === "unreachable")
+  if (got === "unreachable" || got === undefined)
     return behind && held != null
       ? { kind: "found", value: held, behind: "unreachable" }
       : { kind: "unreachable" };
@@ -241,9 +242,13 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
           const whole = cachedAlbumInfo(artist, album);
           return whole !== null || lead === artist ? whole : cachedAlbumInfo(lead, album);
         },
-        async () =>
-          (await fetchAlbumInfo(artist, album, false, true)) ??
-          (lead !== artist ? await fetchAlbumInfo(lead, album, false, true) : null),
+        // its lead name's only after a settled miss, never past a search that went unanswered
+        async () => {
+          const whole = await fetchAlbumInfo(artist, album, false, true);
+          return whole !== null || lead === artist
+            ? whole
+            : fetchAlbumInfo(lead, album, false, true);
+        },
         albumNeedsLook,
       );
     },

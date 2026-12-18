@@ -178,9 +178,13 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
         const album = a.album ?? s.playState?.metadata?.album ?? null;
         if (!artist || !album) return err("No album playing — pass artist and album explicitly.");
         const lead = creditNames(artist)[0];
+        // its lead name's only after a settled miss, never past a search that went unanswered
+        const whole = await fetchAlbumInfo(artist, album, false, true);
         const info =
-          (await fetchAlbumInfo(artist, album, false, true)) ??
-          (lead && lead !== artist ? await fetchAlbumInfo(lead, album, false, true) : null);
+          whole !== null || !lead || lead === artist
+            ? whole
+            : await fetchAlbumInfo(lead, album, false, true);
+        if (info === undefined) return err("MusicBrainz didn't answer. Try again in a moment.");
         if (!info)
           return err(
             `No album found for "${album}" by ${artist}. Pass artist and album as the album credits them.`,

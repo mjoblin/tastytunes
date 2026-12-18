@@ -286,7 +286,10 @@ async function filledFrom(
  * about one record and an album the match knows exactly is never "nothing found" for a missed
  * search. Kept under the group's id, beside the name-searched answers. For someone looking.
  */
-export async function fetchAlbumInfoOfGroup(id: string, force = false): Promise<AlbumInfo | null> {
+export async function fetchAlbumInfoOfGroup(
+  id: string,
+  force = false,
+): Promise<AlbumInfo | null | undefined> {
   const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
   const key = `rg:${id}`;
   if (!force && cache.has(key)) {
@@ -297,7 +300,7 @@ export async function fetchAlbumInfoOfGroup(id: string, force = false): Promise<
   const got = await ask(groupLookupUrl(id));
   if (got.kind === "error") {
     notesReport(`release group ${id}: couldn't ask, ${troubleOf(got)}`);
-    return null;
+    return undefined;
   }
   if (got.kind !== "ok") {
     cache.set(key, null);
@@ -390,7 +393,7 @@ async function byLead(
   force: boolean,
   ask: (url: string) => Promise<Fetched>,
   urgent: boolean,
-): Promise<AlbumInfo | null> {
+): Promise<AlbumInfo | null | undefined> {
   const key = leadKey(lead, album);
   if (!force && cache.has(key)) return heldFor(key, cache.get(key) ?? null, ask, urgent);
   const title = albumSearchTitle(album);
@@ -406,7 +409,7 @@ async function byLead(
     urgent,
     `"${lead} - ${title}"`,
   );
-  return found ?? null;
+  return found;
 }
 
 export async function fetchAlbumInfo(
@@ -416,7 +419,7 @@ export async function fetchAlbumInfo(
   /** Someone asked (the panel's Album tab, an agent): the gate's urgent lane.
    *  Cover art for a list scrolling past is not urgent and waits its turn. */
   urgent = false,
-): Promise<AlbumInfo | null> {
+): Promise<AlbumInfo | null | undefined> {
   const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
@@ -430,7 +433,7 @@ export async function fetchAlbumInfo(
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
   const whole = await searchedFor(key, query, 5, () => true, ask, urgent, `"${artist} - ${album}"`);
-  // a search that went unanswered asks nothing more: MusicBrainz is busy or away
-  if (whole !== null || lead == null) return whole ?? null;
+  // a search that went unanswered asks nothing more and says so: MusicBrainz is busy or away
+  if (whole !== null || lead == null) return whole;
   return byLead(lead, album, force, ask, urgent);
 }

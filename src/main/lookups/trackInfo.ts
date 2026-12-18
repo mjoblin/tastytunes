@@ -394,12 +394,13 @@ async function fromRelease(
 
 /** The track's answer: held, read from its copy's release, or looked up by its names (see the
  *  file's note). `force` bypasses what is held (the panel's refresh); `host` is the connected
- *  streamer, through which a copy's first match reads its files' tags. */
+ *  streamer, through which a copy's first match reads its files' tags. Null is nothing on record
+ *  (kept); undefined is a search MusicBrainz never answered (nothing kept, asked again). */
 export async function fetchTrackInfo(
   query: TrackInfoQuery,
   force: boolean,
   host: string | null,
-): Promise<TrackInfo | null> {
+): Promise<TrackInfo | null | undefined> {
   const artist = query.artist.trim();
   const title = query.title.trim();
   const album = query.album?.trim() || null;
@@ -432,8 +433,8 @@ export async function fetchTrackInfo(
 
   const named = album ? albumSearchTitle(album) || null : null;
   const whole = await searchedFor(key, artist, title, named, query.duration, () => true);
-  // a search that went unanswered asks nothing more: MusicBrainz is busy or away
-  if (whole !== null || lead == null) return whole ?? null;
+  // a search that went unanswered asks nothing more and says so: MusicBrainz is busy or away
+  if (whole !== null || lead == null) return whole;
   return byLead(query, lead, force);
 }
 
@@ -532,7 +533,7 @@ async function byLead(
   query: TrackInfoQuery,
   lead: string,
   force: boolean,
-): Promise<TrackInfo | null> {
+): Promise<TrackInfo | null | undefined> {
   const key = leadKey(query, lead);
   if (key == null) return null;
   if (!force && cache.has(key)) {
@@ -550,5 +551,5 @@ async function byLead(
     query.duration,
     (r) => sameSongTitle(r.title, title) && creditsLead(r["artist-credit"], who),
   );
-  return found ?? null;
+  return found;
 }

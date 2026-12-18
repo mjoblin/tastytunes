@@ -16,6 +16,7 @@ import {
   hasLinks,
   NotesLinkChips,
   PartialNote,
+  UnansweredNote,
   TrackCredits,
   TrackLead,
   trackLinks,
@@ -174,6 +175,10 @@ export function ThisTrack({
       />
       {/* the line under the head while the track's notes are asked (Arriving) */}
       {query && track.status === "loading" && <AskingLine data-liner-track-asking />}
+      {/* MusicBrainz never answered: said, never left blank as if nothing were on record */}
+      {query && track.unanswered && (
+        <UnansweredNote again={track.unanswered === "again"} className="pt-2" />
+      )}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
       {info && (
@@ -228,14 +233,21 @@ export function AlbumAbout({
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
     return <AskingLine className="pt-3" data-liner-album-asking />;
+  // MusicBrainz never answered: said, never left blank as if nothing were on record
+  const unanswered = asked.unanswered ? (
+    <UnansweredNote again={asked.unanswered === "again"} className="pt-3" />
+  ) : null;
   // an album the library doesn't have, with no notes of its own: its place in the discography
   // still, found by its release group
   if (!info)
     return subject.group && !copy ? (
       <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
+        {unanswered}
         <AlbumRun subject={subject} info={null} copy={null} />
       </div>
-    ) : null;
+    ) : (
+      unanswered
+    );
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
