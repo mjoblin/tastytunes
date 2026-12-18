@@ -46,6 +46,10 @@ export interface EntryStoreOptions<T, S> {
   legacyFile?: string;
   /** A legacy entry's shape check (an entry that fails it is not migrated). */
   isValue?: (v: unknown) => v is T;
+  /** A legacy value as this store keeps it, before the shape check: a DiskCache kept a settled
+   *  miss as null, which an entry can't hold (a null entry reads as none kept), so a store of
+   *  answers that include a none maps it to its own (a dated none). */
+  fromLegacy?: (v: unknown) => unknown;
   /** Each entry file gzipped (0.18.0: a release's whole answer, about 200 KB of JSON, keeps at a
    *  tenth of that). */
   gzip?: boolean;
@@ -89,7 +93,7 @@ export class EntryStore<T, S> {
 
   /** The legacy single file, read once into entry files and an index; the file stays. */
   private migrate(): void {
-    const { legacyFile, isValue } = this.o;
+    const { legacyFile, isValue, fromLegacy } = this.o;
     if (!legacyFile || !this.index) return;
     let raw: { version?: number; entries?: [string, { v: unknown; at: number }][] };
     try {
@@ -101,10 +105,12 @@ export class EntryStore<T, S> {
     // the valid entries, oldest access first (the index's order is the LRU order), keeping the
     // most recent under the cap, which is what the old cache would have kept
     const valid = raw.entries
-      .filter(
-        ([key, e]) =>
-          typeof key === "string" && e != null && e.v != null && (!isValue || isValue(e.v)),
-      )
+      .filter(([key, e]) => typeof key === "string" && e != null)
+      .map(([key, e]): [string, { v: unknown; at: number }] => [
+        key,
+        { v: fromLegacy ? fromLegacy(e.v) : e.v, at: e.at },
+      ])
+      .filter(([, e]) => e.v != null && (!isValue || isValue(e.v)))
       .sort((a, b) => (a[1].at ?? 0) - (b[1].at ?? 0));
     for (const [key, e] of valid.slice(-this.o.cap)) {
       const bytes = this.writeEntry(key, e.v as T);
