@@ -67,12 +67,14 @@ function playingSubject(
     artUrl: string | null | undefined;
     isRadio: boolean;
     disc: boolean;
+    /** A wired input, whose title is its own name: no subject (format.ts input). */
+    input: boolean;
     duration: number | null;
   },
   play: PlayFacts,
 ): LinerSubject | null {
   const title = m.title?.trim() || null;
-  if (!title) return null;
+  if (!title || m.input) return null;
   return {
     title,
     artist: m.subtitle?.trim() || null,
@@ -114,6 +116,7 @@ useStore.subscribe((s) => {
       artUrl: meta.artUrl,
       isRadio: meta.isRadio,
       disc: !!meta.disc,
+      input: !!meta.input,
       duration: meta.isRadio ? null : (md?.duration ?? null),
     },
     playFactsOf({
@@ -145,14 +148,15 @@ export function useLinerSubject(
   const duration = meta.isRadio ? null : (playState?.metadata?.duration ?? null);
   const { subtitle, album, artUrl, isRadio } = meta;
   const stoppedDisc = !!meta.disc;
+  const input = !!meta.input;
   const play = usePlayFacts();
   const now = useMemo(
     (): LinerSubject | null =>
       playingSubject(
-        { title: meta.title, subtitle, album, artUrl, isRadio, disc: stoppedDisc, duration },
+        { title: meta.title, subtitle, album, artUrl, isRadio, disc: stoppedDisc, input, duration },
         play,
       ),
-    [meta.title, subtitle, album, artUrl, isRadio, stoppedDisc, duration, play],
+    [meta.title, subtitle, album, artUrl, isRadio, stoppedDisc, input, duration, play],
   );
   // THE TITLE BEFORE ITS NAMES (0.18.0): a track change can name the new title a beat before its
   // artist and album, and for that beat the subject had neither, so the screen dropped its Artist

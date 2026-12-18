@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   cdReleaseId,
   cdToc,
+  isInputPlayback,
   isStationLine,
   playKindOf,
   radioTrackTitle,
@@ -36,6 +37,32 @@ describe("trackTitle", () => {
     expect(trackTitle({ class: "md.track.cd", title: TOC })).toBeNull();
     expect(trackTitle({ class: "md.track.cd", title: "Liberation" })).toBe("Liberation");
     expect(trackTitle({ class: "stream.media.upnp", title: TOC })).toBe(TOC);
+  });
+
+  it("drops a wired input's own name", () => {
+    expect(trackTitle({ class: "digital.arc", title: "TV ARC" })).toBeNull();
+    expect(trackTitle({ class: "analogue.rca", title: "Aux" })).toBeNull();
+  });
+});
+
+describe("a wired input names itself, never a track", () => {
+  it("is the TV's ARC, optical, coax, USB audio and the analog inputs, by either class", () => {
+    for (const c of ["digital.arc", "digital.toslink", "digital.coax", "digital.usb"])
+      expect(isInputPlayback({ class: c }, null)).toBe(true);
+    for (const c of ["analogue.xlr", "analogue.rca", "analogue.phono"])
+      expect(isInputPlayback(null, { class: c })).toBe(true);
+  });
+
+  it("is never the CD, Bluetooth, a library, a service or the radio", () => {
+    expect(isInputPlayback({ class: "md.track.cd" }, { class: "digital.cd" })).toBe(false);
+    expect(isInputPlayback(null, { class: "bluetooth" })).toBe(false);
+    expect(isInputPlayback(null, { class: "digital.bluetooth" })).toBe(false);
+    expect(isInputPlayback({ class: "md.track.library" }, { class: "stream.media.upnp" })).toBe(
+      false,
+    );
+    expect(isInputPlayback(null, { class: "stream.service.airplay" })).toBe(false);
+    expect(isInputPlayback({ class: "stream.radio" }, null)).toBe(false);
+    expect(isInputPlayback(null, null)).toBe(false);
   });
 });
 

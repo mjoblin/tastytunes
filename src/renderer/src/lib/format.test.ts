@@ -366,6 +366,55 @@ describe("deriveNowPlaying: a disc", () => {
   });
 });
 
+describe("deriveNowPlaying: a wired input", () => {
+  // the TV's input as the sources list names it: HDMI1, "TV ARC", class digital.arc, described "ARC"
+  const tv = asNowPlaying({
+    state: "PLAYING",
+    source: { id: "HDMI1", name: "TV ARC" },
+    display: { line1: "TV ARC", line2: "ARC", class: "digital.arc" },
+  });
+
+  it("reads as the input's name alone, with no artist or album to look a song up by", () => {
+    const fromDisplay = deriveNowPlaying(
+      asPlayState({ state: "play", metadata: md({ class: "digital.arc", source: "HDMI1" }) }),
+      tv,
+    );
+    const fromPlayState = deriveNowPlaying(
+      asPlayState({
+        state: "play",
+        metadata: md({ class: "digital.arc", title: "TV ARC", artist: "ARC" }),
+      }),
+      null,
+    );
+    for (const meta of [fromDisplay, fromPlayState]) {
+      expect(meta.title).toBe("TV ARC");
+      expect(meta.subtitle).toBeNull();
+      expect(meta.album).toBeNull();
+      expect(meta.input).toBe(true);
+      expect(meta.isRadio).toBe(false);
+    }
+  });
+
+  it("leaves a library track and a disc as they were", () => {
+    const track = deriveNowPlaying(
+      asPlayState({
+        state: "play",
+        queue_id: 3,
+        metadata: md({ class: "md.track.library", title: "Song", artist: "Band", album: "LP" }),
+      }),
+      null,
+    );
+    expect(track.input).toBeUndefined();
+    expect(track.subtitle).toBe("Band");
+    const disc = deriveNowPlaying(
+      asPlayState({ ...cdStopped, state: "play" }),
+      asNowPlaying(cdNowPlaying),
+    );
+    expect(disc.input).toBeUndefined();
+    expect(disc.subtitle).toBe("Muse");
+  });
+});
+
 describe("queuePlace: track x of y", () => {
   it("takes a disc's place from now_playing's queue, else its context, and the Media Library's from play_state", () => {
     const playing = asPlayState({ ...cdStopped, state: "play" });
