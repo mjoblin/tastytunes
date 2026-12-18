@@ -103,6 +103,17 @@ describe("a station's own line between songs is no song", () => {
     expect(isStationLine(TAG, null, "Shaggy")).toBe(false);
   });
 
+  it("is a station's ad break, its title Advertisement, with the last song's artist beside it or none", () => {
+    expect(isStationLine("Advertisement", "The Hits", "Sonia Dada")).toBe(true);
+    expect(isStationLine("Advertisement", "The Hits", null)).toBe(true);
+    expect(isStationLine(" advertisement ", null, null)).toBe(true);
+    expect(
+      radioTrackTitle({ title: "Advertisement", station: "The Hits", artist: null }),
+    ).toBeNull();
+    expect(isStationLine("Advertising Space", "The Hits", "Robbie Williams")).toBe(false);
+    expect(isStationLine("Advertisement for Myself", "The Hits", "A Band")).toBe(false);
+  });
+
   it("is no song recorded or matched, like the station's name echoed", () => {
     expect(
       radioTrackTitle({ title: TAG, station: "The Hits", artist: "Red Hot Chili Peppers" }),

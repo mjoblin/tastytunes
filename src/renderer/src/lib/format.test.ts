@@ -271,6 +271,18 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
     });
   });
 
+  it("A STATION'S AD BREAK shows alone and is no song, whatever artist stands beside it", () => {
+    const meta = (artist: string | null) =>
+      deriveNowPlaying(
+        ps({}, { class: "stream.radio", station: "The Hits", title: "Advertisement", artist }),
+        null,
+      );
+    expect(meta("Sonia Dada").subtitle).toBe("Advertisement");
+    expect(meta("Sonia Dada").song).toBeNull();
+    expect(meta(null).subtitle).toBe("Advertisement");
+    expect(meta(null).song).toBeNull();
+  });
+
   it("NOTHING LOADED: an emptied queue's stale title reads as empty", () => {
     // state ready, no queue id and no duration, still carrying the last title
     const idle = ps({ state: "ready", queue_id: null }, { title: "Last Track" });
