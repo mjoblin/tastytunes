@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cdReleaseId, cdToc, playKindOf, trackTitle, type ZonePlayState } from "./smoip";
+import {
+  cdReleaseId,
+  cdToc,
+  isStationLine,
+  playKindOf,
+  radioTrackTitle,
+  trackTitle,
+  type ZonePlayState,
+} from "./smoip";
 
 const TOC = "Tracks: 10 Length: 37:39";
 const ART =
@@ -41,5 +49,36 @@ describe("what a play is, by who drives it", () => {
     expect(playKindOf(ps({ class: "stream.service.airplay", title: null }))).toBeNull();
     expect(playKindOf(ps(null))).toBeNull();
     expect(playKindOf(null)).toBeNull();
+  });
+});
+
+describe("a station's own line between songs is no song", () => {
+  const TAG = "The Hits Hawkes Bay - All the Hits from the 90s 'til Now";
+  it("opens with the station's name before its own ' - ', the last song's artist still beside it", () => {
+    expect(isStationLine(TAG, "The Hits", "Post Malone feat. Morgan Wallen")).toBe(true);
+    expect(isStationLine("The Hits - Today's Best Mix", "The Hits", "Shaggy")).toBe(true);
+    expect(isStationLine("MAGIC radio - Live and Local", "Magic Radio", "Coldplay")).toBe(true);
+  });
+
+  it("is never a song: a version's note after the ' - ', no ' - ' at all, another name, or a station packing its artist into the title", () => {
+    expect(isStationLine("Magic - Remastered 2009", "Magic", "Coldplay")).toBe(false);
+    expect(isStationLine("Magic - Live at Wembley", "Magic", "Coldplay")).toBe(false);
+    expect(isStationLine("Magic Carpet Ride - 2003 Remaster", "Magic", "Steppenwolf")).toBe(false);
+    expect(isStationLine("Kiss - Radio Edit", "Kiss", "Prince")).toBe(false);
+    expect(isStationLine("Magic Carpet Ride", "Magic", "Steppenwolf")).toBe(false);
+    expect(isStationLine("The Hitsville Sound - Part One", "The Hits", "Shaggy")).toBe(false);
+    expect(isStationLine("Capital Cities - Safe and Sound", "Capital", null)).toBe(false);
+    expect(isStationLine(TAG, null, "Shaggy")).toBe(false);
+  });
+
+  it("is no song recorded or matched, like the station's name echoed", () => {
+    expect(
+      radioTrackTitle({ title: TAG, station: "The Hits", artist: "Red Hot Chili Peppers" }),
+    ).toBeNull();
+    expect(radioTrackTitle({ title: "The Hits", station: "The Hits", artist: null })).toBeNull();
+    expect(
+      radioTrackTitle({ title: "Galway Girl", station: "The Hits", artist: "Ed Sheeran" }),
+    ).toBe("Galway Girl");
+    expect(radioTrackTitle({ title: TAG, station: "The Hits", artist: null })).toBe(TAG);
   });
 });

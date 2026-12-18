@@ -1,5 +1,4 @@
 import { useEffect, useState, useEffectEvent } from "react";
-import { splitRadioTitle } from "@shared/elsewhere";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Lru } from "@/lib/lru";
@@ -43,14 +42,13 @@ export const TRIES = RETRY_AFTER_MS.length + 1;
 /** How long a song with no cover is taken at its word, past its tries: it may play again later. */
 const MISS_MS = 5 * 60_000;
 
-/** The song a station announces, as artist and song; null off the radio, or when its title
- *  doesn't split into both (a show's name, the station's own message). */
+/** The song a station announces, as artist and song (lib/format's song, shared/elsewhere
+ *  stationSong); null off the radio, between songs, for the station's own line, or when its title
+ *  doesn't split into both (a show's name). */
 export function radioSongOf(
-  meta: Pick<NowPlayingMeta, "isRadio" | "subtitle"> | null,
+  meta: Pick<NowPlayingMeta, "isRadio" | "song"> | null,
 ): { artist: string; song: string } | null {
-  if (!meta?.isRadio || !meta.subtitle) return null;
-  const { artist, song } = splitRadioTitle(meta.subtitle, null);
-  return artist && song ? { artist, song } : null;
+  return meta?.isRadio ? (meta.song ?? null) : null;
 }
 
 /**

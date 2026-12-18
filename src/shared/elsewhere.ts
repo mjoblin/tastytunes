@@ -7,6 +7,7 @@ import {
   type MediaIndexPools,
 } from "./model";
 import { nameKey } from "@shared/keys";
+import { isStationLine, radioTrackTitle } from "./smoip";
 
 /**
  * HEARD ELSEWHERE (0.8.0, the History screen's Elsewhere tab): the artists the
@@ -106,6 +107,8 @@ export function radioLine(
   const who = artist?.trim();
   if (!title || !who || !loose(who)) return title;
   if (loose(title).includes(loose(who)) || (station && loose(station) === loose(who))) return title;
+  // the station's own line between songs, the last song's artist still beside it: no one's song
+  if (isStationLine(title, station, who)) return title;
   return `${who} - ${title}`;
 }
 
@@ -124,6 +127,28 @@ export function stationSongLine(
     md?.artist ?? null,
     md?.station ?? display?.line1 ?? null,
   );
+}
+
+/**
+ * THE PLAYING STATION'S SONG as artist and song, from what the streamer reports: the song line
+ * (stationSongLine) split at its " - ", or null when the title is no song (the station's own line
+ * between songs, shared/smoip isStationLine; its name echoed) or doesn't split into both (a show's
+ * name). ONE rule for what is looked up as the song (its cover, its menu's search): the window's
+ * Now Playing (lib/format) and the display server's check of a page's cover ask
+ * (playingRadioSong) both read it.
+ */
+export function stationSong(
+  md: { title?: string | null; artist?: string | null; station?: string | null } | null | undefined,
+  display: { line1?: string | null; line2?: string | null } | null | undefined,
+): { artist: string; song: string } | null {
+  const title = md?.title ?? display?.line2 ?? null;
+  const station = md?.station ?? display?.line1 ?? null;
+  if (title == null || radioTrackTitle({ title, station, artist: md?.artist ?? null }) == null)
+    return null;
+  const line = stationSongLine(md, display);
+  if (!line) return null;
+  const { artist, song } = splitRadioTitle(line, null);
+  return artist && song ? { artist, song } : null;
 }
 
 /** A tally of names, read back most-counted first. */
@@ -207,7 +232,9 @@ export function heardElsewhere(
       note(e.title, e.artist, e.album, source, e.at, () =>
         inLibraryIndex(index, e.title ?? "", e.artist),
       );
-    } else if (e.kind === "radio-track" && e.title) {
+    } else if (e.kind === "radio-track" && e.title && radioTrackTitle(e) != null) {
+      // a station's own line, recorded before it was known for one (shared/smoip radioTrackTitle),
+      // is no song heard
       const { artist, song } = splitRadioTitle(e.title, e.artist);
       const station = e.station ?? "Internet radio";
       if (e.station) stations.add(e.station);

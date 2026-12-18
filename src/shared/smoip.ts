@@ -131,18 +131,54 @@ export function cdReleaseId(artUrl: string | null | undefined): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
+/** A name's words, lower-cased: its runs of letters and digits. */
+const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** What follows a song title's " - " when it names a version of the song, whole: "Remastered
+ *  2011", "2011 Remaster", "Radio Edit", "Single Version", "Live at Wembley", "Acoustic". Held to
+ *  the whole of it, since a station's own line runs to words like "mix" and "live" too ("Today's
+ *  Best Mix", "Live and Local"). */
+const VERSION_NOTE =
+  /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?|(?:radio|single|album|extended|original|club|clean|explicit|edited)\s+(?:edit|version|mix)|(?:\d{4}\s+)?(?:re)?mix|live(?:\s+(?:at|from|in|on)\b.*)?|acoustic(?:\s+version)?|mono|stereo|demo|instrumental|edit)$/i;
+
 /**
- * A radio "title" that's absent or merely echoes the station's own name back
- * carries no real track — normalize it to null (case/whitespace-insensitive,
- * matching how recents entries are recorded AND matched).
+ * A STATION'S OWN LINE, not a song (0.18.0-rc.4). A station that sends each song's artist apart
+ * fills the time between songs with a line of its own in the title, the last song's artist still
+ * standing beside it ("The Hits Hawkes Bay - All the Hits from the 90s 'til Now" on The Hits, the
+ * artist the song before's), and it read as that artist's song: shown under the artist, logged as
+ * a song heard, its cover looked up. Such a line opens with the station's name, word for word,
+ * before a " - " of its own, and what follows is no version's note. Only for a station sending
+ * an artist apart: one that packs "Artist - Song" into the title opens it with the artist, who may
+ * share the station's first words (Capital Cities on Capital).
+ */
+export function isStationLine(
+  title: string | null | undefined,
+  station: string | null | undefined,
+  artist: string | null | undefined,
+): boolean {
+  const name = wordsOf(station ?? "");
+  if (!title || name.length === 0 || !artist?.trim()) return false;
+  const i = title.indexOf(" - ");
+  if (i <= 0) return false;
+  const head = wordsOf(title.slice(0, i));
+  if (head.length < name.length || name.some((w, k) => head[k] !== w)) return false;
+  return !VERSION_NOTE.test(title.slice(i + 3).trim());
+}
+
+/**
+ * A radio "title" that's absent, merely echoes the station's own name back, or is the station's
+ * own line between songs (isStationLine) carries no real track — normalize it to null
+ * (case/whitespace-insensitive, matching how recents entries are recorded AND matched). A record
+ * of a radio song reads the same way (its title, station and artist).
  */
 export const radioTrackTitle = (
-  md: Pick<ZonePlayStateMetadata, "title" | "station">,
+  md: Pick<ZonePlayStateMetadata, "title" | "station" | "artist">,
 ): string | null => {
   const title = md.title ?? null;
   const station = md.station ?? null;
   if (title == null) return null;
   if (station != null && nameKey(title) === nameKey(station)) return null;
+  if (isStationLine(title, station, md.artist)) return null;
   return title;
 };
 

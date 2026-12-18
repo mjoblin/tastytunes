@@ -19,7 +19,7 @@ import {
   type DisplayVerbArgs,
 } from "@shared/displayControl";
 import { isKeptArt } from "@shared/artUrl";
-import { splitRadioTitle, stationSongLine } from "@shared/elsewhere";
+import { stationSong } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
   PAGE_READS_HELD,
@@ -407,18 +407,16 @@ export function asksForPlaying(
   );
 }
 
-/** The playing station's song as the page splits it (lib/radioCover's radioSongOf over
- *  lib/format's deriveNowPlaying: the station's line under its name), or null off the radio or
- *  for a title that doesn't split into both. */
+/** The playing station's song as the page reads it (lib/radioCover's radioSongOf over
+ *  lib/format's deriveNowPlaying), or null off the radio, between songs, or for a title that
+ *  doesn't split into both. */
 export function playingRadioSong(snap: Snapshot): { artist: string; song: string } | null {
   const md = snap.playState?.metadata;
   const d = snap.nowPlaying?.display;
   const radio = /radio/i.test(md?.class ?? d?.class ?? "") || md?.station != null;
-  // the line as the window shows it (shared/elsewhere stationSongLine): an artist sent apart joined
-  const text = stationSongLine(md, d);
-  if (!radio || !text) return null;
-  const { artist, song } = splitRadioTitle(text, null);
-  return artist && song ? { artist, song } : null;
+  // the song as the window reads it (shared/elsewhere stationSong): an artist sent apart joined,
+  // the station's own line none
+  return radio ? stationSong(md, d) : null;
 }
 
 /** The playing track's key in the log (playKey) as the page asks its saved cover by it, from

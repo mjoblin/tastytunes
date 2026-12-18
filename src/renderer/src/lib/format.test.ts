@@ -237,6 +237,40 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
     expect(line(null, "Shaggy")).toBeNull();
   });
 
+  it("reads a station's song once, as artist and song, from a title packing both or an artist sent apart", () => {
+    const song = (title: string | null, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null).song;
+    expect(song("Crowded House - Weather With You", null)).toEqual({
+      artist: "Crowded House",
+      song: "Weather With You",
+    });
+    expect(song("It Wasn't Me", "Shaggy")).toEqual({ artist: "Shaggy", song: "It Wasn't Me" });
+    // a show's name, the station's name echoed, nothing at all
+    expect(song("Breakfast with Jono", null)).toBeNull();
+    expect(song("The Hits", "The Hits")).toBeNull();
+    expect(song(null, "Shaggy")).toBeNull();
+    // off the radio, no song is read this way
+    expect(deriveNowPlaying(ps({}, { title: "Song", artist: "Band" }), null).song).toBeUndefined();
+  });
+
+  it("THE STATION'S OWN LINE between songs, the last song's artist still beside it, shows alone and is no song", () => {
+    const meta = (title: string, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null);
+    const tag = "The Hits Hawkes Bay - All the Hits from the 90s 'til Now";
+    expect(meta(tag, "Post Malone feat. Morgan Wallen").subtitle).toBe(tag);
+    expect(meta(tag, "Post Malone feat. Morgan Wallen").song).toBeNull();
+    expect(meta(tag, "The Hits").song).toBeNull();
+    // a song whose title opens with the station's name keeps its artist and is looked up
+    const remaster = meta("Magic - Remastered 2009", "Coldplay", "Magic");
+    expect(remaster.subtitle).toBe("Coldplay - Magic - Remastered 2009");
+    expect(remaster.song).toEqual({ artist: "Coldplay", song: "Magic - Remastered 2009" });
+    // a station packing its artist into the title is read as before (Capital Cities on Capital)
+    expect(meta("Capital Cities - Safe and Sound", null, "Capital").song).toEqual({
+      artist: "Capital Cities",
+      song: "Safe and Sound",
+    });
+  });
+
   it("NOTHING LOADED: an emptied queue's stale title reads as empty", () => {
     // state ready, no queue id and no duration, still carrying the last title
     const idle = ps({ state: "ready", queue_id: null }, { title: "Last Track" });
