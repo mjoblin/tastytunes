@@ -53,6 +53,11 @@ describe("a wired input names itself, never a track", () => {
       expect(isInputPlayback(null, { class: c })).toBe(true);
   });
 
+  it("is the TV's input as the streamer reports it: play_state's md.input, now_playing's digital.arc", () => {
+    expect(isInputPlayback({ class: "md.input" }, null)).toBe(true);
+    expect(trackTitle({ class: "md.input", title: "TV ARC" })).toBeNull();
+  });
+
   it("is never the CD, Bluetooth, a library, a service or the radio", () => {
     expect(isInputPlayback({ class: "md.track.cd" }, { class: "digital.cd" })).toBe(false);
     expect(isInputPlayback(null, { class: "bluetooth" })).toBe(false);

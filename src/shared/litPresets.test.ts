@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStationPreset, litPresetIds, type LitInput } from "./litPresets";
+import { isInputPreset, isStationPreset, litPresetIds, type LitInput } from "./litPresets";
 import type { PresetItem, ZonePlayState } from "./smoip";
 
 const radio = (id: number, rid: number): PresetItem =>
@@ -126,5 +126,17 @@ describe("a station's preset", () => {
     expect(isStationPreset(album(3, "Amber Nights", "http://nas/a.jpg"))).toBe(false);
     const tidal = { ...album(4, "Mix", "x"), type: "TIDAL", class: "stream.service.tidal" };
     expect(isStationPreset(tidal as PresetItem)).toBe(false);
+  });
+});
+
+describe("an input's preset", () => {
+  it("is the streamer's Input type or an input's class, never an album's, a station's or a service's", () => {
+    const tv = { id: 1, name: "TV ARC", type: "Input", class: "digital.arc", art_url: null };
+    expect(isInputPreset(tv as PresetItem)).toBe(true);
+    expect(isInputPreset({ ...tv, type: null, class: "analogue.rca" } as PresetItem)).toBe(true);
+    expect(isInputPreset(album(3, "Amber Nights", "http://nas/a.jpg"))).toBe(false);
+    expect(isInputPreset(radio(1, 100))).toBe(false);
+    const tidal = { ...album(4, "Mix", "x"), type: "TIDAL", class: "stream.service.tidal" };
+    expect(isInputPreset(tidal as PresetItem)).toBe(false);
   });
 });
