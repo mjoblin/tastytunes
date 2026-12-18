@@ -2,6 +2,7 @@ import { presetVolumeKey } from "./model";
 import { nameKey } from "./keys";
 import {
   activeSourceId,
+  isInputPlayback,
   isRadioMetadata,
   queueContentHash,
   type PresetItem,
@@ -33,6 +34,14 @@ function isRadioPreset(p: PresetItem): boolean {
 /** A station's preset: its play is radio (main/app/nowPlayingRules). */
 export function isStationPreset(p: PresetItem): boolean {
   return p.airable_radio_id != null || isRadioPreset(p);
+}
+
+/** An input's preset (the TV's ARC, optical, an analog input): the streamer calls its type
+ *  "Input" and keeps the input's class. Its recall plays nothing a listening record could name,
+ *  so it opens no "via" (main/device/deviceManager): left open, the next album started from the
+ *  Library would be filed under it. */
+export function isInputPreset(p: PresetItem): boolean {
+  return p.type === "Input" || isInputPlayback({ class: p.class }, null);
 }
 
 /** What the rule reads: the streamer's state as the window's store or main's cache holds it. */

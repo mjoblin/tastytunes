@@ -55,7 +55,7 @@ import {
   type RecallsNow,
   type StreamerCache,
 } from "./streamerCache";
-import { isStationPreset } from "@shared/litPresets";
+import { isInputPreset, isStationPreset } from "@shared/litPresets";
 import * as smoipHttp from "./smoipHttp";
 import { getSettings, updateSettings } from "../data/persist";
 import { getRecents } from "../data/recents";
@@ -657,7 +657,10 @@ export class DeviceManager {
         const udn = this.cache.systemInfo?.udn ?? null;
         const preset = this.cache.presets?.presets?.find((p) => p.id === cmd.presetId) ?? null;
         const name = preset?.name ?? null;
-        listeningRecord.openContext({ kind: "preset", id: cmd.presetId, name, streamer: udn });
+        // an input's preset plays nothing the record could name, so it opens no context, which
+        // would otherwise wait unbound and claim the next album started from the Library
+        if (!(preset && isInputPreset(preset)))
+          listeningRecord.openContext({ kind: "preset", id: cmd.presetId, name, streamer: udn });
         socket.send("/zone/recall_preset", { preset: cmd.presetId });
         // every recall, while the cache still holds what played as it went (the streamer's answer
         // comes on a later frame), as the watch below notes it; lit by its lamp, never the guess

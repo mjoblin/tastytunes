@@ -98,17 +98,19 @@ export function cdToc(title: string | null | undefined): { tracks: number; secs:
 }
 
 /**
- * A WIRED INPUT: the TV's ARC, optical, coax, USB audio, the analog inputs (the sources list
- * classes them digital.arc, digital.toslink, digital.coax, digital.usb, analogue.rca and so on).
- * The streamer names the input where a track's names go (the TV's reads "TV ARC" over "ARC", its
- * name over its description), so nothing reads those lines as a track: no notes, lyrics, heart
- * or search for a song the input never names. The CD is a digital class too and names its
+ * A WIRED INPUT: the TV's ARC, optical, coax, USB audio, the analog inputs. On the TV's input
+ * play_state's class is "md.input" (the input's name, type and signal, no title) and
+ * now_playing's the source's own (the sources list classes them digital.arc, digital.toslink,
+ * digital.coax, digital.usb, analogue.rca and so on), its lines the input's name over its
+ * description ("TV ARC" over "ARC"). Nothing reads those lines as a track: no notes, lyrics,
+ * heart or search for a song the input never names. The CD is a digital class too and names its
  * tracks; Bluetooth is left to what it sends.
  */
 export const isInputPlayback = (
   md: Pick<ZonePlayStateMetadata, "class"> | null | undefined,
   display: { class: string | null } | null | undefined,
 ): boolean =>
+  md?.class === "md.input" ||
   [md?.class, display?.class].some(
     (c) => c != null && /^(?:digital|analogue)\.(?!cd$|bluetooth$)/.test(c),
   );

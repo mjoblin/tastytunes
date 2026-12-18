@@ -367,7 +367,8 @@ describe("deriveNowPlaying: a disc", () => {
 });
 
 describe("deriveNowPlaying: a wired input", () => {
-  // the TV's input as the sources list names it: HDMI1, "TV ARC", class digital.arc, described "ARC"
+  // the TV's input as the streamer reports it: play_state's class md.input with the input's name
+  // and no title, now_playing's digital.arc with "TV ARC" over its description, "ARC"
   const tv = asNowPlaying({
     state: "PLAYING",
     source: { id: "HDMI1", name: "TV ARC" },
@@ -376,7 +377,10 @@ describe("deriveNowPlaying: a wired input", () => {
 
   it("reads as the input's name alone, with no artist or album to look a song up by", () => {
     const fromDisplay = deriveNowPlaying(
-      asPlayState({ state: "play", metadata: md({ class: "digital.arc", source: "HDMI1" }) }),
+      asPlayState({
+        state: "play",
+        metadata: md({ class: "md.input", source: "HDMI1", name: "TV ARC" }),
+      }),
       tv,
     );
     const fromPlayState = deriveNowPlaying(
