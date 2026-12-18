@@ -17,19 +17,25 @@ import { albumInfoKnown, albumKey } from "./albumInfo";
 const CACHE_MAX = 120;
 const cache = new DiskCache<string | null>("coverart", CACHE_MAX);
 
+/** Whether the album's cover has a verdict: a cover kept, or a definitive none (MusicBrainz knows
+ *  no such album, or the archive has no cover for it). A null fetchCoverArt answered without one is
+ *  a failed ask (MusicBrainz busy, the archive slow), worth asking again. */
+export function coverArtSettled(artist: string, album: string): boolean {
+  const key = albumKey(artist, album);
+  if (!cache.has(key)) return false;
+  // A MISS HERE IS ONLY A VERDICT IF THE ALBUM CACHE HAS ONE TOO. Until
+  // 2026-09-12 a null from fetchAlbumInfo was mirrored as a definitive miss
+  // whether it was "MB knows no such album" or "the search never got an
+  // answer" (a 503, a timeout), so one bad second became a permanent blank
+  // (found on the History screen's Elsewhere art: albums absent from the
+  // album cache, null here). A null without an album verdict is that
+  // residue, and is asked again.
+  return cache.get(key) != null || albumInfoKnown(artist, album);
+}
+
 export async function fetchCoverArt(artist: string, album: string): Promise<string | null> {
   const key = albumKey(artist, album);
-  if (cache.has(key)) {
-    const hit = cache.get(key) ?? null;
-    // A MISS HERE IS ONLY A VERDICT IF THE ALBUM CACHE HAS ONE TOO. Until
-    // 2026-09-12 a null from fetchAlbumInfo was mirrored as a definitive miss
-    // whether it was "MB knows no such album" or "the search never got an
-    // answer" (a 503, a timeout), so one bad second became a permanent blank
-    // (found on the History screen's Elsewhere art: albums absent from the
-    // album cache, null here). A null without an album verdict is that
-    // residue, and is asked again.
-    if (hit != null || albumInfoKnown(artist, album)) return hit;
-  }
+  if (coverArtSettled(artist, album)) return cache.get(key) ?? null;
   const info = await fetchAlbumInfo(artist, album, false);
   const mbid = info?.musicbrainzUrl?.split("/").at(-1) ?? null;
   if (mbid == null) {

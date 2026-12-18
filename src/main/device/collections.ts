@@ -122,11 +122,17 @@ export class Collections {
     this.push({ kind: "recents", data: decorateRecents(getRecents()) });
   }
 
-  /** A passing cover's copy landed (the art cache's notifier): the log again, and every window and
-   *  second screen told, so a big surface showing a fallback for that play asks again and the
-   *  streamer's picture wins (lib/bestArt). */
+  /** A passing cover's copy landed (the art cache's notifier): the log again, and the cover told
+   *  (coverFound), so the streamer's picture wins (lib/bestArt). */
   captured(key: string): void {
     this.repushRecents();
+    this.coverFound(key);
+  }
+
+  /** A better cover for a passing play is kept (its copy landed, or the archive answered an ask
+   *  again, lookups/passingCover): every window and second screen told, so a big surface showing
+   *  that play asks again. */
+  coverFound(key: string): void {
     this.push({ kind: "coverCaptured", key });
   }
 
