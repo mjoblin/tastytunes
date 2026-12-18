@@ -80,6 +80,17 @@ describe("entries and their summaries", () => {
     expect(readdirSync(join(dir, "analysis"))).toHaveLength(2);
   });
 
+  it("lists its keys least recently used first, counting no use and reading no file", () => {
+    const s = store();
+    s.set("a", { dr: 1, env: [] });
+    s.set("b", { dr: 2, env: [] });
+    s.get("a");
+    expect(s.keys()).toEqual(["b", "a"]);
+    for (const f of readdirSync(join(dir, "analysis"))) unlinkSync(join(dir, "analysis", f));
+    // no file read: both still listed, in the same order
+    expect(s.keys()).toEqual(["b", "a"]);
+  });
+
   it("forgets an entry whose file went missing", () => {
     const s = store();
     s.set("a", { dr: 1, env: [] });
