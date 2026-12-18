@@ -23,7 +23,9 @@ import {
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readAlbumFacts } from "./wikidataFacts";
 
-const CACHE_MAX = 500;
+/** Albums kept (0.18.0-rc.4: 500 were full inside a month of one listener's albums, some 700, so
+ *  Liner Notes and the cover past the streamer asked MusicBrainz again; about 0.6 KB each). */
+const CACHE_MAX = 2000;
 const MIN_MATCH_SCORE = 75;
 
 /** The album as MusicBrainz names its release group: Apple's catalogue (and

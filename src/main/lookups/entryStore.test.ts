@@ -121,6 +121,31 @@ describe("the migration from the single-file cache", () => {
     expect(existsSync(join(dir, "analysis-index.json"))).toBe(true);
   });
 
+  it("maps a legacy value before its check, so a single file's null miss moves over as the store's own none", () => {
+    writeFileSync(
+      join(dir, "misses.json"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          ["kept", { v: { dr: 9, env: [] }, at: 1 }],
+          ["none", { v: null, at: 2 }],
+        ],
+      }),
+    );
+    const s = new EntryStore<V | { none: number }, null>({
+      dir: () => dir,
+      name: "misses",
+      cap: 3,
+      summarize: () => null,
+      legacyFile: "misses.json",
+      fromLegacy: (v) => (v === null ? { none: 0 } : v),
+      isValue: (v): v is V | { none: number } =>
+        typeof (v as V)?.dr === "number" || typeof (v as { none: number })?.none === "number",
+    });
+    expect(s.get("kept")).toEqual({ dr: 9, env: [] });
+    expect(s.get("none")).toEqual({ none: 0 });
+  });
+
   it("happens once: with an index, the old file is not read again", () => {
     legacy([["a", { v: { dr: 5, env: [] }, at: 1 }]]);
     const first = store(3, "analysis.json");

@@ -1,6 +1,8 @@
-import { nativeImage, type NativeImage } from "electron";
+import { join } from "node:path";
+import { app, nativeImage, type NativeImage } from "electron";
 import type { EmbeddedArt, EmbeddedArtQuery } from "@shared/model";
-import { DiskCache } from "./diskCache";
+import { registerCache } from "./diskCache";
+import { EntryStore } from "./entryStore";
 import {
   be32,
   flacBlocks,
@@ -30,8 +32,26 @@ import { pictureType } from "@shared/pictureType";
  * Cached per album on disk, negatives included: an untagged album is asked
  * once. MP4/ALAC covers (the `covr` atom) are not read yet.
  */
-const CACHE_MAX = 80;
-const cache = new DiskCache<EmbeddedArt | null>("embeddedart", CACHE_MAX);
+/** Albums kept, A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 80 in one file of 13 MB, rewritten
+ *  whole on every album, about 250 KB a picture, each read again from the server (the streamer's
+ *  own USB server serves a picture whole, about a second) once let go. No size setting: Settings'
+ *  cache row counts it and clears it. The old file's pictures and nones move over on the first
+ *  read. */
+export const EMBEDDED_ART_MAX = 300;
+/** A picture, or a settled none (the album's files carry none), dated. */
+type Kept = EmbeddedArt | { none: number };
+const cache = new EntryStore<Kept, null>({
+  dir: () => join(app.getPath("userData"), "cache"),
+  name: "embeddedart",
+  cap: EMBEDDED_ART_MAX,
+  summarize: () => null,
+  legacyFile: "embeddedart.json",
+  fromLegacy: (v) => (v === null ? { none: 0 } : v),
+  isValue: (v): v is Kept =>
+    typeof (v as { dataUrl?: unknown } | null)?.dataUrl === "string" ||
+    typeof (v as { none?: unknown } | null)?.none === "number",
+});
+registerCache(cache);
 const WINDOW = 128 * 1024;
 const PICTURE_MAX = 16 * 1024 * 1024;
 const DISPLAY_MAX_WIDTH = 1200;
@@ -186,7 +206,8 @@ export async function embeddedArtFor(
   const key = first?.album
     ? `alb|${target.serverUdn}|${nameKey(first.albumArtist ?? first.artist)}|${nameKey(first.album)}`
     : `obj|${target.serverUdn}|${target.objectId}`;
-  if (cache.has(key)) return cache.get(key) ?? null;
+  const kept = cache.get(key);
+  if (kept) return "none" in kept ? null : kept;
   try {
     for (const objectId of candidatesFor(target.objectId, siblings)) {
       const url = await audioResUrl(host, target.serverUdn, objectId);
@@ -197,7 +218,7 @@ export async function embeddedArtFor(
         return art;
       }
     }
-    cache.set(key, null);
+    cache.set(key, { none: Date.now() });
     return null;
   } catch {
     return null;

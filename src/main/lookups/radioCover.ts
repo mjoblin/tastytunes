@@ -21,15 +21,22 @@
 // asked again after MISS_LIFE_MS (a new release's cover reaches the archive late); a failed search
 // or fetch is nobody's verdict and is asked again. Gated at the IPC layer by the Missing album art
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
-import { DiskCache } from "./diskCache";
+import { join } from "node:path";
+import { app } from "electron";
+import { registerCache } from "./diskCache";
+import { EntryStore } from "./entryStore";
 import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import { troubleOf } from "./lookupReport";
 import { MB, hitsWithoutVideos, mbFetch } from "./mb";
 import { archiveFetch, CAA } from "./servicePause";
 import { getSettings } from "../data/persist";
 
-/** Bounded low: entries are whole images as data URLs (~100 KB each). */
-const CACHE_MAX = 200;
+/** Songs kept, A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 200 in one file of 16 MB,
+ *  rewritten whole on every song, and full, while a month of one listener's radio named some 270
+ *  songs, so a song come round again was looked up again. About 90 KB a cover. No size setting:
+ *  Settings' cache row counts it and clears it. The old file's covers and dated nones move over
+ *  on the first read. */
+export const RADIO_COVERS_MAX = 600;
 /** The credits lookup's bar for a search hit (lookups/trackInfo). */
 const MIN_MATCH_SCORE = 75;
 /** Release groups tried for a cover before the song counts as having none. */
@@ -44,7 +51,17 @@ export const MISS_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
 /** What the cache keeps for a song: its cover, or when it was settled as having none (null, kept
  *  before a miss had a date, counts as no verdict). */
 type Kept = string | { none: number } | null;
-const cache = new DiskCache<Kept>("radiocover", CACHE_MAX);
+const cache = new EntryStore<Exclude<Kept, null>, null>({
+  dir: () => join(app.getPath("userData"), "cache"),
+  name: "radiocover",
+  cap: RADIO_COVERS_MAX,
+  summarize: () => null,
+  legacyFile: "radiocover.json",
+  isValue: (v): v is Exclude<Kept, null> =>
+    (typeof v === "string" && v.startsWith("data:")) ||
+    typeof (v as { none?: unknown } | null)?.none === "number",
+});
+registerCache(cache);
 
 /** What the cache says of a song: its cover; null for a settled none still within its life; or
  *  undefined, nothing to go on (a none past its life, or one kept before a miss had a date). */
@@ -270,6 +287,10 @@ async function find(artist: string, song: string, key: string): Promise<string |
   return null;
 }
 
+/** A song's key in the cache: the choosing rules' version, then its artist and title, loosely. */
+export const radioCoverKey = (artist: string, song: string): string =>
+  `${RULES}|${looseKey(artist.trim())}|${looseKey(song.trim())}`;
+
 /** The song's cover as a data URL, or null (no match, no cover, or no answer yet). */
 export function fetchRadioCover(artist: string, song: string): Promise<string | null> {
   const a = artist.trim();
@@ -277,7 +298,7 @@ export function fetchRadioCover(artist: string, song: string): Promise<string | 
   if (!a || !s) return Promise.resolve(null);
   // the choosing rules' version leads the key: a song chosen under older rules is chosen again,
   // and its old entry ages out of the LRU
-  const key = `${RULES}|${looseKey(a)}|${looseKey(s)}`;
+  const key = radioCoverKey(a, s);
   const known = cache.has(key) ? keptAnswer(cache.get(key), Date.now()) : undefined;
   if (known !== undefined) return Promise.resolve(known);
   let p = asking.get(key);
