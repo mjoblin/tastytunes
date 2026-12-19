@@ -156,7 +156,13 @@ export function BandChart({
             centered on their years, stay inside the chart (0.18.0: they reached the panel's edge) */}
         <div className="flex-1 min-w-0" style={{ paddingInline: COVER / 2 }}>
           <div ref={attach} className="relative" style={{ height }}>
-            {/* the years */}
+            {/* the years: a baseline the album lines and the year ticks stand on, the labels under it */}
+            <span
+              aria-hidden
+              className="absolute inset-x-0 h-px bg-edge"
+              style={{ bottom: 22 }}
+              data-liner-band-axis
+            />
             {ticks.map((t) => (
               <span
                 key={t.year}
@@ -433,9 +439,10 @@ function useNameMeasure(): (text: string) => number {
   }, []);
 }
 
-/** The years marked along the bottom: every year, a label every five (every ten past 40 years). */
+/** The years marked along the bottom: every year, a label every five (every ten past 40 years,
+ *  and every year across eight or fewer, where a five-year step named one year or none). */
 function yearTicks(t0: number, t1: number): Array<{ year: number; major: boolean }> {
-  const step = t1 - t0 > 40 ? 10 : 5;
+  const step = t1 - t0 > 40 ? 10 : t1 - t0 > 8 ? 5 : 1;
   const out: Array<{ year: number; major: boolean }> = [];
   for (let year = Math.ceil(t0); year <= t1; year++) out.push({ year, major: year % step === 0 });
   return out;

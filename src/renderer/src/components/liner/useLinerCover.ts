@@ -1,6 +1,6 @@
 import { useStore } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
-import { useBestArt } from "@/lib/bestArt";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { useRadioCover } from "@/lib/radioCover";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
@@ -18,10 +18,7 @@ export function useLinerCover(subject: LinerSubject): string | null | undefined 
   const nowPlaying = useStore((s) => s.nowPlaying);
   const queueSourceActive = useQueueSourceActive();
   const meta = deriveNowPlaying(playState, nowPlaying);
-  const heroQuery =
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null;
+  const heroQuery = playingQuery(meta);
   const playingArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
   const art = subject.playing ? playingArt : subject.artUrl;
   // on a second screen, a library picture comes through the app's display server (lib/artSrc), as

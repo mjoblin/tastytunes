@@ -16,6 +16,7 @@ import { usePlayhead } from "@/hooks/usePlayhead";
 import { useSeekScrub } from "@/hooks/useSeekScrub";
 import { useSeekWaveform } from "@/components/media/Waveform";
 import { cx, deriveNowPlaying, fmtTime } from "@/lib/format";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { Slider } from "../controls/Slider";
 import { ArtImage } from "../media/ArtImage";
 import { VolumeCluster } from "./VolumeCluster";
@@ -55,6 +56,8 @@ export function PlaybackBar(): React.JSX.Element {
   const meta = deriveNowPlaying(playState, nowPlaying);
   const { connected, powered, active } = t;
   const ground = useChromeGround("bar");
+  // the cover past a dead streamer address too (lib/bestArt), asking no files: a small picture
+  const barArt = useBestArt(active ? meta.artUrl : null, active ? playingQuery(meta) : null, false);
 
   return (
     <footer
@@ -112,7 +115,7 @@ export function PlaybackBar(): React.JSX.Element {
             )}
           >
             <ArtImage
-              src={active ? meta.artUrl : null}
+              src={barArt}
               fallback={
                 meta.isRadio && active ? (
                   <RadioTower size={22} className="text-faint" />

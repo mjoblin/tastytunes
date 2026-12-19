@@ -35,7 +35,7 @@ import { SignalLamp } from "@/components/device/SignalLamp";
 import { Key } from "@/components/chrome/KeyCaps";
 import { TipLine } from "@/components/playback/TipLine";
 import { ArtImage } from "@/components/media/ArtImage";
-import { useBestArt } from "@/lib/bestArt";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { LyricsPanel } from "@/components/overlays/LyricsPanel";
@@ -244,10 +244,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   // carries a bigger picture (lib/bestArt), read for local media only; every
   // titled track keeps its query so a DEAD streamer URL (an AirPlay cover's,
   // 2026-09-06) can fall back to the log's own copy
-  const heroQuery =
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null;
+  const heroQuery = playingQuery(meta);
   // and on the radio, the song's own cover over the station's logo (lib/radioCover)
   const heroArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
   const { art: tileArt } = useDecodedArt(heroArt);

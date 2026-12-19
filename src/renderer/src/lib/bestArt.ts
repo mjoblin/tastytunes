@@ -54,6 +54,20 @@ function naturalWidth(url: string): Promise<number | null> {
   });
 }
 
+/** The playing track as every surface asks for its cover: by its title, artist and album, so a
+ *  dead streamer address reaches main's copy (lookups/passingCover); none on the radio, whose song
+ *  covers are lib/radioCover's and whose logo stands as it is. */
+export function playingQuery(meta: {
+  isRadio: boolean;
+  title: string | null;
+  subtitle: string | null;
+  album: string | null;
+}): EmbeddedArtQuery | null {
+  return !meta.isRadio && meta.title
+    ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
+    : null;
+}
+
 export function useBestArt(
   serverUrl: string | null | undefined,
   query: EmbeddedArtQuery | null,
