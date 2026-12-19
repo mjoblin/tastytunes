@@ -44,6 +44,7 @@ import { useArtistGo } from "./useArtistGo";
 import { shownPersonName } from "./personName";
 import { showsAlbumFacts } from "./albumFacts";
 import { AlongsideLine, useCreditArtist } from "./CreditArtist";
+import { useLibraryTheirs } from "./libraryTheirs";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -328,6 +329,8 @@ export function TheArtist({
   const here = albums
     ? (thisOne(albums, null, null, subject.group ?? null, subject.album)?.id ?? null)
     : null;
+  // held by id, a namesake's library albums, connections and plays never show under them
+  const libraryTheirs = useLibraryTheirs(subject, name, mbid);
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -419,7 +422,7 @@ export function TheArtist({
         </div>
       </div>
       <ArtistRun albums={albums} artist={shownName} artistId={mbid} here={here} />
-      {albums !== undefined && (
+      {albums !== undefined && libraryTheirs && (
         <ArtistShelf
           name={name}
           head={false}
@@ -436,10 +439,10 @@ export function TheArtist({
         here={here}
       />
       <Influences name={name} subject={subject} />
-      <WorkedWith name={name} />
+      {libraryTheirs && <WorkedWith name={name} />}
       <SimilarArtists name={name} subject={subject} />
       {/* your own listening last: the artist's story first (0.18.0) */}
-      <YourListening artist={name} />
+      {libraryTheirs && <YourListening artist={name} />}
     </Part>
   );
 }

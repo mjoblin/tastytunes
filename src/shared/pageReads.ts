@@ -137,6 +137,7 @@ const ROWS = {
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
   similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
   creditArtist: { cost: "counted", listening: false, refresh: null, args: [text, maybe(text)] },
+  libraryArtistIs: { cost: "counted", listening: false, refresh: null, args: [text, mbid] },
   audioLoudMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   audioStatsMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   discogsPressing: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
