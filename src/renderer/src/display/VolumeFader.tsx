@@ -68,11 +68,14 @@ export function VolumeFader({
   // nothing glides under a finger: the fill follows it in the same frame
   const glide = ask.held() ? "" : "transition-[height] duration-200";
   return (
-    // the fader and mute under it, one group centred on the screen's height
+    // the fader and mute under it, one group centred on the screen's height. OVER THE STRIP: the
+    // buttons' strip spans the screen's width along the foot (z-46, PageTransport) and mute reaches
+    // down into its band, where a touch met the strip's empty middle, not mute, and put the
+    // buttons away; one level up, the group takes its own touches
     <div
       data-page-volume-fader={side}
       className={cx(
-        "absolute top-1/2 z-[46] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
+        "absolute top-1/2 z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       style={{ [side]: `calc(env(safe-area-inset-${side}, 0px) + 3rem)` }}
