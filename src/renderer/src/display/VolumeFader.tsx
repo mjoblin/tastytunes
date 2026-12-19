@@ -70,7 +70,7 @@ export function VolumeFader({
     <div
       data-page-volume-fader={side}
       className={cx(
-        "absolute top-1/2 z-[46] flex w-[4.25rem] -translate-y-1/2 flex-col items-center rounded-full bg-panel/85 py-2 shadow-lg ring-1 ring-edge backdrop-blur transition-opacity duration-300 select-none",
+        "absolute top-1/2 z-[46] flex w-[4.25rem] -translate-y-1/2 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur transition-opacity duration-300 select-none",
         // sideways the most of the height it can take; upright about the cover's
         "h-[min(62dvh,40rem)] portrait:h-[min(40dvh,35rem)]",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
@@ -91,7 +91,10 @@ export function VolumeFader({
       </DialStep>
       {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn.
           SLIM (0.18.0-rc.5): the column 68 points, the least that holds the 56-point plus and
-          minus with their room, and the bar 14; at 88 and 32 it read heavy on a large tablet */}
+          minus with their room, and the bar 18; at 88 and 32 it read heavy on a large tablet.
+          MINUS ON THE COLUMN'S CURVE: the column's foot is a half circle of 34 points, and minus
+          sits 6 points in from its sides, so 6 from its foot too (pb-0.5 and the button's p-1),
+          its round face drawn on the same centre as the column's */}
       <div
         ref={track}
         data-page-volume-track
@@ -128,7 +131,7 @@ export function VolumeFader({
         onPointerUp={letGo}
         onPointerCancel={letGo}
       >
-        <div className="relative h-full w-3.5 overflow-hidden rounded-full bg-edge2">
+        <div className="relative h-full w-[18px] overflow-hidden rounded-full bg-edge2">
           <div
             data-page-volume-fill
             className={cx("absolute inset-x-0 bottom-0 bg-gold", glide, muted && "opacity-40")}
