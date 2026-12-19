@@ -47,7 +47,8 @@ import {
   ownSettings,
   type OwnKey,
 } from "./pageSettings";
-import { PageTransport, SleepControls, useCornerList } from "./PageTransport";
+import { PageTransport, SleepControls } from "./PageTransport";
+import { useCornerList } from "./PageCornerList";
 import { ControlsSetting } from "./ControlsSetting";
 import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";

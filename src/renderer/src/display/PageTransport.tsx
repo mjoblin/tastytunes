@@ -104,6 +104,17 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
   return null;
 }
 
+/** THE ROW KEPT TO THE BOTTOM on a screen the fader can stand on (Volume side: Bottom): the list's
+ *  button is in the corner (useCornerList), so the volume and mute stand left of the transport and
+ *  the sleep timer and power right of it, in two columns of one width, play in the middle under
+ *  the seek bar. The volume is the wider at 232 (mute 56, a gap of 8, the capsule 168), the
+ *  transport 200: two columns of 232, the transport and two gaps of 24 are 712, with the strip's
+ *  16 either side 744, an iPad mini held upright; from 776 the row's usual gap of 40. Narrower
+ *  than 744 (a small tablet upright), the transport on its own line and the volume, the sleep timer
+ *  and power under it. */
+const BOTTOM_ROW =
+  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:grid-cols-[1fr_auto_1fr] min-[776px]:gap-x-10";
+
 /** How long a button the source stops offering stays drawn: a skip passes through the streamer's
  *  buffering for 300 to 600 ms with pause and seek dropped from its controls (docs/streamer.md),
  *  and the page drew the play button and the seek bar out and back in for it. */
@@ -190,6 +201,9 @@ export function PageTransport({
   const faderSide = side === "left" ? "left" : "right";
   const sideVolume = useSideVolume(remote ?? false);
   const faderScreen = useFaderScreen(remote ?? false);
+  // kept to the bottom on a fader's screen: the volume left of the transport, the sleep timer and
+  // power right of it, play in the middle under the seek bar (BOTTOM_ROW)
+  const keptBottom = faderScreen && !sideVolume;
   // the sleep timer's sheet over the moon beside power, growing toward the middle, where it stands
   // there
   const overSideAt = useSheetOverSide(moon, sleepOpen && sideVolume, faderSide);
@@ -469,7 +483,13 @@ export function PageTransport({
                 say={say}
               />
             ) : (
-              <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
+              <div
+                className={
+                  keptBottom
+                    ? BOTTOM_ROW
+                    : "flex flex-wrap items-center justify-center gap-x-10 gap-y-2"
+                }
+              >
                 {/* the list stands apart from the transport by the same gap as the volume does;
                     on a screen the fader can stand on, its button is in the corner beside Liner
                     Notes whichever side the volume keeps (useCornerList) */}
@@ -484,9 +504,24 @@ export function PageTransport({
                     {listButton(control, queueOpen, 22).icon}
                   </Disc>
                 )}
+                {/* kept to the bottom, the volume and mute left of the transport, its column's end
+                    beside previous */}
+                {vol && keptBottom && (
+                  <VolumeRow
+                    vol={vol}
+                    open={volumeOpen}
+                    onVolume={(o) => onVolume?.(o)}
+                    className="justify-self-end max-[744px]:order-2"
+                  />
+                )}
                 {/* previous, play or pause, and next always in their places, a disc the source can't
                   use now dimmed, so the row never shifts as the streamer's abilities come and go */}
-                <div className="flex items-center gap-2">
+                <div
+                  className={cx(
+                    "flex items-center gap-2",
+                    keptBottom && "justify-center max-[744px]:basis-full",
+                  )}
+                >
                   <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
                     <SkipBack size={24} fill="currentColor" />
                   </Disc>
@@ -534,14 +569,21 @@ export function PageTransport({
                   )
                 ) : (
                   <>
-                    {vol && !sideVolume && (
-                      // where the fader stands at the side, it takes the volume and mute with it
+                    {vol && !faderScreen && (
+                      // where the fader stands at the side, it takes the volume and mute with it;
+                      // kept to the bottom, they stand left of the transport (above)
                       <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
                     {/* the sleep timer and standby at the end, as in the window's playback bar;
                         with the volume at the side, both stand under mute there (VolumeFader) */}
                     {!sideVolume && (sleep || control.standby) && (
-                      <div data-page-power className="flex items-center gap-2">
+                      <div
+                        data-page-power
+                        className={cx(
+                          "flex items-center gap-2",
+                          keptBottom && "justify-self-start max-[744px]:order-3",
+                        )}
+                      >
                         {moonDisc("side")}
                         {control.standby && <PowerDisc live={shown} say={say} />}
                       </div>
@@ -572,37 +614,6 @@ function useHeightWhile(ref: React.RefObject<HTMLDivElement | null>, on: boolean
     return () => seen.disconnect();
   }, [ref, on]);
   return h;
-}
-
-/**
- * THE LIST'S BUTTON IN THE CORNER (0.18.0-rc.5): on a screen the volume fader can stand on
- * (VolumeFader useFaderScreen), at the side or kept to the bottom, the queue, presets and
- * playlists' button stands at the top left beside Liner Notes (PageLinerButtons), with the other
- * screens over the page. The same button as the row's (PageList listButton): what it opens on, open or
- * closed, on this screen's layers. Nothing where the row keeps it, or where the row draws nothing
- * (locked, the controls off, declined, or waiting to be allowed).
- */
-export function useCornerList(
-  layers: PageLayers,
-  remote: boolean,
-): { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null {
-  const control = useControl();
-  const [lockedHere] = useLocked();
-  const faderScreen = useFaderScreen(remote);
-  const open = layers.layer === "list";
-  const list =
-    control.queue != null ||
-    control.presets != null ||
-    control.playlists != null ||
-    control.favorites != null;
-  const usable =
-    !lockedHere &&
-    control.state !== "off" &&
-    control.state !== "declined" &&
-    control.state !== "asking";
-  if (!faderScreen || !list || !usable) return null;
-  const { label, icon } = listButton(control, open, 22);
-  return { label, icon, open, onPress: () => layers.setLayer("list", !open) };
 }
 
 /**
