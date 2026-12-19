@@ -14,7 +14,15 @@ import { musicGoing } from "./rest";
 import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
 import { useLocked, useVolumeSide } from "./controlSettings";
-import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
+import {
+  Disc,
+  HINT_PILL,
+  MuteDisc,
+  PASSING_LINE_MS,
+  PressSay,
+  useLine,
+  type DiscSize,
+} from "./pagePress";
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
@@ -185,15 +193,15 @@ export function PageTransport({
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
+  // power's own line where it stands at the side (VolumeFader), said beside it where there is
+  // the room (POWER_NOTE_ROOM), else over the buttons as every other line is
+  const [powerHint, sayPower] = useLine();
   const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
   const overSheet = queueOpen || sleepOpen;
   // the phone remote laid out top to bottom while nothing is open over its buttons
   const remoteFull = remote && !queueOpen && !sleepOpen;
   const hintLine = hint && (
-    <div
-      data-page-hold-hint
-      className="whitespace-nowrap rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur"
-    >
+    <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
       {hint}
     </div>
   );
@@ -305,7 +313,8 @@ export function PageTransport({
           shown={shown && !overSheet}
           // power under mute there, out of the row (the row then one button either side of the
           // transport, centred under the seek bar)
-          under={control.standby ? <PowerDisc live={shown} say={say} /> : null}
+          under={control.standby ? <PowerDisc live={shown} say={sayPower} /> : null}
+          underNote={powerHint}
         />
       )}
       {sleep && sleepFade.mounted && (
@@ -367,6 +376,15 @@ export function PageTransport({
           className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
         >
           {!overSheet && hintLine}
+          {/* power's line where there isn't the room beside it: a narrow screen held upright */}
+          {!overSheet && sideVolume && powerHint && (
+            <div
+              data-page-hold-hint
+              className={cx(HINT_PILL, "whitespace-nowrap min-[944px]:hidden")}
+            >
+              {powerHint}
+            </div>
+          )}
         </div>
         {remoteFull && <RemoteHead next={control.next} />}
         {remoteFull && <div className="h-2" aria-hidden />}

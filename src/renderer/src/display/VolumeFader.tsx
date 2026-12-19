@@ -4,7 +4,7 @@ import type { DisplayControl } from "@shared/displayControl";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { cx } from "@/lib/format";
 import { DialStep } from "./PageVolume";
-import { MuteDisc } from "./pagePress";
+import { HINT_PILL, MuteDisc } from "./pagePress";
 import { useVolumeAsk } from "./VolumeRing";
 import { faderNotches } from "./faderNotches";
 import type { VolumeSide } from "./pageSettings";
@@ -30,6 +30,7 @@ export function VolumeFader({
   side,
   shown,
   under,
+  underNote,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
   side: VolumeSide;
@@ -37,6 +38,8 @@ export function VolumeFader({
   shown: boolean;
   /** Under mute, where the streamer has one: power (PageTransport), out of the row. */
   under?: React.ReactNode;
+  /** What a press on power is doing ("Hold to put the streamer in standby"), said beside it. */
+  underNote?: string | null;
 }): React.JSX.Element {
   const level = vol.percent ?? null;
   const limit = vol.limit ?? null;
@@ -183,7 +186,36 @@ export function VolumeFader({
       </div>
       {/* mute under the fader, out of the row: all of the volume in one place; power under it */}
       <MuteDisc muted={muted} size="side" />
-      {under}
+      {under && (
+        <div className="relative">
+          {under}
+          {/* POWER'S LINE BESIDE IT, toward the screen's middle (left of power on the right), where
+              there is the room between it and the row (a screen 944 points wide or more: both iPads
+              sideways, the 13-inch upright), wrapping to the room it has; else said over the
+              buttons (PageTransport) */}
+          <div
+            aria-live="polite"
+            className={cx(
+              "pointer-events-none absolute top-1/2 hidden -translate-y-1/2 min-[944px]:block",
+              side === "right" ? "right-full mr-3" : "left-full ml-3",
+            )}
+          >
+            {underNote && (
+              <div
+                data-page-hold-hint
+                className={cx(
+                  HINT_PILL,
+                  // the room from the row's end (432 points, centred) to power, 8 points from each
+                  "w-max max-w-[calc(50vw-17.75rem-var(--page-corner)/2)]",
+                  side === "right" ? "text-right" : "text-left",
+                )}
+              >
+                {underNote}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
