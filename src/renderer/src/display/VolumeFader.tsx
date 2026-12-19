@@ -84,8 +84,10 @@ export function VolumeFader({
         data-page-volume-column
         className={cx(
           "flex w-[4.25rem] flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
-          // sideways the most of the height it can take; upright about the cover's
-          "h-[min(62dvh,40rem)] portrait:h-[min(40dvh,35rem)]",
+          // sideways the most of the height it can take, never up into the corner buttons (the
+          // group, mute and its gap 76 points more, held 96 clear of the top on a short screen);
+          // upright about the cover's
+          "h-[min(62dvh,calc(100dvh-268px),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
         <div
