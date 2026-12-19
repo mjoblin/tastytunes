@@ -76,11 +76,15 @@ export function VolumeFader({
       data-page-volume-fader={side}
       className={cx(
         "absolute top-1/2 z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
+        // centred on its line (below), whatever the group's width: mute's tap padding makes it 64
+        side === "right" ? "translate-x-1/2" : "-translate-x-1/2",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
-      // UNDER THE CORNER BUTTON ON ITS SIDE: 16 points in, as "…" on the right and Liner Notes on
-      // the left are, the fader's column and mute as wide as they are, one line of round buttons
-      style={{ [side]: `calc(env(safe-area-inset-${side}, 0px) + 1rem)` }}
+      // UNDER THE CORNER BUTTON ON ITS SIDE: centred on the same line as "…" on the right and
+      // Liner Notes on the left (16 points in, half a corner button more: ScenePanel, PageLiner),
+      // so the three round shapes share one centre. Placed by its edge it sat 4 points off, the
+      // group 64 wide for mute's padding against the corner's 56
+      style={{ [side]: "calc(1rem + var(--page-corner) / 2)" }}
     >
       <div
         data-page-volume-column
