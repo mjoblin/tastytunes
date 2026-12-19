@@ -2,7 +2,7 @@ import { Minus, Plus } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import { VolumeArc } from "@/components/playback/VolumeDial";
 import { cx } from "@/lib/format";
-import { MuteDisc, useVerbPress } from "./pagePress";
+import { discFace, MuteDisc, useVerbPress } from "./pagePress";
 import type { ButtonVerb } from "./control";
 
 /**
@@ -137,5 +137,31 @@ export function VolumeRow({
       <MuteDisc muted={vol.muted === true} size="side" />
       <VolumeCapsule vol={vol} size="side" open={open} onVolume={onVolume} />
     </div>
+  );
+}
+
+/** One notch up or down on a volume that turns (the phone remote's dial, a tablet's fader): a
+ *  side-size round button that bumps the screen's one ask (display/VolumeRing useVolumeAsk), so the
+ *  number moves at once and the notch is sent with whatever the finger has asked for. A tap is one
+ *  notch, never repeating. */
+export function DialStep({
+  up,
+  onStep,
+  children,
+}: {
+  up: boolean;
+  onStep(): void;
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      data-page-dial-step={up ? "up" : "down"}
+      aria-label={up ? "Volume up" : "Volume down"}
+      onClick={onStep}
+      className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
+    >
+      <span className={discFace("side", false)}>{children}</span>
+    </button>
   );
 }

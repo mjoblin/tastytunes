@@ -742,6 +742,8 @@ export const ONE_HOME = [
       "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
       // and a second screen's volume ring, the window's arc made large
       "display/VolumeRing\\.tsx$",
+      // the fader is the ring's level drawn along a line: the music's, as the ring's arc is
+      "display/VolumeFader\\.tsx$",
     ],
     message:
       "Gold is TastyTunes and what's playing; what you click, select or are shown arriving takes the accent (styles.css, two colors, two meanings)",

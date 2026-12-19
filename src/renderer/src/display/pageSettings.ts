@@ -63,6 +63,8 @@ const HERE = {
   favoritesView: isView,
   // the phone remote layout, on or off (display/PageTransport)
   remoteLayout: isBool,
+  // which side the volume fader stands on (display/VolumeFader)
+  volumeSide: (v: unknown) => v === "left" || v === "right",
   // the screen held on while the music plays (display/awake), on unless turned off here
   keepAwake: isBool,
   // and its Library's view and orders (display/PageLibrary)
@@ -84,6 +86,7 @@ type Here = {
   playlistsView?: ListView;
   favoritesView?: ListView;
   remoteLayout?: boolean;
+  volumeSide?: VolumeSide;
   keepAwake?: boolean;
   /** The controls along the foot of the screens over the page (display/sheetBar). */
   sheetBar?: boolean;
@@ -208,6 +211,18 @@ export function remoteLayout(): boolean {
 
 export function keepRemoteLayout(on: boolean): void {
   keepHere({ remoteLayout: on });
+}
+
+/** Which side of the screen the volume fader stands on (display/VolumeFader). */
+export type VolumeSide = "left" | "right";
+
+/** The fader's side on this screen: as it chose, else the right. */
+export function volumeSide(): VolumeSide {
+  return here().volumeSide ?? "right";
+}
+
+export function keepVolumeSide(side: VolumeSide): void {
+  keepHere({ volumeSide: side });
 }
 
 /** Whether this screen is held on while the music plays (display/awake): on unless turned off. */

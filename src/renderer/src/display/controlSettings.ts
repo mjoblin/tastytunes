@@ -5,9 +5,12 @@ import {
   keepRemoteLayout,
   keepSheetBar,
   keepsAwake,
+  keepVolumeSide,
   lockControls,
   remoteLayout,
   sheetBarOn,
+  volumeSide,
+  type VolumeSide,
 } from "./pageSettings";
 
 /**
@@ -36,6 +39,27 @@ export function useRemoteLayout(): [boolean, (on: boolean) => void] {
       remote = next;
       keepRemoteLayout(next);
       for (const l of remoteHeard) l();
+    },
+  ];
+}
+
+/** Which side this screen's volume fader stands on (display/pageSettings), heard by the page and
+ *  its Settings row alike. */
+let side = volumeSide();
+const sideHeard = new Set<() => void>();
+export function useVolumeSide(): [VolumeSide, (next: VolumeSide) => void] {
+  const [now, setNow] = useState(side);
+  useEffect(() => {
+    const l = (): void => setNow(side);
+    sideHeard.add(l);
+    return () => void sideHeard.delete(l);
+  }, []);
+  return [
+    now,
+    (next) => {
+      side = next;
+      keepVolumeSide(next);
+      for (const l of sideHeard) l();
     },
   ];
 }
