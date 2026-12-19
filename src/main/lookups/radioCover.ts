@@ -30,6 +30,7 @@ import { troubleOf } from "./lookupReport";
 import { MB, hitsWithoutVideos, mbFetch } from "./mb";
 import { archiveFetch, CAA } from "./servicePause";
 import { getSettings } from "../data/persist";
+import { MISS_LIFE_MS, missStands } from "./missLife";
 
 /** Songs kept, A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 200 in one file of 16 MB,
  *  rewritten whole on every song, and full, while a month of one listener's radio named some 270
@@ -45,9 +46,10 @@ const FETCH_MS = 10_000;
 /** The choosing rules' version, in every cache key: raised when they change what a song shows. */
 const RULES = 3;
 
-/** A song settled as having no cover is asked again after this long: a new release's cover often
- *  reaches the archive days after the song reaches the radio, and a hits station plays it most. */
-export const MISS_LIFE_MS = 3 * 24 * 60 * 60 * 1000;
+/** A song settled as having no cover is asked again after the one miss life (lookups/missLife):
+ *  a new release's cover often reaches the archive days after the song reaches the radio, and a
+ *  hits station plays it most. */
+export { MISS_LIFE_MS };
 /** What the cache keeps for a song: its cover, or when it was settled as having none (null, kept
  *  before a miss had a date, counts as no verdict). */
 type Kept = string | { none: number } | null;
@@ -67,7 +69,7 @@ registerCache(cache);
  *  undefined, nothing to go on (a none past its life, or one kept before a miss had a date). */
 export function keptAnswer(kept: Kept | undefined, now: number): string | null | undefined {
   if (typeof kept === "string") return kept;
-  if (kept != null && now - kept.none < MISS_LIFE_MS) return null;
+  if (kept != null && missStands(kept.none, now)) return null;
   return undefined;
 }
 const asking = new Map<string, Promise<string | null>>();
