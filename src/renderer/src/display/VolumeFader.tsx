@@ -20,9 +20,10 @@ import type { VolumeSide } from "./pageSettings";
  * report a faint mark until it catches up, and what is owed sent as counted steps at the ring's
  * pace, so main's one command path and its limit apply (decisions/0017, 0018). Which side it stands
  * on is the screen's own setting (display/pageSettings volumeSide), every screen starting on the
- * right. Centred between the corner buttons' foot and the screen's, its own shape apart from the
- * cover's. It steps aside while the list or the sleep timer's sheet is open (PageTransport); the
- * Sleeve's words step back while the buttons show, so it never meets them.
+ * right. Its lowest button, power, on the play row's line, the fader reaching up toward the corner
+ * buttons, its own shape apart from the cover's; the strip of buttons keeps clear of it
+ * (PageTransport). It steps aside while the list or the sleep timer's sheet is open; the Sleeve's
+ * words step back while the buttons show, so it never meets them.
  */
 export function VolumeFader({
   vol,
@@ -71,17 +72,18 @@ export function VolumeFader({
   // nothing glides under a finger: the fill follows it in the same frame
   const glide = ask.held() ? "" : "transition-[height] duration-200";
   return (
-    // the fader and mute under it, one group centred on the screen's height. OVER THE STRIP: the
+    // the fader with mute and power under it, one group. OVER THE STRIP: the
     // buttons' strip spans the screen's width along the foot (z-46, PageTransport) and mute reaches
     // down into its band, where a touch met the strip's empty middle, not mute, and put the
     // buttons away; one level up, the group takes its own touches
     <div
       data-page-volume-fader={side}
       className={cx(
-        // CENTRED BETWEEN THE CORNER BUTTONS' FOOT AND THE SCREEN'S: the corner buttons stand 16
-        // points down (below the status bar where the page draws under it), the group in the middle
-        // of what is left under them
-        "absolute top-[calc((100%+env(safe-area-inset-top,0px)+1rem+var(--page-corner))/2)] z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
+        // ITS LOWEST BUTTON ON THE PLAY ROW'S LINE: the group stands where the strip of buttons
+        // does, on the same lift (higher over a scene, --page-transport-lift), 8 points up, so
+        // power's 64-point button (mute's, with no power) is centred on the row's 80 (play's 72
+        // and its padding); the fader reaches up from there to 48 points under the corner buttons
+        "absolute bottom-[calc(env(safe-area-inset-bottom,0px)+var(--page-transport-lift,0.75rem)+8px)] z-[47] flex flex-col items-center gap-3 transition-opacity duration-300 select-none",
         // centred on its line (below), whatever the group's width: mute's tap padding makes it 64
         side === "right" ? "translate-x-1/2" : "-translate-x-1/2",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
@@ -98,11 +100,11 @@ export function VolumeFader({
         style={{ "--fader-below": under ? "152px" : "76px" } as React.CSSProperties}
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
-          // sideways the most of the height it can take, the group held 48 points clear of the
-          // corner buttons' foot above it and of the screen's below it, less what stands under the
-          // column (--fader-below: the mini's 744 gives the column 424 with mute and power under
-          // it); upright about the cover's
-          "h-[min(62dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem-var(--page-corner)-96px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
+          // sideways the most of the height it can take, from the group's foot on the row's line
+          // up to 48 points under the corner buttons, less what stands under the column
+          // (--fader-below: the mini's 744 gives the column 452 with mute and power under it);
+          // upright about the cover's
+          "h-[min(62dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem-var(--page-corner)-48px-env(safe-area-inset-bottom,0px)-var(--page-transport-lift,0.75rem)-8px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
         <div
