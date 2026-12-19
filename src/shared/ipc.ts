@@ -606,6 +606,10 @@ export interface TastyTunesApi {
   /** Who a shared credit's artist is on the playing album (Liner Notes' Artist tab): the artist and
    *  the others it names, or null for a credit of one artist, one not settled, or Liner notes off. */
   creditArtist(credit: string, album: string | null): Promise<CreditArtist | null>;
+  /** Whether the library's artist of a name is the artist of a MusicBrainz id, by the library's
+   *  albums matched to theirs: "theirs", "another" (a namesake), or null with nothing to go on, no
+   *  albums of theirs listed, or Liner notes off. */
+  libraryArtistIs(name: string, mbid: string): Promise<"theirs" | "another" | null>;
   /** For each person (a track's credits: the name as credited and their MusicBrainz id, which
    *  finds them rather than a namesake), the library's albums they are on or made, by the name as
    *  asked; names on nothing are left out; null with Liner notes off. */
@@ -924,6 +928,7 @@ export const IPC = {
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
   creditArtist: "tt:creditArtist",
+  libraryArtistIs: "tt:libraryArtistIs",
   albumsOfPeople: "tt:albumsOfPeople",
   trackLineage: "tt:trackLineage",
   pictureCredit: "tt:pictureCredit",

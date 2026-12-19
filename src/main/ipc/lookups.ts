@@ -65,7 +65,7 @@ import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
 import { copyOfRef, matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
-import { albumSingles, artistAlbums, singlesQuery } from "../lookups/artistAlbums";
+import { albumSingles, artistAlbums, libraryArtistIs, singlesQuery } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
 import { pictureCredit } from "../lookups/pictureCredit";
@@ -462,6 +462,13 @@ export function registerLookupsIpc(): void {
       pools: () => mediaIndex.pools(),
       covers: getSettings().albumArtLookup,
     });
+  });
+  // WHETHER THE LIBRARY'S ARTIST OF A NAME IS A PERSON HELD BY ID (0.18.0-rc.4, lookups/artistAlbums
+  // libraryArtistIs): a namesake's library albums, connections and plays are not shown under them
+  handle(IPC.libraryArtistIs, async (_e, name: unknown, mbid: unknown) => {
+    const id = idOf(mbid);
+    if (typeof name !== "string" || !name.trim() || !id || !getSettings().artistInfo) return null;
+    return libraryArtistIs(name, id, { pools: () => mediaIndex.pools() });
   });
   // WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4, lookups/creditIndex): read from the
   // library's matched albums' kept answers, asking nothing

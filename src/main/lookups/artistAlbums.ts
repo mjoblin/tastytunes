@@ -264,6 +264,35 @@ export interface ArtistAlbumsDeps {
   covers?: boolean;
 }
 
+/**
+ * WHETHER THE LIBRARY'S ARTIST OF A NAME IS THIS ONE (0.18.0-rc.4): the library knows its artists
+ * by name, so a person reached from a credit (held by their MusicBrainz id) could show a namesake's
+ * albums, connections and plays. The library's albums under the name that are matched to a release
+ * say who it is: "theirs" when one is matched to an album of this artist's, "another" when the
+ * name's matched albums are all someone else's, null with none matched to go on.
+ */
+export function libraryNameOf(
+  rows: readonly GroupRow[],
+  byGroup: ReadonlyMap<string, MediaNode>,
+): "theirs" | "another" | null {
+  if (byGroup.size === 0) return null;
+  const theirs = new Set(rows.map((r) => r.id));
+  return [...byGroup.keys()].some((g) => theirs.has(g)) ? "theirs" : "another";
+}
+
+/** The library's artist of `name` measured against the artist of `id` (libraryNameOf), their
+ *  listing kept or asked; null when MusicBrainz lists no albums of theirs or didn't answer. */
+export async function libraryArtistIs(
+  name: string,
+  id: string,
+  deps: Pick<ArtistAlbumsDeps, "pools" | "ask" | "groupOf">,
+): Promise<"theirs" | "another" | null> {
+  const rows = await rowsOf(id, deps.ask ?? mbFetch);
+  if (!rows?.length) return null;
+  const { byGroup } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
+  return libraryNameOf(rows, byGroup);
+}
+
 /** The artist's albums in order with the library's copy of each; null when MusicBrainz knows no
  *  albums of theirs or didn't answer. */
 export async function artistAlbums(
@@ -275,7 +304,11 @@ export async function artistAlbums(
   const rows = await rowsOf(id, deps.ask ?? mbFetch);
   if (!rows?.length) return null;
   const { byGroup, byTitle } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
-  const titled = copiesByTitle(rows, byTitle);
+  // a namesake's unmatched albums are no copies of theirs, whatever their titles (libraryNameOf)
+  const titled =
+    libraryNameOf(rows, byGroup) === "another"
+      ? new Map<string, MediaNode>()
+      : copiesByTitle(rows, byTitle);
   return rows.map((r) => {
     const held = byGroup.get(r.id) ?? titled.get(r.id) ?? null;
     const copy = held ? copyOf(held) : null;

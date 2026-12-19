@@ -9,7 +9,9 @@ import {
   artistAlbums,
   artistIdIn,
   groupRows,
+  libraryArtistIs,
   libraryCopies,
+  libraryNameOf,
 } from "./artistAlbums";
 
 // An artist's albums and which the library has: the listing read in order, a copy known by its
@@ -343,5 +345,52 @@ describe("the singles from an album", () => {
       ["Buddy Holly", "1994-09-07", 3],
       ["Say It Ain’t So", "1995-07-13", 6],
     ]);
+  });
+});
+
+describe("the library's artist of a name, measured against a person held by id", () => {
+  const theirs = listing([id(601), "Echoes", "2001-05-01"], [id(602), "Night", "2004-09-01"]);
+  const rows = groupRows(theirs.kind === "ok" ? theirs.body : null);
+
+  it("is theirs when an album under the name is matched to theirs, another when the name's matched albums are all someone else's, unknown with none matched", () => {
+    const echoes = album("e1", "Echoes", "John Doe");
+    const pools = (...albums: MediaNode[]): MediaIndexPools[] => [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums },
+    ];
+    const by = (group: string | null) => () => group;
+    expect(libraryNameOf(rows, libraryCopies("John Doe", pools(echoes), by(id(601))).byGroup)).toBe(
+      "theirs",
+    );
+    expect(libraryNameOf(rows, libraryCopies("John Doe", pools(echoes), by(id(699))).byGroup)).toBe(
+      "another",
+    );
+    expect(libraryNameOf(rows, libraryCopies("John Doe", pools(echoes), by(null)).byGroup)).toBe(
+      null,
+    );
+  });
+
+  it("never takes a namesake's unmatched album for theirs by its title", async () => {
+    // the library's John Doe: an unmatched "Echoes", and an album matched to someone else's record
+    const echoes = album("n1", "Echoes", "John Doe");
+    const elsewhere = album("n2", "Other", "John Doe");
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [echoes, elsewhere] },
+    ];
+    const deps = {
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(600)}`),
+      pools: () => pools,
+      groupOf: (copy: { key: string }) => (copy.key === elsewhere.copy?.key ? id(699) : null),
+      ask: () => Promise.resolve(theirs),
+    };
+    const albums = await artistAlbums("John Doe", deps);
+    expect(albums?.map((a) => [a.title, a.copy?.id ?? null])).toEqual([
+      ["Echoes", null],
+      ["Night", null],
+    ]);
+    expect(await libraryArtistIs("John Doe", id(600), deps)).toBe("another");
+    // with nothing matched to say otherwise, the title stands for the album as before
+    const unsaid = { ...deps, groupOf: () => null };
+    expect((await artistAlbums("John Doe", unsaid))?.[0].copy?.id).toBe("n1");
+    expect(await libraryArtistIs("John Doe", id(600), unsaid)).toBeNull();
   });
 });
