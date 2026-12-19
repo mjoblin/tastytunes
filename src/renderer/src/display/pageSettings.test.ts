@@ -153,4 +153,12 @@ describe("the volume fader's side on a screen", () => {
     m.set(kept![0], kept![1].replace('"left"', '"middle"'));
     expect(volumeSide()).toBe("right");
   });
+
+  it("keeps the bottom, the volume in the row as before the fader, as a choice of its own", () => {
+    store();
+    keepVolumeSide("bottom");
+    expect(volumeSide()).toBe("bottom");
+    keepVolumeSide("right");
+    expect(volumeSide()).toBe("right");
+  });
 });

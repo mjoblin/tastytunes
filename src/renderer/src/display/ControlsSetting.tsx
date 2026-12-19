@@ -1,5 +1,5 @@
 import { useControl, useVolume } from "./control";
-import { isPhone } from "./pageSettings";
+import { isPhone, type VolumeSide } from "./pageSettings";
 import { useLocked, useRemoteLayout, useSheetBarSetting, useVolumeSide } from "./controlSettings";
 import { useBarRoom } from "./sheetBar";
 import { useFaderRoom } from "./faderNotches";
@@ -65,10 +65,10 @@ export function ControlsSetting(): React.JSX.Element | null {
         <SettingLine
           touch
           // the label says it whole: no hint (a bare "Volume" over Left and Right could read as
-          // the stereo balance)
+          // the stereo balance); Bottom keeps the volume in the row as before the fader
           label="Volume side"
         >
-          <Segmented<"left" | "right">
+          <Segmented<VolumeSide>
             className="w-fit"
             even
             size="touch"
@@ -77,6 +77,7 @@ export function ControlsSetting(): React.JSX.Element | null {
             options={[
               { value: "left", label: "Left", attrs: { "data-page-volume-side": "left" } },
               { value: "right", label: "Right", attrs: { "data-page-volume-side": "right" } },
+              { value: "bottom", label: "Bottom", attrs: { "data-page-volume-side": "bottom" } },
             ]}
           />
         </SettingLine>

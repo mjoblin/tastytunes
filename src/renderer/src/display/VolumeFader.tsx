@@ -9,7 +9,8 @@ import { useVolumeAsk } from "./VolumeRing";
 import { faderNotches, useFaderRoom } from "./faderNotches";
 import { useVolume } from "./control";
 import { useUpright } from "./upright";
-import type { VolumeSide } from "./pageSettings";
+import type { FaderSide } from "./pageSettings";
+import { useVolumeSide } from "./controlSettings";
 
 /**
  * THE VOLUME FADER (0.18.0-rc.5): on a screen tall enough for it (display/faderNotches FADER_ROOM,
@@ -27,15 +28,23 @@ import type { VolumeSide } from "./pageSettings";
  * (PageTransport). It steps aside while the list or the sleep timer's sheet is open; the Sleeve's
  * words step back while the buttons show, so it never meets them.
  */
-/** Whether this screen draws the volume at the side (the fader, mute, the sleep timer and power
- *  there; the list's button in the corner beside Liner Notes; the row the transport alone): a
- *  screen tall enough (FADER_ROOM), not in a phone's layouts, with a volume to turn. One rule for
- *  the row (PageTransport), the corner (page, PageLinerButtons) and the fader. */
-export function useSideVolume(remote: boolean): boolean {
+/** Whether this screen is one the fader can stand on: tall enough (FADER_ROOM), not in a phone's
+ *  layouts, with a volume to turn. Its Settings row offers the side, and the list's button stands
+ *  in the corner beside Liner Notes whichever side it keeps (useCornerList). */
+export function useFaderScreen(remote: boolean): boolean {
   const phone = useUpright();
   const room = useFaderRoom();
   const vol = useVolume();
   return !phone && !remote && room && vol != null;
+}
+
+/** Whether this screen draws the volume at the side (the fader, mute, the sleep timer and power
+ *  there; the row the transport alone): a fader's screen kept to the left or the right, the bottom
+ *  keeping them all in the row as before the fader. One rule for the row (PageTransport) and the
+ *  fader. */
+export function useSideVolume(remote: boolean): boolean {
+  const [side] = useVolumeSide();
+  return useFaderScreen(remote) && side !== "bottom";
 }
 
 export function VolumeFader({
@@ -47,7 +56,7 @@ export function VolumeFader({
   powerNote,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
-  side: VolumeSide;
+  side: FaderSide;
   /** The page's buttons show, and nothing is open over them: the fader takes touches. */
   shown: boolean;
   /** Under mute, where the app has one: the sleep timer's moon (PageTransport), out of the row. */
