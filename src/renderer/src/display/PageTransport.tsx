@@ -343,7 +343,10 @@ export function PageTransport({
           onSleep(false);
         }}
         className={cx(
-          "absolute inset-x-0 z-[46] flex flex-col items-center gap-1.5 px-4 transition-opacity duration-300 select-none",
+          "absolute inset-x-0 z-[46] flex flex-col items-center gap-1.5 transition-opacity duration-300 select-none",
+          // CLEAR OF THE VOLUME AT THE SIDE (VolumeFader): it reaches down beside the next track and
+          // the seek bar, so they keep 12 points from its column on a narrow screen
+          sideVolume ? "px-[calc(1rem+var(--page-corner)/2+2.5rem)]" : "px-4",
           showing,
         )}
         // just above the bottom edge (and an iPad's home bar), inside the band the Sleeve keeps for
@@ -412,7 +415,7 @@ export function PageTransport({
                 data-page-transport-next
                 disabled={!queue}
                 onClick={() => onQueue(!queueOpen)}
-                className="mb-1.5 max-w-[min(36rem,90vw)] truncate rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur [-webkit-tap-highlight-color:transparent] enabled:active:scale-95 transition-transform"
+                className="mb-1.5 max-w-[min(36rem,90vw,100%)] truncate rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur [-webkit-tap-highlight-color:transparent] enabled:active:scale-95 transition-transform"
               >
                 {/* the word set apart from the track it names, 10px on */}
                 <span className="mr-2.5 text-faint">Next</span>
