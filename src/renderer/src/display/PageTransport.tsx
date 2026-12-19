@@ -179,6 +179,9 @@ export function PageTransport({
   const [side] = useVolumeSide();
   const faderRoom = useFaderRoom();
   const fader = !phone && !remote && faderRoom;
+  // drawn, where there is a volume to turn: the volume, mute and power at the side, the row the
+  // list, the transport and the sleep timer
+  const sideVolume = fader && vol != null;
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -296,7 +299,14 @@ export function PageTransport({
       {vol && fader && (
         // steps aside while the list or the sleep timer's sheet is open (on a narrow screen held
         // upright, the list reached across it)
-        <VolumeFader vol={vol} side={side} shown={shown && !overSheet} />
+        <VolumeFader
+          vol={vol}
+          side={side}
+          shown={shown && !overSheet}
+          // power under mute there, out of the row (the row then one button either side of the
+          // transport, centred under the seek bar)
+          under={control.standby ? <PowerDisc live={shown} say={say} /> : null}
+        />
       )}
       {sleep && sleepFade.mounted && (
         <SleepSheet
@@ -461,6 +471,10 @@ export function PageTransport({
                     )}
                   </Disc>
                 )}
+                {/* the row balanced with the volume at the side: a missing list keeps its slot */}
+                {sideVolume && !list && (
+                  <span aria-hidden data-page-row-room className="h-16 w-16" />
+                )}
                 {/* previous, play or pause, and next always in their places, a disc the source can't
                   use now dimmed, so the row never shifts as the streamer's abilities come and go */}
                 <div className="flex items-center gap-2">
@@ -515,12 +529,25 @@ export function PageTransport({
                       // where the fader stands at the side, it takes the volume and mute with it
                       <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
-                    {/* the sleep timer and standby at the end, as in the window's playback bar */}
-                    {(sleep || control.standby) && (
-                      <div data-page-power className="flex items-center gap-2">
-                        {moonDisc("side")}
-                        {control.standby && <PowerDisc live={shown} say={say} />}
-                      </div>
+                    {sideVolume ? (
+                      // EVEN BALANCE (0.18.0-rc.5): power under mute at the side (VolumeFader), so
+                      // the sleep timer alone here, one button either side of the transport, which
+                      // stands centred under the seek bar; a missing one keeps its slot
+                      sleep ? (
+                        <div data-page-power className="flex items-center">
+                          {moonDisc("side")}
+                        </div>
+                      ) : (
+                        <span aria-hidden data-page-row-room className="h-16 w-16" />
+                      )
+                    ) : (
+                      // the sleep timer and standby at the end, as in the window's playback bar
+                      (sleep || control.standby) && (
+                        <div data-page-power className="flex items-center gap-2">
+                          {moonDisc("side")}
+                          {control.standby && <PowerDisc live={shown} say={say} />}
+                        </div>
+                      )
                     )}
                   </>
                 )}
