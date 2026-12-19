@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import { playAlbumKey, playKey, type RecentTrack } from "@shared/model";
 import { isDeviceArt } from "@shared/artUrl";
-import { isRadioMetadata, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
+import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
+import { framePlay, passingPlay } from "@shared/passingPlay";
 import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
 import { fetchPicture } from "./artFetch";
@@ -64,43 +65,11 @@ let onCaptured: ((key: string) => void) | null = null;
 export const recentArtKey = (e: Pick<RecentTrack, "title" | "artist" | "album">): string =>
   playKey(e.title, e.artist, e.album);
 
-/** Whose art dies with the session: a titled play from any source but the library and the
- *  radio. One rule for the log's copy and the held cover (passingCovers). */
-export const passingPlay = (p: {
-  isRadio: boolean;
-  sourceId: string | null;
-  title: string | null;
-}): boolean => !p.isRadio && p.sourceId !== "MEDIA_PLAYER" && !!p.title;
-
 const transient = (e: RecentTrack): boolean => passingPlay(e) && !!e.artUrl;
 
 /** The passing covers a frame names, to hold the moment they arrive (artFetch holdPicture):
  *  play_state's and now_playing's, on the streamer's own art server, for a passing play; none for
  *  the library, the radio, or a picture from anywhere else (a durable address). */
-/** The play a pair of frames names, read once for every rule that asks: play_state's metadata
- *  first, now_playing's display lines where it has none (the window's and the display server's
- *  reading of the playing track). */
-export function framePlay(
-  ps: ZonePlayState | null,
-  np: ZoneNowPlaying | null,
-): {
-  isRadio: boolean;
-  sourceId: string | null;
-  title: string | null;
-  artist: string | null;
-  album: string | null;
-} {
-  const md = ps?.metadata ?? null;
-  const d = np?.display;
-  return {
-    isRadio: isRadioMetadata(md),
-    sourceId: md?.source ?? np?.source?.id ?? null,
-    title: md?.title ?? d?.line1 ?? null,
-    artist: md?.artist ?? d?.line2 ?? null,
-    album: md?.album ?? d?.line3 ?? null,
-  };
-}
-
 export function passingCovers(
   ps: ZonePlayState | null,
   np: ZoneNowPlaying | null,
