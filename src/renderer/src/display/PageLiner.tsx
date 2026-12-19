@@ -40,6 +40,7 @@ export function PageLinerButtons({
   onLibrary,
   radio,
   onRadio,
+  list = null,
 }: {
   /** The page's buttons show (display/touch). */
   shown: boolean;
@@ -50,6 +51,9 @@ export function PageLinerButtons({
    *  on. */
   radio: boolean;
   onRadio(): void;
+  /** The list's button beside Liner Notes, where the volume stands at the side (PageTransport
+   *  useCornerList): what plays and what plays next together, then where to find more. */
+  list?: { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null;
 }): React.JSX.Element {
   const round = cx(CORNER_ROUND, "text-dim");
   return (
@@ -70,6 +74,19 @@ export function PageLinerButtons({
       >
         <BookOpen size={19} />
       </button>
+      {list && (
+        <button
+          type="button"
+          aria-label={list.label}
+          aria-expanded={list.open}
+          data-page-queue-button
+          data-page-queue-corner
+          onClick={list.onPress}
+          className={cx(CORNER_ROUND, list.open ? "text-accent" : "text-dim")}
+        >
+          {list.icon}
+        </button>
+      )}
       {/* the Library and Radio a pair of their own, a wider step from Liner Notes (24 px, three
           times the pair's own gap): the album playing's notes, then where to find more to play */}
       <div data-page-browse-buttons className="ml-4 flex gap-2">

@@ -47,6 +47,31 @@ const takeAskedTab = (): ListTab | null => {
 export const QueueIcon = screenIcon("queue");
 export const PresetsIcon = screenIcon("presets");
 export const PlaylistsIcon = screenIcon("playlists");
+
+/** The list's button, wherever it stands (beside the transport, or in the corner beside Liner
+ *  Notes where the volume stands at the side): named for what it opens on, the queue first, else
+ *  the presets, else the playlists, and its sign the same; "Close the list" while it is open. */
+export function listButton(
+  control: { queue: unknown; presets: unknown },
+  open: boolean,
+  size: number,
+): { label: string; icon: React.ReactNode } {
+  const label = open
+    ? "Close the list"
+    : control.queue
+      ? "Queue"
+      : control.presets
+        ? "Presets"
+        : "Playlists";
+  const icon = control.queue ? (
+    <QueueIcon size={size} />
+  ) : control.presets ? (
+    <PresetsIcon size={size} />
+  ) : (
+    <PlaylistsIcon size={size} />
+  );
+  return { label, icon };
+}
 const FavoritesIcon = screenIcon("favorites");
 
 /** The list's tabs in their order, with what each is called and drawn as. */

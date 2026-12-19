@@ -57,6 +57,29 @@ export function sleepRefused(
   return answer?.refused === "nothing" ? null : "TastyTunes couldn't cancel the sleep timer.";
 }
 
+/** The gap between the sleep timer's button and its sheet when the sheet opens beside it. */
+export const SHEET_BESIDE_GAP = 12;
+
+/** The sheet's place beside its button where the button stands in the volume's column at a side
+ *  (display/VolumeFader): toward the screen's middle, SHEET_BESIDE_GAP from the button, its foot
+ *  level with the button's (`bottom`, from the screen's foot), as wide as it can be up to
+ *  SHEET_WIDTH and kept SHEET_MARGIN inside the screen. */
+export function sheetBeside(
+  button: { left: number; right: number; bottom: number },
+  screenW: number,
+  screenH: number,
+  side: "left" | "right",
+): { left: number; width: number; bottom: number } {
+  const room =
+    side === "right"
+      ? button.left - SHEET_BESIDE_GAP - SHEET_MARGIN
+      : screenW - button.right - SHEET_BESIDE_GAP - SHEET_MARGIN;
+  const width = Math.max(0, Math.min(SHEET_WIDTH, room));
+  const left =
+    side === "right" ? button.left - SHEET_BESIDE_GAP - width : button.right + SHEET_BESIDE_GAP;
+  return { left, width, bottom: Math.max(0, screenH - button.bottom) };
+}
+
 /** The sheet's place on a screen `screenW` wide: SHEET_WIDTH (narrower on a phone, inside the
  *  margins), centered over its button at `center` and kept SHEET_MARGIN inside either edge. */
 export function sheetPlace(center: number, screenW: number): { left: number; width: number } {
