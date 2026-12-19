@@ -30,6 +30,7 @@ export function BandChart({
   facts,
   artist,
   artistId = null,
+  here = null,
 }: {
   albums: ArtistAlbum[] | null | undefined;
   facts: MbArtistFacts | null;
@@ -37,6 +38,9 @@ export function BandChart({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
+  /** The album the Album tab is about (AlbumRun thisOne): its cover in color and its line in the
+   *  accent, still dashed where the library lacks it. */
+  here?: string | null;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
   const setLinerHold = useStore((s) => s.setLinerHold);
@@ -256,16 +260,26 @@ export function BandChart({
             {list.map((a, i) => {
               const left = `${x(a.year as number)}%`;
               const own = a.copy != null;
+              const mine = a.id === here;
               const tier = tiers[i];
               const coverTop = 4 + (tierCount - 1 - tier) * (COVER + 5);
               const named = a.note ? `${a.title} (${a.note})` : a.title;
               return (
-                <div key={a.id} data-liner-band-album={a.title} data-owned={own || undefined}>
+                <div
+                  key={a.id}
+                  data-liner-band-album={a.title}
+                  data-owned={own || undefined}
+                  data-this={mine || undefined}
+                >
                   <span
                     aria-hidden
                     className={cx(
                       "absolute w-0 border-l",
-                      own ? "border-accent/90" : "border-dashed border-faint/70",
+                      own
+                        ? "border-accent/90"
+                        : mine
+                          ? "border-dashed border-accent/80"
+                          : "border-dashed border-faint/70",
                     )}
                     style={{ left, top: coverTop + COVER, bottom: 22 + (solo ? 0 : 2) }}
                   />
@@ -284,11 +298,16 @@ export function BandChart({
                       if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
                     }}
                     onBlur={() => setPeek((p) => (p === a.id ? null : p))}
-                    aria-label={`${named}, ${a.year}${own ? ", in your library" : ", not in your library"}`}
+                    aria-label={`${named}, ${a.year}${mine ? ", this album" : ""}${own ? ", in your library" : ", not in your library"}`}
                     className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
                     style={{ left, top: coverTop, width: COVER, height: COVER }}
                   >
-                    <span className={cx("block w-full h-full", !own && "grayscale opacity-[0.38]")}>
+                    <span
+                      className={cx(
+                        "block w-full h-full",
+                        !own && !mine && "grayscale opacity-[0.38]",
+                      )}
+                    >
                       <ArtImage
                         src={artSrc(a.cover, COVER)}
                         lazy

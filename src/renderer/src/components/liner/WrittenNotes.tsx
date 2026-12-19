@@ -24,7 +24,7 @@ import {
 import { TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
-import { AlbumRun } from "./AlbumRun";
+import { AlbumRun, thisOne } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistAlbums } from "./ArtistRun";
@@ -323,6 +323,11 @@ export function TheArtist({
   const name = shared?.artist ?? credit;
   const { status, info } = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
   const albums = useArtistAlbums(subject, resolving ? null : name);
+  // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
+  // timeline though the library lacks it (what plays is never dimmed as missing)
+  const here = albums
+    ? (thisOne(albums, null, null, subject.group ?? null, subject.album)?.id ?? null)
+    : null;
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -413,7 +418,7 @@ export function TheArtist({
           />
         </div>
       </div>
-      <ArtistRun albums={albums} artist={shownName} artistId={mbid} />
+      <ArtistRun albums={albums} artist={shownName} artistId={mbid} here={here} />
       {albums !== undefined && (
         <ArtistShelf
           name={name}
@@ -428,6 +433,7 @@ export function TheArtist({
         facts={info.musicbrainzFacts ?? null}
         artist={shownName}
         artistId={mbid}
+        here={here}
       />
       <Influences name={name} subject={subject} />
       <WorkedWith name={name} />
