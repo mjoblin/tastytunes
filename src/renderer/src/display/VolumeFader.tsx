@@ -70,7 +70,7 @@ export function VolumeFader({
     <div
       data-page-volume-fader={side}
       className={cx(
-        "absolute top-1/2 z-[46] flex w-[5.5rem] -translate-y-1/2 flex-col items-center rounded-full bg-panel/85 py-2 shadow-lg ring-1 ring-edge backdrop-blur transition-opacity duration-300 select-none",
+        "absolute top-1/2 z-[46] flex w-[4.25rem] -translate-y-1/2 flex-col items-center rounded-full bg-panel/85 py-2 shadow-lg ring-1 ring-edge backdrop-blur transition-opacity duration-300 select-none",
         // sideways the most of the height it can take; upright about the cover's
         "h-[min(62dvh,40rem)] portrait:h-[min(40dvh,35rem)]",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
@@ -89,7 +89,9 @@ export function VolumeFader({
       <DialStep up onStep={() => ask.bump(1)}>
         <Plus size={22} />
       </DialStep>
-      {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn */}
+      {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn.
+          SLIM (0.18.0-rc.5): the column 68 points, the least that holds the 56-point plus and
+          minus with their room, and the bar 14; at 88 and 32 it read heavy on a large tablet */}
       <div
         ref={track}
         data-page-volume-track
@@ -126,7 +128,7 @@ export function VolumeFader({
         onPointerUp={letGo}
         onPointerCancel={letGo}
       >
-        <div className="relative h-full w-8 overflow-hidden rounded-[14px] bg-edge2">
+        <div className="relative h-full w-3.5 overflow-hidden rounded-full bg-edge2">
           <div
             data-page-volume-fill
             className={cx("absolute inset-x-0 bottom-0 bg-gold", glide, muted && "opacity-40")}
