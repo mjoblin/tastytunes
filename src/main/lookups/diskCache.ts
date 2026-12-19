@@ -16,6 +16,9 @@ const WRITE_DELAY_MS = 2000;
 interface Entry<T> {
   v: T | null;
   at: number; // last-accessed (ms epoch) — the LRU key
+  /** When a miss (null) was kept, for a reader whose misses live a while (lookups/missLife);
+   *  absent on an answer, and on a miss kept before misses had a date. */
+  m?: number;
 }
 
 /** What Settings' cache row counts and clears, and quit flushes: every DiskCache, and any
@@ -85,7 +88,8 @@ export class DiskCache<T> implements RegisteredCache {
 
   set(key: string, value: T | null): void {
     const map = this.load();
-    map.set(key, { v: value, at: Date.now() });
+    const now = Date.now();
+    map.set(key, value === null ? { v: null, at: now, m: now } : { v: value, at: now });
     while (map.size > this.cap) {
       let coldest: string | null = null;
       let coldestAt = Infinity;
@@ -99,6 +103,13 @@ export class DiskCache<T> implements RegisteredCache {
       map.delete(coldest);
     }
     this.scheduleWrite();
+  }
+
+  /** When the miss kept under `key` was kept: undefined for an answer, nothing kept, or a miss
+   *  kept before misses had a date. No LRU bump. */
+  missAt(key: string): number | undefined {
+    const entry = this.load().get(key);
+    return entry && entry.v === null ? entry.m : undefined;
   }
 
   /** Drop one entry, so its next look asks again (a refresh asking for everything). */

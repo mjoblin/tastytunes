@@ -9,6 +9,7 @@
 import type { AlbumInfo } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
+import { missStands } from "./missLife";
 import { notesReport, troubleOf } from "./lookupReport";
 import {
   MB,
@@ -55,13 +56,19 @@ export function albumInfoKnown(artist: string, album: string): boolean {
  *  when nothing is known. A credit of several artists that found nothing is settled only with its
  *  lead artist's answer beside it (byLead). */
 export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null | undefined {
-  const key = albumKey(artist, album);
-  if (!cache.has(key)) return undefined;
-  const hit = cache.get(key) ?? null;
+  const hit = standing(albumKey(artist, album));
+  if (hit === undefined) return undefined;
   const lead = hit == null ? joinedLead(artist) : null;
   if (lead == null) return hit;
-  const byLeadKey = leadKey(lead, album);
-  return cache.has(byLeadKey) ? (cache.get(byLeadKey) ?? null) : undefined;
+  return standing(leadKey(lead, album));
+}
+
+/** A name search's kept answer: the notes; null for a miss within its life (lookups/missLife: a
+ *  release MusicBrainz lists days after it plays is asked again); undefined when nothing stands. */
+function standing(key: string): AlbumInfo | null | undefined {
+  const hit = cache.get(key);
+  if (hit !== null) return hit;
+  return missStands(cache.missAt(key)) ? null : undefined;
 }
 
 /** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
@@ -408,7 +415,8 @@ async function byLead(
   urgent: boolean,
 ): Promise<AlbumInfo | null | undefined> {
   const key = leadKey(lead, album);
-  if (!force && cache.has(key)) return heldFor(key, cache.get(key) ?? null, ask, urgent);
+  const kept = force ? undefined : standing(key);
+  if (kept !== undefined) return heldFor(key, kept, ask, urgent);
   const title = albumSearchTitle(album);
   const named = looseKey(title);
   const who = looseKey(lead);
@@ -437,8 +445,8 @@ export async function fetchAlbumInfo(
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
   const lead = joinedLead(artist);
-  if (!force && cache.has(key)) {
-    const hit = cache.get(key) ?? null;
+  const hit = force ? undefined : standing(key);
+  if (hit !== undefined) {
     // a credit of several artists that found nothing is answered by its lead artist (byLead)
     if (hit == null && lead != null) return byLead(lead, album, false, ask, urgent);
     return heldFor(key, hit, ask, urgent);

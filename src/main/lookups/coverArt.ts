@@ -15,6 +15,7 @@ import { registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
 import { archiveFetch, CAA } from "./servicePause";
 import { albumInfoKnown, albumKey } from "./albumInfo";
+import { missStands } from "./missLife";
 
 /** A cover (a data URL, about 90 KB) or a settled none, dated. */
 type Kept = string | { none: number };
@@ -44,6 +45,8 @@ function keptCover(artist: string, album: string): string | null | undefined {
   const kept = cache.get(albumKey(artist, album));
   if (kept == null) return undefined;
   if (typeof kept === "string") return kept;
+  // a none past its life is no verdict: a new release's cover reaches the archive late
+  if (!missStands(kept.none)) return undefined;
   // A MISS HERE IS ONLY A VERDICT IF THE ALBUM CACHE HAS ONE TOO. Until
   // 2026-09-12 a null from fetchAlbumInfo was mirrored as a definitive miss
   // whether it was "MB knows no such album" or "the search never got an

@@ -81,11 +81,15 @@ beforeEach(() => {
 });
 
 describe("the archive's album covers, a file each", () => {
-  it("answer from the old file's covers and nones, moved over, asking nothing outside", async () => {
+  it("answer from the old file's covers, moved over with its nones, asking nothing outside for a cover; an undated none is asked again", async () => {
     expect(await fetchCoverArt("Kept Band", "Kept Record")).toBe(COVER);
-    expect(await fetchCoverArt("None Band", "None Record")).toBeNull();
-    expect(coverArtSettled("None Band", "None Record")).toBe(true);
     expect(h.albumAsks + h.archiveAsks).toBe(0);
+    // a none from before nones had a date is no verdict (lookups/missLife): asked again, and its
+    // answer kept dated
+    expect(coverArtSettled("None Band", "None Record")).toBe(false);
+    expect(await fetchCoverArt("None Band", "None Record")).toBeNull();
+    expect(h.albumAsks).toBe(1);
+    expect(coverArtSettled("None Band", "None Record")).toBe(true);
     expect(readdirSync(join(cacheDir(), "coverart"))).toHaveLength(2);
     expect(existsSync(join(cacheDir(), "coverart.json"))).toBe(true);
   });

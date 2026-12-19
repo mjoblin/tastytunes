@@ -75,7 +75,11 @@ function seed(file: string, key: string, value: unknown): void {
   mkdirSync(cacheDir(), { recursive: true });
   writeFileSync(
     join(cacheDir(), file),
-    JSON.stringify({ version: 1, entries: [[key, { v: value, at: Date.now() }]] }),
+    // a miss kept dated, as DiskCache keeps one (lookups/missLife)
+    JSON.stringify({
+      version: 1,
+      entries: [[key, { v: value, at: Date.now(), ...(value === null ? { m: Date.now() } : {}) }]],
+    }),
   );
 }
 
