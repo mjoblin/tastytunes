@@ -33,6 +33,7 @@ export function ArtistRun({
   albums,
   artist,
   artistId = null,
+  here = null,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
@@ -40,6 +41,9 @@ export function ArtistRun({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
+  /** The album the Album tab is about (AlbumRun thisOne), in its colors with the accent line under
+   *  it whether the library has it or not. */
+  here?: string | null;
 }): React.JSX.Element | null {
   // a cover opens its album's page (useAlbumOpen), in the library or not
   const openAlbum = useAlbumOpen(artist, artistId);
@@ -92,6 +96,8 @@ export function ArtistRun({
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3.5 gap-y-5 pt-1">
         {list.map((a) => {
           const owned = a.copy != null;
+          const mine = a.id === here;
+          const lit = owned || mine;
           const named = a.note ? `${a.title} (${a.note})` : a.title;
           // one of yours of a kind not chosen says which, so it's plain why it's here
           const kindNamed = shown.includes(a.kind) ? null : TAG[a.kind];
@@ -101,6 +107,7 @@ export function ArtistRun({
               className="flex flex-col gap-1.5 min-w-0"
               data-liner-run-album={a.title}
               data-owned={owned || undefined}
+              data-this={mine || undefined}
             >
               <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
                 {a.year ?? "\u00a0"}
@@ -108,14 +115,14 @@ export function ArtistRun({
               <button
                 type="button"
                 onClick={() => openAlbum(a)}
-                aria-label={`${named}${owned ? ", in your library" : ", not in your library"}`}
+                aria-label={`${named}${mine ? ", this album" : ""}${owned ? ", in your library" : ", not in your library"}`}
                 data-tip={owned ? "In your library" : "Not in your library"}
-                className="tip-bottom group block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
+                className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
                 <span
                   className={cx(
                     "relative block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
-                    owned
+                    lit
                       ? "group-hover:ring-accent/60"
                       : "grayscale opacity-[0.38] group-hover:opacity-70",
                   )}
@@ -128,12 +135,20 @@ export function ArtistRun({
                     fallback={<PlainSleeve title={a.title} />}
                   />
                 </span>
+                {/* this album's mark, as the Album tab's run draws it, in the gap above the title
+                    so every title in the row keeps its line */}
+                {mine && (
+                  <span
+                    aria-hidden
+                    className="absolute inset-x-0 -bottom-[5px] h-[2px] rounded-full bg-accent"
+                  />
+                )}
               </button>
               <div className="flex flex-col min-w-0">
                 <span
                   className={cx(
                     "text-[12px] leading-snug line-clamp-2",
-                    owned ? "text-ink" : "text-dim",
+                    lit ? "text-ink" : "text-dim",
                   )}
                 >
                   {a.title}

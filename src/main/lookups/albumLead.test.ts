@@ -38,6 +38,8 @@ const NURKO_FAITH = [
 let asked: string[] = [];
 let leadGroups: unknown[] = NURKO_FAITH;
 let leadStatus = 200;
+/** How MusicBrainz answers a search by the whole credit (500: it doesn't). */
+let wholeStatus = 200;
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64",
@@ -60,7 +62,7 @@ function answer(url: string): Response {
   if (url.includes("/ws/2/release-group?")) {
     const artist = searchedArtist(url);
     if (artist === "NURKO") return json(leadStatus, { "release-groups": leadGroups });
-    return json(200, { "release-groups": [] });
+    return json(wholeStatus, { "release-groups": [] });
   }
   if (url.includes("/ws/2/release-group/")) return json(200, { relations: [], releases: [] });
   if (url.endsWith(`/release-group/${SINGLE}/front-500`))
@@ -83,6 +85,7 @@ beforeEach(() => {
   asked = [];
   leadGroups = NURKO_FAITH;
   leadStatus = 200;
+  wholeStatus = 200;
   vi.stubGlobal("fetch", (url: string | URL) => {
     asked.push(String(url));
     return Promise.resolve(answer(String(url)));
@@ -149,6 +152,32 @@ describe("an album credited to several artists", () => {
     const a = await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"));
     expect(a?.musicbrainzUrl).toBe(`https://musicbrainz.org/release-group/${SINGLE}`);
     expect(searches()).toEqual(["NURKO & Dia Frampton", "NURKO", "NURKO"]);
+  });
+
+  it("stands on its lead artist's album already found when the whole credit goes unanswered, its cover too", async () => {
+    const { fetchAlbumInfo } = await import("./albumInfo");
+    // one track found the album by its lead
+    await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"));
+    expect(searches()).toEqual(["NURKO & Dia Frampton", "NURKO"]);
+    // another track of it names another guest, while MusicBrainz is busy
+    wholeStatus = 500;
+    const { fetchCoverArt } = await import("./coverArt");
+    const cover = await settle(fetchCoverArt("NURKO, Kiki & Dia Frampton", "Faith - Single"));
+    expect(cover).toBe(`data:image/png;base64,${PNG.toString("base64")}`);
+    // the whole credit was asked, the lead's search was not asked again
+    expect(
+      searches()
+        .slice(2)
+        .every((a) => a === "NURKO, Kiki & Dia Frampton"),
+    ).toBe(true);
+    expect(searches().filter((a) => a === "NURKO")).toHaveLength(1);
+  });
+
+  it("stays unanswered when the whole credit goes unanswered and its lead artist's album isn't known", async () => {
+    wholeStatus = 500;
+    const { fetchAlbumInfo } = await import("./albumInfo");
+    expect(await settle(fetchAlbumInfo("NURKO & Dia Frampton", "Faith - Single"))).toBeUndefined();
+    expect(searches().every((a) => a === "NURKO & Dia Frampton")).toBe(true);
   });
 });
 

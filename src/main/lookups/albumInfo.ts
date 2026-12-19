@@ -446,6 +446,11 @@ export async function fetchAlbumInfo(
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
   const whole = await searchedFor(key, query, 5, () => true, ask, urgent, `"${artist} - ${album}"`);
+  // unanswered, a shared credit stands on its lead artist's album where byLead already found it,
+  // asking nothing more: an album whose every track names other guests is one record, and its
+  // cover and notes come through while MusicBrainz is busy (the whole credit is asked next time)
+  if (whole === undefined && lead != null && !force && cache.get(leadKey(lead, album)))
+    return byLead(lead, album, false, ask, urgent);
   // a search that went unanswered asks nothing more and says so: MusicBrainz is busy or away
   if (whole !== null || lead == null) return whole;
   return byLead(lead, album, force, ask, urgent);

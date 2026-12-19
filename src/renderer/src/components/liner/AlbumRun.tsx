@@ -112,13 +112,15 @@ export function AlbumRun({
 }
 
 /** This album in the run: by its release group, else the library copy the run names, else its
- *  title as the run spells it. */
-function thisOne(
+ *  title as the run spells it. The Artist tab asks it too (WrittenNotes TheArtist), with no notes
+ *  of the album, by the title the screen has. */
+export function thisOne(
   albums: readonly ArtistAlbum[],
   info: AlbumInfo | null,
   copy: { serverUdn: string | null; id: string } | null,
   /** The release group of an album held that the library doesn't have. */
   held: string | null,
+  title: string | null = info?.title ?? null,
 ): ArtistAlbum | null {
   const group =
     held ?? /release-group\/([0-9a-f-]{36})/.exec(info?.musicbrainzUrl ?? "")?.[1] ?? null;
@@ -127,7 +129,7 @@ function thisOne(
     (copy
       ? albums.find((a) => a.copy?.id === copy.id && a.copy.serverUdn === copy.serverUdn)
       : undefined) ??
-    (info ? albums.find((a) => albumCoreKey(a.title) === albumCoreKey(info.title)) : undefined) ??
+    (title ? albums.find((a) => albumCoreKey(a.title) === albumCoreKey(title)) : undefined) ??
     null
   );
 }
