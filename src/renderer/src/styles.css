@@ -596,12 +596,14 @@ img {
     0 0 62px 12px rgb(var(--gold-rgb) / 0.2);
 }
 
-/* subtler variant for rows in dense lists (queue, sources): same ring, less bloom */
+/* subtler variant for rows in dense lists (queue, sources): a finer, softer ring than the tile's,
+   less bloom (0.18.0-rc.4: taken down a notch, 2px at 0.9 read as intense over the ambient wash;
+   the light theme keeps its own ring below, held to the non-text contrast) */
 .row-playing {
   box-shadow:
-    0 0 0 2px rgb(var(--gold-rgb) / 0.9),
-    0 0 14px rgb(var(--gold-rgb) / 0.2),
-    0 0 30px 4px rgb(var(--gold-rgb) / 0.1);
+    0 0 0 1.5px rgb(var(--gold-rgb) / 0.55),
+    0 0 12px rgb(var(--gold-rgb) / 0.1),
+    0 0 26px 2px rgb(var(--gold-rgb) / 0.05);
 }
 
 /* Card hover: the playing tile's glow anatomy in neutral grey (dark) /
