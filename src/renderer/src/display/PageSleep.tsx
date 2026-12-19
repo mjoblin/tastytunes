@@ -12,7 +12,7 @@ import {
   sleepCountdown,
   sleepRefused,
   sleepThen,
-  sheetBeside,
+  sheetOverSide,
 } from "./sleepTimer";
 
 /**
@@ -82,19 +82,19 @@ export function useSheetPlace(
   return at;
 }
 
-/** The sheet's place beside the moon where it stands in the volume's column at a side
- *  (display/VolumeFader; sleepTimer sheetBeside), measured as the sheet opens and on a resize. */
-export function useSheetBeside(
+/** The sheet's place over the moon where it stands beside power at a side (display/VolumeFader;
+ *  sleepTimer sheetOverSide), measured as the sheet opens and on a resize. */
+export function useSheetOverSide(
   anchor: React.RefObject<HTMLButtonElement | null>,
   on: boolean,
   side: "left" | "right",
-): { left: number; width: number; bottom: number } | null {
-  const [at, setAt] = useState<{ left: number; width: number; bottom: number } | null>(null);
+): { left: number; width: number } | null {
+  const [at, setAt] = useState<{ left: number; width: number } | null>(null);
   useLayoutEffect(() => {
     if (!on) return;
     const place = (): void => {
       const a = anchor.current?.getBoundingClientRect();
-      if (a) setAt(sheetBeside(a, window.innerWidth, window.innerHeight, side));
+      if (a) setAt(sheetOverSide(a, window.innerWidth, side));
     };
     place();
     window.addEventListener("resize", place);

@@ -26,7 +26,7 @@ import {
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
-import { SleepBadge, SleepSheet, useSheetBeside, useSheetPlace } from "./PageSleep";
+import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
 import { ListPanel, askListTab, listButton, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useSideVolume, VolumeFader } from "./VolumeFader";
@@ -186,8 +186,9 @@ export function PageTransport({
   // the list's button in the corner beside Liner Notes (useCornerList); the row the transport alone
   const [side] = useVolumeSide();
   const sideVolume = useSideVolume(remote ?? false);
-  // the sleep timer's sheet beside the moon in the column, where it stands there
-  const besideAt = useSheetBeside(moon, sleepOpen && sideVolume, side);
+  // the sleep timer's sheet over the moon beside power, growing toward the middle, where it stands
+  // there
+  const overSideAt = useSheetOverSide(moon, sleepOpen && sideVolume, side);
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -304,7 +305,7 @@ export function PageTransport({
       )}
       {vol && sideVolume && (
         // steps aside while the list is open (on a narrow screen held upright, it reached across
-        // the column); stays while the sleep timer's sheet is, which opens beside its moon there
+        // the column); stays while the sleep timer's sheet is, which opens over its moon there
         <VolumeFader
           vol={vol}
           side={side}
@@ -319,10 +320,8 @@ export function PageTransport({
       {sleep && sleepFade.mounted && (
         <SleepSheet
           sleep={sleep}
-          bottom={
-            sideVolume && besideAt ? `${besideAt.bottom}px` : `calc(${bottom} + ${stripH + 12}px)`
-          }
-          at={sideVolume ? besideAt : sheetAt}
+          bottom={`calc(${bottom} + ${stripH + 12}px)`}
+          at={sideVolume ? overSideAt : sheetAt}
           open={sleepOpen}
           faded={sleepFade.faded}
           onClose={() => onSleep(false)}
@@ -381,7 +380,7 @@ export function PageTransport({
           {!overSheet && sideVolume && powerHint && (
             <div
               data-page-hold-hint
-              className={cx(HINT_PILL, "whitespace-nowrap min-[944px]:hidden")}
+              className={cx(HINT_PILL, "whitespace-nowrap min-[888px]:hidden")}
             >
               {powerHint}
             </div>
