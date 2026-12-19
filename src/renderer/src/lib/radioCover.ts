@@ -2,6 +2,7 @@ import { useEffect, useState, useEffectEvent } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Lru } from "@/lib/lru";
+import { SONG_COVERS_KEPT } from "@shared/artUrl";
 import type { NowPlayingMeta } from "@/lib/format";
 
 /**
@@ -84,7 +85,9 @@ const memory = stationArtMemory();
 
 /** Each song's answer, by artist and title: its cover, or null for none (asked again up to TRIES
  *  times, then taken for MISS_MS), with the asks it took. */
-const answers = new Lru<string, { url: string | null; at: number; tries: number }>(60);
+const answers = new Lru<string, { url: string | null; at: number; tries: number }>(
+  SONG_COVERS_KEPT,
+);
 const asking = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 

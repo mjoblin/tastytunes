@@ -18,7 +18,7 @@ import {
   type DisplayVerb,
   type DisplayVerbArgs,
 } from "@shared/displayControl";
-import { isKeptArt } from "@shared/artUrl";
+import { isKeptArt, SONG_COVERS_KEPT } from "@shared/artUrl";
 import { stationSong } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
@@ -188,8 +188,9 @@ export const VOLUME_RATE = { count: 8, ms: 1_000 } as const;
  *  of the one before as the next arrives) and the playing cover, which its push names before the
  *  line does. Worked out from what a line can name, so the two can't drift apart. */
 export const MAX_ART_IDS = 2 * LINE_PICTURES_MAX + 1;
-/** The covers past the streamer's picture kept addressable: a page holds its last few songs'. */
-export const MAX_COVER_IDS = 24;
+/** The covers past the streamer's picture kept addressable: as many as a page remembers songs'
+ *  answers (shared/artUrl SONG_COVERS_KEPT), so no remembered address outlives its picture. */
+export const MAX_COVER_IDS = SONG_COVERS_KEPT;
 /** A page's picture slower than this is noted in the log (notePicture). */
 const PICTURE_SLOW_MS = 5_000;
 
