@@ -20,12 +20,19 @@ export const looseKey = (s: string): string =>
     .toLowerCase()
     .replace(/[^\p{L}\p{N}]+/gu, "");
 
+/** The artists a credit names, in its order: "ISOxo, PYRO, ss3bby & Dj Rennessy" → four,
+ *  "Sam Fender feat. Olivia Dean" → two. A band whose own name joins names reads as several here:
+ *  whether it is one is MusicBrainz's to say (artistInfo creditArtist asks the whole credit first). */
+export const creditParts = (artist: string): string[] =>
+  artist
+    .split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,+]\s*/iu)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 /** The first artist a credit names: "Sam Fender feat. Olivia Dean" → "Sam Fender", "Lady
  *  Gaga & Bruno Mars" → "Lady Gaga", "ROSE, Bruno Mars" → "ROSE". A band whose name holds an
  *  ampersand or a comma still matches (see creditsLead). */
-export const leadArtist = (artist: string): string =>
-  artist.split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,+]\s*/iu)[0]?.trim() ||
-  artist.trim();
+export const leadArtist = (artist: string): string => creditParts(artist)[0] || artist.trim();
 
 /** A credit's lead artist when it names several ("NURKO & Dia Frampton" → "NURKO"), else null. */
 export function joinedLead(artist: string): string | null {

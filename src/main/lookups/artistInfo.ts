@@ -24,6 +24,9 @@ import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./a
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
+import type { CreditArtist } from "@shared/model";
+import { albumIsLeads } from "./albumInfo";
+import { creditParts } from "./leadCredit";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
 // ahead since 0.13.0 (artistPrefetch), so the cap is a large library's artists rather than a
@@ -488,6 +491,32 @@ export async function fetchArtistInfoForCredit(
   if (whole || !FEATURED.test(credit) || !knowsArtist(credit)) return whole;
   const lead = creditNames(credit)[0];
   return lead && nameKey(lead) !== nameKey(credit) ? fetchArtistInfo(lead, force) : null;
+}
+
+/**
+ * WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4), for Liner Notes' Artist tab: AirPlay and the
+ * services send a track's artist as a credit of several names ("ISOxo & Brutalismus 3000",
+ * "ISOxo, PYRO, ss3bby & Dj Rennessy") and never the album's artist, and the tab asked about the
+ * whole credit as one artist and found no one. The whole credit first: an artist MusicBrainz knows
+ * by it (a band named "A & B") is the credit, and null says so. A settled miss, then: a featured
+ * credit is its lead's, as fetchArtistInfoForCredit reads it; any other is the lead's only when the
+ * playing album is theirs on MusicBrainz (albumIsLeads), so a name joined by chance never stands in.
+ * Null for a credit of one name or none of these; undefined when MusicBrainz didn't answer.
+ */
+export async function creditArtist(
+  credit: string,
+  album: string | null,
+): Promise<CreditArtist | null | undefined> {
+  const names = creditParts(credit);
+  if (names.length < 2) return null;
+  if (await fetchArtistInfo(credit, false)) return null;
+  if (!knowsArtist(credit)) return undefined;
+  const [artist, ...alongside] = names;
+  if (FEATURED.test(credit)) return { artist, alongside };
+  if (!album?.trim()) return null;
+  const theirs = await albumIsLeads(artist, album);
+  if (theirs === undefined) return undefined;
+  return theirs ? { artist, alongside } : null;
 }
 
 /** Whether another artist fits without the cache dropping one: the photos fetched ahead stop at

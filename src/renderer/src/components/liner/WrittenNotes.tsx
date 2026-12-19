@@ -43,6 +43,7 @@ import { AskingLine } from "./Arriving";
 import { useArtistGo } from "./useArtistGo";
 import { shownPersonName } from "./personName";
 import { showsAlbumFacts } from "./albumFacts";
+import { AlongsideLine, useCreditArtist } from "./CreditArtist";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -307,16 +308,21 @@ export function TheArtist({
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
   /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
-   *  the Artist tab's their albums in the library. */
-  fallback?: React.ReactNode;
+   *  the Artist tab's their albums in the library, by the name the tab is about. */
+  fallback?: (name: string | null) => React.ReactNode;
 }): React.JSX.Element | null {
   const names = useAskedNames(subject);
   // a compilation held has no artist to write about ("Various Artists" and the like)
-  const name = subject.compilation ? null : (names?.artist ?? null);
+  const credit = subject.compilation ? null : (names?.artist ?? null);
   // held by their MusicBrainz id (a name in credits or a lineup, S338): every lookup asks by it
   const mbid = subject.artistId ?? null;
-  const { status, info } = useArtistAbout(name ?? "", settled && !!name, mbid);
-  const albums = useArtistAlbums(subject, name);
+  // a credit of several names is about the artist main finds for it on the playing album
+  // (CreditArtist), every part below asking by that one name; nothing asked until it is known
+  const shared = useCreditArtist(subject, credit, mbid);
+  const resolving = credit != null && !mbid && shared === undefined;
+  const name = shared?.artist ?? credit;
+  const { status, info } = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
+  const albums = useArtistAlbums(subject, resolving ? null : name);
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -337,7 +343,7 @@ export function TheArtist({
         .filter((k) => !unlit.has(k)),
     );
   }, [albums]);
-  if (!name || status === "none") return <>{fallback ?? null}</>;
+  if (!name || status === "none") return <>{fallback?.(name ?? subject.artist ?? null) ?? null}</>;
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
@@ -369,23 +375,27 @@ export function TheArtist({
             logo={{ height: 36, maxWidth: 220, beside: true }}
             arrives
             head={
-              <div className={LINER_TITLE} data-liner-artist-name>
-                {/* names navigate (decision 0012): the artist's to their page in the Library, where
+              <>
+                <div className={LINER_TITLE} data-liner-artist-name>
+                  {/* names navigate (decision 0012): the artist's to their page in the Library, where
                     the library has one; else this is their page, the name as words */}
-                {/* held by id, the name is words: a Library page by the name may be a namesake's */}
-                {!mbid && artistGo.has(name) ? (
-                  <NameLink
-                    kind="artist"
-                    name={name}
-                    className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
-                    data-liner-name="artist"
-                  >
-                    {info.name}
-                  </NameLink>
-                ) : (
-                  info.name
-                )}
-              </div>
+                  {/* held by id, the name is words: a Library page by the name may be a namesake's */}
+                  {!mbid && artistGo.has(name) ? (
+                    <NameLink
+                      kind="artist"
+                      name={name}
+                      className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                      data-liner-name="artist"
+                    >
+                      {info.name}
+                    </NameLink>
+                  ) : (
+                    info.name
+                  )}
+                </div>
+                {/* a shared credit's other names under the artist's (CreditArtist) */}
+                {shared?.alongside.length ? <AlongsideLine names={shared.alongside} /> : null}
+              </>
             }
             // its links between the facts and the summary, near the top as on every tab, and parting
             // the two runs of text

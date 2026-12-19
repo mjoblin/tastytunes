@@ -35,6 +35,7 @@ import {
   setChoice,
 } from "../data/artistChoices";
 import {
+  creditArtist,
   fetchArtistImages,
   fetchArtistInfo,
   fetchArtistInfoForCredit,
@@ -408,6 +409,12 @@ export function registerLookupsIpc(): void {
         library,
       );
     return { influences: dressed(influences), followers: dressed(following) };
+  });
+  // WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4, lookups/artistInfo creditArtist): the Artist
+  // tab's artist for a track several names are credited on; nothing asked with Liner notes off
+  handle(IPC.creditArtist, async (_e, credit: unknown, album?: unknown) => {
+    if (typeof credit !== "string" || !credit.trim() || !getSettings().artistInfo) return null;
+    return (await creditArtist(credit, typeof album === "string" ? album : null)) ?? null;
   });
   // WHO THEIR LISTENERS ALSO PLAY (0.18.0, lookups/similarArtists): ListenBrainz by the artist's
   // MusicBrainz id (the asker's where it has it, else their notes' match), the library's first,

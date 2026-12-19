@@ -396,7 +396,7 @@ function Pages({
               <TheArtist
                 subject={subject}
                 settled={settled}
-                fallback={subject.artist && <LocalArtist name={subject.artist} />}
+                fallback={(name) => name && <LocalArtist name={name} />}
               />
             ) : (
               subject.artist && <LocalArtist name={subject.artist} />

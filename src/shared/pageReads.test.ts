@@ -74,6 +74,7 @@ describe("a page read's arguments", () => {
         "artistWorkedWith",
         "audioLoudMany",
         "audioStatsMany",
+        "creditArtist",
         "discogsPressing",
         "fetchAlbumInfo",
         "fetchArtistInfo",
