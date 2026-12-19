@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import { playKey, type EmbeddedArt, type EmbeddedArtQuery } from "@shared/model";
+import { framePlay, passingPlay } from "@shared/passingPlay";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
@@ -68,6 +69,12 @@ export function useBestArt(
   const captured = useStore((s) =>
     playing != null && s.coverCaptured?.key === playing ? s.coverCaptured.n : 0,
   );
+  // a passing play's (AirPlay, a cast: shared/passingPlay) address can die mid-track while the
+  // thumbnail made from it stays, and its id comes back for the next track: the measure is of the
+  // address itself, so a dead one reaches the copy main kept
+  const passing = useStore(
+    (s) => playing != null && passingPlay(framePlay(s.playState, s.nowPlaying)),
+  );
   const [best, setBest] = useState<string | null>(serverUrl ?? null);
   const queryKey = query ? JSON.stringify(query) : null;
   const lastServer = useRef(serverUrl);
@@ -90,14 +97,16 @@ export function useBestArt(
       // the measure goes through the thumbnail cache's card tier (2026-09-14),
       // never the whole picture: a thumb at its 480 px cap means the original
       // was at least that wide, big enough. Keyed like the card when the caller
-      // has the key, so the album header measures the file its card's fetch made
-      const probe = serverUrl ? artSrc(serverUrl, 240, key) : null;
+      // has the key, so the album header measures the file its card's fetch made.
+      // A passing play's is the address drawn: its thumbnail outlives it (above)
+      const probe = serverUrl ? (passing ? serverUrl : artSrc(serverUrl, 240, key)) : null;
       const serverWidth = probe ? await naturalWidth(probe) : null;
       if (!live) return;
-      // the server's art is big enough: keep it, ask nothing
+      // the server's art is big enough: keep it, ask nothing (a passing play's address measured
+      // whole, by the bar its thumbnail set, so no surface asks files it didn't before)
       if (
         serverWidth != null &&
-        (serverWidth >= SMALL_PX || (probe !== serverUrl && serverWidth >= 480))
+        (serverWidth >= SMALL_PX || ((probe !== serverUrl || passing) && serverWidth >= 480))
       ) {
         setBest(serverUrl ?? null);
         return;
@@ -130,6 +139,6 @@ export function useBestArt(
     };
     // queryKey stands for query (a fresh object every render)
   });
-  useEffect(() => findBest(), [serverUrl, queryKey, enabled, captured]);
+  useEffect(() => findBest(), [serverUrl, queryKey, enabled, captured, passing]);
   return best;
 }

@@ -2,7 +2,8 @@ import { playAlbumKey, playKey } from "@shared/model";
 import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
 import { getSettings } from "../data/persist";
 import { coverArtSettled, fetchCoverArt } from "./coverArt";
-import { framePlay, passingPlay, recentAlbumCoverGet, recentCoverGet } from "./recentArt";
+import { framePlay, passingPlay } from "@shared/passingPlay";
+import { recentAlbumCoverGet, recentCoverGet } from "./recentArt";
 
 /** What the streamer reports now, as the device manager's snapshot carries it. */
 export interface PlayingFrames {
