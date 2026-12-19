@@ -64,8 +64,9 @@ export function ControlsSetting(): React.JSX.Element | null {
       {!phone && faderRoom && vol != null && control.state === "allowed" && (
         <SettingLine
           touch
-          label="Volume"
-          hint="Which side of the screen the volume stands on while the playback buttons show."
+          // the label says it whole: no hint (a bare "Volume" over Left and Right could read as
+          // the stereo balance)
+          label="Volume side"
         >
           <Segmented<"left" | "right">
             className="w-fit"
