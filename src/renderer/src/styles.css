@@ -1477,9 +1477,10 @@ html [data-text-peek-host]:has([data-text-peek]) {
   --page-corner: 2.75rem;
   --page-corner-icon: 20px;
 }
-/* on a large screen (900 points or more each way: a 13-inch iPad either way up), the 56 of the
-   transport's round buttons beside them, so the page's buttons are one size there */
-@media (min-width: 900px) and (min-height: 900px) {
+/* on a tablet or a computer's window (700 points wide and 600 tall or more: both iPads either way
+   up), the 56 of the transport's round buttons beside them, so the page's buttons are one size
+   there; a phone keeps 44 */
+@media (min-width: 700px) and (min-height: 600px) {
   .display-page {
     --page-corner: 3.5rem;
     --page-corner-icon: 22px;

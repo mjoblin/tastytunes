@@ -78,16 +78,19 @@ export function VolumeFader({
         "absolute top-1/2 z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
-      style={{ [side]: `calc(env(safe-area-inset-${side}, 0px) + 3rem)` }}
+      // UNDER THE CORNER BUTTON ON ITS SIDE: 16 points in, as "…" on the right and Liner Notes on
+      // the left are, the fader's column and mute as wide as they are, one line of round buttons
+      style={{ [side]: `calc(env(safe-area-inset-${side}, 0px) + 1rem)` }}
     >
       <div
         data-page-volume-column
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
-          // sideways the most of the height it can take, never up into the corner buttons (the
-          // group, mute and its gap 76 points more, held 96 clear of the top on a short screen);
+          // sideways the most of the height it can take, held 48 points clear of the corner
+          // buttons above it (their foot at 72, so the group, mute and its gap 76 points more,
+          // 120 clear of the top and so of the bottom too: the mini's 744 gives the column 428);
           // upright about the cover's
-          "h-[min(62dvh,calc(100dvh-268px),40rem)] portrait:h-[min(40dvh,35rem)]",
+          "h-[min(62dvh,calc(100dvh-316px),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
         <div
