@@ -30,6 +30,12 @@ const DISC_SIZE: Record<DiscSize, string> = {
 };
 
 /** A disc's face, lit while what it opens is open. */
+/** A corner button (Liner Notes, the Library, Radio, full screen, the panel's "…"): round, at the
+ *  size the page sets (styles.css --page-corner: 44 points, the transport's 56 on a large screen),
+ *  its sign at --page-corner-icon whatever size it was drawn at. */
+export const CORNER_ROUND =
+  "grid h-[var(--page-corner)] w-[var(--page-corner)] place-items-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [&_svg]:size-[var(--page-corner-icon)]";
+
 export const discFace = (size: DiscSize, lit: boolean, off = false): string =>
   cx(
     "relative grid place-items-center rounded-full shadow-lg ring-1 backdrop-blur transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",

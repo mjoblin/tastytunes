@@ -9,6 +9,7 @@ import { ALL_SCENES_KEYS, ownSettings, type OwnKey } from "./pageSettings";
 import { PANEL_BODY, PageTabs } from "./PageTabs";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { CORNER_ROUND } from "./pagePress";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
  *  null where it doesn't (a phone, a browser app that keeps the page in its frame). */
@@ -112,9 +113,11 @@ export function ScenePanel({
   const showingTab: Tab = scenes ? tab : "settings";
   const row =
     "flex h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] transition-colors motion-safe:active:scale-[0.97]";
-  const corner =
+  const corner = cx(
+    CORNER_ROUND,
     // below the status bar where the page draws under it (on the Home Screen, its bar translucent)
-    "absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 flex h-11 w-11 items-center justify-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur transition-opacity duration-300 motion-safe:active:scale-90";
+    "absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 transition-opacity duration-300",
+  );
   const showing = shown || open ? "opacity-100" : "pointer-events-none opacity-0";
   return (
     <>
@@ -124,7 +127,8 @@ export function ScenePanel({
           data-page-fullscreen
           aria-label={full ? "Exit full screen" : "Full screen"}
           onClick={() => (full ? FS.exit() : FS.enter())}
-          className={cx(corner, "right-[4.25rem] text-dim", showing)}
+          // beside the panel's button, 8 points apart at whatever size the corners are
+          className={cx(corner, "right-[calc(1.5rem+var(--page-corner))] text-dim", showing)}
         >
           {full ? <Minimize size={20} /> : <Maximize size={20} />}
         </button>
@@ -151,7 +155,7 @@ export function ScenePanel({
             data-page-scenes
             data-text-peek-host
             className={cx(
-              "absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col select-none",
+              "absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col select-none",
               PANEL_FLOATING,
             )}
           >
