@@ -7,10 +7,12 @@ import {
   forgetOwn,
   forThisPage,
   keepLibraryView,
+  keepVolumeSide,
   keepOwn,
   libraryView,
   listeningAllowedHere,
   ownSettings,
+  volumeSide,
 } from "./pageSettings";
 
 const app: AppSettings = { ...DEFAULT_SETTINGS, displayScene: "tide", displayCathodeFlicker: true };
@@ -136,5 +138,19 @@ describe("the Library on a screen", () => {
     // a value a view can't be is dropped, the view back to cards
     keepLibraryView({ libraryArtistsView: "list" as never });
     expect(libraryView().artistsView).toBe("cards");
+  });
+});
+
+describe("the volume fader's side on a screen", () => {
+  it("is the right until this screen picks, then its own pick, and never a side that isn't one", () => {
+    const m = store();
+    expect(volumeSide()).toBe("right");
+    keepVolumeSide("left");
+    expect(volumeSide()).toBe("left");
+    // a value the screen never wrote stands for nothing
+    const kept = [...m.entries()].find(([, v]) => v.includes('"volumeSide"'));
+    expect(kept).toBeDefined();
+    m.set(kept![0], kept![1].replace('"left"', '"middle"'));
+    expect(volumeSide()).toBe("right");
   });
 });

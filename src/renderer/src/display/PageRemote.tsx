@@ -7,8 +7,8 @@ import { artSrc } from "@/lib/artSrc";
 import { deriveNowPlaying } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
-import { Disc, discFace, MuteDisc, type Say } from "./pagePress";
-import { VolumeCapsule } from "./PageVolume";
+import { Disc, MuteDisc, type Say } from "./pagePress";
+import { DialStep, VolumeCapsule } from "./PageVolume";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
 import { useVolumeAsk, VolumeTurn } from "./VolumeRing";
@@ -117,30 +117,6 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
         )}
       </div>
     </div>
-  );
-}
-
-/** One of the dial's steps: a disc at the side buttons' size whose tap bumps the dial's own ask, so
- *  the level moves under the thumb at once, sent with the turn's (display/volumeAsk). */
-function DialStep({
-  up,
-  onStep,
-  children,
-}: {
-  up: boolean;
-  onStep(): void;
-  children: React.ReactNode;
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      data-page-dial-step={up ? "up" : "down"}
-      aria-label={up ? "Volume up" : "Volume down"}
-      onClick={onStep}
-      className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
-    >
-      <span className={discFace("side", false)}>{children}</span>
-    </button>
   );
 }
 

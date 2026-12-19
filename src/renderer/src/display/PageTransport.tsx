@@ -5,9 +5,7 @@ import { cx } from "@/lib/format";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { useStore } from "@/store";
-import { Switch } from "@/components/controls/Switch";
 import { TtMark } from "@/components/chrome/TtMark";
-import { SettingLine } from "@/components/display/ScenePicker";
 import { PageSeekBar } from "@/components/media/Waveform";
 import { seekTo, steer, useControl, useVolume, wasDone, type ButtonVerb } from "./control";
 import type { PageLayers } from "./layers";
@@ -15,9 +13,7 @@ import { whyDark } from "./dark";
 import { musicGoing } from "./rest";
 import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
-import { isPhone } from "./pageSettings";
-import { useLocked, useRemoteLayout, useSheetBarSetting } from "./controlSettings";
-import { useBarRoom } from "./sheetBar";
+import { useLocked, useVolumeSide } from "./controlSettings";
 import { Disc, MuteDisc, PASSING_LINE_MS, PressSay, useLine, type DiscSize } from "./pagePress";
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
@@ -25,6 +21,8 @@ import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
 import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
+import { VolumeFader } from "./VolumeFader";
+import { useFaderRoom } from "./faderNotches";
 
 /**
  * CONTROLS ON THE OTHER SCREENS, THE PAGE'S HALF (0.17.0): previous, play or pause, and next, low
@@ -176,6 +174,11 @@ export function PageTransport({
   // the volume on its own line (display/control): drawn again at a step, the page's root not
   const vol = useVolume();
   const volumeFade = useFadePresence(volumeOpen && vol != null, { rise: true });
+  // ON A SCREEN TALL ENOUGH (0.18.0-rc.5, display/VolumeFader): the volume stands at one side as a
+  // fader, on the side this screen keeps, the row keeping mute; not in a phone's layouts
+  const [side] = useVolumeSide();
+  const faderRoom = useFaderRoom();
+  const fader = !phone && !remote && faderRoom;
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -289,6 +292,11 @@ export function PageTransport({
           faded={volumeFade.faded}
           onClose={() => onVolume?.(false)}
         />
+      )}
+      {vol && fader && (
+        // steps aside while the list or the sleep timer's sheet is open (on a narrow screen held
+        // upright, the list reached across it)
+        <VolumeFader vol={vol} side={side} shown={shown && !overSheet} />
       )}
       {sleep && sleepFade.mounted && (
         <SleepSheet
@@ -503,9 +511,15 @@ export function PageTransport({
                   )
                 ) : (
                   <>
-                    {vol && (
-                      <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
-                    )}
+                    {vol &&
+                      (fader ? (
+                        // the fader at the side takes the volume; mute stays in the row
+                        <div data-page-volume="fader">
+                          <MuteDisc muted={vol.muted === true} size="side" />
+                        </div>
+                      ) : (
+                        <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
+                      ))}
                     {/* the sleep timer and standby at the end, as in the window's playback bar */}
                     {(sleep || control.standby) && (
                       <div data-page-power className="flex items-center gap-2">
@@ -665,66 +679,5 @@ export function SleepControls({
         )}
       </div>
     </>
-  );
-}
-
-/** The page's Settings row for its controls: the lock, and where this screen stands. */
-export function ControlsSetting(): React.JSX.Element | null {
-  const control = useControl();
-  const [lockedHere, setLocked] = useLocked();
-  // the remote layout is a phone's, its switch shown there alone
-  const [remoteOn, setRemote] = useRemoteLayout();
-  const phone = isPhone();
-  // the bar along the foot of the screens over the page, where this screen has the room for it
-  const [barOn, setBarOn] = useSheetBarSetting();
-  const room = useBarRoom();
-  if (control.state === "off") return null;
-  const hint =
-    control.state === "declined"
-      ? "TastyTunes didn't allow this screen. To allow it, open Settings › Second screen in TastyTunes."
-      : control.state === "asking"
-        ? "Waiting for TastyTunes to allow this screen."
-        : control.state === "ask"
-          ? "Tap any button to ask TastyTunes to allow this screen."
-          : "Lock hides the playback buttons on this screen.";
-  return (
-    <div data-page-controls-setting className="border-t border-edge text-[14px] text-dim">
-      {/* the controls bar's switch beside Lock, in the one Controls row (a row of its own, "Screens",
-          stood over the keep-awake row's "Screen", one letter apart) */}
-      <SettingLine
-        touch
-        label="Controls"
-        hint={
-          room && (control.state === "allowed" || control.state === "ask")
-            ? `${hint} The controls bar shows playback buttons at the bottom of Liner Notes, the Library and Radio.`
-            : hint
-        }
-      >
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-          <label className="flex items-center gap-2.5">
-            <Switch size="lg" checked={lockedHere} onChange={setLocked} />
-            Lock
-          </label>
-          {room && (control.state === "allowed" || control.state === "ask") && (
-            <label className="flex items-center gap-2.5">
-              <Switch size="lg" checked={barOn} onChange={setBarOn} />
-              Controls bar
-            </label>
-          )}
-        </div>
-      </SettingLine>
-      {phone && control.state === "allowed" && (
-        <SettingLine
-          touch
-          label="Remote"
-          hint="Use the phone as a remote when it's held upright, with the playback buttons always showing."
-        >
-          <label className="flex items-center gap-2.5">
-            <Switch size="lg" checked={remoteOn} onChange={setRemote} />
-            Remote layout
-          </label>
-        </SettingLine>
-      )}
-    </div>
   );
 }
