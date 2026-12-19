@@ -6,7 +6,9 @@ import { cx } from "@/lib/format";
 import { DialStep } from "./PageVolume";
 import { HINT_PILL, MuteDisc } from "./pagePress";
 import { useVolumeAsk } from "./VolumeRing";
-import { faderNotches } from "./faderNotches";
+import { faderNotches, useFaderRoom } from "./faderNotches";
+import { useVolume } from "./control";
+import { useUpright } from "./upright";
 import type { VolumeSide } from "./pageSettings";
 
 /**
@@ -25,21 +27,35 @@ import type { VolumeSide } from "./pageSettings";
  * (PageTransport). It steps aside while the list or the sleep timer's sheet is open; the Sleeve's
  * words step back while the buttons show, so it never meets them.
  */
+/** Whether this screen draws the volume at the side (the fader, mute, the sleep timer and power
+ *  there; the list's button in the corner beside Liner Notes; the row the transport alone): a
+ *  screen tall enough (FADER_ROOM), not in a phone's layouts, with a volume to turn. One rule for
+ *  the row (PageTransport), the corner (page, PageLinerButtons) and the fader. */
+export function useSideVolume(remote: boolean): boolean {
+  const phone = useUpright();
+  const room = useFaderRoom();
+  const vol = useVolume();
+  return !phone && !remote && room && vol != null;
+}
+
 export function VolumeFader({
   vol,
   side,
   shown,
-  under,
-  underNote,
+  sleep,
+  power,
+  powerNote,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
   side: VolumeSide;
   /** The page's buttons show, and nothing is open over them: the fader takes touches. */
   shown: boolean;
-  /** Under mute, where the streamer has one: power (PageTransport), out of the row. */
-  under?: React.ReactNode;
+  /** Under mute, where the app has one: the sleep timer's moon (PageTransport), out of the row. */
+  sleep?: React.ReactNode;
+  /** Under that, where the streamer has a standby: power, out of the row. */
+  power?: React.ReactNode;
   /** What a press on power is doing ("Hold to put the streamer in standby"), said beside it. */
-  underNote?: string | null;
+  powerNote?: string | null;
 }): React.JSX.Element {
   const level = vol.percent ?? null;
   const limit = vol.limit ?? null;
@@ -75,7 +91,7 @@ export function VolumeFader({
   // nothing glides under a finger: the fill follows it in the same frame
   const glide = ask.held() ? "" : "transition-[height] duration-200";
   return (
-    // the fader with mute and power under it, one group. OVER THE STRIP: the
+    // the fader with mute, the sleep timer and power under it, one group. OVER THE STRIP: the
     // buttons' strip spans the screen's width along the foot (z-46, PageTransport) and mute reaches
     // down into its band, where a touch met the strip's empty middle, not mute, and put the
     // buttons away; one level up, the group takes its own touches
@@ -99,13 +115,18 @@ export function VolumeFader({
     >
       <div
         data-page-volume-column
-        // what stands under the column, each round button 64 with its 12-point gap: mute, and power
-        style={{ "--fader-below": under ? "152px" : "76px" } as React.CSSProperties}
+        // what stands under the column, each round button 64 with its 12-point gap: mute, the sleep
+        // timer, power
+        style={
+          {
+            "--fader-below": `${76 * (1 + (sleep ? 1 : 0) + (power ? 1 : 0))}px`,
+          } as React.CSSProperties
+        }
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
           // sideways the most of the height it can take, from the group's foot on the row's line
           // up to 48 points under the corner buttons, less what stands under the column
-          // (--fader-below: the mini's 744 gives the column 452 with mute and power under it);
+          // (--fader-below: the mini's 744 gives the column 376 with all three under it);
           // upright about the cover's
           "h-[min(62dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem-var(--page-corner)-48px-env(safe-area-inset-bottom,0px)-var(--page-transport-lift,0.75rem)-8px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
@@ -184,11 +205,13 @@ export function VolumeFader({
           <Minus size={18} />
         </DialStep>
       </div>
-      {/* mute under the fader, out of the row: all of the volume in one place; power under it */}
+      {/* mute under the fader, out of the row: all of the volume in one place; the sleep timer and
+          power under it, the streamer's own buttons together */}
       <MuteDisc muted={muted} size="side" />
-      {under && (
+      {sleep}
+      {power && (
         <div className="relative">
-          {under}
+          {power}
           {/* POWER'S LINE BESIDE IT, toward the screen's middle (left of power on the right), where
               there is the room between it and the row (a screen 944 points wide or more: both iPads
               sideways, the 13-inch upright), wrapping to the room it has; else said over the
@@ -200,7 +223,7 @@ export function VolumeFader({
               side === "right" ? "right-full mr-3" : "left-full ml-3",
             )}
           >
-            {underNote && (
+            {powerNote && (
               <div
                 data-page-hold-hint
                 className={cx(
@@ -210,7 +233,7 @@ export function VolumeFader({
                   side === "right" ? "text-right" : "text-left",
                 )}
               >
-                {underNote}
+                {powerNote}
               </div>
             )}
           </div>

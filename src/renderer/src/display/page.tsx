@@ -47,7 +47,7 @@ import {
   ownSettings,
   type OwnKey,
 } from "./pageSettings";
-import { PageTransport, SleepControls } from "./PageTransport";
+import { PageTransport, SleepControls, useCornerList } from "./PageTransport";
 import { ControlsSetting } from "./ControlsSetting";
 import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
@@ -285,6 +285,8 @@ function Page(): React.JSX.Element {
   const [remoteOn] = useRemoteLayout();
   const upright = useUpright();
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
+  // the list's button in the corner beside Liner Notes, where the volume stands at the side
+  const cornerList = useCornerList(layers, remote);
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
   const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
@@ -410,6 +412,7 @@ function Page(): React.JSX.Element {
             onLibrary={() => layers.openSheet("library")}
             radio={radioHere}
             onRadio={() => layers.openSheet("radio")}
+            list={cornerList}
           />
           {linerOpen && (
             <PageLiner

@@ -26,11 +26,10 @@ import {
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
-import { SleepBadge, SleepSheet, useSheetPlace } from "./PageSleep";
-import { ListPanel, PlaylistsIcon, PresetsIcon, QueueIcon, askListTab } from "./PageList";
+import { SleepBadge, SleepSheet, useSheetBeside, useSheetPlace } from "./PageSleep";
+import { ListPanel, askListTab, listButton, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
-import { VolumeFader } from "./VolumeFader";
-import { useFaderRoom } from "./faderNotches";
+import { useSideVolume, VolumeFader } from "./VolumeFader";
 
 /**
  * CONTROLS ON THE OTHER SCREENS, THE PAGE'S HALF (0.17.0): previous, play or pause, and next, low
@@ -182,14 +181,13 @@ export function PageTransport({
   // the volume on its own line (display/control): drawn again at a step, the page's root not
   const vol = useVolume();
   const volumeFade = useFadePresence(volumeOpen && vol != null, { rise: true });
-  // ON A SCREEN TALL ENOUGH (0.18.0-rc.5, display/VolumeFader): the volume stands at one side as a
-  // fader, on the side this screen keeps, the row keeping mute; not in a phone's layouts
+  // ON A SCREEN TALL ENOUGH (0.18.0-rc.5, display/VolumeFader useSideVolume): the volume stands
+  // at one side as a fader on the side this screen keeps, mute, the sleep timer and power under it;
+  // the list's button in the corner beside Liner Notes (useCornerList); the row the transport alone
   const [side] = useVolumeSide();
-  const faderRoom = useFaderRoom();
-  const fader = !phone && !remote && faderRoom;
-  // drawn, where there is a volume to turn: the volume, mute and power at the side, the row the
-  // list, the transport and the sleep timer
-  const sideVolume = fader && vol != null;
+  const sideVolume = useSideVolume(remote ?? false);
+  // the sleep timer's sheet beside the moon in the column, where it stands there
+  const besideAt = useSheetBeside(moon, sleepOpen && sideVolume, side);
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
@@ -304,24 +302,27 @@ export function PageTransport({
           onClose={() => onVolume?.(false)}
         />
       )}
-      {vol && fader && (
-        // steps aside while the list or the sleep timer's sheet is open (on a narrow screen held
-        // upright, the list reached across it)
+      {vol && sideVolume && (
+        // steps aside while the list is open (on a narrow screen held upright, it reached across
+        // the column); stays while the sleep timer's sheet is, which opens beside its moon there
         <VolumeFader
           vol={vol}
           side={side}
-          shown={shown && !overSheet}
-          // power under mute there, out of the row (the row then one button either side of the
-          // transport, centred under the seek bar)
-          under={control.standby ? <PowerDisc live={shown} say={sayPower} /> : null}
-          underNote={powerHint}
+          shown={shown && !queueOpen}
+          // the sleep timer and power under mute, out of the row, which is the transport alone,
+          // centred under the seek bar
+          sleep={sleep ? moonDisc("side") : null}
+          power={control.standby ? <PowerDisc live={shown} say={sayPower} /> : null}
+          powerNote={powerHint}
         />
       )}
       {sleep && sleepFade.mounted && (
         <SleepSheet
           sleep={sleep}
-          bottom={`calc(${bottom} + ${stripH + 12}px)`}
-          at={sheetAt}
+          bottom={
+            sideVolume && besideAt ? `${besideAt.bottom}px` : `calc(${bottom} + ${stripH + 12}px)`
+          }
+          at={sideVolume ? besideAt : sheetAt}
           open={sleepOpen}
           faded={sleepFade.faded}
           onClose={() => onSleep(false)}
@@ -466,35 +467,19 @@ export function PageTransport({
               />
             ) : (
               <div className="flex flex-wrap items-center justify-center gap-x-10 gap-y-2">
-                {/* the list stands apart from the transport by the same gap as the volume does */}
-                {list && (
+                {/* the list stands apart from the transport by the same gap as the volume does;
+                    with the volume at the side, its button is in the corner beside Liner Notes
+                    (useCornerList) and the row is the transport alone */}
+                {list && !sideVolume && (
                   <Disc
-                    label={
-                      queueOpen
-                        ? "Close the list"
-                        : queue
-                          ? "Queue"
-                          : presets
-                            ? "Presets"
-                            : "Playlists"
-                    }
+                    label={listButton(control, queueOpen, 22).label}
                     size="side"
                     active={queueOpen}
                     onPress={() => onQueue(!queueOpen)}
                     attrs={{ "data-page-queue-button": "" }}
                   >
-                    {queue ? (
-                      <QueueIcon size={22} />
-                    ) : presets ? (
-                      <PresetsIcon size={22} />
-                    ) : (
-                      <PlaylistsIcon size={22} />
-                    )}
+                    {listButton(control, queueOpen, 22).icon}
                   </Disc>
-                )}
-                {/* the row balanced with the volume at the side: a missing list keeps its slot */}
-                {sideVolume && !list && (
-                  <span aria-hidden data-page-row-room className="h-16 w-16" />
                 )}
                 {/* previous, play or pause, and next always in their places, a disc the source can't
                   use now dimmed, so the row never shifts as the streamer's abilities come and go */}
@@ -546,29 +531,17 @@ export function PageTransport({
                   )
                 ) : (
                   <>
-                    {vol && !fader && (
+                    {vol && !sideVolume && (
                       // where the fader stands at the side, it takes the volume and mute with it
                       <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
-                    {sideVolume ? (
-                      // EVEN BALANCE (0.18.0-rc.5): power under mute at the side (VolumeFader), so
-                      // the sleep timer alone here, one button either side of the transport, which
-                      // stands centred under the seek bar; a missing one keeps its slot
-                      sleep ? (
-                        <div data-page-power className="flex items-center">
-                          {moonDisc("side")}
-                        </div>
-                      ) : (
-                        <span aria-hidden data-page-row-room className="h-16 w-16" />
-                      )
-                    ) : (
-                      // the sleep timer and standby at the end, as in the window's playback bar
-                      (sleep || control.standby) && (
-                        <div data-page-power className="flex items-center gap-2">
-                          {moonDisc("side")}
-                          {control.standby && <PowerDisc live={shown} say={say} />}
-                        </div>
-                      )
+                    {/* the sleep timer and standby at the end, as in the window's playback bar;
+                        with the volume at the side, both stand under mute there (VolumeFader) */}
+                    {!sideVolume && (sleep || control.standby) && (
+                      <div data-page-power className="flex items-center gap-2">
+                        {moonDisc("side")}
+                        {control.standby && <PowerDisc live={shown} say={say} />}
+                      </div>
                     )}
                   </>
                 )}
@@ -596,6 +569,37 @@ function useHeightWhile(ref: React.RefObject<HTMLDivElement | null>, on: boolean
     return () => seen.disconnect();
   }, [ref, on]);
   return h;
+}
+
+/**
+ * THE LIST'S BUTTON IN THE CORNER (0.18.0-rc.5): where the volume stands at the side
+ * (VolumeFader useSideVolume), the queue, presets and playlists' button stands at the top left
+ * beside Liner Notes (PageLinerButtons), with the other screens over the page, and the row is the
+ * transport alone. The same button as the row's (PageList listButton): what it opens on, open or
+ * closed, on this screen's layers. Nothing where the row keeps it, or where the row draws nothing
+ * (locked, the controls off, declined, or waiting to be allowed).
+ */
+export function useCornerList(
+  layers: PageLayers,
+  remote: boolean,
+): { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null {
+  const control = useControl();
+  const [lockedHere] = useLocked();
+  const sideVolume = useSideVolume(remote);
+  const open = layers.layer === "list";
+  const list =
+    control.queue != null ||
+    control.presets != null ||
+    control.playlists != null ||
+    control.favorites != null;
+  const usable =
+    !lockedHere &&
+    control.state !== "off" &&
+    control.state !== "declined" &&
+    control.state !== "asking";
+  if (!sideVolume || !list || !usable) return null;
+  const { label, icon } = listButton(control, open, 22);
+  return { label, icon, open, onPress: () => layers.setLayer("list", !open) };
 }
 
 /**
