@@ -20,9 +20,9 @@ import type { VolumeSide } from "./pageSettings";
  * report a faint mark until it catches up, and what is owed sent as counted steps at the ring's
  * pace, so main's one command path and its limit apply (decisions/0017, 0018). Which side it stands
  * on is the screen's own setting (display/pageSettings volumeSide), every screen starting on the
- * right. Centred on the screen's height, its own shape apart from the cover's. It steps aside while
- * the list or the sleep timer's sheet is open (PageTransport); the Sleeve's words step back while
- * the buttons show, so it never meets them.
+ * right. Centred between the corner buttons' foot and the screen's, its own shape apart from the
+ * cover's. It steps aside while the list or the sleep timer's sheet is open (PageTransport); the
+ * Sleeve's words step back while the buttons show, so it never meets them.
  */
 export function VolumeFader({
   vol,
@@ -78,7 +78,10 @@ export function VolumeFader({
     <div
       data-page-volume-fader={side}
       className={cx(
-        "absolute top-1/2 z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
+        // CENTRED BETWEEN THE CORNER BUTTONS' FOOT AND THE SCREEN'S: the corner buttons stand 16
+        // points down (below the status bar where the page draws under it), the group in the middle
+        // of what is left under them
+        "absolute top-[calc((100%+env(safe-area-inset-top,0px)+1rem+var(--page-corner))/2)] z-[47] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
         // centred on its line (below), whatever the group's width: mute's tap padding makes it 64
         side === "right" ? "translate-x-1/2" : "-translate-x-1/2",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
@@ -96,10 +99,10 @@ export function VolumeFader({
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
           // sideways the most of the height it can take, the group held 48 points clear of the
-          // corner buttons above it (their foot at 72): 120 clear of the top and so of the
-          // bottom, less what stands under the column (--fader-below: the mini's 744 gives the
-          // column 352 with mute and power under it); upright about the cover's
-          "h-[min(62dvh,calc(100dvh-240px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
+          // corner buttons' foot above it and of the screen's below it, less what stands under the
+          // column (--fader-below: the mini's 744 gives the column 424 with mute and power under
+          // it); upright about the cover's
+          "h-[min(62dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem-var(--page-corner)-96px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
         <div
