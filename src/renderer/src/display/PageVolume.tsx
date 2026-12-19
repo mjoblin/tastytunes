@@ -127,13 +127,16 @@ export function VolumeRow({
   vol,
   open,
   onVolume,
+  className,
 }: {
   vol: Volume;
   open: boolean;
   onVolume(open: boolean): void;
+  /** Its place in a row that sets one (the bottom row's left column, PageTransport). */
+  className?: string;
 }): React.JSX.Element {
   return (
-    <div data-page-volume className="flex items-center gap-2">
+    <div data-page-volume className={cx("flex items-center gap-2", className)}>
       <MuteDisc muted={vol.muted === true} size="side" />
       <VolumeCapsule vol={vol} size="side" open={open} onVolume={onVolume} />
     </div>
