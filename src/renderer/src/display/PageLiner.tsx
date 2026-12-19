@@ -18,6 +18,7 @@ import { swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
+import { CORNER_ROUND } from "./pagePress";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -50,8 +51,7 @@ export function PageLinerButtons({
   radio: boolean;
   onRadio(): void;
 }): React.JSX.Element {
-  const round =
-    "grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90";
+  const round = cx(CORNER_ROUND, "text-dim");
   return (
     // below the status bar where the page draws under it, as the scene panel's button is
     <div

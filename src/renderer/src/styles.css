@@ -1471,6 +1471,19 @@ html [data-text-peek-host]:has([data-text-peek]) {
 .display-page {
   /* the back's 44px disc, 8px in from the edge and 12px clear of the title */
   --sheet-side: 4rem;
+  /* THE CORNER BUTTONS' SIZE (0.18.0-rc.5, display/pagePress CORNER_ROUND): Liner Notes, the
+     Library, Radio, full screen and the panel's "…", 44 points with a 20-point sign; the panels
+     that open under them (the list, the scene panel) start 8 points below */
+  --page-corner: 2.75rem;
+  --page-corner-icon: 20px;
+}
+/* on a large screen (900 points or more each way: a 13-inch iPad either way up), the 56 of the
+   transport's round buttons beside them, so the page's buttons are one size there */
+@media (min-width: 900px) and (min-height: 900px) {
+  .display-page {
+    --page-corner: 3.5rem;
+    --page-corner-icon: 22px;
+  }
 }
 /* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
 .display-page .page-lift-panel {

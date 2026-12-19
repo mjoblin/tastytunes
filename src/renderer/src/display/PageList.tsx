@@ -126,7 +126,7 @@ export function ListPanel({
         data-page-queue={open || undefined}
         data-page-list={showing}
         className={cx(
-          "absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
+          "absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
           PANEL_FLOATING,
           faded,
         )}
