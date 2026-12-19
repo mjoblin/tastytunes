@@ -28,11 +28,14 @@ export function VolumeFader({
   vol,
   side,
   shown,
+  under,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
   side: VolumeSide;
   /** The page's buttons show, and nothing is open over them: the fader takes touches. */
   shown: boolean;
+  /** Under mute, where the streamer has one: power (PageTransport), out of the row. */
+  under?: React.ReactNode;
 }): React.JSX.Element {
   const level = vol.percent ?? null;
   const limit = vol.limit ?? null;
@@ -88,13 +91,15 @@ export function VolumeFader({
     >
       <div
         data-page-volume-column
+        // what stands under the column, each round button 64 with its 12-point gap: mute, and power
+        style={{ "--fader-below": under ? "152px" : "76px" } as React.CSSProperties}
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
-          // sideways the most of the height it can take, held 48 points clear of the corner
-          // buttons above it (their foot at 72, so the group, mute and its gap 76 points more,
-          // 120 clear of the top and so of the bottom too: the mini's 744 gives the column 428);
-          // upright about the cover's
-          "h-[min(62dvh,calc(100dvh-316px),40rem)] portrait:h-[min(40dvh,35rem)]",
+          // sideways the most of the height it can take, the group held 48 points clear of the
+          // corner buttons above it (their foot at 72): 120 clear of the top and so of the
+          // bottom, less what stands under the column (--fader-below: the mini's 744 gives the
+          // column 352 with mute and power under it); upright about the cover's
+          "h-[min(62dvh,calc(100dvh-240px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
         <div
@@ -171,8 +176,9 @@ export function VolumeFader({
           <Minus size={18} />
         </DialStep>
       </div>
-      {/* mute under the fader, out of the row: all of the volume in one place */}
+      {/* mute under the fader, out of the row: all of the volume in one place; power under it */}
       <MuteDisc muted={muted} size="side" />
+      {under}
     </div>
   );
 }
