@@ -4,6 +4,7 @@ import type { DisplayControl } from "@shared/displayControl";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { cx } from "@/lib/format";
 import { DialStep } from "./PageVolume";
+import { MuteDisc } from "./pagePress";
 import { useVolumeAsk } from "./VolumeRing";
 import { faderNotches } from "./faderNotches";
 import type { VolumeSide } from "./pageSettings";
@@ -11,8 +12,8 @@ import type { VolumeSide } from "./pageSettings";
 /**
  * THE VOLUME FADER (0.18.0-rc.5): on a screen tall enough for it (display/faderNotches FADER_ROOM,
  * both iPads either way up), the volume stands at one side of the screen as a tall fader, shown with
- * the playback buttons, in place of the capsule in their row (mute stays in the row). Top to
- * bottom: the level, plus, the fader, minus. A drag along it moves the level with the finger from
+ * the playback buttons, in place of the capsule in their row, mute under it (all of the volume in
+ * one place). Top to bottom: the level, plus, the fader, minus, then mute apart. A drag along it moves the level with the finger from
  * where it was, never jumping to where the finger lands, the whole length the whole range (nothing
  * to the volume limit); plus and minus are one notch a tap, never repeating, for the fine moves.
  * One ask for all three (display/VolumeRing useVolumeAsk): the level drawn at once, the streamer's
@@ -67,88 +68,98 @@ export function VolumeFader({
   // nothing glides under a finger: the fill follows it in the same frame
   const glide = ask.held() ? "" : "transition-[height] duration-200";
   return (
+    // the fader and mute under it, one group centred on the screen's height
     <div
       data-page-volume-fader={side}
       className={cx(
-        "absolute top-1/2 z-[46] flex w-[4.25rem] -translate-y-1/2 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur transition-opacity duration-300 select-none",
-        // sideways the most of the height it can take; upright about the cover's
-        "h-[min(62dvh,40rem)] portrait:h-[min(40dvh,35rem)]",
+        "absolute top-1/2 z-[46] flex -translate-y-1/2 flex-col items-center gap-3 transition-opacity duration-300 select-none",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       style={{ [side]: `calc(env(safe-area-inset-${side}, 0px) + 3rem)` }}
     >
       <div
-        data-page-volume-number
+        data-page-volume-column
         className={cx(
-          "py-1.5 font-mono text-[22px] tabular-nums",
-          muted ? "text-faint" : "text-ink",
+          "flex w-[4.25rem] flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
+          // sideways the most of the height it can take; upright about the cover's
+          "h-[min(62dvh,40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
       >
-        {now ?? "–"}
-      </div>
-      <DialStep up onStep={() => ask.bump(1)}>
-        <Plus size={22} />
-      </DialStep>
-      {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn.
+        <div
+          data-page-volume-number
+          className={cx(
+            "py-1.5 font-mono text-[22px] tabular-nums",
+            muted ? "text-faint" : "text-ink",
+          )}
+        >
+          {now ?? "–"}
+        </div>
+        <DialStep up onStep={() => ask.bump(1)}>
+          <Plus size={22} />
+        </DialStep>
+        {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn.
           SLIM (0.18.0-rc.5): the column 68 points, the least that holds the 56-point plus and
           minus with their room, and the bar 18; at 88 and 32 it read heavy on a large tablet.
           MINUS ON THE COLUMN'S CURVE: the column's foot is a half circle of 34 points, and minus
           sits 6 points in from its sides, so 6 from its foot too (pb-0.5 and the button's p-1),
           its round face drawn on the same centre as the column's */}
-      <div
-        ref={track}
-        data-page-volume-track
-        data-asking={asked != null || undefined}
-        role="slider"
-        aria-label="Volume"
-        aria-orientation="vertical"
-        aria-valuemin={0}
-        aria-valuemax={ceiling}
-        aria-valuenow={now ?? undefined}
-        tabIndex={0}
-        className="relative my-2 grid w-full flex-1 touch-none place-items-center outline-none focus-kbd:ring-2 focus-kbd:ring-gold/60 rounded-2xl"
-        onKeyDown={(e) => {
-          const up = e.key === "ArrowUp" || e.key === "ArrowRight";
-          if (!up && e.key !== "ArrowDown" && e.key !== "ArrowLeft") return;
-          e.preventDefault();
-          ask.bump(up ? 1 : -1);
-        }}
-        onPointerDown={(e) => {
-          if (finger.current != null) return;
-          finger.current = e.pointerId;
-          // the fader keeps the finger as it travels off it; a pointer the browser no longer
-          // tracks can't be captured, and the drag goes on without
-          try {
-            e.currentTarget.setPointerCapture(e.pointerId);
-          } catch {
-            // moved without the capture
-          }
-          const length = track.current?.getBoundingClientRect().height ?? 0;
-          last.current = { y: e.clientY, travel: 0, length };
-          ask.press();
-        }}
-        onPointerMove={move}
-        onPointerUp={letGo}
-        onPointerCancel={letGo}
-      >
-        <div className="relative h-full w-[18px] overflow-hidden rounded-full bg-edge2">
-          <div
-            data-page-volume-fill
-            className={cx("absolute inset-x-0 bottom-0 bg-gold", glide, muted && "opacity-40")}
-            style={{ height: `${ratio * 100}%` }}
-          />
-          {behind != null && (
+        <div
+          ref={track}
+          data-page-volume-track
+          data-asking={asked != null || undefined}
+          role="slider"
+          aria-label="Volume"
+          aria-orientation="vertical"
+          aria-valuemin={0}
+          aria-valuemax={ceiling}
+          aria-valuenow={now ?? undefined}
+          tabIndex={0}
+          className="relative my-2 grid w-full flex-1 touch-none place-items-center outline-none focus-kbd:ring-2 focus-kbd:ring-gold/60 rounded-2xl"
+          onKeyDown={(e) => {
+            const up = e.key === "ArrowUp" || e.key === "ArrowRight";
+            if (!up && e.key !== "ArrowDown" && e.key !== "ArrowLeft") return;
+            e.preventDefault();
+            ask.bump(up ? 1 : -1);
+          }}
+          onPointerDown={(e) => {
+            if (finger.current != null) return;
+            finger.current = e.pointerId;
+            // the fader keeps the finger as it travels off it; a pointer the browser no longer
+            // tracks can't be captured, and the drag goes on without
+            try {
+              e.currentTarget.setPointerCapture(e.pointerId);
+            } catch {
+              // moved without the capture
+            }
+            const length = track.current?.getBoundingClientRect().height ?? 0;
+            last.current = { y: e.clientY, travel: 0, length };
+            ask.press();
+          }}
+          onPointerMove={move}
+          onPointerUp={letGo}
+          onPointerCancel={letGo}
+        >
+          <div className="relative h-full w-[18px] overflow-hidden rounded-full bg-edge2">
             <div
-              aria-hidden
-              className="absolute inset-x-0 h-1 bg-ink/30"
-              style={{ bottom: `calc(${behind * 100}% - 2px)` }}
+              data-page-volume-fill
+              className={cx("absolute inset-x-0 bottom-0 bg-gold", glide, muted && "opacity-40")}
+              style={{ height: `${ratio * 100}%` }}
             />
-          )}
+            {behind != null && (
+              <div
+                aria-hidden
+                className="absolute inset-x-0 h-1 bg-ink/30"
+                style={{ bottom: `calc(${behind * 100}% - 2px)` }}
+              />
+            )}
+          </div>
         </div>
+        <DialStep up={false} onStep={() => ask.bump(-1)}>
+          <Minus size={22} />
+        </DialStep>
       </div>
-      <DialStep up={false} onStep={() => ask.bump(-1)}>
-        <Minus size={22} />
-      </DialStep>
+      {/* mute under the fader, out of the row: all of the volume in one place */}
+      <MuteDisc muted={muted} size="side" />
     </div>
   );
 }

@@ -511,15 +511,10 @@ export function PageTransport({
                   )
                 ) : (
                   <>
-                    {vol &&
-                      (fader ? (
-                        // the fader at the side takes the volume; mute stays in the row
-                        <div data-page-volume="fader">
-                          <MuteDisc muted={vol.muted === true} size="side" />
-                        </div>
-                      ) : (
-                        <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
-                      ))}
+                    {vol && !fader && (
+                      // where the fader stands at the side, it takes the volume and mute with it
+                      <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
+                    )}
                     {/* the sleep timer and standby at the end, as in the window's playback bar */}
                     {(sleep || control.standby) && (
                       <div data-page-power className="flex items-center gap-2">
