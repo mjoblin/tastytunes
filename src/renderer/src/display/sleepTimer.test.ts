@@ -4,8 +4,7 @@ import {
   badgeChangesIn,
   SHEET_MARGIN,
   SHEET_WIDTH,
-  sheetBeside,
-  SHEET_BESIDE_GAP,
+  sheetOverSide,
   sheetPlace,
   sleepBadge,
   sleepChoices,
@@ -105,24 +104,19 @@ describe("the sheet", () => {
     expect(sheetPlace(300, 360)).toEqual({ left: SHEET_MARGIN, width: 360 - 2 * SHEET_MARGIN });
   });
 
-  it("opens beside its button in the volume's column, toward the middle, its foot level with the button's", () => {
-    // the moon in the column on the right of an iPad mini sideways
-    const moon = { left: 1057, right: 1121, bottom: 660 };
-    expect(sheetBeside(moon, 1133, 744, "right")).toEqual({
-      left: 1057 - SHEET_BESIDE_GAP - SHEET_WIDTH,
+  it("over its button beside power at a side, grows toward the middle from the button's outer edge", () => {
+    // the moon beside power on the right of an iPad mini sideways
+    const moon = { left: 981, right: 1045 };
+    expect(sheetOverSide(moon, 1133, "right")).toEqual({
+      left: 1045 - SHEET_WIDTH,
       width: SHEET_WIDTH,
-      bottom: 744 - 660,
     });
     // and on the left, mirrored
-    const left = { left: 12, right: 76, bottom: 660 };
-    expect(sheetBeside(left, 1133, 744, "left")).toEqual({
-      left: 76 + SHEET_BESIDE_GAP,
+    expect(sheetOverSide({ left: 88, right: 152 }, 1133, "left")).toEqual({
+      left: 88,
       width: SHEET_WIDTH,
-      bottom: 84,
     });
     // a narrow screen: as wide as the room toward the middle allows
-    expect(sheetBeside({ left: 200, right: 264, bottom: 600 }, 300, 700, "right").width).toBe(
-      200 - SHEET_BESIDE_GAP - 16,
-    );
+    expect(sheetOverSide({ left: 200, right: 264 }, 300, "right").width).toBe(264 - 16);
   });
 });
