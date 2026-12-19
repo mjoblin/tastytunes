@@ -30,6 +30,11 @@ const DISC_SIZE: Record<DiscSize, string> = {
 };
 
 /** A disc's face, lit while what it opens is open. */
+/** The page's passing line (what a press on power is doing, a choice the app didn't do): a small
+ *  pill, one look wherever it is said (over the buttons, beside power at the side). */
+export const HINT_PILL =
+  "rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur";
+
 /** A corner button (Liner Notes, the Library, Radio, full screen, the panel's "…"): round, at the
  *  size the page sets (styles.css --page-corner: 44 points, the transport's 56 on a large screen),
  *  its sign at --page-corner-icon whatever size it was drawn at. */
