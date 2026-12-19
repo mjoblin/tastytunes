@@ -83,7 +83,7 @@ export function VolumeFader({
       <div
         data-page-volume-column
         className={cx(
-          "flex w-[4.25rem] flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
+          "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
           // sideways the most of the height it can take, never up into the corner buttons (the
           // group, mute and its gap 76 points more, held 96 clear of the top on a short screen);
           // upright about the cover's
@@ -93,19 +93,20 @@ export function VolumeFader({
         <div
           data-page-volume-number
           className={cx(
-            "py-1.5 font-mono text-[22px] tabular-nums",
+            "py-1.5 font-mono text-[16px] tabular-nums",
             muted ? "text-faint" : "text-ink",
           )}
         >
           {now ?? "–"}
         </div>
-        <DialStep up onStep={() => ask.bump(1)}>
-          <Plus size={22} />
+        <DialStep up size="bar" onStep={() => ask.bump(1)}>
+          <Plus size={18} />
         </DialStep>
         {/* the fader: the whole column's width takes the finger, the narrow bar inside is drawn.
-          SLIM (0.18.0-rc.5): the column 68 points, the least that holds the 56-point plus and
-          minus with their room, and the bar 18; at 88 and 32 it read heavy on a large tablet.
-          MINUS ON THE COLUMN'S CURVE: the column's foot is a half circle of 34 points, and minus
+          SLIM (0.18.0-rc.5): the column as wide as mute under it is round, 56 points, plus and
+          minus the controls bar's 44 inside it, the level's number 16 to fit the column's round
+          top, and the bar 18; at 88 and 32 it read heavy on a large tablet.
+          MINUS ON THE COLUMN'S CURVE: the column's foot is a half circle of 28 points, and minus
           sits 6 points in from its sides, so 6 from its foot too (pb-0.5 and the button's p-1),
           its round face drawn on the same centre as the column's */}
         <div
@@ -159,8 +160,8 @@ export function VolumeFader({
             )}
           </div>
         </div>
-        <DialStep up={false} onStep={() => ask.bump(-1)}>
-          <Minus size={22} />
+        <DialStep up={false} size="bar" onStep={() => ask.bump(-1)}>
+          <Minus size={18} />
         </DialStep>
       </div>
       {/* mute under the fader, out of the row: all of the volume in one place */}

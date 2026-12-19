@@ -148,10 +148,13 @@ export function DialStep({
   up,
   onStep,
   children,
+  size = "side",
 }: {
   up: boolean;
   onStep(): void;
   children: React.ReactNode;
+  /** The side buttons' 56 (the phone's dial), or the controls bar's 44 (inside the fader). */
+  size?: "side" | "bar";
 }): React.JSX.Element {
   return (
     <button
@@ -161,7 +164,7 @@ export function DialStep({
       onClick={onStep}
       className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
     >
-      <span className={discFace("side", false)}>{children}</span>
+      <span className={discFace(size, false)}>{children}</span>
     </button>
   );
 }
