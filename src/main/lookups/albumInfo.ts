@@ -387,6 +387,19 @@ async function searchedFor(
  * record of the same name for this one. Kept under its own key beside the whole credit's miss,
  * so a miss kept before the lead was asked has none beside it, and is asked again.
  */
+/**
+ * WHETHER THE ALBUM IS THE LEAD ARTIST'S (0.18.0-rc.4): its release group, as MusicBrainz has it,
+ * found by the lead's name and credited to them (byLead's strict rule), for Liner Notes' Artist tab
+ * on a track a shared credit names (artistInfo creditArtist). Undefined when MusicBrainz didn't
+ * answer; kept as byLead keeps it, so asking again costs nothing.
+ */
+export async function albumIsLeads(lead: string, album: string): Promise<boolean | undefined> {
+  if (!lead.trim() || !albumSearchTitle(album)) return false;
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
+  const found = await byLead(lead, album, false, ask, true);
+  return found === undefined ? undefined : found !== null;
+}
+
 async function byLead(
   lead: string,
   album: string,

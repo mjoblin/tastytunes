@@ -411,6 +411,16 @@ export interface AlbumOfGroup {
 /** A related artist on Liner Notes' Artist tab (0.18.0): who they are, whether the library has
  *  them, and, for the ones shown, their MusicBrainz id (a touch holds the screen on them by it) and
  *  a picture standing in for their photo. */
+/**
+ * WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4): a track a credit of several names plays
+ * ("ISOxo & Brutalismus 3000" on ISOxo's album, "Dusk Parade feat. June Vale"), the artist Liner
+ * Notes' Artist tab is about, as the credit writes them, and the others it names, in its order.
+ */
+export interface CreditArtist {
+  artist: string;
+  alongside: string[];
+}
+
 export interface ArtistTie {
   name: string;
   inLibrary: boolean;
