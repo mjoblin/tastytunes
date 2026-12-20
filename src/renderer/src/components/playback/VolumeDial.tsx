@@ -2,6 +2,7 @@ import { ChevronDown, ChevronUp, ChevronsDown, ChevronsUp, Volume2, VolumeX } fr
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { volumeCeiling } from "@shared/volumeCeiling";
 
 /**
  * The tray panel's volume control: an arc showing level against the ceiling,
@@ -110,7 +111,10 @@ export function VolumeArc({
   /** What the arc says where it isn't the level: a second screen's steps on Control Bus. */
   readout?: number | null;
 }): React.JSX.Element {
-  const ownLimit = useStore((s) => s.settings.volumeLimitPercent);
+  // the window's own ceiling: the app's limit or the streamer's, the lower (shared/volumeCeiling)
+  const ownLimit = useStore((s) =>
+    volumeCeiling(s.settings.volumeLimitPercent, s.zoneAudio?.volume_limit_percent),
+  );
   const ratio = volumeRatio(level, given === undefined ? ownLimit : given);
   const page = size === "side" || size === "bar";
 

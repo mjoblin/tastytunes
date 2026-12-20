@@ -58,6 +58,7 @@ import {
   broadcastDisplayStatus,
 } from "./broadcast";
 import { readKeptArt } from "../lookups/keptArt";
+import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { pools, poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
@@ -113,8 +114,12 @@ export const screenBook = new ScreenBook({
  *  (the window's own rule, playback/VolumeCluster). */
 function volumeHere(): DisplayControl["volume"] {
   const z = deviceManager.streamerNow.zoneState;
-  // the app's limit rides along: the ring's ceiling, as the window's dial's
-  const limit = getSettings().volumeLimitPercent;
+  // the ceiling rides along, the ring's and the fader's as the window's dial's: the app's limit
+  // or the streamer's own, the lower (shared/volumeCeiling)
+  const limit = volumeCeiling(
+    getSettings().volumeLimitPercent,
+    deviceManager.streamerNow.zoneAudio?.volume_limit_percent,
+  );
   const muted = z?.mute === true;
   if (isPreAmpMode(z))
     return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null, limit, muted };
