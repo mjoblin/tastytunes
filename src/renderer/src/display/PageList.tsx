@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
-import { LayoutGrid, List, Shuffle, X } from "lucide-react";
+import { Crosshair, LayoutGrid, List, Shuffle } from "lucide-react";
 import type {
   DisplayFavoriteRow,
   DisplayModes,
@@ -8,7 +8,7 @@ import type {
   DisplayPresetRow,
   DisplayQueueRow,
 } from "@shared/displayControl";
-import { cx, fmtDuration } from "@/lib/format";
+import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { Chip } from "@/components/chrome/Chrome";
@@ -16,14 +16,16 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
-import { playFavorite, playPlaylist, steer } from "./control";
+import { playFavorite, steer } from "./control";
 import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
 import { useTapWait } from "./useTapWait";
 import { markStillStands, presetAnswered } from "./presetWait";
-import { PANEL_BODY, PANEL_EDGE_PX, PageTabs } from "./PageTabs";
+import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
+import { PlaylistRows } from "./PagePlaylists";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { keepListView, listView, type ListTab, type ListView } from "./pageSettings";
 import { useSaidPress } from "./pagePress";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
  * THE LIST (0.18.0, display/PageTransport's seams): the queue view and its neighbors as tabs in one
@@ -88,6 +90,14 @@ export const TILE_ICON: Record<ListTab, React.ReactNode> = {
   playlists: <PlaylistsIcon size={22} />,
   favorites: <FavoritesIcon size={22} />,
 };
+/** THE TARGET, the window's Queue and Presets screens' (their crosshair): what each tab's button
+ *  says, on the tabs that have a playing one (a playlist is never marked as playing). */
+const LOCATE: Record<ListTab, string | null> = {
+  queue: "Scroll to the current track",
+  presets: "Scroll to the playing preset",
+  playlists: null,
+  favorites: "Scroll to the playing favorite",
+};
 
 /**
  * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
@@ -141,6 +151,18 @@ export function ListPanel({
   };
   const square =
     "grid h-11 w-11 shrink-0 place-items-center rounded-lg text-dim motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]";
+  // the playing one, which each tab's rows land on as they open: the target button takes the list
+  // back to it after a finger has scrolled away, gliding there unless motion is reduced; shown
+  // while the tab has one playing (never following on its own: the list never moves under a finger)
+  const playingRow = useRef<HTMLDivElement | null>(null);
+  const still = useReducedMotion();
+  const locate = LOCATE[showing];
+  const somethingPlaying =
+    showing === "queue"
+      ? (queue?.some((r) => r.playing || r.parked) ?? false)
+      : showing === "presets"
+        ? (presets?.some((p) => p.lit) ?? false)
+        : showing === "favorites" && (favorites?.some((f) => f.playing) ?? false);
   return (
     <>
       {/* a touch outside closes it; gone the moment it closes, so a touch during the fade-out
@@ -172,6 +194,19 @@ export function ListPanel({
               {LIST_TABS.find((t) => t.id === showing)?.label}
             </span>
           )}
+          {locate && somethingPlaying && (
+            <button
+              type="button"
+              data-page-list-locate={showing}
+              aria-label={locate}
+              onClick={() =>
+                scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth")
+              }
+              className={square}
+            >
+              <Crosshair size={20} />
+            </button>
+          )}
           <button
             type="button"
             data-page-list-view={view}
@@ -185,13 +220,28 @@ export function ListPanel({
         </div>
         {showing === "queue" && modes && <QueueModes modes={modes} />}
         {showing === "queue" && queue ? (
-          <QueueRows key={`queue-${view}`} rows={queue} cards={view === "cards"} />
+          <QueueRows
+            key={`queue-${view}`}
+            rows={queue}
+            cards={view === "cards"}
+            playingRow={playingRow}
+          />
         ) : showing === "playlists" && playlists ? (
           <PlaylistRows key={`playlists-${view}`} rows={playlists} cards={view === "cards"} />
         ) : showing === "favorites" && favorites ? (
-          <FavoriteRows key={`favorites-${view}`} rows={favorites} cards={view === "cards"} />
+          <FavoriteRows
+            key={`favorites-${view}`}
+            rows={favorites}
+            cards={view === "cards"}
+            playingRow={playingRow}
+          />
         ) : (
-          <PresetRows key={`presets-${view}`} rows={presets ?? []} cards={view === "cards"} />
+          <PresetRows
+            key={`presets-${view}`}
+            rows={presets ?? []}
+            cards={view === "cards"}
+            playingRow={playingRow}
+          />
         )}
       </div>
     </>
@@ -244,11 +294,8 @@ function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
  *  clear of its edges' ramps at rest and at full scroll. */
 const LIST_EDGE_PX = PANEL_EDGE_PX;
 const listBody = PANEL_BODY;
-const rowsBody = cx(listBody, "space-y-1.5");
-// the panel 60% of a wide screen (never under 36rem, at most 60rem): five cards across on an 11-inch
-// tablet in landscape, six on a 13-inch, four in portrait, two on a phone, so more than one row
-// shows on a short screen
-const cardsBody = cx(listBody, "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2.5");
+const rowsBody = PANEL_ROWS;
+const cardsBody = PANEL_CARDS;
 
 /**
  * The list opens on the playing one, at its top (8px of ring room), container-scoped, never the
@@ -276,11 +323,13 @@ function useLandOn(ref: React.RefObject<HTMLDivElement | null>): void {
 function QueueRows({
   rows,
   cards,
+  playingRow,
 }: {
   rows: DisplayQueueRow[];
   cards: boolean;
+  /** The playing one's element, the panel's, for its target button. */
+  playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
-  const playingRow = useRef<HTMLDivElement | null>(null);
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
   const press = useSaidPress();
@@ -324,117 +373,18 @@ function QueueRows({
   );
 }
 
-/**
- * The app's playlists, as the menu bar panel draws them: the track count (how far, while one is on
- * its way into the queue) and the running time, the first picture. A tap plays it, the window's
- * Play: it replaces the queue a track at a time, the row saying how far, the others dimmed until
- * it is done (two at once would fight for the queue; main refuses a second). Stop loading on the
- * loading row, as the menu bar panel has it (a line across the top as cards): a wrong tap on a
- * long playlist has its remedy here, what is already queued staying.
- */
-function PlaylistRows({
-  rows,
-  cards,
-}: {
-  rows: DisplayPlaylistRow[];
-  cards: boolean;
-}): React.JSX.Element {
-  // the tap's own answer, sooner than the line's first word of loading (display/useTapWait): it
-  // has landed once any playlist is loading
-  const running = rows.find((r) => r.loading != null)?.id ?? null;
-  const { tapped: asked, tap } = useTapWait<string>(() => running != null, TUNING_WINDOW_MS);
-  const loadingId = running ?? asked;
-  const press = useSaidPress();
-  const play = (id: string): void => {
-    void tap(id, () => press(() => playPlaylist(id)));
-  };
-  const loadingRow = rows.find((r) => r.loading != null) ?? null;
-  const stop = (e?: React.MouseEvent): void => {
-    e?.stopPropagation();
-    void steer("stopPlaylist");
-  };
-  const line = (p: DisplayPlaylistRow): string =>
-    p.loading
-      ? `Loading ${p.loading.done} of ${p.loading.total}…`
-      : loadingId === p.id
-        ? "Loading…"
-        : `${p.tracks} ${p.tracks === 1 ? "track" : "tracks"}`;
-  if (cards)
-    return (
-      <div className={cardsBody}>
-        {loadingRow && (
-          <button
-            type="button"
-            data-page-playlist-stop
-            onClick={stop}
-            className="col-span-full flex h-11 items-center justify-center gap-2 rounded-lg text-[14px] text-dim ring-1 ring-edge motion-safe:active:scale-[0.98] [-webkit-tap-highlight-color:transparent]"
-          >
-            <X size={16} />
-            Stop loading “{loadingRow.name}”
-          </button>
-        )}
-        {rows.map((p) => (
-          <div key={p.id} className="min-w-0">
-            <MediaTile
-              attrs={{ "data-page-playlist-row": p.id }}
-              art={p.art}
-              kind="album"
-              title={p.name}
-              sub={line(p)}
-              playing={false}
-              tuning={loadingId === p.id}
-              dimmed={loadingId != null && loadingId !== p.id}
-              onPress={() => loadingId == null && play(p.id)}
-            />
-          </div>
-        ))}
-      </div>
-    );
-  return (
-    <div className={rowsBody}>
-      {rows.map((p) => (
-        <div key={p.id}>
-          <MediaRow
-            touch
-            attrs={{ "data-page-playlist-row": p.id }}
-            title={p.name}
-            subtitle={line(p)}
-            meta={p.secs != null ? fmtDuration(p.secs) : undefined}
-            kind="album"
-            artUrl={p.art}
-            tuning={loadingId === p.id}
-            dimmed={loadingId != null && loadingId !== p.id}
-            actions={
-              p.loading ? (
-                <button
-                  type="button"
-                  data-page-playlist-stop
-                  aria-label="Stop loading"
-                  onClick={stop}
-                  className="grid h-11 w-11 place-items-center rounded-lg text-dim motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]"
-                >
-                  <X size={20} />
-                </button>
-              ) : undefined
-            }
-            onClick={loadingId == null ? () => play(p.id) : undefined}
-          />
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** The presets' rows, as the menu bar panel draws them (their slot numbers, the playing one lit):
  *  a tap recalls at once, the row tuning until it lights, or says it came to nothing. */
 function PresetRows({
   rows,
   cards,
+  playingRow,
 }: {
   rows: DisplayPresetRow[];
   cards: boolean;
+  /** The playing one's element, the panel's, for its target button. */
+  playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
-  const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
   // tuning until it lights or the app finds it loaded nothing (display/useTapWait), a mark that
   // stood at the tap not counted until the row is seen without it (display/presetWait); as the
@@ -524,11 +474,13 @@ let favoriteKindShown: FavoriteKind | "all" = "all";
 function FavoriteRows({
   rows,
   cards,
+  playingRow,
 }: {
   rows: DisplayFavoriteRow[];
   cards: boolean;
+  /** The playing one's element, the panel's, for its target button. */
+  playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
-  const playingRow = useRef<HTMLDivElement | null>(null);
   useLandOn(playingRow);
   // tuning until it plays (display/useTapWait)
   const { tapped: tuning, tap } = useTapWait<string>(

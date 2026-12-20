@@ -117,12 +117,15 @@ export function scrollToVisible(el: HTMLElement | null, pad = 0): void {
 
 /** Bring the element to the top of its nearest scroll container, `pad` below the edge (its ring
  *  room), as far as the container can scroll: a list that opens on what plays, with what comes
- *  next below it (another screen's queue and presets, display/PageTransport). */
-export function scrollToTop(el: HTMLElement | null, pad = 0): void {
+ *  next below it (another screen's queue and presets, display/PageTransport). At once, or with a
+ *  `behavior` (a list's target button glides back to what plays). */
+export function scrollToTop(el: HTMLElement | null, pad = 0, behavior?: ScrollBehavior): void {
   if (!el) return;
   const container = el.closest(".overflow-y-auto");
   if (!container) return;
   const cRect = container.getBoundingClientRect();
   const eRect = el.getBoundingClientRect();
-  container.scrollTop += eRect.top - cRect.top - pad;
+  const by = eRect.top - cRect.top - pad;
+  if (behavior) container.scrollTo({ top: container.scrollTop + by, behavior });
+  else container.scrollTop += by;
 }
