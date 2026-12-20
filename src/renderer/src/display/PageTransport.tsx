@@ -111,10 +111,11 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
  *  in the middle under the seek bar, in two columns of one width either side of the transport. The
  *  volume is 232 (mute 56, a gap of 8, the capsule 168), the transport 200: two columns of 232, the
  *  transport and two gaps of 24 are 712, with the strip's 16 either side 744, an iPad mini held
- *  upright; from 776 the row's usual gap of 40. Narrower than 744 (a small tablet upright), the
- *  transport on its own line and the volume under it. */
+ *  upright; from 776 the row's usual gap of 40. The row spans the strip, or its columns shrink to
+ *  their contents and the volume stands beside the transport. Narrower than 744 (a small tablet
+ *  upright), the transport on its own line and the volume under it. */
 const BOTTOM_ROW =
-  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:grid-cols-[1fr_auto_1fr] min-[776px]:gap-x-10";
+  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:w-full min-[744px]:grid-cols-[1fr_auto_1fr] min-[776px]:gap-x-10";
 
 /** How long a button the source stops offering stays drawn: a skip passes through the streamer's
  *  buffering for 300 to 600 ms with pause and seek dropped from its controls (docs/streamer.md),
