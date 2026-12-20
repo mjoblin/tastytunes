@@ -2,6 +2,7 @@ import { Switch } from "@/components/controls/Switch";
 import { SettingLine } from "@/components/display/ScenePicker";
 import { useKeepAwakeSetting } from "./controlSettings";
 import { awakeWords, type AwakeHow } from "./awake";
+import { touchScreen } from "./control";
 
 /** The page's Settings row for keeping this screen on while the music plays (display/awake): on
  *  by default, kept in the browser for this screen alone, and what it is doing now where it isn't
@@ -10,7 +11,7 @@ import { awakeWords, type AwakeHow } from "./awake";
  *  kept on as much. */
 export function AwakeSetting({ how }: { how: AwakeHow | null }): React.JSX.Element {
   const [on, setOn] = useKeepAwakeSetting();
-  const now = awakeWords(on, how);
+  const now = awakeWords(on, how, touchScreen());
   return (
     <div data-page-awake-setting className="border-t border-edge text-[14px] text-dim">
       <SettingLine

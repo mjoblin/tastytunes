@@ -116,7 +116,7 @@ export function ArtistRun({
                 type="button"
                 onClick={() => openAlbum(a)}
                 aria-label={`${named}${mine ? ", this album" : ""}${owned ? ", in your library" : ", not in your library"}`}
-                data-tip={owned ? "In your library" : "Not in your library"}
+                data-tip={owned ? "In your library" : "Not found in your library"}
                 className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
                 <span

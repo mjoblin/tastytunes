@@ -48,7 +48,7 @@ export function AlbumRun({
   const words =
     focus === here
       ? [focus.title, focus.year, `${ordinal(at)} of ${list.length} ${noun}`]
-      : [focus.title, focus.year, focus.copy ? "In your library" : "Not in your library"];
+      : [focus.title, focus.year, focus.copy ? "In your library" : "Not found in your library"];
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-3" data-liner-album-run={list.length}>
       {/* the same albums the Artist tab heads Discography, this one marked among them */}

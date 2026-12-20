@@ -25,12 +25,13 @@ export type AwakeHow = "lock" | "video" | "waiting" | "unable";
  *  with its switch on: waiting for a tap to start, or a browser that can't. Holding, the switch says
  *  it ("On now." beside it said it twice); with the switch off, nothing; and nothing with no hold
  *  wanted (the music stopped): the row is seen only with the panel open, an open panel is someone
- *  at the page, and that takes the hold again, so "off until music plays" was never seen. */
-export const awakeWords = (on: boolean, how: AwakeHow | null): string | null =>
+ *  at the page, and that takes the hold again, so "off until music plays" was never seen. A
+ *  computer sees the wait only after the replay cap trips, and nobody taps one: it says click. */
+export const awakeWords = (on: boolean, how: AwakeHow | null, touchScreen = true): string | null =>
   !on
     ? null
     : how === "waiting"
-      ? "Tap the page once to start it."
+      ? `${touchScreen ? "Tap" : "Click"} the page once to start it.`
       : how === "unable"
         ? "This browser can't keep the screen on."
         : null;

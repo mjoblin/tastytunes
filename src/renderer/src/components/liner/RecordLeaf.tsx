@@ -179,7 +179,7 @@ export function RecordLeaf({
           {elsewhere && (
             <>
               <div className="text-[12.5px] text-faint" data-liner-not-held>
-                Not in your library
+                Not found in your library
               </div>
               {/* the version its page reads, etched as a copy's line is: its label and number, its
                   year, country, format and tracks */}
