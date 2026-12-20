@@ -110,6 +110,12 @@ export function VolumeFader({
         "absolute bottom-[calc(env(safe-area-inset-bottom,0px)+var(--page-transport-lift,0.75rem)+8px)] z-[47] flex flex-col items-center gap-3 transition-opacity duration-300 select-none",
         // centred on its line (below), whatever the group's width: mute's tap padding makes it 64
         side === "right" ? "translate-x-1/2" : "-translate-x-1/2",
+        // UPRIGHT, THE VOLUME ON ITS OWN, CENTRED (0.18.0-rc.5): the column too short there to
+        // reach from the corner button down to power, anchored to the row it stood in the bottom
+        // half beside the seek bar and the next track, the top half bare; so the fader and mute,
+        // power's slot left out, stand centred between the corner button's foot and power's top
+        // (power in its corner on the row's line, PowerCorner). Sideways it fills that span as before
+        "portrait:bottom-auto portrait:top-[calc((env(safe-area-inset-top,0px)+1rem+var(--page-corner)+100dvh-env(safe-area-inset-bottom,0px)-var(--page-transport-lift,0.75rem)-72px)/2)] portrait:-translate-y-1/2",
         shown ? "opacity-100" : "pointer-events-none opacity-0",
       )}
       // UNDER THE CORNER BUTTON ON ITS SIDE: centred on the same line as "…" on the right and
@@ -216,7 +222,7 @@ export function VolumeFader({
           standing there and on the left the room kept empty, so the sides mirror; with no standby
           mute is the foot */}
       <MuteDisc muted={muted} size="side" />
-      {standby && <div aria-hidden className="h-16 w-16" />}
+      {standby && <div aria-hidden data-page-power-slot className="h-16 w-16 portrait:hidden" />}
     </div>
   );
 }
