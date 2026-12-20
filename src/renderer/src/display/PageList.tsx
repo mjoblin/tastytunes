@@ -150,8 +150,9 @@ export function ListPanel({
     setViews((v) => ({ ...v, [showing]: next }));
   };
   // the playing one, which each tab's rows land on as they open: the target button takes the list
-  // back to it after a finger has scrolled away, gliding there unless motion is reduced; shown
-  // while the tab has one playing (never following on its own: the list never moves under a finger)
+  // back to it after a finger has scrolled away, gliding there unless motion is reduced; on the
+  // tabs that can have one playing, dimmed while none does, keeping its place as the transport's
+  // discs do (never following on its own: the list never moves under a finger)
   const playingRow = useRef<HTMLDivElement | null>(null);
   const still = useReducedMotion();
   const locate = LOCATE[showing];
@@ -194,15 +195,16 @@ export function ListPanel({
           )}
           {/* the header's buttons the close's ringed disc, so the three read as one set, evenly
               apart (a plain glyph beside a disc read as nearer the disc) */}
-          {locate && somethingPlaying && (
+          {locate && (
             <button
               type="button"
               data-page-list-locate={showing}
               aria-label={locate}
+              disabled={!somethingPlaying}
               onClick={() =>
                 scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth")
               }
-              className={PAGE_DISC}
+              className={cx(PAGE_DISC, "disabled:opacity-40 disabled:active:scale-100")}
             >
               <Crosshair size={20} />
             </button>
