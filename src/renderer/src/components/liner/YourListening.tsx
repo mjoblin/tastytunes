@@ -5,6 +5,7 @@ import { useStore } from "@/store";
 import { cx, fmtAgo } from "@/lib/format";
 import { usePlayStats } from "@/lib/playStats";
 import type { LinerSubject } from "./useLinerSubject";
+import { playsWords, times } from "./playsLine";
 
 /**
  * YOUR LISTENING, OVER TIME (0.18.0, the Album and Artist tabs, from the architecture calls; the
@@ -164,21 +165,11 @@ export function TrackListening({
   if (!enabled || !stat || stat.plays === 0) return null;
   const first = marks[0] ?? stat.lastAt;
   const span = Math.max(Date.now() - first, 1);
-  const words = [
-    `Played ${times(stat.plays)}`,
-    stat.listens > 0 && stat.listens < stat.plays
-      ? `${stat.listens} to the end`
-      : stat.listens === stat.plays && stat.plays > 1
-        ? "each to the end"
-        : null,
-    `the last ${fmtAgo(stat.lastAt)}`,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const words = playsWords(stat.plays, stat.listens, fmtAgo(stat.lastAt));
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-plays={stat.plays}>
       <div className="microlabel text-dim">Your listening</div>
-      <div className="text-[13px] text-dim leading-snug">{words}.</div>
+      <div className="text-[13px] text-dim leading-snug">{words}</div>
       {marks.length > 0 && (
         <div className="relative h-3 mt-1" aria-hidden data-liner-plays-marks={marks.length}>
           <div className="absolute inset-x-0 top-[5px] h-px bg-edge2" />
@@ -215,7 +206,6 @@ const monthName = (at: number): string => {
   const d = new Date(at);
   return `${LONG[d.getMonth()]} ${d.getFullYear()}`;
 };
-const times = (n: number): string => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
 
 /** The name played most, and how often; null with none named. */
 function mostOf(

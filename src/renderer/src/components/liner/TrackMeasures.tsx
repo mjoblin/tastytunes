@@ -62,7 +62,7 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
       <Slider
         value={duration ? shownPosition / duration : 0}
         disabled={!t.canSeek || !duration || (page && !pageSeek)}
-        ariaLabel="Song position"
+        ariaLabel="Track position"
         keysAfterTab
         // on a tablet a finger taken well above or below lets the scrub go, and lifts to no seek
         cancelAway={page ? DRAG_AWAY_PX : undefined}

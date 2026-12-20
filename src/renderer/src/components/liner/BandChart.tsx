@@ -414,7 +414,7 @@ function AlbumPeek({
           {[album.year, kind].filter((p) => p != null).join(" · ")}
         </span>
         <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
-          {own ? "In your library" : "Not in your library"}
+          {own ? "In your library" : "Not found in your library"}
         </span>
       </span>
     </div>

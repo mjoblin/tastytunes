@@ -82,11 +82,15 @@ const shownTabs = (): LinerTab[] =>
 
 /** Why a tab is dimmed, its tip's words. */
 function whyDimmed(t: LinerTab, subject: LinerSubject): string {
-  if (subject.isRadio) return "Not for a radio station";
+  if (subject.isRadio) return "Not available for a radio station.";
   if (t === "artist")
-    return subject.compilation ? "A compilation, many artists" : "No artist named";
+    return subject.compilation
+      ? "Not available for a compilation, which has many artists."
+      : "No artist is named.";
   if (t === "album")
-    return subject.held === "artist" ? "Open one of their albums" : "No album named";
+    return subject.held === "artist"
+      ? "Only for an album. Open one from the Discography on the Artist tab."
+      : "No album is named.";
   return "Only for the playing track. The follow button at the top right goes back to it.";
 }
 

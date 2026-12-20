@@ -38,7 +38,7 @@ const DISCOGS: SecretKeySpec & { id: "discogsToken" } = {
     ),
   remove: () => tt.setDiscogsToken(null).then(() => {}),
   removeQuestion:
-    "Remove your Discogs token? Pressing details are no longer shown until you add it again.",
+    "Remove your Discogs token? Edition details won't be shown until you add it again.",
 };
 
 export function DiscogsTokenRow({ lookups }: { lookups: boolean }): React.JSX.Element {
