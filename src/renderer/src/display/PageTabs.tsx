@@ -90,3 +90,12 @@ export function PageTabs<T extends string>({
 export const PANEL_EDGE_PX = 12;
 export const PANEL_BODY =
   "fade-edges min-h-0 overflow-y-auto overscroll-contain px-2 py-3 [--fade-top-solid:12px] [--fade-bottom:12px]";
+/** The list's bodies (display/PageList, display/PagePlaylists): its rows apart, or its cards; the
+ *  panel 60% of a wide screen (never under 36rem, at most 60rem): five cards across on an 11-inch
+ *  tablet in landscape, six on a 13-inch, four in portrait, two on a phone, so more than one row
+ *  shows on a short screen. */
+export const PANEL_ROWS = cx(PANEL_BODY, "space-y-1.5");
+export const PANEL_CARDS = cx(
+  PANEL_BODY,
+  "grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-2.5",
+);
