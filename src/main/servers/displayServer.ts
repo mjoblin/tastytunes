@@ -291,7 +291,7 @@ const TYPES: Record<string, string> = {
 const NO_ADDRESS = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TastyTunes</title><body style="font:16px system-ui;background:#111;color:#ddd;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><p>Open the address shown in TastyTunes, in Settings › Second screen.</p></body>`;
 
 /** The pushes that can change what a screen may do: the switches (settings), the source and its
- *  controls, the volume, the queue, the connection, and for presets and the sleeping screen the
+ *  controls, the volume and the streamer's own limit on it (zone audio), the queue, the connection, and for presets and the sleeping screen the
  *  presets, the playlists and a playlist's loading, the favorites, the power, what is held, a recall's answer and
  *  a wake, and the sleep timer. */
 const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
@@ -300,6 +300,7 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "playState",
   "nowPlaying",
   "zoneState",
+  "zoneAudio",
   "queue",
   "presets",
   "playlists",

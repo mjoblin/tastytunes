@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { raisePace } from "@/lib/volumePace";
 import { Slider } from "../controls/Slider";
+import { volumeCeiling } from "@shared/volumeCeiling";
 
 /** Accumulate trackpad/wheel deltas into discrete volume nudges. A raise is paced as a held key's
  *  is (lib/volumePace): a wheel or a trackpad flick keeps delivering long after the hand stops, so
@@ -56,7 +57,10 @@ export interface VolumeSliderControl {
 export function useVolumeSlider(): VolumeSliderControl {
   const percent = useStore((s) => s.zoneState?.volume_percent);
   const step = useStore((s) => s.zoneState?.volume_step);
-  const volumeLimit = useStore((s) => s.settings.volumeLimitPercent);
+  // the slider ends where the streamer will stop: the app's limit or its own, the lower
+  const volumeLimit = useStore((s) =>
+    volumeCeiling(s.settings.volumeLimitPercent, s.zoneAudio?.volume_limit_percent),
+  );
   const [scrub, setScrub] = useState<number | null>(null);
   // Level we just committed, held until the device echoes it back — otherwise
   // the slider snaps to the stale reported volume for a beat after release.
