@@ -588,12 +588,13 @@ img {
   animation: spin 1.2s linear infinite;
 }
 
-/* playing preset tile: gold ring + a soft steady bloom */
+/* playing tile or card: gold ring + a soft steady bloom (taken down the row's notch: 1.5px at 0.55
+   in place of 2px at 0.9, the bloom halved; the light theme keeps its own ring below) */
 .tile-playing {
   box-shadow:
-    0 0 0 2px rgb(var(--gold-rgb) / 0.9),
-    0 0 26px rgb(var(--gold-rgb) / 0.32),
-    0 0 62px 12px rgb(var(--gold-rgb) / 0.2);
+    0 0 0 1.5px rgb(var(--gold-rgb) / 0.55),
+    0 0 26px rgb(var(--gold-rgb) / 0.16),
+    0 0 62px 12px rgb(var(--gold-rgb) / 0.1);
 }
 
 /* subtler variant for rows in dense lists (queue, sources): a finer, softer ring than the tile's,
