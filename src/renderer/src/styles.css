@@ -841,6 +841,11 @@ img {
   pointer-events: none;
   animation: tap-tip-in 0.14s ease-out;
 }
+/* a finger touching the page: the hover tips held back, so a tapped thing shows the bubble alone
+   (an iPad keeps what a finger touched hovered); a mouse moving brings them back */
+:root[data-touch-tips] [data-tip]::after {
+  content: none;
+}
 @keyframes tap-tip-in {
   from {
     opacity: 0;
