@@ -8,7 +8,6 @@ import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
 import { yearsAgoText } from "@/lib/yearsAgo";
 import { HeaderChip } from "@/components/chrome/Chrome";
-import { AlbumNeighbors } from "@/components/overlays/AlbumNeighbors";
 import { ArtistFactLines, ArtistLogoMark } from "@/components/media/ArtistAbout";
 
 /**
@@ -289,26 +288,21 @@ export function TrackNotesText({
 
 /**
  * An album's notes under the surface's own heading: its facts (year, kind, label), its genres, its
- * summary, the albums before and after it, and its credits. With no summary linked, a line saying
+ * summary and its credits. With no summary linked, a line saying
  * so unless quiet.
  */
 export function AlbumNotesText({
   info,
-  artist,
   head,
   quiet = false,
   facts: withFacts = true,
-  neighbors = true,
 }: {
   info: AlbumInfo;
-  artist: string | null;
   head?: React.ReactNode;
   quiet?: boolean;
   /** Its year, kind and label in a line: none where the surface already says them (the Liner
    *  Notes Album tab's etched line). */
   facts?: boolean;
-  /** The albums before and after it: none where the surface shows the artist's run itself. */
-  neighbors?: boolean;
 }): React.JSX.Element {
   const facts = withFacts ? albumFactsLine(info) : null;
   return (
@@ -348,7 +342,6 @@ export function AlbumNotesText({
           </p>
         )
       )}
-      {neighbors && <AlbumNeighbors info={info} artist={artist} />}
       {info.credits.length > 0 && <CreditGroup label="credits" credits={info.credits} />}
     </>
   );
