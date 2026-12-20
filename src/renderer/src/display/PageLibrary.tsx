@@ -575,9 +575,11 @@ function AlbumCard({
     >
       <div
         className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil ring-1",
+          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil",
           CARD_SHADOW,
-          playing ? "ring-gold/70" : "ring-edge2",
+          // the playing album's ring the window's playing card and row wear (styles.css
+          // .tile-playing): 1.5px at 0.55
+          playing ? "ring-[1.5px] ring-gold/55" : "ring-1 ring-edge2",
         )}
       >
         <ArtImage
