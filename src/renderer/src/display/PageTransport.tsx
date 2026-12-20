@@ -30,6 +30,7 @@ import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageS
 import { ListPanel, askListTab, listButton, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
+import { PowerCorner } from "./PowerCorner";
 
 /**
  * CONTROLS ON THE OTHER SCREENS, THE PAGE'S HALF (0.17.0): previous, play or pause, and next, low
@@ -105,13 +106,13 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
 }
 
 /** THE ROW KEPT TO THE BOTTOM on a screen the fader can stand on (Volume side: Bottom): the list's
- *  button is in the corner (useCornerList), so the volume and mute stand left of the transport and
- *  the sleep timer and power right of it, in two columns of one width, play in the middle under
- *  the seek bar. The volume is the wider at 232 (mute 56, a gap of 8, the capsule 168), the
- *  transport 200: two columns of 232, the transport and two gaps of 24 are 712, with the strip's
- *  16 either side 744, an iPad mini held upright; from 776 the row's usual gap of 40. Narrower
- *  than 744 (a small tablet upright), the transport on its own line and the volume, the sleep timer
- *  and power under it. */
+ *  button is in the corner (useCornerList) and power and the sleep timer in the bottom-right corner
+ *  (PowerCorner), so the volume and mute stand at the left edge, mute under Liner Notes, and play
+ *  in the middle under the seek bar, in two columns of one width either side of the transport. The
+ *  volume is 232 (mute 56, a gap of 8, the capsule 168), the transport 200: two columns of 232, the
+ *  transport and two gaps of 24 are 712, with the strip's 16 either side 744, an iPad mini held
+ *  upright; from 776 the row's usual gap of 40. Narrower than 744 (a small tablet upright), the
+ *  transport on its own line and the volume under it. */
 const BOTTOM_ROW =
   "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:grid-cols-[1fr_auto_1fr] min-[776px]:gap-x-10";
 
@@ -193,24 +194,23 @@ export function PageTransport({
   const vol = useVolume();
   const volumeFade = useFadePresence(volumeOpen && vol != null, { rise: true });
   // ON A SCREEN TALL ENOUGH (0.18.0-rc.5, display/VolumeFader useSideVolume): the volume stands
-  // at one side as a fader on the side this screen keeps, mute, the sleep timer and power under it;
-  // the list's button in the corner beside Liner Notes (useCornerList); the row the transport alone.
-  // Kept to the bottom, the volume, mute, the sleep timer and power are the row's as before the
-  // fader, the list's button still in the corner (faderScreen)
+  // at one side as a fader on the side this screen keeps, mute under it; the list's button in the
+  // corner beside Liner Notes (useCornerList); the row the transport alone. Kept to the bottom, the
+  // volume and mute are the row's, at its left edge. Either way power and the sleep timer stand in
+  // the bottom-right corner (PowerCorner), the list's button in its corner too (faderScreen)
   const [side] = useVolumeSide();
   const faderSide = side === "left" ? "left" : "right";
   const sideVolume = useSideVolume(remote ?? false);
   const faderScreen = useFaderScreen(remote ?? false);
-  // kept to the bottom on a fader's screen: the volume left of the transport, the sleep timer and
-  // power right of it, play in the middle under the seek bar (BOTTOM_ROW)
+  // kept to the bottom on a fader's screen: the volume at the left edge, play in the middle under
+  // the seek bar (BOTTOM_ROW)
   const keptBottom = faderScreen && !sideVolume;
-  // the sleep timer's sheet over the moon beside power, growing toward the middle, where it stands
-  // there
-  const overSideAt = useSheetOverSide(moon, sleepOpen && sideVolume, faderSide);
+  // the sleep timer's sheet over the moon beside power in the corner, growing toward the middle
+  const overSideAt = useSheetOverSide(moon, sleepOpen && faderScreen, "right");
   // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
   // choice the app didn't do
   const [hint, say] = useLine();
-  // power's own line where it stands at the side (VolumeFader), said beside it where there is
+  // power's own line where it stands in the corner (PowerCorner), said beside it where there is
   // the room (POWER_NOTE_ROOM), else over the buttons as every other line is
   const [powerHint, sayPower] = useLine();
   const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
@@ -328,8 +328,13 @@ export function PageTransport({
           vol={vol}
           side={faderSide}
           shown={shown && !queueOpen}
-          // the sleep timer and power under mute, out of the row, which is the transport alone,
-          // centred under the seek bar
+          standby={control.standby === true}
+        />
+      )}
+      {faderScreen && (
+        // power and the sleep timer bottom-right whichever side the volume keeps, out of the row
+        <PowerCorner
+          shown={shown}
           sleep={sleep ? moonDisc("side") : null}
           power={control.standby ? <PowerDisc live={shown} say={sayPower} /> : null}
           powerNote={powerHint}
@@ -339,7 +344,7 @@ export function PageTransport({
         <SleepSheet
           sleep={sleep}
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
-          at={sideVolume ? overSideAt : sheetAt}
+          at={faderScreen ? overSideAt : sheetAt}
           open={sleepOpen}
           faded={sleepFade.faded}
           onClose={() => onSleep(false)}
@@ -395,7 +400,7 @@ export function PageTransport({
         >
           {!overSheet && hintLine}
           {/* power's line where there isn't the room beside it: a narrow screen held upright */}
-          {!overSheet && sideVolume && powerHint && (
+          {!overSheet && faderScreen && powerHint && (
             <div
               data-page-hold-hint
               className={cx(HINT_PILL, "whitespace-nowrap min-[888px]:hidden")}
@@ -504,14 +509,14 @@ export function PageTransport({
                     {listButton(control, queueOpen, 22).icon}
                   </Disc>
                 )}
-                {/* kept to the bottom, the volume and mute left of the transport, its column's end
-                    beside previous */}
+                {/* kept to the bottom, the volume and mute at the left edge, mute's face centred
+                    under Liner Notes (its button's padding of 4 drawn back past the strip's 16) */}
                 {vol && keptBottom && (
                   <VolumeRow
                     vol={vol}
                     open={volumeOpen}
                     onVolume={(o) => onVolume?.(o)}
-                    className="justify-self-end max-[744px]:order-2"
+                    className="justify-self-start max-[744px]:order-2 min-[744px]:-ml-1"
                   />
                 )}
                 {/* previous, play or pause, and next always in their places, a disc the source can't
@@ -574,16 +579,10 @@ export function PageTransport({
                       // kept to the bottom, they stand left of the transport (above)
                       <VolumeRow vol={vol} open={volumeOpen} onVolume={(o) => onVolume?.(o)} />
                     )}
-                    {/* the sleep timer and standby at the end, as in the window's playback bar;
-                        with the volume at the side, both stand under mute there (VolumeFader) */}
-                    {!sideVolume && (sleep || control.standby) && (
-                      <div
-                        data-page-power
-                        className={cx(
-                          "flex items-center gap-2",
-                          keptBottom && "justify-self-start max-[744px]:order-3",
-                        )}
-                      >
+                    {/* the sleep timer and standby at the end, as in the window's playback bar; on a
+                        fader's screen both stand in the corner (PowerCorner) */}
+                    {!faderScreen && (sleep || control.standby) && (
+                      <div data-page-power className="flex items-center gap-2">
                         {moonDisc("side")}
                         {control.standby && <PowerDisc live={shown} say={say} />}
                       </div>

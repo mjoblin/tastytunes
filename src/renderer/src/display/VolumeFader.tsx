@@ -4,7 +4,7 @@ import type { DisplayControl } from "@shared/displayControl";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { cx } from "@/lib/format";
 import { DialStep } from "./PageVolume";
-import { HINT_PILL, MuteDisc } from "./pagePress";
+import { MuteDisc } from "./pagePress";
 import { useVolumeAsk } from "./VolumeRing";
 import { faderNotches, useFaderRoom } from "./faderNotches";
 import { useVolume } from "./control";
@@ -23,9 +23,9 @@ import { useVolumeSide } from "./controlSettings";
  * report a faint mark until it catches up, and what is owed sent as counted steps at the ring's
  * pace, so main's one command path and its limit apply (decisions/0017, 0018). Which side it stands
  * on is the screen's own setting (display/pageSettings volumeSide), every screen starting on the
- * right. Its lowest button, power, on the play row's line, the fader reaching up toward the corner
+ * right. Its lowest button on the play row's line, the fader reaching up toward the corner
  * buttons, its own shape apart from the cover's; the strip of buttons keeps clear of it
- * (PageTransport). It steps aside while the list or the sleep timer's sheet is open; the Sleeve's
+ * (PageTransport). Power and the sleep timer stand bottom-right on either side (PowerCorner). It steps aside while the list or the sleep timer's sheet is open; the Sleeve's
  * words step back while the buttons show, so it never meets them.
  */
 /** Whether this screen is one the fader can stand on: tall enough (FADER_ROOM), not in a phone's
@@ -38,8 +38,8 @@ export function useFaderScreen(remote: boolean): boolean {
   return !phone && !remote && room && vol != null;
 }
 
-/** Whether this screen draws the volume at the side (the fader, mute, the sleep timer and power
- *  there; the row the transport alone): a fader's screen kept to the left or the right, the bottom
+/** Whether this screen draws the volume at the side (the fader and mute there, power and the sleep
+ *  timer in the corner, PowerCorner; the row the transport alone): a fader's screen kept to the left or the right, the bottom
  *  keeping them all in the row as before the fader. One rule for the row (PageTransport) and the
  *  fader. */
 export function useSideVolume(remote: boolean): boolean {
@@ -51,20 +51,16 @@ export function VolumeFader({
   vol,
   side,
   shown,
-  sleep,
-  power,
-  powerNote,
+  standby,
 }: {
   vol: NonNullable<DisplayControl["volume"]>;
   side: FaderSide;
   /** The page's buttons show, and nothing is open over them: the fader takes touches. */
   shown: boolean;
-  /** Under mute, where the app has one: the sleep timer's moon (PageTransport), out of the row. */
-  sleep?: React.ReactNode;
-  /** Under that, where the streamer has a standby: power, out of the row. */
-  power?: React.ReactNode;
-  /** What a press on power is doing ("Hold to put the streamer in standby"), said beside it. */
-  powerNote?: string | null;
+  /** The streamer has a standby: power's slot under mute is kept, power standing there in the
+   *  corner on the right (PowerCorner) and the same room left empty on the left, so the two sides
+   *  mirror. Without one, mute is the column's foot, on the play row's line. */
+  standby: boolean;
 }): React.JSX.Element {
   const level = vol.percent ?? null;
   const limit = vol.limit ?? null;
@@ -100,16 +96,16 @@ export function VolumeFader({
   // nothing glides under a finger: the fill follows it in the same frame
   const glide = ask.held() ? "" : "transition-[height] duration-200";
   return (
-    // the fader with mute, the sleep timer and power under it, one group. OVER THE STRIP: the
+    // the fader with mute under it, one group. OVER THE STRIP: the
     // buttons' strip spans the screen's width along the foot (z-46, PageTransport) and mute reaches
     // down into its band, where a touch met the strip's empty middle, not mute, and put the
     // buttons away; one level up, the group takes its own touches
     <div
       data-page-volume-fader={side}
       className={cx(
-        // ITS LOWEST BUTTON ON THE PLAY ROW'S LINE: the group stands where the strip of buttons
+        // ITS LOWEST SLOT ON THE PLAY ROW'S LINE: the group stands where the strip of buttons
         // does, on the same lift (higher over a scene, --page-transport-lift), 8 points up, so
-        // power's 64-point button (mute's, with no power) is centred on the row's 80 (play's 72
+        // power's 64-point slot (mute's, with no standby) is centred on the row's 80 (play's 72
         // and its padding); the fader reaches up from there to 48 points under the corner buttons
         "absolute bottom-[calc(env(safe-area-inset-bottom,0px)+var(--page-transport-lift,0.75rem)+8px)] z-[47] flex flex-col items-center gap-3 transition-opacity duration-300 select-none",
         // centred on its line (below), whatever the group's width: mute's tap padding makes it 64
@@ -125,18 +121,18 @@ export function VolumeFader({
       <div
         data-page-volume-column
         // what stands under the column, each round button 64 with its 12-point gap: mute, and
-        // power (the sleep timer stands beside power, not under it)
+        // power's slot (power itself in the corner, PowerCorner)
         style={
           {
-            "--fader-below": `${76 * (1 + (power ? 1 : 0))}px`,
+            "--fader-below": `${76 * (1 + (standby ? 1 : 0))}px`,
           } as React.CSSProperties
         }
         className={cx(
           "flex w-14 flex-col items-center rounded-full bg-panel/85 pt-2 pb-0.5 shadow-lg ring-1 ring-edge backdrop-blur",
           // sideways the most of the height it can take, from the group's foot on the row's line
           // up to 48 points under the corner buttons, less what stands under the column
-          // (--fader-below: the mini's 744 gives the column 452 with mute and power under it, the
-          // sleep timer beside power);
+          // (--fader-below: the mini's 744 gives the column 452 with mute and power's slot under
+          // it);
           // upright about the cover's
           "h-[min(62dvh,calc(100dvh-env(safe-area-inset-top,0px)-1rem-var(--page-corner)-48px-env(safe-area-inset-bottom,0px)-var(--page-transport-lift,0.75rem)-8px-var(--fader-below)),40rem)] portrait:h-[min(40dvh,35rem)]",
         )}
@@ -215,42 +211,12 @@ export function VolumeFader({
           <Minus size={18} />
         </DialStep>
       </div>
-      {/* mute under the fader, out of the row: all of the volume in one place. The foot, on the
-          play row's line: power, else mute; the sleep timer beside it toward the screen's middle
-          (left of it on the right, right of it on the left), out of the column's width so the
-          column keeps the corner's centre line, and power's line out past that */}
-      {power ? <MuteDisc muted={muted} size="side" /> : null}
-      <div className="relative">
-        {power ?? <MuteDisc muted={muted} size="side" />}
-        <div
-          className={cx(
-            "absolute top-1/2 flex -translate-y-1/2 items-center gap-3",
-            side === "right" ? "right-full mr-3 flex-row-reverse" : "left-full ml-3",
-          )}
-        >
-          {sleep}
-          {/* POWER'S LINE, where there is the room between the row (the transport alone, 224
-              points, centred) and the sleep timer (a screen 888 points wide or more: both iPads
-              sideways, the 13-inch upright), wrapping to the room it has; else said over the
-              buttons (PageTransport) */}
-          {power && (
-            <div aria-live="polite" className="pointer-events-none hidden min-[888px]:block">
-              {powerNote && (
-                <div
-                  data-page-hold-hint
-                  className={cx(
-                    HINT_PILL,
-                    "w-max max-w-[calc(50vw-16rem-var(--page-corner)/2)]",
-                    side === "right" ? "text-right" : "text-left",
-                  )}
-                >
-                  {powerNote}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
+      {/* mute under the fader, out of the row: all of the volume in one place. Under it power's
+          slot on the play row's line, power itself in the corner (PowerCorner), on the right
+          standing there and on the left the room kept empty, so the sides mirror; with no standby
+          mute is the foot */}
+      <MuteDisc muted={muted} size="side" />
+      {standby && <div aria-hidden className="h-16 w-16" />}
     </div>
   );
 }
