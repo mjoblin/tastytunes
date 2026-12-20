@@ -21,7 +21,9 @@ describe("what the page says of keeping its screen on", () => {
     expect(awakeWords(true, "lock")).toBeNull();
     expect(awakeWords(true, "waiting")).toBe("Tap the page once to start it.");
     expect(awakeWords(true, "waiting", false)).toBe("Click the page once to start it.");
-    expect(awakeWords(true, "unable")).toBe("This browser can't keep the screen on.");
+    expect(awakeWords(true, "unable")).toBe(
+      "This browser can't keep the screen on. Set the screen to stay on in this device's settings instead.",
+    );
     // no hold wanted (the music stopped): never seen, an open panel taking it again
     expect(awakeWords(true, null)).toBeNull();
     expect(awakeWords(false, "video")).toBeNull();

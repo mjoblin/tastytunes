@@ -33,7 +33,7 @@ export const awakeWords = (on: boolean, how: AwakeHow | null, touchScreen = true
     : how === "waiting"
       ? `${touchScreen ? "Tap" : "Click"} the page once to start it.`
       : how === "unable"
-        ? "This browser can't keep the screen on."
+        ? "This browser can't keep the screen on. Set the screen to stay on in this device's settings instead."
         : null;
 
 /** The cue on the page itself (display/PageAwake AwakeCue): while the hold waits for a tap and the
