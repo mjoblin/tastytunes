@@ -10,7 +10,7 @@ import type {
 } from "@shared/displayControl";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
-import { CloseButton } from "@/components/controls/CloseButton";
+import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
 import { Chip } from "@/components/chrome/Chrome";
 import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -149,8 +149,6 @@ export function ListPanel({
     keepListView(showing, next);
     setViews((v) => ({ ...v, [showing]: next }));
   };
-  const square =
-    "grid h-11 w-11 shrink-0 place-items-center rounded-lg text-dim motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]";
   // the playing one, which each tab's rows land on as they open: the target button takes the list
   // back to it after a finger has scrolled away, gliding there unless motion is reduced; shown
   // while the tab has one playing (never following on its own: the list never moves under a finger)
@@ -194,6 +192,8 @@ export function ListPanel({
               {LIST_TABS.find((t) => t.id === showing)?.label}
             </span>
           )}
+          {/* the header's buttons the close's ringed disc, so the three read as one set, evenly
+              apart (a plain glyph beside a disc read as nearer the disc) */}
           {locate && somethingPlaying && (
             <button
               type="button"
@@ -202,7 +202,7 @@ export function ListPanel({
               onClick={() =>
                 scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth")
               }
-              className={square}
+              className={PAGE_DISC}
             >
               <Crosshair size={20} />
             </button>
@@ -212,7 +212,7 @@ export function ListPanel({
             data-page-list-view={view}
             aria-label={view === "cards" ? "View as rows" : "View as cards"}
             onClick={flip}
-            className={square}
+            className={PAGE_DISC}
           >
             {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
           </button>

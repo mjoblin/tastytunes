@@ -2,6 +2,11 @@ import { X } from "lucide-react";
 import { cx } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 
+/** A second screen's round button at a finger's size (44 px): the ringed disc the close is, and
+ *  the buttons beside it in a panel's header (display/PageList), so they read as one set. */
+export const PAGE_DISC =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]";
+
 /**
  * The one dismiss-a-surface control: a circular close "x" with the app's
  * standard hover fill. Every modal / panel / overlay / mini-player close uses
@@ -49,7 +54,7 @@ export function CloseButton({
         {...attrs}
         className={cx(
           pageSize === "lg"
-            ? "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]"
+            ? PAGE_DISC
             : "relative grid h-8 w-8 shrink-0 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent] after:absolute after:-inset-1.5 after:content-['']",
           className,
         )}
