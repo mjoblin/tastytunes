@@ -5,7 +5,7 @@ import type { ReleaseScan } from "@shared/model";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { ModalShell } from "@/components/chrome/Overlay";
-import { CloseButton } from "@/components/controls/CloseButton";
+import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { preloadScans, scanName, useScanPicture } from "./scans";
 
@@ -163,10 +163,7 @@ function Turn({
         aria-label={dir === "back" ? "Previous pages" : "Next pages"}
         className="flex-none w-12 grid place-items-center disabled:opacity-30 disabled:pointer-events-none [-webkit-tap-highlight-color:transparent]"
       >
-        <span
-          data-turn-disc
-          className="grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur motion-safe:active:scale-90"
-        >
+        <span data-turn-disc className={PAGE_DISC}>
           {glyph}
         </span>
       </button>

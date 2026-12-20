@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { BookOpen, ChevronLeft, Disc3, UserRound } from "lucide-react";
-import { CloseButton } from "@/components/controls/CloseButton";
+import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
 import { SurfaceBoundary } from "@/components/chrome/SurfaceBoundary";
 import { useStore, type NavEntry } from "@/store";
 import { cx, deriveNowPlaying } from "@/lib/format";
@@ -337,7 +337,8 @@ function SheetBack({ screen }: { screen: Sheet }): React.JSX.Element | null {
       onClick={goBack}
       className={cx(
         // the close's disc at the left: a finger's round 44, 12px clear of the title
-        "absolute z-10 grid h-11 w-11 place-items-center rounded-full bg-panel/85 text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-90 transition-transform",
+        PAGE_DISC,
+        "absolute z-10 transition-transform",
         SHEET_CLOSE_TOP,
         screen === "liner-notes"
           ? "left-[calc(max(var(--sheet-side),calc((100%_-_820px)/2))_-_3.5rem)]"

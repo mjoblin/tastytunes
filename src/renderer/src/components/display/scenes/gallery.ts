@@ -8,8 +8,8 @@ import { clamp, ellipsize, mix, rgb, rgba, wrap } from "./lib";
  * song's own loudness), the poster (every track's loudness as one drawing, the playing one in
  * gold with a dot where it is), the booklet (its scans two at a time, turning by themselves), the
  * artist (their mark and a line of who they are), the wall (their albums, the ones you have lit,
- * the playing one ringed) and one thing you may not know. Each holds a while and gives way to the
- * next; a moment with nothing to show is skipped; a new track returns to the sleeve. The Liner
+ * the playing one ringed). Each holds a while and gives way to the next; a moment with nothing to
+ * show is skipped; a new track returns to the sleeve. The Liner
  * Notes screen's Gallery tab steps through them by hand. Reduced motion cuts instead of fading.
  */
 export const GALLERY_KEY: SceneKey = {

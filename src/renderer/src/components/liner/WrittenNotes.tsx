@@ -265,11 +265,9 @@ export function AlbumAbout({
           run's (AlbumRun) */}
       <AlbumNotesText
         info={info}
-        artist={names?.artist ?? null}
         quiet
         // the facts line where it says something new (components/liner/albumFacts)
         facts={showsAlbumFacts(!!copy, info)}
-        neighbors={false}
       />
       {asked.partial && <PartialNote />}
       <AlbumRun
