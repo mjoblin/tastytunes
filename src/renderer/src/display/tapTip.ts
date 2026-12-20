@@ -6,8 +6,14 @@
  * a heading), or on a control that can't act now (a dimmed tab), shows its tip in a bubble for
  * TAP_TIP_MS, over the thing where there is room, else under it, kept inside the screen. Anything
  * that acts on a tap keeps acting. The next tap anywhere, or a scroll, puts it away. The page's own
- * taps reach it (display/fastTap), so only a finger's.
+ * taps reach it (display/fastTap), so only a finger's. While a finger is what touches the page, the
+ * hover tips stay away (TOUCH_TIPS on the root, styles.css): an iPad keeps a touched thing hovered,
+ * so a tapped bar showed its hover tip and the bubble both; a mouse or a trackpad moving brings them
+ * back (an iPad with a trackpad case).
  */
+
+/** Set on the page's root while a finger is what touches it: the hover tips held back. */
+export const TOUCH_TIPS = "data-touch-tips";
 
 /** How long a tapped tip shows. */
 export const TAP_TIP_MS = 3_000;
@@ -90,12 +96,21 @@ export function installTapTip(doc: Document = document): {
     bubble = b;
     timer = setTimeout(hide, TAP_TIP_MS);
   };
+  // a finger down: the hover tips held back; a mouse or trackpad moving: back again
+  const touched = (): void => doc.documentElement.setAttribute(TOUCH_TIPS, "");
+  const pointed = (e: PointerEvent): void => {
+    if (e.pointerType === "mouse") doc.documentElement.removeAttribute(TOUCH_TIPS);
+  };
   doc.addEventListener("scroll", hide, { capture: true, passive: true });
+  doc.addEventListener("touchstart", touched, { capture: true, passive: true });
+  doc.addEventListener("pointermove", pointed, { capture: true, passive: true });
   return {
     tapped,
     uninstall: () => {
       hide();
       doc.removeEventListener("scroll", hide, { capture: true });
+      doc.removeEventListener("touchstart", touched, { capture: true });
+      doc.removeEventListener("pointermove", pointed, { capture: true });
     },
   };
 }
