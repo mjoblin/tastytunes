@@ -1513,6 +1513,17 @@ html [data-text-peek-host]:has([data-text-peek]) {
     opacity: 0;
   }
 }
+/* and wherever the volume stands at a side (display/VolumeFader), sideways too: its column's foot,
+   power or mute, stands in the corner the clock or a scene's caption keeps, so they step back while
+   the buttons show */
+.display-page:has([data-page-volume-fader]) [data-display-caption],
+.display-page:has([data-page-volume-fader]) [data-display-clock] {
+  transition: opacity 300ms ease;
+}
+.display-page:has([data-page-volume-fader]) [data-controls-shown] [data-display-caption],
+.display-page:has([data-page-volume-fader]) [data-controls-shown] [data-display-clock] {
+  opacity: 0;
+}
 /* the clock on, the lyric line keeps clear of its corner on every screen the Sleeve lays out for a
    tablet (it shares the clock's band, centered; a long line reached the clock on a narrow one) */
 @media not all and (max-width: 520px) and (orientation: portrait) {
