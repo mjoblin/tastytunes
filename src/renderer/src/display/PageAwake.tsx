@@ -25,7 +25,10 @@ export function AwakeSetting({ how }: { how: AwakeHow | null }): React.JSX.Eleme
             Keep the screen on
           </label>
           {now && (
-            <span data-page-awake-state={how ?? "off"} className="text-[12.5px] text-faint">
+            <span
+              data-page-awake-state={how ?? "off"}
+              className="max-w-[18rem] text-right text-[12.5px] text-faint"
+            >
               {now}
             </span>
           )}

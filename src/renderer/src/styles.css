@@ -822,6 +822,35 @@ img {
   z-index: 60;
   transition: opacity 0.12s ease;
 }
+/* A TIP A FINGER CAN SEE (display/tapTip): a tapped tip in a bubble on a second screen, the
+   hover tip's face at a size read from a step back, placed by the page inside the screen */
+.tap-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-raised);
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px var(--color-edge2),
+    0 8px 24px rgb(0 0 0 / 0.35);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: tap-tip-in 0.14s ease-out;
+}
+@keyframes tap-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tap-tip {
+    animation: none;
+  }
+}
 [data-tip]:hover::after,
 :root[data-keyboard-nav] [data-tip]:focus-visible::after {
   opacity: 1;

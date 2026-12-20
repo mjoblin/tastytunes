@@ -50,8 +50,12 @@ export const tapsItself = (t: TouchFacts): boolean =>
 export const LEFT_NATIVE =
   'input, textarea, select, label, [contenteditable="true"], [role="slider"], [data-page-seek], [data-page-hold]';
 
-/** Presses a second screen's taps itself (see above); the uninstall. */
-export function installFastTap(doc: Document = document): () => void {
+/** Presses a second screen's taps itself (see above), each told to `onTap` first (a tip a finger
+ *  can see, display/tapTip); the uninstall. */
+export function installFastTap(
+  doc: Document = document,
+  onTap?: (el: Element) => void,
+): () => void {
   let start: {
     fromX: number;
     fromY: number;
@@ -98,6 +102,8 @@ export function installFastTap(doc: Document = document): () => void {
     if (!el) return;
     // no mouse emulation, so no hover and no click held back; the page's own click instead
     e.preventDefault();
+    // a tipped thing with no action of its own shows its tip (display/tapTip), a dimmed one too
+    onTap?.(el);
     // a field's keyboard is its own to put away (FilterInput blurs on a press outside its box,
     // pointer events untouched here): blurring it here too took its own clear for outside
     // a disabled button takes no click, as the browser's own wouldn't give it one

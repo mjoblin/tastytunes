@@ -242,6 +242,13 @@ export function ScenePanel({
                       below), padded as a touch row is on both sides so the button sits evenly */}
                   {keptHere && (
                     <div className="border-t border-edge py-3.5">
+                      {/* what the button undoes: a setting changed on a screen is its own */}
+                      <p
+                        data-page-app-settings-line
+                        className="mb-2.5 text-[13px] leading-snug text-faint"
+                      >
+                        Settings changed here apply to this screen only.
+                      </p>
                       <HeaderChip
                         type="button"
                         data-page-app-settings

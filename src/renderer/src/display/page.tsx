@@ -56,6 +56,7 @@ import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
+import { installTapTip } from "./tapTip";
 import { useTouchShown } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
@@ -480,8 +481,9 @@ function useLasting(on: boolean, ms: number): boolean {
 // before the first render: Display mode reads it as it mounts (it asks for full screen only in
 // the app's window)
 document.documentElement.classList.add("display-page");
-// a finger's tap pressed by the page itself, never held back for a second (display/fastTap)
-installFastTap();
+// a finger's tap pressed by the page itself, never held back for a second (display/fastTap), and
+// a tap on a tipped thing with no action of its own shows its tip (display/tapTip)
+installFastTap(document, installTapTip().tapped);
 tt.onPush((msg) => {
   if (msg.kind === "settings") hearApp(msg.settings);
   useStore
