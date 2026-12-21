@@ -1,6 +1,6 @@
 import { knownServerHost } from "../media/upnpBrowser";
 import { loggedFetch } from "../netlog";
-import { allowed, localOnly } from "./fetchGuard";
+import { allowed, localOnly, streamerCommand } from "./fetchGuard";
 import { askPaused, pauseOfUrl } from "./servicePause";
 import { mediaType } from "@shared/keys";
 import { pictureType } from "@shared/pictureType";
@@ -14,7 +14,9 @@ import { pictureType } from "@shared/pictureType";
  * a media server's the app knows (lookups/fetchGuard); an address on the internet is
  * fetched as before. A redirect is followed by hand so every hop is checked, the answer
  * must be a picture (by its type, or by its first bytes when a server calls it
- * octet-stream), and it is refused past the size limit before it is all read.
+ * octet-stream), and it is refused past the size limit before it is all read. No hop is ever a
+ * StreamMagic command, on the streamer's own trusted host least of all: a GET there acts, and a
+ * picture's address can come from outside (a server's answer, a redirect).
  * ONE HOME FOR EVERY PICTURE FETCH: the thumbnails behind the tt-art scheme fetched their
  * origin with a bare fetch, any URL, uncapped, and stored whatever came; they now come
  * through fetchPicture too, with their own limits.
@@ -226,7 +228,7 @@ async function fetchHops(
   const deadline = Date.now() + limits.timeoutMs;
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!(await allowed(url, trusted))) return miss("not allowed");
+    if (streamerCommand(url) || !(await allowed(url, trusted))) return miss("not allowed");
     const here = url;
     // a hop that leaves the local network is always logged: the requests console lists every
     // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it). A hop

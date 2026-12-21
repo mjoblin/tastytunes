@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A picture that isn't there (an internet address's 404) is answered so again a while without
 // asking; a failure, and the local network, are always asked again.
-vi.mock("./fetchGuard", () => ({
+vi.mock("./fetchGuard", async (importActual) => ({
+  ...(await importActual<typeof import("./fetchGuard")>()),
   allowed: () => Promise.resolve(true),
   localOnly: (host: string) => host.startsWith("192.168."),
 }));
@@ -60,6 +61,30 @@ describe("a picture that isn't there", () => {
     await fetchPicture(nas, trustsNas, limits);
     await fetchPicture(nas, trustsNas, limits);
     expect(asked).toHaveLength(2);
+  });
+});
+
+// The streamer acts on a GET of its command path, and its host is trusted for its pictures.
+describe("a StreamMagic command given as a picture's address", () => {
+  const evo = (host: string): boolean => host === "192.168.1.5";
+  const command = "http://192.168.1.5/smoip/zone/state?volume_percent=100";
+
+  it("is never asked for, and says so", async () => {
+    status = 200;
+    expect(await fetchPicture(command, evo, limits)).toBeNull();
+    expect(asked).toEqual([]);
+    const { whyMissing } = await import("./artFetch");
+    expect(whyMissing(command)).toBe("not allowed");
+  });
+
+  it("is never followed to from a redirect", async () => {
+    vi.stubGlobal("fetch", (url: string | URL) => {
+      asked.push(String(url));
+      return Promise.resolve(new Response(null, { status: 302, headers: { location: command } }));
+    });
+    const cover = "https://covers.example/a.jpg";
+    expect(await fetchPicture(cover, evo, limits)).toBeNull();
+    expect(asked).toEqual([cover]);
   });
 });
 

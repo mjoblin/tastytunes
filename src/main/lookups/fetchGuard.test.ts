@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowed, localOnly, privateAddress, v6Groups } from "./fetchGuard";
+import { allowed, localOnly, privateAddress, streamerCommand, v6Groups } from "./fetchGuard";
 
 describe("v6Groups", () => {
   it("reads the compressed, dotted and expanded forms alike", () => {
@@ -16,6 +16,27 @@ describe("v6Groups", () => {
     expect(v6Groups("gggg::1")).toBeNull();
     expect(v6Groups("1:2:3:4:5:6:7")).toBeNull();
     expect(v6Groups("::ffff:300.0.0.1")).toBeNull();
+  });
+});
+
+describe("streamerCommand", () => {
+  it("knows a StreamMagic command however its path is spelled", () => {
+    for (const path of [
+      "/smoip/zone/state?volume_percent=100",
+      "/SMOIP/zone/state",
+      "//smoip/zone/state",
+      "/%73moip/zone/state",
+      "/%2573moip/zone/state",
+      "/a/../smoip/zone/state",
+      "/x%2f..%2fsmoip/zone/state",
+      "/smoip;a=1/zone/state",
+    ])
+      expect(streamerCommand(new URL(`http://192.168.1.5${path}`)), path).toBe(true);
+  });
+
+  it("is no picture's address, a cover named for it or one it can't decode included", () => {
+    for (const path of ["/art/12.jpg", "/art/smoip.jpg", "/art?u=/smoip/zone", "/art/%zz.jpg"])
+      expect(streamerCommand(new URL(`http://192.168.1.5${path}`)), path).toBe(false);
   });
 });
 

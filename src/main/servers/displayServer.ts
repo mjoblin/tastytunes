@@ -379,6 +379,18 @@ function bodyOf(req: IncomingMessage, max: number): Promise<unknown> {
   });
 }
 
+/** Text as an address in it is looked for: no spaces, no capitals. */
+const plainly = (s: string): string => s.replace(/\s+/g, "").toLowerCase();
+
+/** Every piece of text a read was asked with, however deep, one a line. */
+function saidIn(v: unknown, depth = 0): string {
+  if (typeof v === "string") return plainly(v);
+  if (depth > 12 || typeof v !== "object" || v === null) return "";
+  return Object.values(v)
+    .map((x) => saidIn(x, depth + 1))
+    .join("\n");
+}
+
 function urlOf(req: IncomingMessage): URL | null {
   try {
     return new URL(req.url ?? "/", "http://display.local");
@@ -1033,7 +1045,8 @@ export class DisplayServer {
    * own handler, behind the same switches. The listening record only where listeningFor says; a
    * read that may ask outside the app within the screen's cap (busy past it). Each web address in
    * the answer is noted, so the page may then ask for that picture (/api/picture), and for nothing
-   * else.
+   * else; never an address the page itself sent, which an answer can repeat (an artist asked about
+   * by a "name" that is an address), or any screen could have the app fetch what it chose.
    */
   private async read(req: IncomingMessage, res: ServerResponse): Promise<void> {
     const screen = await this.admit(req, res, "read");
@@ -1076,7 +1089,8 @@ export class DisplayServer {
     // the index's pictures are its albums' and its artists', albums first (a track's own address,
     // where a server gives each one, would push the albums' covers past the cap)
     const index = isIndexRead(method);
-    this.noteAddresses(index ? indexPictures(got) : got);
+    if (index) this.noteAddresses(indexPictures(got));
+    else this.noteAddresses(got, saidIn(args));
     this.json(res, got ?? null, 200, index);
   }
 
@@ -1089,11 +1103,12 @@ export class DisplayServer {
   }
 
   /** Notes each web address an answer holds, walking it whole. */
-  private noteAddresses(v: unknown, depth = 0): void {
+  private noteAddresses(v: unknown, asked = "", depth = 0): void {
     if (depth > 12 || v == null) return;
     if (typeof v === "string") {
       // a web address, or a picture the app keeps (a chosen picture's copy, a logo's larger copy)
       if (!/^https?:\/\//i.test(v) && !isKeptArt(v)) return;
+      if (asked.includes(plainly(v))) return;
       const id = artIdOf(v);
       this.readIds.delete(id);
       this.readIds.set(id, v);
@@ -1101,9 +1116,10 @@ export class DisplayServer {
         this.readIds.delete(this.readIds.keys().next().value!);
       return;
     }
-    if (Array.isArray(v)) for (const x of v) this.noteAddresses(x, depth + 1);
+    if (Array.isArray(v)) for (const x of v) this.noteAddresses(x, asked, depth + 1);
     else if (typeof v === "object")
-      for (const x of Object.values(v as Record<string, unknown>)) this.noteAddresses(x, depth + 1);
+      for (const x of Object.values(v as Record<string, unknown>))
+        this.noteAddresses(x, asked, depth + 1);
   }
 
   /** A picture a read handed the page, by its address: its small copy at a list's tier, else as
