@@ -526,8 +526,8 @@ export function SyncRow({
             ]}
             onChange={(v) => void saveSettings({ displayFinish: v })}
           />
-          /* the glass's controls are always in the row, dimmed when Plain: a control that appears
-          rearranges everything beside it */
+          {/* the glass's controls are always in the row, dimmed when Plain: a control that appears
+              rearranges everything beside it */}
           {!touch && (
             <>
               <span className={cx(!cathode && "opacity-40")}>Curve</span>
@@ -542,7 +542,7 @@ export function SyncRow({
       </SettingLine>
     ),
     show: host === "display" && (
-      <SettingLine label="Show" hint="Choose what's displayed along with the scene." touch={touch}>
+      <SettingLine label="Show" touch={touch}>
         <label className={labelled}>
           <Switch
             size={sw}
@@ -644,11 +644,7 @@ export function SyncRow({
     // the strip along the bottom: the waveform, a plain line, or none (a page's row; the window's
     // waveform is its corner button, its strip Show's Progress switch)
     progress: part === "shown" && host === "display" && (
-      <SettingLine
-        label="Progress"
-        hint="The strip along the bottom: the song's waveform, a plain line, or none."
-        touch={touch}
-      >
+      <SettingLine label="Progress" touch={touch}>
         <Segmented
           size={seg}
           value={!progress ? "off" : waveform && waveforms ? "waveform" : "line"}
