@@ -252,7 +252,9 @@ export function DisplayMode({
       )}
       style={sleeveText(textSize, {
         title: largerText && titleWraps,
-        lyric: !largerText || lyricWraps,
+        // a second screen counts the song's lines as they are at every size (the cover's room,
+        // styles.css: as large as one line leaves it, giving way for a song with a long line)
+        lyric: onPage() ? lyricWraps : !largerText || lyricWraps,
         chips: chipsShown,
         drawn: wordsDrawn,
       })}
@@ -597,10 +599,7 @@ function sleeveText(
     "--sleeve-chips": room.chips ? "1" : "0",
     "--sleeve-words-drawn": `${room.drawn}px`,
     "--sleeve-words-room": WORDS_ROOM,
-    "--sleeve-art-base": ART_BASE,
-    "--sleeve-lyric-art": LYRIC_ART,
-    "--sleeve-lyric-rise": LYRIC_RISE,
-    "--sleeve-lyric-below": LYRIC_BELOW,
+    "--sleeve-lyric-hung": LYRIC_HUNG,
   } as React.CSSProperties;
 }
 
@@ -643,13 +642,12 @@ function sleeveText(
 const TEXT_H = `(40px + 50px * var(--sleeve-chips, 1) + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const CHIPS_GONE = "(50px * (1 - var(--sleeve-chips, 1)))";
 /**
- * THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5, styles.css): with no lyric to make room for,
- * a tablet's, a computer's or a TV's cover grows into what the words leave, and this is what they
- * take: their reckoned height with the title on two lines, so a title that wraps to its second
- * line never moves the cover, or as drawn where they run past it (three lines, or the chips on two
- * rows), which only then makes the cover give way.
+ * THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5, styles.css): a tablet's, a computer's or a
+ * TV's cover as large as the screen leaves it, and this is what the words under it take: as drawn
+ * (a title on one line, or on two where it wraps; the chips on one row or two), as reckoned until
+ * they are measured. A title that wraps makes the cover give way for that song alone.
  */
-const WORDS_ROOM = `max(40px + 50px * var(--sleeve-chips, 1) + 2.5 * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE}, var(--sleeve-words-drawn, 0px))`;
+const WORDS_ROOM = `max(${TEXT_H}, var(--sleeve-words-drawn, 0px))`;
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
 /** What the lyric hangs under the words: its lines as counted and the 16px above them (the
@@ -661,18 +659,9 @@ const FOOT_H = "40px";
  *  too short for it, 120px at least. */
 const artOver = (below: string): string =>
   `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`;
-/** The cover's size with no lyric at the screen's own room (as the text's room has it), the
- *  floor of the cover's room on a second screen held on its side (styles.css): never smaller
- *  than a lyric's room would make it, so turning the lyric line off never shrinks it. */
-const ART_BASE = artOver(FOOT_H);
 /** Where the art rises to with what hangs under the words, before the screen's foot pushes it. */
 const riseOver = (hung: string): string =>
   `(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE} + ${hung}) / 2)`;
-/** The lyric's room's parts for a second screen on its side (styles.css, AND WITH A LYRIC): its
- *  art, its rise, and the words with the lyric's room under them. */
-const LYRIC_ART = artOver(LYRIC_H);
-const LYRIC_RISE = riseOver(LYRIC_HUNG);
-const LYRIC_BELOW = `(${TEXT_H} + ${LYRIC_H})`;
 function textRoom(below: string, hung: string): React.CSSProperties {
   return {
     "--display-art": artOver(below),

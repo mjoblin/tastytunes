@@ -1389,76 +1389,59 @@ img {
   display: none;
 }
 /* THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5): on a tablet, a computer's window or a TV (the
-   corner buttons' size's own query), with no lyric showing, the Sleeve's cover grows into the room
-   the lyric would take: as large as the screen allows, up to 64vmin, between the corner buttons
-   above (8px clear) and the progress strip below (its 40px and 24 more) with the words under it
-   (DisplayMode WORDS_ROOM), and clear of a volume fader at either side; the cover and its words
-   centered between the two. At the usual text size that is never less than the usual 46vmin;
-   a short screen's larger words make it give way (120px at least), as the text's room did. A
-   phone keeps its own layouts, the window's display mode its own size.
-   ON ITS SIDE a tablet is short, and the room above is a large share of it: there the cover
-   keeps 40px more under the corner buttons (an iPad's status bar fades to black above them, and a
-   cover up against them looked pushed up), stops at 56vmin, and is never smaller than the
-   screen's own size with no lyric (DisplayMode ART_BASE), so turning the lyric line off never
-   shrinks it (a small tablet on its side has no room to spare, and keeps its usual size). */
+   corner buttons' size's own query), the Sleeve's cover as large as the screen leaves it, with or
+   without a lyric: up to 64vmin and clear of a volume fader at either side, between the corner
+   buttons (8px clear) and 72px over the bottom edge (the progress strip's 40px and 32 more; a
+   lyric on its own band, 4rem over it), less
+   the words as drawn (DisplayMode WORDS_ROOM: a title that wraps makes the cover give way for that
+   song) and, with a lyric, the lyric hung under them on its lines as the song has them (one, or two
+   for a song with a long line: DisplayMode LYRIC_HUNG); the cover, its words and the lyric centered
+   in that span, the lyric line reckoned from the same art and lift (LYRIC_FOOT). The same rule
+   with and without the lyric, so turning it off never shrinks the cover. ON ITS SIDE the span
+   starts 40px further down: an iPad's status bar fades to black over the corner buttons, and a
+   cover up against them looked pushed up. 120px at least. A phone keeps its own layouts, the
+   window's display mode its own sizes. */
 @media (min-width: 700px) and (min-height: 600px) {
   .display-page {
     --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
-    --cover-foot: 64px;
+    --cover-breath: 0px;
+    --cover-foot: 72px;
+    /* with a lyric, the lyric line on its own band, 4rem over the edge, as it has always been */
+    --cover-foot-lyric: 4rem;
+    --cover-most: min(64vmin, 100vw - 2 * (2rem + var(--page-corner)));
+    --cover-span: calc(100dvh - var(--cover-top) - var(--cover-breath) - var(--cover-foot));
   }
   .display-page [data-display-stack][data-display-cover-room] {
     --display-art: max(
       120px,
+      min(var(--cover-most), var(--cover-span) - var(--sleeve-words-room))
+    ) !important;
+    --display-lift: calc(
+      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top) - var(--cover-breath)) / 2
+    ) !important;
+  }
+  .display-page [data-display-stack]:not([data-display-cover-room]),
+  .display-page [data-display-lyric] {
+    --display-art: max(
+      120px,
       min(
-        64vmin,
-        100vw - 2 * (2rem + var(--page-corner)),
-        100dvh - var(--cover-top) - var(--cover-foot) - var(--sleeve-words-room)
+        var(--cover-most),
+        var(--cover-span) + var(--cover-foot) - var(--cover-foot-lyric) - var(--sleeve-words-room) -
+          var(--sleeve-lyric-hung)
       )
     ) !important;
     --display-lift: calc(
-      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top)) / 2
+      (
+          var(--sleeve-words-room) + var(--sleeve-lyric-hung) + var(--cover-foot-lyric) -
+            var(--cover-top) - var(--cover-breath)
+        ) /
+        2
     ) !important;
   }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   .display-page {
     --cover-breath: 40px;
-  }
-  .display-page [data-display-stack][data-display-cover-room] {
-    --display-art: max(
-      var(--sleeve-art-base),
-      min(
-        56vmin,
-        100vw - 2 * (2rem + var(--page-corner)),
-        100dvh - var(--cover-top) - var(--cover-breath) - var(--cover-foot) -
-          var(--sleeve-words-room)
-      )
-    ) !important;
-    --display-lift: calc(
-      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top) - var(--cover-breath)) / 2
-    ) !important;
-  }
-  /* AND WITH A LYRIC (0.18.0-rc.5): the same room under the corner buttons, the cover giving way
-     to it, where the lyric's room (DisplayMode LYRIC_ROOM, its art and its rise as the root
-     reckons them) would put it against them on a short tablet; elsewhere that room as it is. Set
-     on the lyric line too, whose foot is reckoned from the same art and lift (LYRIC_FOOT). */
-  .display-page [data-display-stack]:not([data-display-cover-room]),
-  .display-page [data-display-lyric] {
-    --lyric-art: max(
-      120px,
-      min(
-        var(--sleeve-lyric-art),
-        100dvh - var(--cover-top) - var(--cover-breath) - var(--sleeve-lyric-below) - 16px
-      )
-    );
-    --display-art: var(--lyric-art) !important;
-    --display-lift: min(
-      max(
-        var(--sleeve-lyric-rise),
-        var(--lyric-art) / 2 + var(--sleeve-lyric-below) + 16px - 50dvh
-      ),
-      50dvh - var(--lyric-art) / 2 - var(--cover-top) - var(--cover-breath)
-    ) !important;
   }
 }
 /* the page's playback buttons sit just above the bottom edge (and an iPad's home bar); over a
