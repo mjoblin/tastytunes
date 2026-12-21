@@ -431,6 +431,8 @@ export function DisplayMode({
       {(!stage || standIn) && (
         <div
           data-display-stack
+          // no lyric to make room for: a second screen's cover grows into the room (styles.css)
+          data-display-cover-room={!lyricRoom || undefined}
           className="relative h-full flex flex-col items-center justify-center px-16"
           style={lyricRoom ? LYRIC_ROOM : largerText || !chipsShown ? TEXT_ROOM : undefined}
         >
@@ -594,6 +596,7 @@ function sleeveText(
     "--sleeve-lyric-lines": room.lyric ? "2" : "1",
     "--sleeve-chips": room.chips ? "1" : "0",
     "--sleeve-words-drawn": `${room.drawn}px`,
+    "--sleeve-words-room": WORDS_ROOM,
   } as React.CSSProperties;
 }
 
@@ -635,6 +638,14 @@ function sleeveText(
  */
 const TEXT_H = `(40px + 50px * var(--sleeve-chips, 1) + 1.25 * var(--sleeve-title-lines, 1) * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE})`;
 const CHIPS_GONE = "(50px * (1 - var(--sleeve-chips, 1)))";
+/**
+ * THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5, styles.css): with no lyric to make room for,
+ * a tablet's, a computer's or a TV's cover grows into what the words leave, and this is what they
+ * take: their reckoned height with the title on two lines, so a title that wraps to its second
+ * line never moves the cover, or as drawn where they run past it (three lines, or the chips on two
+ * rows), which only then makes the cover give way.
+ */
+const WORDS_ROOM = `max(40px + 50px * var(--sleeve-chips, 1) + 2.5 * ${TITLE_SIZE} + 1.25 * ${ARTIST_SIZE}, var(--sleeve-words-drawn, 0px))`;
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
 /** What the lyric hangs under the words: its lines as counted and the 16px above them (the
