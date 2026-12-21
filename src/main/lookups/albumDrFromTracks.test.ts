@@ -167,6 +167,19 @@ describe("legacyDrMoves: the DR values kept per artist and title before copies, 
     ]);
   });
 
+  it("moves a value whose one copy two media servers both hold", () => {
+    const key = "blur|parklife|18|44100|16";
+    const album = (secs: number) =>
+      node({ id: "a", title: "Parklife", artist: "Blur", copy: copyOf(key, 18, secs) });
+    const p2 = [...pools([album(3200)], []), ...pools([album(3204)], [])];
+    expect(legacyDrMoves(p2, new Map([["blur|parklife", old]]))).toEqual([
+      { from: "blur|parklife", to: key, entry: { ...old, secs: 3200 } },
+    ]);
+    // the same key at another length is another copy, and the value could be either's
+    const apart = [...pools([album(3200)], []), ...pools([album(4100)], [])];
+    expect(legacyDrMoves(apart, new Map([["blur|parklife", old]]))[0].to).toBeNull();
+  });
+
   it("drops one two copies could hold, keeps one no index has, and leaves copy keys alone", () => {
     const p2 = indexed([
       { title: "Parklife", copy: copyOf("blur|parklife|18|44100|16", 18, 3200) },
