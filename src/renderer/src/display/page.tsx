@@ -287,7 +287,7 @@ function Page(): React.JSX.Element {
   const [remoteOn] = useRemoteLayout();
   const upright = useUpright();
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
-  // the list's button in the corner beside Liner Notes, where the volume stands at the side
+  // the list's button in the corner beside Liner Notes, on every screen but the phone remote
   const cornerList = useCornerList(layers, remote);
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
@@ -386,7 +386,9 @@ function Page(): React.JSX.Element {
     >
       {awake ? (
         <>
-          <DisplayMode />
+          {/* the phone remote over the cover's wash alone, whatever the scene (DisplayMode
+              faceOnly); turned on its side, or the layout off, the scene comes back */}
+          <DisplayMode faceOnly={remote} />
           {/* the hold waiting for a tap while the music plays: said on a touch screen till the
               first (display/awake cueShows) */}
           {cueShows(awakeHow, going, touchScreen()) && <AwakeCue />}

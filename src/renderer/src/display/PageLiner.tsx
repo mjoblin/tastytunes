@@ -51,7 +51,7 @@ export function PageLinerButtons({
    *  on. */
   radio: boolean;
   onRadio(): void;
-  /** The list's button beside Liner Notes, where the volume stands at the side (PageTransport
+  /** The list's button beside Liner Notes, on every screen but the phone remote (PageCornerList
    *  useCornerList): what plays and what plays next together, then where to find more. */
   list?: { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null;
 }): React.JSX.Element {
