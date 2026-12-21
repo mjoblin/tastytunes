@@ -102,6 +102,19 @@ export interface PictureLimits {
 
 type Picture = { bytes: Buffer; type: string };
 
+/** A release's scan at its reading size, by its address (lookups/releaseArt's `url`): not its 250 px
+ *  thumbnail, nor a cover by its release group. */
+const ARCHIVE_SCAN = /\/release\/[0-9a-f-]{36}\/\d+(?:-(?:500|1200|large))?\.\w+$/i;
+/** How long a scan may take: the archive can be ten seconds and more before it sends the first
+ *  byte, and someone is looking at the page it goes on. */
+const SCAN_TIME_MS = 30_000;
+
+/** How long the picture at `raw` may take: `usual`, but for a scan from the archive. */
+export function pictureTimeMs(raw: string, usual: number): number {
+  const url = URL.canParse(raw) ? new URL(raw) : null;
+  return url && pauseOfUrl(url) === "caa" && ARCHIVE_SCAN.test(url.pathname) ? SCAN_TIME_MS : usual;
+}
+
 /**
  * A STREAMER'S PASSING COVER, ASKED FOR ONCE AND HELD (0.18.0): an AirPlay or cast track's cover
  * comes from an address the streamer serves for that track only (lookups/recentArt), and its small
@@ -214,6 +227,23 @@ async function fetchOnce(
   }
 }
 
+/**
+ * One request, asked again when its connection wasn't made in time: fetch gives a connection ten
+ * seconds, its secure handshake included, however long the request itself may take, and the
+ * archive's handshake alone can pass that. Until the picture's own time is up, so a picture given
+ * less than ten seconds is never asked for twice.
+ */
+async function connected(send: () => Promise<Response>, signal: AbortSignal): Promise<Response> {
+  for (;;) {
+    try {
+      return await send();
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string } } | null)?.cause;
+      if (cause?.code !== "UND_ERR_CONNECT_TIMEOUT" || signal.aborted) throw e;
+    }
+  }
+}
+
 /** The hops of one picture fetch (fetchPicture), each failure said by its kind (`miss`). */
 async function fetchHops(
   raw: string,
@@ -238,9 +268,13 @@ async function fetchHops(
     const res = await askPaused(
       pauseOfUrl(here),
       () =>
-        limits.logged || !localOnly(here.hostname)
-          ? loggedFetch("art", here.href, init)
-          : fetch(here, init),
+        connected(
+          () =>
+            limits.logged || !localOnly(here.hostname)
+              ? loggedFetch("art", here.href, init)
+              : fetch(here, init),
+          signal,
+        ),
       // a wait leaves a second of the fetch's own time for the picture itself
       { waitMs: () => deadline - Date.now() - 1_000 },
     );
@@ -287,14 +321,14 @@ async function fetchHops(
   return miss("other");
 }
 
-/** The renderer's ask: a picture as a data URL, small and quick. */
+/** The renderer's ask: a picture as a data URL, small and quick, a scan given its own time. */
 export async function fetchArtDataUrl(
   raw: string,
   trusted: (hostname: string) => boolean,
 ): Promise<{ dataUrl: string } | null> {
   const got = await fetchPicture(raw, trusted, {
     maxBytes: 3_000_000,
-    timeoutMs: 5000,
+    timeoutMs: pictureTimeMs(raw, 5000),
     logged: true,
   });
   return got ? { dataUrl: `data:${got.type};base64,${got.bytes.toString("base64")}` } : null;

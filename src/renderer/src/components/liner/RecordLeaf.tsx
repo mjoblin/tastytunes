@@ -229,7 +229,7 @@ function Stage({
   disc: string | null;
 }): React.JSX.Element {
   const cover = useLinerCover(subject);
-  const picture = useScanPicture(scan?.url ?? null);
+  const { picture } = useScanPicture(scan?.url ?? null);
   const art = !scan ? cover : typeof picture === "object" ? picture.src : null;
   const box = (
     <div className={LINER_SLEEVE}>

@@ -40,7 +40,7 @@ import { jsonFileStore } from "../data/jsonStore";
 import { carriedNone, withCarried } from "../data/savedChecks";
 import { getPlaylists } from "../data/playlists";
 import { getFavorites } from "../data/favorites";
-import { artHostTrust, fetchPicture, whyMissing } from "../lookups/artFetch";
+import { artHostTrust, fetchPicture, pictureTimeMs, whyMissing } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
 import { fetchLyrics } from "../lookups/lyrics";
 import { wantedRadioCover } from "../lookups/radioCover";
@@ -724,7 +724,7 @@ export const displayServer = new DisplayServer({
       ? readKeptArt(url)
       : fetchPicture(url, artHostTrust(connectedHost()), {
           maxBytes: MAX_PICTURE_BYTES,
-          timeoutMs: 8_000,
+          timeoutMs: pictureTimeMs(url, 8_000),
           logged: false,
         }),
   // a list's row or card: the window's own thumbnail cache, keyed as the window's queue rows key
