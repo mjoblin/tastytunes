@@ -3,7 +3,7 @@ import type { AlbumRecord, AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
-import { nameKey } from "@shared/keys";
+import { albumIdentity, copyId, sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
@@ -24,12 +24,15 @@ export function useLinerRecord(
 ): AlbumRecord | null | undefined {
   const releaseNonce = useStore((s) => s.releaseNonce);
   // the record is the album's: asked once a copy, the playing track only naming which copy
-  const key = copy?.album.copy?.key ?? null;
-  // the album by name: another copy of it keeps the record shown while its own is asked
-  const album = copy ? nameKey(copy.album.title) : "";
-  const [got, setGot] = useState<{ key: string; album: string; record: AlbumRecord | null } | null>(
-    null,
-  );
+  const key = copyId(copy);
+  // the album itself: another copy of it keeps the record shown while its own is asked, another
+  // album of its title never
+  const album = albumIdentity(subject, copy);
+  const [got, setGot] = useState<{
+    key: string;
+    album: AlbumIdentity | null;
+    record: AlbumRecord | null;
+  } | null>(null);
   const latest = useRef({ subject, copy, album });
   // kept current before the ask below runs (effects run in the order they're declared)
   useEffect(() => {
@@ -53,7 +56,7 @@ export function useLinerRecord(
   if (got?.key === key) return got.record;
   const had = recall<AlbumRecord>("album-record", key);
   if (had !== undefined) return had;
-  return got != null && album !== "" && got.album === album ? got.record : undefined;
+  return got != null && sameAlbum(got.album, album) ? got.record : undefined;
 }
 
 /** How main is asked about the subject's album copy: the copy the screen shows, by its server and

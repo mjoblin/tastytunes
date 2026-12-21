@@ -1,6 +1,7 @@
 import type { TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { copyId } from "@/lib/albumIdentity";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useSettledAsk } from "./useSettledAsk";
@@ -12,7 +13,7 @@ import { useSettledAsk } from "./useSettledAsk";
  */
 export function useDiscArt(subject: LinerSubject | null, copy: TrackOnCopy | null): string | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
-  const key = notesOn && subject ? (copy?.album.copy?.key ?? null) : null;
+  const key = notesOn && subject ? copyId(copy) : null;
   return (
     useSettledAsk<string>("disc-art", subject, key, () => {
       const ref = subject ? releaseRefOf(subject, copy) : null;

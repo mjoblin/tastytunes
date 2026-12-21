@@ -112,8 +112,10 @@ export function AlbumRun({
 }
 
 /** This album in the run: by its release group, else the library copy the run names, else its
- *  title as the run spells it. The Artist tab asks it too (WrittenNotes TheArtist), with no notes
- *  of the album, by the title the screen has. */
+ *  title as the run spells it: the one album of that title, or of several the one of its year, and
+ *  none when neither tells (the first of Weezer's "Weezer" was marked whichever was playing). The
+ *  Artist tab asks it too (WrittenNotes TheArtist), with no notes of the album, by the copy, the
+ *  title and the year the screen has. */
 export function thisOne(
   albums: readonly ArtistAlbum[],
   info: AlbumInfo | null,
@@ -121,7 +123,10 @@ export function thisOne(
   /** The release group of an album held that the library doesn't have. */
   held: string | null,
   title: string | null = info?.title ?? null,
+  year: string | null = info?.year ?? null,
 ): ArtistAlbum | null {
+  const titled = title ? albums.filter((a) => albumCoreKey(a.title) === albumCoreKey(title)) : [];
+  const dated = titled.filter((a) => year != null && String(a.year) === year.slice(0, 4));
   const group =
     held ?? /release-group\/([0-9a-f-]{36})/.exec(info?.musicbrainzUrl ?? "")?.[1] ?? null;
   return (
@@ -129,8 +134,7 @@ export function thisOne(
     (copy
       ? albums.find((a) => a.copy?.id === copy.id && a.copy.serverUdn === copy.serverUdn)
       : undefined) ??
-    (title ? albums.find((a) => albumCoreKey(a.title) === albumCoreKey(title)) : undefined) ??
-    null
+    (titled.length === 1 ? titled[0] : dated.length === 1 ? dated[0] : null)
   );
 }
 

@@ -97,6 +97,7 @@ import type {
   LineageLine,
   PictureCredit,
   AlbumReleasePick,
+  AlbumNotesRef,
   AlbumReleaseRef,
   AlbumReleaseState,
   ReleaseChoice,
@@ -544,13 +545,14 @@ export interface TastyTunesApi {
   pickArtistPictureFile(): Promise<{ file: string; url: string } | "unreadable" | null>;
   /** Album details via MusicBrainz + Wikipedia (main process, cached; null = no match).
    *  `force` bypasses the cache read — the user-driven refresh. */
-  /** An album's notes: a matched copy's (the ref names which copy) by its release group, else by
-   *  the names. Null is nothing on record; NotesUnanswered a search MusicBrainz never answered. */
+  /** An album's notes: a matched copy's (the ref names which copy) or a missing album's (the ref
+   *  its group) by its release group, else by the names. Null is nothing on record;
+   *  NotesUnanswered a search MusicBrainz never answered. */
   fetchAlbumInfo(
     artist: string,
     album: string,
     force?: boolean,
-    ref?: AlbumReleaseRef,
+    ref?: AlbumNotesRef,
   ): Promise<AlbumInfo | NotesUnanswered | null>;
   /** Recording-level credits for the playing track via MusicBrainz (main
    *  process, cached; null = no match, NotesUnanswered = MusicBrainz never answered). `force`

@@ -9,6 +9,7 @@ import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
   AlbumReleasePick,
+  AlbumNotesRef,
   AlbumReleaseRef,
   ArtistChoice,
   ArtistInfo,
@@ -307,12 +308,14 @@ export function registerLookupsIpc(): void {
       : fetchArtistInfoForCredit(artist, !!force);
   });
   // a matched copy's album is read by its release group (lookups/albumInfo fetchAlbumInfoOfGroup),
-  // the rest by their names: the ref says which copy the asker shows
+  // and so is one the library doesn't have, by the group its page holds; the rest by their names:
+  // the ref says which copy, or which group, the asker shows
   handle(
     IPC.fetchAlbumInfo,
-    (_e, artist: string, album: string, force?: boolean, ref?: AlbumReleaseRef) => {
+    (_e, artist: string, album: string, force?: boolean, ref?: AlbumNotesRef) => {
       if (!getSettings().artistInfo) return null;
-      const group = ref !== undefined && isReleaseRef(ref) ? matchedGroupOfRef(ref) : null;
+      const held = isRecord(ref) && "group" in ref ? idOf(ref.group) : null;
+      const group = held ?? (isReleaseRef(ref) ? matchedGroupOfRef(ref) : null);
       return told(
         group
           ? fetchAlbumInfoOfGroup(group, !!force)

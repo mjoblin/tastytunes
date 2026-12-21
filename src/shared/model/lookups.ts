@@ -258,6 +258,10 @@ export type MatchHow = "tags" | "isrc" | "barcode" | "catalog" | "tracklist" | "
 export type AlbumReleaseRef =
   { album: { serverUdn: string; id: string } } | { playing: TrackInfoQuery };
 
+/** Which album its notes are asked of: a copy, or an album the library doesn't have, by its
+ *  MusicBrainz release group. */
+export type AlbumNotesRef = AlbumReleaseRef | { group: string };
+
 /** A release as the chooser lists it: what tells one pressing of an album from another. */
 export interface ReleaseChoice {
   /** The MusicBrainz release's id. */

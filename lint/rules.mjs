@@ -689,6 +689,21 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "album-identity",
+    was: "none (0.18.0: each part of the Liner Notes screen told albums apart in its own way, mostly by title, so an album showed the facts of another of its name)",
+    // an album's copy key read off a copy found, to keep or compare an answer by
+    selector:
+      "MemberExpression[property.name='key'][object.type='MemberExpression'][object.property.name='copy'][object.object.type='MemberExpression'][object.object.property.name='album']",
+    files: [`^${R}`],
+    allow: [`^${R}lib/albumIdentity\\.ts$`, "\\.test\\.tsx?$"],
+    message:
+      "Which album an answer is about is lib/albumIdentity's (copyId, sameCopy, albumIdentity, sameAlbum), never a copy's key read here: two albums of one name, track count and format share it",
+    bad: {
+      file: `${R}components/liner/useLinerRecord.ts`,
+      code: "const key = (copy: { album: { copy?: { key: string } } }): string | null => copy.album.copy?.key ?? null;",
+    },
+  },
+  {
     id: "upnp-shapes",
     was: "none (0.15.0, the hygiene pass: the demo and the tests' fake streamer each kept a copy of the media server's answers, and a live truth reached the second only if someone remembered)",
     // a SOAP envelope, a DIDL-Lite document or a ContentDirectory answer spelled out

@@ -3,7 +3,7 @@ import type { AlbumRecord, AlbumReleaseRef, TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
-import { nameKey } from "@shared/keys";
+import { albumIdentity, sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
@@ -34,9 +34,14 @@ export function useMatchedAsk<T>(
   const notesOn = useStore((s) => s.settings.artistInfo);
   const match = record?.state.match ?? null;
   const release = match?.release && when(match) ? match.release : null;
-  // the album it was asked for, by name: another copy of it keeps the answer shown while asked
-  const album = nameKey(copy?.album.title ?? subject.album ?? "");
-  const [got, setGot] = useState<{ of: string; album: string; value: T | null } | null>(null);
+  // the album it was asked for: another copy of it keeps the answer shown while asked, another
+  // album of its title never
+  const album = albumIdentity(subject, copy);
+  const [got, setGot] = useState<{
+    of: string;
+    album: AlbumIdentity | null;
+    value: T | null;
+  } | null>(null);
   // a turn of this asks again (an answer past its time)
   const [again, setAgain] = useState(0);
   const latest = useRef({ subject, copy, ask, until, album });
@@ -68,7 +73,7 @@ export function useMatchedAsk<T>(
   const held =
     had !== undefined && fresh(had)
       ? had
-      : !answered && release != null && got != null && got.album === album && got.album !== ""
+      : !answered && release != null && got != null && sameAlbum(got.album, album)
         ? got.value
         : undefined;
   const value = answered ? got.value : (held ?? null);

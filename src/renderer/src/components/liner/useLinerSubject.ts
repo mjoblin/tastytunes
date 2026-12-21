@@ -8,6 +8,7 @@ import {
   type TrackOnCopy,
 } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
+import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import {
@@ -218,10 +219,7 @@ export function useLinerSubject(
   );
   // the album held is the one playing: follow it (so the next album is followed too)
   const heldPlaying =
-    heldCopy != null &&
-    subject?.playing === true &&
-    playingCopy?.album.copy?.key != null &&
-    playingCopy.album.copy.key === heldCopy.album.copy?.key;
+    heldCopy != null && subject?.playing === true && sameCopy(playingCopy, heldCopy);
   useEffect(() => {
     if (heldPlaying) releaseLinerHold();
   }, [heldPlaying, releaseLinerHold]);
