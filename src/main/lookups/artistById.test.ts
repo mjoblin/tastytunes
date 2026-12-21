@@ -12,7 +12,7 @@ let fetchArtistInfo: (
   force?: boolean,
   lane?: Lane,
   mbid?: string | null,
-) => Promise<ArtistInfo | null>;
+) => Promise<ArtistInfo | null | undefined>;
 let asked: string[] = [];
 const ID = "1e2d3c4b-0000-4000-8000-000000000001";
 
@@ -43,7 +43,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function byId(name: string): Promise<ArtistInfo | null> {
+async function byId(name: string): Promise<ArtistInfo | null | undefined> {
   const got = fetchArtistInfo(name, false, "urgent", ID);
   await vi.runAllTimersAsync();
   return got;

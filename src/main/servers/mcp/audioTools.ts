@@ -156,6 +156,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
         if (!name) return err("No artist playing — pass artist explicitly.");
         // the whole credit, then its lead name (artistInfo's fetchArtistInfoForCredit)
         const info = await fetchArtistInfoForCredit(name);
+        if (info === undefined) return err("MusicBrainz didn't answer. Try again in a moment.");
         if (!info)
           return err(`No artist found for "${name}". Pass artist with the artist's name alone.`);
         return ok(artistNotesOut(info));

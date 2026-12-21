@@ -159,6 +159,9 @@ export interface ArtistInfo {
   /** What MusicBrainz's artist answer says (0.17.0-rc.5): null with no match. Absent on an answer
    *  saved before it was read: asked again when someone looks. */
   musicbrainzFacts?: MbArtistFacts | null;
+  /** Some of the answer's requests went unanswered (MusicBrainz or Wikipedia busy or away): shown
+   *  as far as it goes, never kept, and asked again (0.18.0). Absent on a whole answer. */
+  incomplete?: boolean;
 }
 
 /**

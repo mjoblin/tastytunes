@@ -102,7 +102,7 @@ const idOf = (v: unknown): string | null => (typeof v === "string" && MBID.test(
 
 /** An artist by their MusicBrainz id where the asker has it (a name in credits or a lineup, never a
  *  namesake), else by the credit as written. */
-const artistFor = (name: string, mbid: string | null): Promise<ArtistInfo | null> =>
+const artistFor = (name: string, mbid: string | null): Promise<ArtistInfo | null | undefined> =>
   mbid ? fetchArtistInfo(name, false, "urgent", mbid) : fetchArtistInfoForCredit(name, false);
 
 export function registerLookupsIpc(): void {
@@ -303,9 +303,11 @@ export function registerLookupsIpc(): void {
     if (force && typeof artist === "string") forgetArtistLogo(artist);
     if (!getSettings().artistInfo) return null;
     const id = idOf(mbid);
-    return id
-      ? fetchArtistInfo(artist, !!force, "urgent", id)
-      : fetchArtistInfoForCredit(artist, !!force);
+    return told(
+      id
+        ? fetchArtistInfo(artist, !!force, "urgent", id)
+        : fetchArtistInfoForCredit(artist, !!force),
+    );
   });
   // a matched copy's album is read by its release group (lookups/albumInfo fetchAlbumInfoOfGroup),
   // and so is one the library doesn't have, by the group its page holds; the rest by their names:

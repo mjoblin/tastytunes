@@ -315,8 +315,9 @@ export function TheArtist({
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
   /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
-   *  the Artist tab's their albums in the library, by the name the tab is about. */
-  fallback?: (name: string | null) => React.ReactNode;
+   *  the Artist tab's their albums in the library, by the name the tab is about, with the line that
+   *  says MusicBrainz didn't answer under their name when that is why. */
+  fallback?: (name: string | null, unanswered: React.ReactNode) => React.ReactNode;
 }): React.JSX.Element | null {
   const names = useAskedNames(subject);
   // a compilation held has no artist to write about ("Various Artists" and the like)
@@ -328,7 +329,8 @@ export function TheArtist({
   const shared = useCreditArtist(subject, credit, mbid);
   const resolving = credit != null && !mbid && shared === undefined;
   const name = shared?.artist ?? credit;
-  const { status, info } = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
+  const about = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
+  const { status, info } = about;
   const albums = useArtistAlbums(subject, resolving ? null : name);
   // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
   // timeline though the library lacks it (what plays is never dimmed as missing)
@@ -364,7 +366,13 @@ export function TheArtist({
         .filter((k) => !unlit.has(k)),
     );
   }, [albums]);
-  if (!name || status === "none") return <>{fallback?.(name ?? subject.artist ?? null) ?? null}</>;
+  if (!name || status === "none") {
+    // never answered: said, never left blank as if nothing were on record
+    const unanswered = about.unanswered ? (
+      <UnansweredNote again={about.unanswered === "again"} />
+    ) : null;
+    return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
+  }
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
@@ -432,6 +440,7 @@ export function TheArtist({
               )
             }
           />
+          {about.partial && <PartialNote />}
         </div>
       </div>
       <ArtistRun albums={albums} artist={shownName} artistId={mbid} here={here} />

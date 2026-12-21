@@ -845,11 +845,12 @@ export const ONE_HOME = [
     id: "notes-ask",
     was: "none (0.18.0: the Liner Notes screen shows the notes Now Playing's panel shows, and each asked main its own way)",
     // a track's and an album's notes are asked in one home, components/notes/useNotes, and an
-    // artist's in theirs, ArtistAbout, so the panel and the screen read one saved answer the same way
+    // artist's in theirs, lib/artistAnswers (read through ArtistAbout's useArtistAbout), so the panel
+    // and the screen read one saved answer the same way
     selector:
       "CallExpression[callee.property.name=/^fetch(Track|Album|Artist)Info$/][callee.object.name='tt']",
     files: [`^${R}`],
-    allow: ["components/notes/useNotes\\.ts$", "components/media/ArtistAbout\\.tsx$"],
+    allow: ["components/notes/useNotes\\.ts$", "lib/artistAnswers\\.ts$"],
     message:
       "A track's and an album's notes are asked through useTrackNotes and useAlbumNotes (components/notes/useNotes), an artist's through useArtistAbout",
     bad: {
