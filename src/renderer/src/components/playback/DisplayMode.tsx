@@ -597,6 +597,7 @@ function sleeveText(
     "--sleeve-chips": room.chips ? "1" : "0",
     "--sleeve-words-drawn": `${room.drawn}px`,
     "--sleeve-words-room": WORDS_ROOM,
+    "--sleeve-art-base": ART_BASE,
   } as React.CSSProperties;
 }
 
@@ -653,9 +654,17 @@ const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + 
 const LYRIC_HUNG = `(${LYRIC_H} - 48px)`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
 const FOOT_H = "40px";
+/** The art the room leaves over what lies below the words: 46vmin, or less where the screen is
+ *  too short for it, 120px at least. */
+const artOver = (below: string): string =>
+  `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`;
+/** The cover's size with no lyric at the screen's own room (as the text's room has it), the
+ *  floor of the cover's room on a second screen held on its side (styles.css): never smaller
+ *  than a lyric's room would make it, so turning the lyric line off never shrinks it. */
+const ART_BASE = artOver(FOOT_H);
 function textRoom(below: string, hung: string): React.CSSProperties {
   return {
-    "--display-art": `min(46vmin, max(120px, calc(100dvh - ${TEXT_H} - ${below} - 40px)))`,
+    "--display-art": artOver(below),
     "--display-lift": `max(calc(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE} + ${hung}) / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
   } as React.CSSProperties;
 }
