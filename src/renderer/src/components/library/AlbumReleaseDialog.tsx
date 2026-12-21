@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2 } from "lucide-react";
 import {
   pressingKnown,
@@ -133,9 +133,14 @@ export function AlbumReleaseDialog({
   const [link, setLink] = useState("");
   const longWait = useLongWait(listing.kind === "loading", LONG_WAIT_MS);
 
+  // THE ALBUM OPEN NOW, which an answer is checked against: Match again takes seconds, and the
+  // chooser opened on another album meanwhile showed the first one's match over its own list
+  const showing = useRef(target);
   useEffect(() => {
+    showing.current = target;
     if (!target) return;
     let stale = false;
+    setBusy(false);
     setState(undefined);
     setListing({ kind: "loading" });
     setWhy(null);
@@ -165,17 +170,20 @@ export function AlbumReleaseDialog({
     if (!target) return;
     setBusy(true);
     setWhy(null);
+    const mine = (): boolean => showing.current === target;
     void tt
       .chooseAlbumRelease(target, p)
       .then((r) => {
+        // the pick is kept whichever album is open: what reads the album's tracks reads them again
+        if (r.ok) bumpRelease();
+        if (!mine()) return;
         if (r.ok) {
           setState(r.state);
           setLink("");
-          bumpRelease();
         } else setWhy(r.why);
       })
-      .catch(() => setWhy("Couldn't keep the choice."))
-      .finally(() => setBusy(false));
+      .catch(() => mine() && setWhy("Couldn't keep the choice."))
+      .finally(() => mine() && setBusy(false));
   };
 
   const current = state?.match?.release ?? null;
