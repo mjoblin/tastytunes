@@ -237,7 +237,11 @@ export function ScenePanel({
                   // row's sentence had sat on the rule
                   className="px-3 pt-1 pb-1 [&>:first-child>[data-setting-line]:first-child]:pt-1 [&>:last-child>[data-setting-line]:last-child]:pb-1"
                 >
-                  <SyncRow host="display" sleeveOnly={!scenes} touch lyrics />
+                  {/* most used first: what is shown, then this screen's own rows (its controls
+                      and keeping it on), then the scenes' look, then the way back to the app's */}
+                  <SyncRow host="display" sleeveOnly={!scenes} touch lyrics part="shown" />
+                  {extra}
+                  <SyncRow host="display" sleeveOnly={!scenes} touch part="look" />
                   {/* a strip between two rules (the rows' above, the screen's own controls'
                       below), padded as a touch row is on both sides so the button sits evenly */}
                   {keptHere && (
@@ -259,7 +263,6 @@ export function ScenePanel({
                       </HeaderChip>
                     </div>
                   )}
-                  {extra}
                 </div>
               )}
             </div>
