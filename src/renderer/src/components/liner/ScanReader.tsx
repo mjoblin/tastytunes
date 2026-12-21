@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Loader2, RotateCw } from "lucide-react";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { ReleaseScan } from "@shared/model";
 import { cx } from "@/lib/format";
@@ -14,7 +14,8 @@ import { preloadScans, SCAN_FAILED, scanName, useScanPicture } from "./scans";
  * at a time (a raw scan dropped on the screen is a print layout nobody can read), the arrow keys
  * and the two arrows turning a spread; a page clicked opens alone at its full size to pan around,
  * and clicked again returns to the spread. Escape closes it. The next two spreads and the one
- * before are asked for while a spread is read, so a turn shows its pages at once.
+ * before are asked for while a spread is read, so a turn shows its pages at once. A page that
+ * couldn't be had says so, and clicked is asked for again.
  */
 export function ScanReader({
   scans,
@@ -115,17 +116,23 @@ function Page({
   zoomed: boolean;
   onClick(): void;
 }): React.JSX.Element {
-  const picture = useScanPicture(scan.url);
+  const { picture, again } = useScanPicture(scan.url);
+  const failed = picture === "failed";
   return (
     <button
       type="button"
-      onClick={onClick}
-      // nothing to read larger; a page already alone goes back to the spread
-      disabled={picture === "failed" && !zoomed}
-      aria-label={zoomed ? "Back to the spread" : `Read ${scanName(scan)} at full size`}
+      // nothing to read larger: asked for again, a page already alone back in its spread
+      onClick={() => {
+        if (failed) again();
+        if (!failed || zoomed) onClick();
+      }}
+      aria-label={
+        failed ? undefined : zoomed ? "Back to the spread" : `Read ${scanName(scan)} at full size`
+      }
       className={cx(
         "min-w-0 min-h-0 flex items-center justify-center",
-        zoomed ? "flex-none cursor-zoom-out" : "flex-1 h-full enabled:cursor-zoom-in",
+        zoomed ? "flex-none" : "flex-1 h-full",
+        failed ? "cursor-pointer" : zoomed ? "cursor-zoom-out" : "cursor-zoom-in",
       )}
     >
       {typeof picture === "object" ? (
@@ -137,9 +144,15 @@ function Page({
             zoomed ? "max-w-none" : "max-w-full max-h-full object-contain",
           )}
         />
-      ) : picture === "failed" ? (
-        <span className="px-4 text-[13px] text-dim" data-scan-failed>
+      ) : failed ? (
+        <span
+          className="flex flex-col items-center gap-2 px-4 text-[13px] text-dim"
+          data-scan-failed
+        >
           {SCAN_FAILED}
+          <span className="flex items-center gap-1.5 text-ink">
+            <RotateCw size={13} /> Retry
+          </span>
         </span>
       ) : (
         <Loader2 size={20} className="text-faint motion-safe:animate-spin" />

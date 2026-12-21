@@ -282,3 +282,68 @@ describe("a held cover", () => {
     expect(sent).toBe(5 + 1);
   });
 });
+
+describe("how long a picture may take", () => {
+  const at = "https://coverartarchive.org/release/0bfe58a6-4944-4597-863d-783919a5669b/32424705355";
+  let pictures: typeof import("./artFetch");
+  beforeEach(async () => {
+    pictures = await import("./artFetch");
+  });
+
+  it("is half a minute for a scan from the archive, at any reading size", () => {
+    for (const scan of [`${at}-1200.jpg`, `${at}-500.jpg`, `${at}-large.jpg`, `${at}.png`])
+      expect(pictures.pictureTimeMs(scan, 5_000)).toBe(30_000);
+  });
+
+  it("is the usual for its thumbnail, a cover by its group, and any other host", () => {
+    for (const other of [
+      `${at}-250.jpg`,
+      "https://coverartarchive.org/release-group/0bfe58a6-4944-4597-863d-783919a5669b/front-1200",
+      at.replace("coverartarchive.org", "pictures.example"),
+      "http://192.168.1.20:8050/art/12.jpg",
+      "/art/0123",
+    ])
+      expect(pictures.pictureTimeMs(other, 5_000)).toBe(5_000);
+  });
+
+  it("is what the window's ask gives up at", async () => {
+    status = 200;
+    const timed = vi.spyOn(AbortSignal, "timeout");
+    await pictures.fetchArtDataUrl(`${at}-1200.jpg`, trusted);
+    await pictures.fetchArtDataUrl("https://pictures.example/cover.jpg", trusted);
+    expect(timed.mock.calls.map(([ms]) => ms)).toEqual([30_000, 5_000]);
+    timed.mockRestore();
+  });
+});
+
+describe("a connection not made in time", () => {
+  const cover = "https://coverartarchive.org/release-group/z/front-500";
+  const failing = (code: string, times: number): { sent: () => number } => {
+    let sent = 0;
+    vi.stubGlobal("fetch", () =>
+      ++sent <= times
+        ? Promise.reject(Object.assign(new TypeError("fetch failed"), { cause: { code } }))
+        : Promise.resolve(
+            new Response("x", { status: 200, headers: { "content-type": "image/jpeg" } }),
+          ),
+    );
+    return { sent: () => sent };
+  };
+
+  it("is tried again while the picture has time", async () => {
+    const { sent } = failing("UND_ERR_CONNECT_TIMEOUT", 1);
+    expect(await fetchPicture(cover, trusted, limits)).toMatchObject({ type: "image/jpeg" });
+    expect(sent()).toBe(2);
+  });
+
+  it("is not tried again for any other failure, or once the time is up", async () => {
+    const refused = failing("ECONNREFUSED", 1);
+    await expect(fetchPicture(cover, trusted, limits)).rejects.toThrow("fetch failed");
+    expect(refused.sent()).toBe(1);
+    const late = failing("UND_ERR_CONNECT_TIMEOUT", 1);
+    const over = vi.spyOn(AbortSignal, "timeout").mockReturnValue(AbortSignal.abort());
+    await expect(fetchPicture(cover, trusted, limits)).rejects.toThrow("fetch failed");
+    over.mockRestore();
+    expect(late.sent()).toBe(1);
+  });
+});
