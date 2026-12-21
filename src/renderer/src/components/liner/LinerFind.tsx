@@ -60,6 +60,18 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       className={cx("relative min-w-0", className)}
       data-liner-find
       onFocus={() => setOpen(true)}
+      // FROM THE KEYBOARD TOO: Escape and moving on past the list close it (only a press elsewhere
+      // had). Escape in the field hands the keyboard back as in every filter (FilterInput, which
+      // stops the key there), so it is heard on its way down; on a result it is the list's alone
+      onKeyDownCapture={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        setOpen(false);
+        if (!(e.target instanceof HTMLInputElement)) e.stopPropagation();
+      }}
+      // focus gone to nowhere is a press (Safari gives a pressed button none): `away` decides it
+      onBlur={(e) => {
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
     >
       <FilterInput
         size={page ? "touch" : "md"}
