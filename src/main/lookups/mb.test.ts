@@ -110,6 +110,19 @@ describe("mbFetch shares what it asks", () => {
     expect(sent("/again")).toBe(2);
   });
 
+  it("asks again inside the minute for a refresh someone pressed, and shares that answer", async () => {
+    const ask = async (fresh?: boolean): Promise<void> => {
+      const got = mbFetch("http://mb/fresh", true, fresh);
+      await vi.runAllTimersAsync();
+      await got;
+    };
+    await ask();
+    await ask(true);
+    expect(sent("/fresh")).toBe(2);
+    await ask();
+    expect(sent("/fresh")).toBe(2);
+  });
+
   it("keeps none of the background lane's answers to share (the pass's whole releases)", async () => {
     const ask = async (lane: boolean | "background"): Promise<void> => {
       const got = mbFetch("http://mb/pass", lane);

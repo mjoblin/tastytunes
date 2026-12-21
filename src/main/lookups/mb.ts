@@ -134,9 +134,15 @@ function queueJob(job: MbJob): void {
 
 /** A MusicBrainz request through the gate: `true` for a lookup someone asked for, `false` for one
  *  on their behalf they may never wait on (a cover on screen), or the background lane. */
-export function mbFetch(url: string, urgent: boolean | MbLane = false): Promise<Fetched> {
+export function mbFetch(
+  url: string,
+  urgent: boolean | MbLane = false,
+  fresh = false,
+): Promise<Fetched> {
   const lane: MbLane = urgent === true ? "urgent" : urgent === false ? "speculative" : urgent;
   forgetAnswered(Date.now());
+  // a refresh someone pressed: the last minute's answer is what they are asking past
+  if (fresh) mbAnswered.delete(url);
   const answered = mbAnswered.get(url);
   if (answered && Date.now() - answered.at < MB_SHARED_MS)
     return Promise.resolve(shared(answered.got));

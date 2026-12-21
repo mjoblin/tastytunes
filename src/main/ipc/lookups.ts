@@ -355,8 +355,8 @@ export function registerLookupsIpc(): void {
   handle(IPC.albumRelease, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.state(ref) : null,
   );
-  handle(IPC.albumReleaseChoices, (_e, ref: AlbumReleaseRef) =>
-    getSettings().artistInfo && isReleaseRef(ref) ? chooser.choices(ref) : null,
+  handle(IPC.albumReleaseChoices, (_e, ref: AlbumReleaseRef, fresh?: boolean) =>
+    getSettings().artistInfo && isReleaseRef(ref) ? chooser.choices(ref, fresh === true) : null,
   );
   handle(IPC.albumRecord, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref)

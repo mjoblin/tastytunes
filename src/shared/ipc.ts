@@ -100,7 +100,7 @@ import type {
   AlbumNotesRef,
   AlbumReleaseRef,
   AlbumReleaseState,
-  ReleaseChoice,
+  ReleaseListing,
   UpdateCheckResult,
   UpdateState,
   MediaInfoQuery,
@@ -565,9 +565,10 @@ export interface TastyTunesApi {
   /** An album copy's release as the chooser opens on it, asking nothing (0.18.0, Liner Notes);
    *  null when no ready index holds the copy, or Liner notes is off. */
   albumRelease(ref: AlbumReleaseRef): Promise<AlbumReleaseState | null>;
-  /** The releases the copy could be, asked of MusicBrainz; null when it didn't answer, no ready
-   *  index holds the copy, or Liner notes is off. */
-  albumReleaseChoices(ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null>;
+  /** The releases the copy could be, as MusicBrainz lists them, kept thirty days (`fresh` asks for
+   *  them again); null when it didn't answer with none kept, no ready index holds the copy, or
+   *  Liner notes is off. */
+  albumReleaseChoices(ref: AlbumReleaseRef, fresh?: boolean): Promise<ReleaseListing | null>;
   /** The record in hand for the Liner Notes screen: the copy's release (matched now when it has
    *  none) and its scans; null when no ready index holds the copy, or Liner notes is off. */
   albumRecord(ref: AlbumReleaseRef): Promise<AlbumRecord | null>;

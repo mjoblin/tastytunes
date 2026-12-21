@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, ExternalLink, Loader2 } from "lucide-react";
+import { Check, ExternalLink, Loader2, RotateCw } from "lucide-react";
 import {
   pressingKnown,
   type AlbumReleaseRef,
@@ -13,7 +13,13 @@ import { HeaderChip } from "@/components/chrome/Chrome";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
-import { releaseLabelLine, releaseLine, trackCount } from "@/lib/releaseFacts";
+import {
+  refreshedListing,
+  releaseLabelLine,
+  releaseLine,
+  trackCount,
+  type ListingShown,
+} from "@/lib/releaseFacts";
 
 /**
  * WHICH RELEASE IS THIS (0.18.0, Liner Notes step 1): the chooser for an album copy's release,
@@ -22,11 +28,10 @@ import { releaseLabelLine, releaseLine, trackCount } from "@/lib/releaseFacts";
  * copy could be (main/lookups/releaseChoices), the matched one marked and those with the copy's
  * track count first. A pick is kept as a choice that stands; "None of these" keeps the copy
  * unmatched for good; "Match again" clears the match and makes it now. Each change bumps the
- * store's release nonce, so an open panel reads the album's tracks again.
+ * store's release nonce, so an open panel reads the album's tracks again. The list is kept thirty
+ * days, so it is there at once; "Refresh list" asks MusicBrainz for it again, the rows staying up
+ * meanwhile, and staying when it doesn't answer.
  */
-
-type Listing =
-  { kind: "loading" } | { kind: "ready"; choices: ReleaseChoice[] } | { kind: "unreachable" };
 
 const MB_RELEASE = "https://musicbrainz.org/release/";
 
@@ -127,8 +132,9 @@ export function AlbumReleaseDialog({
   const bumpRelease = useStore((s) => s.bumpReleaseNonce);
   // undefined while main is asked; null when no ready index holds the copy
   const [state, setState] = useState<AlbumReleaseState | null | undefined>(undefined);
-  const [listing, setListing] = useState<Listing>({ kind: "loading" });
+  const [listing, setListing] = useState<ListingShown>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [why, setWhy] = useState<string | null>(null);
   const [link, setLink] = useState("");
   const longWait = useLongWait(listing.kind === "loading", LONG_WAIT_MS);
@@ -141,6 +147,7 @@ export function AlbumReleaseDialog({
     if (!target) return;
     let stale = false;
     setBusy(false);
+    setRefreshing(false);
     setState(undefined);
     setListing({ kind: "loading" });
     setWhy(null);
@@ -155,8 +162,8 @@ export function AlbumReleaseDialog({
       });
     void tt
       .albumReleaseChoices(target)
-      .then((choices) => {
-        if (!stale) setListing(choices ? { kind: "ready", choices } : { kind: "unreachable" });
+      .then((got) => {
+        if (!stale) setListing(got ? { kind: "ready", ...got } : { kind: "unreachable" });
       })
       .catch(() => {
         if (!stale) setListing({ kind: "unreachable" });
@@ -186,6 +193,26 @@ export function AlbumReleaseDialog({
       .finally(() => mine() && setBusy(false));
   };
 
+  const refresh = (): void => {
+    if (!target) return;
+    setRefreshing(true);
+    setWhy(null);
+    const mine = (): boolean => showing.current === target;
+    // the quiet pass may have matched the album since the chooser opened
+    void tt
+      .albumRelease(target)
+      .then((s) => mine() && setState(s))
+      .catch(() => {});
+    void tt
+      .albumReleaseChoices(target, true)
+      .catch(() => null)
+      .then((got) => {
+        if (!mine()) return;
+        setListing((had) => refreshedListing(had, got));
+        setRefreshing(false);
+      });
+  };
+
   const current = state?.match?.release ?? null;
   const choices = listing.kind === "ready" ? listing.choices : [];
   // the matched release, kept, is listed even when no listing names it
@@ -193,6 +220,13 @@ export function AlbumReleaseDialog({
     state?.release && !choices.some((c) => c.id === state.release?.id)
       ? [state.release, ...choices]
       : choices;
+
+  // MusicBrainz answered for none or not all of it: what is shown may be old, or part of the list
+  const unsure = listing.kind === "unreachable" || (listing.kind === "ready" && !listing.whole);
+  const unanswered =
+    unsure && shown.length > 0
+      ? "MusicBrainz didn't answer, so this list may be incomplete."
+      : null;
 
   return (
     <ModalShell
@@ -239,10 +273,10 @@ export function AlbumReleaseDialog({
                 MusicBrainz is busy right now, so this can take a minute.
               </p>
             )}
-            {listing.kind === "unreachable" && shown.length === 0 && (
+            {unsure && shown.length === 0 && (
               <p className="py-3 text-[12px] text-dim">Couldn't reach MusicBrainz.</p>
             )}
-            {listing.kind === "ready" && shown.length === 0 && (
+            {listing.kind === "ready" && !unsure && shown.length === 0 && (
               <p className="py-3 text-[12px] text-dim">
                 MusicBrainz lists no releases of this album.
               </p>
@@ -290,7 +324,11 @@ export function AlbumReleaseDialog({
           </div>
 
           <div aria-live="polite" className="min-h-[1.25rem] mt-2">
-            {why && <p className="text-[12px] text-dim">{why}</p>}
+            {(why ?? unanswered) && (
+              <p className="text-[12px] text-dim" data-release-why>
+                {why ?? unanswered}
+              </p>
+            )}
           </div>
 
           <div className="mt-1 flex items-center gap-2">
@@ -313,6 +351,15 @@ export function AlbumReleaseDialog({
               </HeaderChip>
             )}
             {busy && <Loader2 size={13} className="text-dim motion-safe:animate-spin" />}
+            <HeaderChip
+              disabled={busy || refreshing || listing.kind === "loading"}
+              onClick={refresh}
+              data-release-refresh
+              className="ml-auto flex items-center gap-1.5 text-[12.5px] px-3 py-1.5 motion-safe:active:scale-90 disabled:opacity-60"
+            >
+              <RotateCw size={13} className={cx(refreshing && "motion-safe:animate-spin")} />
+              Refresh list
+            </HeaderChip>
           </div>
         </>
       )}
