@@ -598,6 +598,9 @@ function sleeveText(
     "--sleeve-words-drawn": `${room.drawn}px`,
     "--sleeve-words-room": WORDS_ROOM,
     "--sleeve-art-base": ART_BASE,
+    "--sleeve-lyric-art": LYRIC_ART,
+    "--sleeve-lyric-rise": LYRIC_RISE,
+    "--sleeve-lyric-below": LYRIC_BELOW,
   } as React.CSSProperties;
 }
 
@@ -662,10 +665,18 @@ const artOver = (below: string): string =>
  *  floor of the cover's room on a second screen held on its side (styles.css): never smaller
  *  than a lyric's room would make it, so turning the lyric line off never shrinks it. */
 const ART_BASE = artOver(FOOT_H);
+/** Where the art rises to with what hangs under the words, before the screen's foot pushes it. */
+const riseOver = (hung: string): string =>
+  `(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE} + ${hung}) / 2)`;
+/** The lyric's room's parts for a second screen on its side (styles.css, AND WITH A LYRIC): its
+ *  art, its rise, and the words with the lyric's room under them. */
+const LYRIC_ART = artOver(LYRIC_H);
+const LYRIC_RISE = riseOver(LYRIC_HUNG);
+const LYRIC_BELOW = `(${TEXT_H} + ${LYRIC_H})`;
 function textRoom(below: string, hung: string): React.CSSProperties {
   return {
     "--display-art": artOver(below),
-    "--display-lift": `max(calc(7vmin + (${TEXT_GROWTH} - ${CHIPS_GONE} + ${hung}) / 2), calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
+    "--display-lift": `max(calc${riseOver(hung)}, calc(var(--display-art) / 2 + ${TEXT_H} + ${below} + 16px - 50dvh))`,
   } as React.CSSProperties;
 }
 const LYRIC_ROOM = textRoom(LYRIC_H, LYRIC_HUNG);
