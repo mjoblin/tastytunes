@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   closableModals,
   closeTopModal,
   holdKeyboard,
   modalHasKeyboard,
   onHoldersChange,
+  spacePresses,
 } from "./keyboardOwner";
 
 describe("who has the keyboard, and what is open on top", () => {
@@ -34,5 +35,28 @@ describe("who has the keyboard, and what is open on top", () => {
     expect(modalHasKeyboard()).toBe(false);
     expect(changes).toBe(8);
     stop();
+  });
+});
+
+describe("a key a focused control presses itself with", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is Space on a focused control, and no other key", () => {
+    // a stand-in for the page's elements: whether it is a control the rule's selector names
+    class FakeElement {
+      constructor(private readonly tag: string) {}
+      matches(selector: string): boolean {
+        return selector.split(", ").some((s) => s === this.tag);
+      }
+    }
+    vi.stubGlobal("Element", FakeElement);
+    const key = (k: string, target: unknown): boolean =>
+      spacePresses({ key: k, target } as unknown as KeyboardEvent);
+    expect(key(" ", new FakeElement("button"))).toBe(true);
+    expect(key(" ", new FakeElement("summary"))).toBe(true);
+    // the page itself, or nothing, has no press of its own: Space plays and pauses
+    expect(key(" ", new FakeElement("div"))).toBe(false);
+    expect(key(" ", null)).toBe(false);
+    expect(key("ArrowRight", new FakeElement("button"))).toBe(false);
   });
 });

@@ -3,7 +3,7 @@ import { Hand, Moon, Pause, Play, Power, SkipBack, SkipForward, Square } from "l
 import { transportAbilities, type TransportAbilities } from "@shared/transport";
 import { cx } from "@/lib/format";
 import { useFadePresence } from "@/hooks/useFadePresence";
-import { onScreenKey } from "@/lib/keyboardOwner";
+import { onScreenKey, spacePresses } from "@/lib/keyboardOwner";
 import { useStore } from "@/store";
 import { TtMark } from "@/components/chrome/TtMark";
 import { PageSeekBar } from "@/components/media/Waveform";
@@ -93,6 +93,9 @@ const PAUSE_CODES = new Set([19]);
 
 function keyVerb(e: KeyboardEvent): ButtonVerb | null {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  // a key a control has used (an arrow on the volume steps it, and skipped the track as well), or
+  // is about to (Space on a focused button), is the control's
+  if (e.defaultPrevented || spacePresses(e)) return null;
   // a key typed into a field is the field's (a space in the Library's search, an arrow moving the
   // caret), never the transport's
   const t = e.target instanceof Element ? e.target : null;
