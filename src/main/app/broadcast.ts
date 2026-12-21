@@ -1,7 +1,7 @@
 import { BrowserWindow } from "electron";
 import type { DisplayScreens } from "@shared/displayControl";
 import { IPC, type DisplayStatus, type PushMessage } from "@shared/ipc";
-import type { AlbumDr, AppSettings } from "@shared/model";
+import type { AlbumDr, AppSettings, PlayStats } from "@shared/model";
 import { listeningRecord } from "../data/listeningRecord";
 
 // Pushes every window hears (split out of index.ts in the 0.11.0 sweep). The device's own
@@ -45,19 +45,13 @@ export function broadcastDisplayScreens(screens: DisplayScreens): void {
  *  had the push mapped and never heard it). */
 export function broadcastAlbumDrs(found: readonly { key: string; entry: AlbumDr }[]): void {
   if (found.length === 0) return;
-  for (const { key, entry } of found) {
-    const msg: PushMessage = { kind: "albumDr", key, entry };
-    for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
-    for (const hear of pushesHeard) hear(msg);
-  }
+  for (const { key, entry } of found) tellAll({ kind: "albumDr", key, entry });
 }
 
 /** Every window and every second screen re-reads the rows' measured facts: the stored analyses'
  *  summaries were remade (refreshAnalysisSummaries, the tempo and key they gained in 0.12.0). */
 export function broadcastAnalysisStats(): void {
-  const msg: PushMessage = { kind: "analysisStats" };
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
-  for (const hear of pushesHeard) hear(msg);
+  tellAll({ kind: "analysisStats" });
 }
 
 /** How often at most the second screens hear that a track's analysis was stored. */
@@ -93,10 +87,13 @@ export function wireListeningPushes(): void {
   // Each appended line reaches the renderer's play stats as ONE event (the fold
   // is shared with main's builder), so counts and last-played stay live at
   // track boundaries without re-reading the files.
-  listeningRecord.setEventNotifier((event) => {
-    for (const w of BrowserWindow.getAllWindows())
-      w.webContents.send(IPC.push, { kind: "playEvent", event });
-  });
+  listeningRecord.setEventNotifier((event) => tellAll({ kind: "playEvent", event }));
+}
+
+/** The play stats read afresh, after the record is cleared: every window's counts, and every second
+ *  screen's that may have the record (the display server's own check, listeningFor). */
+export function broadcastPlayStats(data: PlayStats): void {
+  tellAll({ kind: "playStats", data });
 }
 
 /** Beyond the windows, whatever else hears main's own pushes (Display on other screens' open pages,
@@ -106,10 +103,14 @@ export function alsoHearPushes(hear: (msg: PushMessage) => void): void {
   pushesHeard.push(hear);
 }
 
+/** A push every window and every second screen hears. */
+function tellAll(msg: PushMessage): void {
+  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
+  for (const hear of pushesHeard) hear(msg);
+}
+
 /** An artist's picture changed (chosen, reset, its chosen copy kept): every window and every second
  *  screen asks for it again, so a choice made in one place shows in every other. */
 export function broadcastArtistPicture(name: string): void {
-  const msg: PushMessage = { kind: "artistPicture", name };
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send(IPC.push, msg);
-  for (const hear of pushesHeard) hear(msg);
+  tellAll({ kind: "artistPicture", name });
 }
