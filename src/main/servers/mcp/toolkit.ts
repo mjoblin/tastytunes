@@ -22,7 +22,7 @@ import {
 import { activeSourceId, audioCaps, type ZonePlayState } from "@shared/smoip";
 import type { DeviceManager } from "../../device/deviceManager";
 import { getSettings } from "../../data/persist";
-import { pools as indexPools, revalidate, searchServer } from "../../media/mediaIndex";
+import { pools as indexPools, poolsKept, revalidate, searchServer } from "../../media/mediaIndex";
 import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
 import { indexFinder } from "../../media/resolveContent";
 import { localOnly } from "../../lookups/fetchGuard";
@@ -418,7 +418,8 @@ export async function freshObjectId(
   udn: string,
   id: string,
 ): Promise<{ id: string } | { error: string }> {
-  const before = indexPools().find((p) => p.udn === udn);
+  // as the id's own index names it, one being rebuilt included: that rebuild is often why it moved
+  const before = poolsKept().find((p) => p.udn === udn);
   const node = before ? nodeIn(before, id) : null;
   if (!(await revalidate(host, udn, id))) return { id };
   const after = indexPools().find((p) => p.udn === udn);

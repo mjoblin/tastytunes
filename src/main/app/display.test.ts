@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { app } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplayStatus } from "@shared/ipc";
+import type { DisplayDeps } from "../servers/displayServer";
 
 // Second screen's wiring over stand-ins: a server that "listens" at once and opens no port, an
 // address picker that answers 192.168.1.7 once a streamer on 192.168.1.x is connected (else
@@ -20,13 +21,25 @@ const h = vi.hoisted(() => ({
   renew: (): Promise<boolean> => Promise.resolve(false),
   statuses: [] as DisplayStatus[],
   logs: [] as string[][],
+  /** What the server was made with: a screen's verbs go through its steer. */
+  deps: null as DisplayDeps | null,
+  /** The library's indexes as a page is answered from them, and those standing ready. */
+  kept: [] as unknown[],
+  ready: [] as unknown[],
+  queued: [] as unknown[][],
 }));
 
 vi.mock("./runtime", () => ({
   connectedHost: () => (h.connection.phase === "connected" ? h.connection.host : null),
+  streamerHost: () => h.connection.host,
   deviceManager: {
     log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
     streamerNow: {},
+    ensureAwake: () => Promise.resolve(),
+    queueAdd: (...args: unknown[]) => {
+      h.queued.push(args);
+      return Promise.resolve();
+    },
     get connectionNow() {
       return h.connection;
     },
@@ -42,6 +55,9 @@ vi.mock("../servers/displayServer", () => ({
   DisplayServer: class {
     running = false;
     port: number | null = null;
+    constructor(deps: DisplayDeps) {
+      h.deps = deps;
+    }
     push(): void {}
     pushControl(): void {}
     closeScreens(): void {}
@@ -71,6 +87,16 @@ vi.mock("../lookups/artThumbs", () => ({ artThumb: () => null }));
 vi.mock("../lookups/lyrics", () => ({ fetchLyrics: () => null }));
 vi.mock("../lookups/audioAnalysis", () => ({ audioAnalysisGet: () => null }));
 vi.mock("../media/mediaInfo", () => ({ lookupMediaInfo: () => null }));
+
+vi.mock("../media/mediaIndex", () => ({
+  pools: () => h.ready,
+  poolsKept: () => h.kept,
+  revalidate: () => Promise.resolve(false),
+}));
+vi.mock("../media/upnpBrowser", async (importActual) => ({
+  ...(await importActual<typeof import("../media/upnpBrowser")>()),
+  browseChildrenOf: () => Promise.resolve([{ id: "t1", title: "One", isContainer: false }]),
+}));
 
 const screensPath = (): string => join(app.getPath("userData"), "display-screens.json");
 
@@ -167,6 +193,32 @@ describe("New address", () => {
     expect((await display.newDisplayAddress()).keysSetAside).toBe(false);
     h.renew = () => Promise.reject(new Error("couldn't be written"));
     await expect(display.newDisplayAddress()).rejects.toThrow();
+  });
+});
+
+describe("an album played from a screen", () => {
+  const A = "a".repeat(32);
+  const shelf = { udn: "nas", serverName: "Shelf", artists: [], tracks: [] };
+
+  it("plays while its library is read again: found where the page's library came from", async () => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.settings.displayControlPresets = true;
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.kept = [{ ...shelf, albums: [{ id: "al1", title: "Record", isContainer: true }] }];
+    h.ready = [];
+    h.queued = [];
+    await fresh();
+    const play = (id: string) =>
+      h.deps!.steer(A, "iPad", "playAlbum", { album: { server: "nas", id } });
+    expect(play("al1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 2)).toEqual(["nas", "al1"]);
+    // an id no index has is refused as ever
+    expect(play("made-up")).toEqual({ refused: "nothing" });
+    h.settings.displayControlPresets = false;
   });
 });
 

@@ -60,7 +60,7 @@ import {
 import { readKeptArt } from "../lookups/keptArt";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerHost } from "./runtime";
-import { pools, poolsKept } from "../media/mediaIndex";
+import { poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
 import { browseChildrenOf } from "../media/upnpBrowser";
 import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
@@ -547,9 +547,11 @@ function steer(
     if (!s.displayControlPresets) return { refused: "presets" };
     if (verb === "playAlbum") {
       // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
-      // row's, from there); only one the index knows, never an id the page made up
+      // row's, from there); only one the index knows, never an id the page made up. From the pools
+      // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
+      // looked for in pools() its Play was refused until the rebuild ended
       const known = album
-        ? (pools()
+        ? (poolsKept()
             .find((p) => p.udn === album.server)
             ?.albums.find((a) => a.id === album.id) ?? null)
         : null;
