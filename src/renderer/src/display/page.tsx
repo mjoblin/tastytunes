@@ -368,7 +368,11 @@ function Page(): React.JSX.Element {
       data-page-remote={remote || undefined}
       // the corner buttons up (a touch): the phone remote's head fades under them (styles.css)
       data-page-corners={shown || undefined}
-      className="h-dvh w-screen overflow-hidden"
+      // the screen's own edges, never a height: an iPad turned upright lays the page out at its new
+      // height before the view showing it has grown, and a page taller than its view for that
+      // moment was scrolled and pulled back, a shudder as it turned (a fit to what a browser
+      // shows, as the visible height was, since the edges are what shows)
+      className="fixed inset-0 overflow-hidden"
       style={{
         opacity: resting ? REST_OPACITY : 1,
         transform: `translate(${offset[0]}px, ${offset[1]}px)`,

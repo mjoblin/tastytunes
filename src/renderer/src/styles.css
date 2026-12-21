@@ -1394,11 +1394,19 @@ img {
 .display-page {
   --page-transport-lift: 0.75rem;
 }
-/* the page never scrolls as a whole, so a pull at its top is never Safari's pull to refresh (a
-   sideways swipe through Liner Notes that drifted down reloaded the page) */
-html.display-page,
-html.display-page body {
-  overscroll-behavior: none;
+/* the page never scrolls as a whole: its root is fixed to the screen's edges (display/page) and
+   the document's own scroller is held. In a browser's tab a pull at its top is never Safari's pull
+   to refresh (a sideways swipe through Liner Notes that drifted down reloaded the page); a Home
+   Screen app has no pull to refresh, and there the rule fought iOS's own correction as an iPad
+   turned upright (a shudder), so it is held back there */
+html.display-page {
+  overflow: hidden;
+}
+@media not all and (display-mode: standalone) {
+  html.display-page,
+  html.display-page body {
+    overscroll-behavior: none;
+  }
 }
 .display-page:has([data-display-stage]) {
   --page-transport-lift: 2.5rem;
