@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { creditIn, pictureCredit } from "./pictureCredit";
 
 // A picture's credit: the author and license from the file's metadata on Commons, the author's
@@ -8,6 +8,8 @@ import { creditIn, pictureCredit } from "./pictureCredit";
 const answer = (meta: Record<string, { value: string }>) => ({
   query: { pages: { "1": { imageinfo: [{ extmetadata: meta }] } } },
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("pictureCredit", () => {
   it("reads the author as words and the license's short name", () => {
@@ -37,6 +39,24 @@ describe("pictureCredit", () => {
     // the license alone, or the author alone, is not a credit to show a photo large with
     expect(creditIn(answer({ LicenseShortName: meta.LicenseShortName }))).toBeNull();
     expect(creditIn(answer({ Artist: meta.Artist }))).toBeNull();
+  });
+
+  it("is asked for a photo at each address Wikimedia hands out", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string | URL) => {
+      asked.push(String(url));
+      const meta = { Artist: { value: "Jane" }, LicenseShortName: { value: "CC BY 4.0" } };
+      return Promise.resolve(new Response(JSON.stringify(answer(meta)), { status: 200 }));
+    });
+    for (const [host, file] of [
+      ["upload", "One"],
+      ["thumb", "Two"],
+    ]) {
+      const url = `https://${host}.wikimedia.org/wikipedia/commons/thumb/5/5a/${file}.jpg/330px-${file}.jpg?utm_source=en.wikipedia.org`;
+      expect(await pictureCredit(url), host).toEqual({ author: "Jane", license: "CC BY 4.0" });
+    }
+    expect(asked).toHaveLength(2);
+    expect(asked[1]).toContain(encodeURIComponent("File:Two.jpg"));
   });
 
   it("is nothing for a file that names neither, or a picture from elsewhere", async () => {
