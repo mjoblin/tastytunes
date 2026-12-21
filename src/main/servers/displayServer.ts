@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { pipeline } from "node:stream";
 import { createGzip, gzip } from "node:zlib";
 import {
   isAlbumAsk,
@@ -1252,11 +1253,11 @@ export class DisplayServer {
       ...(zipped ? { "content-encoding": "gzip", vary: "accept-encoding" } : {}),
       ...headers,
     });
-    const read = createReadStream(full).on("error", () => res.destroy());
-    if (!zipped) return void read.pipe(res);
-    read
-      .pipe(createGzip())
-      .on("error", () => res.destroy())
-      .pipe(res);
+    // both ends closed however it finishes: a browser gone partway left the file open (pipe
+    // closes neither), forty dropped downloads forty open files
+    const read = createReadStream(full);
+    const over = (): void => {};
+    if (zipped) pipeline(read, createGzip(), res, over);
+    else pipeline(read, res, over);
   }
 }
