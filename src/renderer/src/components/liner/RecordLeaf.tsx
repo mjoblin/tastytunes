@@ -35,7 +35,7 @@ import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
 import { ThisPressing } from "./PressingDetails";
 import { beyondTheFront } from "./scanTypes";
-import { scanName, useScanPicture } from "./scans";
+import { SCAN_FAILED, scanName, useScanPicture } from "./scans";
 import { countryName, formatsOf, releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
@@ -229,8 +229,8 @@ function Stage({
   disc: string | null;
 }): React.JSX.Element {
   const cover = useLinerCover(subject);
-  const scanArt = useScanPicture(scan?.url ?? null);
-  const art = scan ? scanArt : cover;
+  const picture = useScanPicture(scan?.url ?? null);
+  const art = !scan ? cover : typeof picture === "object" ? picture.src : null;
   const box = (
     <div className={LINER_SLEEVE}>
       <ArtImage
@@ -238,7 +238,11 @@ function Stage({
         className={cx("w-full h-full", scan ? "object-contain" : "object-cover")}
         fallback={
           <div className="w-full h-full flex items-center justify-center">
-            {scan ? (
+            {scan && picture === "failed" ? (
+              <span className="px-4 text-center text-[13px] text-dim" data-scan-failed>
+                {SCAN_FAILED}
+              </span>
+            ) : scan ? (
               <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
             ) : subject.isRadio ? (
               <RadioTower size={56} strokeWidth={1} className="text-faint" />
