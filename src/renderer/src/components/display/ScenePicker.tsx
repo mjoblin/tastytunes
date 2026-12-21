@@ -514,7 +514,7 @@ export function SyncRow({
       host === "display" && !sleeveOnly && (
         <SettingLine
           label="Finish"
-          hint="A simulated cathode tube's glass over every scene."
+          hint="A simulated cathode tube's glass over every scene but the Sleeve."
           touch={touch}
         >
           <Segmented
