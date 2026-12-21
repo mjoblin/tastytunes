@@ -927,6 +927,24 @@ describe("Display on other screens' server", () => {
     expect((await read("albumRecord", ref, { cookie: `tt_screen=${SCREEN}` })).status).toBe(401);
   });
 
+  it("never serves an address the page itself sent, though an answer repeats it", async () => {
+    const mine = "http://192.168.1.5/anything?volume_percent=100";
+    const { get, read, fetched } = await rig({
+      answers: {
+        creditArtist: { artist: mine, alongside: ["x"] },
+        fetchArtistInfo: { name: mine, image: "https://pictures.example/band.jpg" },
+      },
+    });
+    const pic = (u: string) => get(`/api/picture?u=${encodeURIComponent(u)}`, { cookie });
+    expect((await read("creditArtist", [`${mine} feat. x`])).status).toBe(200);
+    expect((await pic(mine)).status).toBe(404);
+    expect((await read("fetchArtistInfo", [mine.toUpperCase()])).status).toBe(200);
+    expect((await pic(mine)).status).toBe(404);
+    // the answer's own picture is served as ever
+    expect((await pic("https://pictures.example/band.jpg")).status).toBe(200);
+    expect(fetched).toEqual(["https://pictures.example/band.jpg"]);
+  });
+
   it("answers a read only by POST, with the write route's checks: no GET, no other site, no form", async () => {
     const { get, read, reads } = await rig();
     const ref = [{ album: { serverUdn: "uuid:nas-1", id: "a" } }];
