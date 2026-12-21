@@ -426,9 +426,26 @@ function useSwipeHistory(
       el.style.opacity = "";
     }
   };
+  /** Back to its place, as a lift short of the step. */
+  const settleBack = (): void => {
+    settling.current = true;
+    place(0, true);
+    window.setTimeout(() => {
+      unplace();
+      setDrag(null);
+      settling.current = false;
+    }, SETTLE_MS);
+  };
   return {
     onTouchStart: (e) => {
       if (settling.current) return;
+      // a second finger down (or one whose lift never came): the swipe under way ends here, and
+      // the sheet, dropped where it was, had stayed shifted until the next one
+      if (at.current?.held) {
+        at.current = null;
+        settleBack();
+        return;
+      }
       const t = e.touches[0];
       const target = e.target as HTMLElement;
       const ok =
@@ -485,17 +502,12 @@ function useSwipeHistory(
       const w = page.current?.clientWidth ?? window.innerWidth;
       const quick = Math.abs(g.dx) / Math.max(1, e.timeStamp - g.at) > FLICK_PX_PER_MS;
       const goes = Math.abs(g.dx) > w * COMMIT_SHARE || (quick && Math.abs(g.dx) > SWIPE_PX);
-      const step = g.held;
-      settling.current = true;
       if (!goes) {
-        place(0, true);
-        window.setTimeout(() => {
-          unplace();
-          setDrag(null);
-          settling.current = false;
-        }, SETTLE_MS);
+        settleBack();
         return;
       }
+      const step = g.held;
+      settling.current = true;
       place(step === "forward" ? -w : w, true);
       window.setTimeout(() => {
         const s = useStore.getState();
@@ -513,15 +525,8 @@ function useSwipeHistory(
     onTouchCancel: () => {
       const g = at.current;
       at.current = null;
-      if (!g?.held) return;
       // settling, as a lift short of the step: a swipe begun inside it had been put back mid-drag
-      settling.current = true;
-      place(0, true);
-      window.setTimeout(() => {
-        unplace();
-        setDrag(null);
-        settling.current = false;
-      }, SETTLE_MS);
+      if (g?.held) settleBack();
     },
   };
 }
