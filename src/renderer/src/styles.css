@@ -1388,6 +1388,30 @@ img {
 .display-page [data-display-corner] {
   display: none;
 }
+/* THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5): on a tablet, a computer's window or a TV (the
+   corner buttons' size's own query), with no lyric showing, the Sleeve's cover grows into the room
+   the lyric would take: as large as the screen allows, up to 64vmin and never smaller than its
+   usual 46vmin, between the corner buttons above (8px clear) and the progress strip below (its
+   40px and 24 more) with the words under it (DisplayMode WORDS_ROOM), and clear of a volume
+   fader at either side; the cover and its words centered between the two. A phone keeps its own
+   layouts, the window's display mode its own size. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .display-page [data-display-stack][data-display-cover-room] {
+    --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
+    --cover-foot: 64px;
+    --display-art: max(
+      46vmin,
+      min(
+        64vmin,
+        100vw - 2 * (2rem + var(--page-corner)),
+        100dvh - var(--cover-top) - var(--cover-foot) - var(--sleeve-words-room)
+      )
+    ) !important;
+    --display-lift: calc(
+      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top)) / 2
+    ) !important;
+  }
+}
 /* the page's playback buttons sit just above the bottom edge (and an iPad's home bar); over a
    scene a little higher, inside the cathode glass's curved bottom edge, and only while one draws (a
    scene with nothing to draw stands in with the Sleeve's face, whose text the higher buttons met) */
