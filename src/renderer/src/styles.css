@@ -1402,9 +1402,11 @@ img {
    screen's own size with no lyric (DisplayMode ART_BASE), so turning the lyric line off never
    shrinks it (a small tablet on its side has no room to spare, and keeps its usual size). */
 @media (min-width: 700px) and (min-height: 600px) {
-  .display-page [data-display-stack][data-display-cover-room] {
+  .display-page {
     --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
     --cover-foot: 64px;
+  }
+  .display-page [data-display-stack][data-display-cover-room] {
     --display-art: max(
       120px,
       min(
@@ -1419,8 +1421,10 @@ img {
   }
 }
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
-  .display-page [data-display-stack][data-display-cover-room] {
+  .display-page {
     --cover-breath: 40px;
+  }
+  .display-page [data-display-stack][data-display-cover-room] {
     --display-art: max(
       var(--sleeve-art-base),
       min(
@@ -1432,6 +1436,28 @@ img {
     ) !important;
     --display-lift: calc(
       (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top) - var(--cover-breath)) / 2
+    ) !important;
+  }
+  /* AND WITH A LYRIC (0.18.0-rc.5): the same room under the corner buttons, the cover giving way
+     to it, where the lyric's room (DisplayMode LYRIC_ROOM, its art and its rise as the root
+     reckons them) would put it against them on a short tablet; elsewhere that room as it is. Set
+     on the lyric line too, whose foot is reckoned from the same art and lift (LYRIC_FOOT). */
+  .display-page [data-display-stack]:not([data-display-cover-room]),
+  .display-page [data-display-lyric] {
+    --lyric-art: max(
+      120px,
+      min(
+        var(--sleeve-lyric-art),
+        100dvh - var(--cover-top) - var(--cover-breath) - var(--sleeve-lyric-below) - 16px
+      )
+    );
+    --display-art: var(--lyric-art) !important;
+    --display-lift: min(
+      max(
+        var(--sleeve-lyric-rise),
+        var(--lyric-art) / 2 + var(--sleeve-lyric-below) + 16px - 50dvh
+      ),
+      50dvh - var(--lyric-art) / 2 - var(--cover-top) - var(--cover-breath)
     ) !important;
   }
 }
