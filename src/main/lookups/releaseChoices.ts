@@ -15,13 +15,21 @@ import {
   type MediaIndexPools,
   type MediaNode,
   type ReleaseChoice,
+  type ReleaseListing,
   type ReleaseScan,
 } from "@shared/model";
 import { yearOf } from "@shared/songNotes";
 import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumTitleKey, albumTitleQuery } from "./albumInfo";
-import { forgetUnfinished, groupOf, matchAlbum, matchDeps, matchKept } from "./albumMatch";
+import {
+  forgetUnfinished,
+  groupOf,
+  matchAlbum,
+  matchDeps,
+  matchKept,
+  notedGroupOf,
+} from "./albumMatch";
 // loaded with the chooser: its forgetting of an album's Track answers hears every kept match,
 // a pick's too (trackInfo's onMatchKept)
 import "./trackInfo";
@@ -47,7 +55,9 @@ import { fetchReleaseArt } from "./releaseArt";
  * (or the album's group, by its notes), and a search by the album's names for those of another
  * group, the copy's track count first. A person picks one (or pastes its MusicBrainz link), says
  * it is none of them, or has it matched again. A choice stands: the quiet pass and every look
- * read it and ask nothing, and only another choice, or matching again, replaces it. The album's
+ * read it and ask nothing, and only another choice, or matching again, replaces it. What
+ * MusicBrainz lists is kept thirty days, so the chooser opens on it at once; its Refresh list asks
+ * again. The album's
  * saved Track answers are forgotten with each change, so its tracks are read from the new
  * release when someone looks.
  */
@@ -166,51 +176,119 @@ export function stateOf(c: CopyOnRef): AlbumReleaseState {
 
 /** What the chooser leans on, so a test can stand in for the network. */
 export interface ChoiceDeps {
-  ask(url: string, urgent: boolean): Promise<Fetched>;
+  /** `fresh` asks MusicBrainz even when the gate has the answer from the last minute. */
+  ask(url: string, urgent: boolean, fresh?: boolean): Promise<Fetched>;
   host(): string | null;
 }
 
 const defaults = (host: () => string | null): ChoiceDeps => ({ ask: mbFetch, host });
 
+/** What MusicBrainz lists, kept: a release group's releases (every version of an album, 0.18.0), a
+ *  search's releases of an album's names, and the group a search by those names finds. */
+const versionsCache = new DiskCache<{ rows: ReleaseChoice[]; at: number }>("albumVersions", 2000);
+const namedCache = new DiskCache<{ rows: ReleaseChoice[]; at: number }>("albumsNamed", 500);
+const groupCache = new DiskCache<{ group: string | null; at: number }>("albumGroupNamed", 500);
+/** How long a listing stands before it is asked again: pressings are added slowly. */
+const VERSIONS_STAND_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether what was kept is read as it is: within its thirty days, and no refresh pressed. */
+const readAsKept = <K extends { at: number }>(
+  kept: K | null | undefined,
+  fresh: boolean,
+): boolean => kept != null && !fresh && Date.now() - kept.at <= VERSIONS_STAND_MS;
+
+/** A listing as the copy asking reads it. Which rows have its track count is worked out here at
+ *  every read, never kept: a kept row's was the first copy's to ask. */
+interface Listed {
+  rows: ReleaseChoice[];
+  /** MusicBrainz answered all of it, now or within its thirty days; else it may be old or part. */
+  whole: boolean;
+}
+const listedFor = (rows: readonly ReleaseChoice[], copyTracks: number, whole: boolean): Listed => ({
+  rows: rows.map((r) => ({ ...r, fits: r.tracks === copyTracks })),
+  whole,
+});
+
+/** The album's release group: the one its notes were read from, else the one a search by its names
+ *  found, that search kept. `whole` false when the search went unanswered. */
+async function chooserGroup(
+  album: MediaNode,
+  deps: ChoiceDeps,
+  fresh: boolean,
+): Promise<{ group: string | null; whole: boolean }> {
+  const noted = album.artist ? notedGroupOf(album) : null;
+  if (!album.artist || noted) return { group: noted, whole: true };
+  const key = `${album.artist}|${albumTitleKey(album.title)}`;
+  const kept = groupCache.get(key);
+  if (kept && readAsKept(kept, fresh)) return { group: kept.group, whole: true };
+  const group = await groupOf(album, true, deps);
+  if (group === undefined) return { group: kept?.group ?? null, whole: false };
+  groupCache.set(key, { group, at: Date.now() });
+  return { group, whole: true };
+}
+
+/** The releases a search by the album's names finds, only those of this title (any edition of it):
+ *  the search names other albums too. null when it went unanswered with none kept. */
+async function namedListing(
+  album: MediaNode,
+  copyTracks: number,
+  deps: ChoiceDeps,
+  fresh: boolean,
+): Promise<Listed | null> {
+  const query = `${albumTitleQuery("release", album.title)} AND artist:${JSON.stringify(album.artist)}`;
+  const kept = namedCache.get(query);
+  if (kept && readAsKept(kept, fresh)) return listedFor(kept.rows, copyTracks, true);
+  const got = await deps.ask(
+    `${MB}/ws/2/release?query=${encodeURIComponent(query)}&fmt=json&limit=50`,
+    true,
+  );
+  if (got.kind === "error") return kept ? listedFor(kept.rows, copyTracks, false) : null;
+  const want = albumTitleKey(album.title);
+  const found =
+    got.kind === "ok" ? ((got.body as { releases?: MbReleaseRow[] }).releases ?? []) : [];
+  const rows = found
+    .filter((r) => albumTitleKey(r.title) === want)
+    .map((r) => choiceOf(r, copyTracks));
+  namedCache.set(query, { rows, at: Date.now() });
+  return listedFor(rows, copyTracks, true);
+}
+
 /**
  * The releases the copy could be, in the chooser's order: the matched release's group's (else
- * the album's group's, by its notes or one search), and a search by the album's names. null when
- * MusicBrainz answered none of the asks.
+ * the album's group's, by its notes or one search), every one, since a regional edition may carry
+ * another title; and a search by the album's names, for a match made to another album of that name.
+ * Read from what is kept, asking for what isn't or, with `fresh` (Refresh list), for all of it
+ * again, what was kept standing where MusicBrainz doesn't answer. null when it answered none of
+ * the asks and nothing was kept.
  */
-export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<ReleaseChoice[] | null> {
+export async function choicesFor(
+  c: CopyOnRef,
+  deps: ChoiceDeps,
+  fresh = false,
+): Promise<ReleaseListing | null> {
   // a later version's match is settled: nothing to choose from here
-  if (heldByLater(c.copy)) return [];
+  if (heldByLater(c.copy)) return { choices: [], whole: true };
+  const asking: ChoiceDeps = fresh
+    ? { ...deps, ask: (url, urgent) => deps.ask(url, urgent, true) }
+    : deps;
+  const copyTracks = c.tracks.length;
   const match = matchOf(c.copy);
   const kept = match?.release ? keptRelease(match.release) : null;
-  const group = kept?.["release-group"]?.id ?? (await groupOf(c.album, true, deps));
-  const want = albumTitleKey(c.album.title);
-  const asks: Array<{ url: string; keep(r: MbReleaseRow): boolean }> = [];
-  // the group's pressings, every one (a regional edition may carry another title)
-  if (group)
-    asks.push({
-      url: `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100`,
-      keep: () => true,
-    });
-  // a search by the album's names, for a match made to another album of that name: it names
-  // other albums too, so only this album's title, any edition of it
-  if (c.album.artist) {
-    const query = `${albumTitleQuery("release", c.album.title)} AND artist:${JSON.stringify(c.album.artist)}`;
-    asks.push({
-      url: `${MB}/ws/2/release?query=${encodeURIComponent(query)}&fmt=json&limit=50`,
-      keep: (r) => albumTitleKey(r.title) === want,
-    });
-  }
-  let answered = false;
-  const rows: MbReleaseRow[] = kept ? [kept] : [];
-  for (const ask of asks) {
-    const got = await deps.ask(ask.url, true);
-    if (got.kind === "error") continue;
-    answered = true;
-    if (got.kind === "ok")
-      rows.push(...((got.body as { releases?: MbReleaseRow[] }).releases ?? []).filter(ask.keep));
-  }
-  if (!answered && asks.length > 0) return null;
-  return orderChoices(rows.map((r) => choiceOf(r, c.tracks.length)));
+  const matched = kept?.["release-group"]?.id;
+  const { group, whole } = matched
+    ? { group: matched, whole: true }
+    : await chooserGroup(c.album, asking, fresh);
+  const listings: Array<Listed | null> = [];
+  if (group) listings.push(await groupListing(group, copyTracks, asking, fresh));
+  if (c.album.artist) listings.push(await namedListing(c.album, copyTracks, asking, fresh));
+  if (listings.length > 0 && listings.every((l) => l === null)) return null;
+  return {
+    choices: orderChoices([
+      ...(kept ? [choiceOf(kept, copyTracks)] : []),
+      ...listings.flatMap((l) => l?.rows ?? []),
+    ]),
+    whole: whole && listings.every((l) => l?.whole === true),
+  };
 }
 
 /**
@@ -303,15 +381,10 @@ export async function recordFor(
   };
 }
 
-/** A release group's releases as rows, kept a while (every version of an album, 0.18.0). */
-const versionsCache = new DiskCache<{ rows: ReleaseChoice[]; at: number }>("albumVersions", 2000);
-/** How long a group's releases stand before they are asked again: pressings are added slowly. */
-const VERSIONS_STAND_MS = 30 * 24 * 60 * 60 * 1000;
-
 /**
  * EVERY VERSION OF THE ALBUM (0.18.0, the Album tab, from the architecture calls): the release
- * group of the copy's matched release, its releases as the chooser words them (asked with the
- * chooser's own request, so a look and the chooser share one answer, and kept 30 days), each with
+ * group of the copy's matched release, its releases as the chooser words them (one listing, kept 30
+ * days, that a look and the chooser both read), each with
  * the library's copies matched to it (whose measurements the screen shows beside it) and the one the
  * copy was matched to marked. null with no match, no kept answer, or no answer from MusicBrainz.
  */
@@ -328,16 +401,17 @@ export async function versionsFor(
 }
 
 /** A release group's releases as the chooser's rows (`copyTracks` the copy's track count, which
- *  marks the ones that fit; 0 for an album the library lacks), kept 30 days: the first page the
- *  chooser's own request, so a look and the chooser share it, then as many as MusicBrainz says
- *  there are, up to VERSIONS_PAGES. The rows kept when MusicBrainz doesn't answer; else null. */
-async function groupRows(
+ *  marks the ones that fit; 0 for an album the library lacks), kept 30 days, for the chooser and
+ *  every look at an album's versions alike: as many as MusicBrainz says there are, up to
+ *  VERSIONS_PAGES. The rows kept when MusicBrainz doesn't answer; else null. */
+async function groupListing(
   group: string,
   copyTracks: number,
   deps: ChoiceDeps,
-): Promise<ReleaseChoice[] | null> {
+  fresh = false,
+): Promise<Listed | null> {
   const kept = versionsCache.get(group);
-  if (kept && Date.now() - kept.at <= VERSIONS_STAND_MS) return kept.rows;
+  if (kept && readAsKept(kept, fresh)) return listedFor(kept.rows, copyTracks, true);
   const listed: MbReleaseRow[] = [];
   // a page unanswered partway: the rows so far are shown and never kept as the whole list
   let whole = true;
@@ -347,7 +421,10 @@ async function groupRows(
       true,
     );
     if (got.kind !== "ok") {
-      if (page === 0) return kept?.rows ?? null;
+      // a group MusicBrainz no longer has is an answer; no answer leaves what was kept
+      if (page === 0 && got.kind === "missing")
+        return listedFor(kept?.rows ?? [], copyTracks, true);
+      if (page === 0) return kept ? listedFor(kept.rows, copyTracks, false) : null;
       whole = false;
       break;
     }
@@ -356,10 +433,18 @@ async function groupRows(
     if ((page + 1) * 100 >= (body["release-count"] ?? 0)) break;
   }
   const rows = listed.map((r) => choiceOf(r, copyTracks));
-  if (!whole) return kept && kept.rows.length > rows.length ? kept.rows : rows;
+  if (!whole)
+    return listedFor(kept && kept.rows.length > rows.length ? kept.rows : rows, copyTracks, false);
   versionsCache.set(group, { rows, at: Date.now() });
-  return rows;
+  return listedFor(rows, copyTracks, true);
 }
+
+/** The rows alone, for a look at an album's versions. */
+const groupRows = async (
+  group: string,
+  copyTracks: number,
+  deps: ChoiceDeps,
+): Promise<ReleaseChoice[] | null> => (await groupListing(group, copyTracks, deps))?.rows ?? null;
 
 /** An album the library lacks, its page as read (the version read, its tracks, who played and where
  *  it was made), kept by its release group: APART FROM THE RELEASE STORE, which holds the library's
@@ -499,9 +584,9 @@ export const releaseChooser = (host: () => string | null) => {
       const c = find(ref);
       return c ? stateOf(c) : null;
     },
-    choices: async (ref: AlbumReleaseRef): Promise<ReleaseChoice[] | null> => {
+    choices: async (ref: AlbumReleaseRef, fresh: boolean): Promise<ReleaseListing | null> => {
       const c = find(ref);
-      return c ? choicesFor(c, deps) : null;
+      return c ? choicesFor(c, deps, fresh) : null;
     },
     record: async (ref: AlbumReleaseRef, scansOn: boolean): Promise<AlbumRecord | null> => {
       const c = find(ref);

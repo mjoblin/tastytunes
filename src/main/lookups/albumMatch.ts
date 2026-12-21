@@ -375,7 +375,7 @@ async function makeMatch(
 }
 
 /** The release group an album's kept notes were read from, asking nothing; null with none. */
-const notedGroupOf = (album: MediaNode): string | null =>
+export const notedGroupOf = (album: MediaNode): string | null =>
   album.artist
     ? mbIdIn(cachedAlbumInfo(album.artist, album.title)?.musicbrainzUrl, "release-group")
     : null;

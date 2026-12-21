@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { ReleaseChoice } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
-import { countryName, formatsOf, releaseLabelLine, releaseLine } from "./releaseFacts";
+import {
+  countryName,
+  formatsOf,
+  refreshedListing,
+  releaseLabelLine,
+  releaseLine,
+} from "./releaseFacts";
 
 const choice = (over: Partial<ReleaseChoice>): ReleaseChoice => ({
   id: "r",
@@ -45,5 +51,20 @@ describe("a release's facts in the chooser", () => {
       ["Food", "7243 5 29871 2 2", "remastered"].join(FACT_SEP),
     );
     expect(releaseLabelLine(choice({ label: null, catalog: null }))).toBeNull();
+  });
+});
+
+describe("the chooser's list after a refresh", () => {
+  const rows = { choices: [], whole: true };
+  it("is what came back", () => {
+    expect(refreshedListing({ kind: "unreachable" }, rows)).toEqual({ kind: "ready", ...rows });
+  });
+  it("keeps the rows on screen when nothing came back, no longer sure to be whole", () => {
+    expect(refreshedListing({ kind: "ready", ...rows }, null)).toEqual({
+      kind: "ready",
+      choices: [],
+      whole: false,
+    });
+    expect(refreshedListing({ kind: "unreachable" }, null)).toEqual({ kind: "unreachable" });
   });
 });

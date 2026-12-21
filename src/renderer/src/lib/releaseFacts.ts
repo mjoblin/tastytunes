@@ -1,4 +1,4 @@
-import type { ReleaseChoice } from "@shared/model";
+import type { ReleaseChoice, ReleaseListing } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { fmtCount } from "@/lib/format";
 
@@ -55,4 +55,15 @@ export function releaseLine(c: ReleaseChoice): string {
 export function releaseLabelLine(c: ReleaseChoice): string | null {
   const parts = [c.label, c.catalog, c.note].filter((p): p is string => !!p);
   return parts.length ? parts.join(FACT_SEP) : null;
+}
+
+/** The release chooser's list on screen: being asked for, what came back, or no answer at all. */
+export type ListingShown =
+  { kind: "loading" } | ({ kind: "ready" } & ReleaseListing) | { kind: "unreachable" };
+
+/** The list after Refresh list: what came back, else the one on screen, no longer sure to be
+ *  whole. */
+export function refreshedListing(had: ListingShown, got: ReleaseListing | null): ListingShown {
+  if (got) return { kind: "ready", ...got };
+  return had.kind === "ready" ? { ...had, whole: false } : { kind: "unreachable" };
 }

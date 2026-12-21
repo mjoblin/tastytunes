@@ -285,6 +285,13 @@ export interface ReleaseChoice {
   fits: boolean;
 }
 
+/** The releases a copy could be, and whether MusicBrainz answered for all of them (now, or within
+ *  the thirty days a listing is kept); false, some may be missing or out of date. */
+export interface ReleaseListing {
+  choices: ReleaseChoice[];
+  whole: boolean;
+}
+
 /** An album copy's release as the chooser opens on it, asking nothing. */
 export interface AlbumReleaseState {
   title: string;

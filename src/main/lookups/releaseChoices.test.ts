@@ -123,7 +123,14 @@ beforeEach(async () => {
   const data = app.getPath("userData");
   rmSync(join(data, "album-matches.json"), { force: true });
   rmSync(join(data, "cache", "releases"), { recursive: true, force: true });
-  for (const f of ["releases.json", "track.json", "album.json"])
+  for (const f of [
+    "releases.json",
+    "track.json",
+    "album.json",
+    "albumVersions.json",
+    "albumsNamed.json",
+    "albumGroupNamed.json",
+  ])
     rmSync(join(data, "cache", f), { force: true });
   asked = [];
   down = false;
@@ -164,7 +171,8 @@ describe("the releases a copy could be", () => {
 
   it("lists the matched group's pressings and the search's of this title, the copy's count first", async () => {
     matched();
-    const got = (await rc.choicesFor(copy(), deps()))!;
+    const { choices: got, whole } = (await rc.choicesFor(copy(), deps()))!;
+    expect(whole).toBe(true);
     const ids = got.map((c: ReleaseChoice) => c.id);
     // Parklife, another album the search named, left out; 17 tracks after every 18
     expect(ids).toEqual([release.id, "vinyl", "late", "short"]);
@@ -229,6 +237,72 @@ describe("the releases a copy could be", () => {
   it("says MusicBrainz didn't answer, as null", async () => {
     down = true;
     expect(await rc.choicesFor(copy(), deps())).toBeNull();
+  });
+
+  it("asks once and opens on what was kept after, for an album with no match or notes too", async () => {
+    const first = await rc.choicesFor(copy(), deps());
+    // the group by the album's names, its releases, and the releases of that name
+    expect(asked).toHaveLength(3);
+    down = true;
+    expect(await rc.choicesFor(copy(), deps())).toEqual(first);
+    expect(asked).toHaveLength(3);
+  });
+
+  it("asks for all of it again on a refresh, past the gate's last minute, and keeps the answer", async () => {
+    await rc.choicesFor(copy(), deps());
+    const fresh: Array<boolean | undefined> = [];
+    const more = async (url: string, _urgent: boolean, f?: boolean): Promise<Fetched> => {
+      fresh.push(f);
+      const got = await answer(url);
+      if (got.kind === "ok" && url.includes(`/release?release-group=${RG}`))
+        (got.body as { releases: unknown[] }).releases.push(row("added", { date: "2026" }));
+      return got;
+    };
+    const again = await rc.choicesFor(copy(), { ask: more, host: () => null }, true);
+    expect(fresh).toEqual([true, true, true]);
+    expect(again?.choices.map((c) => c.id)).toContain("added");
+    const asks = asked.length;
+    const next = await rc.choicesFor(copy(), deps());
+    expect(next?.choices.map((c) => c.id)).toContain("added");
+    expect(asked).toHaveLength(asks);
+  });
+
+  it("shows what was kept when a refresh goes unanswered, says it may not be whole, and keeps it", async () => {
+    const first = await rc.choicesFor(copy(), deps());
+    down = true;
+    expect(await rc.choicesFor(copy(), deps(), true)).toEqual({ ...first, whole: false });
+    expect(await rc.choicesFor(copy(), deps())).toEqual(first);
+  });
+
+  it("keeps only what was answered, and asks for the rest on the next look", async () => {
+    matched();
+    const unsearched = (url: string): Promise<Fetched> =>
+      url.includes("/release?query=") ? Promise.resolve({ kind: "error" }) : answer(url);
+    const part = await rc.choicesFor(copy(), { ask: unsearched, host: () => null });
+    expect(part?.whole).toBe(false);
+    expect(part?.choices.map((c) => c.id)).toEqual([release.id, "late", "short"]);
+    asked = [];
+    const rest = await rc.choicesFor(copy(), deps());
+    expect(rest?.whole).toBe(true);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("/release?query=");
+  });
+
+  it("asks again once what was kept is past thirty days", async () => {
+    await rc.choicesFor(copy(), deps());
+    const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    await rc.choicesFor(copy(), deps());
+    later.mockRestore();
+    expect(asked).toHaveLength(6);
+  });
+
+  it("marks the rows with this copy's track count, whichever copy the list was asked for first", async () => {
+    matched();
+    // a look at the album with no copy in hand keeps the group's list first
+    await rc.albumOfGroupFor(RG, deps());
+    const got = await rc.choicesFor(copy(), deps());
+    expect(got?.choices.find((c) => c.id === "late")?.fits).toBe(true);
+    expect(got?.choices.find((c) => c.id === "short")?.fits).toBe(false);
   });
 });
 
