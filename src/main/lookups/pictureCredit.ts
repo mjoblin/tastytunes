@@ -13,7 +13,8 @@ import { COMMONS, wikimediaFile } from "./commons";
 // version 2 (0.18.0): a credit is its author and license both; the half credits kept before go
 const cache = new DiskCache<PictureCredit>("pictureCredit", 2000, 2);
 const asking = new Map<string, Promise<PictureCredit | null>>();
-const WIKIMEDIA = /^https?:\/\/(upload|commons)\.wikimedia\.org\//;
+// thumb. is where Wikipedia's own thumbnails come from since 2026 (shared/artUrl WIKI_THUMB)
+const WIKIMEDIA = /^https?:\/\/(upload|thumb|commons)\.wikimedia\.org\//;
 
 /** HTML as plain words: the metadata's Artist is often a link. */
 function text(html: unknown): string | null {
