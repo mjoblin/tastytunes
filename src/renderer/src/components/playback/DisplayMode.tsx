@@ -55,7 +55,14 @@ const onPage = onDisplayPage;
  * display option (the standing rule: never a Settings row), Tab steps through
  * the scenes, and the palette names each one.
  */
-export function DisplayMode(): React.JSX.Element {
+export function DisplayMode({
+  faceOnly = false,
+}: {
+  /** The Sleeve's face whatever scene is chosen: a phone's remote layout (display/page), whose
+   *  buttons fill the screen over the cover's wash, and a scene's pictures and words behind them
+   *  only crowded them. */
+  faceOnly?: boolean;
+} = {}): React.JSX.Element {
   const playState = useStore((s) => s.playState);
   const saveSettings = useStore((s) => s.saveSettings);
   const nowPlaying = useStore((s) => s.nowPlaying);
@@ -78,7 +85,7 @@ export function DisplayMode(): React.JSX.Element {
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { shuffled, active } = useShuffledScene(settings.displayScene, meta);
-  const stage: SceneId | null = isAbstract(active) ? active : null;
+  const stage: SceneId | null = !faceOnly && isAbstract(active) ? active : null;
   const feed = useSceneFeed(stage != null || scenesOpen, stage === "gallery");
   // THE ART STANDS IN: with nothing real to draw (radio, or another source with no local
   // media data) the wall shows the Sleeve's face, as the Now Playing tile does, and says why

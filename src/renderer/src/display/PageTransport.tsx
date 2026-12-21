@@ -27,7 +27,7 @@ import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
-import { ListPanel, askListTab, listButton, PresetsIcon } from "./PageList";
+import { ListPanel, askListTab, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
 import { PowerCorner } from "./PowerCorner";
@@ -51,8 +51,8 @@ import { PowerCorner } from "./PowerCorner";
  *   clicker's Page Up and Page Down) go back and on. A TV remote's play and pause keys too, where
  *   its browser passes them on. No single-letter keys, no volume keys, a held key never repeats.
  * - Locked (this screen's Settings), a touch shows only the corner buttons, and keys do nothing.
- * - THE QUEUE VIEW (step two, view and select): while the queue is what plays, a list button at the
- *   start of the row, and the next track's line, open the queue around the playing track (the
+ * - THE QUEUE VIEW (step two, view and select): while the queue is what plays, a list button in the
+ *   corner beside Liner Notes (PageCornerList), and the next track's line, open the queue around the playing track (the
  *   display server sends allowed screens a window of it); a tap on a row plays that track. Nothing
  *   here adds, removes, reorders or clears. It opens only from its button, never from a swipe (a
  *   tap on a row jumps the music), and holds the buttons up while it is open.
@@ -198,7 +198,7 @@ export function PageTransport({
   // at one side as a fader on the side this screen keeps, mute under it; the list's button in the
   // corner beside Liner Notes (useCornerList); the row the transport alone. Kept to the bottom, the
   // volume and mute are the row's, at its left edge. Either way power and the sleep timer stand in
-  // the bottom-right corner (PowerCorner), the list's button in its corner too (faderScreen)
+  // the bottom-right corner (PowerCorner); the list's button is in its corner on every screen
   const [side] = useVolumeSide();
   const faderSide = side === "left" ? "left" : "right";
   const sideVolume = useSideVolume(remote ?? false);
@@ -496,20 +496,8 @@ export function PageTransport({
                     : "flex flex-wrap items-center justify-center gap-x-10 gap-y-2"
                 }
               >
-                {/* the list stands apart from the transport by the same gap as the volume does;
-                    on a screen the fader can stand on, its button is in the corner beside Liner
-                    Notes whichever side the volume keeps (useCornerList) */}
-                {list && !faderScreen && (
-                  <Disc
-                    label={listButton(control, queueOpen, 22).label}
-                    size="side"
-                    active={queueOpen}
-                    onPress={() => onQueue(!queueOpen)}
-                    attrs={{ "data-page-queue-button": "" }}
-                  >
-                    {listButton(control, queueOpen, 22).icon}
-                  </Disc>
-                )}
+                {/* the list's button is in the corner beside Liner Notes on every screen
+                    (display/PageCornerList) */}
                 {/* kept to the bottom, the volume and mute at the left edge, mute's face centred
                     under Liner Notes (its button's padding of 4 drawn back past the strip's 16) */}
                 {vol && keptBottom && (
