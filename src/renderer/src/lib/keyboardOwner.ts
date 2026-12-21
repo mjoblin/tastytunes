@@ -71,6 +71,14 @@ export function onHoldersChange(fn: () => void): () => void {
   return () => heard.delete(fn);
 }
 
+/** SPACE ON A FOCUSED CONTROL PRESSES THE CONTROL, nothing else: a window listener hears the key
+ *  too (preventDefault doesn't stop bubbling), so one press pressed the button and played or
+ *  paused under it. Space only: a focused button has no use for the arrows and the letters. */
+export const spacePresses = (e: Pick<KeyboardEvent, "key" | "target">): boolean =>
+  e.key === " " &&
+  e.target instanceof Element &&
+  e.target.matches('button, [role="button"], a[href], summary');
+
 /** A screen's window key listener, quiet while a modal has the keyboard. */
 export function onScreenKey(handler: (e: KeyboardEvent) => void): () => void {
   const listener = (e: KeyboardEvent): void => {
