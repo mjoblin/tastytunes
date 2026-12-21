@@ -46,9 +46,12 @@ export async function preloadScans(urls: readonly string[]): Promise<number> {
   return got.filter(Boolean).length;
 }
 
-/** A scan's picture as a data URL, at once when it is already here; null while it comes or when
- *  it can't. */
-export function useScanPicture(url: string | null): string | null {
+/** What a scan is as it is drawn: its picture as a data URL, "coming", or "failed" (the archive
+ *  didn't answer, or has it no more), which had looked the same as coming, a spinner for good. */
+export type ScanPicture = { src: string } | "coming" | "failed";
+
+/** A scan's picture, at once when it is already here. */
+export function useScanPicture(url: string | null): ScanPicture {
   const [got, setGot] = useState<{ url: string; data: string | null } | null>(null);
   const ready = url ? scanReady(url) : undefined;
   useEffect(() => {
@@ -61,8 +64,12 @@ export function useScanPicture(url: string | null): string | null {
       stale = true;
     };
   }, [url]);
-  return ready ?? (got && got.url === url ? got.data : null);
+  const src = ready ?? (got?.url === url ? got?.data : undefined);
+  return src ? { src } : src === null && url ? "failed" : "coming";
 }
+
+/** What stands where a scan couldn't be had. */
+export const SCAN_FAILED = "Couldn't load this scan.";
 
 /** A scan's name: its first type, and the archive's comment when it has one ("Booklet · page 4"). */
 export const scanName = (s: ReleaseScan): string =>

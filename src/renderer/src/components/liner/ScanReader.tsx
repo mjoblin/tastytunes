@@ -7,7 +7,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
 import { ScreenTitle } from "@/components/chrome/Chrome";
-import { preloadScans, scanName, useScanPicture } from "./scans";
+import { preloadScans, SCAN_FAILED, scanName, useScanPicture } from "./scans";
 
 /**
  * THE SCANS' READER (0.18.0, Liner Notes step 2): a release's scans read as a booklet, two pages
@@ -115,26 +115,32 @@ function Page({
   zoomed: boolean;
   onClick(): void;
 }): React.JSX.Element {
-  const src = useScanPicture(scan.url);
+  const picture = useScanPicture(scan.url);
   return (
     <button
       type="button"
       onClick={onClick}
+      // nothing to read larger; a page already alone goes back to the spread
+      disabled={picture === "failed" && !zoomed}
       aria-label={zoomed ? "Back to the spread" : `Read ${scanName(scan)} at full size`}
       className={cx(
         "min-w-0 min-h-0 flex items-center justify-center",
-        zoomed ? "flex-none cursor-zoom-out" : "flex-1 h-full cursor-zoom-in",
+        zoomed ? "flex-none cursor-zoom-out" : "flex-1 h-full enabled:cursor-zoom-in",
       )}
     >
-      {src ? (
+      {typeof picture === "object" ? (
         <img
-          src={src}
+          src={picture.src}
           alt={scanName(scan)}
           className={cx(
             "rounded-md",
             zoomed ? "max-w-none" : "max-w-full max-h-full object-contain",
           )}
         />
+      ) : picture === "failed" ? (
+        <span className="px-4 text-[13px] text-dim" data-scan-failed>
+          {SCAN_FAILED}
+        </span>
       ) : (
         <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
       )}
