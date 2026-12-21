@@ -7,11 +7,13 @@ import {
   forgetOwn,
   forThisPage,
   keepLibraryView,
+  keepSheetBar,
   keepVolumeSide,
   keepOwn,
   libraryView,
   listeningAllowedHere,
   ownSettings,
+  sheetBarOn,
   volumeSide,
 } from "./pageSettings";
 
@@ -58,6 +60,17 @@ describe("the Discography's kinds on a screen", () => {
 });
 
 describe("what a screen keeps for itself", () => {
+  it("keeps the controls bar off, through a reload and through another setting's change", () => {
+    store();
+    expect(sheetBarOn()).toBe(true);
+    keepSheetBar(false);
+    expect(sheetBarOn()).toBe(false);
+    keepVolumeSide("left");
+    expect(sheetBarOn()).toBe(false);
+    keepOwn({ displayScene: "type" });
+    expect(sheetBarOn()).toBe(false);
+  });
+
   it("shows the app's until the screen sets its own, and the app's again once let go", () => {
     store();
     expect(forThisPage(app).displayScene).toBe("tide");
