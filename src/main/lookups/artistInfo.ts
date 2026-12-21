@@ -170,12 +170,14 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
  *  influences can each need one artist at once, and the gate shares only MusicBrainz's half of the
  *  chain; a second ask joins the first instead of running Wikidata's and Wikipedia's again. A
  *  refresh (force) runs its own. */
-const asking = new Map<string, Promise<ArtistInfo | null>>();
+const asking = new Map<string, Promise<ArtistInfo | null | undefined>>();
 
 /**
  * An artist looked up because someone asked (the panel's tab, an opened row, an agent) takes the
  * gate's urgent lane; the photos fetched ahead of time (artistPrefetch, 0.13.0) take the
  * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
+ * Null is no such artist, an answer and kept; undefined is a search MusicBrainz never answered,
+ * and an answer with a request unanswered is marked incomplete, neither of them kept.
  */
 export function fetchArtistInfo(
   artist: string,
@@ -184,7 +186,7 @@ export function fetchArtistInfo(
   /** BY THEIR MUSICBRAINZ ID (0.18.0, a name in Liner Notes' credits or lineup): that artist, never
    *  the best match for the name (a namesake), kept apart from the name's own answer. */
   mbid: string | null = null,
-): Promise<ArtistInfo | null> {
+): Promise<ArtistInfo | null | undefined> {
   if (force) return lookUpArtist(artist, true, lane, mbid);
   const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
   const going = asking.get(at);
@@ -201,7 +203,7 @@ async function lookUpArtist(
   force: boolean,
   lane: "urgent" | "background",
   mbid: string | null = null,
-): Promise<ArtistInfo | null> {
+): Promise<ArtistInfo | null | undefined> {
   const urgent = lane === "urgent";
   const ask = (url: string): Promise<Fetched> => mbFetch(url, lane);
   // an artist by their id is kept under it, apart from whoever the name finds
@@ -263,7 +265,7 @@ async function lookUpArtist(
     : (asked ?? (await matchOf(artist, ask)));
   if (found === "failed") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
-    return stale;
+    return stale ?? undefined;
   }
   // an alias search that couldn't be asked: whatever is settled on below is for now only
   if (!found.settled) definitive = false;
@@ -325,7 +327,9 @@ async function lookUpArtist(
   }
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;
-  return answer;
+  if (definitive) return answer;
+  // nobody by a search that wasn't all answered is no answer; what came of one that was in part is
+  return answer ? { ...answer, incomplete: true } : undefined;
 }
 
 /** A name's match as asked (matchOf): the hit, whether it is known by the name through an alias
@@ -486,7 +490,7 @@ const FEATURED = /\s(?:feat\.?|ft\.?|featuring)\s/i;
 export async function fetchArtistInfoForCredit(
   credit: string,
   force = false,
-): Promise<ArtistInfo | null> {
+): Promise<ArtistInfo | null | undefined> {
   const whole = await fetchArtistInfo(credit, force);
   if (whole || !FEATURED.test(credit) || !knowsArtist(credit)) return whole;
   const lead = creditNames(credit)[0];

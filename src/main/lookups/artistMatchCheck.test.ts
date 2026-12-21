@@ -8,7 +8,11 @@ import type { ArtistInfo } from "@shared/model";
 // discarded wholesale; its match is asked once, and the same artist keeps their answer as it is,
 // words and photo, while another artist, or someone where nobody was saved, is looked up afresh.
 type Lane = "urgent" | "background";
-let fetchArtistInfo: (artist: string, force?: boolean, lane?: Lane) => Promise<ArtistInfo | null>;
+let fetchArtistInfo: (
+  artist: string,
+  force?: boolean,
+  lane?: Lane,
+) => Promise<ArtistInfo | null | undefined>;
 let artistMatchUnchecked: (artist: string) => boolean;
 let asked: string[] = [];
 let searchFails = false;
@@ -104,7 +108,10 @@ async function load(): Promise<void> {
   ({ fetchArtistInfo, artistMatchUnchecked } = await import("./artistInfo"));
 }
 
-async function look(artist: string, lane: Lane = "background"): Promise<ArtistInfo | null> {
+async function look(
+  artist: string,
+  lane: Lane = "background",
+): Promise<ArtistInfo | null | undefined> {
   const got = fetchArtistInfo(artist, false, lane);
   await vi.runAllTimersAsync();
   return got;

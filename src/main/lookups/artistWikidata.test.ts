@@ -9,7 +9,11 @@ import type { ArtistInfo } from "@shared/model";
 // saved before the entry was read is asked again only when someone looks. A fake fetch shaped
 // like the services' answers; Blur's saved entry and names stand in for Wikidata's.
 type Lane = "urgent" | "background";
-let fetchArtistInfo: (artist: string, force?: boolean, lane?: Lane) => Promise<ArtistInfo | null>;
+let fetchArtistInfo: (
+  artist: string,
+  force?: boolean,
+  lane?: Lane,
+) => Promise<ArtistInfo | null | undefined>;
 let asked: string[] = [];
 /** Which links MusicBrainz gives each artist. */
 let links: "both" | "wikidata" = "wikidata";
@@ -74,7 +78,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function look(artist: string, lane: Lane = "urgent"): Promise<ArtistInfo | null> {
+async function look(artist: string, lane: Lane = "urgent"): Promise<ArtistInfo | null | undefined> {
   const got = fetchArtistInfo(artist, false, lane);
   await vi.runAllTimersAsync();
   return got;

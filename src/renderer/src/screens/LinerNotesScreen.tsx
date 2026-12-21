@@ -401,7 +401,16 @@ function Pages({
                 subject={subject}
                 copy={copy}
                 settled={settled}
-                fallback={(name) => name && <LocalArtist name={name} />}
+                fallback={(name, unanswered) =>
+                  name ? (
+                    <>
+                      {unanswered}
+                      <LocalArtist name={name} />
+                    </>
+                  ) : (
+                    unanswered
+                  )
+                }
               />
             ) : (
               subject.artist && <LocalArtist name={subject.artist} />

@@ -514,13 +514,14 @@ export interface TastyTunesApi {
   updateInstall(): Promise<void>;
   /** User-initiated release check (works with automatic checks off). */
   updateCheckNow(): Promise<UpdateCheckResult>;
-  /** Artist bio via MusicBrainz + Wikipedia (main process, cached; null = no match).
+  /** Artist bio via MusicBrainz + Wikipedia (main process, cached; null = no match;
+   *  NotesUnanswered: MusicBrainz never answered, asked again later).
    *  `force` bypasses the cache read — the user-driven refresh. */
   fetchArtistInfo(
     artist: string,
     force?: boolean,
     mbid?: string | null,
-  ): Promise<ArtistInfo | null>;
+  ): Promise<ArtistInfo | NotesUnanswered | null>;
   /** Pictures for artists by name, never fetched: the server's own picture when it is not an
    *  album's cover, else a known photo (with the artist lookups on), else a cover from the
    *  artist's own albums in the indexed libraries, else null. */
