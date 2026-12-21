@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { IPC } from "@shared/ipc";
 import { playAlbumKey, playKey, type MediaIndexPools } from "@shared/model";
-import { broadcastListening } from "../app/broadcast";
+import { broadcastListening, broadcastPlayStats } from "../app/broadcast";
 import { deviceManager } from "../app/runtime";
 import { getMainWindow } from "../app/windows";
 import { listeningRecord } from "../data/listeningRecord";
@@ -77,10 +77,7 @@ export function registerListeningIpc(): void {
   handle(IPC.listeningClear, async () => {
     await listeningRecord.clear();
     // the reading surfaces re-seed from the (now empty) record
-    void playStatsFromRecord().then((data) => {
-      for (const w of BrowserWindow.getAllWindows())
-        w.webContents.send(IPC.push, { kind: "playStats", data });
-    });
+    void playStatsFromRecord().then(broadcastPlayStats);
     broadcastListening();
     return listeningRecord.stats();
   });
