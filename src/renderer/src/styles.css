@@ -1395,7 +1395,12 @@ img {
    (DisplayMode WORDS_ROOM), and clear of a volume fader at either side; the cover and its words
    centered between the two. At the usual text size that is never less than the usual 46vmin;
    a short screen's larger words make it give way (120px at least), as the text's room did. A
-   phone keeps its own layouts, the window's display mode its own size. */
+   phone keeps its own layouts, the window's display mode its own size.
+   ON ITS SIDE a tablet is short, and the room above is a large share of it: there the cover
+   keeps 40px more under the corner buttons (an iPad's status bar fades to black above them, and a
+   cover up against them looked pushed up), stops at 56vmin, and is never smaller than the
+   screen's own size with no lyric (DisplayMode ART_BASE), so turning the lyric line off never
+   shrinks it (a small tablet on its side has no room to spare, and keeps its usual size). */
 @media (min-width: 700px) and (min-height: 600px) {
   .display-page [data-display-stack][data-display-cover-room] {
     --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
@@ -1410,6 +1415,23 @@ img {
     ) !important;
     --display-lift: calc(
       (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top)) / 2
+    ) !important;
+  }
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .display-page [data-display-stack][data-display-cover-room] {
+    --cover-breath: 40px;
+    --display-art: max(
+      var(--sleeve-art-base),
+      min(
+        56vmin,
+        100vw - 2 * (2rem + var(--page-corner)),
+        100dvh - var(--cover-top) - var(--cover-breath) - var(--cover-foot) -
+          var(--sleeve-words-room)
+      )
+    ) !important;
+    --display-lift: calc(
+      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top) - var(--cover-breath)) / 2
     ) !important;
   }
 }
