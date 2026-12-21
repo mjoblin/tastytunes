@@ -1,5 +1,4 @@
 import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
-import { nameKey } from "@shared/keys";
 import {
   heldByLater,
   keptMatchFor,
@@ -11,7 +10,15 @@ import {
   type MatchHow,
 } from "../data/albumMatches";
 import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
-import { albumSearchTitle, cachedAlbumInfo } from "./albumInfo";
+import {
+  albumSearchTitle,
+  albumTitleKey,
+  albumTitleQuery,
+  cachedAlbumInfo,
+  rgRank,
+  type MbReleaseGroup,
+} from "./albumInfo";
+import { creditsLead, looseKey } from "./leadCredit";
 import { fileTagsAt, type FileTags } from "./fileTags";
 import { audioResUrl, onStreamerDrive } from "../media/upnpBrowser";
 import { keepRelease, releaseAnswer } from "./releaseAnswers";
@@ -41,15 +48,23 @@ import {
 /**
  * What one copy's match may ask, in two shares. The tags' share (a release id's release, an
  * ISRC's recording and its pages of releases, the barcode's and the catalog number's searches,
- * and the releases they name, asked in full) can never spend the album's own group's share (its
- * search, its listing and two of its releases), so the ask every copy gets is always made. A
+ * and the releases they name, asked in full) can never spend the album's own groups' share (their
+ * search, up to three listings and three releases), so the ask every copy gets is always made. A
  * share spent leaves what it didn't compare uncompared: the copy keeps nothing then ("none" for
  * this session, asked again in a later one). A release already kept costs nothing.
  */
 const SHARES = {
   tags: { asks: 6, full: 3 },
-  group: { asks: 4, full: 2 },
+  group: { asks: 7, full: 3 },
 } as const;
+/** The release groups a copy's track list is held against: an album, and the others of its name
+ *  (its title track's single, a self-titled second album) when none of that one's releases fit. */
+const GROUPS_MAX = 3;
+/** Of one group's releases, how many are asked for in full, so another group gets its turn. */
+const GROUP_FULL = 2;
+/** The groups a search reads: a title track's singles and live versions can fill the first few
+ *  (Hotel California's own album is past the fifth). */
+const GROUP_HITS = 25;
 /** Pages of an ISRC's releases read at most: a hundred a page, oldest first, so a much-released
  *  single's later pressings are on the later pages (241 releases for one, asked 2026-11-30). */
 const ISRC_PAGES = 3;
@@ -229,7 +244,14 @@ async function makeMatch(
   const candidates = (rows: readonly MbReleaseListed[]): string[] =>
     share === "tags"
       ? candidatesOf(rows, tracks.length, album.title, SHARES.tags.full, 1, catalog)
-      : candidatesOf(rows, tracks.length, album.title, SHARES.group.full, Infinity, catalog);
+      : candidatesOf(
+          rows,
+          tracks.length,
+          album.title,
+          Math.min(GROUP_FULL, SHARES.group.full - full.group),
+          Infinity,
+          catalog,
+        );
   /** The listed releases an ask names, best first. */
   const listed = async (url: string): Promise<string[]> => {
     if (!room()) return [];
@@ -268,8 +290,28 @@ async function makeMatch(
   const searchFor = (field: string, value: string): string =>
     `${MB}/ws/2/release?query=${encodeURIComponent(`${field}:${JSON.stringify(value)}`)}&fmt=json&limit=${SEARCH_HITS}`;
 
+  /** The album's groups' releases, a group at a time and the next only when none of this one's was
+   *  the copy: the group its notes were read from, then its search's, best first. */
+  async function* groupReleases(): AsyncGenerator<string[]> {
+    const listing = (group: string): Promise<string[]> =>
+      listed(
+        `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media&fmt=json&limit=100`,
+      );
+    const noted = notedGroupOf(album);
+    if (noted) yield await listing(noted);
+    if (!album.artist || !room()) return;
+    const searched = await searchedGroups(album, opts.urgent, { ask });
+    if (searched === undefined) unanswered = true;
+    const rest = (searched ?? []).filter((id) => id !== noted);
+    for (const id of rest.slice(0, GROUPS_MAX - (noted ? 1 : 0))) {
+      // the releases asked in full are spent: the rest are left, as a long group's later ones are
+      if (full.group >= SHARES.group.full) return;
+      yield await listing(id);
+    }
+  }
+
   /** The releases an ask leads to, or the one it names. */
-  const releasesOf = async (next: ReleaseAsk): Promise<string[]> => {
+  const releasesOf = async (next: Exclude<ReleaseAsk, { kind: "group" }>): Promise<string[]> => {
     switch (next.kind) {
       case "release":
         return [next.id];
@@ -279,17 +321,12 @@ async function makeMatch(
         return listed(searchFor("barcode", next.barcode));
       case "catalog":
         return listed(searchFor("catno", next.catalog));
-      case "group": {
-        if (!room()) return [];
-        const group = await groupOf(album, opts.urgent, { ask });
-        if (group === undefined) unanswered = true;
-        if (!group) return [];
-        return listed(
-          `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media&fmt=json&limit=100`,
-        );
-      }
     }
   };
+  async function* inTurn(next: ReleaseAsk): AsyncGenerator<string[]> {
+    if (next.kind === "group") yield* groupReleases();
+    else yield await releasesOf(next);
+  }
 
   const HOW: Record<ReleaseAsk["kind"], MatchHow> = {
     release: "tags",
@@ -305,22 +342,23 @@ async function makeMatch(
     share = next.kind === "group" ? "group" : "tags";
     // a spent share skips its own asks; the group's always gets its turn
     if (cut[share]) continue;
-    for (const id of await releasesOf(next)) {
-      const found = await tryRelease(id);
-      if (!found) continue;
-      keepRelease(found.answer);
-      const match: AlbumMatch = {
-        release: found.answer.id,
-        how: HOW[next.kind],
-        at: Date.now(),
-        v: MATCHER_VERSION,
-        ...(found.medium != null ? { medium: found.medium } : {}),
-        // a release the tags named outright is as strong as any could be
-        ...(unread && next.kind !== "release" ? { untagged: true as const } : {}),
-      };
-      if (setMatch(copy, match)) matchKept(album, tracks);
-      return match;
-    }
+    for await (const ids of inTurn(next))
+      for (const id of ids) {
+        const found = await tryRelease(id);
+        if (!found) continue;
+        keepRelease(found.answer);
+        const match: AlbumMatch = {
+          release: found.answer.id,
+          how: HOW[next.kind],
+          at: Date.now(),
+          v: MATCHER_VERSION,
+          ...(found.medium != null ? { medium: found.medium } : {}),
+          // a release the tags named outright is as strong as any could be
+          ...(unread && next.kind !== "release" ? { untagged: true as const } : {}),
+        };
+        if (setMatch(copy, match)) matchKept(album, tracks);
+        return match;
+      }
   }
   if (unanswered || unread) return null;
   const none: AlbumMatch = { release: null, how: "none", at: Date.now(), v: MATCHER_VERSION };
@@ -336,7 +374,68 @@ async function makeMatch(
   return none;
 }
 
-/** The album's release group: the album lookup's, when it has looked, else one search by its
+/** The release group an album's kept notes were read from, asking nothing; null with none. */
+const notedGroupOf = (album: MediaNode): string | null =>
+  album.artist
+    ? mbIdIn(cachedAlbumInfo(album.artist, album.title)?.musicbrainzUrl, "release-group")
+    : null;
+
+/**
+ * The release groups titled as the album, best first: the copy's own spelling of the title before
+ * its bare one ("Alive (Live)" before "Alive"), the artist's own before another's of a like name,
+ * then the album notes' own order (an album before an EP or a single of its name, a plain one
+ * before a live or a collected one), the copy's year among albums of one name, and the earliest.
+ * The first of the search's was taken before, a title track's single as often as its album.
+ */
+export function rankGroups(
+  album: Pick<MediaNode, "title" | "artist" | "year">,
+  rows: readonly MbReleaseGroup[],
+): string[] {
+  const want = albumTitleKey(album.title);
+  const whole = looseKey(albumSearchTitle(album.title));
+  const lead = looseKey(album.artist ?? "");
+  const year = album.year?.slice(0, 4) || null;
+  const rank = (g: MbReleaseGroup): Array<number | string> => {
+    const [type, plain, date] = rgRank(g);
+    return [
+      looseKey(g.title) === whole ? 0 : 1,
+      !g["artist-credit"] || creditsLead(g["artist-credit"], lead) ? 0 : 1,
+      type,
+      plain,
+      year != null && date.startsWith(year) ? 0 : 1,
+      date,
+    ];
+  };
+  return rows
+    .filter((g) => albumTitleKey(g.title) === want)
+    .map((g) => ({ id: g.id, by: rank(g) }))
+    .sort((a, b) => {
+      const at = a.by.findIndex((v, i) => v !== b.by[i]);
+      return at < 0 ? 0 : a.by[at] < b.by[at] ? -1 : 1;
+    })
+    .map((g) => g.id);
+}
+
+/** The album's release groups by one search of its names; undefined when it went unanswered. */
+async function searchedGroups(
+  album: MediaNode,
+  urgent: boolean,
+  deps: Pick<MatchDeps, "ask">,
+): Promise<string[] | undefined> {
+  const query = `${albumTitleQuery("releasegroup", album.title)} AND artist:${JSON.stringify(album.artist)}`;
+  const got = await deps.ask(
+    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=${GROUP_HITS}`,
+    urgent,
+  );
+  if (got.kind === "error") return undefined;
+  if (got.kind !== "ok") return [];
+  return rankGroups(
+    album,
+    (got.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? [],
+  );
+}
+
+/** The album's release group: the one its notes were read from, else the best of one search by its
  *  names. null with none found; undefined when the search went unanswered. */
 export async function groupOf(
   album: MediaNode,
@@ -344,20 +443,8 @@ export async function groupOf(
   deps: Pick<MatchDeps, "ask">,
 ): Promise<string | null | undefined> {
   if (!album.artist) return null;
-  const looked = cachedAlbumInfo(album.artist, album.title);
-  const id = mbIdIn(looked?.musicbrainzUrl, "release-group");
-  if (id) return id;
-  const query = `releasegroup:${JSON.stringify(albumSearchTitle(album.title))} AND artist:${JSON.stringify(album.artist)}`;
-  const got = await deps.ask(
-    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
-    urgent,
-  );
-  if (got.kind === "error") return undefined;
-  if (got.kind !== "ok") return null;
-  const groups =
-    (got.body as { "release-groups"?: Array<{ id: string; title?: string; score?: number }> })[
-      "release-groups"
-    ] ?? [];
-  const want = nameKey(albumSearchTitle(album.title));
-  return groups.find((g) => (g.score ?? 0) >= 90 && nameKey(g.title) === want)?.id ?? null;
+  const noted = notedGroupOf(album);
+  if (noted) return noted;
+  const searched = await searchedGroups(album, urgent, deps);
+  return searched === undefined ? undefined : (searched[0] ?? null);
 }
