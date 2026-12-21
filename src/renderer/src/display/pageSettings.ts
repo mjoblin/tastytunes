@@ -25,6 +25,9 @@ const SCENES = {
   displayCornerTitle: isBool,
   displayCornerClock: isBool,
   displayProgress: isBool,
+  // the window's switch is Display mode's corner button, which the page doesn't draw: the page's is
+  // its Progress row (ScenePicker SyncRow), the waveform, a plain line or none
+  displayWaveform: isBool,
   displayFormat: isBool,
   displaySource: isBool,
   displayTextSize: (v: unknown) => DISPLAY_TEXT_SIZES.some((s) => s === v),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { BookOpen, Disc3, Layers, SlidersHorizontal } from "lucide-react";
 import { DISPLAY_TEXT_SIZES, type DisplayScene, type DisplayTextSize } from "@shared/model";
 import { cx } from "@/lib/format";
@@ -379,6 +379,16 @@ function RangeSlider({
   );
 }
 
+/** The All scenes rows by name, and their orders: the window's picker's one run, and a page's two
+ *  parts (most used first: the lyric line, the text, the progress strip, the corners; then, after
+ *  the screen's own rows, the scenes' look). */
+type SyncLine = "finish" | "curve" | "show" | "lyrics" | "text" | "progress" | "look";
+const SYNC_ORDER: Record<"all" | "shown" | "look", SyncLine[]> = {
+  all: ["finish", "curve", "show", "lyrics", "text", "look"],
+  shown: ["lyrics", "text", "progress", "show"],
+  look: ["finish", "curve", "look"],
+};
+
 /** Each text size's name, for its A's tip and for a screen reader. */
 const TEXT_SIZE_NAME: Record<DisplayTextSize, string> = {
   90: "Smaller",
@@ -397,8 +407,13 @@ export function SyncRow({
   sleeveOnly = false,
   touch = false,
   lyrics = false,
+  part,
 }: {
   host: PickerHost;
+  /** A page's two parts, its own rows between them (display/ScenePanel): what is shown (the lyric
+   *  line, the text, the progress strip, the corners), and the scenes' look (the glass, the drops,
+   *  the sync). The window's picker draws every row in one run. */
+  part?: "shown" | "look";
   /** A page on a screen that can't draw scenes: the Show row alone (the rest shape scenes). */
   sleeveOnly?: boolean;
   /** The page's Lyrics line, under Show, while lyrics are on in Settings: the window's switch for
@@ -408,7 +423,7 @@ export function SyncRow({
   /** A page on a tablet: 44px controls, larger words, the glass's controls on a line of their
    *  own (zoomed, the window's rows wrapped into each other in a tablet's panel). */
   touch?: boolean;
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const value = useStore((s) => s.settings.displaySyncMs ?? 0);
   const drops = useStore((s) => s.settings.displayDrops ?? "normal");
   const finish = useStore((s) => s.settings.displayFinish ?? "cathode");
@@ -420,6 +435,8 @@ export function SyncRow({
   const cornerTitle = useStore((s) => s.settings.displayCornerTitle ?? true);
   const cornerClock = useStore((s) => s.settings.displayCornerClock ?? true);
   const progress = useStore((s) => s.settings.displayProgress ?? true);
+  const waveform = useStore((s) => s.settings.displayWaveform);
+  const waveforms = useStore((s) => s.settings.waveforms);
   const format = useStore((s) => s.settings.displayFormat ?? true);
   const source = useStore((s) => s.settings.displaySource ?? true);
   const lyricsFound = useStore((s) => s.settings.lyrics);
@@ -488,19 +505,13 @@ export function SyncRow({
       </label>
     </>
   );
-  return (
-    <div
-      data-display-sync
-      data-text-peek={peek || undefined}
-      className={
-        touch
-          ? "@container flex flex-col divide-y divide-edge text-[14px] text-dim"
-          : "flex flex-col gap-y-2 text-[11.5px] text-dim"
-      }
-    >
-      {/* the glass is the fullscreen view's alone: the tile draws no cathode finish, so its
-          picker shows the drops and the sync, which shape what the tile draws through the feed */}
-      {host === "display" && !sleeveOnly && (
+  // THE ROWS (the window's picker draws them in one run; a page in two parts, `part`, with its own
+  // rows between: what is shown first, the scenes' look last)
+  const lines: Record<SyncLine, React.ReactNode> = {
+    finish:
+      /* the glass is the fullscreen view's alone: the tile draws no cathode finish, so its
+          picker shows the drops and the sync, which shape what the tile draws through the feed */
+      host === "display" && !sleeveOnly && (
         <SettingLine
           label="Finish"
           hint="A simulated cathode tube's glass over every scene."
@@ -515,8 +526,8 @@ export function SyncRow({
             ]}
             onChange={(v) => void saveSettings({ displayFinish: v })}
           />
-          {/* the glass's controls are always in the row, dimmed when Plain: a control that appears
-              rearranges everything beside it */}
+          /* the glass's controls are always in the row, dimmed when Plain: a control that appears
+          rearranges everything beside it */
           {!touch && (
             <>
               <span className={cx(!cathode && "opacity-40")}>Curve</span>
@@ -524,34 +535,32 @@ export function SyncRow({
             </>
           )}
         </SettingLine>
-      )}
-      {touch && host === "display" && !sleeveOnly && (
-        <SettingLine touch label="Curve" dim={!cathode}>
-          {curveRow}
-        </SettingLine>
-      )}
-      {host === "display" && (
-        <SettingLine
-          label="Show"
-          hint="Choose what's displayed along with the scene."
-          touch={touch}
-        >
-          <label className={labelled}>
-            <Switch
-              size={sw}
-              checked={cornerTitle}
-              onChange={(v) => void saveSettings({ displayCornerTitle: v })}
-            />
-            Title
-          </label>
-          <label className={labelled}>
-            <Switch
-              size={sw}
-              checked={cornerClock}
-              onChange={(v) => void saveSettings({ displayCornerClock: v })}
-            />
-            Clock
-          </label>
+      ),
+    curve: touch && host === "display" && !sleeveOnly && (
+      <SettingLine touch label="Curve" dim={!cathode}>
+        {curveRow}
+      </SettingLine>
+    ),
+    show: host === "display" && (
+      <SettingLine label="Show" hint="Choose what's displayed along with the scene." touch={touch}>
+        <label className={labelled}>
+          <Switch
+            size={sw}
+            checked={cornerTitle}
+            onChange={(v) => void saveSettings({ displayCornerTitle: v })}
+          />
+          Title
+        </label>
+        <label className={labelled}>
+          <Switch
+            size={sw}
+            checked={cornerClock}
+            onChange={(v) => void saveSettings({ displayCornerClock: v })}
+          />
+          Clock
+        </label>
+        {/* on a page the progress strip has its own row (Progress, below) */}
+        {!part && (
           <label className={labelled}>
             <Switch
               size={sw}
@@ -560,43 +569,45 @@ export function SyncRow({
             />
             Progress
           </label>
-          <label data-display-show-source className={labelled}>
-            <Switch
-              size={sw}
-              checked={source}
-              onChange={(v) => void saveSettings({ displaySource: v })}
-            />
-            Source
-          </label>
-          <label data-display-show-format className={labelled}>
-            <Switch
-              size={sw}
-              checked={format}
-              onChange={(v) => void saveSettings({ displayFormat: v })}
-            />
-            Format
-          </label>
-        </SettingLine>
-      )}
-      {host === "display" && lyrics && lyricsFound && (
-        <SettingLine
-          label="Lyrics"
-          hint="Displays the line being sung, when the song's lyrics are found."
-          touch={touch}
-        >
-          <label data-page-lyrics className={labelled}>
-            <Switch
-              size={sw}
-              checked={lyricLine}
-              onChange={(v) => void saveSettings({ displayLyrics: v })}
-            />
-            <span className="sr-only">Lyrics</span>
-          </label>
-        </SettingLine>
-      )}
-      {/* the Sleeve's words larger or smaller, four A's growing as they do: a few sizes a finger
-          lands on, each one a layout seen on every screen (DisplayMode's SLEEVE'S WORDS) */}
-      {host === "display" && (
+        )}
+        <label data-display-show-source className={labelled}>
+          <Switch
+            size={sw}
+            checked={source}
+            onChange={(v) => void saveSettings({ displaySource: v })}
+          />
+          Source
+        </label>
+        <label data-display-show-format className={labelled}>
+          <Switch
+            size={sw}
+            checked={format}
+            onChange={(v) => void saveSettings({ displayFormat: v })}
+          />
+          Format
+        </label>
+      </SettingLine>
+    ),
+    lyrics: host === "display" && lyrics && lyricsFound && (
+      <SettingLine
+        label="Lyrics"
+        hint="Displays the line being sung, when the song's lyrics are found."
+        touch={touch}
+      >
+        <label data-page-lyrics className={labelled}>
+          <Switch
+            size={sw}
+            checked={lyricLine}
+            onChange={(v) => void saveSettings({ displayLyrics: v })}
+          />
+          <span className="sr-only">Lyrics</span>
+        </label>
+      </SettingLine>
+    ),
+    text:
+      /* the Sleeve's words larger or smaller, four A's growing as they do: a few sizes a finger
+          lands on, each one a layout seen on every screen (DisplayMode's SLEEVE'S WORDS) */
+      host === "display" && (
         <SettingLine
           label="Text"
           hint="The size of the track name, artist and lyrics."
@@ -629,62 +640,107 @@ export function SyncRow({
             />
           </div>
         </SettingLine>
-      )}
-      {!sleeveOnly && (
-        <>
-          <SettingLine
-            label="Drops"
-            hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown, and "Off" shows none.'
-            touch={touch}
+      ),
+    // the strip along the bottom: the waveform, a plain line, or none (a page's row; the window's
+    // waveform is its corner button, its strip Show's Progress switch)
+    progress: part === "shown" && host === "display" && (
+      <SettingLine
+        label="Progress"
+        hint="The strip along the bottom: the song's waveform, a plain line, or none."
+        touch={touch}
+      >
+        <Segmented
+          size={seg}
+          value={!progress ? "off" : waveform && waveforms ? "waveform" : "line"}
+          options={[
+            { value: "waveform", label: "Waveform", disabled: !waveforms },
+            { value: "line", label: "Line" },
+            { value: "off", label: "Off" },
+          ]}
+          onChange={(v) =>
+            void saveSettings(
+              v === "off"
+                ? { displayProgress: false }
+                : { displayProgress: true, displayWaveform: v === "waveform" },
+            )
+          }
+        />
+      </SettingLine>
+    ),
+    look: !sleeveOnly && (
+      <>
+        <SettingLine
+          label="Drops"
+          hint='"Loose" counts small lulls as a drop, "Strict" requires a real breakdown, and "Off" shows none.'
+          touch={touch}
+        >
+          <Segmented
+            size={seg}
+            value={drops}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "loose", label: "Loose" },
+              { value: "normal", label: "Normal" },
+              { value: "strict", label: "Strict" },
+            ]}
+            onChange={(v) => void saveSettings({ displayDrops: v })}
+          />
+        </SettingLine>
+        <SettingLine
+          label="Sync"
+          hint='Choose "early" if the flashes and lyrics appear after the sound.'
+          touch={touch}
+        >
+          <RangeSlider
+            value={sync}
+            min={-1000}
+            max={1000}
+            step={10}
+            ariaLabel="Sync"
+            className={touch ? "w-44" : "w-36"}
+            onChange={(v, final) => nudge(v, final)}
+          />
+          <span
+            className={cx(
+              "font-mono tabular-nums text-faint",
+              touch ? "w-28 text-[13px]" : "w-24 text-right",
+            )}
           >
-            <Segmented
-              size={seg}
-              value={drops}
-              options={[
-                { value: "off", label: "Off" },
-                { value: "loose", label: "Loose" },
-                { value: "normal", label: "Normal" },
-                { value: "strict", label: "Strict" },
-              ]}
-              onChange={(v) => void saveSettings({ displayDrops: v })}
-            />
-          </SettingLine>
-          <SettingLine
-            label="Sync"
-            hint='Choose "early" if the flashes and lyrics appear after the sound.'
-            touch={touch}
+            {sync === 0 ? "in step" : sync > 0 ? `${sync} ms early` : `${-sync} ms late`}
+          </span>
+          <HeaderChip
+            type="button"
+            onClick={() => nudge(0, true)}
+            disabled={sync === 0}
+            className={cx(
+              "motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge",
+              touch ? "h-11 px-4 text-[14px]" : "px-2 py-0.5 text-[11.5px]",
+            )}
           >
-            <RangeSlider
-              value={sync}
-              min={-1000}
-              max={1000}
-              step={10}
-              ariaLabel="Sync"
-              className={touch ? "w-44" : "w-36"}
-              onChange={(v, final) => nudge(v, final)}
-            />
-            <span
-              className={cx(
-                "font-mono tabular-nums text-faint",
-                touch ? "w-28 text-[13px]" : "w-24 text-right",
-              )}
-            >
-              {sync === 0 ? "in step" : sync > 0 ? `${sync} ms early` : `${-sync} ms late`}
-            </span>
-            <HeaderChip
-              type="button"
-              onClick={() => nudge(0, true)}
-              disabled={sync === 0}
-              className={cx(
-                "motion-safe:active:scale-90 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-panel/70 disabled:hover:text-dim disabled:hover:ring-edge",
-                touch ? "h-11 px-4 text-[14px]" : "px-2 py-0.5 text-[11.5px]",
-              )}
-            >
-              Reset
-            </HeaderChip>
-          </SettingLine>
-        </>
+            Reset
+          </HeaderChip>
+        </SettingLine>
+      </>
+    ),
+  };
+  const order = SYNC_ORDER[part ?? "all"];
+  if (!order.some((k) => lines[k] != null && lines[k] !== false)) return null;
+  return (
+    <div
+      data-display-sync
+      data-display-sync-part={part}
+      data-text-peek={peek || undefined}
+      className={cx(
+        touch
+          ? "@container flex flex-col divide-y divide-edge text-[14px] text-dim"
+          : "flex flex-col gap-y-2 text-[11.5px] text-dim",
+        // after the page's own rows, ruled off from them
+        part === "look" && "border-t border-edge",
       )}
+    >
+      {order.map((k) => (
+        <Fragment key={k}>{lines[k]}</Fragment>
+      ))}
     </div>
   );
 }
