@@ -70,6 +70,9 @@ const HERE = {
   volumeSide: (v: unknown) => v === "left" || v === "right" || v === "bottom",
   // the screen held on while the music plays (display/awake), on unless turned off here
   keepAwake: isBool,
+  // the controls along the foot of the screens over the page (display/sheetBar), on unless turned
+  // off here
+  sheetBar: isBool,
   // and its Library's view and orders (display/PageLibrary)
   libraryTab: (v: unknown) => v === "artists" || v === "albums",
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
@@ -79,7 +82,8 @@ const HERE = {
   libraryArtistsView: isView,
   // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
   linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
-} as const;
+  // a key kept without its check here was dropped as it was read back, so the type asks for each
+} as const satisfies Record<keyof Here, (v: unknown) => boolean>;
 export type ListView = "rows" | "cards";
 type Here = {
   lockControls?: boolean;
