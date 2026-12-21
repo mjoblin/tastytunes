@@ -3,6 +3,7 @@ import { Disc3 } from "lucide-react";
 import type { AlbumSound, SoundsLike as Near, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { copyId } from "@/lib/albumIdentity";
 import { artSrc } from "@/lib/artSrc";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -31,7 +32,7 @@ export function SoundsLike({
     useStore((s) => s.analysisStatsEpoch),
     SOUNDS_LIKE_CALM_MS,
   );
-  const key = copy?.album.copy?.key ?? null;
+  const key = copyId(copy);
   const [got, setGot] = useState<{ of: string; near: Near | null } | null>(null);
   const latest = useRef({ subject, copy });
   // kept current before the ask below runs (effects run in the order they're declared)

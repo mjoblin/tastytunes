@@ -1,10 +1,11 @@
 import { useMemo } from "react";
 import { Disc3, RadioTower } from "lucide-react";
-import type { AlbumReleaseRef, TrackOnCopy } from "@shared/model";
+import type { AlbumNotesRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
+import { albumIdentity } from "@/lib/albumIdentity";
 import { fromNode } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
@@ -218,17 +219,21 @@ export function AlbumAbout({
   // the copy shown, so a matched one's notes are its release group's (main reads them so)
   const udn = copy?.album.serverUdn;
   const query = names ? notesQueryOf(names) : null;
-  const ref: AlbumReleaseRef | undefined =
+  const ref: AlbumNotesRef | undefined =
     copy && udn
       ? { album: { serverUdn: udn, id: copy.album.id } }
-      : query
-        ? { playing: query }
-        : undefined;
+      : subject.group
+        ? // an album the library doesn't have, held by its release group: read by it, since a search
+          // on its names finds the best known album of that name
+          { group: subject.group }
+        : query
+          ? { playing: query }
+          : undefined;
   const asked = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
     active: settled && !!names?.artist && !!names.album,
     refresh: 0,
     ref,
-    copy: copy?.album.copy?.key ?? "",
+    of: albumIdentity(subject, copy),
     release,
   });
   const info = asked.status === "ready" ? asked.info : null;
@@ -300,10 +305,13 @@ export function AlbumLoudness({
 
 export function TheArtist({
   subject,
+  copy,
   settled,
   fallback,
 }: {
   subject: LinerSubject;
+  /** The library's copy of the subject's album, which says which of the run's it is. */
+  copy: TrackOnCopy | null;
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
   /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
@@ -325,7 +333,14 @@ export function TheArtist({
   // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
   // timeline though the library lacks it (what plays is never dimmed as missing)
   const here = albums
-    ? (thisOne(albums, null, null, subject.group ?? null, subject.album)?.id ?? null)
+    ? (thisOne(
+        albums,
+        null,
+        copy ? { serverUdn: copy.album.serverUdn ?? null, id: copy.album.id } : null,
+        copy ? null : (subject.group ?? null),
+        subject.album,
+        copy?.album.year ?? subject.year ?? null,
+      )?.id ?? null)
     : null;
   // held by id, a namesake's library albums, connections and plays never show under them
   const libraryTheirs = useLibraryTheirs(subject, name, mbid);

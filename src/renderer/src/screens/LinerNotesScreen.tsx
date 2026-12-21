@@ -399,6 +399,7 @@ function Pages({
             (notesOn ? (
               <TheArtist
                 subject={subject}
+                copy={copy}
                 settled={settled}
                 fallback={(name) => name && <LocalArtist name={name} />}
               />

@@ -3,7 +3,7 @@ import {
   isUnanswered,
   playingFacts,
   type AlbumInfo,
-  type AlbumReleaseRef,
+  type AlbumNotesRef,
   type CopyFacts,
   type NotesUnanswered,
   type TrackInfo,
@@ -14,6 +14,7 @@ import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { notesRetryIn } from "@/lib/notesRetry";
+import { sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 
 /**
  * THE NOTES' ONE ASKING HOME (0.18.0, Liner Notes step 3): how a view asks main for a track's and
@@ -252,10 +253,13 @@ export function useTrackNotes(
 
 /** An album's notes: its summary, kind, label, neighbors and credits. `ref` names the copy the
  *  asker shows (a page's album, or the playing track's copy): main reads a matched copy's notes by
- *  its release group, the rest by the names. A track change within the album asks nothing more;
- *  `copy` (the copy's key, when the asker knows it) asks again once it is known, and so do the
- *  copy's match landing or changing (`release`, the matched release's id when the asker knows it)
- *  and a release chosen in the chooser (the store's releaseNonce), so the notes follow the match. */
+ *  its release group, a missing album's by the group it is held by, the rest by the names. A track
+ *  change within the album asks nothing more. `of` is which album it is (lib/albumIdentity): its
+ *  notes are kept under it, never under its names alone, so one album's never stand under another
+ *  of the same name; while its copy becomes known, or another copy of it is asked, the notes shown
+ *  stand. The copy's match landing or changing (`release`, the matched release's id when the asker
+ *  knows it) and a release chosen in the chooser (the store's releaseNonce) ask again, so the notes
+ *  follow the match. */
 export function useAlbumNotes(
   artist: string | null,
   album: string | null,
@@ -263,23 +267,40 @@ export function useAlbumNotes(
     active,
     refresh,
     ref,
-    copy = "",
+    of,
     release = "",
   }: {
     active: boolean;
     refresh: number;
-    ref?: AlbumReleaseRef;
-    copy?: string;
+    ref?: AlbumNotesRef;
+    of: AlbumIdentity | null;
     release?: string | null;
   },
 ): Notes<AlbumInfo> {
   const releaseNonce = useStore((s) => s.releaseNonce);
-  const key = artist && album ? `${artist}|${album}` : null;
-  return useNotesAsk(
+  const key = artist && album && of ? `${artist}|${album}|${of.key}` : null;
+  const notes = useNotesAsk(
     "album-notes",
     key,
     (force) =>
       artist && album ? tt.fetchAlbumInfo(artist, album, force, ref) : Promise.resolve(null),
-    { active, refresh, again: `${copy}|${release ?? ""}|${releaseNonce}` },
+    { active, refresh, again: `${release ?? ""}|${releaseNonce}` },
   );
+  // the last notes shown, and which album's: another copy of that album, asked about under its own
+  // key, keeps them until its own land
+  const [shown, setShown] = useState<{ of: AlbumIdentity; key: string; info: AlbumInfo } | null>(
+    null,
+  );
+  const latest = useRef(of);
+  useEffect(() => {
+    latest.current = of;
+  });
+  const { info } = notes;
+  useEffect(() => {
+    if (key && info && latest.current) setShown({ of: latest.current, key, info });
+  }, [key, info]);
+  const waiting = notes.status === "loading" || notes.unanswered != null;
+  if (key && waiting && shown && shown.key !== key && sameAlbum(shown.of, of))
+    return { status: "ready", info: shown.info, partial: false, unanswered: null };
+  return notes;
 }

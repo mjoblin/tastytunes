@@ -20,6 +20,10 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("albumRecord", [playing])).toBe(true);
     expect(pageReadArgsOk("fetchArtistInfo", ["Band"])).toBe(true);
     expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", false, album])).toBe(true);
+    // a missing album's notes, by its release group
+    const group = "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5";
+    expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", null, { group }])).toBe(true);
+    expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", null, { group: "x" }])).toBe(false);
     expect(pageReadArgsOk("mediaIndexPools", [])).toBe(true);
     expect(pageReadArgsOk("listeningYear", [2026])).toBe(true);
     expect(pageReadArgsOk("audioStatsMany", [["k1", "k2"]])).toBe(true);

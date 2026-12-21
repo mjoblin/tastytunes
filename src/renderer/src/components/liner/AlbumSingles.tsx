@@ -1,6 +1,7 @@
 import type { AlbumSingle, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { copyId } from "@/lib/albumIdentity";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { useSettledAsk } from "./useSettledAsk";
@@ -20,7 +21,7 @@ export function AlbumSingles({
   copy: TrackOnCopy | null;
 }): React.JSX.Element | null {
   const notesOn = useStore((s) => s.settings.artistInfo);
-  const key = notesOn ? (copy?.album.copy?.key ?? null) : null;
+  const key = notesOn ? copyId(copy) : null;
   // asked once the album has settled (useSettledAsk), so a skip through albums asks nothing
   const singles = useSettledAsk<AlbumSingle[]>("album-singles", subject, key, () => {
     const ref = releaseRefOf(subject, copy);

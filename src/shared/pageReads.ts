@@ -71,6 +71,8 @@ const albumRef: Check = (v) =>
 /** A MusicBrainz id (a release group's). */
 const mbid: Check = (v) =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+/** Which album its notes are asked of: a copy, or a missing album's release group. */
+const notesRef: Check = (v) => record({ group: mbid })(v) || albumRef(v);
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
 /** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
@@ -145,7 +147,7 @@ const ROWS = {
     cost: "counted",
     listening: false,
     refresh: 2,
-    args: [text, text, maybe(flag), maybe(albumRef)],
+    args: [text, text, maybe(flag), maybe(notesRef)],
   },
   fetchArtistInfo: {
     cost: "counted",

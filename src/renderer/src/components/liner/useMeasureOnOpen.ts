@@ -3,6 +3,7 @@ import { useEffect, useMemo } from "react";
 import { audioAnalysisKey, usbServer, type TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { copyId } from "@/lib/albumIdentity";
 import { analyzeAlbum, analyzedKeys } from "@/lib/audioAnalysis";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { TRACK_SETTLE_MS } from "@/components/notes/useNotes";
@@ -29,7 +30,7 @@ export function useMeasureOnOpen(
   const analyzing = useAlbumAnalyzing();
   const keys = useMemo(() => copy?.tracks.map((t) => audioAnalysisKey(t)) ?? [], [copy]);
   const progress = copy ? analyzing(copy.album) : null;
-  const key = copy?.album.copy?.key ?? null;
+  const key = copyId(copy);
   const udn = copy?.album.serverUdn ?? null;
   const busy = progress != null;
   useEffect(() => {
