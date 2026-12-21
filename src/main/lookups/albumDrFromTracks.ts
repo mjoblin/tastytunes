@@ -89,7 +89,8 @@ const COPY_KEY = /\|\d+\|\d*\|\d*$/;
 /**
  * THE DR VALUES KEPT BEFORE 0.18.0, read once: an entry under artist|title moves to its copy when
  * exactly one album copy in the ready indexes has those names and that track count (it can be no
- * other's), and is dropped from the old key either way once an index has an album of that name;
+ * other's; the same files on two media servers are one copy, met twice), and is dropped from the
+ * old key either way once an index has an album of that name;
  * one whose album no index has stays where it is, read by name (keptForCopy) until it does. Its
  * copy's own tracks then refresh it as they are measured (albumDrsFromTracks).
  */
@@ -110,8 +111,13 @@ export function legacyDrMoves(
     const candidates = copies.get(from);
     if (!candidates) continue;
     const fit = candidates.filter((c) => c.tracks === entry.tracks);
-    const to = fit.length === 1 && !recorded.has(fit[0].key) ? fit[0].key : null;
-    out.push({ from, to, entry: to ? { ...entry, secs: fit[0].secs } : entry });
+    // told apart by key and length, as a kept value is read back: two servers' indexes of the same
+    // files hold the same key, and counting them as two dropped the value with nowhere to go
+    const [first] = fit;
+    const one =
+      first != null && fit.every((c) => c.key === first.key && sameCopyLength(c.secs, first));
+    const to = one && !recorded.has(first.key) ? first.key : null;
+    out.push({ from, to, entry: to ? { ...entry, secs: first.secs } : entry });
   }
   return out;
 }
