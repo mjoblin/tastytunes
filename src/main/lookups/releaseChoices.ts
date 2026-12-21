@@ -17,11 +17,10 @@ import {
   type ReleaseChoice,
   type ReleaseScan,
 } from "@shared/model";
-import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/songNotes";
 import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
-import { albumSearchTitle } from "./albumInfo";
+import { albumTitleKey, albumTitleQuery } from "./albumInfo";
 import { forgetUnfinished, groupOf, matchAlbum, matchDeps, matchKept } from "./albumMatch";
 // loaded with the chooser: its forgetting of an album's Track answers hears every kept match,
 // a pick's too (trackInfo's onMatchKept)
@@ -71,7 +70,7 @@ export function choiceOf(r: MbReleaseRow | MbReleaseAnswer, copyTracks: number):
   const answer = r as MbReleaseAnswer;
   const tracks = answer.media?.some((m) => m.tracks)
     ? releaseTracks(answer).length
-    : listedTracks(r as MbReleaseRow);
+    : listedTracks(r);
   const label = r["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
   const catalog = r["label-info"]?.find((l) => l["catalog-number"])?.["catalog-number"] ?? null;
   return {
@@ -184,7 +183,7 @@ export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<Releas
   const match = matchOf(c.copy);
   const kept = match?.release ? keptRelease(match.release) : null;
   const group = kept?.["release-group"]?.id ?? (await groupOf(c.album, true, deps));
-  const want = nameKey(albumSearchTitle(c.album.title));
+  const want = albumTitleKey(c.album.title);
   const asks: Array<{ url: string; keep(r: MbReleaseRow): boolean }> = [];
   // the group's pressings, every one (a regional edition may carry another title)
   if (group)
@@ -195,10 +194,10 @@ export async function choicesFor(c: CopyOnRef, deps: ChoiceDeps): Promise<Releas
   // a search by the album's names, for a match made to another album of that name: it names
   // other albums too, so only this album's title, any edition of it
   if (c.album.artist) {
-    const query = `release:${JSON.stringify(albumSearchTitle(c.album.title))} AND artist:${JSON.stringify(c.album.artist)}`;
+    const query = `${albumTitleQuery("release", c.album.title)} AND artist:${JSON.stringify(c.album.artist)}`;
     asks.push({
       url: `${MB}/ws/2/release?query=${encodeURIComponent(query)}&fmt=json&limit=50`,
-      keep: (r) => nameKey(albumSearchTitle(r.title ?? "")) === want,
+      keep: (r) => albumTitleKey(r.title) === want,
     });
   }
   let answered = false;

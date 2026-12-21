@@ -7,6 +7,7 @@
 // the cache read for the panel's refresh. A credit naming several artists that finds nothing is
 // asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
+import { albumCoreKey } from "@shared/songNotes";
 import { DiskCache } from "./diskCache";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import { missStands } from "./missLife";
@@ -41,6 +42,24 @@ export function albumSearchTitle(album: string): string {
     .trim()
     .replace(/\s+-\s+(?:single|ep)\s*$/i, "")
     .trim();
+}
+/** An album's title as two spellings of it are compared: what an edition adds left off, its letters
+ *  and digits alone ("“Heroes”" is "Heroes", "[Led Zeppelin IV]" is "Led Zeppelin IV"); a title
+ *  with neither ("( )") as it is. */
+export function albumTitleKey(album: string | null | undefined): string {
+  const core = albumCoreKey(albumSearchTitle(album ?? ""));
+  return looseKey(core) || core;
+}
+/** A MusicBrainz search's words for an album by its title in a field: as the copy has it, or
+ *  without what its edition adds ("OK Computer (Collector's Edition)"), which MusicBrainz leaves
+ *  off a release group's title. */
+export function albumTitleQuery(field: string, album: string): string {
+  const title = albumSearchTitle(album);
+  const core = albumCoreKey(title);
+  const whole = `${field}:${JSON.stringify(title)}`;
+  return looseKey(core) === looseKey(title) || !looseKey(core)
+    ? whole
+    : `(${whole} OR ${field}:${JSON.stringify(core)})`;
 }
 export function albumKey(artist: string, album: string): string {
   return `${artist.trim()}|${albumSearchTitle(album)}`.toLowerCase();
@@ -81,7 +100,7 @@ const MAX_CREDITS = 6;
 
 const cache = new DiskCache<AlbumInfo>("album", CACHE_MAX);
 
-interface MbReleaseGroup {
+export interface MbReleaseGroup {
   id: string;
   title: string;
   score?: number;
@@ -101,7 +120,7 @@ interface MbReleaseGroup {
 // album genuinely IS live/compilation, every same-named candidate carries
 // those secondary types, so the middle rule degrades to a no-op.
 const TYPE_RANK: Record<string, number> = { Album: 0, EP: 1, Single: 2 };
-function rgRank(rg: MbReleaseGroup): [number, number, string] {
+export function rgRank(rg: MbReleaseGroup): [number, number, string] {
   return [
     TYPE_RANK[rg["primary-type"] ?? ""] ?? 3,
     (rg["secondary-types"]?.length ?? 0) > 0 ? 1 : 0,

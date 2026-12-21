@@ -49,8 +49,9 @@ export interface AlbumMatch {
 }
 
 /** The matcher's version, raised when it learns to find what it couldn't (2: an ISRC's releases
- *  reached, 0.18.0), so a "none" an earlier one made is asked about again. */
-export const MATCHER_VERSION = 2;
+ *  reached, 0.18.0; 3: the album before the single of its name, 0.18.0-rc.5), so a "none" an
+ *  earlier one made is asked about again. */
+export const MATCHER_VERSION = 3;
 /** How long a "none" the matcher made stands before the copy is asked about again: MusicBrainz
  *  gains releases. A "none" a person chose stands for good. */
 const NONE_STANDS_MS = 30 * 24 * 60 * 60 * 1000;

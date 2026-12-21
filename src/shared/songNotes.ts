@@ -88,12 +88,16 @@ const TYPOGRAPHY: ReadonlyArray<[RegExp, string]> = [
   [/\s+/g, " "],
 ];
 
+/** A title with its typography folded: MusicBrainz's curly quotes and dashes as a file has them. */
+export const plainTitle = (title: string): string =>
+  TYPOGRAPHY.reduce((t, [re, to]) => t.replace(re, to), title);
+
 /** An album's title without what a release adds to it ("Blur (Remastered)", "Blur [Disc 1]"), as
  *  a key: so the album a song first came out on is the one playing whatever edition it is, and a
  *  copy's hyphen is MusicBrainz's en dash (0.18.0: the dash left an album unlit in an artist's
  *  discography and listed again under it). */
 export function albumCoreKey(title: string): string {
-  const plain = TYPOGRAPHY.reduce((t, [re, to]) => t.replace(re, to), title);
+  const plain = plainTitle(title);
   return nameKey(plain.replace(/(\s*[([][^)\]]*[)\]])+\s*$/, "") || plain);
 }
 

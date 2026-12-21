@@ -124,6 +124,7 @@ function mb(down = false) {
 type Mod = typeof import("./albumMatch");
 type Store = typeof import("../data/albumMatches");
 let matchAlbum: Mod["matchAlbum"];
+let rankGroups: Mod["rankGroups"];
 let store: Store;
 
 beforeEach(async () => {
@@ -133,7 +134,7 @@ beforeEach(async () => {
   rmSync(join(data, "cache", "releases.json"), { force: true });
   asked = [];
   vi.resetModules();
-  ({ matchAlbum } = await import("./albumMatch"));
+  ({ matchAlbum, rankGroups } = await import("./albumMatch"));
   store = await import("../data/albumMatches");
 });
 
@@ -264,7 +265,7 @@ describe("matching a copy to its release", () => {
     // the group was compared in full, so the none is kept, dated, to stand its 30 days: the same
     // tags would spend the same asks at every launch
     expect(store.allMatches()).toEqual([
-      expect.objectContaining({ release: null, how: "none", v: 2 }),
+      expect.objectContaining({ release: null, how: "none", v: store.MATCHER_VERSION }),
     ]);
     asked = [];
     await matchAlbum(
@@ -314,7 +315,7 @@ describe("matching a copy to its release", () => {
       { urgent: false },
       { ask: paged, readTags: () => Promise.resolve(tags({ isrcs: ["GBAYE1200348"] })) },
     );
-    expect(m).toMatchObject({ release: release.id, how: "isrc", v: 2 });
+    expect(m).toMatchObject({ release: release.id, how: "isrc", v: store.MATCHER_VERSION });
     expect(asked.some((u) => u.includes("offset=100"))).toBe(true);
   });
 
@@ -358,9 +359,14 @@ describe("matching a copy to its release", () => {
     const key = { key: "the artist|the album|18|flac|44100|16", secs: 3600, tracks: 18 };
     store.setMatch(key, { release: null, how: "none", at: Date.now() });
     expect(store.matchOf(key)).toBeUndefined();
-    store.setMatch(key, { release: null, how: "none", at: Date.now() - 31 * 864e5, v: 2 });
+    store.setMatch(key, {
+      release: null,
+      how: "none",
+      at: Date.now() - 31 * 864e5,
+      v: store.MATCHER_VERSION,
+    });
     expect(store.matchOf(key)).toBeUndefined();
-    store.setMatch(key, { release: null, how: "none", at: Date.now(), v: 2 });
+    store.setMatch(key, { release: null, how: "none", at: Date.now(), v: store.MATCHER_VERSION });
     expect(store.matchOf(key)).toMatchObject({ how: "none" });
     store.setMatch(key, { release: null, how: "none", at: 1, chosen: true });
     expect(store.matchOf(key)).toMatchObject({ chosen: true });
@@ -368,7 +374,12 @@ describe("matching a copy to its release", () => {
 
   it("leaves an aged none to the quiet pass: a look shows it, asking nothing; the pass asks again", async () => {
     const copy = albumCopyOf(album, tracks);
-    store.setMatch(copy, { release: null, how: "none", at: Date.now() - 31 * 864e5, v: 2 });
+    store.setMatch(copy, {
+      release: null,
+      how: "none",
+      at: Date.now() - 31 * 864e5,
+      v: store.MATCHER_VERSION,
+    });
     asked = [];
     expect(await matchAlbum(album, tracks, { urgent: true }, deps(null))).toMatchObject({
       how: "none",
@@ -381,6 +392,134 @@ describe("matching a copy to its release", () => {
   it("finds it by its release group's track lists with no tags at all", async () => {
     const m = await matchAlbum(album, tracks, { urgent: false }, deps(null));
     expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+  });
+
+  // a title track's single is often MusicBrainz's first hit for its album's name, both at 100
+  const single = {
+    id: "rg-single",
+    title: "Blur: The Best Of",
+    score: 100,
+    "primary-type": "Single",
+    "first-release-date": "1999",
+  };
+  const byName = (groups: unknown[], listings: Record<string, unknown[]>) => {
+    return (url: string): Promise<Fetched> => {
+      asked.push(url);
+      if (url.includes(`/release/${release.id}?`)) return Promise.resolve(ok(release));
+      if (url.includes("/release-group?")) return Promise.resolve(ok({ "release-groups": groups }));
+      const of = /release\?release-group=([^&]+)/.exec(url)?.[1];
+      return Promise.resolve(of ? ok({ releases: listings[of] ?? [] }) : { kind: "missing" });
+    };
+  };
+  const pressing = {
+    id: release.id,
+    title: release.title,
+    status: "Official",
+    media: [{ "track-count": 18 }],
+  };
+
+  it("takes the album before the single of its name, whichever MusicBrainz lists first", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      {
+        ask: byName(
+          [single, { ...single, id: RG, "primary-type": "Album", "first-release-date": "2000" }],
+          { [RG]: [pressing], "rg-single": [{ id: "cd-single", media: [{ "track-count": 2 }] }] },
+        ),
+        readTags: () => Promise.resolve(null),
+      },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+    // the search, the album's releases, the one release in full: the single's never listed
+    expect(asked).toHaveLength(3);
+    expect(asked.some((u) => u.includes("release-group=rg-single"))).toBe(false);
+  });
+
+  it("goes on to the next album of the name when none of the first one's releases fit", async () => {
+    const plain = { ...single, "primary-type": "Album" };
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      {
+        ask: byName(
+          [
+            { ...plain, id: "rg-first", "first-release-date": "1991" },
+            { ...plain, id: RG, "first-release-date": "2000" },
+          ],
+          { [RG]: [pressing], "rg-first": [{ id: "other", media: [{ "track-count": 11 }] }] },
+        ),
+        readTags: () => Promise.resolve(null),
+      },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+  });
+
+  it("stops at three groups of one name and never past its share, the none kept", async () => {
+    const groups = [1, 2, 3, 4, 5].map((n) => ({
+      ...single,
+      id: `rg-${n}`,
+      "primary-type": "Album",
+      "first-release-date": `199${n}`,
+    }));
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: byName(groups, {}), readTags: () => Promise.resolve(null) },
+    );
+    expect(m).toMatchObject({ release: null, how: "none" });
+    expect(m?.unfinished).toBeUndefined();
+    expect(asked).toHaveLength(4);
+  });
+
+  it("ranks the groups of an album's name, however their titles are spelled", () => {
+    const g = (
+      id: string,
+      title: string,
+      type: string,
+      date: string,
+      secondary: string[] = [],
+    ) => ({
+      id,
+      title,
+      "primary-type": type,
+      "first-release-date": date,
+      "secondary-types": secondary,
+    });
+    const of = (title: string, year: string | null = null) => ({ title, artist: "Blur", year });
+    // MusicBrainz's curly quotes and brackets, a file's straight ones or none
+    expect(
+      rankGroups(of("Heroes"), [
+        g("s", "\u201CHeroes\u201D", "Single", "1977-09-23"),
+        g("a", "\u201CHeroes\u201D", "Album", "1977-10-14"),
+        g("x", "Heroes in Concert", "Album", "2021", ["Live"]),
+      ]),
+    ).toEqual(["a", "s"]);
+    expect(rankGroups(of("Blur IV"), [g("a", "[Blur IV]", "Album", "1971")])).toEqual(["a"]);
+    expect(
+      rankGroups(of("What's Going On"), [g("a", "What\u2019s Going On", "Album", "1971")]),
+    ).toEqual(["a"]);
+    // an edition's words are the copy's, not the group's
+    expect(rankGroups(of("Blur (Special Edition)"), [g("a", "Blur", "Album", "1997")])).toEqual([
+      "a",
+    ]);
+    // a live album whose title says so before the album it is a tour of
+    expect(
+      rankGroups(of("Alive (Live)"), [
+        g("studio", "Alive", "Album", "1990"),
+        g("live", "Alive (Live)", "Album", "1992", ["Live"]),
+      ]),
+    ).toEqual(["live", "studio"]);
+    // albums of one name: the copy's year says which, else the earliest first
+    const selfTitled = [
+      g("2001", "Blur", "Album", "2001-05-15"),
+      g("1994", "Blur", "Album", "1994"),
+    ];
+    expect(rankGroups(of("Blur", "2001"), selfTitled)).toEqual(["2001", "1994"]);
+    expect(rankGroups(of("Blur"), selfTitled)).toEqual(["1994", "2001"]);
   });
 
   it("keeps a copy no release agrees with as none, and never guesses", async () => {

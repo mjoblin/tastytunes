@@ -1,4 +1,5 @@
 import { nameKey } from "@shared/keys";
+import { plainTitle } from "@shared/songNotes";
 import type { FileTags } from "./fileTags";
 
 /**
@@ -67,7 +68,7 @@ export interface MbReleaseListed {
   status?: string | null;
   date?: string | null;
   "track-count"?: number;
-  media?: Array<{ "track-count"?: number }>;
+  media?: Array<{ "track-count"?: number; format?: string | null }>;
   /** A search's listing names each label's catalog number (a browse's needs inc=labels). */
   "label-info"?: Array<{ "catalog-number"?: string | null }> | null;
 }
@@ -119,9 +120,11 @@ export function listedTracks(r: MbReleaseListed): number {
 }
 
 /** A title without what an edition adds to it ("Song 2 (2012 Remaster)", "Song 2 [Live]",
- *  "Song 2 - Remastered"), as a key. */
-export const titleCore = (t: string | null | undefined): string =>
-  nameKey((t ?? "").replace(/\s*(?:[([].*|\s-\s.*)$/, "") || (t ?? ""));
+ *  "Song 2 - Remastered"), as a key; MusicBrainz's curly quotes read as a file's straight ones. */
+export const titleCore = (t: string | null | undefined): string => {
+  const plain = plainTitle(t ?? "");
+  return nameKey(plain.replace(/\s*(?:[([].*|\s-\s.*)$/, "") || plain);
+};
 
 /** Within this many seconds, or this share of the track, two lengths are one recording's. */
 const LENGTH_SLACK_SECS = 3;
@@ -225,7 +228,9 @@ export function asksFor(tags: ReadonlyArray<FileTags | null | undefined>, isrcs 
  *  catalog number its tags name (one barcode is often on several countries' pressings, which
  *  their catalog numbers tell apart), then the album's own title, then an official one, then the
  *  earliest. A release of another count is never this copy, so it is not asked; one whose count
- *  the answer doesn't give is asked after those whose count agrees. */
+ *  the answer doesn't give is asked after those whose count agrees. THE SECOND IS OF ANOTHER KIND
+ *  than the first where one is as good: an LP's or a cassette's times are often its sleeve's,
+ *  seconds off the CD's (a 1971 LP's by up to 18), so two LPs first could turn a CD's copy down. */
 export function candidatesOf(
   listed: readonly MbReleaseListed[],
   tracks: number,
@@ -245,7 +250,7 @@ export function candidatesOf(
     want && titleCore(r.title) === want ? 1 : 0,
     r.status === "Official" ? 1 : 0,
   ];
-  return [...new Map(listed.map((r) => [r.id, r])).values()]
+  const kept = [...new Map(listed.map((r) => [r.id, r])).values()]
     .filter((r) => listedTracks(r) === tracks || listedTracks(r) === 0)
     .sort((a, b) => {
       const x = rank(a);
@@ -253,7 +258,18 @@ export function candidatesOf(
       for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return y[i] - x[i];
       return (a.date || "9999").localeCompare(b.date || "9999");
     })
-    .filter((r) => (want && titleCore(r.title) === want) || others++ < othersMax)
-    .slice(0, max)
-    .map((r) => r.id);
+    .filter((r) => (want && titleCore(r.title) === want) || others++ < othersMax);
+  if (kept.length > 2) {
+    const asGood = rank(kept[1]).join();
+    const at = kept.findIndex(
+      (r, i) => i > 0 && printedTimes(r) !== printedTimes(kept[0]) && rank(r).join() === asGood,
+    );
+    if (at > 1) kept.splice(1, 0, ...kept.splice(at, 1));
+  }
+  return kept.slice(0, max).map((r) => r.id);
 }
+
+/** Whether a listed release is of a kind whose times are often its sleeve's (vinyl, tape), rather
+ *  than read from a disc or a file. */
+const printedTimes = (r: MbReleaseListed): boolean =>
+  (r.media ?? []).some((m) => /vinyl|shellac|cassette|cartridge|reel/i.test(m.format ?? ""));

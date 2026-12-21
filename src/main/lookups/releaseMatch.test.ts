@@ -172,6 +172,26 @@ describe("which of a barcode's pressings to ask first", () => {
 });
 
 describe("which listed releases to ask in full", () => {
+  it("takes the second from another kind of pressing, whose times are read otherwise", () => {
+    const listed = (id: string, date: string, format: string, status = "Official") => ({
+      id,
+      title: "Blur",
+      status,
+      date,
+      media: [{ "track-count": 9, format }],
+    });
+    const lps = [listed("lp-1", "1971", '12" Vinyl'), listed("lp-2", "1975", '12" Vinyl')];
+    const all = [...lps, listed("cd-1", "1986", "CD"), listed("cd-2", "1990", "CD")];
+    expect(candidatesOf(all, 9, "Blur", 2)).toEqual(["lp-1", "cd-1"]);
+    expect(candidatesOf(all, 9, "Blur", 4)).toEqual(["lp-1", "cd-1", "lp-2", "cd-2"]);
+    // one no better placed only: a bootleg CD never comes before an official LP
+    expect(candidatesOf([...lps, listed("boot", "1980", "CD", "Bootleg")], 9, "Blur", 2)).toEqual([
+      "lp-1",
+      "lp-2",
+    ]);
+    expect(candidatesOf(lps, 9, "Blur", 2)).toEqual(["lp-1", "lp-2"]);
+  });
+
   it("only the copy's count, its own title first, official, earliest; an unknown count last", () => {
     const listed = [
       { id: "other-count", title: "Blur: The Best Of", status: "Official", "track-count": 17 },
