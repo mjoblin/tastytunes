@@ -8,6 +8,7 @@ import { MuteDisc } from "./pagePress";
 import { useVolumeAsk } from "./VolumeRing";
 import { faderNotches, useFaderRoom } from "./faderNotches";
 import { useVolume } from "./control";
+import { useOneFinger } from "./oneFinger";
 import { useUpright } from "./upright";
 import type { FaderSide } from "./pageSettings";
 import { useVolumeSide } from "./controlSettings";
@@ -68,24 +69,22 @@ export function VolumeFader({
   const ask = useVolumeAsk(level, limit, true);
   const ceiling = limit ?? 100;
   const track = useRef<HTMLDivElement | null>(null);
-  // ONE FINGER MOVES IT, as one turns the ring: the first down, the rest ignored
-  const finger = useRef<number | null>(null);
   const last = useRef<{ y: number; travel: number; length: number } | null>(null);
+  // ONE FINGER MOVES IT, as one turns the ring (display/oneFinger)
+  const finger = useOneFinger(shown, () => {
+    last.current = null;
+    ask.lift();
+  });
   const move = (e: React.PointerEvent): void => {
     const was = last.current;
-    if (!was || e.pointerId !== finger.current) return;
+    if (!was || !finger.is(e.pointerId)) return;
     // up the screen is up the fader
     const { notches, rest } = faderNotches(was.travel + (was.y - e.clientY), was.length, ceiling);
     last.current = { y: e.clientY, travel: rest, length: was.length };
     // the ask holds it between nothing and the limit, and draws it at once
     if (notches !== 0) ask.bump(notches);
   };
-  const letGo = (e: React.PointerEvent): void => {
-    if (e.pointerId !== finger.current) return;
-    finger.current = null;
-    last.current = null;
-    ask.lift();
-  };
+  const letGo = (e: React.PointerEvent): void => finger.lift(e.pointerId);
   const asked = ask.asked();
   // what the finger asked for while it asks, else the streamer's report
   const now = asked ?? level;
@@ -181,15 +180,7 @@ export function VolumeFader({
             ask.bump(up ? 1 : -1);
           }}
           onPointerDown={(e) => {
-            if (finger.current != null) return;
-            finger.current = e.pointerId;
-            // the fader keeps the finger as it travels off it; a pointer the browser no longer
-            // tracks can't be captured, and the drag goes on without
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              // moved without the capture
-            }
+            if (!finger.take(e)) return;
             const length = track.current?.getBoundingClientRect().height ?? 0;
             last.current = { y: e.clientY, travel: 0, length };
             ask.press();
@@ -197,6 +188,7 @@ export function VolumeFader({
           onPointerMove={move}
           onPointerUp={letGo}
           onPointerCancel={letGo}
+          onLostPointerCapture={letGo}
         >
           <div className="relative h-full w-[18px] overflow-hidden rounded-full bg-edge2">
             <div
