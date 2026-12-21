@@ -1,8 +1,9 @@
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, type ReadStream } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
+import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@shared/ipc";
 import { DEFAULT_SETTINGS, playKey } from "@shared/model";
@@ -30,6 +31,20 @@ import {
   VOLUME_RATE,
   pictureLine,
 } from "./displayServer";
+
+// the page's files as the server opened them, so a test can see each one closed
+const opened = vi.hoisted((): ReadStream[] => []);
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    createReadStream: (path: string) => {
+      const s = fs.createReadStream(path);
+      opened.push(s);
+      return s;
+    },
+  };
+});
 
 const TOKEN = "tok-123";
 let token = TOKEN;
@@ -341,6 +356,7 @@ async function rig(
     control,
     server,
     reads,
+    page,
   };
 }
 
@@ -1005,6 +1021,38 @@ describe("Display on other screens' server", () => {
     server.push({ kind: "playEvent", event: { at: 2 } as never });
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.more()).toContain("playEvent");
+  });
+
+  it("closes a file whose download was dropped partway, compressed or not", async () => {
+    const { server, page } = await rig();
+    // more than a socket holds, and nothing gzip can make small
+    const big = Buffer.concat(Array.from({ length: 16 }, () => randomBytes(1_000_000)));
+    writeFileSync(join(page, "assets", "big.js"), big);
+    writeFileSync(join(page, "assets", "big.png"), big);
+    opened.length = 0;
+    for (const path of ["/assets/big.js", "/assets/big.png"]) {
+      await new Promise<void>((resolve, reject) => {
+        const req = request(
+          {
+            host: "127.0.0.1",
+            port: server.port!,
+            path,
+            agent: false,
+            headers: { cookie, "accept-encoding": "gzip" },
+          },
+          (res) => {
+            res.once("data", () => {
+              res.destroy();
+              resolve();
+            });
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+    }
+    await vi.waitFor(() => expect(opened.map((s) => s.closed)).toEqual([true, true]));
+    expect(opened.every((s) => s.bytesRead < big.length)).toBe(true);
   });
 
   it("sends a browser that takes gzip its JSON and the page's text compressed, its pictures as they are", async () => {
