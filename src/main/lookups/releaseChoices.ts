@@ -339,6 +339,8 @@ async function groupRows(
   const kept = versionsCache.get(group);
   if (kept && Date.now() - kept.at <= VERSIONS_STAND_MS) return kept.rows;
   const listed: MbReleaseRow[] = [];
+  // a page unanswered partway: the rows so far are shown and never kept as the whole list
+  let whole = true;
   for (let page = 0; page < VERSIONS_PAGES; page++) {
     const got = await deps.ask(
       `${MB}/ws/2/release?release-group=${encodeURIComponent(group)}&inc=media+labels&fmt=json&limit=100${page ? `&offset=${page * 100}` : ""}`,
@@ -346,6 +348,7 @@ async function groupRows(
     );
     if (got.kind !== "ok") {
       if (page === 0) return kept?.rows ?? null;
+      whole = false;
       break;
     }
     const body = got.body as { releases?: MbReleaseRow[]; "release-count"?: number };
@@ -353,6 +356,7 @@ async function groupRows(
     if ((page + 1) * 100 >= (body["release-count"] ?? 0)) break;
   }
   const rows = listed.map((r) => choiceOf(r, copyTracks));
+  if (!whole) return kept && kept.rows.length > rows.length ? kept.rows : rows;
   versionsCache.set(group, { rows, at: Date.now() });
   return rows;
 }

@@ -198,6 +198,34 @@ describe("the releases a copy could be", () => {
     expect(pages).toHaveLength(2);
   });
 
+  it("shows a list MusicBrainz cut short and never keeps it as the whole", async () => {
+    matched();
+    let answers = 1;
+    const cut = (url: string): Promise<Fetched> => {
+      const offset = Number(/offset=(\d+)/.exec(url)?.[1] ?? 0);
+      if (answers-- <= 0) return Promise.resolve({ kind: "error" });
+      return Promise.resolve({
+        kind: "ok",
+        body: {
+          "release-count": 150,
+          releases: Array.from({ length: offset === 0 ? 100 : 50 }, (_, i) => ({
+            id: `v${offset + i}`,
+            title: "Blur: The Best Of",
+            media: [{ "track-count": 18 }],
+          })),
+        },
+      });
+    };
+    const versions = async (): Promise<number | undefined> =>
+      (await rc.versionsFor(copy(), { ask: cut, host: () => null }, pools))?.versions.length;
+    expect(await versions()).toBe(100);
+    // the next look asks again and has them all, which are then kept
+    answers = 2;
+    expect(await versions()).toBe(150);
+    answers = 0;
+    expect(await versions()).toBe(150);
+  });
+
   it("says MusicBrainz didn't answer, as null", async () => {
     down = true;
     expect(await rc.choicesFor(copy(), deps())).toBeNull();
