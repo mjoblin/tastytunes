@@ -8,7 +8,8 @@ import { clamp, ellipsize, mix, rgb, rgba, wrap } from "./lib";
  * song's own loudness), the poster (every track's loudness as one drawing, the playing one in
  * gold with a dot where it is), the booklet (its scans two at a time, turning by themselves), the
  * artist (their mark and a line of who they are), the wall (their albums, the ones you have lit,
- * the playing one ringed). Each holds a while and gives way to the next; a moment with nothing to
+ * the missing ones' covers grey and dim as the Artist tab's shelf shows them, the playing one
+ * ringed). Each holds a while and gives way to the next; a moment with nothing to
  * show is skipped; a new track returns to the sleeve. The Liner
  * Notes screen's Gallery tab steps through them by hand. Reduced motion cuts instead of fading.
  */
@@ -31,6 +32,9 @@ const MOMENTS: readonly Moment[] = ["sleeve", "poster", "booklet", "artist", "wa
 const HOLD = 14;
 const FADE = 1.2;
 const TURN = 5;
+/** A missing album's cover on the wall, as the Artist tab's shelf dims it (ArtistRun's
+ *  opacity-[0.38]). */
+const WALL_MISSING_ALPHA = 0.38;
 /** The booklet's pages drawn in its moment: a spread each turn (its material fetches no more). */
 export const BOOKLET_PAGES = Math.ceil(HOLD / TURN) * 2;
 
@@ -60,6 +64,8 @@ export class Gallery implements Scene {
   private step: number | null = null;
   /** The mark, inked in the palette's ink, kept while the mark and the ink are the same. */
   private inked: { src: ScenePicture; ink: string; canvas: HTMLCanvasElement } | null = null;
+  /** A missing album's cover made grey once, as the shelf's grayscale draws it. */
+  private greyed = new WeakMap<ScenePicture, HTMLCanvasElement>();
 
   /** The next moment with something to show, `by` places on (back with a negative). */
   private next(from: number, by: number, l: SceneLiner | null): number {
@@ -459,6 +465,26 @@ export class Gallery implements Scene {
     return canvas;
   }
 
+  /** A cover without its color: its own lightness under no saturation, its shape kept. */
+  private grey(src: ScenePicture): HTMLCanvasElement {
+    const kept = this.greyed.get(src);
+    if (kept) return kept;
+    const canvas = document.createElement("canvas");
+    canvas.width = src.width;
+    canvas.height = src.height;
+    const c = canvas.getContext("2d");
+    if (c) {
+      c.drawImage(src, 0, 0);
+      c.globalCompositeOperation = "saturation";
+      c.fillStyle = "#808080";
+      c.fillRect(0, 0, canvas.width, canvas.height);
+      c.globalCompositeOperation = "destination-in";
+      c.drawImage(src, 0, 0);
+    }
+    this.greyed.set(src, canvas);
+    return canvas;
+  }
+
   private wall(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
     const P = f.palette;
     const { w, h } = f;
@@ -476,7 +502,13 @@ export class Gallery implements Scene {
       const y = y0 + Math.floor(i / cols) * cell + gap / 2;
       const s = cell - gap;
       if (a.cover && a.owned) ctx.drawImage(a.cover, x, y, s, s);
-      else {
+      else if (a.cover) {
+        // a missing one as the shelf shows it: grey, at the shelf's dim
+        const was = ctx.globalAlpha;
+        ctx.globalAlpha = was * WALL_MISSING_ALPHA;
+        ctx.drawImage(this.grey(a.cover), x, y, s, s);
+        ctx.globalAlpha = was;
+      } else {
         ctx.fillStyle = rgba(P.ink, a.owned ? 0.14 : 0.06);
         ctx.fillRect(x, y, s, s);
         sceneFont(ctx, f, Math.max(9, s * 0.1), a.owned ? 600 : 400);

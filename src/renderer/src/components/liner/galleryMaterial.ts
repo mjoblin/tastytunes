@@ -121,8 +121,10 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     SCAN_PX,
   );
   const albums = useArtistAlbums(on ? subject : null, on ? name : null);
+  // the shelf's covers (ArtistAlbum.cover): yours from the library, a missing one's from the
+  // Cover Art Archive only with Missing album art on, so the wall and the Artist tab agree
   const covers = usePictures(
-    useMemo(() => (albums ?? []).map((a) => a.copy?.artUrl ?? ""), [albums]),
+    useMemo(() => (albums ?? []).map((a) => a.cover ?? ""), [albums]),
     COVER_PX,
   );
   // the subject's own cover, while it isn't what plays (the deck's art is the playing one)
