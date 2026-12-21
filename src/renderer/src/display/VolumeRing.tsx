@@ -3,6 +3,7 @@ import { cx } from "@/lib/format";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { stepVolume } from "./control";
+import { useOneFinger } from "./oneFinger";
 import { outOfCenter, STEP_DEG, turnBetween } from "./volumeTurn";
 import { volumeAsk, type VolumeAsk } from "./volumeAsk";
 
@@ -49,6 +50,7 @@ export function VolumeTurn({
   level,
   limit,
   ask,
+  live = true,
   caption = true,
   muted = false,
   className,
@@ -60,6 +62,8 @@ export function VolumeTurn({
   limit: number | null;
   /** The screen's ask (useVolumeAsk): what the turn asks for, and what is drawn. */
   ask: VolumeAsk;
+  /** The ring takes touches: one closing lets go of a finger still on it. */
+  live?: boolean;
   /** The limit's line under the number (the ring's; the remote's dial is too small to read it). */
   caption?: boolean;
   /** Muted: the level drawn dimmed, as the arc in the capsule draws it. */
@@ -69,9 +73,12 @@ export function VolumeTurn({
   const ceiling = limit ?? 100;
   const ring = useRef<SVGSVGElement | null>(null);
   const last = useRef<{ angle: number | null; travel: number } | null>(null);
-  // ONE FINGER TURNS IT: the first down, the rest ignored (with two, each move was measured from
-  // the other's angle, and the turn swung by up to half a circle)
-  const finger = useRef<number | null>(null);
+  // ONE FINGER TURNS IT (display/oneFinger): with two, each move was measured from the other's
+  // angle, and the turn swung by up to half a circle
+  const finger = useOneFinger(live, () => {
+    last.current = null;
+    ask.lift();
+  });
   /** The finger's angle round the ring, or null near its middle (volumeTurn's DEAD_CENTER). */
   const angleAt = (e: React.PointerEvent): number | null => {
     const box = ring.current!.getBoundingClientRect();
@@ -81,7 +88,7 @@ export function VolumeTurn({
   };
   const turn = (e: React.PointerEvent): void => {
     const was = last.current;
-    if (!was || e.pointerId !== finger.current) return;
+    if (!was || !finger.is(e.pointerId)) return;
     const angle = angleAt(e);
     // near the middle nothing counts, and a finger coming out starts afresh where it comes out
     if (angle == null || was.angle == null) {
@@ -94,12 +101,7 @@ export function VolumeTurn({
     // the ask holds it between nothing and the limit, and draws it at once
     if (turned !== 0) ask.bump(turned);
   };
-  const letGo = (e: React.PointerEvent): void => {
-    if (e.pointerId !== finger.current) return;
-    finger.current = null;
-    last.current = null;
-    ask.lift();
-  };
+  const letGo = (e: React.PointerEvent): void => finger.lift(e.pointerId);
 
   const R = 120;
   const C = 2 * Math.PI * R;
@@ -140,21 +142,14 @@ export function VolumeTurn({
         ask.bump(up ? 1 : -1);
       }}
       onPointerDown={(e) => {
-        if (finger.current != null) return;
-        finger.current = e.pointerId;
-        // the ring keeps the finger as it travels off it; a pointer the browser no longer
-        // tracks can't be captured, and the turn goes on without
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {
-          // turned without the capture
-        }
+        if (!finger.take(e)) return;
         last.current = { angle: angleAt(e), travel: 0 };
         ask.press();
       }}
       onPointerMove={turn}
       onPointerUp={letGo}
       onPointerCancel={letGo}
+      onLostPointerCapture={letGo}
     >
       <g transform={`rotate(${START} 150 150)`}>
         <circle
@@ -242,6 +237,7 @@ export function VolumeRing({
           level={level}
           limit={limit}
           ask={ask}
+          live={open}
           className="aspect-square w-[min(17rem,70vw)]"
         />
         <p className="text-center text-[14px] text-dim">Turn the ring to change the volume.</p>
