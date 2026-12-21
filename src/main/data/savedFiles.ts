@@ -58,6 +58,8 @@ const SAID_AS: Record<string, string> = {
   "playlists.json": "your playlists",
   "settings.json": "your settings",
   "artist-choices.json": "your artist pictures",
+  "album-arrivals.json": "when your albums were added",
+  "album-matches.json": "the releases matched to your albums",
   "recents.json": "the Recent list",
 };
 

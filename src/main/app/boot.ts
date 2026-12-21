@@ -50,10 +50,11 @@ keepVersionCopy(app.getPath("userData"), appVersion, [
   "settings.json",
   "favorites.json",
   "playlists.json",
-  // the user's own, which nothing can recompute: the artist pictures chosen, and when each album
-  // arrived
+  // the user's own, which nothing can recompute: the artist pictures chosen, when each album
+  // arrived, and the releases chosen by hand for albums (data/albumMatches)
   "artist-choices.json",
   "album-arrivals.json",
+  "album-matches.json",
 ]);
 
 // every web contents the app creates is held to its own page (app/guard)
