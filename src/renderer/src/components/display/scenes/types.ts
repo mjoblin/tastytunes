@@ -150,7 +150,8 @@ export interface SceneLiner {
   photo: { picture: ScenePicture; credit: { by: string; license: string | null } } | null;
   /** The album's disc art (fanart.tv), drawn out of the sleeve; null without it. */
   disc: ScenePicture | null;
-  /** Their albums as MusicBrainz lists them, the library's cover where it has one. */
+  /** Their albums as MusicBrainz lists them, each with the Artist tab's cover (a missing one's
+   *  only with Missing album art on). */
   wall: ReadonlyArray<{
     title: string;
     year: number | null;
