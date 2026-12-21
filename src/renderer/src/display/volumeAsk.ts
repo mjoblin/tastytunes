@@ -13,6 +13,10 @@ import { VOLUME_COUNT_MAX, type DisplayControlAnswer } from "@shared/displayCont
  * a level, so main's one command path holds the limit as ever (decisions/0017, 0018). A busy
  * answer waits BUSY_MS and sends what is owed as it then stands; any other answer that isn't
  * "done" (nothing to do at the limit, a refusal, no answer) owes no more than went.
+ * NO ANSWER IS NEVER TAKEN FOR QUIETER THAN IT MAY BE. A step up the app may have done, its answer
+ * lost on the way, counts as done: taken for not done, the finger pushed on for it again and the
+ * streamer ended as many steps louder than the ring said. A step down counts as not done. So what
+ * is drawn is at or above where the streamer is, until its report says.
  * On Control Bus there is no level to ask from: the steps go as they are turned, nothing drawn in
  * place of the report.
  */
@@ -143,8 +147,8 @@ export function volumeAsk(level: number | null, limit: number | null, deps: AskD
           sent -= signed;
           lastSent = now() + BUSY_MS - SEND_MS;
         } else if (!answer || !("done" in answer)) {
-          // not done, and not to be asked again: owed no more than went
-          sent -= signed;
+          // not done, or not known to be, and not to be asked again: owed no more than went
+          if (answer || !up) sent -= signed;
           want = sent;
         }
         deps.heard();

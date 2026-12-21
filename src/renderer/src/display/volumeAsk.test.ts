@@ -142,6 +142,28 @@ describe("the volume a finger asks for", () => {
     expect(ask.asked()).toBe(20);
   });
 
+  it("takes a step up never answered for done, and a step down for not, so it never ends louder than it says", async () => {
+    // the app did the 8 steps and its answer was lost: the streamer is at 28
+    const up = rig(20, 100);
+    up.ask.press();
+    up.ask.bump(8);
+    await up.answer(null);
+    expect(up.ask.asked()).toBe(28);
+    expect(up.ask.owed()).toBe(0);
+    // the finger pushes on by two: two more are sent, never the eight again
+    up.ask.bump(2);
+    await up.pass(SEND_MS);
+    expect(up.posts.map((p) => [p.up, p.count])).toEqual([[true, 2]]);
+    expect(up.ask.asked()).toBe(30);
+    // down: said to be where it was, whether or not it went
+    const down = rig(20, 100);
+    down.ask.press();
+    down.ask.bump(-8);
+    await down.answer(null);
+    expect(down.ask.asked()).toBe(20);
+    expect(down.ask.owed()).toBe(0);
+  });
+
   it("forgets an answer from before a close, and sends nothing more", async () => {
     const { ask, posts, answer, pass } = rig(20, 40);
     ask.press();
