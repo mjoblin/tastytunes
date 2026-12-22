@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CornerDownLeft, EyeOff, Search } from "lucide-react";
+import { BookOpen, CornerDownLeft, EyeOff, Library, Search } from "lucide-react";
 import type { MediaIndexPools } from "@shared/model";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { openAlbumNode, openArtistInLibrary } from "@/lib/mediaActions";
 import { scrollToVisible } from "@/lib/scroll";
 import {
   type Command,
@@ -151,34 +152,63 @@ export function CommandPalette(): React.JSX.Element {
       .map((x) => x.c);
   }, [commands, q]);
 
-  // LINER NOTES FOR AN ARTIST OR AN ALBUM (0.18.0): two letters typed find the library's own
-  // (components/library/lenses/libraryFind, Liner Notes' find's home), after the commands, a pick
-  // opening Liner Notes on it; the index read only then
+  // AN ARTIST OR AN ALBUM OF THE LIBRARY (0.18.0): two letters typed find the library's own
+  // (components/library/lenses/libraryFind, Liner Notes' find's home), after the commands, each in
+  // the Library first, where Search opens it too, and in Liner Notes below it; the index read only
+  // then
   const finding = q.length >= 2;
   const pools = useIndexPools(finding);
   const index = useLensIndex(pools ?? NO_POOLS);
   const filtered = useMemo<Command[]>(() => {
     if (!finding) return commandMatches;
     const found = findInLibrary(index, query, 3);
-    const liner: Command[] = [
-      ...found.artists.map((a) => ({
-        id: `liner:artist:${a.key}`,
-        label: a.name,
-        group: "Liner Notes",
-        hint: "Artist in Liner Notes",
-        icon: BookOpen,
-        run: () => openLinerNotes({ artist: a.name }),
-      })),
-      ...found.albums.map((a) => ({
-        id: `liner:album:${a.serverUdn ?? ""}|${a.id}`,
-        label: a.artist ? `${a.title} · ${a.artist}` : a.title,
-        group: "Liner Notes",
-        hint: "Album in Liner Notes",
-        icon: BookOpen,
-        run: () => openLinerNotes({ album: a }),
-      })),
+    const named: Command[] = [
+      ...found.artists.flatMap((a) => [
+        {
+          id: `library:artist:${a.key}`,
+          label: a.name,
+          group: "Library",
+          hint: "Artist in the Library",
+          icon: Library,
+          run: () => openArtistInLibrary(a.name),
+        },
+        {
+          id: `liner:artist:${a.key}`,
+          label: a.name,
+          group: "Liner Notes",
+          hint: "Artist in Liner Notes",
+          icon: BookOpen,
+          run: () => openLinerNotes({ artist: a.name }),
+        },
+      ]),
+      ...found.albums.flatMap((a) => {
+        const label = a.artist ? `${a.title} · ${a.artist}` : a.title;
+        const { serverUdn } = a;
+        return [
+          ...(serverUdn
+            ? [
+                {
+                  id: `library:album:${serverUdn}|${a.id}`,
+                  label,
+                  group: "Library",
+                  hint: "Album in the Library",
+                  icon: Library,
+                  run: () => openAlbumNode(a),
+                },
+              ]
+            : []),
+          {
+            id: `liner:album:${serverUdn ?? ""}|${a.id}`,
+            label,
+            group: "Liner Notes",
+            hint: "Album in Liner Notes",
+            icon: BookOpen,
+            run: () => openLinerNotes({ album: a }),
+          },
+        ];
+      }),
     ];
-    return [...commandMatches, ...liner];
+    return [...commandMatches, ...named];
   }, [commandMatches, finding, index, query, openLinerNotes]);
 
   // Keep the selection valid as the result set changes.
