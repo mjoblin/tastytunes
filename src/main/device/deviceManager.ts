@@ -97,6 +97,7 @@ import {
   slotsAfterMove,
 } from "./presetSlots";
 import { RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
+import { commandAsksForMusic, queueWritePlays } from "./playAsked";
 import { checkDocument, checkFrame } from "./frameCheck";
 import { appLog } from "../app/appLog";
 
@@ -371,7 +372,10 @@ export class DeviceManager {
     opts?: { confirmLarge?: boolean },
   ): Promise<void> {
     // something else asked to play: a recall's level no longer belongs (device/streamerCache)
-    if (action !== "APPEND" && action !== "PLAY_NEXT") this.presetLevel.cancel();
+    if (queueWritePlays(action)) {
+      this.onMusicAsked?.();
+      this.presetLevel.cancel();
+    }
     await this.ensureAwake();
     const conn = this.snapshot().connection;
     if (conn.phase !== "connected") throw new Error("not connected to a streamer");
@@ -629,6 +633,7 @@ export class DeviceManager {
   }
 
   async command(cmd: StreamerCommand): Promise<void> {
+    if (commandAsksForMusic(cmd, this.cache.playState?.state)) this.onMusicAsked?.();
     // the shared rules (device/commandPath): the fade take-over, the open socket, the wake first
     // and the wait after it, the plain writes; what comes back is this connection's own verb
     const socket = await sendCommand(this.path, cmd);
@@ -1128,6 +1133,7 @@ export class DeviceManager {
 
   /** See QueueOps.playlistActivate — one run at a time, batched, self-healing. */
   async playlistActivate(id: string): Promise<PlaylistActivation> {
+    this.onMusicAsked?.();
     return this.queueOps.playlistActivate(id);
   }
 
@@ -1136,6 +1142,7 @@ export class DeviceManager {
     items: readonly PlaylistItem[],
     mode: "play_now" | "play_next" | "append" | "replace",
   ): Promise<{ added: number; missed: string[]; total: number; replaced: number | null }> {
+    if (mode === "play_now" || mode === "replace") this.onMusicAsked?.();
     return this.queueOps.queueTracks(items, mode);
   }
 
@@ -1167,6 +1174,10 @@ export class DeviceManager {
    * when `lit` (its preset was playing); `station`: the preset is a station's.
    */
   onRecallSent: ((presetId: number, lit: boolean, station: boolean) => void) | null = null;
+
+  /** Main's tap on every ask for music that goes through the app, whoever made it: a command or a
+   *  queue write that starts, resumes or moves it on (device/playAsked). Said as it is asked. */
+  onMusicAsked: (() => void) | null = null;
 
   private push(sent: PushMessage): void {
     const msg = this.withLogos(sent);

@@ -49,6 +49,7 @@ function rig(opts: {
   view?: Partial<StreamerView>;
   external?: boolean;
   claimDemo?: boolean;
+  waits?: boolean;
   artFile?: (url: string) => Promise<string | null>;
 }) {
   const clock = { offset: 0 };
@@ -79,6 +80,7 @@ function rig(opts: {
     view: () => view,
     claimExternal: () => opts.external ?? false,
     claimDemo: opts.claimDemo,
+    waitsForMusicAsked: opts.waits,
     fire: (c) => fired.push(c),
     activate: () => logs.push("activated"),
     artFile: opts.artFile ?? (() => Promise.resolve(null)),
@@ -720,6 +722,78 @@ describe("the Now Playing bridge", () => {
       () => expect(r.counted).toEqual(["the helper says: error The parameter is incorrect."]),
       { timeout: 5_000 },
     );
+  });
+
+  it("claims nothing playing at the opening where that takes the headphones, until it is asked for music", async () => {
+    const r = rig({ waits: true });
+    await up(r);
+    r.bridge.update();
+    await new Promise((res) => setTimeout(res, 300));
+    expect(r.lines()).toEqual([]);
+    r.bridge.musicAsked();
+    await vi.waitFor(() => expect(r.lines().at(-1)).toMatchObject({ playing: true }), {
+      timeout: 5_000,
+    });
+    // asked once, the next play is claimed whoever starts it
+    r.view.playState = playing({}, "pause");
+    r.bridge.update();
+    r.view.playState = playing({ title: "Next" });
+    r.bridge.update();
+    await vi.waitFor(
+      () => expect(r.lines().at(-1)).toMatchObject({ title: "Next", playing: true }),
+      { timeout: 5_000 },
+    );
+  });
+
+  it("claims a paused play at the opening, and lets go when it is resumed from elsewhere", async () => {
+    const r = rig({ waits: true, view: { playState: playing({}, "pause") } });
+    await claimed(r);
+    expect(r.lines()[0]).toMatchObject({ t: "info", playing: false });
+    r.view.playState = playing();
+    r.bridge.update();
+    await vi.waitFor(() => expect(r.lines().at(-1)).toEqual({ t: "release" }), { timeout: 5_000 });
+    expect(r.lines().some((l) => l["playing"] === true)).toBe(false);
+  });
+
+  it("shows playing when the key resumes a play claimed paused at the opening", async () => {
+    const r = rig({ waits: true, view: { playState: playing({}, "pause") } });
+    await claimed(r);
+    r.bridge.musicAsked();
+    r.view.playState = playing();
+    r.bridge.update();
+    await vi.waitFor(() => expect(r.lines().at(-1)).toMatchObject({ playing: true }), {
+      timeout: 5_000,
+    });
+  });
+
+  it("waits to be asked again after the computer slept, but not after a dropped connection", async () => {
+    const r = rig({ waits: true });
+    await up(r);
+    r.bridge.musicAsked();
+    const drop = async () => {
+      await vi.waitFor(() => expect(r.lines().at(-1)).toMatchObject({ playing: true }), {
+        timeout: 5_000,
+      });
+      r.view.connected = false;
+      r.bridge.update();
+      await vi.waitFor(() => expect(r.lines().at(-1)).toEqual({ t: "release" }), {
+        timeout: 5_000,
+      });
+      r.view.connected = true;
+      r.bridge.connected();
+      r.bridge.heardFrom("playState");
+      r.bridge.heardFrom("power");
+    };
+    await drop();
+    // claimed again after the network's blip; then the computer sleeps, the claim standing
+    await vi.waitFor(() => expect(r.lines().at(-1)).toMatchObject({ playing: true }), {
+      timeout: 5_000,
+    });
+    r.bridge.slept();
+    r.bridge.update();
+    await drop();
+    await new Promise((res) => setTimeout(res, 300));
+    expect(r.lines().at(-1)).toEqual({ t: "release" });
   });
 
   it("leaves the built-in demo alone, unless told to claim it", async () => {

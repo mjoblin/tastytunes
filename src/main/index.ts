@@ -8,7 +8,12 @@ import { denyPermissionsByDefault, keepNoCookies, logWindowPictures } from "./ap
 import { lateStep, startupFailed } from "./app/bootFailure";
 import { broadcastSettings, wireListeningPushes } from "./app/broadcast";
 import { syncMediaKeys, watchMediaKeys } from "./app/mediaKeys";
-import { nowPlayingPush, nowPlayingRecalled } from "./app/nowPlaying";
+import {
+  nowPlayingAsked,
+  nowPlayingPush,
+  nowPlayingRecalled,
+  nowPlayingSlept,
+} from "./app/nowPlaying";
 import { displayServer, displayStreamerConnected, syncDisplay } from "./app/display";
 import { installAppMenu } from "./app/menu";
 import { connectedHost, deviceManager, mcpBridge } from "./app/runtime";
@@ -172,6 +177,7 @@ if (!gotLock) {
       };
       // and every preset recall the app sends, the same preset again included (app/nowPlaying)
       deviceManager.onRecallSent = (_presetId, lit, station) => nowPlayingRecalled(lit, station);
+      deviceManager.onMusicAsked = () => nowPlayingAsked();
       // EACH LATE STEP IN ITS OWN TRY (app/bootFailure lateStep): with the window or the menu bar
       // icon up, a step that throws costs itself, never the steps after it
       lateStep("the agents' server", () => mcpBridge.sync(getSettings()));
@@ -209,6 +215,7 @@ if (!gotLock) {
           // a sleep timer asks at the wake how long the sleep was (device/sleepCountdown)
           deviceManager.suspended();
           remoteStreamers.suspended();
+          nowPlayingSlept();
           noteSuspend();
           // a station's session waits for the wake to say whether it played through (data/listeningRecord)
           listeningRecord.noteSleep();
