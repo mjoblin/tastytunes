@@ -23,6 +23,8 @@ const base: ClaimInputs = {
   claimedSource: null,
   heldMs: 0,
   heldStation: false,
+  mayStart: true,
+  shownPlaying: false,
 };
 const held = { claimed: true, claimedSource: "MEDIA_PLAYER" };
 const v = (over: Partial<ClaimInputs>) => nowPlayingVerdict({ ...base, ...over });
@@ -33,6 +35,21 @@ describe("when TastyTunes claims the system's Now Playing", () => {
       expect(v({ state })).toBe("claim");
       expect(v({ state, kind: "radio" })).toBe("claim");
     }
+  });
+
+  it("never begins to show playing before it may, a paused play claimed all the same", () => {
+    const unasked = { mayStart: false };
+    for (const state of ["play", "buffering", "connecting", "ready"] as const)
+      expect(v({ ...unasked, state }), state).toBe("release-now");
+    expect(v({ ...unasked, kind: "radio" })).toBe("release-now");
+    expect(v({ ...unasked, state: "pause" })).toBe("claim");
+    // a claim shown paused, its streamer resumed from elsewhere, lets go
+    expect(v({ ...unasked, ...held })).toBe("release-now");
+    // one already showing playing goes on
+    expect(v({ ...unasked, ...held, shownPlaying: true })).toBe("claim");
+    expect(v({ ...unasked, ...held, shownPlaying: true, state: "buffering" })).toBe("claim");
+    // a station stopped is shown paused: kept, or claimed again
+    expect(v({ ...unasked, state: "stop", kind: "radio", heldStation: true })).toBe("claim");
   });
 
   it("lets go at once on standby or a lost connection, and after a settle when stopped", () => {

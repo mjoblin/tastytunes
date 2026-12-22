@@ -41,6 +41,9 @@ import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from ".
  * - A NEW CONNECTION CLAIMS NOTHING until the streamer has said, on it, what it is playing and
  *   whether it is on: the socket's own reconnect keeps what the streamer said before the drop
  *   (after a night's sleep, last night's track).
+ * - WHERE SHOWING PLAYING TAKES THE HEADPHONES (`waitsForMusicAsked`, the Mac), it waits until the
+ *   app has been asked for music (musicAsked), and again after the computer slept (slept): opening
+ *   the app, or the lid, takes nobody's AirPods (nowPlayingRules, mayStart).
  * - A key or button from the system acts only while claimed: one in the instant after letting go
  *   (a standby) would otherwise send a toggle, which wakes the streamer.
  * - The helper's own log lines reach the app's log, at most one a second (HELPER_LOG_MS).
@@ -78,6 +81,8 @@ export interface BridgeDeps {
   claimExternal(): boolean;
   /** The built-in demo is claimed too (only the Windows smoke asks, to prove the claim). */
   claimDemo?: boolean;
+  /** Showing playing takes the headphones here (the Mac): not before the app is asked for music. */
+  waitsForMusicAsked?: boolean;
   fire(cmd: StreamerCommand): void;
   /** The Now Playing tile was clicked: the app's window forward. */
   activate(): void;
@@ -128,6 +133,8 @@ export class NowPlayingBridge {
   /** The station claimed last (its source and name), kept through a claim lost on this streamer. */
   private heldStation: string | null = null;
   private givenUp = false;
+  /** The app was asked for music since it opened, or since the computer last slept. */
+  private asked = false;
   private readonly started = new StartedHere();
   /** Whether the tile last showed playing, and its buttons: kept through a track change. */
   private shown: Pick<Info, "playing" | "can"> | null = null;
@@ -187,6 +194,20 @@ export class NowPlayingBridge {
   recalled(lit = false, station = false): void {
     this.started.recalled(this.deps.view().playState, this.deps.now(), lit, station);
     this.update();
+  }
+
+  /** TastyTunes was asked for music (device/playAsked), by whatever part of it: it may now show
+   *  playing. */
+  musicAsked(): void {
+    if (this.asked) return;
+    this.asked = true;
+    this.update();
+  }
+
+  /** The computer is going to sleep: what it wakes to is not something asked for since. A claim
+   *  that stands goes on. */
+  slept(): void {
+    this.asked = false;
   }
 
   /** The app connected to a streamer, or let one go (a socket's own reconnect is not this): a play
@@ -249,6 +270,8 @@ export class NowPlayingBridge {
       claimedSource: this.claimedSource,
       heldMs: this.holdingSince == null ? 0 : this.holdOver ? HOLD_MS : now - this.holdingSince,
       heldStation: state === "stop" && station != null && station === this.heldStation,
+      mayStart: this.asked || this.deps.waitsForMusicAsked !== true,
+      shownPlaying: this.shown?.playing === true,
     });
     if (verdict === "release-now") return this.release("now");
     if (verdict === "release-soon") {

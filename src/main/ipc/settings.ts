@@ -3,7 +3,7 @@ import { IPC } from "@shared/ipc";
 import type { AppSettings } from "@shared/model";
 import { broadcastSettings } from "../app/broadcast";
 import { syncMediaKeys } from "../app/mediaKeys";
-import { nowPlayingRefresh } from "../app/nowPlaying";
+import { nowPlayingAsked, nowPlayingRefresh } from "../app/nowPlaying";
 import { syncDisplay } from "../app/display";
 import { deviceManager, mcpBridge } from "../app/runtime";
 import { syncTray } from "../app/tray";
@@ -30,6 +30,8 @@ export function registerSettingsIpc(): void {
     if ("mediaKeys" in patch) syncMediaKeys();
     // which plays the Mac's Now Playing claims (app/nowPlaying), at once
     if ("mediaKeysExternal" in patch) nowPlayingRefresh();
+    // the keys turned on by hand are wanted now, not at the next play
+    if (patch.mediaKeys || patch.mediaKeysExternal) nowPlayingAsked();
     // the mini player's lyric line keeps its room, so the open mini grows or shrinks with it
     if ("lyricsLineMini" in patch || "lyrics" in patch) fitMiniPlayer();
     // The tray comes and goes live — toggling it is not a restart.

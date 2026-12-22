@@ -118,6 +118,7 @@ export function syncNowPlaying(on: boolean, changed: () => void): boolean {
     },
     claimExternal: () => getSettings().mediaKeysExternal,
     claimDemo: CLAIM_DEMO,
+    waitsForMusicAsked: process.platform === "darwin",
     fire: (cmd) => deviceManager.fire(cmd),
     activate: () => showMainWindow(),
     artFile: sleeveFile,
@@ -156,6 +157,17 @@ export function nowPlayingPush(msg: PushMessage): void {
  *  `station` when the preset is a station's. */
 export function nowPlayingRecalled(lit: boolean, station: boolean): void {
   bridge?.recalled(lit, station);
+}
+
+/** TastyTunes was asked for music (DeviceManager.onMusicAsked), or for the keys themselves in
+ *  Settings: the Mac's Now Playing may show it playing from here (nowPlayingRules, mayStart). */
+export function nowPlayingAsked(): void {
+  bridge?.musicAsked();
+}
+
+/** The computer is going to sleep: a play it wakes to waits to be asked for again. */
+export function nowPlayingSlept(): void {
+  bridge?.slept();
 }
 
 /** A setting that changes what is claimed (mediaKeysExternal) takes effect at once. */
