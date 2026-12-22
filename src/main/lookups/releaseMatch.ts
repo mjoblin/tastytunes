@@ -6,7 +6,8 @@ import type { FileTags } from "./fileTags";
  * WHICH RELEASE A COPY IS (0.18.0, Liner Notes step 1), the pure part: what to ask MusicBrainz, in
  * what order, and whether an answer is this copy. The strongest signal first: MusicBrainz's own
  * release id in the files' tags (a tagger wrote it), then a recording's ISRC, then the barcode,
- * then the catalog number, then the releases of the album's release group by their track lists.
+ * then the catalog number, then the releases of the album's release group by their track lists,
+ * and last the releases that carry the copy's own name.
  * A release is taken only when its track list is this copy's: the same number of tracks, and most
  * of their lengths and titles agreeing. Never a guess: with none that agrees, the copy stays
  * unmatched and says so (lookups/albumMatch keeps the verdict).
@@ -202,13 +203,15 @@ export type ReleaseAsk =
   | { kind: "isrc"; isrc: string }
   | { kind: "barcode"; barcode: string }
   | { kind: "catalog"; catalog: string }
-  | { kind: "group" };
+  | { kind: "group" }
+  | { kind: "named" };
 
 /** The asks a copy's tags lead to, strongest first, each once: a release id the tags agree on,
  *  the barcode, the catalog number, then ISRCs (a few: one track's recording is on every pressing
  *  and compilation that holds it, so it finds the album but never names the pressing, and it is
- *  asked only when what does name it found nothing), and last the release group's releases by
- *  their track lists. */
+ *  asked only when what does name it found nothing), the release group's releases by their track
+ *  lists, and last the releases named as the copy is: a group can go by another name than its
+ *  release does ("One All" is filed under "One Nil"), or credit its artist in another script. */
 export function asksFor(tags: ReadonlyArray<FileTags | null | undefined>, isrcs = 2): ReleaseAsk[] {
   const read = tags.filter((t): t is FileTags => t != null);
   const out: ReleaseAsk[] = [];
@@ -220,7 +223,7 @@ export function asksFor(tags: ReadonlyArray<FileTags | null | undefined>, isrcs 
   if (catalog) out.push({ kind: "catalog", catalog });
   for (const isrc of [...new Set(read.flatMap((t) => t.isrcs))].slice(0, isrcs))
     out.push({ kind: "isrc", isrc });
-  out.push({ kind: "group" });
+  out.push({ kind: "group" }, { kind: "named" });
   return out;
 }
 
@@ -267,6 +270,32 @@ export function candidatesOf(
     if (at > 1) kept.splice(1, 0, ...kept.splice(at, 1));
   }
   return kept.slice(0, max).map((r) => r.id);
+}
+
+/** The releases of a search by the copy's name worth asking for in full, best first: those of the
+ *  copy's count, then the sets with a disc of that count (one kept as its own album), a set always
+ *  given a place: an album's own pressings of the count could fill them all. */
+export function namedCandidates(
+  listed: readonly MbReleaseListed[],
+  tracks: number,
+  albumTitle: string | null,
+  max: number,
+): string[] {
+  const set = (r: MbReleaseListed): boolean =>
+    listedTracks(r) !== tracks && (r.media ?? []).some((m) => m["track-count"] === tracks);
+  const whole = candidatesOf(
+    listed.filter((r) => !set(r)),
+    tracks,
+    albumTitle,
+    max,
+  );
+  const discs = candidatesOf(
+    listed.filter(set).map((r) => ({ ...r, "track-count": tracks })),
+    tracks,
+    albumTitle,
+    max,
+  );
+  return [...whole.slice(0, discs.length > 0 ? max - 1 : max), ...discs].slice(0, max);
 }
 
 /** Whether a listed release is of a kind whose times are often its sleeve's (vinyl, tape), rather
