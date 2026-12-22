@@ -1406,11 +1406,12 @@ img {
    in that span, the lyric line reckoned from the same art and lift (LYRIC_FOOT). The same rule
    with and without the lyric, so turning it off never shrinks the cover. ON ITS SIDE the span
    starts 40px further down: an iPad's status bar fades to black over the corner buttons, and a
-   cover up against them looked pushed up. And there THE LYRIC'S AIR grows with the screen's
-   height, the same over the lyric (LYRIC_HUNG) and under it: none on the smallest tablet, whose
-   cover needs every point, about 20px on the largest, where the small tablet's gaps crowded the
-   lyric between the chips and the progress strip; the cover gives way for it. 120px at least. A
-   phone keeps its own layouts, the window's display mode its own sizes. */
+   cover up against them looked pushed up. THE LYRIC'S AIR grows with the screen's shorter side, so
+   a tablet has the same either way up, over the lyric (LYRIC_HUNG) and under it: none on the
+   smallest tablet, whose cover needs every point on its side, about 20px on the largest, where the
+   small tablet's gaps crowded the lyric between the chips and the progress strip; on its side the
+   cover gives way for it, and upright it has the room. 120px at least. A phone keeps its own
+   layouts, the window's display mode its own sizes. */
 @media (min-width: 700px) and (min-height: 600px) {
   .display-page {
     --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
@@ -1418,7 +1419,7 @@ img {
     --cover-foot: 72px;
     /* with a lyric, the lyric line on its own band, 4rem over the edge, as it has always been */
     --cover-foot-lyric: calc(4rem + var(--lyric-air));
-    --lyric-air: 0px;
+    --lyric-air: clamp(0px, (100dvmin - 744px) / 14, 24px);
     --cover-most: min(64vmin, 100vw - 2 * (2rem + var(--page-corner)));
     --cover-span: calc(100dvh - var(--cover-top) - var(--cover-breath) - var(--cover-foot));
   }
@@ -1453,7 +1454,6 @@ img {
 @media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
   .display-page {
     --cover-breath: 40px;
-    --lyric-air: clamp(0px, (100dvh - 744px) / 14, 24px);
   }
 }
 /* the page's playback buttons sit just above the bottom edge (and an iPad's home bar); over a
