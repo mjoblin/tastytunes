@@ -29,7 +29,8 @@ import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from ".
  * - WHERE THE KEYS GO IS SAID (routeChanged): at its hello, when it goes down after one, and when
  *   it is given up on. app/mediaKeys binds the keys the old way until the hello and while it is
  *   down, and lets them go at the hello, before anything is claimed: a helper that can't run, or
- *   never says hello through the whole ladder (about two minutes), never leaves the keys dead.
+ *   never says hello through the whole ladder (about two minutes), never leaves the keys dead. On
+ *   a Mac, where a key once bound is never given back, it binds them only at the giving up.
  * - It is sent a message only when something a reader would see changed, never on a timer: the
  *   elapsed time and the rate let macOS run the clock, and a position that drifts or jumps (a seek)
  *   is sent again. A new track starts at play_state's own position: the position push is the last

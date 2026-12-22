@@ -20,6 +20,12 @@ import { nowPlayingRunning, syncNowPlaying } from "./nowPlaying";
  * (its hello before it claims anything), the shortcuts are let go at the hello and bound again
  * when it goes down, and ones already bound are kept: a key is never bound twice, and a press
  * never reaches both.
+ *
+ * NOT SO ON macOS, WHERE A KEY ONCE BOUND IS NEVER GIVEN BACK (Electron 45): with the Accessibility
+ * permission granted, the first media key registered starts a system-wide listener that
+ * unregisterAll and unregister both leave running, and until the app quits it swallows every press
+ * of the keys it was given, for the helper and for every other app. So on a Mac nothing is bound
+ * while the helper may still come: the shortcuts are for when it is given up on, or isn't there.
  */
 
 const KEYS: Array<[string, StreamerCommand]> = [
@@ -52,6 +58,8 @@ export function syncMediaKeys(): void {
   }
   // already bound: kept, never bound twice
   if (bound) return;
+  // on a Mac the keys could not be given to the helper afterwards (above)
+  if (system && process.platform === "darwin") return;
   for (const [accelerator, cmd] of KEYS) {
     try {
       if (globalShortcut.register(accelerator, () => deviceManager.fire(cmd))) bound = true;
