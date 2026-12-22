@@ -82,6 +82,27 @@ export const onControl = (t: EventTarget | null): boolean =>
 const ON_PRESS = "[data-page-seek], [data-page-hold]";
 const onPress = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(ON_PRESS) != null;
+/** Calls `touched` at every sign of someone at the screen (a press, a pointer moved, a scroll, the
+ *  wheel), until the returned stop. */
+export function onTouches(touched: () => void): () => void {
+  const moved = (e: PointerEvent): void => {
+    // a still pointer's move is the page changing under it, nobody at the screen
+    if (e.pointerType === "mouse" && e.movementX === 0 && e.movementY === 0) return;
+    touched();
+  };
+  const opts = { capture: true, passive: true };
+  window.addEventListener("pointerdown", touched, opts);
+  window.addEventListener("pointermove", moved, opts);
+  window.addEventListener("scroll", touched, opts);
+  window.addEventListener("wheel", touched, opts);
+  return () => {
+    window.removeEventListener("pointerdown", touched, opts);
+    window.removeEventListener("pointermove", moved, opts);
+    window.removeEventListener("scroll", touched, opts);
+    window.removeEventListener("wheel", touched, opts);
+  };
+}
+
 export function useTouchShown(
   hold: boolean,
   onIdle?: () => void,
@@ -145,23 +166,11 @@ export function useTouchShown(
         else if (lets === "hide") later();
       }, HOLD_IDLE_MS);
     }
-    const moved = (e: PointerEvent): void => {
-      // a still pointer's move is the page changing under it, nobody at the screen
-      if (e.pointerType === "mouse" && e.movementX === 0 && e.movementY === 0) return;
-      arm();
-    };
-    const opts = { capture: true, passive: true };
     arm();
-    window.addEventListener("pointerdown", arm, opts);
-    window.addEventListener("pointermove", moved, opts);
-    window.addEventListener("scroll", arm, opts);
-    window.addEventListener("wheel", arm, opts);
+    const stop = onTouches(arm);
     return () => {
       clearTimeout(t);
-      window.removeEventListener("pointerdown", arm, opts);
-      window.removeEventListener("pointermove", moved, opts);
-      window.removeEventListener("scroll", arm, opts);
-      window.removeEventListener("wheel", arm, opts);
+      stop();
     };
   }, [hold, later]);
   useEffect(() => {
