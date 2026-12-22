@@ -18,6 +18,7 @@ import {
   type ReleaseListing,
   type ReleaseScan,
 } from "@shared/model";
+import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/songNotes";
 import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
@@ -41,7 +42,13 @@ import {
   releaseAnswer,
   releaseReadNow,
 } from "./releaseAnswers";
-import { audioMedia, listedTracks, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import {
+  audioMedia,
+  copyTracksOf,
+  listedTracks,
+  releaseTracks,
+  type MbReleaseAnswer,
+} from "./releaseMatch";
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
 import { creditGrid } from "./albumCredits";
@@ -163,12 +170,18 @@ export function matchedGroupOfRef(ref: AlbumReleaseRef): string | null {
 export function stateOf(c: CopyOnRef): AlbumReleaseState {
   const match = matchOf(c.copy) ?? null;
   const kept = match?.release ? keptRelease(match.release) : null;
+  const release = kept ? choiceOf(kept, c.tracks.length) : null;
+  // a copy that is one disc of a set is read from that disc, so the disc's tracks are its count
+  if (kept && release && match?.medium != null) {
+    release.tracks = copyTracksOf(kept, match.medium).length || release.tracks;
+    release.fits = release.tracks === c.tracks.length;
+  }
   return {
     title: c.album.title,
     artist: c.album.artist ?? null,
     tracks: c.tracks.length,
     match: match ? { release: match.release, how: match.how, chosen: match.chosen === true } : null,
-    release: kept ? choiceOf(kept, c.tracks.length) : null,
+    release,
     firstYear: yearOf(kept?.["release-group"]?.["first-release-date"]),
     ...(heldByLater(c.copy) ? { later: true } : {}),
   };
@@ -218,7 +231,10 @@ async function chooserGroup(
 ): Promise<{ group: string | null; whole: boolean }> {
   const noted = album.artist ? notedGroupOf(album) : null;
   if (!album.artist || noted) return { group: noted, whole: true };
-  const key = `${album.artist}|${albumTitleKey(album.title)}`;
+  // by what the search's groups are ranked by, the whole title and the year: under the title without
+  // its bracket, "Alive (Live)" was given the studio album's group, and one of two self-titled
+  // albums the other's
+  const key = `${album.artist}|${nameKey(album.title)}|${album.year ?? ""}`;
   const kept = groupCache.get(key);
   if (kept && readAsKept(kept, fresh)) return { group: kept.group, whole: true };
   const group = await groupOf(album, true, deps);
