@@ -5,7 +5,9 @@
 // summary (what the many-key reads need, so they touch no entry file) and its last access;
 // an entry's file is read when that entry is asked for, and written when it is set.
 // Least-recently-accessed entries are evicted past the cap. The index write is debounced
-// and atomic (tmp + rename); an entry file is written atomically on its own.
+// and atomic (tmp + rename), the longer the larger the index (writeDelay); an entry file is
+// written atomically on its own. A read never writes the index on its own, as a DiskCache's
+// doesn't: its access rides along with the next write, or the quit's flush.
 //
 // MIGRATION: the first load with no index reads the legacy single-file cache, if there is
 // one, into entry files and an index. The legacy file is left exactly where it was, so a
@@ -24,7 +26,10 @@ import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 
 const VERSION = 1;
-const WRITE_DELAY_MS = 2000;
+/** How long after a change the index is written: two seconds, and a millisecond more for each entry
+ *  in it. It is rewritten whole, so an index of 20,000 (about 5 MB) goes out every 22 seconds of
+ *  steady measuring rather than every two. */
+const writeDelay = (entries: number): number => 2000 + entries;
 
 interface IndexEntry<S> {
   /** The entry's summary, made by the store's summarize when it was set. */
@@ -58,6 +63,8 @@ export interface EntryStoreOptions<T, S> {
 export class EntryStore<T, S> {
   private index: Map<string, IndexEntry<S>> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** A read moved an entry's access since the last write (written with the next, or at the quit). */
+  private bumped = false;
 
   constructor(private readonly o: EntryStoreOptions<T, S>) {}
 
@@ -126,7 +133,7 @@ export class EntryStore<T, S> {
     index.delete(key);
     entry.at = Date.now();
     index.set(key, entry);
-    this.scheduleWrite();
+    this.bumped = true;
   }
 
   private writeEntry(key: string, value: T): number | null {
@@ -265,6 +272,7 @@ export class EntryStore<T, S> {
   /** Every entry, the legacy file too (Settings' Clear). */
   clear(): void {
     this.index = new Map();
+    this.bumped = false;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -295,8 +303,8 @@ export class EntryStore<T, S> {
   }
 
   flush(): void {
-    if (!this.timer) return;
-    clearTimeout(this.timer);
+    if (!this.timer && !this.bumped) return;
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.writeIndex();
   }
@@ -306,11 +314,12 @@ export class EntryStore<T, S> {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.writeIndex();
-    }, WRITE_DELAY_MS);
+    }, writeDelay(this.load().size));
   }
 
   private writeIndex(): void {
     if (!this.index) return;
+    this.bumped = false;
     try {
       mkdirSync(this.o.dir(), { recursive: true });
       const tmp = `${this.indexFile}.tmp`;

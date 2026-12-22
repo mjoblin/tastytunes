@@ -622,7 +622,8 @@ export function InfoWaveform({
             {/* AN EARLIER VERSION'S MEASUREMENT (0.12.0, a way to re-measure one
                 track): the verb that measures it again, an icon at the end of the measurements'
                 line with the reason in its tip, taking no row of its own; its tempo
-                and key say nothing meanwhile (shared/model's currentFeatures) */}
+                and key are said meanwhile only while they still stand (shared/model's
+                currentFeatures) */}
             {state.outdated && (
               <button
                 data-info-outdated

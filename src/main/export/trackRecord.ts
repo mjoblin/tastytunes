@@ -168,7 +168,8 @@ const r = (n: number, places: number): number => {
 const arr = (a: ArrayLike<number>, places: number): number[] => Array.from(a, (v) => r(v, places));
 const dbfs = (b: number): number => r((b / 255) * 60 - 60, 1);
 
-/** The decoded music features and strip of a stored analysis, the current version's only. */
+/** The decoded music features and strip of a stored analysis, only while its facts still stand
+ *  (shared/model currentFeatures). */
 export function decodedAnalysis(an: AudioAnalysis | null): {
   features: Features | null;
   strip: Strip | null;
@@ -300,7 +301,9 @@ function analysisGap(i: TrackInputs): Missing | null {
   if (analysisOutdated(an))
     return {
       what: "analysis",
-      why: "Analyzed by an older version, whose tempo and sections are not given.",
+      why: currentFeatures(an.features)
+        ? "Analyzed by an older version, which found drops differently. Everything else stands."
+        : "Analyzed by an older version, whose tempo and sections are not given.",
       remedy: analyze,
     };
   if (measuredWaveformOnly(an))

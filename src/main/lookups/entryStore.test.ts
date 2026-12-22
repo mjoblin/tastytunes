@@ -3,7 +3,7 @@
  * LRU cap, a missing file forgotten, and the one-time migration from the single-file cache
  * that leaves the old file where it was.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   existsSync,
   mkdtempSync,
@@ -89,6 +89,40 @@ describe("entries and their summaries", () => {
     for (const f of readdirSync(join(dir, "analysis"))) unlinkSync(join(dir, "analysis", f));
     // no file read: both still listed, in the same order
     expect(s.keys()).toEqual(["b", "a"]);
+  });
+
+  it("writes its index for a change after a wait that grows with it, and never for a read", () => {
+    vi.useFakeTimers();
+    try {
+      const index = join(dir, "analysis-index.json");
+      const order = (): string[] =>
+        (JSON.parse(readFileSync(index, "utf8")) as { entries: [string, unknown][] }).entries.map(
+          ([k]) => k,
+        );
+      const s = store(5000);
+      s.set("a", { dr: 1, env: [] });
+      s.set("b", { dr: 2, env: [] });
+      vi.advanceTimersByTime(2000);
+      expect(existsSync(index)).toBe(false);
+      vi.advanceTimersByTime(10);
+      expect(order()).toEqual(["a", "b"]);
+      // a read moves its entry, written with the next change or at the quit, never on its own
+      s.get("a");
+      vi.advanceTimersByTime(60_000);
+      expect(order()).toEqual(["a", "b"]);
+      s.flush();
+      expect(order()).toEqual(["b", "a"]);
+      // a large one is written less often: a second more for every thousand kept
+      for (let i = 0; i < 1000; i++) s.set(`t${i}`, { dr: 3, env: [] });
+      s.flush();
+      s.set("last", { dr: 4, env: [] });
+      vi.advanceTimersByTime(2500);
+      expect(order()).not.toContain("last");
+      vi.advanceTimersByTime(1000);
+      expect(order()).toContain("last");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forgets an entry whose file went missing", () => {
