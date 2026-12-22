@@ -126,7 +126,7 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
               <div className="flex items-center gap-4 pt-1">
                 <QrCode text={status.url} label="QR code for the display's address" />
                 <div className="text-[11.5px] text-faint max-w-[16rem] space-y-2">
-                  <p>Point the tablet's or phone's camera at the QR code to open the address.</p>
+                  <p>To add a second screen, scan the QR code with the device's camera.</p>
                   <p>
                     For a full-screen app with no browser bars, add it to the Home Screen from the
                     browser's Share menu.
