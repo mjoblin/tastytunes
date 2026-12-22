@@ -18,7 +18,7 @@ import {
   rgRank,
   type MbReleaseGroup,
 } from "./albumInfo";
-import { creditsLead, looseKey } from "./leadCredit";
+import { creditsLead, joinedLead, looseKey } from "./leadCredit";
 import { fileTagsAt, type FileTags } from "./fileTags";
 import { audioResUrl, onStreamerDrive } from "../media/upnpBrowser";
 import { keepRelease, releaseAnswer } from "./releaseAnswers";
@@ -28,6 +28,7 @@ import {
   listedTracks,
   titleCore,
   mediumAgrees,
+  namedCandidates,
   trackListAgrees,
   type CopyTrack,
   type MbReleaseAnswer,
@@ -49,13 +50,15 @@ import {
  * What one copy's match may ask, in two shares. The tags' share (a release id's release, an
  * ISRC's recording and its pages of releases, the barcode's and the catalog number's searches,
  * and the releases they name, asked in full) can never spend the album's own groups' share (their
- * search, up to three listings and three releases), so the ask every copy gets is always made. A
+ * search, up to three listings and three releases), so the ask every copy gets is always made, nor
+ * can either spend the last one's: a search by the copy's own name and three releases. A
  * share spent leaves what it didn't compare uncompared: the copy keeps nothing then ("none" for
  * this session, asked again in a later one). A release already kept costs nothing.
  */
 const SHARES = {
   tags: { asks: 6, full: 3 },
   group: { asks: 7, full: 3 },
+  named: { asks: 4, full: 3 },
 } as const;
 /** The release groups a copy's track list is held against: an album, and the others of its name
  *  (its title track's single, a self-titled second album) when none of that one's releases fit. */
@@ -201,10 +204,10 @@ async function makeMatch(
   type Share = keyof typeof SHARES;
   /** The share the ask in hand spends. */
   let share: Share = "tags";
-  const spent = { tags: 0, group: 0 };
-  const full = { tags: 0, group: 0 };
+  const spent = { tags: 0, group: 0, named: 0 };
+  const full = { tags: 0, group: 0, named: 0 };
   /** A share that ran out before everything it named was compared. */
-  const cut = { tags: false, group: false };
+  const cut = { tags: false, group: false, named: false };
   const tried = new Set<string>();
   /** Every request this match makes, counted against the share in hand. */
   const ask = (url: string, urgent: boolean): Promise<Fetched> => {
@@ -233,8 +236,9 @@ async function makeMatch(
     if (answer === undefined) unanswered = true;
     if (!answer) return null;
     if (trackListAgrees(copyTracks, answer)) return { answer, medium: null };
-    // one disc of a set, kept as its own album: one medium of the release, when the tags name it
-    const medium = share === "tags" ? mediumAgrees(copyTracks, answer) : null;
+    // one disc of a set, kept as its own album: one medium of the release, when the tags or the
+    // copy's own name led to it (a group's listing leaves its sets out)
+    const medium = share === "group" ? null : mediumAgrees(copyTracks, answer);
     return medium != null ? { answer, medium } : null;
   };
   /** The releases worth asking for in full from a listing, best first: a tag's listing tries those
@@ -310,6 +314,21 @@ async function makeMatch(
     }
   }
 
+  /** The releases named as the copy is, by one search: asked when none of its groups' fit, or none
+   *  goes by its name. Those already compared are left out. */
+  const namedReleases = async (): Promise<string[]> => {
+    const query = namedQuery(album, tracks.length);
+    if (!query || !room()) return [];
+    const got = await ask(
+      `${MB}/ws/2/release?query=${encodeURIComponent(query)}&fmt=json&limit=${SEARCH_HITS}`,
+      opts.urgent,
+    );
+    if (got.kind === "error") unanswered = true;
+    if (got.kind !== "ok") return [];
+    const rows = listedIn(got.body).filter((r) => !tried.has(r.id));
+    return namedCandidates(rows, tracks.length, album.title, SHARES.named.full);
+  };
+
   /** The releases an ask leads to, or the one it names. */
   const releasesOf = async (next: Exclude<ReleaseAsk, { kind: "group" }>): Promise<string[]> => {
     switch (next.kind) {
@@ -321,6 +340,8 @@ async function makeMatch(
         return listed(searchFor("barcode", next.barcode));
       case "catalog":
         return listed(searchFor("catno", next.catalog));
+      case "named":
+        return namedReleases();
     }
   };
   async function* inTurn(next: ReleaseAsk): AsyncGenerator<string[]> {
@@ -334,13 +355,14 @@ async function makeMatch(
     barcode: "barcode",
     catalog: "catalog",
     group: "tracklist",
+    named: "tracklist",
   };
   // a file that couldn't be read now (not one read and holding no tags): what its tags would
   // have named was never asked, so a match is marked, and a none is not kept
   const unread = tags.some((t) => t === undefined);
   for (const next of asksFor(tags)) {
-    share = next.kind === "group" ? "group" : "tags";
-    // a spent share skips its own asks; the group's always gets its turn
+    share = next.kind === "group" || next.kind === "named" ? next.kind : "tags";
+    // a spent share skips its own asks; the group's and the name's always get their turn
     if (cut[share]) continue;
     for await (const ids of inTurn(next))
       for (const id of ids) {
@@ -372,6 +394,32 @@ async function makeMatch(
   }
   setMatch(copy, none);
   return none;
+}
+
+/** What a subtitle follows in an album's title ("Spellbound: The Very Best of Split Enz", "Prince
+ *  of Cool, Chet Plays"). */
+const SUBTITLE = /\s*[:,]\s+|\s+[-\u2013]\s+/;
+
+/**
+ * A release search's words for a copy: its title whole, without its edition's words, or without its
+ * subtitle (a release's name often has one more or one fewer than the copy's), by its artist as
+ * credited or the first one named, with the copy's number of tracks in all or on one disc. null
+ * with no artist or no title to ask by.
+ */
+export function namedQuery(
+  album: Pick<MediaNode, "title" | "artist">,
+  tracks: number,
+): string | null {
+  const title = albumSearchTitle(album.title);
+  if (!album.artist || !looseKey(title)) return null;
+  const head = title.split(SUBTITLE)[0];
+  const titles = [
+    albumTitleQuery("release", title),
+    ...(looseKey(head) && head !== title ? [albumTitleQuery("release", head)] : []),
+  ];
+  const lead = joinedLead(album.artist);
+  const artists = [album.artist, ...(lead ? [lead] : [])].map((a) => `artist:${JSON.stringify(a)}`);
+  return `(${titles.join(" OR ")}) AND (${artists.join(" OR ")}) AND (tracks:${tracks} OR tracksmedium:${tracks})`;
 }
 
 /** The release group an album's kept notes were read from, asking nothing; null with none. */

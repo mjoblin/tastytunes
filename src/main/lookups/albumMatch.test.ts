@@ -125,6 +125,7 @@ type Mod = typeof import("./albumMatch");
 type Store = typeof import("../data/albumMatches");
 let matchAlbum: Mod["matchAlbum"];
 let rankGroups: Mod["rankGroups"];
+let namedQuery: Mod["namedQuery"];
 let store: Store;
 
 beforeEach(async () => {
@@ -134,7 +135,7 @@ beforeEach(async () => {
   rmSync(join(data, "cache", "releases.json"), { force: true });
   asked = [];
   vi.resetModules();
-  ({ matchAlbum, rankGroups } = await import("./albumMatch"));
+  ({ matchAlbum, rankGroups, namedQuery } = await import("./albumMatch"));
   store = await import("../data/albumMatches");
 });
 
@@ -472,7 +473,103 @@ describe("matching a copy to its release", () => {
     );
     expect(m).toMatchObject({ release: null, how: "none" });
     expect(m?.unfinished).toBeUndefined();
-    expect(asked).toHaveLength(4);
+    // the search, three listings, and last the search by the copy's own name
+    expect(asked).toHaveLength(5);
+  });
+
+  // MusicBrainz files an album under one name and its release under another ("One All" under "One
+  // Nil"), so a search of its album titles names nothing; the releases carry the copy's name
+  const named = (rows: unknown[], full: MbReleaseAnswer) => {
+    return (url: string): Promise<Fetched> => {
+      asked.push(url);
+      if (url.includes(`/release/${full.id}?`)) return Promise.resolve(ok(full));
+      if (url.includes("/release?query=")) return Promise.resolve(ok({ releases: rows }));
+      return Promise.resolve(ok({ "release-groups": [] }));
+    };
+  };
+
+  it("finds a release by its own name when no album title is the copy's", async () => {
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      {
+        ask: named([{ id: "other", media: [{ "track-count": 11 }] }, pressing], release),
+        readTags: () => Promise.resolve(null),
+      },
+    );
+    expect(m).toMatchObject({ release: release.id, how: "tracklist" });
+    // the album search, the release search, the one release in full: another count never asked
+    expect(asked).toHaveLength(3);
+  });
+
+  it("finds a set's disc kept as its own album by the set's name", async () => {
+    const legacy = JSON.parse(
+      readFileSync(
+        join(__dirname, "__fixtures__", "musicbrainz-release-jeff-buckley-grace-legacy.json"),
+        "utf8",
+      ),
+    ) as MbReleaseAnswer;
+    const disc = (legacy.media ?? []).find((x) => x.position === 2)?.tracks ?? [];
+    const own = disc.map((t, i) =>
+      node({
+        id: `d${i}`,
+        title: t.title ?? "",
+        durationSecs: Math.round((t.length ?? 0) / 1000),
+        trackNumber: i + 1,
+      }),
+    );
+    const m = await matchAlbum(
+      { ...album, title: "Grace, Disc Two", artist: "Jeff Buckley" },
+      own,
+      { urgent: false },
+      {
+        ask: named(
+          [
+            {
+              id: legacy.id,
+              title: legacy.title,
+              media: (legacy.media ?? []).map((x) => ({ "track-count": x.tracks?.length ?? 0 })),
+            },
+          ],
+          legacy,
+        ),
+        readTags: () => Promise.resolve(null),
+      },
+    );
+    expect(m).toMatchObject({ release: legacy.id, how: "tracklist", medium: 2 });
+  });
+
+  it("never takes a release of the copy's name whose tracks aren't the copy's", async () => {
+    const other = {
+      ...release,
+      media: release.media?.map((x) => ({
+        ...x,
+        tracks: x.tracks?.map((t) => ({ ...t, length: (t.length ?? 0) + 60_000 })),
+      })),
+    };
+    const m = await matchAlbum(
+      album,
+      tracks,
+      { urgent: false },
+      { ask: named([pressing], other), readTags: () => Promise.resolve(null) },
+    );
+    expect(m).toMatchObject({ release: null, how: "none" });
+  });
+
+  it("asks for a release by the title whole and without its subtitle, by the first artist too", () => {
+    const of = (title: string, artist: string | null, n: number) =>
+      namedQuery({ title, artist }, n);
+    expect(of("One All", "Neil Finn", 12)).toBe(
+      '(release:"One All") AND (artist:"Neil Finn") AND (tracks:12 OR tracksmedium:12)',
+    );
+    expect(of("Spellbound: The Very Best of", "Split Enz", 39)).toContain(
+      '(release:"Spellbound: The Very Best of" OR release:"Spellbound")',
+    );
+    expect(of("Scaring the Hoes", "JPEGMAFIA x Danny Brown", 14)).toContain(
+      '(artist:"JPEGMAFIA x Danny Brown" OR artist:"JPEGMAFIA")',
+    );
+    expect(of("Untitled", null, 9)).toBeNull();
   });
 
   it("ranks the groups of an album's name, however their titles are spelled", () => {

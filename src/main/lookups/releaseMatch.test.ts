@@ -6,6 +6,7 @@ import {
   asksFor,
   candidatesOf,
   mediumAgrees,
+  namedCandidates,
   releaseTrackAt,
   releaseTracks,
   trackListAgrees,
@@ -92,7 +93,7 @@ describe("a track at its place on the release", () => {
 });
 
 describe("what to ask, strongest first", () => {
-  it("asks the release the tags name, the barcode, the catalog number, then ISRCs, the group", () => {
+  it("asks the release the tags name, the barcode, the catalog number, then ISRCs, the group, the name", () => {
     // an ISRC finds the album but never names the pressing (the real listing for Song 2's names
     // a dozen 18-track pressings of the Best Of): it comes after what does
     const asks = asksFor([
@@ -106,16 +107,17 @@ describe("what to ask, strongest first", () => {
       { kind: "isrc", isrc: "GBAYE1200348" },
       { kind: "isrc", isrc: "GBAYE9600015" },
       { kind: "group" },
+      { kind: "named" },
     ]);
   });
 
-  it("asks no release when the tags name two, and only the group with no tags", () => {
+  it("asks no release when the tags name two, and only the group and the name with no tags", () => {
     const asks = asksFor([
       tags({ releaseId: release.id }),
       tags({ releaseId: "00000000-0000-4000-8000-000000000000" }),
     ]);
-    expect(asks).toEqual([{ kind: "group" }]);
-    expect(asksFor([null, null])).toEqual([{ kind: "group" }]);
+    expect(asks).toEqual([{ kind: "group" }, { kind: "named" }]);
+    expect(asksFor([null, null])).toEqual([{ kind: "group" }, { kind: "named" }]);
   });
 });
 
@@ -190,6 +192,24 @@ describe("which listed releases to ask in full", () => {
       "lp-2",
     ]);
     expect(candidatesOf(lps, 9, "Blur", 2)).toEqual(["lp-1", "lp-2"]);
+  });
+
+  it("by name: those of the copy's count, then the sets with a disc of it, never another", () => {
+    const of = (id: string, ...counts: number[]) => ({
+      id,
+      title: "Grace",
+      media: counts.map((n) => ({ "track-count": n })),
+    });
+    const rows = [of("set", 10, 12), of("longer", 13), of("whole", 12), of("set-two", 12, 12, 13)];
+    expect(namedCandidates(rows, 12, "Grace", 3)).toEqual(["whole", "set", "set-two"]);
+    expect(namedCandidates(rows, 12, "Grace", 2)).toEqual(["whole", "set"]);
+    // an album's own pressings of the count never keep the set out
+    const pressings = ["a", "b", "c", "d"].map((id) => of(id, 12));
+    expect(namedCandidates([...pressings, of("set", 10, 12)], 12, "Grace", 3)).toEqual([
+      "a",
+      "b",
+      "set",
+    ]);
   });
 
   it("only the copy's count, its own title first, official, earliest; an unknown count last", () => {
