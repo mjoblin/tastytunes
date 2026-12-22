@@ -2,7 +2,8 @@
  * The media keys: on a Mac without the Accessibility permission they can't be bound, and the state
  * says so; once the permission is there they are bound again on the next look; the permission is
  * only ever checked, never asked for (asking shows a system dialog). With the system's Now Playing
- * the helper carries them while it is up, the shortcuts otherwise, never both and never twice.
+ * the helper carries them while it is up, the shortcuts otherwise, never both and never twice. On a
+ * Mac Electron goes on catching a key once bound, so none is bound while the helper may still come.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,6 +17,8 @@ const sys = vi.hoisted(() => ({
   /** The keys bound now, and how often one was bound while already bound. */
   held: new Set<string>(),
   twice: 0,
+  /** The keys Electron catches on a Mac: every one ever bound, let go or not. */
+  caught: new Set<string>(),
 }));
 const electron = vi.hoisted(() => ({
   app: { on: vi.fn() },
@@ -47,6 +50,7 @@ beforeEach(() => {
   sys.helper = false;
   sys.up = false;
   sys.twice = 0;
+  sys.caught.clear();
   np.sync.mockImplementation(() => sys.helper);
   np.running.mockImplementation(() => sys.helper && sys.up);
   // as macOS does: without the permission the media keys don't register
@@ -54,6 +58,7 @@ beforeEach(() => {
     if (!(sys.takes && (process.platform !== "darwin" || sys.trusted))) return false;
     if (sys.held.has(accelerator)) sys.twice++;
     sys.held.add(accelerator);
+    if (process.platform === "darwin") sys.caught.add(accelerator);
     return true;
   });
   electron.globalShortcut.unregisterAll.mockImplementation(() => sys.held.clear());
@@ -268,11 +273,40 @@ describe("the media keys through the Mac's Now Playing", () => {
     });
   });
 
-  it("try the shortcuts on a Mac while the helper starts, and want no permission for them", () => {
+  it("catch no key on a Mac while the helper starts, is up or is down, so its presses reach it", () => {
+    onSystem("darwin");
+    sys.trusted = true;
+    sys.helper = true;
+    syncMediaKeys();
+    const moved = np.sync.mock.calls[0][1] as () => void;
+    expect(sys.caught.size).toBe(0);
+    // its hello, an exit, the restart's hello, and the window brought forward on the way
+    for (const up of [true, false, true]) {
+      sys.up = up;
+      moved();
+      refreshMediaKeys();
+      expect(sys.caught.size).toBe(0);
+    }
+    expect(mediaKeysState()).toMatchObject({ bound: true, needsPermission: false, system: true });
+  });
+
+  it("bind the shortcuts on a Mac once the helper is given up on", () => {
+    onSystem("darwin");
+    sys.trusted = true;
+    sys.helper = true;
+    syncMediaKeys();
+    const moved = np.sync.mock.calls[0][1] as () => void;
+    expect(sys.held.size).toBe(0);
+    sys.helper = false;
+    moved();
+    expect(sys.held.size).toBe(4);
+    expect(mediaKeysState()).toMatchObject({ bound: true, system: false });
+  });
+
+  it("want no permission on a Mac while the helper starts", () => {
     onSystem("darwin");
     sys.helper = true;
     syncMediaKeys();
-    expect(electron.globalShortcut.register).toHaveBeenCalled();
     expect(mediaKeysState()).toEqual({
       on: true,
       bound: false,
