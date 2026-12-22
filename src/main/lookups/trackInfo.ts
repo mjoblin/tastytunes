@@ -27,7 +27,12 @@ import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import { notesReport, troubleOf } from "./lookupReport";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
-const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
+/** `force` (the refresh) asks past the gate's last minute too, which would hand back what is being
+ *  refreshed. */
+const asker =
+  (force: boolean) =>
+  (url: string): Promise<Fetched> =>
+    mbFetch(url, true, force);
 
 const CACHE_MAX = 1000;
 const MIN_MATCH_SCORE = 75;
@@ -432,7 +437,15 @@ export async function fetchTrackInfo(
   }
 
   const named = album ? albumSearchTitle(album) || null : null;
-  const whole = await searchedFor(key, artist, title, named, query.duration, () => true);
+  const whole = await searchedFor(
+    key,
+    artist,
+    title,
+    named,
+    query.duration,
+    () => true,
+    asker(force),
+  );
   // a search that went unanswered asks nothing more and says so: MusicBrainz is busy or away
   if (whole !== null || lead == null) return whole;
   return byLead(query, lead, force);
@@ -450,6 +463,7 @@ async function searchedFor(
   album: string | null,
   duration: number | null,
   passes: (r: MbRecording) => boolean,
+  ask: (url: string) => Promise<Fetched>,
 ): Promise<TrackInfo | null | undefined> {
   let result: TrackInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
@@ -550,6 +564,7 @@ async function byLead(
     album,
     query.duration,
     (r) => sameSongTitle(r.title, title) && creditsLead(r["artist-credit"], who),
+    asker(force),
   );
   return found;
 }
