@@ -225,7 +225,8 @@ export function CommandPalette(): React.JSX.Element {
 
   return (
     <div
-      className="absolute inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-[12vh]"
+      // no-drag: over the headers, whose drag regions ignore what covers them (chrome/Overlay)
+      className="no-drag absolute inset-0 z-40 bg-black/60 backdrop-blur-sm flex items-start justify-center pt-[12vh]"
       onClick={() => setPaletteOpen(false)}
     >
       {/* THE PALETTE'S SEMANTICS (0.13.0 round 4, the accessibility second layer): a modal dialog

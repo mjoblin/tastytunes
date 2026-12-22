@@ -440,6 +440,13 @@ img {
 .no-drag {
   -webkit-app-region: no-drag;
 }
+/* WHAT A HEADER HOLDS NEVER DRAGS THE WINDOW: anything to press, type in or hover for its tip is
+   taken out of its drag region here, so no control has to remember to (a mark that wasn't a button
+   had been missed: a press on it moved the window, and its tip never came up). A box whose gaps
+   should not drag either (a filter, a row of tabs) still says no-drag itself. */
+.drag-region :is(button, a, input, select, textarea, [role="button"], [role="option"], [data-tip]) {
+  -webkit-app-region: no-drag;
+}
 
 /* faceplate silkscreen labels */
 /* Section landmarks: TODAY, ALBUMS, TRACKS, CONNECTION.
