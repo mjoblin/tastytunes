@@ -141,6 +141,7 @@ export function LinerNotesScreen(): React.JSX.Element {
         {subject && (
           <ContentsTabs<LinerTab>
             value={tab}
+            playing={subject.playing}
             onChange={setLinerTab}
             // every tab always, those with nothing to show dimmed ([ and ] skip them)
             tabs={shownTabs().map((t) => {
@@ -211,9 +212,9 @@ function NothingToFollow(): React.JSX.Element {
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
  *  artist from their page, the way back to following. One small mark beside the find, a map's
- *  follow button: following, the filled mark in the accent; held, the hollow one, a button back
- *  to following; nothing playing, the filled mark dim, the last thing played shown. Its words a
- *  tip and its label. */
+ *  follow button: following, the filled mark in gold, as what's playing is (and the open tab's
+ *  line, liner/ContentsTabs); held, the hollow one, a button back to following; nothing playing,
+ *  the filled mark dim, the last thing played shown. Its words a tip and its label. */
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const page = onDisplayPage();
@@ -246,7 +247,7 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
       data-liner-following={subject.playing ? "playing" : "last"}
       data-tip={label}
       aria-label={label}
-      className={cx(mark, subject.playing ? "text-accent ring-accent/40" : "text-faint ring-edge2")}
+      className={cx(mark, subject.playing ? "text-gold ring-gold/40" : "text-faint ring-edge2")}
     >
       <LocateFixed size={size} />
     </span>

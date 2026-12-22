@@ -18,16 +18,22 @@ export interface ContentsTab<T extends string> {
  * toggle (controls/Segmented) picks how a list is shown; these turn the pages of something to
  * read, which is also what tells this screen from the Library, whose lenses have the same names.
  *
+ * The line is gold while the pages follow what's playing, as gold is what's playing everywhere;
+ * on an album or an artist opened to read about, it is the accent, a tab selected.
+ *
  * The box is a toolbar control's (32px, a finger's 44 on a second screen) whatever the typeface:
  * only the word takes the face's optical scale, so the head keeps its height in every one.
  */
 export function ContentsTabs<T extends string>({
   tabs,
   value,
+  playing,
   onChange,
 }: {
   tabs: ReadonlyArray<ContentsTab<NoInfer<T>>>;
   value: T;
+  /** The pages follow what's playing. */
+  playing: boolean;
   onChange(value: T): void;
 }): React.JSX.Element {
   const page = onDisplayPage();
@@ -80,7 +86,8 @@ export function ContentsTabs<T extends string>({
                 aria-hidden
                 data-liner-tab-line
                 className={cx(
-                  "absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full bg-accent transition-transform duration-200 motion-reduce:transition-none",
+                  "absolute inset-x-0 bottom-0 h-0.5 origin-left rounded-full transition-[scale,background-color] duration-200 motion-reduce:transition-none",
+                  playing ? "bg-gold" : "bg-accent",
                   on ? "scale-x-100" : "scale-x-0",
                 )}
               />

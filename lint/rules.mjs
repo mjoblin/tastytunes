@@ -734,6 +734,9 @@ export const ONE_HOME = [
       // what's playing: its rows, tiles and bars, a station tuning in, the connected streamer
       // and the source in use
       "screens/(Queue|History|Playlists|Favorites)Screen\\.tsx$",
+      // Liner Notes while it follows the music: its follow mark and the open tab's line
+      "screens/LinerNotesScreen\\.tsx$",
+      "liner/ContentsTabs\\.tsx$",
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
