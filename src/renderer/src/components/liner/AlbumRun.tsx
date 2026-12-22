@@ -67,10 +67,10 @@ const YEARS_FROM_PX = 440;
  * opens a whole cover's, and flips to a spine. The words and the row's own place in the run stand
  * under the open cover.
  *
- * ON A TOUCH SCREEN spines say how they are used, since nothing opens on its own as a finger nears:
- * a handle on a track under them, sliding as the row does, so a finger there hides no cover; the
- * words over the covers, clear of the hand; and once another album is open the words are the button
- * that goes to it. The slide is the row's own (data-own-slide: a second screen's swipe, back and
+ * ON A TOUCH SCREEN the row says how it is used, whole covers and spines alike, since nothing opens
+ * on its own as a finger nears: a handle on a track under the covers, sliding as the row does, so a
+ * finger there hides no cover; the words over them, clear of the hand; and once another album is
+ * open the words are the button that goes to it. The slide is the row's own (data-own-slide: a second screen's swipe, back and
  * forward, never begins on it, display/sheetSwipe).
  */
 function CoverRow({
@@ -168,7 +168,7 @@ function CoverRow({
   const years = laid.extent >= YEARS_FROM_PX && first != null && final != null && first !== final;
   const place = laid.covers[at];
   const along = laid.extent > 0 ? (place.x + place.w / 2) / laid.extent : 0;
-  const handled = !laid.whole && isTouchScreen();
+  const handled = isTouchScreen();
   const words = (
     <>
       <span className="text-ink">{focus.title}</span>
@@ -294,7 +294,7 @@ function Year({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <span className="font-mono text-[10.5px] text-faint tabular-nums">{children}</span>;
 }
 
-/** What a finger takes hold of under the spines: a handle under the open cover, on a track as long as
+/** What a finger takes hold of under the covers: a handle under the open cover, on a track as long as
  *  the row, a finger's 44 px tall. */
 function Handle({ x }: { x: number }): React.JSX.Element {
   return (

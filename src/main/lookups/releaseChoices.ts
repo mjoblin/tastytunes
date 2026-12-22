@@ -480,15 +480,17 @@ export const groupPageStands = (
  * its earliest official version that lists any tracks (else its earliest) read as a copy's matched
  * release is (one request, its page kept in its own cache): its tracks, who played on them and
  * where it was made, and its booklet on the archive with `scansOn`. null when MusicBrainz lists no
- * releases for the group, or didn't answer.
+ * releases for the group, undefined when it didn't answer (shared/model NotesUnanswered).
  */
 export async function albumOfGroupFor(
   group: string,
   deps: ChoiceDeps,
   scansOn = false,
-): Promise<AlbumOfGroup | null> {
+): Promise<AlbumOfGroup | null | undefined> {
   const rows = await groupRows(group, 0, deps);
-  if (!rows?.length) return null;
+  // no rows at all is no answer (groupListing); a group with no releases answers with none
+  if (!rows) return undefined;
+  if (rows.length === 0) return null;
   const versions = withYours(rows, "", []).versions;
   const listing = versions.filter((v) => (v.tracks ?? 0) > 0);
   const chosen = listing.find((v) => v.status === "Official") ?? listing[0] ?? versions[0] ?? null;
@@ -614,7 +616,7 @@ export const releaseChooser = (host: () => string | null) => {
       return c ? versionsFor(c, deps, indexPools()) : null;
     },
     // an album the library doesn't have, by its release group
-    ofGroup: (group: string, scansOn: boolean): Promise<AlbumOfGroup | null> =>
+    ofGroup: (group: string, scansOn: boolean): Promise<AlbumOfGroup | null | undefined> =>
       albumOfGroupFor(group, deps, scansOn),
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {

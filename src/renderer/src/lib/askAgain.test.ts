@@ -1,0 +1,106 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NOTES_UNANSWERED } from "@shared/model";
+import { askWhileShown, wentUnanswered, type Asked } from "./askAgain";
+import { NOTES_RETRY_MS } from "./notesRetry";
+import { recall } from "./rememberedAnswers";
+
+type Album = { title: string };
+const none = null;
+
+/** Asks with the answers given in turn (the last repeating), and what the view was shown. */
+function asking(
+  key: string,
+  answers: ReadonlyArray<Album | null | typeof NOTES_UNANSWERED | Error>,
+): { asked: () => number; shown: Array<Asked<Album>>; stop: () => void } {
+  let asked = 0;
+  const shown: Array<Asked<Album>> = [];
+  const stop = askWhileShown<Album>(
+    "t-again",
+    key,
+    () => {
+      const a = answers[Math.min(asked++, answers.length - 1)];
+      return a instanceof Error ? Promise.reject(a) : Promise.resolve(a);
+    },
+    (got) => shown.push(got),
+  );
+  return { asked: () => asked, shown, stop };
+}
+const settle = (): Promise<unknown> => vi.advanceTimersByTimeAsync(0);
+const [first, second] = NOTES_RETRY_MS;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("a lookup asked again while it is shown", () => {
+  it("shows an answer, or none on record, and asks no more", async () => {
+    const one = asking("answered", [{ title: "Parklife" }]);
+    const nothing = asking("none", [none]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(first + second);
+    expect(one.shown).toEqual([
+      { key: "answered", value: { title: "Parklife" }, unanswered: null },
+    ]);
+    expect(nothing.shown).toEqual([{ key: "none", value: null, unanswered: null }]);
+    expect([one.asked(), nothing.asked()]).toEqual([1, 1]);
+  });
+
+  it("says MusicBrainz didn't answer, never none, and shows the answer once it comes", async () => {
+    const a = asking("busy", [NOTES_UNANSWERED, { title: "Parklife" }]);
+    await settle();
+    expect(a.shown).toEqual([{ key: "busy", value: null, unanswered: "again" }]);
+    expect(wentUnanswered("t-again", "busy")).toBe(true);
+    await vi.advanceTimersByTimeAsync(first);
+    expect(a.shown.at(-1)).toEqual({
+      key: "busy",
+      value: { title: "Parklife" },
+      unanswered: null,
+    });
+    expect(wentUnanswered("t-again", "busy")).toBe(false);
+    expect(recall("t-again", "busy")).toEqual({ title: "Parklife" });
+  });
+
+  it("stops when its waits are spent, and says so", async () => {
+    const a = asking("away", [NOTES_UNANSWERED]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(first + second);
+    expect(a.shown.map((s) => s.unanswered)).toEqual(["again", "again", "spent"]);
+    await vi.advanceTimersByTimeAsync(10 * second);
+    expect(a.asked()).toBe(3);
+  });
+
+  it("asks no more once the view has gone, an answer still on its way kept for the next visit", async () => {
+    const left = asking("left", [NOTES_UNANSWERED, { title: "Parklife" }]);
+    await settle();
+    left.stop();
+    await vi.advanceTimersByTimeAsync(first + second);
+    expect(left.asked()).toBe(1);
+    const back = asking("left", [{ title: "Parklife" }]);
+    back.stop();
+    await settle();
+    expect(back.shown).toEqual([]);
+    expect(recall("t-again", "left")).toEqual({ title: "Parklife" });
+    expect(wentUnanswered("t-again", "left")).toBe(false);
+  });
+
+  it("leaves what was had standing over an ask that went unanswered, and says nothing", async () => {
+    asking("had", [{ title: "Parklife" }]).stop();
+    await settle();
+    const a = asking("had", [NOTES_UNANSWERED]);
+    await settle();
+    expect(a.shown).toEqual([{ key: "had", value: { title: "Parklife" }, unanswered: null }]);
+    a.stop();
+  });
+
+  it("asks again after a failure on its way, saying nothing of MusicBrainz", async () => {
+    const a = asking("failed", [new Error("429"), { title: "Parklife" }]);
+    await settle();
+    expect(a.shown).toEqual([{ key: "failed", value: null, unanswered: null }]);
+    expect(wentUnanswered("t-again", "failed")).toBe(false);
+    await vi.advanceTimersByTimeAsync(first);
+    expect(a.shown.at(-1)?.value).toEqual({ title: "Parklife" });
+  });
+});

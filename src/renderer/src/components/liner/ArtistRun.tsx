@@ -7,9 +7,10 @@ import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { ArtImage } from "@/components/media/ArtImage";
 import { Chip } from "@/components/chrome/Chrome";
+import { UnansweredNote } from "@/components/notes/NotesText";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
-import { useSettledAsk } from "./useSettledAsk";
+import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
 
@@ -31,12 +32,16 @@ import { useAlbumOpen } from "./AlbumCard";
  */
 export function ArtistRun({
   albums,
+  unanswered = null,
   artist,
   artistId = null,
   here = null,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
+  /** MusicBrainz never answered for them: said under the heading, never left out as if they had
+   *  none (useArtistDiscography). */
+  unanswered?: SettledAnswer<ArtistAlbum[]>["unanswered"];
   /** Whose they are (a missing album's page is held under them). */
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
@@ -50,6 +55,13 @@ export function ArtistRun({
   const { present, shown, toggle } = useAlbumKinds(albums);
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
+  if (unanswered)
+    return (
+      <section className="flex flex-col gap-3 pt-2" data-liner-run-unanswered>
+        <div className="microlabel text-dim">Discography</div>
+        <UnansweredNote again={unanswered === "again"} what="The discography" />
+      </section>
+    );
   if (!albums?.length) return null;
   // the shelf: the kinds chosen, and every album the library has whatever its kind
   const list = albums.filter((a) => shown.includes(a.kind) || a.copy != null);
@@ -253,18 +265,25 @@ export function useAlbumKinds(albums: ArtistAlbum[] | null | undefined): {
   return { present, shown, toggle };
 }
 
-/** The artist's albums from main, asked once a name (main keeps them across sessions). */
-export function useArtistAlbums(
+/** The artist's albums from main, asked once a name (main keeps them across sessions), and whether
+ *  MusicBrainz never answered for them. */
+export function useArtistDiscography(
   subject: LinerSubject | null,
   name: string | null,
-): ArtistAlbum[] | null | undefined {
+): SettledAnswer<ArtistAlbum[]> {
   // asked once the subject has settled (useSettledAsk); undefined while asked, null when
   // MusicBrainz lists none; by the artist's MusicBrainz id where the screen holds them by it (S338)
   const mbid = subject?.artistId ?? null;
-  return useSettledAsk(
+  return useSettledAnswer<ArtistAlbum[]>(
     "artist-albums",
     subject,
     name ? (mbid ? `${name}\u0000${mbid}` : name) : null,
     () => tt.artistAlbums(name ?? "", mbid),
   );
 }
+
+/** The albums alone, for a part that shows nothing without them. */
+export const useArtistAlbums = (
+  subject: LinerSubject | null,
+  name: string | null,
+): ArtistAlbum[] | null | undefined => useArtistDiscography(subject, name).value;

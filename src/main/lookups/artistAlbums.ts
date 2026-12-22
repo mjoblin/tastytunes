@@ -255,8 +255,9 @@ const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
     : null;
 
 export interface ArtistAlbumsDeps {
-  /** The artist's MusicBrainz link (their notes' answer), or null. */
-  artistUrl(name: string): Promise<string | null>;
+  /** The artist's MusicBrainz link (their notes' answer), null when MusicBrainz knows no such
+   *  artist, undefined when it didn't answer. */
+  artistUrl(name: string): Promise<string | null | undefined>;
   pools(): readonly MediaIndexPools[];
   ask?: (url: string, urgent: boolean) => Promise<Fetched>;
   groupOf?: (copy: AlbumCopy) => string | null;
@@ -294,14 +295,17 @@ export async function libraryArtistIs(
 }
 
 /** The artist's albums in order with the library's copy of each; null when MusicBrainz knows no
- *  albums of theirs or didn't answer. */
+ *  albums of theirs, undefined when it didn't answer (shared/model NotesUnanswered). */
 export async function artistAlbums(
   name: string,
   deps: ArtistAlbumsDeps,
-): Promise<ArtistAlbum[] | null> {
-  const id = artistIdIn(await deps.artistUrl(name));
+): Promise<ArtistAlbum[] | null | undefined> {
+  const url = await deps.artistUrl(name);
+  if (url === undefined) return undefined;
+  const id = artistIdIn(url);
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch);
+  if (rows === undefined) return undefined;
   if (!rows?.length) return null;
   const { byGroup, byTitle } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
   // a namesake's unmatched albums are no copies of theirs, whatever their titles (libraryNameOf)
@@ -373,7 +377,7 @@ const plainTitle = (t: string): string =>
  * the whole title first, then without what an edition adds, quotes and dashes alike) and that came
  * out from a year before the album first did to three after (a hit reissued decades on is another
  * story), in date order, with the track it is (a title repeated, a deluxe's live take, is its first
- * place). null when MusicBrainz doesn't know the artist or didn't answer.
+ * place). null when MusicBrainz doesn't know the artist, undefined when it didn't answer.
  */
 export async function albumSingles(
   artist: string,
@@ -385,11 +389,13 @@ export async function albumSingles(
     tracks: ReadonlyArray<readonly string[]>;
   },
   deps: Pick<ArtistAlbumsDeps, "artistUrl" | "ask">,
-): Promise<AlbumSingle[] | null> {
-  const id = artistIdIn(await deps.artistUrl(artist));
+): Promise<AlbumSingle[] | null | undefined> {
+  const url = await deps.artistUrl(artist);
+  if (url === undefined) return undefined;
+  const id = artistIdIn(url);
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch, "single");
-  if (rows == null) return null;
+  if (rows == null) return rows;
   const whole = new Map<string, number>();
   const core = new Map<string, number>();
   album.tracks.forEach((titles, i) => {

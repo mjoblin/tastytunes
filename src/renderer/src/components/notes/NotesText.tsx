@@ -38,10 +38,13 @@ export function firstReleasedLine(info: TrackInfo, album: string | null): string
  *  the view stays, then that the next visit asks. Never shown for nothing on record. */
 export function UnansweredNote({
   again,
+  what = "These notes",
   className,
 }: {
   /** Another ask is coming while the view stays. */
   again: boolean;
+  /** What is asked for, at the head of the sentence. */
+  what?: string;
   className?: string;
 }): React.JSX.Element {
   return (
@@ -51,7 +54,7 @@ export function UnansweredNote({
     >
       {again
         ? "MusicBrainz didn't answer. Asking again in a moment."
-        : "MusicBrainz didn't answer. These notes will be asked for again next time."}
+        : `MusicBrainz didn't answer. ${what} will be asked for again next time.`}
     </p>
   );
 }

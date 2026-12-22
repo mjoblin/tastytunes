@@ -374,9 +374,7 @@ export function registerLookupsIpc(): void {
     const artist = c?.album.artist?.trim();
     const query = c ? singlesQuery(c) : null;
     if (!c || !artist || !query) return null;
-    return albumSingles(artist, query, {
-      artistUrl: async (n) => (await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null,
-    });
+    return told(albumSingles(artist, query, { artistUrl: linkByName }));
   });
   handle(IPC.albumVersions, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.versions(ref) : null,
@@ -385,7 +383,7 @@ export function registerLookupsIpc(): void {
   // MusicBrainz release group, asked when its page is opened; nothing with Liner notes off
   handle(IPC.albumOfGroup, (_e, group: unknown) =>
     getSettings().artistInfo && typeof group === "string" && MBID.test(group)
-      ? chooser.ofGroup(group, getSettings().albumArtLookup)
+      ? told(chooser.ofGroup(group, getSettings().albumArtLookup))
       : null,
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
@@ -458,15 +456,14 @@ export function registerLookupsIpc(): void {
   handle(IPC.artistAlbums, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
     const id = idOf(mbid);
-    return artistAlbums(name, {
-      // by their id where the asker has it, never the name's best match
-      artistUrl: async (n) =>
-        id
-          ? `https://musicbrainz.org/artist/${id}`
-          : ((await fetchArtistInfoForCredit(n, false))?.musicbrainzUrl ?? null),
-      pools: () => mediaIndex.pools(),
-      covers: getSettings().albumArtLookup,
-    });
+    return told(
+      artistAlbums(name, {
+        // by their id where the asker has it, never the name's best match
+        artistUrl: id ? () => Promise.resolve(`https://musicbrainz.org/artist/${id}`) : linkByName,
+        pools: () => mediaIndex.pools(),
+        covers: getSettings().albumArtLookup,
+      }),
+    );
   });
   // WHETHER THE LIBRARY'S ARTIST OF A NAME IS A PERSON HELD BY ID (0.18.0-rc.4, lookups/artistAlbums
   // libraryArtistIs): a namesake's library albums, connections and plays are not shown under them
@@ -669,7 +666,14 @@ function relatedTies<T extends { name: string; mbid?: string | null }>(
   return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
 }
 
-/** A notes lookup's answer as the window and a second screen are told it: a search MusicBrainz
+/** The MusicBrainz link of the artist a credit names, from their notes: null for one it doesn't
+ *  know, undefined when it didn't answer. */
+async function linkByName(name: string): Promise<string | null | undefined> {
+  const info = await fetchArtistInfoForCredit(name, false);
+  return info === undefined ? undefined : (info?.musicbrainzUrl ?? null);
+}
+
+/** A lookup's answer as the window and a second screen are told it: a search MusicBrainz
  *  never answered (undefined among main's lookups) said as such, never as nothing on record, so
  *  the view can say so and ask again (renderer components/notes/useNotes). */
 const told = <T>(asked: Promise<T | null | undefined>): Promise<T | NotesUnanswered | null> =>

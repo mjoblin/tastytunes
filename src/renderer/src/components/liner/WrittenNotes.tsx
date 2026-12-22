@@ -28,7 +28,7 @@ import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun, thisOne } from "./AlbumRun";
 import { LyricsFollowing } from "./LyricsFollowing";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
-import { ArtistRun, useArtistAlbums } from "./ArtistRun";
+import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
@@ -331,7 +331,10 @@ export function TheArtist({
   const name = shared?.artist ?? credit;
   const about = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
   const { status, info } = about;
-  const albums = useArtistAlbums(subject, resolving ? null : name);
+  const { value: albums, unanswered: albumsUnanswered } = useArtistDiscography(
+    subject,
+    resolving ? null : name,
+  );
   // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
   // timeline though the library lacks it (what plays is never dimmed as missing)
   const here = albums
@@ -443,7 +446,13 @@ export function TheArtist({
           {about.partial && <PartialNote />}
         </div>
       </div>
-      <ArtistRun albums={albums} artist={shownName} artistId={mbid} here={here} />
+      <ArtistRun
+        albums={albums}
+        unanswered={albumsUnanswered}
+        artist={shownName}
+        artistId={mbid}
+        here={here}
+      />
       {albums !== undefined && libraryTheirs && (
         <ArtistShelf
           name={name}

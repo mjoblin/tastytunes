@@ -241,8 +241,12 @@ describe("artistAlbums", () => {
       ask: (): Promise<Fetched> =>
         Promise.resolve(++asked === 1 ? { kind: "error" } : listing([id(1), "One", "2001"])),
     };
-    expect(await artistAlbums("Someone", deps)).toBe(null);
+    expect(await artistAlbums("Someone", deps)).toBeUndefined();
     expect((await artistAlbums("Someone", deps))?.map((a) => a.title)).toEqual(["One"]);
+    expect(asked).toBe(2);
+    // the artist's own notes unanswered: whose albums to ask for isn't known, so nothing is asked
+    const unknown = { ...deps, artistUrl: () => Promise.resolve(undefined) };
+    expect(await artistAlbums("Someone Else", unknown)).toBeUndefined();
     expect(asked).toBe(2);
   });
 
@@ -345,6 +349,16 @@ describe("the singles from an album", () => {
       ["Buddy Holly", "1994-09-07", 3],
       ["Say It Ain’t So", "1995-07-13", 6],
     ]);
+  });
+
+  it("are unanswered when MusicBrainz didn't answer, and none for an artist it doesn't know", async () => {
+    const query = { year: 1994, tracks: blue.map((t) => [t]) };
+    const url = (u: string | null | undefined) => () => Promise.resolve(u);
+    const ask = (): Promise<Fetched> => Promise.resolve({ kind: "error", status: 503 });
+    const someone = `https://musicbrainz.org/artist/${id(250)}`;
+    expect(await albumSingles("Busy", query, { artistUrl: url(someone), ask })).toBeUndefined();
+    expect(await albumSingles("Busy", query, { artistUrl: url(undefined), ask })).toBeUndefined();
+    expect(await albumSingles("Nobody", query, { artistUrl: url(null), ask })).toBeNull();
   });
 });
 

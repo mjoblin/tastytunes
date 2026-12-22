@@ -16,7 +16,7 @@ describe("covers in a row", () => {
     expect([-1, 0, 44, 49, 50, 300, laid.extent].map((x) => coverAt(laid, x))).toEqual([
       0, 0, 0, 0, 1, 5, 8,
     ]);
-    expect(coverAt(laid, laid.extent + 1)).toBeNull();
+    expect(coverAt(laid, laid.extent + 400)).toBe(8);
   });
 
   it("narrow past that and never shorten, filling the row end to end in order", () => {

@@ -18,7 +18,9 @@ export function useMissingAlbum(
   copy: TrackOnCopy | null,
 ): AlbumOfGroup | null | undefined {
   const group = subject.group && !copy ? subject.group : null;
-  return useSettledAsk("album-of-group", subject, group, () => tt.albumOfGroup(group ?? ""));
+  return useSettledAsk<AlbumOfGroup>("album-of-group", subject, group, () =>
+    tt.albumOfGroup(group ?? ""),
+  );
 }
 
 /** Its tracks, then its versions. */
