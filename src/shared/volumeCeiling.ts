@@ -16,3 +16,8 @@ export function volumeCeiling(
   if (own == null) return app;
   return Math.min(app, own);
 }
+
+/** One arrow key's worth on the window's slider, as a share of its range: 2 of the streamer's
+ *  points whatever the ceiling. The slider ends at the ceiling, so a fixed share of it shrank with
+ *  a low one, to 1 point at 50 and to nothing under 25, where the key did not move it at all. */
+export const volumeKeyStep = (ceiling: number): number => 2 / ceiling;

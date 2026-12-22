@@ -6,7 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { raisePace } from "@/lib/volumePace";
 import { Slider } from "../controls/Slider";
-import { volumeCeiling } from "@shared/volumeCeiling";
+import { volumeCeiling, volumeKeyStep } from "@shared/volumeCeiling";
 
 /** Accumulate trackpad/wheel deltas into discrete volume nudges. A raise is paced as a held key's
  *  is (lib/volumePace): a wheel or a trackpad flick keeps delivering long after the hand stops, so
@@ -40,6 +40,9 @@ export interface VolumeSliderControl {
   onCancel(): void;
   /** The slider's guard (Slider's raiseBy): 5 levels of its own scale, Shift+Up's step. */
   raiseBy: number;
+  /** One arrow key's step (Slider's step): 2 points under any limit. A model read on its own
+   *  steps keeps the slider's own share, which is one of them. */
+  step: number | undefined;
 }
 
 /**
@@ -122,6 +125,7 @@ export function useVolumeSlider(): VolumeSliderControl {
     onCommit,
     onCancel,
     raiseBy: 5 / (usingPercent ? max : VOLUME_STEP_SCALE),
+    step: usingPercent ? volumeKeyStep(max) : undefined,
   };
 }
 
@@ -201,6 +205,7 @@ export function VolumeCluster(): React.JSX.Element | null {
           onCancel={vol.onCancel}
           onCommit={vol.onCommit}
           raiseBy={vol.raiseBy}
+          step={vol.step}
           ariaLabel="Volume"
           keysAfterTab
         />
