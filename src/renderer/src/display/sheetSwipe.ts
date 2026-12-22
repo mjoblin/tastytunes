@@ -19,6 +19,10 @@ export function stepsWithin(stack: readonly NavEntry[]): number {
   return n;
 }
 
+/** What takes a finger's sideways slide itself, so a swipe never begins on it: a slider, a field, and
+ *  anything flipped through by sliding along it (`data-own-slide`: the album's row of covers). */
+export const OWN_SLIDE = "[role=slider], input, [data-own-slide]";
+
 /** What a swipe of `dx` pixels does, given the steps either side of where the screen stands. */
 export function swipeStep(
   dx: number,

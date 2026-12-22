@@ -138,6 +138,12 @@ export function walked(
   return between(Math.round(from.i + before + after), 0, count - 1);
 }
 
+/** Whether a finger's tap on the cover at `i` goes to its album: any whole one, and among spines only
+ *  the open one, whose title is the one shown. A tap on another only opens it in the row, so a
+ *  slice is never gone to unseen. */
+export const tapGoes = (whole: boolean, i: number | null, open: number): boolean =>
+  i != null && (whole || i === open);
+
 /** The cover at `x`, a gap going to the one before it; null past the last. */
 export function coverAt(laid: LaidCovers, x: number): number | null {
   if (x > laid.extent) return null;

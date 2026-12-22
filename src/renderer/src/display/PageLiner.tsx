@@ -14,7 +14,7 @@ import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
-import { swipeStep } from "./sheetSwipe";
+import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
@@ -369,7 +369,7 @@ const EDGE_PX = 28;
  * screens' first page the display they opened over. Let go past a third of the width (or flicked)
  * and it takes the step as the window's Command-arrows do (a finger moving right goes back, left
  * forward); short of it, the screen settles back. Not a stroke begun at a side, across a row that
- * scrolls sideways or on a slider, nor on what opens over the page (the reader: not within this
+ * scrolls sideways or on what takes a slide itself (OWN_SLIDE), nor on what opens over the page (the reader: not within this
  * element), nor one more up and down than across: those are a scroll's. Over the Gallery's picture
  * as anywhere (it takes no stroke of its own: its moments step by its buttons).
  */
@@ -453,7 +453,7 @@ function useSwipeHistory(
         page.current?.contains(target) &&
         t.clientX > EDGE_PX &&
         t.clientX < window.innerWidth - EDGE_PX &&
-        !target.closest("[role=slider], input") &&
+        !target.closest(OWN_SLIDE) &&
         !scrollsSideways(target, page.current);
       at.current = ok
         ? { fromX: t.clientX, fromY: t.clientY, at: e.timeStamp, held: null, dx: 0 }

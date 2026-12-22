@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { coverAt, layCovers, OPEN_PX, REST_PX, walked } from "./spines";
+import { coverAt, layCovers, OPEN_PX, REST_PX, tapGoes, walked } from "./spines";
 
 const W = 680;
 const ends = (c: { x: number; w: number }): number => c.x + c.w;
@@ -42,6 +42,15 @@ describe("covers in a row", () => {
     expect(right).toEqual([40, 26, 16, 7, 7]);
     expect(covers.slice(29, 33).map((c) => c.h)).toEqual([60, 52, 47, 44]);
     expect(covers[27].w).toBeCloseTo(covers[29].w, 3);
+  });
+});
+
+describe("a finger's tap", () => {
+  it("goes to any whole cover's album, and among spines only to the open one's", () => {
+    expect(tapGoes(true, 3, 0)).toBe(true);
+    expect(tapGoes(false, 3, 0)).toBe(false);
+    expect(tapGoes(false, 3, 3)).toBe(true);
+    expect(tapGoes(true, null, 0)).toBe(false);
   });
 });
 
