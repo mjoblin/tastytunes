@@ -10,7 +10,7 @@ import {
   SHEET_HEAD_GAP,
   SHEET_HEAD_TOP,
 } from "@/lib/pageSheet";
-import { Segmented } from "@/components/controls/Segmented";
+import { ContentsTabs } from "@/components/liner/ContentsTabs";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
@@ -139,16 +139,11 @@ export function LinerNotesScreen(): React.JSX.Element {
       >
         <ScreenTitle>Liner Notes</ScreenTitle>
         {subject && (
-          <Segmented<LinerTab>
-            className="w-fit"
-            even
-            // a finger's size on a tablet (44 px tall)
-            size={onDisplayPage() ? "touch" : "md"}
+          <ContentsTabs<LinerTab>
             value={tab}
             onChange={setLinerTab}
-            tipBelow
             // every tab always, those with nothing to show dimmed ([ and ] skip them)
-            options={shownTabs().map((t) => {
+            tabs={shownTabs().map((t) => {
               const dimmed = !tabs.includes(t);
               return {
                 value: t,
