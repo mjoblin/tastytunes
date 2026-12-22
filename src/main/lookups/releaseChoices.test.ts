@@ -424,11 +424,14 @@ describe("an album the library doesn't have", () => {
     expect(answers.keptRelease("first")).toBeNull();
   });
 
-  it("is null when MusicBrainz lists nothing for the group or doesn't answer", async () => {
-    const ask = (): Promise<Fetched> => Promise.resolve({ kind: "missing" });
-    expect(
-      await rc.albumOfGroupFor("1e9f1b52-3d5a-4c55-9a1f-2b1c3d4e5f61", { ask, host: () => null }),
-    ).toBeNull();
+  it("is null when MusicBrainz lists nothing for the group, unanswered when it doesn't answer", async () => {
+    const page = (got: Fetched): Promise<unknown> =>
+      rc.albumOfGroupFor("1e9f1b52-3d5a-4c55-9a1f-2b1c3d4e5f61", {
+        ask: () => Promise.resolve(got),
+        host: () => null,
+      });
+    expect(await page({ kind: "missing" })).toBeNull();
+    expect(await page({ kind: "error", status: 503 })).toBeUndefined();
   });
 });
 

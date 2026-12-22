@@ -144,9 +144,9 @@ export function walked(
 export const tapGoes = (whole: boolean, i: number | null, open: number): boolean =>
   i != null && (whole || i === open);
 
-/** The cover at `x`, a gap going to the one before it; null past the last. */
-export function coverAt(laid: LaidCovers, x: number): number | null {
-  if (x > laid.extent) return null;
+/** The cover at `x`, a gap going to the one before it, and past either end the one at that end: a
+ *  finger slides on past the row, and a row it left behind would stop short of its last album. */
+export function coverAt(laid: LaidCovers, x: number): number {
   const next = laid.covers.findIndex((c) => c.x > x);
   return next < 0 ? laid.covers.length - 1 : Math.max(0, next - 1);
 }

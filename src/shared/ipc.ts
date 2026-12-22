@@ -584,8 +584,9 @@ export interface TastyTunesApi {
    *  made at, read from its kept answer; null with none known or Liner notes off. */
   albumPlaces(ref: AlbumReleaseRef): Promise<AlbumPlaces | null>;
   /** The singles from the copy's album (0.18.0): the artist's singles that are its tracks, near its
-   *  year; null when MusicBrainz doesn't know the artist, didn't answer, or Liner notes is off. */
-  albumSingles(ref: AlbumReleaseRef): Promise<AlbumSingle[] | null>;
+   *  year; null when MusicBrainz doesn't know the artist or Liner notes is off, NotesUnanswered when
+   *  it didn't answer. */
+  albumSingles(ref: AlbumReleaseRef): Promise<AlbumSingle[] | NotesUnanswered | null>;
   /** Every version of the copy's album (0.18.0): its matched release's group's releases, the
    *  library's copies of each; null with no match, no answer, or Liner notes off. */
   albumVersions(ref: AlbumReleaseRef): Promise<AlbumVersions | null>;
@@ -596,11 +597,12 @@ export interface TastyTunesApi {
    *  store alone; null when the copy has too few tracks measured. */
   soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
-   *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them,
-   *  didn't answer, or Liner notes is off. */
-  /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes). */
-  albumOfGroup(group: string): Promise<AlbumOfGroup | null>;
-  artistAlbums(name: string, mbid?: string | null): Promise<ArtistAlbum[] | null>;
+   *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them or
+   *  Liner notes is off, NotesUnanswered when it didn't answer. */
+  artistAlbums(name: string, mbid?: string | null): Promise<ArtistAlbum[] | NotesUnanswered | null>;
+  /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
+   *  NotesUnanswered when MusicBrainz didn't answer. */
+  albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
