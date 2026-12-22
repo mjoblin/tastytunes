@@ -13,6 +13,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { heardOf, wentUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
 import { sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 
@@ -113,6 +114,8 @@ export interface Notes<T> {
    *  (lib/notesRetry), "spent" once the asks are spent, the next visit asking again. Null
    *  otherwise: a settled none is nothing on record and says nothing. */
   unanswered: "again" | "spent" | null;
+  /** Asked again past main's cache (Refresh details), what is shown standing until it lands. */
+  refreshing: boolean;
 }
 
 /**
@@ -125,7 +128,7 @@ export const TRACK_SETTLE_MS = 2000;
 /**
  * Ask while active, for the thing named by key. A change of key while shown waits settleMs (a
  * skip); becoming active asks at once. A new refresh count asks past main's cache, once, by the
- * view that is showing; again asks once more without counting as a change (a length arriving
+ * view that is showing, its notes standing meanwhile (refreshing says it is asking); again asks once more without counting as a change (a length arriving
  * after the title, a release chosen), the notes shown standing while it does. Notes had before
  * for the key (lib/rememberedAnswers, under `kind`) show at once while they are asked again. Notes
  * that came in part, or not at all, are asked again while the view stays on them (lib/notesRetry),
@@ -152,8 +155,8 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     key: string;
     status: NotesStatus;
     info: T | null;
-    /** Asked past main's cache: says it is asking, rather than showing the notes had before. */
-    forced?: boolean;
+    /** Asked past main's cache, the answer still on its way. */
+    refreshing?: boolean;
     /** Another ask is coming for these notes (they came in part, or not at all). */
     retrying?: boolean;
     /** MusicBrainz never answered this ask (main's NotesUnanswered). */
@@ -176,12 +179,12 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     const force = seenRefresh.current !== refresh;
     seenRefresh.current = refresh;
     let stale = false;
-    // asked again for the notes shown (a length, a release): they stand while it is; a refresh
-    // asked for says it is asking
+    // asked again for the notes shown (a length, a release, a refresh asked for): they stand while
+    // it is
     setGot((g) =>
-      !force && g?.key === key && g.status === "ready"
-        ? g
-        : { key, status: "loading", info: null, forced: force },
+      g?.key === key && g.status === "ready"
+        ? { ...g, refreshing: force }
+        : { key, status: "loading", info: null, refreshing: force },
     );
     let timer = 0;
     const askAfter = (wait: number, force: boolean, asked: number): void => {
@@ -190,6 +193,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
         // "none" (lib/rememberedAnswers), and the view can say it went unanswered
         let unanswered = false;
         const answer = askRef.current(force).then((v) => {
+          heardOf(kind, key, isUnanswered(v) ? "unanswered" : "answered");
           if (!isUnanswered(v)) return v;
           unanswered = true;
           throw new Error("unanswered");
@@ -215,19 +219,28 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
       window.clearTimeout(timer);
     };
   }, [kind, key, active, refresh, settleMs, again]);
-  if (!key) return { status: "none", info: null, partial: false, unanswered: null };
+  if (!key)
+    return { status: "none", info: null, partial: false, unanswered: null, refreshing: false };
+  const refreshing = got?.key === key && !!got.refreshing;
   if (got?.key === key && got.status !== "loading")
     return {
       status: got.status,
       info: got.info,
       partial: !!got.info?.incomplete && !got.retrying,
       unanswered: got.unanswered && !got.info ? (got.retrying ? "again" : "spent") : null,
+      refreshing,
     };
-  // asking: a refresh says so; otherwise the notes had before, where there were any
-  const had = got?.key === key && got.forced ? undefined : recall<T>(kind, key);
-  return had !== undefined
-    ? { status: "ready", info: had, partial: false, unanswered: null }
-    : { status: "loading", info: null, partial: false, unanswered: null };
+  // asking: the notes had before, where there were any; what MusicBrainz last left unanswered says
+  // so at once, never drawn at every visit as asked for the first time (lib/askAgain)
+  const had = recall<T>(kind, key);
+  const silent = had === undefined && wentUnanswered(kind, key);
+  return {
+    status: had !== undefined ? "ready" : silent ? "none" : "loading",
+    info: had ?? null,
+    partial: false,
+    unanswered: silent ? "again" : null,
+    refreshing,
+  };
 }
 
 /** A track's notes: its summary, first release, credits and video, by its names and length. A
@@ -301,6 +314,12 @@ export function useAlbumNotes(
   }, [key, info]);
   const waiting = notes.status === "loading" || notes.unanswered != null;
   if (key && waiting && shown && shown.key !== key && sameAlbum(shown.of, of))
-    return { status: "ready", info: shown.info, partial: false, unanswered: null };
+    return {
+      status: "ready",
+      info: shown.info,
+      partial: false,
+      unanswered: null,
+      refreshing: notes.refreshing,
+    };
   return notes;
 }

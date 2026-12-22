@@ -9,7 +9,8 @@ vi.mock("@/api", () => ({
       fetchArtistInfo(name, force, mbid),
   },
 }));
-const { artistHad, artistKey, askArtist, refreshArtist } = await import("./artistAnswers");
+const { artistHad, artistKey, artistUnanswered, askArtist, refreshArtist } =
+  await import("./artistAnswers");
 
 const artist = (over: Partial<ArtistInfo> = {}): ArtistInfo => ({
   name: "Band",
@@ -36,8 +37,12 @@ describe("an artist's notes as asked", () => {
 
   it("says MusicBrainz never answered, and asks again at the next look", async () => {
     answers(NOTES_UNANSWERED, artist());
+    expect(artistUnanswered("Two")).toBe(false);
     expect(await askArtist("Two")).toEqual({ info: null, unanswered: true, whole: false });
+    // the next look says so at once, until MusicBrainz answers
+    expect(artistUnanswered("Two")).toBe(true);
     expect((await askArtist("Two")).info?.name).toBe("Band");
+    expect(artistUnanswered("Two")).toBe(false);
     expect(fetchArtistInfo).toHaveBeenCalledTimes(2);
   });
 
@@ -60,6 +65,15 @@ describe("an artist's notes as asked", () => {
     await askArtist("Same Name");
     expect(artistHad(artistKey("Same Name", "id-1"))?.name).toBe("The one");
     expect(artistHad(artistKey("Same Name", null))?.name).toBe("Another");
+  });
+
+  it("refreshes an artist held by their id by it, never whoever the name finds", async () => {
+    answers(artist({ name: "The one" }), artist({ name: "The one", summary: "Newer." }));
+    await askArtist("Twin", "id-2");
+    await refreshArtist("Twin", "id-2");
+    expect(fetchArtistInfo).toHaveBeenLastCalledWith("Twin", true, "id-2");
+    expect(artistHad(artistKey("Twin", "id-2"))?.summary).toBe("Newer.");
+    expect(artistHad(artistKey("Twin", null))).toBeUndefined();
   });
 
   it("a refresh never takes away what was held: not for nothing, no answer or less", async () => {
