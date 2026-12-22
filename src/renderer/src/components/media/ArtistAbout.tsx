@@ -9,7 +9,13 @@ import { cx } from "@/lib/format";
 import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
-import { artistHad, artistKey, askArtist, refreshArtist } from "@/lib/artistAnswers";
+import {
+  artistHad,
+  artistKey,
+  artistUnanswered,
+  askArtist,
+  refreshArtist,
+} from "@/lib/artistAnswers";
 import { notesRetryIn } from "@/lib/notesRetry";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
@@ -22,10 +28,11 @@ const refreshed = new Set<(name: string) => void>();
 const logoCache = new Lru<string, Promise<ArtistLogo | null>>(300);
 
 /** The artist asked about again past main's cache, their logo with them, every view of them
- *  hearing it (the artist page's Refresh details; lib/artistAnswers keeps what was held). */
-export function refreshArtistAbout(name: string): Promise<unknown> {
-  const p = refreshArtist(name);
-  logoCache.delete(name);
+ *  hearing it (the artist page's Refresh details and Liner Notes'; lib/artistAnswers keeps what was
+ *  held). */
+export function refreshArtistAbout(name: string, mbid: string | null = null): Promise<unknown> {
+  const p = refreshArtist(name, mbid);
+  logoCache.delete(artistKey(name, mbid));
   for (const r of refreshed) r(name);
   return p;
 }
@@ -113,8 +120,10 @@ export function useArtistAbout(
     // back on the music it follows waits out a skip before it asks again (useSubjectSettled), and
     // what it already knew drew as on its way for those two seconds
     const had = artistHad(key);
-    return had
-      ? { status: "ready", info: had, ...quiet }
+    if (had) return { status: "ready", info: had, ...quiet };
+    // what MusicBrainz last left unanswered says so at once (lib/askAgain)
+    return artistUnanswered(key)
+      ? { status: "none", info: null, partial: false, unanswered: "again" }
       : { status: "loading", info: null, ...quiet };
   }
   return {

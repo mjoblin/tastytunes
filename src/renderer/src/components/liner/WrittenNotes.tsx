@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Disc3, RadioTower } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Disc3, RadioTower, RotateCw } from "lucide-react";
 import type { AlbumNotesRef, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
@@ -9,7 +9,9 @@ import { albumIdentity } from "@/lib/albumIdentity";
 import { fromNode } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
-import { useArtistAbout, OwnLinkChips } from "@/components/media/ArtistAbout";
+import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
+import { HeaderChip } from "@/components/chrome/Chrome";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { notesQueryOf, useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
 import {
   AlbumNotesText,
@@ -88,6 +90,32 @@ function LinkRow({ children }: { children: React.ReactNode }): React.JSX.Element
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">{children}</div>;
 }
 
+/** REFRESH DETAILS, at the end of each tab's links (0.18.0; the Liner notes panel these tabs took the
+ *  place of had it): what is written is asked again past what is kept, for an article or a credit
+ *  corrected since, the notes standing meanwhile and the arrow turning. The window's alone: a second
+ *  screen's reads never ask past it (main/app/guard pageRead). */
+function RefreshDetails({
+  busy,
+  onRefresh,
+}: {
+  busy: boolean;
+  onRefresh(): void;
+}): React.JSX.Element | null {
+  if (onDisplayPage()) return null;
+  return (
+    <HeaderChip
+      onClick={onRefresh}
+      disabled={busy}
+      aria-label="Refresh details"
+      data-tip="Refresh details"
+      data-liner-refresh
+      className="tip-top grid place-items-center self-stretch px-2 motion-safe:active:scale-90 disabled:opacity-60"
+    >
+      <RotateCw size={11} className={cx(busy && "motion-safe:animate-spin")} />
+    </HeaderChip>
+  );
+}
+
 /** The track's cover beside its title, its artist and album under it, the names going to their
  *  Library pages as names do everywhere (decision 0012): the album to the track on it. */
 function TrackHead({
@@ -156,7 +184,8 @@ export function ThisTrack({
 }): React.JSX.Element {
   const names = useAskedNames(subject);
   const query = names ? notesQueryOf(names) : null;
-  const track = useTrackNotes(query, { active: query != null, refresh: 0 });
+  const [round, setRound] = useState(0);
+  const track = useTrackNotes(query, { active: query != null, refresh: round });
   const info = track.status === "ready" ? track.info : null;
   const links = names
     ? trackLinks(info, { artist: names.artist, title: names.title, duration: names.duration })
@@ -172,6 +201,7 @@ export function ThisTrack({
           hasLinks(links) ? (
             <LinkRow>
               <NotesLinkChips links={links} />
+              <RefreshDetails busy={track.refreshing} onRefresh={() => setRound((r) => r + 1)} />
             </LinkRow>
           ) : null
         }
@@ -229,9 +259,10 @@ export function AlbumAbout({
         : query
           ? { playing: query }
           : undefined;
+  const [round, setRound] = useState(0);
   const asked = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
     active: settled && !!names?.artist && !!names.album,
-    refresh: 0,
+    refresh: round,
     ref,
     of: albumIdentity(subject, copy),
     release,
@@ -258,11 +289,12 @@ export function AlbumAbout({
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
-      {(info.wikipediaUrl || info.musicbrainzUrl) && (
+      {(!onDisplayPage() || info.wikipediaUrl || info.musicbrainzUrl) && (
         <LinkRow>
           <NotesLinkChips
             links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
           />
+          <RefreshDetails busy={asked.refreshing} onRefresh={() => setRound((r) => r + 1)} />
         </LinkRow>
       )}
       {/* the year and label are the etched line's where there is a library copy to etch, the notes'
@@ -331,6 +363,7 @@ export function TheArtist({
   const name = shared?.artist ?? credit;
   const about = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
   const { status, info } = about;
+  const [refreshing, setRefreshing] = useState(false);
   const { value: albums, unanswered: albumsUnanswered } = useArtistDiscography(
     subject,
     resolving ? null : name,
@@ -432,13 +465,24 @@ export function TheArtist({
             // its links between the facts and the summary, near the top as on every tab, and parting
             // the two runs of text
             links={
-              (info.wikipediaUrl || info.musicbrainzUrl || own.website || own.bandcamp) && (
+              (!onDisplayPage() ||
+                info.wikipediaUrl ||
+                info.musicbrainzUrl ||
+                own.website ||
+                own.bandcamp) && (
                 <LinkRow>
                   <NotesLinkChips
                     links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
                   >
                     <OwnLinkChips info={info} />
                   </NotesLinkChips>
+                  <RefreshDetails
+                    busy={refreshing}
+                    onRefresh={() => {
+                      setRefreshing(true);
+                      void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
+                    }}
+                  />
                 </LinkRow>
               )
             }

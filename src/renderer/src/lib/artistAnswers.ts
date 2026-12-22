@@ -1,6 +1,7 @@
 import { isUnanswered, type ArtistInfo, type NotesUnanswered } from "@shared/model";
 import { tt } from "@/api";
 import { Lru } from "@/lib/lru";
+import { heardOf, wentUnanswered } from "@/lib/askAgain";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 
 /**
@@ -31,6 +32,9 @@ export const artistKey = (name: string, mbid: string | null | undefined): string
 /** The notes had before for an artist, asking nothing. */
 export const artistHad = (key: string): ArtistInfo | undefined => recall<ArtistInfo>(KIND, key);
 
+/** Whether MusicBrainz didn't answer the last time an artist was asked about (lib/askAgain). */
+export const artistUnanswered = (key: string): boolean => wentUnanswered(KIND, key);
+
 function asked(
   key: string,
   ask: () => Promise<ArtistInfo | NotesUnanswered | null>,
@@ -38,6 +42,7 @@ function asked(
   let unanswered = false;
   let whole = false;
   const answer = ask().then((v) => {
+    heardOf(KIND, key, isUnanswered(v) ? "unanswered" : "answered");
     if (isUnanswered(v)) {
       // a failed ask, so the notes had stand (lib/rememberedAnswers)
       unanswered = true;
@@ -65,11 +70,11 @@ export function askArtist(name: string, mbid: string | null = null): Promise<Art
  * appeared since the last check). An ask that comes back with nothing, or with less than was held,
  * keeps the answer held: a refresh never takes away what the page was showing.
  */
-export function refreshArtist(name: string): Promise<ArtistAnswer> {
-  const key = artistKey(name, null);
+export function refreshArtist(name: string, mbid: string | null = null): Promise<ArtistAnswer> {
+  const key = artistKey(name, mbid);
   const held = artistHad(key) ?? null;
   return asked(key, async () => {
-    const got = await tt.fetchArtistInfo(name, true);
+    const got = await tt.fetchArtistInfo(name, true, mbid);
     if (held == null || (got != null && !isUnanswered(got) && !got.incomplete)) return got;
     return isUnanswered(got) || got == null || !held.incomplete ? held : got;
   });

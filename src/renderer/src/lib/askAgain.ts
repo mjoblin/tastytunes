@@ -28,6 +28,13 @@ const slot = (kind: string, key: string): string => `${kind}\u0000${key}`;
 /** Whether MusicBrainz didn't answer the last time this was asked. */
 export const wentUnanswered = (kind: string, key: string): boolean => silent.has(slot(kind, key));
 
+/** What an ask came to, for the next visit: unanswered, or answered (a miss is an answer). An ask
+ *  that failed on its way says nothing of MusicBrainz and isn't told here. */
+export function heardOf(kind: string, key: string, was: "answered" | "unanswered"): void {
+  if (was === "answered") silent.delete(slot(kind, key));
+  else silent.set(slot(kind, key), true);
+}
+
 /** Asks until it is answered or the waits are spent, showing each answer; returns what stops it. */
 export function askWhileShown<T>(
   kind: string,
@@ -49,8 +56,7 @@ export function askWhileShown<T>(
       return v;
     });
     void answeredOrHad(kind, key, answer).then((value) => {
-      if (answered) silent.delete(slot(kind, key));
-      else if (unanswered) silent.set(slot(kind, key), true);
+      if (answered || unanswered) heardOf(kind, key, answered ? "answered" : "unanswered");
       if (!live) return;
       const next = answered ? null : notesRetryIn(null, asked);
       const said = unanswered && value == null;
