@@ -306,6 +306,71 @@ describe("the releases a copy could be", () => {
   });
 });
 
+describe("two albums whose titles differ by a bracket or a year", () => {
+  // MusicBrainz's groups for each, a pressing of its own under each group
+  const STUDIO = "33333333-3333-4333-8333-333333333331";
+  const LIVE = "33333333-3333-4333-8333-333333333332";
+  const FIRST = "33333333-3333-4333-8333-333333333333";
+  const SECOND = "33333333-3333-4333-8333-333333333334";
+  const group = (id: string, title: string, date: string) => ({
+    id,
+    title,
+    score: 100,
+    "primary-type": "Album",
+    "first-release-date": date,
+  });
+  const listed = (u: string): Promise<Fetched> => {
+    const url = decodeURIComponent(u);
+    const ok = (body: unknown): Promise<Fetched> => Promise.resolve({ kind: "ok", body });
+    if (url.includes("/release-group?"))
+      return ok({
+        "release-groups": url.includes("Harbor")
+          ? [group(STUDIO, "Harbor", "1990"), group(LIVE, "Harbor (Live)", "1999")]
+          : [group(FIRST, "The Quills", "1994"), group(SECOND, "The Quills", "2001")],
+      });
+    const of = /release-group=([0-9a-f-]{36})/.exec(url)?.[1];
+    return ok({ releases: of ? [row(`of ${of}`)] : [] });
+  };
+  const own = (id: string, title: string, year: string) => {
+    const songs = Array.from({ length: 10 }, (_, i) =>
+      node({ id: `${id}${i}`, title: `${id} ${i}`, album: title, artist: "The Quills", year }),
+    );
+    const bare = node({ id, title, artist: "The Quills", year, isContainer: true });
+    const on = { ...bare, copy: albumCopyOf(bare, songs) };
+    return { album: on, tracks: songs, key: on.copy.key, copy: on.copy };
+  };
+  const first = async (on: ReturnType<typeof own>): Promise<string | undefined> =>
+    (await rc.choicesFor(on, { ask: listed, host: () => null }))?.choices[0]?.id;
+
+  it("keeps the group each one's search found apart from the other's", async () => {
+    expect(await first(own("h", "Harbor", "1990"))).toBe(`of ${STUDIO}`);
+    expect(await first(own("l", "Harbor (Live)", "1999"))).toBe(`of ${LIVE}`);
+    expect(await first(own("a", "The Quills", "1994"))).toBe(`of ${FIRST}`);
+    expect(await first(own("b", "The Quills", "2001"))).toBe(`of ${SECOND}`);
+  });
+});
+
+describe("a copy that is one disc of a set", () => {
+  it("counts that disc's tracks, the ones its own are read from", () => {
+    const set: MbReleaseAnswer = {
+      ...release,
+      media: [
+        ...(release.media ?? []),
+        { position: 2, tracks: (release.media?.[0]?.tracks ?? []).slice(0, 4) },
+      ],
+    };
+    answers.keepRelease(set);
+    const songs = tracks.slice(0, 4);
+    const bonus = { ...bare, copy: albumCopyOf(bare, songs) };
+    const on = { album: bonus, tracks: songs, key: bonus.copy.key, copy: bonus.copy };
+    const at = { release: release.id, how: "tracklist" as const, at: 1 };
+    matches.setMatch(bonus.copy, at);
+    expect(rc.stateOf(on).release).toMatchObject({ tracks: tracks.length + 4, fits: false });
+    matches.setMatch(bonus.copy, { ...at, medium: 2 });
+    expect(rc.stateOf(on).release).toMatchObject({ tracks: 4, fits: true });
+  });
+});
+
 describe("a person's pick", () => {
   it("keeps a release as a choice that stands, and forgets the album's Track answers", async () => {
     matched();

@@ -120,6 +120,11 @@ function useLongWait(waiting: boolean, ms: number): boolean {
   return long;
 }
 
+/** Whether two targets name one album: the chooser closed and opened on it again has a new one, and
+ *  an answer still on its way is as much about it. */
+const sameRef = (a: AlbumReleaseRef | null, b: AlbumReleaseRef | null): boolean =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 export function AlbumReleaseDialog({
   target,
   open,
@@ -177,7 +182,7 @@ export function AlbumReleaseDialog({
     if (!target) return;
     setBusy(true);
     setWhy(null);
-    const mine = (): boolean => showing.current === target;
+    const mine = (): boolean => sameRef(showing.current, target);
     void tt
       .chooseAlbumRelease(target, p)
       .then((r) => {
@@ -197,7 +202,7 @@ export function AlbumReleaseDialog({
     if (!target) return;
     setRefreshing(true);
     setWhy(null);
-    const mine = (): boolean => showing.current === target;
+    const mine = (): boolean => sameRef(showing.current, target);
     // the quiet pass may have matched the album since the chooser opened
     void tt
       .albumRelease(target)
