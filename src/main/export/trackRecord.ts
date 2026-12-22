@@ -302,7 +302,7 @@ function analysisGap(i: TrackInputs): Missing | null {
     return {
       what: "analysis",
       why: currentFeatures(an.features)
-        ? "Analyzed by an older version, which found drops differently. Everything else stands."
+        ? "Analyzed by an older version, so its drops may be wrong. Everything else is up to date."
         : "Analyzed by an older version, whose tempo and sections are not given.",
       remedy: analyze,
     };
