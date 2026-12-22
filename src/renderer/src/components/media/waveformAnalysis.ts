@@ -255,8 +255,8 @@ function fromStored(st: AudioAnalysis): Analysis {
     loudHist: st.loudHist ?? null,
     strip: st.strip ? stripFromStored(st.strip) : null,
     onsets: st.onsets ? onsetsFromStored(st.onsets) : null,
-    // an older version's features say nothing (shared/model's currentFeatures): a peek (Info,
-    // never re-measuring) shows no tempo or key for them until the track is measured again
+    // features whose facts no longer stand say nothing (shared/model's currentFeatures): a peek
+    // (Info, never re-measuring) shows no tempo or key for them until the track is measured again
     outdated: analysisOutdated(st),
     features: currentFeatures(st.features)
       ? featuresFromStored(st.features as AnalysisFeatures)

@@ -11,7 +11,7 @@ import { app } from "electron";
 import type { AlbumDr, AudioAnalysis, KnownStats, MediaIndexPools } from "@shared/model";
 import {
   currentFeatures,
-  FEATURES_VERSION,
+  FEATURES_SINCE,
   KEY_VERSION,
   keyFromStored,
   keyName,
@@ -23,14 +23,19 @@ import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
 import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
 
-const TRACK_CAP = 2000;
-const ALBUM_CAP = 2000;
+/** Tracks kept with their whole analysis (about 63 KB each): a large library's worth (0.18.0; it was
+ *  2,000, some 167 albums, past which the oldest lost their DR, loudness, tempo and key unsaid, and
+ *  the albums compared by their sound with them). Settings' cache row says the size and clears it. */
+const TRACK_CAP = 20_000;
+/** Albums' own values, small and apart from their tracks': more than that many tracks make. */
+const ALBUM_CAP = 10_000;
 
 // What the rows read without opening an entry: its DR and loudness, and since 0.12.0 its tempo
-// and key as Info says them (above their floors, and only from the current version's features,
-// shared/model). `sv` is the features version the summary was made under: a summary made
-// before tempo and key joined has none, and one made under an older version may hold a tempo
-// since corrected, so refreshAnalysisSummaries remakes both. `kv` is the key estimator's version
+// and key as Info says them (above their floors, and only from features whose facts still stand,
+// shared/model). `sv` is the oldest features version its tempo and key were read from
+// (FEATURES_SINCE): a summary made before tempo and key joined has none, and one made under
+// another rule may hold a tempo since corrected or lack one that stands, so
+// refreshAnalysisSummaries remakes both. `kv` is the key estimator's version
 // (0.16.0): a summary made under another says the older estimator's key, so it is remade too, its
 // key read again from the stored chroma.
 interface Summary {
@@ -62,7 +67,7 @@ const tracks = new EntryStore<AudioAnalysis, Summary>({
       lufs: a.lufs ?? null,
       bpm: tempoBpm(f?.beats),
       key: keyName(keyFromStored(f)),
-      sv: FEATURES_VERSION,
+      sv: FEATURES_SINCE,
       kv: KEY_VERSION,
       tone: a.strip ? toneOf(unb64(a.strip.bands))?.map((v) => Math.round(v * 1000) / 1000) : null,
       width: storedWidth(f?.stereo),
@@ -142,7 +147,7 @@ export function audioStatsMany(keys: string[]): Record<string, KnownStats> {
  *  analysisStats push). */
 export function refreshAnalysisSummaries(): Promise<number> {
   return tracks.refreshSummaries(
-    (s) => s.sv !== FEATURES_VERSION || s.kv !== KEY_VERSION || s.tv !== TONE_VERSION,
+    (s) => s.sv !== FEATURES_SINCE || s.kv !== KEY_VERSION || s.tv !== TONE_VERSION,
   );
 }
 
