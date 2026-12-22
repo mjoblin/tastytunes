@@ -458,7 +458,12 @@ export class DeviceManager {
     return this.sleeper.current;
   }
 
-  /** Fire a countdown that came due while the system was asleep (on resume). */
+  /** The computer is going to sleep (its timer asks for how long, at the wake). */
+  suspended(): void {
+    this.sleeper.suspended();
+  }
+
+  /** The computer woke: a countdown that came due meanwhile (device/sleepCountdown). */
   checkSleepTimer(): void {
     this.sleeper.checkSleepTimer();
   }
