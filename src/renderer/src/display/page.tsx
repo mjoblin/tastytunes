@@ -57,6 +57,7 @@ import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
 import { installTapTip } from "./tapTip";
+import { useSheetInUse } from "./sheetUse";
 import { useTouchShown } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
@@ -319,8 +320,10 @@ function Page(): React.JSX.Element {
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
   const [panelInUse, setPanelInUse] = useState(false);
-  // (the scene panel open is in use by its own word, panelInUse, so anything open counts alike)
-  const inUse = panelInUse || shown || layers.any;
+  // (a layer closes itself after a minute with nobody at the screen, display/touch; a screen open
+  // over the page stays open, so it counts only for a while after the last touch, display/sheetUse)
+  const sheetInUse = useSheetInUse(linerOpen);
+  const inUse = panelInUse || shown || layer != null || sheetInUse;
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
