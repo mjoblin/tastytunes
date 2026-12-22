@@ -32,7 +32,7 @@ export interface MatchedTrack {
 export interface ReleaseTrackDeps {
   pools(): readonly MediaIndexPools[];
   match(album: MediaNode, tracks: readonly MediaNode[]): Promise<AlbumMatch | null>;
-  ask(url: string, urgent: boolean): Promise<Fetched>;
+  ask(url: string, urgent: boolean, fresh?: boolean): Promise<Fetched>;
 }
 
 /** The indexes, MusicBrainz, and a match made on the urgent lane, reading the files' tags through

@@ -205,7 +205,8 @@ async function lookUpArtist(
   mbid: string | null = null,
 ): Promise<ArtistInfo | null | undefined> {
   const urgent = lane === "urgent";
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane);
+  // a refresh asks past the gate's last minute too, which would hand back what is being refreshed
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane, force);
   // an artist by their id is kept under it, apart from whoever the name finds
   const key = mbid ? `mbid:${mbid}` : nameKey(artist);
   if (!key) return null;

@@ -316,7 +316,8 @@ export async function fetchAlbumInfoOfGroup(
   id: string,
   force = false,
 ): Promise<AlbumInfo | null | undefined> {
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
+  // a refresh asks past the gate's last minute too, here and by the names (fetchAlbumInfo)
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, true, force);
   const key = `rg:${id}`;
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
@@ -460,7 +461,7 @@ export async function fetchAlbumInfo(
    *  Cover art for a list scrolling past is not urgent and waits its turn. */
   urgent = false,
 ): Promise<AlbumInfo | null | undefined> {
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent, force);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
   const lead = joinedLead(artist);
