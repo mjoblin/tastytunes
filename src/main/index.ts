@@ -201,10 +201,14 @@ if (!gotLock) {
       );
 
       // Node timers stall during system sleep. The sleep timer fires what came
-      // due; the SCHEDULER offers it instead (an alarm minutes late is a
+      // due a few minutes ago and drops what is later (device/sleepCountdown);
+      // the SCHEDULER offers it instead (an alarm minutes late is a
       // question, not an instruction) — see scheduler.ts for the three rules.
       lateStep("the sleep handlers", () => {
         powerMonitor.on("suspend", () => {
+          // a sleep timer asks at the wake how long the sleep was (device/sleepCountdown)
+          deviceManager.suspended();
+          remoteStreamers.suspended();
           noteSuspend();
           // a station's session waits for the wake to say whether it played through (data/listeningRecord)
           listeningRecord.noteSleep();

@@ -137,8 +137,13 @@ export class RemoteStreamer {
     return this.socket.isOpen();
   }
 
+  /** The computer is going to sleep, as the window's connection hears it. */
+  suspended(): void {
+    this.sleeper.suspended();
+  }
+
   /** After the computer wakes: the socket's liveness checked, and a sleep timer that came due
-   *  during the sleep fired, as the window's connection does both. */
+   *  during the sleep looked at, as the window's connection does both. */
   resumed(): void {
     void this.socket.healthCheck();
     this.sleeper.checkSleepTimer();
@@ -301,6 +306,11 @@ export class RemoteStreamers {
     remote.close();
     this.open.delete(host);
     this.log(`closed the connection to ${host}: no streamer answered`);
+  }
+
+  /** The computer is going to sleep: each open connection's sleep timer told. */
+  suspended(): void {
+    for (const remote of this.open.values()) remote.suspended();
   }
 
   /** The computer woke: each open connection checked, and its sleep timer (0.16.0: only the
