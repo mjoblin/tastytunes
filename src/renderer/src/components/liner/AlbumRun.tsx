@@ -239,6 +239,11 @@ function CoverRow({
               press.current = { i, x: e.clientX, opens };
               if (!opens) follow(e);
             }}
+            // a finger lifted points nowhere: its place kept, the row about the next album drew that
+            // one's cover open under a finger long gone, the covers beside it stretched
+            onPointerUp={(e) => {
+              if (e.pointerType !== "mouse") anchor.current = null;
+            }}
             onPointerLeave={(e) => e.pointerType === "mouse" && leave()}
             onPointerCancel={() => {
               press.current = null;

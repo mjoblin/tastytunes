@@ -15,11 +15,16 @@ import type { BandMember } from "@shared/model";
 export type RoleKey = "voc" | "drm" | "bass" | "gtr" | "key" | "other";
 /** The instruments, in the order that picks a member's main one, and how each reads. A bass
  *  guitar (MusicBrainz's name for most bassists' instrument) is a bass alone, never a guitar too:
- *  it had drawn a guitar stripe on their bar. */
+ *  it had drawn a guitar stripe on their bar. A bass drum is a drum, and a bass clarinet, a bass
+ *  voice and the like no bass at all. */
 export const ROLES: ReadonlyArray<readonly [RoleKey, RegExp, string]> = [
   ["voc", /^(lead )?vocals?$/i, "Vocals"],
   ["drm", /drum|percussion/i, "Drums"],
-  ["bass", /bass/i, "Bass"],
+  [
+    "bass",
+    /bass(?! (drum|clarinet|flute|oboe|recorder|saxophone|trombone|trumpet|vocal))/i,
+    "Bass",
+  ],
   ["gtr", /(?<!bass )guitar|banjo|mandolin/i, "Guitar"],
   ["key", /keyboard|piano|synth|organ|mellotron/i, "Keyboards"],
 ];
