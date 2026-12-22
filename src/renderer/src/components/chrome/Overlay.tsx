@@ -229,7 +229,9 @@ export function ModalShell({
     createPortal(
       <div
         className={cx(
-          "fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center",
+          // no-drag: a header's drag region is a native hit-test that ignores what covers it, so
+          // a press on the dim over it, or on a tall card's top, would move the window
+          "no-drag fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center",
           above ? "z-[70]" : "z-30",
           faded,
           !open && "pointer-events-none",

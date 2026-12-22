@@ -234,7 +234,7 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
         aria-label="Follow what's playing"
         className={cx(
           mark,
-          "no-drag text-dim ring-edge2 transition-colors hover:text-accent hover:ring-accent/50 motion-safe:active:scale-90",
+          "text-dim ring-edge2 transition-colors hover:text-accent hover:ring-accent/50 motion-safe:active:scale-90",
         )}
       >
         <Locate size={size} />
