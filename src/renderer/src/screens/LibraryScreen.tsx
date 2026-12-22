@@ -1243,6 +1243,8 @@ export function LibraryScreen(): React.JSX.Element {
             ? "pt-1 overflow-hidden min-h-0 pb-6"
             : cx(
                 "-mt-6 pt-7 scroll-pt-6 scroll-pb-8 fade-edges",
+                // the strip lies over the header's drag region (chrome/Chrome pageEdges)
+                "no-drag",
                 // the floating bar overlaps the last rows at full scroll —
                 // selection mode adds scroll-room so every row can clear it
                 selTracks.size > 0 ? "overflow-y-auto pb-28" : "overflow-y-auto pb-12",

@@ -97,9 +97,11 @@ export function HeaderChip({
  * at rest sits 4px lower than it did; the bottom pads past the 28px ramp, or clears the floating
  * selection bar while one shows; a row brought into view stops clear of both. The Library page
  * sets its own (its trail reaches into the strip); a lens scrolls its own columns, unmasked.
+ * No-drag: the 12px lie over the header's drag region, which ignores what covers it, so a press on
+ * a row scrolled into them would move the window.
  */
 export function pageEdges(selecting = false): string {
-  return cx("-mt-3 pt-5 scroll-pt-5 scroll-pb-8 fade-edges", selecting ? "pb-28" : "pb-12");
+  return cx("no-drag -mt-3 pt-5 scroll-pt-5 scroll-pb-8 fade-edges", selecting ? "pb-28" : "pb-12");
 }
 
 /**
