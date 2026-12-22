@@ -651,8 +651,8 @@ const WORDS_ROOM = `max(${TEXT_H}, var(--sleeve-words-drawn, 0px))`;
 const TEXT_GROWTH = `(1.25 * (${TITLE_SIZE} + ${ARTIST_SIZE}) * max(0, 1 - 1 / var(--sleeve-text, 1)))`;
 const LYRIC_H = `(64px + 1.375 * var(--sleeve-lyric-lines, 2) * ${LYRIC_SIZE} + (2 - var(--sleeve-lyric-lines, 2)) * 8px)`;
 /** What the lyric hangs under the words: its lines as counted and the 16px above them (the
- *  lyric's room less the band's 64px, plus 16px), and on a second screen on its side the air a
- *  taller screen gives it (styles.css --lyric-air, the same again under it). */
+ *  lyric's room less the band's 64px, plus 16px), and on a second screen the air a larger
+ *  one gives it (styles.css --lyric-air, the same again under it). */
 const LYRIC_HUNG = `(${LYRIC_H} - 48px + var(--lyric-air, 0px))`;
 /** The progress band along the bottom (the waveform's 40px; the plain line is thinner). */
 const FOOT_H = "40px";
