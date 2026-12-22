@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Disc3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Disc3 } from "lucide-react";
 import type { AlbumInfo, ArtistAlbum } from "@shared/model";
 import { albumCoreKey } from "@shared/songNotes";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
+import { isTouchScreen } from "@/lib/touchScreen";
 import { stepFor, useListKeys } from "@/hooks/useListKeys";
 import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds, useArtistAlbums } from "./ArtistRun";
 import { useAlbumOpen } from "./AlbumCard";
-import { coverAt, layCovers, OPEN_PX, ROW_PX, walked } from "./spines";
+import { coverAt, layCovers, OPEN_PX, ROW_PX, tapGoes, walked } from "./spines";
 import type { LinerSubject } from "./useLinerSubject";
 
 /**
@@ -52,9 +53,6 @@ export function AlbumRun({
   );
 }
 
-/** A spine narrower than this is flipped to by a tap, never opened by it: a finger can't be sure
- *  of it. */
-const AIM_PX = 24;
 /** How far a finger slides before it is flipping through the row, not tapping. */
 const SLIDE_PX = 8;
 /** The years at the row's ends, where the row is long enough to hold them beside the words. */
@@ -66,8 +64,14 @@ const YEARS_FROM_PX = 440;
  * One cover is open, this album's until the row is flipped through: a mouse opens what it points
  * at and keeps it under itself as it moves on, a finger sliding along does the same, and the
  * keyboard's arrows step (useListKeys: one Tab stop). A click opens the open cover's album; a tap
- * opens a cover wide enough to aim at, and flips to a narrower one. The words and the row's own
- * place in the run stand under the open cover.
+ * opens a whole cover's, and flips to a spine. The words and the row's own place in the run stand
+ * under the open cover.
+ *
+ * ON A TOUCH SCREEN spines say how they are used, since nothing opens on its own as a finger nears:
+ * a handle on a track under them, sliding as the row does, so a finger there hides no cover; the
+ * words over the covers, clear of the hand; and once another album is open the words are the button
+ * that goes to it. The slide is the row's own (data-own-slide: a second screen's swipe, back and
+ * forward, never begins on it, display/sheetSwipe).
  */
 function CoverRow({
   list,
@@ -87,7 +91,7 @@ function CoverRow({
   /** Where the pointer was last. */
   const last = useRef(0);
   /** What a press began on, for the click it may end in: a mouse's opens the open cover, a finger's
-   *  the cover it was on, if it `opens` (AIM_PX, SLIDE_PX). */
+   *  the cover it was on, if it `opens` (tapGoes, SLIDE_PX). */
   const press = useRef<"mouse" | { i: number | null; x: number; opens: boolean } | null>(null);
   const keys = useListKeys({
     count: list.length,
@@ -141,10 +145,11 @@ function CoverRow({
   const follow = (e: React.PointerEvent): void => {
     const p = pointed(e);
     last.current = p.x;
-    // the room over the spines belongs to no album: a row is flipped from its first cover
-    if (p.i != null) anchor.current ??= { x: p.x, i: p.i };
-    // a finger's moves all name the cover it first touched, so its place says which it is on
+    // a finger's moves all name what it first touched, a cover or the handle's track under them, so
+    // its place says which cover it is on
     const on = e.pointerType === "mouse" ? p.i : coverAt(laid, p.x);
+    // the room over the spines belongs to no album: a mouse flips the row from its first cover
+    if (on != null) anchor.current ??= { x: p.x, i: on };
     const to = laid.whole ? on : anchor.current && walked(anchor.current, p.x, list.length, width);
     if (to == null) return;
     const c = laid.covers[to];
@@ -163,19 +168,57 @@ function CoverRow({
   const years = laid.extent >= YEARS_FROM_PX && first != null && final != null && first !== final;
   const place = laid.covers[at];
   const along = laid.extent > 0 ? (place.x + place.w / 2) / laid.extent : 0;
+  const handled = !laid.whole && isTouchScreen();
+  const words = (
+    <>
+      <span className="text-ink">{focus.title}</span>
+      {facts.map((f) => (f ? `${FACT_SEP}${f}` : ""))}
+    </>
+  );
+  const line = (
+    <div
+      className={cx(
+        "flex w-fit max-w-full text-dim whitespace-nowrap",
+        handled ? "h-11 mb-2 items-center text-[14px]" : "mt-2 items-baseline text-[12px]",
+      )}
+      style={{ minWidth: laid.extent }}
+    >
+      {years && <Year>{first}</Year>}
+      <span aria-hidden className={GLIDE} style={{ flex: `${along} 0 ${years ? 10 : 0}px` }} />
+      {handled && at !== here ? (
+        <button
+          type="button"
+          onClick={() => open(at)}
+          className="flex h-11 min-w-0 items-center gap-1.5 rounded-full bg-panel/70 pl-4 pr-3 ring-1 ring-edge2 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+          data-liner-album-run-go
+        >
+          <span className="min-w-0 truncate" data-liner-album-run-words>
+            {words}
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-accent" />
+        </button>
+      ) : (
+        <span className="min-w-0 truncate" data-liner-album-run-words>
+          {words}
+        </span>
+      )}
+      <span aria-hidden className={GLIDE} style={{ flex: `${1 - along} 0 ${years ? 10 : 0}px` }} />
+      {years && <Year>{final}</Year>}
+    </div>
+  );
   return (
     <div ref={box}>
       {/* drawn once the row's width is known, so the covers never glide into their places */}
       {Number.isFinite(width) && (
         <>
-          <ol
-            {...keys.container}
-            aria-label="Discography"
+          {handled && line}
+          <div
+            data-own-slide
             className={cx(
-              "relative touch-pan-y outline-none",
+              "relative touch-pan-y select-none [-webkit-touch-callout:none]",
               at === here ? "cursor-default" : "cursor-pointer",
             )}
-            style={{ width: laid.extent, height: ROW_PX + LINE_ROOM_PX }}
+            style={{ width: laid.extent }}
             onPointerMove={(e) => {
               if (e.pointerType === "mouse") return follow(e);
               const p = press.current;
@@ -191,8 +234,8 @@ function CoverRow({
               }
               const { i } = pointed(e);
               anchor.current = null;
-              // a finger on a cover it can aim at leaves the row still, so the tap lands on it
-              const opens = i != null && (i === at || laid.covers[i].w >= AIM_PX);
+              // a finger on a cover its tap goes to leaves the row still, so the tap lands on it
+              const opens = tapGoes(laid.whole, i, at);
               press.current = { i, x: e.clientX, opens };
               if (!opens) follow(e);
             }}
@@ -204,44 +247,33 @@ function CoverRow({
             onClick={(e) => {
               const p = press.current;
               press.current = null;
+              if ((e.target as Element).closest("[data-liner-album-run-track]")) return;
               // pressed by no pointer (a screen reader's click): the cover it names
               if (!p) return open(coverOf(e) ?? at);
               if (p === "mouse") return open(at);
               if (p.opens && p.i != null) open(p.i);
             }}
           >
-            {list.map((a, i) => (
-              <Cover
-                key={a.id}
-                album={a}
-                box={laid.covers[i]}
-                item={keys.item(i)}
-                open={i === at}
-                mine={i === here}
-              />
-            ))}
-          </ol>
-          <div
-            className="flex items-baseline w-fit max-w-full mt-2 text-[12px] text-dim whitespace-nowrap"
-            style={{ minWidth: laid.extent }}
-          >
-            {years && <Year>{first}</Year>}
-            <span
-              aria-hidden
-              className={GLIDE}
-              style={{ flex: `${along} 0 ${years ? 10 : 0}px` }}
-            />
-            <span className="min-w-0 truncate" data-liner-album-run-words>
-              <span className="text-ink">{focus.title}</span>
-              {facts.map((f) => (f ? `${FACT_SEP}${f}` : ""))}
-            </span>
-            <span
-              aria-hidden
-              className={GLIDE}
-              style={{ flex: `${1 - along} 0 ${years ? 10 : 0}px` }}
-            />
-            {years && <Year>{final}</Year>}
+            <ol
+              {...keys.container}
+              aria-label="Discography"
+              className="relative outline-none"
+              style={{ height: ROW_PX + LINE_ROOM_PX }}
+            >
+              {list.map((a, i) => (
+                <Cover
+                  key={a.id}
+                  album={a}
+                  box={laid.covers[i]}
+                  item={keys.item(i)}
+                  open={i === at}
+                  mine={i === here}
+                />
+              ))}
+            </ol>
+            {handled && <Handle x={place.x + place.w / 2} />}
           </div>
+          {!handled && line}
         </>
       )}
     </div>
@@ -260,6 +292,23 @@ const GLIDE = "motion-safe:transition-[flex-grow] duration-150 ease-out";
 
 function Year({ children }: { children: React.ReactNode }): React.JSX.Element {
   return <span className="font-mono text-[10.5px] text-faint tabular-nums">{children}</span>;
+}
+
+/** What a finger takes hold of under the spines: a handle under the open cover, on a track as long as
+ *  the row, a finger's 44 px tall. */
+function Handle({ x }: { x: number }): React.JSX.Element {
+  return (
+    <div aria-hidden className="relative h-11" data-liner-album-run-track>
+      <span className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-veil2 ring-1 ring-edge2" />
+      <span
+        className="absolute top-1/2 flex h-8 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-1 rounded-full bg-raised text-ink shadow-lg ring-1 ring-edge2 motion-safe:transition-[left] duration-150 ease-out"
+        style={{ left: x }}
+      >
+        <ChevronLeft size={16} />
+        <ChevronRight size={16} />
+      </span>
+    </div>
+  );
 }
 
 /** One cover in the row, at the place and the size laid for it. */

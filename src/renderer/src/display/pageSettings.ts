@@ -1,6 +1,7 @@
 import { ALBUM_KINDS, DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
+import { isTouchScreen } from "@/lib/touchScreen";
 
 /**
  * WHAT A SCREEN KEEPS FOR ITSELF (0.17.0, Display on other screens): a screen can show a scene
@@ -207,9 +208,7 @@ export function keepListView(tab: ListTab, view: ListView): void {
 
 /** A phone, by its touch and its size: the remote layout's first setting there. */
 export const isPhone = (): boolean =>
-  typeof window !== "undefined" &&
-  window.matchMedia?.("(pointer: coarse)").matches === true &&
-  Math.min(window.screen.width, window.screen.height) <= 520;
+  isTouchScreen() && Math.min(window.screen.width, window.screen.height) <= 520;
 
 /** Whether this screen shows the phone remote layout: as it chose, else on for a phone. */
 export function remoteLayout(): boolean {
