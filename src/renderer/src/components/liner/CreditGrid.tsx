@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import type { AlbumCreditGrid, AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
 import { Asking } from "./Arriving";
@@ -27,6 +28,7 @@ export function CreditGrid({
   /** An album the library doesn't have: its grid as its own read gave it (useMissingAlbum). */
   given?: AlbumCreditGrid | null;
 }): React.JSX.Element | null {
+  const page = onDisplayPage();
   const asked = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
   const grid = given !== undefined ? given : asked;
   const [all, setAll] = useState(false);
@@ -80,7 +82,9 @@ export function CreditGrid({
                       <th
                         scope="row"
                         className="text-left font-normal pr-4 py-[3px] max-w-[260px] truncate"
-                        title={`${p.name}: ${p.roles.join(", ")}`}
+                        // cut off when long, so its words are a tip: the pointer's own in the
+                        // window, a tap's on a second screen (display/tapTip)
+                        {...{ [page ? "data-tip" : "title"]: `${p.name}: ${p.roles.join(", ")}` }}
                       >
                         <PersonLink name={p.name} id={p.id} className="text-ink" />{" "}
                         {/* the roles set a little apart from the name they follow, a real space
@@ -96,10 +100,13 @@ export function CreditGrid({
                           >
                             {cell ? (
                               <span
+                                // the cell's width to point at or tap, the dot small inside it
                                 data-tip={`${cell.roles.join(", ")} · ${t.title}`}
-                                className="tip-top inline-block w-[7px] h-[7px] rounded-full bg-accent/85"
+                                className="tip-top inline-grid h-[18px] w-[22px] place-items-center align-middle"
                                 data-liner-credit-on={i}
-                              />
+                              >
+                                <span className="h-[7px] w-[7px] rounded-full bg-accent/85" />
+                              </span>
                             ) : (
                               <span className="inline-block w-[3px] h-[3px] rounded-full bg-edge2" />
                             )}

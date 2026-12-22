@@ -140,6 +140,10 @@ describe("the band chart's rows", () => {
   it("reads a bass guitar as a bass alone, and a guitar beside it as a guitar", () => {
     expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar"]))).toEqual(["bass"]);
     expect(rolesOf(stint("Ira Quill", "2008", null, ["electric bass guitar"]))).toEqual(["bass"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["double bass"]))).toEqual(["bass"]);
+    // a bass drum is a drum, and a bass clarinet no bass
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass drum"]))).toEqual(["drm"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass clarinet"]))).toEqual(["other"]);
     expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar", "guitar"]))).toEqual([
       "bass",
       "gtr",
