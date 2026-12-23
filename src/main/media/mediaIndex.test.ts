@@ -139,6 +139,39 @@ describe("a library re-minted under an unmoved counter (Asset, 0.13.0-rc.6)", ()
   });
 });
 
+describe("a library that changes while it is being read", () => {
+  it("is read again at the next look, what was added meanwhile not missed for a week", async () => {
+    const server = await startFakeStreamer({ artists: 4 });
+    try {
+      const servers = await refreshServers(server.host);
+      const own = servers.find((x) => x.udn === "mock-udn-1");
+      if (!own) throw new Error("the fake streamer lists no server");
+      const before = server.searchCalls;
+      const read = rebuild(server.host, own);
+      await vi.waitFor(() => expect(server.searchCalls).toBeGreaterThan(before), {
+        timeout: 5000,
+        interval: 1,
+      });
+      // an album lands: the server's counter moves with the read half done
+      server.rotate();
+      await read;
+      const asked = server.searchCalls;
+      ensureFresh(server.host, servers);
+      await vi.waitFor(() => expect(server.searchCalls).toBeGreaterThan(asked + 1), {
+        timeout: 5000,
+      });
+      await vi.waitFor(() => expect(status().some((x) => x.state === "building")).toBe(false));
+      // read through with nothing moving, it stands
+      const settled = server.searchCalls;
+      ensureFresh(server.host, servers);
+      await new Promise((r) => setTimeout(r, 400));
+      expect(server.searchCalls).toBe(settled);
+    } finally {
+      await server.stop();
+    }
+  }, 15_000);
+});
+
 describe("sameNode: the node in a rebuilt index", () => {
   const node = (over: Partial<MediaNode>): MediaNode => ({
     id: "x",
