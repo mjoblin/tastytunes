@@ -81,9 +81,11 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   const about = useArtistAbout(name ?? "", on && !!name && settled, mbid);
   const logo = useArtistLogo(name ?? "", about.status === "ready", mbid);
   const [mark] = usePictures(
-    // the mark kept larger where there is one (lookups/artistLogo), the Gallery drawing it large
+    // the mark kept larger where there is one (lookups/artistLogo), the Gallery drawing it large;
+    // the small one where the larger one's file is gone
     useMemo(() => (logo ? [logo.large?.src ?? logo.src] : []), [logo]),
     MARK_PX,
+    useMemo(() => (logo?.large ? [logo.src] : []), [logo]),
   );
   // their photo: the Wikipedia image a person chose, else (nothing chosen) the article's own lead
   // picture; a cover or a file of their own chosen is not a photo to show large
@@ -223,8 +225,14 @@ const NO_TRACKS: never[] = [];
 
 /** Pictures by URL, decoded and shrunk, each in its place as it arrives (null until then, or
  *  for an empty URL or one that wouldn't come). */
-function usePictures(urls: readonly string[], px: number): Array<ScenePicture | null> {
+function usePictures(
+  urls: readonly string[],
+  px: number,
+  /** Drawn in a picture's place when it can't be read. */
+  instead: readonly string[] = [],
+): Array<ScenePicture | null> {
   const sig = urls.join("\u0000");
+  const other = instead.join("\u0000");
   const [got, setGot] = useState<{ sig: string; pics: Array<ScenePicture | null> }>({
     sig: "",
     pics: [],
@@ -235,17 +243,20 @@ function usePictures(urls: readonly string[], px: number): Array<ScenePicture | 
     const pics: Array<ScenePicture | null> = list.map(() => null);
     list.forEach((url, i) => {
       if (!url) return;
-      void galleryPicture(url, px).then((p) => {
-        if (!live || !p) return;
-        pics[i] = p;
-        setGot({ sig, pics: [...pics] });
-      });
+      const fallback = other.split("\u0000")[i];
+      void galleryPicture(url, px)
+        .then((p) => p ?? (fallback ? galleryPicture(fallback, px) : null))
+        .then((p) => {
+          if (!live || !p) return;
+          pics[i] = p;
+          setGot({ sig, pics: [...pics] });
+        });
     });
     setGot({ sig, pics });
     return () => {
       live = false;
     };
-  }, [sig, px]);
+  }, [sig, px, other]);
   return got.sig === sig ? got.pics : [];
 }
 

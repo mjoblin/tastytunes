@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
+import { readdirSync, rmSync, statSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { app, nativeImage, type NativeImage } from "electron";
 import type { ArtistInfo, ArtistLogo } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { LOGO_ART } from "@shared/artUrl";
-import { DiskCache } from "./diskCache";
+import { DiskCache, registerCache } from "./diskCache";
 import { fanartKeySaved, fetchFanartLogos, mbidOf } from "./fanart";
 import { COMMONS } from "./commons";
 import { getJson } from "./mb";
@@ -47,6 +48,33 @@ const logoDir = (): string => join(app.getPath("userData"), "artist-logos");
 const LOGO_FILE = /^[0-9a-f]{24}\.png$/;
 /** Larger copies written and not yet in the cache: a sweep for another artist leaves them. */
 const writing = new Set<string>();
+
+/** The larger copies in the folder, by name; none when there is no folder. */
+function logoFiles(): string[] {
+  try {
+    return readdirSync(logoDir()).filter((f) => LOGO_FILE.test(f));
+  } catch {
+    return [];
+  }
+}
+
+// the larger copies are counted and cleared with the lookups they came from (Settings › Privacy)
+registerCache({
+  stats: () => ({
+    entries: 0,
+    bytes: logoFiles().reduce((sum, f) => {
+      try {
+        return sum + statSync(join(logoDir(), f)).size;
+      } catch {
+        return sum;
+      }
+    }, 0),
+  }),
+  clear: () => {
+    for (const f of logoFiles()) if (!writing.has(f)) rmSync(join(logoDir(), f), { force: true });
+  },
+  flush: () => undefined,
+});
 /** One look at a time per artist. */
 const asking = new Map<string, Promise<ArtistLogo | null>>();
 
