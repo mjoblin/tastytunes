@@ -165,6 +165,58 @@ export const ONE_HOME = [
     },
   },
   {
+    // a part of the Liner Notes screen that kept its own answer, its own "stale" flag and its own
+    // memory had to be found and changed with every new rule of asking
+    id: "liner-one-ask",
+    selector: "CallExpression[callee.name='answeredOrHad']",
+    files: [String.raw`^src/renderer/src/components/liner/`],
+    allow: [String.raw`/(useMatchedAsk|useLinerRecord)\.ts$`],
+    message:
+      "A part of Liner Notes asks main through useSettledAsk, useHeldAsk or useMatchedAsk, never by hand",
+    bad: {
+      file: `${R}components/liner/WorkedWith.tsx`,
+      code: "answeredOrHad('worked-with', name, tt.artistWorkedWith(name));",
+    },
+  },
+  {
+    // the Library's writes to the queue say a library that is away, and a write that didn't land,
+    // in one place
+    id: "library-guarded-write",
+    selector:
+      "CallExpression[callee.property.name='mediaQueueAdd']:not(CallExpression[callee.name='libraryWrite'] *)",
+    files: [String.raw`^src/renderer/src/components/library/`],
+    message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
+    bad: {
+      file: `${R}components/library/useLibraryPlay.ts`,
+      code: "const act = () => queueWrite(() => tt.mediaQueueAdd(udn, id, 'APPEND'));",
+    },
+  },
+  {
+    // a sort's unlit default is the setting's own, so a changed default never leaves its chip lit
+    id: "sort-neutral-default",
+    selector:
+      "JSXOpeningElement[name.name='SortChip']:has(CallExpression[callee.name='saveSettings']) > JSXAttribute[name.name='neutral'] > Literal",
+    files: ["^src/renderer/"],
+    message: "A sort kept in settings reads its default from DEFAULT_SETTINGS",
+    bad: {
+      file: `${R}screens/PlaylistsScreen.tsx`,
+      code: "const c = <SortChip neutral='updated' onChange={(v) => saveSettings({ playlistsSort: v })} />;",
+    },
+  },
+  {
+    // the window's store and a second screen's feed hold every display setting from the defaults
+    id: "display-setting-fallback",
+    selector:
+      "LogicalExpression[operator='??'][left.object.property.name='settings'][left.property.name=/^display/], LogicalExpression[operator='??'][left.object.name='settings'][left.property.name=/^display/]",
+    files: ["^src/renderer/"],
+    message:
+      "Every display setting is already held (DEFAULT_SETTINGS): no second default beside it",
+    bad: {
+      file: `${R}components/display/ScenePicker.tsx`,
+      code: "const f = useStore((s) => s.settings.displayFinish ?? 'cathode');",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:

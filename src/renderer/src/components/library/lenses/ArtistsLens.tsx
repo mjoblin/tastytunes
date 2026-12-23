@@ -6,6 +6,7 @@ import {
   discGroups,
   type MediaIndexPools,
   performerLine,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, fmtTime, matchesFilter } from "@/lib/format";
 import { useWidth } from "@/hooks/useWidth";
@@ -514,7 +515,7 @@ export function ArtistsLens({
           <ViewOptions kind="artists" />
           <SortChip
             sorts={artistSorts}
-            neutral="name"
+            neutral={DEFAULT_SETTINGS.lensArtistsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) => {

@@ -7,6 +7,7 @@ import {
   type MediaNode,
   nameSortKey,
   trackPosition,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, matchesFilter, fmtCount, fmtAgo, fmtTime } from "@/lib/format";
 import { usePlayStats } from "@/lib/playStats";
@@ -520,7 +521,7 @@ export function TracksLens({
           {/* the sort chip closes the row */}
           <SortChip
             sorts={trackSorts}
-            neutral="title"
+            neutral={DEFAULT_SETTINGS.lensTracksSort}
             value={sort}
             reversed={reversed}
             onChange={(v) =>

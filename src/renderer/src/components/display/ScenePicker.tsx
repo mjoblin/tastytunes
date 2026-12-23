@@ -424,24 +424,24 @@ export function SyncRow({
    *  own (zoomed, the window's rows wrapped into each other in a tablet's panel). */
   touch?: boolean;
 }): React.JSX.Element | null {
-  const value = useStore((s) => s.settings.displaySyncMs ?? 0);
-  const drops = useStore((s) => s.settings.displayDrops ?? "normal");
-  const finish = useStore((s) => s.settings.displayFinish ?? "cathode");
-  const curve = useStore((s) => s.settings.displayCathodeCurve ?? "deep");
-  const fill = useStore((s) => s.settings.displayCathodeFill ?? false);
+  const value = useStore((s) => s.settings.displaySyncMs);
+  const drops = useStore((s) => s.settings.displayDrops);
+  const finish = useStore((s) => s.settings.displayFinish);
+  const curve = useStore((s) => s.settings.displayCathodeCurve);
+  const fill = useStore((s) => s.settings.displayCathodeFill);
   const saveSettings = useStore((s) => s.saveSettings);
   const cathode = finish === "cathode";
   const flicker = useStore((s) => s.settings.displayCathodeFlicker);
-  const cornerTitle = useStore((s) => s.settings.displayCornerTitle ?? true);
-  const cornerClock = useStore((s) => s.settings.displayCornerClock ?? true);
-  const progress = useStore((s) => s.settings.displayProgress ?? true);
+  const cornerTitle = useStore((s) => s.settings.displayCornerTitle);
+  const cornerClock = useStore((s) => s.settings.displayCornerClock);
+  const progress = useStore((s) => s.settings.displayProgress);
   const waveform = useStore((s) => s.settings.displayWaveform);
   const waveforms = useStore((s) => s.settings.waveforms);
-  const format = useStore((s) => s.settings.displayFormat ?? true);
-  const source = useStore((s) => s.settings.displaySource ?? true);
+  const format = useStore((s) => s.settings.displayFormat);
+  const source = useStore((s) => s.settings.displaySource);
   const lyricsFound = useStore((s) => s.settings.lyrics);
   const lyricLine = useStore((s) => s.settings.displayLyrics);
-  const textSize = useStore((s) => s.settings.displayTextSize ?? 100);
+  const textSize = useStore((s) => s.settings.displayTextSize);
   // a size picked: the panel over the Sleeve turns see-through for a moment but for the A's, so
   // the words show at their new size (styles.css, A TEXT SIZE PICKED); another pick holds it
   const [peek, setPeek] = useState(false);
@@ -833,9 +833,9 @@ function SceneReading({ def, shuffle }: { def: SceneDef; shuffle: boolean }): Re
 
 /** Shuffle's controls: the order, how many tracks a scene stays for, and which scenes are in. */
 function ShuffleRow(): React.JSX.Element {
-  const order = useStore((s) => s.settings.displayShuffleOrder ?? "random");
-  const every = useStore((s) => s.settings.displayShuffleEvery ?? 1);
-  const exclude = useStore((s) => s.settings.displayShuffleExclude ?? ["sleeve"]);
+  const order = useStore((s) => s.settings.displayShuffleOrder);
+  const every = useStore((s) => s.settings.displayShuffleEvery);
+  const exclude = useStore((s) => s.settings.displayShuffleExclude);
   const saveSettings = useStore((s) => s.saveSettings);
   const dirty = order !== "random" || every !== 1 || exclude.join() !== "sleeve";
   const toggle = (id: Shuffleable): void => {

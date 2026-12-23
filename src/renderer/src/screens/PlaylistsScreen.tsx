@@ -39,6 +39,7 @@ import {
   type Playlist,
   type PlaylistItem,
   audioAnalysisKey,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -377,7 +378,7 @@ export function PlaylistsScreen(): React.JSX.Element {
               { value: "name", label: "Name" },
               { value: "length", label: "Length" },
             ]}
-            neutral="updated"
+            neutral={DEFAULT_SETTINGS.playlistsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) => void saveSettings({ playlistsSort: v, playlistsSortReversed: false })}

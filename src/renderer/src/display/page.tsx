@@ -19,6 +19,7 @@ import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useAccentChoice } from "@/hooks/useAccentChoice";
 import { useArtAccent } from "@/hooks/useArtAccent";
+import { DEFAULT_SETTINGS } from "@shared/model";
 import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { trackInputModality } from "@/lib/inputModality";
@@ -134,7 +135,7 @@ const useAppScene = (): DisplayScene =>
       appHeard.add(l);
       return () => appHeard.delete(l);
     },
-    () => appSettings?.displayScene ?? "sleeve",
+    () => appSettings?.displayScene ?? DEFAULT_SETTINGS.displayScene,
   );
 
 function Page(): React.JSX.Element {

@@ -5,6 +5,7 @@ import {
   type AppSettings,
   type MediaIndexPools,
   type MediaNode,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { ArtistHeader } from "@/components/library/ArtistHeader";
 import { ContainerCard, ContainerRow, TrackRow } from "@/components/library/LibraryCards";
@@ -115,7 +116,7 @@ export function ArtistPage({
               <ViewOptions kind="artistPage" />
               <SortChip
                 sorts={ALBUM_SORTS}
-                neutral="year"
+                neutral={DEFAULT_SETTINGS.artistPageSort}
                 value={sort}
                 reversed={reversed}
                 onChange={(v) =>
