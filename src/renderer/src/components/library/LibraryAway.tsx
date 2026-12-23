@@ -11,8 +11,7 @@ export function useAwayLibraries(): string[] {
   return useMemo(() => statuses.filter((x) => x.gone).map((x) => x.serverName), [statuses]);
 }
 
-/** The Library's play verbs ask this before they write (useLibraryPlay, and the selection's
- *  queueNodes): with any of the libraries away, the words to say at once, else null. Read at the
+/** The Library's writes to the queue ask this first (libraryWrite): with any of the libraries away, the words to say at once, else null. Read at the
  *  moment of the click from the statuses the line reads, so the two never disagree. Only the
  *  Library's own verbs: a favorite or a saved track plays another server's copy while its own is
  *  away (lib/favorites, lib/mediaActions), and must not be stopped here. */

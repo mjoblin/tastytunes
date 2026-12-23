@@ -1,8 +1,7 @@
 // THE LIBRARY'S PLAY VERBS, lifted out of LibraryScreen (0.15.0, the screen's split, its hooks
 // first): a queue write with its flash or its notice, Play on a container, Play album from here
 // (the album's own browse supplies both ids), and Save as preset with the artist recorded beside
-// it. A play from a library that is away says so at once (LibraryAway's awayNotice) rather than
-// wait on a server that isn't there and blame the streamer. The album shown is derived after the screen calls this; it arrives late-bound.
+// it. Every write goes through libraryWrite, which says a library that is away. The album shown is derived after the screen calls this; it arrives late-bound.
 import {
   albumOfTrack,
   presetVolumeKey,
@@ -12,11 +11,12 @@ import {
   type MediaQueueAction,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
-import { queueWrite, tt } from "@/api";
+import { tt } from "@/api";
 import { useStore } from "@/store";
 import { flashTarget } from "@/lib/scroll";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { awayNotice } from "@/components/library/LibraryAway";
+import { libraryWrite } from "@/components/library/libraryWrite";
 
 /** The queue actions that start the row playing: their acknowledgment is the playing ring. */
 const STARTS_PLAYING: ReadonlySet<MediaQueueAction> = new Set([
@@ -24,9 +24,6 @@ const STARTS_PLAYING: ReadonlySet<MediaQueueAction> = new Set([
   "PLAY_FROM_HERE",
   "REPLACE",
 ]);
-
-/** One wording for a queue write that didn't land, whichever verb sent it. */
-export const QUEUE_FAILED = "Couldn't reach the streamer. Nothing was queued.";
 
 /** What the verbs read that the screen derives after calling the hook: the album shown and its
  *  artist (Save as preset records it). */
@@ -57,22 +54,20 @@ export function useLibraryPlay(d: {
   ): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
-    const away = awayNotice([udn]);
-    if (away) return showNotice(away);
-    const outcome = await queueWrite(() => tt.mediaQueueAdd(udn, node.id, action, playFromId));
-    if (outcome === "failed") showNotice(QUEUE_FAILED);
+    const outcome = await libraryWrite([udn], showNotice, () =>
+      tt.mediaQueueAdd(udn, node.id, action, playFromId),
+    );
     // the wash acknowledges an add (Play next, Add to queue), whose row nothing else marks; a play
     // is acknowledged by the playing ring the row is about to wear (0.16.0: the two together)
-    else if (outcome === "ok" && el && !STARTS_PLAYING.has(action)) flashTarget(el);
+    if (outcome === "ok" && el && !STARTS_PLAYING.has(action)) flashTarget(el);
   };
 
   /** "Play" on a container: replace the queue with it and start at its first track. */
   const playContainer = async (node: MediaNode, _el: HTMLElement | null): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
-    const away = awayNotice([udn]);
-    if (away) return showNotice(away);
-    const outcome = await queueWrite(async () => {
+    // a played album wears the playing ring: no wash (as a played track, above)
+    await libraryWrite([udn], showNotice, async () => {
       const children = await tt.mediaBrowse(udn, node.id, [
         ...path.map((c) => c.title),
         node.title,
@@ -81,8 +76,6 @@ export function useLibraryPlay(d: {
       if (firstTrack) await tt.mediaQueueAdd(udn, node.id, "PLAY_FROM_HERE", firstTrack.id);
       else await tt.mediaQueueAdd(udn, node.id, "REPLACE");
     });
-    // a played album wears the playing ring: no wash (as a played track, above)
-    if (outcome === "failed") showNotice(QUEUE_FAILED);
   };
 
   /** "Play album from here" on a track: the album's OWN browse supplies both
@@ -94,6 +87,7 @@ export function useLibraryPlay(d: {
   const playAlbumFrom = async (track: MediaNode): Promise<void> => {
     const udn = nodeUdn(track);
     if (!udn) return;
+    // said before the album is looked for on a server that isn't there (its write asks again)
     const away = awayNotice([udn]);
     if (away) return showNotice(away);
     const leaf = path[path.length - 1];

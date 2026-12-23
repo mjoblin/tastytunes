@@ -12,6 +12,7 @@ import {
   nameSortKey,
   albumVolume,
   indexAlbumFor,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { artistSummary } from "@shared/model";
 import { setInfoHere } from "@/lib/infoHotkey";
@@ -93,7 +94,7 @@ import {
 } from "@/components/library/LibraryListing";
 import { LibrarySearchResults } from "@/components/library/LibrarySearchResults";
 import { LibraryEverything } from "@/components/library/LibraryEverything";
-import { QUEUE_FAILED, useLibraryPlay, type PlayLate } from "@/components/library/useLibraryPlay";
+import { useLibraryPlay, type PlayLate } from "@/components/library/useLibraryPlay";
 
 const NO_POOLS: MediaIndexPools[] = [];
 
@@ -608,7 +609,6 @@ export function LibraryScreen(): React.JSX.Element {
     nodeUdn,
     showToast,
     showNotice,
-    queueFailed: QUEUE_FAILED,
     setPlaylistPicker,
     late: selectionLate,
   });
@@ -1081,7 +1081,7 @@ export function LibraryScreen(): React.JSX.Element {
               (rawContainerCount > 1 || (!albumNode && rawTrackCount > 1)) && (
                 <SortChip
                   sorts={SORTS}
-                  neutral="server"
+                  neutral={DEFAULT_SETTINGS.librarySort}
                   value={librarySort}
                   reversed={librarySortReversed}
                   onChange={(librarySort) => void saveSettings({ librarySort })}
