@@ -1,5 +1,5 @@
 import { knownServerHost } from "../media/upnpBrowser";
-import { loggedFetch } from "../netlog";
+import { loggedFetch, USER_AGENT } from "../netlog";
 import { allowed, localOnly, streamerCommand } from "./fetchGuard";
 import { askPaused, pauseOfUrl } from "./servicePause";
 import { mediaType } from "@shared/keys";
@@ -93,7 +93,6 @@ export function whyMissing(raw: string): PictureMiss | null {
 export interface PictureLimits {
   maxBytes: number;
   timeoutMs: number;
-  headers?: Record<string, string>;
   /** Shown in the requests console (the renderer's own asks); the thumbnail cache's origin
    *  fetches on the local network are not, or a first browse would fill it. A hop to the
    *  internet always is. */
@@ -280,7 +279,10 @@ async function fetchHops(
   let url = start;
   const signal = AbortSignal.timeout(limits.timeoutMs);
   const deadline = Date.now() + limits.timeoutMs;
-  const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
+  // the app's own User-Agent, as every lookup sends: Wikimedia refuses a generic one, and a
+  // media server is none the worse for it
+  const headers = { "User-Agent": USER_AGENT };
+  const init: RequestInit = { signal, redirect: "manual", headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (streamerCommand(url) || !(await allowed(url, trusted))) return miss("not allowed");
     const here = url;

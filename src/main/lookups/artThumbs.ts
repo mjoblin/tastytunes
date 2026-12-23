@@ -3,7 +3,6 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
 import { thumbKey } from "@shared/artUrl";
-import { USER_AGENT } from "../netlog";
 import { fetchPicture } from "./artFetch";
 import { mediaType } from "@shared/keys";
 
@@ -176,9 +175,6 @@ export async function fetchOrigin(
     const got = await fetchPicture(url, trusted, {
       maxBytes: ORIGIN_MAX_BYTES,
       timeoutMs: 20_000,
-      // the app's own User-Agent, as every lookup sends: Wikimedia refuses a generic one (the
-      // artist photos, 2026-10-11), and a media server is none the worse for it
-      headers: { "User-Agent": USER_AGENT },
       logged: false,
     });
     return got ? { raw: got.bytes, type: got.type } : null;

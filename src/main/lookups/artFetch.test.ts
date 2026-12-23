@@ -8,20 +8,24 @@ vi.mock("./fetchGuard", async (importActual) => ({
   localOnly: (host: string) => host.startsWith("192.168."),
 }));
 vi.mock("../netlog", () => ({
+  USER_AGENT: "TastyTunes/test",
   loggedFetch: (_scope: string, url: string, init: RequestInit) => fetch(url, init),
 }));
 
 let fetchPicture: typeof import("./artFetch").fetchPicture;
 let asked: string[] = [];
 let status = 404;
+let named: Array<string | null> = [];
 const limits = { maxBytes: 1_000_000, timeoutMs: 5_000, logged: false };
 const trusted = (): boolean => false;
 
 beforeEach(async () => {
   asked = [];
   status = 404;
-  vi.stubGlobal("fetch", (url: string | URL) => {
+  named = [];
+  vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => {
     asked.push(String(url));
+    named.push(new Headers(init?.headers).get("user-agent"));
     return Promise.resolve(new Response(status === 200 ? "x" : null, { status }));
   });
   vi.resetModules();
@@ -30,6 +34,14 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("a picture's request", () => {
+  it("names the app, to the internet and on the local network", async () => {
+    await fetchPicture("https://upload.wikimedia.org/a.jpg", trusted, limits);
+    await fetchPicture("http://192.168.1.20:8050/art/12.jpg", trusted, limits);
+    expect(named).toEqual(["TastyTunes/test", "TastyTunes/test"]);
+  });
 });
 
 describe("a picture that isn't there", () => {
