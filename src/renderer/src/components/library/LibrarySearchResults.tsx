@@ -113,8 +113,11 @@ export function LibrarySearchResults({
     const lines: SearchLine[] = [];
     const section = (key: string, text: string, list: MediaNode[], containers: boolean): void => {
       if (list.length === 0) return;
-      // across libraries a kind's label sits tight under its library's heading
-      const label = crossMode ? "klabel" : lines.length === 0 ? "label0" : "label";
+      // the first kind sits tight under its library's heading, or at the top; any other stands
+      // clear of the list it follows
+      const above = lines.at(-1)?.kind;
+      const label =
+        above == null ? "label0" : above === "group0" || above === "group" ? "klabel" : "label";
       lines.push({ kind: label, key: `${key}-l`, text, overCards: containers && cards });
       if (containers && cards) {
         for (let i = 0; i < list.length; i += searchCols)
