@@ -21,7 +21,7 @@ import { isAlbumClass } from "@/lib/media";
 import { MediaArt } from "@/components/media/MediaArt";
 import { ArtistArt } from "@/components/media/ArtistArt";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { Chip, GAP_BETWEEN, GAP_WITHIN } from "@/components/chrome/Chrome";
+import { Chip, GAP_BETWEEN, GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { SortChip } from "@/components/controls/SortChip";
 import { letterOf } from "./albumOrder";
 import { ViewOptions } from "./ViewOptions";
@@ -956,7 +956,7 @@ export function ArtistsLens({
                   discGroups(albumTracks ?? looseTracks ?? []).map((g, gi) => (
                     <div key={g.disc ?? `d${gi}`}>
                       {g.disc != null && (
-                        <div className="microlabel px-1 pt-3 pb-1" data-disc-divider>
+                        <div className={listHeading("disc")} data-disc-divider>
                           Disc {g.disc}
                         </div>
                       )}

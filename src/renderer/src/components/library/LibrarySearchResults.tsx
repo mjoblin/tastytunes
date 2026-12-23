@@ -3,6 +3,7 @@
 // and from the keyboard one Tab stop across them. Always rendered, so its windowing and its keyed
 // spot live as long as the screen does (a result entered and the query crumb back find the list
 // as it was); it draws nothing until there are results to show. The item wiring is the screen's.
+import { cardsHeading, listHeading } from "@/components/chrome/Chrome";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { HardDrive, Usb } from "lucide-react";
 import type { MediaNode, MediaServerInfo } from "@shared/model";
@@ -25,7 +26,7 @@ type SearchLine =
       key: string;
       group: { udn: string; serverName: string; total: number };
     }
-  | { kind: "label0" | "label" | "klabel"; key: string; text: string }
+  | { kind: "label0" | "label" | "klabel"; key: string; text: string; overCards: boolean }
   | { kind: "cards0" | "cards"; key: string; nodes: MediaNode[] }
   | { kind: "crow" | "track"; key: string; node: MediaNode; list: MediaNode[]; index: number };
 
@@ -114,7 +115,7 @@ export function LibrarySearchResults({
       if (list.length === 0) return;
       // across libraries a kind's label sits tight under its library's heading
       const label = crossMode ? "klabel" : lines.length === 0 ? "label0" : "label";
-      lines.push({ kind: label, key: `${key}-l`, text });
+      lines.push({ kind: label, key: `${key}-l`, text, overCards: containers && cards });
       if (containers && cards) {
         for (let i = 0; i < list.length; i += searchCols)
           lines.push({
@@ -184,9 +185,9 @@ export function LibrarySearchResults({
     estimate: {
       group0: 36,
       group: 56,
-      label0: 30,
-      label: 42,
-      klabel: 30,
+      label0: 36,
+      label: 48,
+      klabel: 36,
       cards0: presetCardSize + 60,
       cards: presetCardSize + 52 + presetGap,
       crow: 57,
@@ -280,7 +281,9 @@ export function LibrarySearchResults({
         <div
           key={line.key}
           {...attrs}
-          className={cx("microlabel pb-0.5 px-1", line.kind === "label" ? "pt-5" : "pt-2")}
+          className={(line.overCards ? cardsHeading : listHeading)(
+            line.kind === "label" ? "next" : "first",
+          )}
         >
           {line.text}
         </div>

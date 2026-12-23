@@ -4,6 +4,7 @@
 // wiring, a container's card or row and a track's row, stays the screen's and comes in, so a
 // browsed item, a lens's and a search result are the one row.
 import type { MediaNode } from "@shared/model";
+import { cardsHeading, listHeading } from "@/components/chrome/Chrome";
 import { discGroups, performerLine } from "@shared/model";
 import { cx } from "@/lib/format";
 import { keyedEvent } from "@/lib/menuAt";
@@ -121,21 +122,20 @@ export function LibraryFolders({
   containerItem: ContainerItem;
 }): React.JSX.Element {
   if (!artistFolder) return <ContainerGrid list={containers} {...grid} />;
+  const heading = grid.cards ? cardsHeading : listHeading;
   const albums = containers.filter((c) => isAlbumClass(c.upnpClass));
   const other = containers.filter((c) => !isAlbumClass(c.upnpClass));
   return (
     <>
       {albums.length > 0 && (
         <>
-          <div className="microlabel pb-0.5 px-1 pt-2">Albums</div>
+          <div className={heading("first")}>Albums</div>
           <ContainerGrid list={albums} label="Albums" {...grid} />
         </>
       )}
       {other.length > 0 && (
         <>
-          <div className={cx("microlabel pb-0.5 px-1", albums.length > 0 ? "pt-5" : "pt-2")}>
-            Folders
-          </div>
+          <div className={heading(albums.length > 0 ? "next" : "first")}>Folders</div>
           <ContainerGrid list={other} {...grid} />
         </>
       )}
@@ -177,9 +177,7 @@ export function LibraryTracks({
   return (
     <>
       {artistNode && (
-        <div className={cx("microlabel pb-0.5 px-1", containers.length > 0 ? "pt-5" : "pt-2")}>
-          Tracks
-        </div>
+        <div className={listHeading(containers.length > 0 ? "next" : "first")}>Tracks</div>
       )}
       <KeyedList
         label="Tracks"
@@ -206,7 +204,7 @@ export function LibraryTracks({
             {(albumNode ? discGroups(tracks) : [{ disc: null, tracks }]).map((g, gi) => (
               <div key={g.disc ?? `d${gi}`}>
                 {g.disc != null && (
-                  <div className="microlabel px-2 pt-3 pb-1" data-disc-divider>
+                  <div className={cx(listHeading("disc"), "ml-1")} data-disc-divider>
                     Disc {g.disc}
                   </div>
                 )}

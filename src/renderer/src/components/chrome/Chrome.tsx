@@ -28,6 +28,20 @@ export const GAP_WITHIN = "gap-1.5";
 export const GAP_BETWEEN = "gap-x-3 gap-y-1.5";
 
 /**
+ * A HEADING OVER A LIST'S ROWS (0.19.0): 8px above its first row, so the row's highlight never
+ * meets the words, which each heading had set for itself at 2, 4 or 8. Above it, more than below,
+ * so it belongs to its own list: "first" opens a page, "next" follows another list, "disc" parts
+ * one list's discs, "none" where the page sets it. A heading over cards has the same 8px from the
+ * grid's own top.
+ */
+export const listHeading = (above: "first" | "next" | "disc" | "none"): string =>
+  cx("microlabel px-1 pb-2", ABOVE_HEADING[above]);
+const ABOVE_HEADING = { first: "pt-2", next: "pt-5", disc: "pt-4", none: "" };
+/** Over a grid of cards, whose own top is the 8px. */
+export const cardsHeading = (above: "first" | "next" | "none"): string =>
+  cx("microlabel px-1", ABOVE_HEADING[above]);
+
+/**
  * A CHIP ON A CARD'S PICTURE (0.13.0-rc.3, circles everywhere): the ⋯, the heart, the playing and
  * tuning status, a preset's volume and repair. Round, as the big pictures' chips are (Now
  * Playing's art, the artist page's picture), and one size, 32px, the controls' height; solid where

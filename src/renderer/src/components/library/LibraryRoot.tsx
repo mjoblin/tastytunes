@@ -1,3 +1,4 @@
+import { cardsHeading } from "@/components/chrome/Chrome";
 import { Disc3, HardDrive, Loader2, Music2, Usb, Users } from "lucide-react";
 import type { MediaServerInfo } from "@shared/model";
 import { tt } from "@/api";
@@ -230,9 +231,7 @@ export function LibraryRoot({
         if (group.length === 0) return null;
         return (
           <div key={kind}>
-            <div className="microlabel mb-0.5 px-1">
-              {kind === "usb" ? "USB drives" : "Servers"}
-            </div>
+            <div className={cardsHeading("none")}>{kind === "usb" ? "USB drives" : "Servers"}</div>
             <KeyedList
               label={kind === "usb" ? "USB drives" : "Servers"}
               grid

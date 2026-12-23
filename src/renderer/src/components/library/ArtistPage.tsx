@@ -18,7 +18,7 @@ import {
   type LensActions,
 } from "@/components/library/lenses/lensShared";
 import { SortChip } from "@/components/controls/SortChip";
-import { GAP_WITHIN } from "@/components/chrome/Chrome";
+import { GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { useStore } from "@/store";
 import {
@@ -101,7 +101,7 @@ export function ArtistPage({
     return pool ? albumOfTrack(t, pool) : null;
   };
   const label = (text: string, first: boolean): React.JSX.Element => (
-    <div className={cx("microlabel pb-0.5 px-1", first ? "pt-2" : "pt-6")}>{text}</div>
+    <div className={listHeading(first ? "first" : "next")}>{text}</div>
   );
   return (
     <div data-artist-page={name}>

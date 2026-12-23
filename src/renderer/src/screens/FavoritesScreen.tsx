@@ -49,7 +49,13 @@ import { favoriteAct, favoriteHasRoute, type FavoriteActResult } from "@/lib/fav
 import { flashTarget } from "@/lib/scroll";
 import { playingStationName, stationMenuItems } from "@/lib/radio";
 import { useStationTuning } from "@/hooks/useStationTuning";
-import { ScreenTitle, GAP_BETWEEN, pageEdges } from "@/components/chrome/Chrome";
+import {
+  cardsHeading,
+  listHeading,
+  ScreenTitle,
+  GAP_BETWEEN,
+  pageEdges,
+} from "@/components/chrome/Chrome";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { lensIndexOf, useLensIndex } from "@/components/library/lenses/useLensIndex";
@@ -429,7 +435,7 @@ export function FavoritesScreen(): React.JSX.Element {
 
           {shownStations.length > 0 && (
             <>
-              <div className="microlabel mt-2 mb-2 px-1">Stations</div>
+              <div className={listHeading("first")}>Stations</div>
               {/* FROM THE KEYBOARD (0.14.0): each kind one Tab stop, Enter plays or
                   opens as a click does, "." a favorite's More menu */}
               <KeyedList
@@ -477,7 +483,7 @@ export function FavoritesScreen(): React.JSX.Element {
 
           {shownAlbums.length > 0 && (
             <>
-              <div className="microlabel mt-5 mb-1 px-1">Albums</div>
+              <div className={cardsHeading("next")}>Albums</div>
               <KeyedList
                 label="Albums"
                 grid
@@ -549,7 +555,7 @@ export function FavoritesScreen(): React.JSX.Element {
 
           {shownTracks.length > 0 && (
             <>
-              <div className="microlabel mt-5 mb-2 px-1">Tracks</div>
+              <div className={listHeading("next")}>Tracks</div>
               <KeyedList
                 label="Tracks"
                 count={shownTracks.length}

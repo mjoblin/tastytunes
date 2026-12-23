@@ -33,7 +33,7 @@ import { cx, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/format";
 import { CLEAR_RECENTS } from "@/lib/recents";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { HeaderChip, ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
+import { HeaderChip, listHeading, ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import { HistoryTimeline, filterEvents } from "@/components/history/HistoryTimeline";
 import { HistoryStats } from "@/components/history/HistoryStats";
 import { HistoryRediscover } from "@/components/history/HistoryRediscover";
@@ -385,7 +385,7 @@ export function HistoryScreen(): React.JSX.Element {
                       )}
                       {days.map((day) => (
                         <div key={day.label}>
-                          <div className="microlabel mb-2 px-1">{day.label}</div>
+                          <div className={listHeading("none")}>{day.label}</div>
                           <div className="space-y-1 divide-y divide-edge/50">
                             {day.blocks.map((block) =>
                               grouped && block.session != null ? (

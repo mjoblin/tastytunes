@@ -217,6 +217,20 @@ export const ONE_HOME = [
     },
   },
   {
+    // a heading over a list set its own space above the rows, at 2, 4 or 8 px
+    id: "list-heading-space",
+    selector:
+      "Literal[value=/\\bmicrolabel\\b(?=.*\\bpx-[12](?![.\\d])).*\\b(pb|mb)-(0\\.5|1)\\b/]",
+    files: ["^src/renderer/src/(screens|components/(library|search|history))/"],
+    allow: [String.raw`/history/HistoryTimeline\.tsx$`],
+    message:
+      "A heading over rows is listHeading, over cards cardsHeading (chrome/Chrome): one space",
+    bad: {
+      file: `${R}components/library/ArtistPage.tsx`,
+      code: "const h = <div className='microlabel pb-0.5 px-1 pt-2' />;",
+    },
+  },
+  {
     // the app's one text field: its look written out at nine fields was nine places to change it
     id: "field-one-look",
     selector: "JSXOpeningElement[name.name='input'] Literal[value=/\\bfocus:ring-edge2\\b/]",
