@@ -303,6 +303,7 @@ export function AlbumsLens({
   );
   const keys = useListKeys({
     count: tiles.length,
+    picked: selA.size === 0 ? null : (i) => selA.has(tileKeys[i]),
     columns: cards ? cols : undefined,
     step:
       cards && rowsOfGrid.headedRow != null

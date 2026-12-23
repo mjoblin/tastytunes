@@ -458,6 +458,13 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
   };
   const keys = useListKeys({
     count: albums ? groups.length : items.length,
+    picked:
+      selected.size === 0
+        ? null
+        : (i) =>
+            (albums ? (groups[i]?.items ?? []) : items.slice(i, i + 1)).some(
+              (t) => t.id != null && selected.has(t.id),
+            ),
     columns: cards ? () => gridColumnsOf(cardGridRef.current) : undefined,
     initial: () =>
       albums
@@ -1516,6 +1523,7 @@ function QueueRow({
       {...listItem}
       data-queue-id={item.id}
       data-queue-current={isCurrent || undefined}
+      aria-current={(isCurrent && sourceActive) || undefined}
       data-selected={selected || undefined}
       {...(bodyDrag ? listeners : {})}
       className={cx(
@@ -1678,6 +1686,7 @@ function QueueCard({
       }}
       data-queue-id={item.id}
       data-queue-current={isCurrent || undefined}
+      aria-current={(isCurrent && sourceActive) || undefined}
       data-selected={selected || undefined}
       style={
         staticDrag

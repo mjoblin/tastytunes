@@ -379,6 +379,7 @@ export function ArtistsLens({
   });
   const trackKeys = useListKeys({
     count: visibleTracks.length,
+    picked: selT.size === 0 ? null : (i) => selT.has(nodeKey(visibleTracks[i])),
     onEnter: (i, el) => {
       const t = visibleTracks[i];
       if (t && !trackRowClick(t, keyedEvent(el))) actions.playTrack(t, el);

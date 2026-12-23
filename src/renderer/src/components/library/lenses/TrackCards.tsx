@@ -67,6 +67,7 @@ export function TrackCards({
   // (it plays), "." its More menu
   const keys = useListKeys({
     count: tracks.length,
+    picked: selected.size === 0 ? null : (i) => selected.has(nodeKey(tracks[i])),
     columns: cols,
     onEnter: (i, el) => {
       const t = tracks[i];
