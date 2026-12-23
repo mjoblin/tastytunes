@@ -9,7 +9,7 @@ import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { useHeldAsk } from "./useSettledAsk";
 
 /**
  * SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, the Album tab, from the architecture calls): the library's
@@ -33,25 +33,15 @@ export function SoundsLike({
     SOUNDS_LIKE_CALM_MS,
   );
   const key = copyId(copy);
-  const [got, setGot] = useState<{ of: string; near: Near | null } | null>(null);
-  const latest = useRef({ subject, copy });
-  // kept current before the ask below runs (effects run in the order they're declared)
-  useEffect(() => {
-    latest.current = { subject, copy };
-  });
-  useEffect(() => {
-    const ref = releaseRefOf(latest.current.subject, latest.current.copy);
-    if (!key || !ref) return;
-    let stale = false;
-    void answeredOrHad("sounds-like", key, tt.soundsLike(ref)).then((near) => {
-      if (!stale) setGot({ of: key, near });
-    });
-    return () => {
-      stale = true;
-    };
-  }, [key, analysisEpoch]);
-  // had before (lib/rememberedAnswers): drawn at once while asked again
-  const found = got?.of === key ? got.near : (recall<Near>("sounds-like", key) ?? null);
+  const found = useHeldAsk<Near>(
+    "sounds-like",
+    key,
+    () => {
+      const ref = releaseRefOf(subject, copy);
+      return ref ? tt.soundsLike(ref) : Promise.resolve(null);
+    },
+    analysisEpoch,
+  );
   if (!found || found.near.length === 0) return null;
   return (
     <section

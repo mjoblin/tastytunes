@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
 import type { LineageLine, TrackInfo } from "@shared/model";
 import { mbIdIn } from "@shared/mbid";
 import { tt } from "@/api";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import type { LinerSubject } from "./useLinerSubject";
 import { PersonLink } from "./PersonLink";
+import { useSettledAsk } from "./useSettledAsk";
 
 /**
  * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's credits: where the
@@ -11,9 +11,18 @@ import { PersonLink } from "./PersonLink";
  * lookups/lineage: one request by its id when someone looks, kept), and whether it is a cover,
  * from how it performs its song (its notes). A recording with none shows nothing.
  */
-export function Lineage({ info }: { info: TrackInfo }): React.JSX.Element | null {
+export function Lineage({
+  info,
+  subject,
+}: {
+  info: TrackInfo;
+  /** What the screen shows: asked once it has settled (useSettledAsk). */
+  subject: LinerSubject;
+}): React.JSX.Element | null {
   const id = mbIdIn(info.musicbrainzUrl, "recording");
-  const lines = useLineage(id);
+  const lines = useSettledAsk<LineageLine[]>("lineage", subject, id, () =>
+    id ? tt.trackLineage(id) : Promise.resolve(null),
+  );
   const cover = info.performance?.includes("cover")
     ? info.writing.length
       ? `A cover of a song written by ${names(info.writing.map((w) => w.name))}`
@@ -60,22 +69,4 @@ function names(all: readonly string[]): string {
   return list.length <= 1
     ? (list[0] ?? "")
     : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-}
-
-/** The recording's lineage from main, asked once an id. */
-function useLineage(id: string | null): LineageLine[] | null {
-  const [got, setGot] = useState<{ id: string; lines: LineageLine[] | null } | null>(null);
-  useEffect(() => {
-    if (!id) return;
-    let live = true;
-    void answeredOrHad("lineage", id, tt.trackLineage(id)).then((lines) => {
-      if (live) setGot({ id, lines });
-    });
-    return () => {
-      live = false;
-    };
-  }, [id]);
-  if (!id) return null;
-  // had before (lib/rememberedAnswers): drawn at once while asked again
-  return got?.id === id ? got.lines : (recall<LineageLine[]>("lineage", id) ?? null);
 }

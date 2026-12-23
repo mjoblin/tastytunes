@@ -224,7 +224,7 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
-      {info && <Lineage info={info} />}
+      {info && <Lineage info={info} subject={subject} />}
       {live && <LyricsFollowing />}
     </Part>
   );
