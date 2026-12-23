@@ -129,6 +129,8 @@ export class DeviceManager {
   /** Presets whose last recall came to nothing, until recalled again: the windows' deadPresets,
    *  kept here too for another screen's presets (app/display, shared/litPresets). */
   private deadPresets: number[] = [];
+  /** The streamer they are presets of. */
+  private deadPresetsOn: string | null = null;
   private mcpStatus: McpStatus = { running: false, url: null, error: null };
   private missedSchedule: MissedSchedule | null = null;
   private mediaIndexStatuses: MediaIndexStatus[] = [];
@@ -258,6 +260,7 @@ export class DeviceManager {
     onDead: (id) => {
       listeningRecord.recallCameToNothing(id);
       if (!this.deadPresets.includes(id)) this.deadPresets = [...this.deadPresets, id];
+      this.deadPresetsOn = this.socket?.host ?? null;
       this.push({ kind: "presetRecallDead", id });
     },
   });
@@ -277,6 +280,10 @@ export class DeviceManager {
     this.demo = opts?.demo === true;
     // A recall remembered from one device means nothing on another.
     this.setRecalledPreset(null);
+    // nor does a preset that loaded nothing there: another streamer's preset in its slot wore the
+    // mark, and its lamp stayed dark while it played
+    if (this.deadPresetsOn !== host)
+      for (const id of this.deadPresets.splice(0)) this.push({ kind: "presetDeadCleared", id });
     // A timer armed for one device must never act on another, nor a fade one began (0.16.0-rc.8:
     // a schedule's fade-in went on writing its steps to the streamer switched to)
     if (this.socket && this.socket.host !== host) {
