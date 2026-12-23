@@ -39,6 +39,7 @@ import { getSettings, moveSecrets, updateSettings } from "./data/persist";
 import { LOGIN_ARG, openedAtLogin, startsInTray } from "./app/loginItem";
 import { listeningRecord } from "./data/listeningRecord";
 import { registerIpc } from "./ipc";
+import { removeRetiredFiles } from "./lookups/retiredFiles";
 import { artistPrefetchAfterIndex, startArtistPrefetch } from "./lookups/artistPrefetch";
 import { albumMatchPassAfterIndex, startAlbumMatchPass } from "./lookups/albumMatchPass";
 import { flushArtThumbs } from "./lookups/artThumbs";
@@ -104,6 +105,7 @@ if (!gotLock) {
       } catch (e) {
         console.error("the update check couldn't start:", e);
       }
+      removeRetiredFiles();
       // the tokens into the secrets store before any window opens, so none ever receives one
       await moveSecrets();
       denyPermissionsByDefault();
