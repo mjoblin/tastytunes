@@ -47,7 +47,9 @@ const covers = new EntryStore<string, null>({
 });
 registerCache(covers);
 const COVER = 640;
-const FETCH_MS = 8000;
+/** The copy waits out a cover the streamer is refusing (artFetch's HOLD_RETRY_MS, some twenty
+ *  seconds): its landing is what tells every screen, which show the next best meanwhile. */
+const FETCH_MS = 30_000;
 /** How long after a track is logged its cover is fetched: past the startup burst, well inside
  *  the time a restart can take the URL away (2026-09-15: three seconds plus the cache's write
  *  delay lost a cover to a restart five seconds after the track began). */
@@ -141,6 +143,7 @@ export function captureRecentArt(
         maxBytes: 8 * 1024 * 1024,
         timeoutMs: FETCH_MS,
         logged: false,
+        patient: true,
       });
       // null for a retired id too: the streamer serves only the current track's cover and
       // answers 400 (or 500) for any earlier one. Expected in the ordinary course of a session

@@ -70,6 +70,7 @@ async function sleeveFile(url: string): Promise<string | null> {
       maxBytes: MAX_SLEEVE_BYTES,
       timeoutMs: 8_000,
       logged: false,
+      patient: true,
     });
     if (!picture) return null;
     const dir = join(app.getPath("userData"), "cache", "nowplaying");

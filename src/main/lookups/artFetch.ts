@@ -98,6 +98,9 @@ export interface PictureLimits {
    *  fetches on the local network are not, or a first browse would fill it. A hop to the
    *  internet always is. */
   logged: boolean;
+  /** Nothing on screen waits for it, so a held cover the streamer is refusing gets all the time
+   *  given (holdPicture). */
+  patient?: boolean;
 }
 
 type Picture = { bytes: Buffer; type: string };
@@ -128,12 +131,25 @@ export function pictureTimeMs(raw: string, usual: number): number {
  * than "gone" (HOLD_RETRY_MS); every fetchPicture of a held address waits on that one answer
  * instead of asking the streamer. The last HELD_MAX are kept: a page opened mid-track, and an ask
  * for the cover being left while the track changes, are answered from them.
+ *
+ * A SCREEN WAITS A MOMENT, NOT THE WHOLE TWENTY SECONDS (0.19.0): once the streamer has refused a
+ * cover for HOLD_WAIT_MS, whoever would show it is told it isn't here, and shows the next best (a
+ * copy, the album's from the archive: lookups/passingCover) while the asks go on; it showed
+ * nothing until they were spent. The app's own copy of the cover waits them out (`patient`), and
+ * its landing tells every screen, so the streamer's picture still wins.
  */
 const HELD_MAX = 4;
 /** When a held ask that failed is made again: about twenty seconds in all. */
-export const HOLD_RETRY_MS = [700, 2_000, 5_000, 12_000] as const;
+export const HOLD_RETRY_MS = [700, 1_500, 2_500, 4_000, 5_000, 6_000] as const;
+/** How long after its first refusal a held cover is waited for by whoever would show it. */
+export const HOLD_WAIT_MS = 3_000;
 const HOLD_LIMITS: PictureLimits = { maxBytes: 16 * 1024 * 1024, timeoutMs: 8_000, logged: false };
-const held = new Map<string, Promise<Picture | null>>();
+interface Held {
+  answer: Promise<Picture | null>;
+  /** Settles HOLD_WAIT_MS after the streamer first refused it; never while it hasn't. */
+  refused: Promise<null>;
+}
+const held = new Map<string, Held>();
 
 /** Ask for a passing cover now and hold the answer for every later fetchPicture of `raw`. */
 export function holdPicture(raw: string, trusted: (hostname: string) => boolean): void {
@@ -143,6 +159,10 @@ export function holdPicture(raw: string, trusted: (hostname: string) => boolean)
     held.set(raw, have);
     return;
   }
+  let refuse = (): void => {};
+  const refused = new Promise<null>((r) => {
+    refuse = () => void setTimeout(() => r(null), HOLD_WAIT_MS).unref?.();
+  });
   const ask = async (): Promise<Picture | null> => {
     for (let n = 0; ; n++) {
       const got = await fetchOnce(raw, trusted, HOLD_LIMITS).catch(() => null);
@@ -151,26 +171,30 @@ export function holdPicture(raw: string, trusted: (hostname: string) => boolean)
       const why = failures.get(raw) ?? "";
       if (n >= HOLD_RETRY_MS.length || /^(answered 4\d\d|not there|not allowed)/.test(why))
         return null;
+      if (n === 0) refuse();
       await new Promise((r) => setTimeout(r, HOLD_RETRY_MS[n]).unref?.());
     }
   };
   const answer: Promise<Picture | null> = ask().then((got) => {
     // a hold that came to nothing lets go, so the address is asked as any other
-    if (!got && held.get(raw) === answer) held.delete(raw);
+    if (!got && held.get(raw)?.answer === answer) held.delete(raw);
     return got;
   });
-  held.set(raw, answer);
+  held.set(raw, { answer, refused });
   while (held.size > HELD_MAX) held.delete(held.keys().next().value!);
 }
 
-/** The held answer, or null once `ms` has passed without one. */
-function heldWithin(answer: Promise<Picture | null>, ms: number): Promise<Picture | null> {
+/** The held answer, or null once `ms` has passed without one or, to whoever isn't patient, once the
+ *  streamer has refused it a while. */
+function heldWithin(hold: Held, ms: number, patient: boolean): Promise<Picture | null> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<null>((r) => {
     timer = setTimeout(() => r(null), ms);
     timer.unref?.();
   });
-  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+  return Promise.race([hold.answer, late, ...(patient ? [] : [hold.refused])]).finally(() =>
+    clearTimeout(timer),
+  );
 }
 
 /** A picture from `raw`, checked at every hop, capped, and typed; null for anything else. A held
@@ -189,7 +213,7 @@ export async function fetchPicture(
       return null;
     }
     if (!(await allowed(url, trusted))) return noteFailure(raw, "not allowed");
-    const got = await heldWithin(hold, limits.timeoutMs);
+    const got = await heldWithin(hold, limits.timeoutMs, limits.patient === true);
     if (got && got.bytes.length > limits.maxBytes) return noteFailure(raw, "too big");
     if (got || held.get(raw) === hold) return got;
     // the hold came to nothing and let go: asked as any other
