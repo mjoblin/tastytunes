@@ -1111,6 +1111,37 @@ describe("Display on other screens' server", () => {
     expect(plain.bytes.toString("utf8")).toBe("js");
   });
 
+  it("writes why a page failed in the log, a line at a time and only a few", async () => {
+    const { get, logged, server } = await rig({});
+    const say = (why: unknown, headers: Record<string, string> = {}, from = cookie) =>
+      get("/api/failed", {
+        method: "POST",
+        cookie: `${from}; tt_screen=${SCREEN}`,
+        headers: {
+          origin: `http://127.0.0.1:${server.port}`,
+          "x-tastytunes": "failed",
+          "content-type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify({ why }),
+      });
+    const lines = (): string[] => logged.filter((l) => l.includes("page failed"));
+    expect((await say(`TypeError: no\n\u0007 station ${"x".repeat(900)}`)).status).toBe(200);
+    expect(lines()[0]).toMatch(
+      /^a second screen's page failed and is loading again: TypeError: no station x+$/,
+    );
+    expect(lines()[0].length).toBeLessThan(500);
+    // nothing from a page without the address, another site's, or in another shape
+    expect((await say("a", {}, "tt_display=wrong")).status).toBe(401);
+    expect((await say("a", { origin: "http://elsewhere.example" })).status).toBe(403);
+    expect((await say("a", { "x-tastytunes": "read" })).status).toBe(403);
+    expect((await say({ a: 1 })).status).toBe(400);
+    expect((await say("two")).status).toBe(200);
+    expect((await say("three")).status).toBe(200);
+    expect((await say("four")).status).toBe(429);
+    expect(lines()).toHaveLength(3);
+  });
+
   it("notes the index's album and artist pictures for a page, never a track's own", async () => {
     const pools = [
       {

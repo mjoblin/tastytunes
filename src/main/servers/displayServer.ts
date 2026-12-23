@@ -56,7 +56,8 @@ import { hostAllowed } from "./hostCheck";
  * browser on the local network, on its own port, for a tablet or another computer beside the
  * hi-fi. GET and the live channel, ONE WRITE ROUTE (POST /api/control): a fixed list of verbs
  * (shared/displayControl), from a screen the app has allowed, and ONE READ ROUTE (POST /api/read):
- * the Liner Notes screen's questions, nothing else reachable. No GET changes anything.
+ * the Liner Notes screen's questions, nothing else reachable. A page that failed says why in the
+ * app's log (POST /api/failed). No GET changes anything.
  *
  * - A TOKEN in the address (the one Settings shows): the first visit presents it as ?t=, the
  *   server answers with a cookie and sends the browser to the bare address, so the token never
@@ -170,6 +171,12 @@ export const READ_WAITING = 12;
  *  screen's own count. A browser asks six at a time, so four screens at their busiest fit; past
  *  that a lookup is answered busy, and its part stays empty until the screen next asks for it. */
 export const READ_WAITING_ALL = 24;
+/** Where a page that failed says why, as it loads again (display/reload); its header "failed". */
+export const FAILED_PATH = "/api/failed";
+/** Its body, and what of it the log keeps: a line, from a screen at most so often. */
+const MAX_FAILED_BODY = 8192;
+const FAILED_SAID = 400;
+export const FAILED_RATE = { count: 3, ms: 10 * 60_000 } as const;
 /** A page's read whose handler failed is said in the app's log once in this long for each read
  *  (each line a push to every window and a file append), its arguments already checked at the door. */
 const READ_FAIL_SAID_MS = 60_000;
@@ -663,9 +670,10 @@ export class DisplayServer {
     // handler's failure, read below)
     let admitted = false;
     try {
-      // the one write route and the one read route, with their own checks
+      // the one write route, the one read route and a failed page's word, with their own checks
       if (req.method === "POST" && req.url === CONTROL_PATH) return await this.control(req, res);
       if (req.method === "POST" && req.url === READ_PATH) return await this.read(req, res);
+      if (req.method === "POST" && req.url === FAILED_PATH) return await this.failed(req, res);
       if (req.method !== "GET" && req.method !== "HEAD") {
         this.base(res, 405, { allow: "GET, HEAD" });
         return void res.end();
@@ -862,12 +870,31 @@ export class DisplayServer {
     this.pushControl();
   }
 
-  /** A page's POST past the checks its two routes share (the header comment's list, to the
+  /** A PAGE THAT FAILED SAYS WHY (0.19.0): a tablet has no console anyone opens, so a page that
+   *  drew nothing and loaded itself again left no trace anywhere. One line in the app's log, from
+   *  a screen that holds the address, in printable characters, cut to a line's length and at most
+   *  a few in ten minutes from every screen together. */
+  private async failed(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!(await this.admit(req, res, "failed"))) return;
+    const body = (await bodyOf(req, MAX_FAILED_BODY)) as { why?: unknown } | null;
+    if (typeof body?.why !== "string") return this.refuse(res, 400);
+    if (!this.within(["failed"], [FAILED_RATE])) return this.refuse(res, 429);
+    const why = body.why
+      .replace(/[^\p{L}\p{N}\p{P}\p{S} ]+/gu, " ")
+      .replace(/ {2,}/g, " ")
+      .trim();
+    this.deps.log(
+      `a second screen's page failed and is loading again: ${why.slice(0, FAILED_SAID)}`,
+    );
+    this.json(res, { heard: true });
+  }
+
+  /** A page's POST past the checks its routes share (the header comment's list, to the
    *  screen's id): the screen, or null once it is refused. */
   private async admit(
     req: IncomingMessage,
     res: ServerResponse,
-    route: "control" | "read",
+    route: "control" | "read" | "failed",
   ): Promise<string | null> {
     const no = (status: number): null => {
       this.refuse(res, status);
