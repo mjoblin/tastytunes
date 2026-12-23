@@ -1,8 +1,10 @@
+import { writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import type { Plugin } from 'vite'
+import { dependencyDirs, noticesFor, packageDirOf } from './scripts/third-party-notices.mjs'
 
 // THE PRODUCTION PAGE'S CSP (0.12.0-rc.2). index.html carries the dev server's
 // policy (its React refresh preamble is an inline script, its hot reload a WebSocket); the built
@@ -27,6 +29,30 @@ const productionCsp = (): Plugin => ({
   }
 })
 
+// THE THIRD-PARTY NOTICES (scripts/third-party-notices.mjs), written beside the built pages from
+// the packages whose modules and fonts are in them, so none is missed when one is added
+const thirdPartyNotices = (): Plugin => {
+  const bundled = new Set<string>()
+  const add = (id: string): void => {
+    const dir = packageDirOf(id)
+    if (dir != null) bundled.add(dir)
+  }
+  return {
+    name: 'third-party-notices',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      for (const part of Object.values(bundle))
+        if (part.type === 'chunk') Object.keys(part.modules).forEach(add)
+        else part.originalFileNames.forEach((f) => add(resolve('src/renderer', f)))
+      const beside = dependencyDirs(resolve('.'))
+      writeFileSync(
+        resolve('out/THIRD-PARTY-NOTICES.txt'),
+        noticesFor([...bundled, ...beside, resolve('node_modules/electron')])
+      )
+    }
+  }
+}
+
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
@@ -48,15 +74,19 @@ export default defineConfig({
     }
   },
   renderer: {
+    esbuild: { keepNames: true },
     resolve: {
       alias: {
         '@': resolve('src/renderer/src'),
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react(), tailwindcss(), productionCsp()],
+    plugins: [react(), tailwindcss(), productionCsp(), thirdPartyNotices()],
     // two pages: the app's windows (index.html) and Display on other screens (display.html)
     build: {
+      // smaller for a tablet to fetch over Wi-Fi and for the window to read; names are kept, so an
+      // error in the app's log still says where it came from
+      minify: 'esbuild',
       rollupOptions: {
         input: {
           index: resolve('src/renderer/index.html'),

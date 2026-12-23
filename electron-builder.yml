@@ -11,12 +11,20 @@ directories:
   output: dist
 files:
   - out/**
+  - "!out/THIRD-PARTY-NOTICES.txt"
   - package.json
   # Tray icons. electron-vite's ?asset compiles to a path relative to out/main,
   # NOT a copy into out/ — so the directory has to be packaged alongside it or
   # the menu-bar icon is missing in release builds only. Reading them from
   # inside the asar is fine (Electron patches fs), so no asarUnpack.
   - resources/**
+# THE LICENSES (0.19.0): the app's own and those of what it is made with, where a person can open
+# them (the app's resources folder), the second written by every build (electron.vite.config.ts)
+extraResources:
+  - from: LICENSE
+    to: LICENSE.txt
+  - from: out/THIRD-PARTY-NOTICES.txt
+    to: THIRD-PARTY-NOTICES.txt
 npmRebuild: false
 # THE MAC APP'S OWN UUIDS (0.16.0): macOS keeps the Local Network permission by the main
 # executable's Mach-O UUID, and Electron's stock executable carries the same one in every app on
