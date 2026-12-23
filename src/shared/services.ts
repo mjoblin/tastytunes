@@ -1,15 +1,15 @@
-// THE SERVICES THE APP TALKS TO (0.15.0: the site's and the README's "complete list" of what
+// THE SERVICES THE APP TALKS TO (0.15.0: the site's and PRIVACY.md's "complete list" of what
 // leaves the machine had drifted from the code, missing fanart.tv,
 // Wikimedia Commons and the background artist lookups). One home: every request the main process
 // logs names one of these (loggedFetch takes a ServiceId), so a new service cannot be called
-// without a line here, and services.test.ts holds the README's "What leaves your machine" to the
-// internet ones' hosts.
+// without a line here, and services.test.ts holds PRIVACY.md's list to the internet
+// ones' hosts.
 
 export interface Service {
   /** Where the requests go: devices on the local network, the internet, or either (art is kept
    *  wherever its source keeps it). */
   where: "lan" | "internet" | "either";
-  /** The hosts an internet service is reached at, as the README names them. */
+  /** The hosts an internet service is reached at, as PRIVACY.md names them. */
   hosts?: readonly string[];
   /** What it is sent, in the reader's words. */
   sent: string;
