@@ -76,6 +76,20 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
     expect(albumDrsFromTracks(p, sources(drs, at(3)))).toEqual([]);
     expect(albumDrsFromTracks(p, sources(drs, at(12)))[0]?.entry.tracks).toBe(3);
   });
+  it("finds the one album a track is on, each other album left alone", () => {
+    const other = track("Riding for the Feeling", "Apocalypse", "Bill Callahan", 366);
+    const two = pools(
+      [album("My Days of 58", "Bill Callahan"), album("Apocalypse", "Bill Callahan")],
+      [...days, other],
+    );
+    const drs = sources({ [k[0]]: 9, [k[1]]: 13, [k[2]]: 8, [audioAnalysisKey(other)]: 11 });
+    const keysFor = (only?: string): string[] =>
+      albumDrsFromTracks(two, drs, only).map((r) => r.key.split("|")[1]);
+    expect(keysFor()).toEqual(["my days of 58", "apocalypse"]);
+    expect(keysFor(k[1])).toEqual(["my days of 58"]);
+    expect(keysFor(audioAnalysisKey(other))).toEqual(["apocalypse"]);
+    expect(keysFor("no|such|track")).toEqual([]);
+  });
   it("integrates the loudness when every track carries a histogram", () => {
     const h = Array.from({ length: 800 }, (_, i) => (i === 500 ? 10 : 0));
     const out = albumDrsFromTracks(
