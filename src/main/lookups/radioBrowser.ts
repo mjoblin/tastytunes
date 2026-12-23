@@ -6,7 +6,7 @@
 // popularity and station health server-side, and results should reflect it.
 // Deliberately NOT sent: the per-station "click" ping the directory offers —
 // it would report listening activity to a third party; revisit only as an
-// opt-in (privacy table in the README is a promise).
+// opt-in (PRIVACY.md is a promise).
 import type { RadioStation } from "@shared/model";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { getSettings } from "../data/persist";

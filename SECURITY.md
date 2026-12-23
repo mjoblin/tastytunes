@@ -22,4 +22,4 @@ the release notes if you would like it.
 - Action links (tastytunes://)
 - The keys and tokens TastyTunes stores
 - The requests it sends to the internet services listed under
-  [What leaves your machine](README.md#what-leaves-your-machine)
+  [What leaves your machine](PRIVACY.md)
