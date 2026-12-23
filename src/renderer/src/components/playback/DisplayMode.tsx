@@ -13,7 +13,7 @@ import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { switchLook } from "@/lib/switchLook";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
-import { DisplayWaveform } from "@/components/media/Waveform";
+import { DISPLAY_STRIP_PX, DisplayWaveform } from "@/components/media/Waveform";
 import { tt } from "@/api";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useSceneFeed } from "@/components/display/feed";
@@ -38,6 +38,11 @@ import { onScreenKey } from "@/lib/keyboardOwner";
  */
 const FROSTED = "rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur";
 const SCENE_CHIP = cx(FROSTED, "px-3 py-0.5");
+/** The top of the corners' chips, in pixels up from the screen's foot: their bottom-16, a line of
+ *  their 13px words, and the ring. A scene that writes at its own foot keeps above it (SceneFoot). */
+const CORNERS_TOP_PX = 89;
+/** And how far in from the right edge the clock's reaches at its longest (12:00 AM). */
+const CLOCK_IN_PX = 108;
 
 /** Display mode drawn by the page on another screen (display/page), not in the app's window. */
 const onPage = onDisplayPage;
@@ -98,6 +103,14 @@ export function DisplayMode({
   const standIn = stage != null && !sceneLive;
   /** A scene is drawing behind the corners: the caption and the clock wear the chip. */
   const onScene = stage != null && !standIn;
+  const showsProgress = (settings.displayProgress ?? true) && duration != null && duration > 0;
+  const showsClock = settings.displayCornerClock ?? true;
+  const showsTitle = (settings.displayCornerTitle ?? true) && !!(meta.title || meta.subtitle);
+  const foot = {
+    strip: showsProgress ? DISPLAY_STRIP_PX : 0,
+    corners: showsClock || showsTitle ? CORNERS_TOP_PX : 0,
+    clock: showsClock ? CLOCK_IN_PX : 0,
+  };
   const stageDef = stage ? SCENES.find((sc) => sc.id === stage) : null;
   const idleLine =
     stage && stageDef && !sceneLive && sceneIdle ? sceneIdleLine(stageDef.label, sceneIdle) : null;
@@ -263,7 +276,7 @@ export function DisplayMode({
     >
       {stage && !standIn && (
         <div data-display-stage={stage} className="absolute inset-0">
-          <SceneCanvas scene={stage} feed={feed} className="absolute inset-0" />
+          <SceneCanvas scene={stage} feed={feed} foot={foot} className="absolute inset-0" />
         </div>
       )}
       {(!stage || standIn) && art && artLoadable && (
@@ -281,7 +294,7 @@ export function DisplayMode({
       {/* the corners are each a switch in All scenes (2026-09-15): a shelf display wants the
           clock without the title, a mood wants neither. Over a scene each sits in the frosted
           chip the scene toast wears (SCENE_CHIP, 0.13.0) */}
-      {(settings.displayCornerClock ?? true) && (
+      {showsClock && (
         <div
           data-display-clock
           className={cx(
@@ -309,7 +322,7 @@ export function DisplayMode({
           {idleLine}
         </div>
       )}
-      {onScene && (settings.displayCornerTitle ?? true) && (meta.title || meta.subtitle) && (
+      {onScene && showsTitle && (
         <div
           data-display-caption
           className={cx(
@@ -513,7 +526,7 @@ export function DisplayMode({
         </div>
       )}
 
-      {(settings.displayProgress ?? true) && duration != null && duration > 0 && (
+      {showsProgress && (
         /* EXPERIMENT (0.7 exploration): the waveform stands in for the
            progress strip when the playing track's peaks exist; the plain
            bar is the fallback for radio, casts and unanalyzed tracks. */

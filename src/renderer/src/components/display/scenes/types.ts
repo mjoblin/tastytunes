@@ -163,12 +163,25 @@ export interface SceneLiner {
   step: number;
 }
 
+/** WHAT STANDS AT THE STAGE'S FOOT, in pixels up from its bottom edge: the progress strip's band,
+ *  and the top of the corners' words over it (the track's name, the clock); and how far in from the
+ *  right edge the clock reaches. 0 for each that isn't shown. A scene that writes at its own foot
+ *  keeps its words clear of them. */
+export interface SceneFoot {
+  strip: number;
+  corners: number;
+  clock: number;
+}
+export const NO_FOOT: SceneFoot = { strip: 0, corners: 0, clock: 0 };
+
 export interface SceneFrame {
   /** performance.now() ms, and the seconds since the last frame (clamped). */
   now: number;
   dt: number;
   w: number;
   h: number;
+  /** What the display stands over the stage's foot; nothing (NO_FOOT) in a window or a tile. */
+  foot: SceneFoot;
   position: number;
   duration: number | null;
   playing: boolean;

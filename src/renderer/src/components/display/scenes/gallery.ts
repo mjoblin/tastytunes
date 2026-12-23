@@ -32,11 +32,29 @@ const MOMENTS: readonly Moment[] = ["sleeve", "poster", "booklet", "artist", "wa
 const HOLD = 14;
 const FADE = 1.2;
 const TURN = 5;
+/** The breath between a moment's words and what stands at the stage's foot, in pixels: enough for
+ *  the glass, whose Fill draws the foot's middle a few pixels lower. */
+const FOOT_GAP = 14;
 /** A missing album's cover on the wall, as the Artist tab's shelf dims it (ArtistRun's
  *  opacity-[0.38]). */
 const WALL_MISSING_ALPHA = 0.38;
 /** The booklet's pages drawn in its moment: a spread each turn (its material fetches no more). */
 export const BOOKLET_PAGES = Math.ceil(HOLD / TURN) * 2;
+
+/**
+ * THE HEIGHT A MOMENT IS LAID OUT IN, for one whose lowest part ends `at` of it: the whole stage in
+ * a window, and in full-screen display what stands clear of the corners' words and the strip at
+ * the foot. The track's name stood on the moments' own words there, and on a small screen on the
+ * song's loudness too. The moment keeps its shape and is only drawn a little shorter.
+ */
+function heightFor(f: SceneFrame, at: number): number {
+  const foot = Math.max(f.foot.strip, f.foot.corners);
+  return foot > 0 ? Math.min(f.h, (f.h - foot - FOOT_GAP) / at) : f.h;
+}
+
+/** A small label's size: the height's on a wide stage, the width's on an upright one, where a line
+ *  sized by the height alone ran past the edge. */
+const labelPx = (w: number, h: number): number => Math.max(10, Math.min(h * 0.022, w * 0.016));
 
 /** Whether a moment has anything to show. */
 function shows(m: Moment, l: SceneLiner | null): boolean {
@@ -181,7 +199,8 @@ export class Gallery implements Scene {
 
   private sleeve(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner | null): void {
     const P = f.palette;
-    const { w, h } = f;
+    const { w } = f;
+    const h = heightFor(f, 0.9);
     const S = Math.min(h * 0.6, w * 0.4);
     const x0 = w * 0.08;
     const y0 = (h - S) / 2 - h * 0.04;
@@ -220,7 +239,7 @@ export class Gallery implements Scene {
     const album = l ? l.album : f.deck.album;
     // a held album's name is its big line already
     if (album && album !== title) {
-      this.label(ctx, f, ellipsize(ctx, album, tw), tx, y, rgb(P.dim), Math.max(10, h * 0.022));
+      this.label(ctx, f, ellipsize(ctx, album, tw), tx, y, rgb(P.dim), labelPx(w, h));
       // the title's own height below the label, and a breath
       y += titlePx * 1.15;
     }
@@ -262,7 +281,8 @@ export class Gallery implements Scene {
 
   private poster(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
     const P = f.palette;
-    const { w, h } = f;
+    const { w } = f;
+    const h = heightFor(f, 0.92);
     const lines = l.lines;
     const n = lines.length;
     const top = h * 0.12;
@@ -321,7 +341,7 @@ export class Gallery implements Scene {
         ctx.fill();
       }
     });
-    const size = Math.max(10, h * 0.022);
+    const size = labelPx(w, h);
     if (l.album) this.label(ctx, f, l.album, x0, h * 0.92, rgb(P.dim), size);
     if (l.playing && l.at >= 0 && l.title) {
       sceneFont(ctx, f, size, 500, { mono: true });
@@ -334,7 +354,8 @@ export class Gallery implements Scene {
 
   private booklet(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
     const P = f.palette;
-    const { w, h } = f;
+    const { w } = f;
+    const h = heightFor(f, 0.94);
     const pairs = Math.max(1, Math.ceil(l.scans.length / 2));
     const pair = Math.floor(this.held / TURN) % pairs;
     const pages = l.scans.slice(pair * 2, pair * 2 + 2);
@@ -365,7 +386,7 @@ export class Gallery implements Scene {
       w * 0.08,
       h * 0.94,
       rgb(P.dim),
-      Math.max(10, h * 0.022),
+      labelPx(w, h),
     );
   }
 
@@ -394,7 +415,15 @@ export class Gallery implements Scene {
     }
     if (l.about) {
       ctx.textAlign = "center";
-      this.label(ctx, f, l.about, w / 2, y, rgb(P.dim), Math.max(11, h * 0.026));
+      this.label(
+        ctx,
+        f,
+        l.about,
+        w / 2,
+        y,
+        rgb(P.dim),
+        Math.max(11, Math.min(h * 0.026, w * 0.019)),
+      );
     }
     ctx.textAlign = "left";
   }
@@ -421,21 +450,22 @@ export class Gallery implements Scene {
     ctx.fillStyle = shade;
     ctx.fillRect(0, 0, w, h);
     const white = "rgb(255,255,255)";
-    let y = h * 0.82;
+    // the words stand clear of the display's foot; the photo fills the whole stage
+    const wh = heightFor(f, 0.86);
+    let y = wh * 0.82;
     if (l.mark) {
       const canvas = this.inkedMark(l.mark, white);
-      const s2 = Math.min((w * 0.4) / l.mark.width, (h * 0.16) / l.mark.height, 3);
+      const s2 = Math.min((w * 0.4) / l.mark.width, (wh * 0.16) / l.mark.height, 3);
       const mh = l.mark.height * s2;
-      ctx.drawImage(canvas, w * 0.07, h * 0.8 - mh, l.mark.width * s2, mh);
-      y = h * 0.86;
+      ctx.drawImage(canvas, w * 0.07, wh * 0.8 - mh, l.mark.width * s2, mh);
+      y = wh * 0.86;
     } else if (l.artist) {
-      sceneFont(ctx, f, Math.min(h * 0.09, w * 0.06), 700);
+      sceneFont(ctx, f, Math.min(wh * 0.09, w * 0.06), 700);
       ctx.fillStyle = white;
-      ctx.fillText(ellipsize(ctx, l.artist, w * 0.8), w * 0.07, h * 0.8);
-      y = h * 0.86;
+      ctx.fillText(ellipsize(ctx, l.artist, w * 0.8), w * 0.07, wh * 0.8);
+      y = wh * 0.86;
     }
-    if (l.about)
-      this.label(ctx, f, l.about, w * 0.07, y, "rgba(255,255,255,0.82)", Math.max(10, h * 0.022));
+    if (l.about) this.label(ctx, f, l.about, w * 0.07, y, "rgba(255,255,255,0.82)", labelPx(w, h));
     sceneFont(ctx, f, Math.max(9, h * 0.016), 400);
     ctx.fillStyle = "rgba(255,255,255,0.7)";
     ctx.textAlign = "right";
@@ -443,7 +473,11 @@ export class Gallery implements Scene {
     const license = photo.credit.license ? `, ${photo.credit.license}` : "";
     const room = Math.max(w * 0.4, ctx.measureText(license).width + w * 0.08);
     const by = ellipsize(ctx, photo.credit.by, room - ctx.measureText(license).width);
-    ctx.fillText(`${by}${license}`, w * 0.97, h * 0.97);
+    // above the strip, whose waveform ran over it, and ending short of the clock: the glass bends
+    // this corner inward, and a line that reached under the clock was lifted behind it
+    const cx = Math.min(w * 0.97, w - (f.foot.clock && f.foot.clock + FOOT_GAP));
+    const cy = f.foot.strip > 0 ? Math.min(h * 0.97, h - f.foot.strip - FOOT_GAP) : h * 0.97;
+    ctx.fillText(`${by}${license}`, cx, cy);
     ctx.textAlign = "left";
   }
 
@@ -487,7 +521,8 @@ export class Gallery implements Scene {
 
   private wall(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
     const P = f.palette;
-    const { w, h } = f;
+    const { w } = f;
+    const h = heightFor(f, 0.94);
     const n = l.wall.length;
     const areaW = w * 0.84;
     const areaH = h * 0.72;
@@ -531,7 +566,7 @@ export class Gallery implements Scene {
       }
     });
     const owned = l.wall.filter((a) => a.owned).length;
-    const size = Math.max(10, h * 0.022);
+    const size = labelPx(w, h);
     if (l.artist) this.label(ctx, f, `Around ${l.artist}`, w * 0.08, h * 0.94, rgb(P.dim), size);
     ctx.textAlign = "right";
     this.label(ctx, f, `${owned} of ${n} are yours`, w * 0.92, h * 0.94, rgb(P.gold), size);

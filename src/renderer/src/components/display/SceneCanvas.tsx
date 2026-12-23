@@ -3,7 +3,14 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import type { SceneFeed } from "./feed";
 import { makeScene, resolveSettings, sceneDef } from "./scenes";
-import { isGlScene, isThreeScene, type SceneHit, type SceneId } from "./scenes/types";
+import {
+  isGlScene,
+  isThreeScene,
+  NO_FOOT,
+  type SceneFoot,
+  type SceneHit,
+  type SceneId,
+} from "./scenes/types";
 import { disposeRenderer, makeRenderer } from "./three";
 import { frameDelta } from "./clock";
 import { CATHODE_CURVES, CathodeFinish } from "./cathode";
@@ -53,6 +60,7 @@ export function SceneCanvas({
   mini = false,
   words = !mini,
   restsWithPage = true,
+  foot = NO_FOOT,
   className,
 }: {
   scene: SceneId;
@@ -65,12 +73,17 @@ export function SceneCanvas({
   /** Whether this canvas draws the lyric: the wall's default, never a thumbnail's, the Now
    *  Playing tile's own switch. Read each frame, so a toggle never rebuilds the scene. */
   words?: boolean;
+  /** What its host stands over the canvas's foot (Display mode's strip and corners), read each
+   *  frame like the words. */
+  foot?: SceneFoot;
   className?: string;
 }): React.JSX.Element {
   const wordsRef = useRef(words);
   wordsRef.current = words;
   const restsRef = useRef(restsWithPage);
   restsRef.current = restsWithPage;
+  const footRef = useRef(foot);
+  footRef.current = foot;
   const def = sceneDef(scene);
   const gl = def.kind === "gl" || def.kind === "three";
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -190,7 +203,7 @@ export function SceneCanvas({
       const reduced = document.documentElement.classList.contains("reduce-motion");
       const dt = lastFrame ? frameDelta((now - lastFrame) / 1000) : 0;
       lastFrame = now;
-      const f = feed.frame(now, w, h, mini, dt, wordsRef.current);
+      const f = feed.frame(now, w, h, mini, dt, wordsRef.current, footRef.current);
       if (f.hits.length > 0) countHits(stage, f.hits);
       if (isThreeScene(inst) && renderer) {
         inst.draw(renderer, f);
