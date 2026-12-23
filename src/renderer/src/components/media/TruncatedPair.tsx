@@ -30,7 +30,9 @@ export function TruncatedPair({
       <span className={cx("min-w-0 max-w-full shrink-0 truncate", leadClass)}>{lead}</span>
       {sub != null && sub !== "" && (
         <span className={cx("min-w-0 flex-1 truncate", subClass)}>
-          {sep}
+          {/* kept as written: a space that starts a box of its own is otherwise dropped, and the
+              dot stood tight against the title */}
+          <span className="whitespace-pre">{sep}</span>
           {sub}
         </span>
       )}
