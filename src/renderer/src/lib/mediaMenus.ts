@@ -149,15 +149,14 @@ function youtubeSearchItem(artistName: string, titleText: string): MediaMenuItem
  *  (lib/radioCover radioSongOf), the rest from what the source sends. A stopped disc names its
  *  album, no song. */
 export function playingSongOf(
-  meta: Pick<NowPlayingMeta, "isRadio" | "title" | "subtitle" | "disc" | "song">,
+  meta: Pick<NowPlayingMeta, "isRadio" | "song" | "track">,
 ): { artist: string; title: string } | null {
   if (meta.isRadio) {
     const song = radioSongOf(meta);
     return song ? { artist: song.artist, title: song.song } : null;
   }
-  if (meta.disc) return null;
-  const title = meta.title?.trim() ?? "";
-  const artist = meta.subtitle?.trim() ?? "";
+  const title = meta.track?.title.trim() ?? "";
+  const artist = meta.track?.artist?.trim() ?? "";
   return title && artist ? { artist, title } : null;
 }
 

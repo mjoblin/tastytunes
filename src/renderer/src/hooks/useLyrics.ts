@@ -69,9 +69,11 @@ export function useLyrics(): {
 
   const meta = deriveNowPlaying(playState, nowPlaying);
   const duration = playState?.metadata?.duration ?? null;
-  const artist = meta.isRadio ? null : meta.subtitle;
-  const hasQuery = !!artist && !!meta.title;
-  const trackKey = `${artist}|${meta.title}|${meta.album}|${duration}`;
+  // a track only: a stopped disc's title is its album's, and was asked about as a song's
+  const artist = meta.track?.artist ?? null;
+  const title = meta.track?.title ?? null;
+  const hasQuery = !!artist && !!title;
+  const trackKey = `${artist}|${title}|${meta.album}|${duration}`;
 
   // Track-change metadata arrives in STAGES (title first, duration a beat
   // later — live-proven). Fetching on the first twitch asked LRCLIB with the
@@ -81,7 +83,7 @@ export function useLyrics(): {
   // asking — one query per track, with the duration that belongs to it.
   const [settled, setSettled] = useState(() => ({
     key: trackKey,
-    query: artist && meta.title ? { artist, title: meta.title, album: meta.album, duration } : null,
+    query: artist && title ? { artist, title, album: meta.album, duration } : null,
   }));
   useEffect(() => {
     if (settled.key === trackKey) return;
@@ -89,16 +91,13 @@ export function useLyrics(): {
       () =>
         setSettled({
           key: trackKey,
-          query:
-            artist && meta.title
-              ? { artist, title: meta.title, album: meta.album, duration }
-              : null,
+          query: artist && title ? { artist, title, album: meta.album, duration } : null,
         }),
       750,
     );
     return () => clearTimeout(t);
     // trackKey is these four joined, so listing them asks nothing more
-  }, [trackKey, settled.key, artist, duration, meta.album, meta.title]);
+  }, [trackKey, settled.key, artist, duration, meta.album, title]);
 
   const [status, setStatus] = useState<LyricsStatus>("loading");
   const [result, setResult] = useState<LyricsResult | null>(null);

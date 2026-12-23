@@ -214,8 +214,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   const art = useArtSize(mirrored);
 
   // Lyrics need real track metadata — hidden for radio and title-only sources.
-  const lyricsAvailable =
-    lyricsEnabled && !meta.isRadio && !meta.disc && !!meta.title && !!meta.subtitle;
+  const lyricsAvailable = lyricsEnabled && !!meta.track?.artist;
   // The About drawer opens for EVERY source — its Stream tab is device truth
   // and needs only something loaded; the MB tabs gate themselves inside.
   const aboutAvailable =
@@ -294,7 +293,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   // playing track, Now Playing only through its name links): the Queue's own track menu for the
   // playing entry, from a ⋯ on the art that shows under the cursor or from a right-click there.
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
-  const playlistAvailable = !meta.isRadio && !meta.disc && !meta.input && !!meta.title;
+  const playlistAvailable = meta.track != null;
   // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
   // on is there (a title for Liner Notes, an artist too for the heart and the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
   // row emptied and refilled. As the queue place does, the set holds as last settled until the new

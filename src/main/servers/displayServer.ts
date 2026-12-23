@@ -20,7 +20,7 @@ import {
   type DisplayVerbArgs,
 } from "@shared/displayControl";
 import { isArtTier, isKeptArt, SONG_COVERS_KEPT, type ArtTier } from "@shared/artUrl";
-import { stationSong } from "@shared/elsewhere";
+import { deriveNowPlaying, type NowPlayingMeta } from "@shared/nowPlaying";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
   PAGE_READS_HELD,
@@ -405,49 +405,39 @@ function urlOf(req: IncomingMessage): URL | null {
   }
 }
 
-/** The asked track is the one playing: its title and artist as the page derives them (either
- *  play_state's or now_playing's lines, a station's on the radio), its album and length if asked. */
+/** What is playing, as the page reads it from the same frames (shared/nowPlaying). */
+const playingNow = (snap: Snapshot): NowPlayingMeta =>
+  deriveNowPlaying(snap.playState ?? null, snap.nowPlaying ?? null);
+
+/** The asked track is the one playing: its title and artist, its album and length if asked. */
 export function asksForPlaying(
   q: LyricsQuery,
   snap: Snapshot,
   { noArtist = false }: { noArtist?: boolean } = {},
 ): boolean {
-  const md = snap.playState?.metadata;
-  const d = snap.nowPlaying?.display;
-  const is = (v: string | null | undefined, ...of: Array<string | null | undefined>): boolean =>
-    v != null && v !== "" && of.some((o) => o === v);
+  const track = playingNow(snap).track;
+  if (!track || !q.title) return false;
   // `noArtist`: a file with no artist tag is asked for by its title alone, when the streamer
   // names no artist either (the playing file's route; lyrics are never asked without one)
-  const artistless = noArtist && q.artist === "" && !md?.artist && !d?.line2;
+  const artist = q.artist ? q.artist === track.artist : noArtist && !track.artist;
   return (
-    is(q.title, md?.title, md?.station, d?.line1) &&
-    (artistless || is(q.artist, md?.artist, md?.title, d?.line2)) &&
-    (q.album == null || is(q.album, md?.album, d?.line3)) &&
-    (q.duration == null || q.duration === md?.duration)
+    q.title === track.title &&
+    artist &&
+    (q.album == null || q.album === track.album) &&
+    (q.duration == null || q.duration === snap.playState?.metadata?.duration)
   );
 }
 
-/** The playing station's song as the page reads it (lib/radioCover's radioSongOf over
- *  lib/format's deriveNowPlaying), or null off the radio, between songs, or for a title that
- *  doesn't split into both. */
-export function playingRadioSong(snap: Snapshot): { artist: string; song: string } | null {
-  const md = snap.playState?.metadata;
-  const d = snap.nowPlaying?.display;
-  const radio = /radio/i.test(md?.class ?? d?.class ?? "") || md?.station != null;
-  // the song as the window reads it (shared/elsewhere stationSong): an artist sent apart joined,
-  // the station's own line none
-  return radio ? stationSong(md, d) : null;
-}
+/** The playing station's song, or null off the radio, between songs, or for a title that doesn't
+ *  split into both. */
+export const playingRadioSong = (snap: Snapshot): { artist: string; song: string } | null =>
+  playingNow(snap).song ?? null;
 
-/** The playing track's key in the log (playKey) as the page asks its saved cover by it, from
- *  the same lines deriveNowPlaying reads; null on the radio or with nothing titled. */
+/** The playing track's key in the log (playKey), as the page asks its saved cover by it; null on
+ *  the radio or with nothing titled. */
 export function playingCoverKey(snap: Snapshot): string | null {
-  const md = snap.playState?.metadata;
-  const d = snap.nowPlaying?.display;
-  if (/radio/i.test(md?.class ?? d?.class ?? "") || md?.station != null) return null;
-  const title = md?.title ?? d?.line1 ?? null;
-  if (!title) return null;
-  return playKey(title, md?.artist ?? d?.line2 ?? null, md?.album ?? d?.line3 ?? null);
+  const { isRadio, title, subtitle, album } = playingNow(snap);
+  return isRadio || !title ? null : playKey(title, subtitle, album);
 }
 
 export class DisplayServer {

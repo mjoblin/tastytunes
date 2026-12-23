@@ -45,24 +45,23 @@ export function useNowPlayingHeart(): NowPlayingHeart {
     lastStation != null &&
     nameKey(lastStation.name) === nameKey(stationName);
 
-  const trackFav: Omit<FavoriteMedia, "addedAt"> | null =
-    !meta.isRadio && !meta.disc && meta.title && meta.subtitle
-      ? {
-          kind: "track",
-          title: meta.title,
-          artist: meta.subtitle,
-          album: meta.album ?? null,
-          artUrl: meta.artUrl ?? null,
-          serverUdn: null,
-          serverName: null,
-          objectId: null,
-          titlePath: null,
-          durationSecs: md?.duration ?? null,
-          // which copy is playing (0.13.0): a heart is per copy
-          rate: md?.sample_rate ?? null,
-          bits: md?.bit_depth ?? null,
-        }
-      : null;
+  const trackFav: Omit<FavoriteMedia, "addedAt"> | null = meta.track?.artist
+    ? {
+        kind: "track",
+        title: meta.track.title,
+        artist: meta.track.artist,
+        album: meta.track.album,
+        artUrl: meta.artUrl ?? null,
+        serverUdn: null,
+        serverName: null,
+        objectId: null,
+        titlePath: null,
+        durationSecs: md?.duration ?? null,
+        // which copy is playing (0.13.0): a heart is per copy
+        rate: md?.sample_rate ?? null,
+        bits: md?.bit_depth ?? null,
+      }
+    : null;
 
   return {
     active: trackFav ? isFavorited(trackFav, favorites) : stationFav != null,
