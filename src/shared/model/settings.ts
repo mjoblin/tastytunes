@@ -605,6 +605,8 @@ export interface AppSettings {
   miniBounds: { x: number; y: number } | null;
   /** Remembered main-window bounds — reopened at this size/position. */
   mainBounds: { x: number; y: number; width: number; height: number } | null;
+  /** The main window's zoom, 1 its own size (the View menu; app/windowZoom). */
+  mainZoom: number;
   /**
    * Artist per device preset, keyed by presetVolumeKey(udn, presetId) —
    * recorded when TastyTunes saves an album/track preset from the Library.
@@ -787,6 +789,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   panelWidth: 400,
   miniBounds: null,
   mainBounds: null,
+  mainZoom: 1,
   presetArtists: {},
   stationLogos: {},
   recentlyAddedLists: {},

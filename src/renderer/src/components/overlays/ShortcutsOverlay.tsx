@@ -69,6 +69,10 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
         IS_MAC ? "⌘[ / ⌘]" : "Alt+← / Alt+→",
         "Back / forward from inside a text box too (View menu)",
       ],
+      [
+        `${MOD}+ / ${MOD}− / ${MOD}0`,
+        "Everything in the window larger, smaller, or its usual size (View menu)",
+      ],
       ["`", "SMOIP and Requests console"],
       ["?", "This overlay"],
     ],
