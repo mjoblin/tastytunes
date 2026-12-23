@@ -13,11 +13,16 @@ import { loggedFetch } from "../netlog";
  */
 
 const STALL_MS = Number(process.env["TASTYTUNES_ANALYSIS_STALL_MS"]) || 20_000;
+/** The first answer gets longer than a silence partway: a server whose disks have spun down can
+ *  take most of a minute to open a file. */
+const OPEN_MS = STALL_MS * 2;
 const IDLE_MS = 60_000;
 /** What one read hands the window at most. */
 const READ_BYTES = 2 * 1024 * 1024;
 
 export type StreamRead = Uint8Array | null | { error: "stalled" | "failed" | "closed" };
+
+export type StreamOpened = { id: number; bytes: number | null } | { error: "unanswered" } | null;
 
 interface Open {
   reader: ReadableStreamDefaultReader<Uint8Array>;
@@ -32,14 +37,15 @@ interface Open {
 const streams = new Map<number, Open>();
 let nextId = 1;
 
-/** Open a file for reading in pieces: its id and declared length, or null when the server
- *  wouldn't give it. */
-export async function openAudioStream(
-  url: string,
-): Promise<{ id: number; bytes: number | null } | null> {
+/** Open a file for reading in pieces: its id and declared length; "unanswered" when the server
+ *  never answered (worth another try, so it is told apart); null when it wouldn't give the file. */
+export async function openAudioStream(url: string): Promise<StreamOpened> {
   const abort = new AbortController();
-  // the answer's headers, at least, within a stall's time
-  const headers = setTimeout(() => abort.abort(), STALL_MS);
+  let late = false;
+  const headers = setTimeout(() => {
+    late = true;
+    abort.abort();
+  }, OPEN_MS);
   try {
     const res = await loggedFetch("media-audio", url, { signal: abort.signal });
     clearTimeout(headers);
@@ -56,7 +62,7 @@ export async function openAudioStream(
     return { id, bytes: declared > 0 ? declared : null };
   } catch {
     clearTimeout(headers);
-    return null;
+    return late ? { error: "unanswered" } : null;
   }
 }
 

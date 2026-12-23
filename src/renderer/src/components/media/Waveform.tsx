@@ -32,7 +32,7 @@ function MeasuringLine({ at }: { at: { ready: number; of: number } }): React.JSX
   );
 }
 
-/** The absent line, with Try again when the file's server stopped sending it (0.14.0). */
+/** The absent line, with Try again when the file's server stopped sending it or never answered. */
 function AbsentLine({
   serverUdn,
   objectId,
@@ -44,7 +44,7 @@ function AbsentLine({
    *  file asks again on its own. */
   onRetry?: () => void;
 }): React.JSX.Element {
-  const isStalled = !!serverUdn && !!objectId && stalled.get(`${serverUdn}|${objectId}`) === true;
+  const isStalled = !!serverUdn && !!objectId && stalled.get(`${serverUdn}|${objectId}`) != null;
   return (
     <div className="flex items-baseline gap-2 text-[11.5px] text-faint" data-waveform-absent>
       <span className="min-w-0">{absentLine(serverUdn, objectId)}</span>

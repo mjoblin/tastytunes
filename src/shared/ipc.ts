@@ -670,11 +670,12 @@ export interface TastyTunesApi {
     | null
   >;
   /** A track's file opened to be read in pieces for the analysis (0.14.0, no size limit): its
-   *  stream's id and declared length, or null when the server wouldn't give it. */
+   *  stream's id and declared length; "unanswered" when the server never answered; null when it
+   *  wouldn't give it. */
   audioStreamOpen(
     serverUdn: string,
     objectId: string,
-  ): Promise<{ id: number; bytes: number | null } | null>;
+  ): Promise<{ id: number; bytes: number | null } | { error: "unanswered" } | null>;
   /** The stream's next piece: bytes, null at the end, or why there are none ("stalled": no byte
    *  arrived for twenty seconds; main/media/audioStream). */
   audioStreamRead(

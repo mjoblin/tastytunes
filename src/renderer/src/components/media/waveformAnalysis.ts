@@ -80,9 +80,9 @@ const FAILED_MEMO_MS = 60_000;
 // files main refused for their size (main/ipc/audio), so the absent line can say so
 const tooLarge = new Lru<string, { bytes: number; maxBytes: number }>(500);
 const tooLong = new Lru<string, { secs: number; maxSecs: number }>(500);
-// files whose server stopped sending (0.14.0: a stall is a silence, caught on its own),
-// so the absent line can say so and offer to try again
-export const stalled = new Lru<string, true>(500);
+// files whose server stopped sending (0.14.0: a stall is a silence, caught on its own) or never
+// answered (0.19.0), so the absent line can say so and offer to try again
+export const stalled = new Lru<string, "stopped" | "unanswered">(500);
 
 // A FILE BEING MEASURED (0.14.0, analysis with no size limit): the waveform's buckets so far, by
 // location, for every surface that draws it while the file arrives, and the way to stop
@@ -185,6 +185,10 @@ async function measureInPieces(
 ): Promise<Analysis | "whole" | null> {
   const opened = await tt.audioStreamOpen(serverUdn, objectId).catch(() => null);
   if (!opened) return null;
+  if ("error" in opened) {
+    stalled.set(key, "unanswered");
+    return null;
+  }
   const due = pace ? unhurried() : null;
   let wait = 0;
   const read = async (): ReturnType<typeof tt.audioStreamRead> => {
@@ -197,7 +201,7 @@ async function measureInPieces(
     const out = await measureStreamOffThread(read, CAPTURE_BUCKETS, (p) => setLive(key, p), signal);
     if ("measured" in out) return out.measured;
     if ("whole" in out) return "whole";
-    if (out.failed === "stalled") stalled.set(key, true);
+    if (out.failed === "stalled") stalled.set(key, "stopped");
     return null;
   } finally {
     setLive(key, null);
@@ -209,7 +213,11 @@ async function measureInPieces(
  *  now; a file past the size limit says so instead of naming two possible causes). */
 export function absentLine(serverUdn: string | null, objectId: string | null): string {
   const key = serverUdn && objectId ? `${serverUdn}|${objectId}` : null;
-  if (key && stalled.get(key)) return "No waveform for this file. The server stopped sending it.";
+  const silent = key ? stalled.get(key) : undefined;
+  if (silent)
+    return silent === "stopped"
+      ? "No waveform for this file. The server stopped sending it."
+      : "No waveform for this file. The server didn't answer.";
   const big = key ? tooLarge.get(key) : undefined;
   const long = key ? tooLong.get(key) : undefined;
   return big
