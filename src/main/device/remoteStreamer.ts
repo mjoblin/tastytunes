@@ -35,7 +35,8 @@ export class RemoteStreamer {
   private wakePromise: Promise<void> | null = null;
 
   readonly fader = new VolumeFader({
-    level: () => this.cache.zoneState?.volume_percent ?? null,
+    level: () => this.preAmpVolume(),
+    asleep: () => this.cache.systemPower != null && this.cache.systemPower.power !== "ON",
     write: (percent) => this.command({ type: "setVolumePercent", percent }),
     connected: () => this.socket.isOpen(),
     log: (text) => this.log(`sleep: ${text}`),
@@ -82,6 +83,7 @@ export class RemoteStreamer {
         const checked = checkFrame(frame.path, raw);
         if (!checked.ok) return;
         applyFrame(this.cache, frame.path, checked.data);
+        if (frame.path === "/zone/state") this.fader.heard(this.preAmpVolume());
         if (frame.path === "/zone/play_state" && this.cache.playState) {
           this.sleeper.boundaryCheck(this.cache.playState);
           this.presetLevel.onPlayback();

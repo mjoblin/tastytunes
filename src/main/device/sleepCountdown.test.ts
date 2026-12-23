@@ -18,6 +18,7 @@ function rig(level: number | null = null) {
   const volume = { level };
   const fader = new VolumeFader({
     level: () => volume.level,
+    asleep: () => false,
     write: (percent) => {
       volume.level = percent;
       sent.push(`volume ${percent}`);

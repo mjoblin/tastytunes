@@ -403,6 +403,7 @@ export class DeviceManager {
   /** The volume fade (sleep fade-out, schedule fade-in), pre-amp mode only; see volumeFader.ts. */
   private readonly fader = new VolumeFader({
     level: () => this.preAmpVolume(),
+    asleep: () => this.cache.systemPower != null && this.cache.systemPower.power !== "ON",
     write: (percent) => this.command({ type: "setVolumePercent", percent }),
     connected: () => this.connection.phase === "connected",
     log: (text) => this.log("info", "sleep", text),
@@ -861,6 +862,8 @@ export class DeviceManager {
       }
       case "/zone/state": {
         const zoneState = data as ZoneState;
+        // a level set at the streamer ends a running fade, as one set here does (volumeFader)
+        this.fader.heard(this.preAmpVolume());
         this.sourceChanged((data as ZoneState).source);
         this.noteHeld();
         return this.push({ kind: "zoneState", data: zoneState });
