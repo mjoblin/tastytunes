@@ -38,9 +38,11 @@ export function transportAbilities(
 export type MediaCommand = "toggle" | "play" | "pause" | "next" | "previous" | "stop" | "seek";
 
 /** The streamer command a media command stands for, as the app's own buttons would send it, or
- *  null when the source can't do it or it is already so. Play and pause go through the toggle the
- *  play button sends: a bare play starts the track again from the top, where the toggle resumes
- *  it; a play while playing and a pause while paused do nothing. */
+ *  null when the source can't do it or it is already so. Play goes through the toggle the play
+ *  button sends: a bare play starts the track again from the top, where the toggle resumes it.
+ *  Pause is the app's own pause, never a toggle that a second one would undo (a source that offers
+ *  only the toggle is sent that, main/device/commandFrames). A play while playing and a pause while
+ *  paused do nothing. */
 export function commandForMedia(
   cmd: MediaCommand,
   state: ZonePlayStateState | null,
@@ -54,7 +56,7 @@ export function commandForMedia(
     case "play":
       return can.canToggle && !playing ? { type: "togglePlayback" } : null;
     case "pause":
-      return can.canToggle && playing ? { type: "togglePlayback" } : null;
+      return can.canToggle && playing ? { type: "pause" } : null;
     case "next":
       return can.canNext ? { type: "nextTrack" } : null;
     case "previous":

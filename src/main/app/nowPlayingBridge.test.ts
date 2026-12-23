@@ -151,11 +151,32 @@ describe("the Now Playing bridge", () => {
   });
 
   it("turns a key press into the play button's toggle", async () => {
-    const r = rig({ then: "cmd pause" });
+    const r = rig({ then: "cmd toggle" });
     r.bridge.start();
     await vi.waitFor(() => expect(r.fired).toEqual([{ type: "togglePlayback" }]), {
       timeout: 5_000,
     });
+  });
+
+  it("sends one pause however many the system says at once, and a press after another as its own", async () => {
+    const r = rig({
+      then: ["pause", "pause", "pause", "next", "toggle", "toggle", "pause"]
+        .map((c) => `cmd ${c}`)
+        .join("\n"),
+    });
+    r.bridge.start();
+    // the streamer hasn't answered yet: its state still reads play throughout
+    await vi.waitFor(
+      () =>
+        expect(r.fired.map((c) => c.type)).toEqual([
+          "pause",
+          "nextTrack",
+          "togglePlayback",
+          "togglePlayback",
+          "pause",
+        ]),
+      { timeout: 5_000 },
+    );
   });
 
   it("lets go at once on standby", async () => {

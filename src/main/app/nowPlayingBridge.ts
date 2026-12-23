@@ -47,6 +47,9 @@ import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from ".
  *   the app, or the lid, takes nobody's AirPods (nowPlayingRules, mayStart).
  * - A key or button from the system acts only while claimed: one in the instant after letting go
  *   (a standby) would otherwise send a toggle, which wakes the streamer.
+ * - A PLAY OR PAUSE SAID AGAIN AT ONCE IS ONE PRESS (REPEAT_MS): macOS sends the playing app a pause
+ *   several times over as its headphones leave, before the streamer has answered the first, and a
+ *   source with only a toggle (a station, AirPlay) would start and stop with each.
  * - The helper's own log lines reach the app's log, at most one a second (HELPER_LOG_MS).
  */
 
@@ -56,6 +59,8 @@ export const HELLO_MS = 5_000;
 /** How often a helper's own log line may reach the app's log: one failing at every message can't
  *  fill it. */
 const HELPER_LOG_MS = 1_000;
+/** How soon the same play or pause from the system is still the same press. */
+const REPEAT_MS = 1_000;
 const RESTARTS = [1_000, 5_000, 30_000];
 const RESTART_WINDOW_MS = 10 * 60_000;
 const MAX_RESTARTS = 5;
@@ -146,6 +151,8 @@ export class NowPlayingBridge {
   private track: string | null = null;
   private stalePosition: number | null | undefined = undefined;
   private helperLogAt = -Infinity;
+  /** The last command the system sent on, and when. */
+  private pressed: { name: string; at: number } | null = null;
 
   constructor(private readonly deps: BridgeDeps) {}
 
@@ -550,6 +557,7 @@ export class NowPlayingBridge {
     if (kind !== "cmd") return;
     // let go (a standby a moment ago): the key is no longer the streamer's, and a toggle would wake it
     if (!this.claimed) return this.deps.log(`${name} from the system: not claimed, nothing sent`);
+    if (this.saidAgain(name)) return;
     const v = this.deps.view();
     const md = v.playState?.metadata ?? null;
     const can = transportAbilities(v.nowPlaying?.controls, md?.duration ?? null);
@@ -563,6 +571,16 @@ export class NowPlayingBridge {
       `${name}${arg ? ` ${arg}` : ""} from the system: ${cmd ? cmd.type : "nothing to do"}`,
     );
     if (cmd) this.deps.fire(cmd);
+  }
+
+  /** Whether this is the play or pause just sent on, said again; any other command is its own. */
+  private saidAgain(name: string): boolean {
+    const now = this.deps.now();
+    const last = this.pressed;
+    if ((name === "play" || name === "pause") && last?.name === name && now - last.at < REPEAT_MS)
+      return true;
+    this.pressed = { name, at: now };
+    return false;
   }
 
   /** A line of the helper's own (its errors among them), at most one a second; the same line said
