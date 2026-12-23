@@ -259,7 +259,18 @@ export type MatchHow = "tags" | "isrc" | "barcode" | "catalog" | "tracklist" | "
 /** Which album copy the release chooser is about: a library album by its server and id, or the
  *  album of the track playing. */
 export type AlbumReleaseRef =
-  { album: { serverUdn: string; id: string } } | { playing: TrackInfoQuery };
+  | {
+      album: {
+        serverUdn: string;
+        id: string;
+        /** What the server calls it, for an album come to through its folders, where the id can be
+         *  another than the library's. */
+        title?: string;
+        artist?: string | null;
+        year?: string | null;
+      };
+    }
+  | { playing: TrackInfoQuery };
 
 /** Which album its notes are asked of: a copy, or an album the library doesn't have, by its
  *  MusicBrainz release group. */
@@ -300,7 +311,13 @@ export interface AlbumReleaseState {
   tracks: number;
   /** Its match: the release (null when none agreed, or a person said none), how, and whether a
    *  person chose it; null when it isn't matched yet. */
-  match: { release: string | null; how: MatchHow; chosen: boolean } | null;
+  match: {
+    release: string | null;
+    how: MatchHow;
+    chosen: boolean;
+    /** The disc of the release this copy is, when it is one disc of a set. */
+    medium?: number;
+  } | null;
   /** The matched release's row, from its kept answer. */
   release: ReleaseChoice | null;
   /** The year the album first came out (its release group's), from the same answer. */

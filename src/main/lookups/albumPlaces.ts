@@ -1,6 +1,6 @@
 import { nameKey } from "@shared/keys";
 import type { AlbumPlaces } from "@shared/model";
-import { audioMedia, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { audioMedia, copyTracksOf, type MbReleaseAnswer } from "./releaseMatch";
 
 /**
  * WHERE IT WAS MADE (0.18.0, the Album and Track tabs): the studios and rooms a matched release and
@@ -21,8 +21,12 @@ interface PlaceRel {
 
 const ROLE_ORDER = ["recorded at", "mixed at", "mastered at"];
 
-export function placesOf(answer: MbReleaseAnswer): AlbumPlaces | null {
-  const tracks = releaseTracks(answer);
+export function placesOf(
+  answer: MbReleaseAnswer,
+  /** The disc the copy is, when its match names one: only where that disc was made. */
+  medium?: number | null,
+): AlbumPlaces | null {
+  const tracks = copyTracksOf(answer, medium);
   if (tracks.length === 0) return null;
   const all = tracks.map((_, i) => i);
   const found = new Map<string, AlbumPlaces["places"][number] & { type: string }>();
@@ -66,7 +70,7 @@ export function placesOf(answer: MbReleaseAnswer): AlbumPlaces | null {
         a.place.localeCompare(b.place),
     )
     .map(({ type: _type, ...p }) => ({ ...p, on: p.on.sort((x, y) => x - y) }));
-  const media = audioMedia(answer);
+  const media = medium == null ? audioMedia(answer) : [];
   return {
     tracks: tracks.length,
     ...(media.length > 1 ? { discs: media.map((m) => m.tracks?.length ?? 0) } : {}),

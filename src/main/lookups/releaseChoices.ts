@@ -137,7 +137,9 @@ export interface CopyOnRef {
 }
 
 /** The copy a ref names: a library album by its server and id, or the playing track's album
- *  (lookups/releaseTrack's copy for the track); null when no ready index holds it. */
+ *  (lookups/releaseTrack's copy for the track); null when no ready index holds it. An album come
+ *  to through a server's folders can have another id there than the index's, so one whose id the
+ *  index doesn't have is found by its names, when they name one album of that server's. */
 export function copyOfRef(
   ref: AlbumReleaseRef,
   pools: readonly MediaIndexPools[],
@@ -147,10 +149,26 @@ export function copyOfRef(
     return on ? onRef(on.album, on.tracks) : null;
   }
   const pool = pools.find((p) => p.udn === ref.album.serverUdn);
-  const album = pool?.albums.find((a) => a.id === ref.album.id);
+  const album =
+    pool?.albums.find((a) => a.id === ref.album.id) ?? (pool ? byNames(ref.album, pool) : null);
   if (!pool || !album) return null;
   const tracks = albumTracksOf(album, pool);
   return tracks.length ? onRef(album, tracks) : null;
+}
+
+/** The one album of a server's a title and artist name (and the year, where they name several);
+ *  null when none or more than one is left: a guess would choose another copy's release. */
+function byNames(
+  { title, artist, year }: { title?: string; artist?: string | null; year?: string | null },
+  pool: MediaIndexPools,
+): MediaNode | null {
+  if (!title) return null;
+  const named = pool.albums.filter(
+    (a) =>
+      nameKey(a.title) === nameKey(title) && (!artist || nameKey(a.artist) === nameKey(artist)),
+  );
+  const left = named.length > 1 && year ? named.filter((a) => a.year === year) : named;
+  return left.length === 1 ? left[0] : null;
 }
 
 const onRef = (album: MediaNode, tracks: MediaNode[]): CopyOnRef => {
@@ -180,7 +198,14 @@ export function stateOf(c: CopyOnRef): AlbumReleaseState {
     title: c.album.title,
     artist: c.album.artist ?? null,
     tracks: c.tracks.length,
-    match: match ? { release: match.release, how: match.how, chosen: match.chosen === true } : null,
+    match: match
+      ? {
+          release: match.release,
+          how: match.how,
+          chosen: match.chosen === true,
+          ...(match.medium != null ? { medium: match.medium } : {}),
+        }
+      : null,
     release,
     firstYear: yearOf(kept?.["release-group"]?.["first-release-date"]),
     ...(heldByLater(c.copy) ? { later: true } : {}),
@@ -597,6 +622,15 @@ function withYours(
 export const releaseChooser = (host: () => string | null) => {
   const deps = defaults(host);
   const find = (ref: AlbumReleaseRef): CopyOnRef | null => copyOfRef(ref, indexPools());
+  /** The copy's matched release's kept answer, and the disc of it the copy is, when it is one. */
+  const keptFor = (
+    ref: AlbumReleaseRef,
+  ): { answer: MbReleaseAnswer; medium: number | null } | null => {
+    const c = find(ref);
+    const match = c ? matchOf(c.copy) : null;
+    const answer = match?.release ? keptRelease(match.release) : null;
+    return answer ? { answer, medium: match?.medium ?? null } : null;
+  };
   return {
     state: (ref: AlbumReleaseRef): AlbumReleaseState | null => {
       const c = find(ref);
@@ -622,10 +656,8 @@ export const releaseChooser = (host: () => string | null) => {
     },
     // who played on which track, from the matched release's kept answer, asking nothing
     credits: (ref: AlbumReleaseRef): AlbumCreditGrid | null => {
-      const c = find(ref);
-      const release = c ? matchOf(c.copy)?.release : null;
-      const answer = release ? keptRelease(release) : null;
-      return c && answer ? creditGrid(answer) : null;
+      const kept = keptFor(ref);
+      return kept ? creditGrid(kept.answer, kept.medium) : null;
     },
     versions: async (ref: AlbumReleaseRef): Promise<AlbumVersions | null> => {
       const c = find(ref);
@@ -636,10 +668,8 @@ export const releaseChooser = (host: () => string | null) => {
       albumOfGroupFor(group, deps, scansOn),
     // where it was made, from the same kept answer
     places: (ref: AlbumReleaseRef): AlbumPlaces | null => {
-      const c = find(ref);
-      const release = c ? matchOf(c.copy)?.release : null;
-      const answer = release ? keptRelease(release) : null;
-      return answer ? placesOf(answer) : null;
+      const kept = keptFor(ref);
+      return kept ? placesOf(kept.answer, kept.medium) : null;
     },
     pick: async (ref: AlbumReleaseRef, pick: AlbumReleasePick) => {
       const c = find(ref);

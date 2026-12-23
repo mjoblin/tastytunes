@@ -33,7 +33,12 @@ export function useMatchedAsk<T>(
 ): T | null | undefined {
   const notesOn = useStore((s) => s.settings.artistInfo);
   const match = record?.state.match ?? null;
-  const release = match?.release && when(match) ? match.release : null;
+  // named with the disc a copy is, when it is one disc of a set: another disc of the same release
+  // has its own answer
+  const release =
+    match?.release && when(match)
+      ? match.release + (match.medium != null ? `#${match.medium}` : "")
+      : null;
   // the album it was asked for: another copy of it keeps the answer shown while asked, another
   // album of its title never
   const album = albumIdentity(subject, copy);

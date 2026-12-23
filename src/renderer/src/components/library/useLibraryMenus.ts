@@ -311,7 +311,16 @@ export function useLibraryMenus(d: {
     return [
       {
         label: "Choose the release…",
-        run: () => setReleaseChooser({ album: { serverUdn: udn, id: node.id } }),
+        run: () =>
+          setReleaseChooser({
+            album: {
+              serverUdn: udn,
+              id: node.id,
+              title: node.title,
+              artist: node.artist,
+              year: node.year,
+            },
+          }),
       },
     ];
   };

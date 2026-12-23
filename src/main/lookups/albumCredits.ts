@@ -1,6 +1,6 @@
 import { nameKey } from "@shared/keys";
 import type { AlbumCreditGrid } from "@shared/model";
-import { releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
+import { copyTracksOf, type MbReleaseAnswer } from "./releaseMatch";
 import { creditRole } from "./trackInfo";
 
 /**
@@ -11,7 +11,8 @@ import { creditRole } from "./trackInfo";
  * credit (playing, writing, production), most tracks first. A band credited as the album's artist
  * is not a row (its members are); a solo artist's own credits are (their singing, playing and
  * writing on their own record). Nothing when no recording names anyone: a grid of album-wide
- * credits alone says no more than the album's notes.
+ * credits alone says no more than the album's notes. A copy that is one disc of a set has that
+ * disc's grid: its own tracks across, and only who is on them.
  */
 
 interface Rel {
@@ -39,8 +40,12 @@ function creditedGroups(answer: MbReleaseAnswer): { ids: Set<string>; names: Set
   };
 }
 
-export function creditGrid(answer: MbReleaseAnswer): AlbumCreditGrid | null {
-  const tracks = releaseTracks(answer);
+export function creditGrid(
+  answer: MbReleaseAnswer,
+  /** The disc the copy is, when its match names one. */
+  medium?: number | null,
+): AlbumCreditGrid | null {
+  const tracks = copyTracksOf(answer, medium);
   if (tracks.length === 0) return null;
   const band = creditedGroups(answer);
   type Row = AlbumCreditGrid["people"][number] & { key: string };

@@ -613,7 +613,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 function isReleaseRef(v: unknown): v is AlbumReleaseRef {
   if (!isRecord(v)) return false;
   if (isRecord(v.album))
-    return typeof v.album.serverUdn === "string" && typeof v.album.id === "string";
+    return (
+      typeof v.album.serverUdn === "string" &&
+      typeof v.album.id === "string" &&
+      [v.album.title, v.album.artist, v.album.year].every((x) => x == null || typeof x === "string")
+    );
   if (isRecord(v.playing))
     return (
       typeof v.playing.artist === "string" &&
