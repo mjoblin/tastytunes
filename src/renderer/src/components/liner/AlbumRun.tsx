@@ -111,9 +111,15 @@ function CoverRow({
   const about = list[here].id;
   const placed = useRef({ here, active });
   placed.current = { here, active };
+  /** A cover here was opened, so the album the row is about next is that one. */
+  const went = useRef(false);
   useLayoutEffect(() => {
     const { here: i, active: keyed } = placed.current;
     if (keyed) setCurrent(i);
+    const opened = went.current;
+    went.current = false;
+    // the music moved on to another album under a mouse left resting here: nothing it pointed at
+    if (!opened) anchor.current = null;
     if (!anchor.current) return;
     anchor.current = { x: last.current, i };
     setFlipped({ to: about, from: about, under: last.current });
@@ -131,7 +137,9 @@ function CoverRow({
   );
 
   const open = (i: number): void => {
-    if (i !== here && list[i]) onOpen(list[i]);
+    if (i === here || !list[i]) return;
+    went.current = true;
+    onOpen(list[i]);
   };
   const leave = (): void => {
     anchor.current = null;

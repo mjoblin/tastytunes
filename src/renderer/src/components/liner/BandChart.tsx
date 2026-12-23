@@ -120,7 +120,11 @@ export function BandChart({
       </div>
       <div className="flex">
         {!solo && (
-          <div className="w-[112px] shrink-0 pr-3" style={{ paddingTop: coversH }}>
+          // as wide as its longest name needs, to a third of the chart
+          <div
+            className="min-w-[112px] max-w-[min(34%,210px)] shrink-0 pr-3"
+            style={{ paddingTop: coversH }}
+          >
             {rows.map((r, i) => (
               <div
                 key={`${r.label}|${i}`}

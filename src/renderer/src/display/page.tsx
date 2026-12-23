@@ -21,6 +21,7 @@ import { useAccentChoice } from "@/hooks/useAccentChoice";
 import { useArtAccent } from "@/hooks/useArtAccent";
 import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
+import { trackInputModality } from "@/lib/inputModality";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
 import {
@@ -493,6 +494,9 @@ document.documentElement.classList.add("display-page");
 // a finger's tap pressed by the page itself, never held back for a second (display/fastTap), and
 // a tap on a tipped thing with no action of its own shows its tip (display/tapTip)
 installFastTap(document, installTapTip().tapped);
+// Tab marks the page as the window marks itself, so its rows of covers and lists take the arrows
+// and a focused thing shows its ring (a laptop, a tablet with a keyboard)
+trackInputModality();
 tt.onPush((msg) => {
   if (msg.kind === "settings") hearApp(msg.settings);
   useStore
