@@ -3,6 +3,7 @@ import type { MediaQueueAction, SleepTimer } from "@shared/model";
 import { queueAdd } from "../media/upnpBrowser";
 import { type CommandConnection, openAgain, sendCommand } from "./commandPath";
 import { checkDocument, checkFrame } from "./frameCheck";
+import { PlayheadWatch } from "./playheadWatch";
 import { QueueOps } from "./queueOps";
 import { recallSignature } from "./recallWatch";
 import { SleepCountdown } from "./sleepCountdown";
@@ -48,6 +49,7 @@ export class RemoteStreamer {
     push: () => {},
     log: (text) => this.log(`sleep: ${text}`),
   });
+  private readonly playhead = new PlayheadWatch();
   // a recall's own level, sent once the recall lands, as the window's connection sends it
   private readonly presetLevel = new PresetVolumeAfterRecall({
     signature: () => recallSignature(this.cache.playState),
@@ -84,6 +86,11 @@ export class RemoteStreamer {
         if (!checked.ok) return;
         applyFrame(this.cache, frame.path, checked.data);
         if (frame.path === "/zone/state") this.fader.heard(this.preAmpVolume());
+        if (
+          frame.path === "/zone/play_state/position" &&
+          this.playhead.startedOver(this.cache.playState, this.cache.position?.position)
+        )
+          this.sleeper.startedOver(this.cache.playState);
         if (frame.path === "/zone/play_state" && this.cache.playState) {
           this.sleeper.boundaryCheck(this.cache.playState);
           this.presetLevel.onPlayback();

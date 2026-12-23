@@ -77,6 +77,7 @@ import { QueueOps } from "./queueOps";
 import { Collections } from "./collections";
 import { type CommandConnection, openAgain, sendCommand, writesAnything } from "./commandPath";
 import { SleepCountdown } from "./sleepCountdown";
+import { PlayheadWatch } from "./playheadWatch";
 import { TrackNotifier } from "./trackNotifier";
 import { VolumeFader } from "./volumeFader";
 import { LogRepeats } from "./logRepeats";
@@ -452,6 +453,9 @@ export class DeviceManager {
     push: (msg) => this.push(msg),
     log: (text) => this.log("info", "sleep", text),
   });
+
+  /** A track on repeat, told from its playhead (device/playheadWatch). */
+  private readonly playhead = new PlayheadWatch();
 
   /** Arm or clear the sleep timer. */
   setSleep(sleep: SleepTimer | null): void {
@@ -843,6 +847,11 @@ export class DeviceManager {
       }
       case "/zone/play_state/position": {
         const position = data as ZonePosition;
+        if (this.playhead.startedOver(this.cache.playState, position.position)) {
+          this.sleeper.startedOver(this.cache.playState);
+          scrobbler.playedAgain();
+          listeningRecord.playedAgain();
+        }
         this.noteHeld();
         return this.push({ kind: "position", data: position });
       }

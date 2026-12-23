@@ -144,6 +144,17 @@ describe("a timer for the end of the track", () => {
     expect(r.sent).toEqual(["pause"]);
   });
 
+  it("acts as the track starts over on repeat, and never for another track", () => {
+    const r = armed();
+    r.sleeper.boundaryCheck(track(1));
+    r.sleeper.startedOver(track(2));
+    expect(r.sent).toEqual([]);
+    r.sleeper.startedOver(track(1));
+    expect(r.sent).toEqual(["pause"]);
+    r.sleeper.startedOver(track(1));
+    expect(r.sent).toEqual(["pause"]);
+  });
+
   it("lets go when the track ended during a long sleep", () => {
     const r = armed();
     slept(r.sleeper, 9 * 60 * MIN);

@@ -96,6 +96,11 @@ async function submitListen(listen: Listen): Promise<void> {
   }
 }
 
+/** Tells ListenBrainz what is playing now. */
+function announce(meta: TrackMeta): void {
+  void post({ listen_type: "playing_now", payload: [{ track_metadata: trackMetadata(meta) }] });
+}
+
 function playedSecs(t: CurrentTrack): number {
   const live = t.playingSince != null ? Date.now() - t.playingSince : 0;
   return (t.playedMs + live) / 1000;
@@ -149,10 +154,7 @@ export const scrobbler = {
         playingSince: null,
         submitted: false,
       };
-      void post({
-        listen_type: "playing_now",
-        payload: [{ track_metadata: trackMetadata(current.meta) }],
-      });
+      announce(current.meta);
     }
 
     if (ps.state === "play") {
@@ -162,6 +164,22 @@ export const scrobbler = {
       this.pause();
     }
     checkThreshold();
+  },
+
+  /** The playing track started over on its own (on repeat, device/playheadWatch): another listen,
+   *  counted from here, once the one before it has been. */
+  playedAgain(): void {
+    if (!current || !enabled()) return;
+    checkThreshold();
+    const now = Date.now();
+    current = {
+      ...current,
+      startedAt: Math.floor(now / 1000),
+      playedMs: 0,
+      playingSince: current.playingSince != null ? now : null,
+      submitted: false,
+    };
+    announce(current.meta);
   },
 
   /** Stop accumulating (pause/stop/disconnect) without forgetting the track. */

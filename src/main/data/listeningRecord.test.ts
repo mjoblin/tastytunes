@@ -131,6 +131,29 @@ describe("a play's time is the music's, never the clock's", () => {
     expect(seen.at(-1)).toMatchObject({ title: "Lantern Hours", playedSeconds: 300 });
   });
 
+  it("counts a track on repeat as a play each time round, from where the preset left it", () => {
+    recall(12, "Paper Moons");
+    listeningRecord.onQueue([8200001]);
+    const seen = appended(() => {
+      const song = track(8200001, "Lantern Hours", 300);
+      listeningRecord.onPlayState(song, "Media Library", EVO);
+      vi.advanceTimersByTime(300_000);
+      listeningRecord.playedAgain();
+      // the streamer says what plays again, the same track
+      listeningRecord.onPlayState(song, "Media Library", EVO);
+      vi.advanceTimersByTime(300_000);
+      listeningRecord.playedAgain();
+      vi.advanceTimersByTime(3_000);
+      listeningRecord.flush();
+    });
+    const plays = seen.filter((e) => e.kind === "play" && e.title === "Lantern Hours");
+    expect(plays.slice(-2)).toMatchObject([
+      { playedSeconds: 300, via: { kind: "preset", id: 12 } },
+      { playedSeconds: 300, via: { kind: "preset", id: 12 } },
+    ]);
+    expect(plays.at(-1)?.at).toBe((plays.at(-2)?.at ?? 0) + 300_000);
+  });
+
   it("counts the sleep for a station still playing after the wake, a lost connection between", () => {
     const seen = appended(() => {
       listeningRecord.onPlayState(station("Harbor FM"), "Internet Radio", EVO);
