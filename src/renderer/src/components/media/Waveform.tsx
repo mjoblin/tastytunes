@@ -266,6 +266,9 @@ export function Waveform({
   );
 }
 
+/** Display mode's bottom strip's band, in pixels (h-10): what a scene keeps its words above. */
+export const DISPLAY_STRIP_PX = 40;
+
 /**
  * Display mode's bottom strip: the waveform stands in for the progress bar
  * when peaks exist; the caller renders its plain bar otherwise. Quiet on

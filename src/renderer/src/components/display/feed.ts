@@ -9,16 +9,18 @@ import { usePlayingAnalysis, type Analysis } from "@/components/media/waveformAn
 import { useScenePalette } from "./palette";
 import { ONSET_TYPES, type Onsets } from "@/lib/onsets";
 import { dropClears, type DropTier, type Features } from "@/lib/features";
-import type {
-  SceneLiner,
-  SceneFrame,
-  SceneLyric,
-  ScenePalette,
-  SceneRecord,
-  SceneHit,
-  SceneBeat,
-  SceneSection,
-  SceneDrop,
+import {
+  NO_FOOT,
+  type SceneFoot,
+  type SceneLiner,
+  type SceneFrame,
+  type SceneLyric,
+  type ScenePalette,
+  type SceneRecord,
+  type SceneHit,
+  type SceneBeat,
+  type SceneSection,
+  type SceneDrop,
 } from "./scenes/types";
 import { easeTowards, frameDelta } from "./clock";
 import { clamp, cubic, noise } from "./scenes/lib";
@@ -446,6 +448,7 @@ export class SceneFeed {
     mini: boolean,
     callerDt?: number,
     words: boolean = !mini,
+    foot: SceneFoot = NO_FOOT,
   ): SceneFrame {
     const s = useStore.getState();
     const playing = s.playState?.state === "play";
@@ -582,6 +585,7 @@ export class SceneFeed {
         artKey: this.art ? this.artKey : null,
       },
       liner: this.linerOf(),
+      foot,
       palette: this.palette,
       font: this.font,
       reduced: document.documentElement.classList.contains("reduce-motion"),
