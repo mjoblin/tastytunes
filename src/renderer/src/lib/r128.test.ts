@@ -85,6 +85,19 @@ describe("integrated loudness", () => {
     expectWithin(inLs - inLeft, 10 * Math.log10(1.41), 0.001);
   });
 
+  it("never counts a 5.1 track's subwoofer, and weights the two channels after it", () => {
+    const x = tone(0, 20);
+    const z = new Float32Array(x.length);
+    expect(computeR128([z, z, z, x, z, z], FS).lufs).toBeNull();
+    const inLeft = lufsOf([x, z, z, z, z, z]);
+    expectWithin(lufsOf([x, z, z, x, z, z]), inLeft, 0.001);
+    for (const surround of [
+      [z, z, z, z, x, z],
+      [z, z, z, z, z, x],
+    ])
+      expectWithin(lufsOf(surround) - inLeft, 10 * Math.log10(1.41), 0.001);
+  });
+
   it("has no loudness for silence, or for less than one 400 ms block", () => {
     expect(computeR128([new Float32Array(10 * FS)], FS)).toMatchObject({
       lufs: null,

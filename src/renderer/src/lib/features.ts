@@ -1,4 +1,10 @@
-import { FEATURES_VERSION, TEMPO_CONFIDENCE_FLOOR, keyOfChroma } from "@shared/model";
+import {
+  FEATURES_VERSION,
+  TEMPO_CONFIDENCE_FLOOR,
+  beatGaps,
+  evenBpm,
+  keyOfChroma,
+} from "@shared/model";
 import { Fft, type Strip } from "./featureStrip";
 import type {
   Beats,
@@ -208,7 +214,7 @@ export function trackBeats(flux: Float32Array, onsets: Onsets): Beats | null {
   for (let p = 0; p < 4; p++) if (phaseStrength[p] > phaseStrength[top]) top = p;
   const others = (phaseStrength.reduce((a, b) => a + b, 0) - phaseStrength[top]) / 3;
   if (phaseStrength[top] > 0 && phaseStrength[top] >= 1.25 * others) downbeat = top;
-  return { bpm: tempo, confidence, downbeat, times };
+  return { bpm: evenBpm(tempo, beatGaps(times)), confidence, downbeat, times };
 }
 
 // the octave check's measures (see trackBeats), calibrated on a 106-track library
@@ -287,7 +293,9 @@ export class ChromaSink implements Sink {
   constructor(sampleRate: number, channels: number, frames: number) {
     this.hop = Math.round(sampleRate / CHROMA_FPS);
     this.count = Math.max(1, Math.floor(frames / this.hop));
-    const n = (this.n = sampleRate > 60_000 ? 16384 : 8192);
+    // the window long enough at every rate to tell the low notes apart (55 Hz and up): at 176.4 and
+    // 192 kHz the shorter one read two or three of the lowest semitones as one
+    const n = (this.n = sampleRate > 120_000 ? 32768 : sampleRate > 60_000 ? 16384 : 8192);
     this.fft = new Fft(n);
     this.window = new Float32Array(n);
     for (let i = 0; i < n; i++) this.window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));

@@ -1,6 +1,8 @@
 import {
   FEATURES_VERSION,
   KEY_VERSION,
+  beatGaps,
+  evenBpm,
   keyFromStored,
   type AnalysisFeatures,
   type AnalysisOnsets,
@@ -341,7 +343,7 @@ export function featuresToStored(f: Features): AnalysisFeatures {
 export function featuresFromStored(st: AnalysisFeatures): Features {
   const beats = st.beats
     ? {
-        bpm: st.beats.bpm,
+        bpm: evenBpm(st.beats.bpm, beatGaps(st.beats.times)),
         confidence: st.beats.confidence,
         downbeat: st.beats.downbeat,
         times: fromCentiGaps(unb64(st.beats.times)),

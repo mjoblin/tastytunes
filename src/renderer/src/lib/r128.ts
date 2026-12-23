@@ -59,9 +59,14 @@ function kWeighting(fs: number): [Biquad, Biquad] {
   return [shelf, hp];
 }
 
-/** Channel weights per BS.1770: L, R, C at 1; Ls, Rs at 1.41. */
-const weight = (ch: number, total: number): number =>
-  total >= 5 && (ch === 3 || ch === 4) ? 1.41 : 1;
+/** Channel weights per BS.1770, in the order a file has them: left, right (and center) at 1, the
+ *  surrounds at 1.41, and from six channels the fourth, the subwoofer's, not counted. */
+const weight = (ch: number, total: number): number => {
+  if (total < 4 || ch < 2) return 1;
+  if (total === 4) return 1.41;
+  if (ch === 2) return 1;
+  return total >= 6 && ch === 3 ? 0 : 1.41;
+};
 
 const loudness = (energy: number): number => LOUD_OFFSET + 10 * Math.log10(energy);
 

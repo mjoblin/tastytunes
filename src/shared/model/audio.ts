@@ -238,13 +238,48 @@ export const KEY_CONFIDENCE_FLOOR = 0.3;
 /** The pitch classes as a key is named, C = 0, with the usual sharps and flats. */
 export const PITCH_NAMES = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 
-/** A track's tempo in whole beats per minute, or null below its confidence floor. */
+/** The tempo reading's version, for the summaries kept of it: 2 reads it from the beats (evenBpm). */
+export const TEMPO_VERSION = 2;
+
+/**
+ * A TEMPO FROM ITS BEATS (0.19.0). The beat finder tries whole hundredths of a second between
+ * beats, so its tempo came in steps, over two beats a minute apart at 120 ("Get Lucky", 116, read
+ * 115). The beats themselves follow the music, so their average spacing says it exactly: every gap
+ * within a tenth of the found one (a missed or doubled beat left out), when that is most of them.
+ * Stored beats are read the same way, so nothing is measured again.
+ */
+export function evenBpm(bpm: number, gaps: ArrayLike<number>): number {
+  if (!(bpm > 0)) return bpm;
+  const found = 60 / bpm;
+  let near = 0;
+  let sum = 0;
+  for (let i = 0; i < gaps.length; i++)
+    if (Math.abs(gaps[i] - found) <= found / 10) {
+      near++;
+      sum += gaps[i];
+    }
+  return near >= 8 && near * 2 >= gaps.length ? (60 * near) / sum : bpm;
+}
+
+/** The gaps between beats, in seconds: from the beats' times, or as they are stored (hundredths,
+ *  two bytes each, the first the first beat's own time; shared/analysisCodec). */
+export function beatGaps(times: string | ArrayLike<number>): number[] {
+  if (typeof times !== "string")
+    return Array.from({ length: Math.max(0, times.length - 1) }, (_, i) => times[i + 1] - times[i]);
+  const bytes = atob(times);
+  const out: number[] = [];
+  for (let i = 2; i + 1 < bytes.length; i += 2)
+    out.push((bytes.charCodeAt(i) + bytes.charCodeAt(i + 1) * 256) / 100);
+  return out;
+}
+
+/** A track's tempo in whole beats per minute, read from its beats where they are given, or null
+ *  below its confidence floor. */
 export function tempoBpm(
-  beats: { bpm: number; confidence: number } | null | undefined,
+  beats: { bpm: number; confidence: number; times?: string | ArrayLike<number> } | null | undefined,
 ): number | null {
-  return beats && beats.confidence >= TEMPO_CONFIDENCE_FLOOR && beats.bpm > 0
-    ? Math.round(beats.bpm)
-    : null;
+  if (!beats || beats.confidence < TEMPO_CONFIDENCE_FLOOR || beats.bpm <= 0) return null;
+  return Math.round(beats.times ? evenBpm(beats.bpm, beatGaps(beats.times)) : beats.bpm);
 }
 
 /** A track's key by name ("A minor"), or null below its confidence floor. */

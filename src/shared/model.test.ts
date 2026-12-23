@@ -68,6 +68,8 @@ import {
   keyOfChroma,
   KEY_VERSION,
   parseKeyName,
+  beatGaps,
+  evenBpm,
   tempoBpm,
   withoutAppended,
 } from "./model";
@@ -915,6 +917,21 @@ describe("measured facts: tempo and key, said once (0.12.0)", () => {
     expect(tempoBpm({ bpm: 120, confidence: 0.2 })).toBeNull();
     expect(tempoBpm({ bpm: 0, confidence: 0.9 })).toBeNull();
     expect(tempoBpm(null)).toBeNull();
+  });
+
+  it("reads a tempo from its beats, as they are or as they are stored", () => {
+    // 116 bpm, its beats on whole hundredths: 51.7 apart, found as 52 (115.4)
+    const times = Array.from({ length: 200 }, (_, i) => Math.round(30 + (i * 6000) / 116) / 100);
+    const gaps = times.map((t, i) => Math.round((t - (times[i - 1] ?? 0)) * 100));
+    const stored = btoa(String.fromCharCode(...gaps.flatMap((g) => [g & 255, g >> 8])));
+    expect(evenBpm(115.38, beatGaps(times))).toBeCloseTo(116, 1);
+    expect(evenBpm(115.38, beatGaps(stored))).toBeCloseTo(116, 1);
+    expect(tempoBpm({ bpm: 115.38, confidence: 0.6, times: stored })).toBe(116);
+    // a missed beat now and then is left out of it
+    expect(evenBpm(115.38, beatGaps(times.filter((_, i) => i % 9 !== 4)))).toBeCloseTo(116, 1);
+    // too few beats, or beats mostly elsewhere, leave the tempo as it was found
+    expect(evenBpm(115.38, beatGaps(times.slice(0, 6)))).toBe(115.38);
+    expect(evenBpm(60, beatGaps(times))).toBe(60);
   });
 
   it("names a confident key with its sharps and flats, and withholds a guess", () => {
