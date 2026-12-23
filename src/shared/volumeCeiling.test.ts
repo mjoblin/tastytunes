@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { volumeCeiling, volumeKeyStep } from "./volumeCeiling";
+import { loweredTo, volumeCeiling, volumeKeyStep } from "./volumeCeiling";
 
 describe("the volume's ceiling as drawn", () => {
   it("is the lower of the app's limit and the streamer's own", () => {
@@ -13,6 +13,20 @@ describe("the volume's ceiling as drawn", () => {
     expect(volumeCeiling(null, 100)).toBeNull();
     expect(volumeCeiling(null, undefined)).toBeNull();
     expect(volumeCeiling(70, 100)).toBe(70);
+  });
+});
+
+describe("a new limit", () => {
+  it("brings a louder streamer down to it, and leaves a quieter one alone", () => {
+    expect(loweredTo(40, 55)).toBe(40);
+    expect(loweredTo(0, 1)).toBe(0);
+    expect(loweredTo(40, 40)).toBeNull();
+    expect(loweredTo(40, 12)).toBeNull();
+  });
+  it("does nothing with no limit, or a level the streamer hasn't said", () => {
+    expect(loweredTo(null, 90)).toBeNull();
+    expect(loweredTo(40, null)).toBeNull();
+    expect(loweredTo(40, undefined)).toBeNull();
   });
 });
 

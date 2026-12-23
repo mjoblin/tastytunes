@@ -57,15 +57,28 @@ function timed(run: () => unknown): number {
   return best;
 }
 
-/** Times a step at both sizes and holds it to its budget and to near-linear growth. */
+/** Holds a step to its time at the large size and to near-linear growth from the small one. A step
+ *  over either is timed again, up to three rounds, each size keeping its best: a busy machine is
+ *  slow for a round, and a step that compares everything with everything is slow in all of them. */
+function grows(small: () => unknown, large: () => unknown, budgetMs: number, sizes: string): void {
+  let few = Infinity;
+  let many = Infinity;
+  for (let round = 0; round < 3; round++) {
+    few = Math.min(few, Math.max(timed(small), 1));
+    many = Math.min(many, timed(large));
+    if (many < budgetMs && many / few < 25) return;
+  }
+  expect(many, `${many.toFixed(0)} ms at the larger size`).toBeLessThan(budgetMs);
+  expect(many / few, `${(many / few).toFixed(1)}x from ${sizes}`).toBeLessThan(25);
+}
+
 function scales(step: (pools: MediaIndexPools[]) => unknown, budgetMs: number): void {
-  const t5 = Math.max(
-    timed(() => step(small)),
-    1,
+  grows(
+    () => step(small),
+    () => step(large),
+    budgetMs,
+    "5,000 to 50,000 tracks",
   );
-  const t50 = timed(() => step(large));
-  expect(t50, `${t50.toFixed(0)} ms at 50,000 tracks`).toBeLessThan(budgetMs);
-  expect(t50 / t5, `${(t50 / t5).toFixed(1)}x from 5,000 to 50,000`).toBeLessThan(25);
 }
 
 // each step runs three times at each size, so a test's wall time is several of its budgets: about
@@ -142,13 +155,12 @@ describe("the Library at 50,000 tracks", { timeout: 30_000 }, () => {
       const index = lensIndexOf(pools);
       for (const a of index.albums) index.tracksOf(a);
     };
-    const t300 = Math.max(
-      timed(() => run(few)),
-      1,
+    grows(
+      () => run(few),
+      () => run(many),
+      300,
+      "300 to 3,000 copies",
     );
-    const t3000 = timed(() => run(many));
-    expect(t3000, `${t3000.toFixed(0)} ms at 3,000 copies`).toBeLessThan(300);
-    expect(t3000 / t300, `${(t3000 / t300).toFixed(1)}x from 300 to 3,000 copies`).toBeLessThan(25);
   });
 
   it("folds a 20,000-play record into its stats", () => {

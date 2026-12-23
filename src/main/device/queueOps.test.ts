@@ -23,11 +23,15 @@ const playlist: Playlist = {
 const added: Array<{ host: string; objectId: string }> = [];
 const actions: string[] = [];
 let afterAdd: () => void = () => {};
+/** Ids the media server no longer has. */
+let gone: string[] = [];
+const moves: Array<[number, number, number]> = [];
 const marked: string[][] = [];
 vi.mock("../media/upnpBrowser", () => ({
   queueAdd: vi.fn((host: string, _udn: string, objectId: string, action: string) => {
     added.push({ host, objectId });
     actions.push(action);
+    if (gone.includes(objectId)) return Promise.reject(new Error("701"));
     afterAdd();
     return Promise.resolve();
   }),
@@ -44,7 +48,13 @@ vi.mock("../data/playlists", () => ({
 vi.mock("../data/listeningRecord", () => ({
   listeningRecord: { openContext: vi.fn(), releaseContextBinding: vi.fn(), endContext: vi.fn() },
 }));
-vi.mock("./smoipHttp", () => ({}));
+vi.mock("./smoipHttp", () => ({
+  queueMove: (_host: string, id: number, from: number, to: number) => {
+    moves.push([id, from, to]);
+    return Promise.resolve();
+  },
+}));
+const { resolveContent } = await import("../media/resolveContent");
 const { QueueOps } = await import("./queueOps");
 
 type FakeSocket = { host: string; suppressQueueRefetch: boolean; send(): void };
@@ -72,6 +82,8 @@ beforeEach(() => {
   added.length = 0;
   actions.length = 0;
   marked.length = 0;
+  moves.length = 0;
+  gone = [];
   afterAdd = () => {};
 });
 
@@ -101,6 +113,69 @@ describe("a playlist load and its streamer", () => {
     const run = await ops.playlistActivate("p1");
     expect(added).toHaveLength(1);
     expect(run).toMatchObject({ added: 1, cancelled: true });
+  });
+});
+
+describe("a playlist load and the queue", () => {
+  it("replaces the old queue with the first entry found, when the first of all isn't", async () => {
+    gone = ["id-one"];
+    const { ops } = engine(socketFor("10.0.0.5"));
+    const run = await ops.playlistActivate("p1");
+    expect(actions).toEqual(["REPLACE", "REPLACE", "APPEND"]);
+    expect(run).toMatchObject({ added: 2, done: 3, missed: ["one"] });
+    expect(marked).toEqual([["one"]]);
+  });
+
+  it("is refused while another load runs, a playlist's or a list of tracks'", async () => {
+    const { ops } = engine(socketFor("10.0.0.5"));
+    const first = ops.playlistActivate("p1");
+    await expect(ops.playlistActivate("p1")).rejects.toThrow(/Already loading “Evening”/);
+    await first;
+    const tracks = ops.queueTracks([item("four")], "append");
+    await expect(ops.playlistActivate("p1")).rejects.toThrow(/Already queueing tracks/);
+    await tracks;
+    expect((await ops.playlistActivate("p1")).added).toBe(3);
+  });
+
+  it("isn't marked played when it never reached the queue", async () => {
+    const ops = new QueueOps({
+      host: () => "10.0.0.5",
+      socket: () => socketFor("10.0.0.5") as never,
+      queue: () => null,
+      push: () => {},
+      ensureAwake: () => Promise.reject(new Error("won't wake")),
+    });
+    await expect(ops.playlistActivate("p1")).rejects.toThrow("won't wake");
+    expect(marked).toEqual([]);
+    expect(ops.batching).toBe(false);
+  });
+});
+
+describe("a removed track put back", () => {
+  it("goes to the row it was on", async () => {
+    vi.mocked(resolveContent).mockResolvedValueOnce({
+      serverUdn: "uuid:server",
+      objectId: "id-two",
+    } as never);
+    const queue = { items: [{ id: 11 }, { id: 13 }, { id: 14 }] };
+    const ops = new QueueOps({
+      host: () => "10.0.0.5",
+      socket: () => socketFor("10.0.0.5") as never,
+      queue: () => queue as never,
+      push: () => {},
+      ensureAwake: () => Promise.resolve(),
+    });
+    afterAdd = () => queue.items.push({ id: 25 });
+    expect(await ops.queueRestore(item("two"), 1)).toEqual({ status: "ok", id: 25 });
+    expect(actions).toEqual(["APPEND"]);
+    // from the end, where it landed, to the second row
+    expect(moves).toEqual([[25, 3, 1]]);
+  });
+
+  it("says when it can't be found", async () => {
+    const { ops } = engine(socketFor("10.0.0.5"));
+    expect(await ops.queueRestore(item("two"), 1)).toEqual({ status: "not-found" });
+    expect(added).toEqual([]);
   });
 });
 

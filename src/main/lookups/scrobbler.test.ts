@@ -1,54 +1,121 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ZonePlayState } from "@shared/smoip";
 
-const sent: Array<{ listen_type: string; payload: Array<Record<string, unknown>> }> = [];
+// What ListenBrainz is told: a listen once half a track (or four minutes) has really played, once
+// however long it goes on, never radio, and one it couldn't be told of when it next answers.
+interface Sent {
+  listen_type: "single" | "import" | "playing_now";
+  payload: Array<{ listened_at?: number; track_metadata: { track_name: string } }>;
+}
+let sent: Sent[] = [];
+let up = true;
+let on = true;
 vi.mock("../netlog", () => ({
-  loggedFetch: (_service: string, _url: string, init: { body: string }) => {
-    sent.push(JSON.parse(init.body) as (typeof sent)[number]);
-    return Promise.resolve({ ok: true });
+  loggedFetch: (_service: string, _url: string, init: RequestInit) => {
+    if (!up) return Promise.reject(new TypeError("fetch failed"));
+    sent.push(JSON.parse(init.body as string) as Sent);
+    return Promise.resolve(new Response("{}", { status: 200 }));
   },
 }));
+vi.mock("../data/persist", () => ({ getSettings: () => ({ lbEnabled: on }) }));
 vi.mock("../data/secrets", () => ({
   hasSecret: () => true,
-  getSecret: () => Promise.resolve("a-token"),
+  getSecret: () => Promise.resolve("token"),
 }));
-vi.mock("../data/persist", () => ({ getSettings: () => ({ lbEnabled: true }) }));
+vi.mock("../app/devOverride", () => ({ devOverride: () => undefined }));
 
-import { scrobbler } from "./scrobbler";
+let scrobbler: typeof import("./scrobbler").scrobbler;
+const playing = (title: string, more: object = {}, state = "play"): ZonePlayState =>
+  ({
+    state,
+    queue_id: title.length,
+    metadata: {
+      class: "stream.media.upnp",
+      artist: "Band",
+      title,
+      album: "Record",
+      duration: 200,
+      ...more,
+    },
+  }) as unknown as ZonePlayState;
+const listens = (): string[] =>
+  sent
+    .filter((s) => s.listen_type !== "playing_now")
+    .flatMap((s) => s.payload.map((l) => `${s.listen_type} ${l.track_metadata.track_name}`));
+const pass = (secs: number): Promise<unknown> => vi.advanceTimersByTimeAsync(secs * 1000);
 
-const song = {
-  state: "play",
-  queue_id: 7,
-  metadata: { title: "Low Water", artist: "Glass Orchard", album: "Paper Moons", duration: 200 },
-} as unknown as ZonePlayState;
-const of = (type: string): typeof sent => sent.filter((b) => b.listen_type === type);
-
-beforeEach(() => {
-  sent.length = 0;
-  vi.useFakeTimers();
+beforeEach(async () => {
+  sent = [];
+  up = true;
+  on = true;
+  vi.useFakeTimers({ now: Date.UTC(2026, 0, 1, 20) });
+  vi.resetModules();
+  ({ scrobbler } = await import("./scrobbler"));
 });
 afterEach(() => {
   scrobbler.reset();
   vi.useRealTimers();
 });
 
-describe("a track on repeat", () => {
-  it("is a listen each time round, each from its own start, and playing now again", async () => {
-    scrobbler.onPlayState(song);
-    const first = Math.floor(Date.now() / 1000);
-    await vi.advanceTimersByTimeAsync(200_000);
-    scrobbler.playedAgain();
-    scrobbler.onPlayState(song);
-    await vi.advanceTimersByTimeAsync(200_000);
-    expect(of("single").map((b) => b.payload[0]?.listened_at)).toEqual([first, first + 200]);
-    expect(of("playing_now")).toHaveLength(2);
+describe("what ListenBrainz is told", () => {
+  it("is one listen a track, once half of it has played, however long it goes on", async () => {
+    const began = Math.floor(Date.now() / 1000);
+    scrobbler.onPlayState(playing("Song"));
+    await pass(95);
+    expect(listens()).toEqual([]);
+    await pass(10);
+    expect(listens()).toEqual(["single Song"]);
+    expect(sent.find((s) => s.listen_type === "single")?.payload[0].listened_at).toBe(began);
+    await pass(90);
+    scrobbler.onPlayState(playing("Song"));
+    await pass(30);
+    expect(listens()).toEqual(["single Song"]);
   });
 
-  it("is no second listen until it has played as long as any other", async () => {
-    scrobbler.onPlayState(song);
-    await vi.advanceTimersByTimeAsync(200_000);
+  it("counts the time it played, never the time it was paused", async () => {
+    scrobbler.onPlayState(playing("Song"));
+    await pass(60);
+    scrobbler.onPlayState(playing("Song", {}, "pause"));
+    await pass(600);
+    expect(listens()).toEqual([]);
+    scrobbler.onPlayState(playing("Song"));
+    await pass(35);
+    expect(listens()).toEqual([]);
+    await pass(10);
+    expect(listens()).toEqual(["single Song"]);
+  });
+
+  it("is nothing for radio, a source that names no artist, or with ListenBrainz off", async () => {
+    scrobbler.onPlayState(playing("News", { class: "stream.radio", station: "Radio" }));
+    await pass(1_000);
+    scrobbler.onPlayState(playing("Side A", { artist: null }));
+    await pass(1_000);
+    on = false;
+    scrobbler.onPlayState(playing("Song"));
+    await pass(1_000);
+    expect(sent).toEqual([]);
+  });
+
+  it("is a second listen for a track that plays again on repeat", async () => {
+    scrobbler.onPlayState(playing("Song"));
+    await pass(200);
     scrobbler.playedAgain();
-    await vi.advanceTimersByTimeAsync(20_000);
-    expect(of("single")).toHaveLength(1);
+    await pass(95);
+    expect(listens()).toEqual(["single Song"]);
+    await pass(10);
+    expect(listens()).toEqual(["single Song", "single Song"]);
+  });
+
+  it("is told of a listen it missed after the next one it hears, once", async () => {
+    up = false;
+    scrobbler.onPlayState(playing("Missed"));
+    await pass(105);
+    up = true;
+    scrobbler.onPlayState(playing("Heard"));
+    await pass(105);
+    expect(listens()).toEqual(["single Heard", "import Missed"]);
+    scrobbler.onPlayState(playing("Another"));
+    await pass(105);
+    expect(listens()).toEqual(["single Heard", "import Missed", "single Another"]);
   });
 });

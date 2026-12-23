@@ -45,6 +45,7 @@ import type {
   ZoneState,
 } from "@shared/smoip";
 import { discoverStreamers } from "./discovery";
+import { loweredTo } from "@shared/volumeCeiling";
 import { SmoipSocket } from "./smoipSocket";
 import {
   applyFrame,
@@ -763,11 +764,8 @@ export class DeviceManager {
    * louder than the new limit, pull it down to the limit right away.
    */
   enforceVolumeLimit(): void {
-    const limit = getSettings().volumeLimitPercent;
-    const current = this.cache.zoneState?.volume_percent;
-    if (limit != null && current != null && current > limit) {
-      this.fire({ type: "setVolumePercent", percent: limit });
-    }
+    const down = loweredTo(getSettings().volumeLimitPercent, this.cache.zoneState?.volume_percent);
+    if (down != null) this.fire({ type: "setVolumePercent", percent: down });
   }
 
   /**
