@@ -29,8 +29,8 @@ import {
   READ_WAITING,
   READ_WAITING_ALL,
   VOLUME_RATE,
-  pictureLine,
 } from "./displayServer";
+import { pictureLine } from "./displayPictures";
 
 // the page's files as the server opened them, so a test can see each one closed
 const opened = vi.hoisted((): ReadStream[] => []);

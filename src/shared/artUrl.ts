@@ -112,7 +112,7 @@ export function thumbKey(key: string, origin: string, device: boolean): string {
 }
 
 /** The songs' covers a surface remembers (lib/radioCover's answers), and so the covers past the
- *  streamer's picture a second screen's server keeps addressable (displayServer MAX_COVER_IDS): a
+ *  streamer's picture a second screen's server keeps addressable (displayPictures MAX_COVER_IDS): a
  *  page's remembered answer is an /art/ address, and one the server had already let go was a song
  *  back after a few others drawn with no cover. One number, read by both. */
 export const SONG_COVERS_KEPT = 60;

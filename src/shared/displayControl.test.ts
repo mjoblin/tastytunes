@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import type { SleepTimer } from "./model";
 import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
 import {
+  DISPLAY_VERB_RULES,
+  DISPLAY_VERBS,
+  type DisplayVerb,
   isDisplayVerb,
   isSleepChoice,
   powerLine,
@@ -203,5 +206,74 @@ describe("standby and the sleep timer on a screen", () => {
       sleep: null,
     });
     expect(powerVerb("sleepCancel", undefined, facts(), NOW)).toBeNull();
+  });
+});
+
+describe("each verb's rules", () => {
+  // a post with something of every verb's: each takes its own out of it and leaves the rest
+  const all = {
+    id: 7,
+    secs: 12.5,
+    minutes: "track",
+    album: { server: "s", id: "a", from: 2, extra: 1 },
+    favorite: "album:x",
+    station: "ab-12",
+    count: 3,
+    touch: true,
+  };
+  const taken = {
+    seek: { secs: 12.5 },
+    volumeUp: { count: 3 },
+    volumeDown: { count: 3 },
+    playQueue: { id: 7 },
+    playPreset: { id: 7 },
+    playAlbum: { album: { server: "s", id: "a", from: 2 } },
+    playFavorite: { favorite: "album:x" },
+    playStation: { station: "ab-12" },
+    sleep: { minutes: "track" },
+  } as Record<string, unknown>;
+
+  it("take what the verb plays or sets out of a post, and nothing else of it", () => {
+    for (const v of DISPLAY_VERBS.filter((x) => x !== "playPlaylist"))
+      expect(DISPLAY_VERB_RULES[v].takes(all), v).toEqual(taken[v] ?? {});
+    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: "pl-1" })).toEqual({ playlist: "pl-1" });
+  });
+
+  it("refuse a post without it, but for a volume step, which is one when not said", () => {
+    for (const v of [...Object.keys(taken), "playPlaylist"] as Array<
+      keyof typeof DISPLAY_VERB_RULES
+    >)
+      expect(DISPLAY_VERB_RULES[v].takes({}), v).toEqual(
+        v.startsWith("volume") ? { count: 1 } : null,
+      );
+    for (const count of [0, -1, 1.5, "2", null, 11])
+      expect(DISPLAY_VERB_RULES.volumeUp.takes({ count }), String(count)).toBeNull();
+    expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
+    expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
+    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: 7 })).toBeNull();
+  });
+
+  it("keep the volume and what starts music behind their own switches, the volume's steps on a budget of their own", () => {
+    const by = (f: (v: DisplayVerb) => boolean): string[] => DISPLAY_VERBS.filter(f);
+    expect(by((v) => DISPLAY_VERB_RULES[v].rate === "volume")).toEqual(["volumeUp", "volumeDown"]);
+    expect(by((v) => DISPLAY_VERB_RULES[v].needs === "volume")).toEqual([
+      "volumeUp",
+      "volumeDown",
+      "mute",
+      "unmute",
+    ]);
+    expect(by((v) => DISPLAY_VERB_RULES[v].needs == null)).toEqual([
+      "ask",
+      "toggle",
+      "play",
+      "pause",
+      "next",
+      "previous",
+      "stop",
+      "seek",
+      "shuffle",
+      "repeat",
+      "playQueue",
+    ]);
   });
 });
