@@ -106,10 +106,21 @@ export function matchedGroupOf(copy: MatchCopy): string | null {
   return release ? keptGroupOf(release) : null;
 }
 
+/** Whether a release's answer is kept, asking and opening nothing. */
+export const releaseKept = (id: string): boolean => store.peekSummary(id) != null;
+
+/** Who hears that a release's answer was kept (lookups/creditIndex: who is on the albums it is
+ *  matched to). Whoever asked for it, however long after the match. */
+const hearers: Array<(id: string) => void> = [];
+export function onReleaseKept(hear: (id: string) => void): void {
+  hearers.push(hear);
+}
+
 /** Keeps a matched release's answer. */
 export function keepRelease(answer: MbReleaseAnswer): void {
   recent.delete(answer.id);
   store.set(answer.id, answer);
+  for (const hear of hearers) hear(answer.id);
 }
 
 /**

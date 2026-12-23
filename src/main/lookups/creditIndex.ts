@@ -12,7 +12,7 @@ import {
 import { matchOf } from "../data/albumMatches";
 import { onMatchKept } from "./albumMatch";
 import { registerCache } from "./diskCache";
-import { peekRelease } from "./releaseAnswers";
+import { onReleaseKept, peekRelease } from "./releaseAnswers";
 import type { MbReleaseAnswer } from "./releaseMatch";
 import { creditRole } from "./trackInfo";
 
@@ -24,8 +24,8 @@ import { creditRole } from "./trackInfo";
  * their match are the index: a producer on one artist's album and on another's is found by their
  * MusicBrainz id, whatever either album is called. Built once a session (and again when the
  * library's albums change), two answers a tick so the main thread never stalls, each read without
- * counting as a use of the store; kept current by every match kept, a person's pick included, and
- * emptied with the notes in Settings.
+ * counting as a use of the store; kept current by every match and every release's answer kept, a
+ * person's pick included, and emptied with the notes in Settings.
  */
 
 /** One person's credit on a copy. */
@@ -97,68 +97,104 @@ interface Entry {
 /** Answers read a tick: each is ~200 KB to unzip and parse, so a tick stays short. */
 const PER_TICK = 2;
 
-/** The index, and the library it was made from (its servers and their album counts). */
-let index: { of: string; entries: Map<string, Entry> } | null = null;
-let building: { of: string; done: Promise<Map<string, Entry>> } | null = null;
-
-/** The library an index is made from: a rebuilt index of another shape makes it again. */
-const libraryOf = (pools: readonly MediaIndexPools[]): string =>
-  pools.map((p) => `${p.udn}:${p.albums.length}`).join("|");
-
 const copyKeyOf = (a: MediaNode): string | null => a.copy?.key ?? null;
 
-function entryOf(album: MediaNode, copy: AlbumCopy): Entry | null {
+/** What a release's answer said of a copy, kept for the session apart from the index, so a library
+ *  read again (its albums under new ids) is made from it with no answer opened twice. */
+interface ReadCredits {
+  release: string;
+  credits: Credit[];
+  artistIds: string[];
+}
+const read = new Map<string, ReadCredits>();
+
+/** The index, and the pools it was made from. */
+interface Index {
+  pools: readonly MediaIndexPools[];
+  entries: Map<string, Entry>;
+  /** The albums matched to each release, its answer kept or not: one kept later joins them. */
+  byRelease: Map<string, MediaNode[]>;
+}
+let index: Index | null = null;
+let building: { made: Index; done: Promise<Map<string, Entry>> } | null = null;
+
+/** The same library as it stands: a pool is replaced whole when its server is read again, and never
+ *  changed in place (mediaIndex pools). Told apart by their counts once, a library whose albums
+ *  took new ids kept the old ones here, and a name led to an album that had moved. */
+const samePools = (a: readonly MediaIndexPools[], b: readonly MediaIndexPools[]): boolean =>
+  a.length === b.length && a.every((p, i) => p === b[i]);
+
+/** Puts an album in the index, or takes it out: it has no match, or its release isn't kept. */
+function place(into: Index, album: MediaNode, copy: AlbumCopy): void {
   const release = matchOf(copy)?.release;
-  const answer = release ? peekRelease(release) : null;
-  return answer ? { album, credits: creditsOf(answer), artistIds: artistIdsOf(answer) } : null;
+  let known = read.get(copy.key);
+  if (known && known.release !== release) {
+    read.delete(copy.key);
+    known = undefined;
+  }
+  if (release) {
+    const theirs = into.byRelease.get(release);
+    if (!theirs) into.byRelease.set(release, [album]);
+    else if (!theirs.includes(album)) theirs.push(album);
+    const answer = known ? null : peekRelease(release);
+    if (answer) {
+      known = { release, credits: creditsOf(answer), artistIds: artistIdsOf(answer) };
+      read.set(copy.key, known);
+    }
+  }
+  if (known)
+    into.entries.set(copy.key, { album, credits: known.credits, artistIds: known.artistIds });
+  else into.entries.delete(copy.key);
 }
 
 /** The index: kept for the session (until the library's albums change), else made from the pools'
  *  matched copies a few at a tick. */
 export function creditIndex(pools: readonly MediaIndexPools[]): Promise<Map<string, Entry>> {
-  const of = libraryOf(pools);
-  if (index?.of === of) return Promise.resolve(index.entries);
-  if (building?.of === of) return building.done;
+  if (index && samePools(index.pools, pools)) return Promise.resolve(index.entries);
+  if (building && samePools(building.made.pools, pools)) return building.done;
   const albums = pools.flatMap((p) => p.albums);
+  const made: Index = { pools: [...pools], entries: new Map(), byRelease: new Map() };
   const done = new Promise<Map<string, Entry>>((resolve) => {
-    const entries = new Map<string, Entry>();
     let at = 0;
     const step = (): void => {
-      for (const album of albums.slice(at, at + PER_TICK)) {
-        const key = copyKeyOf(album);
-        if (!key || !album.copy || entries.has(key)) continue;
-        const entry = entryOf(album, album.copy);
-        if (entry) entries.set(key, entry);
-      }
+      for (const album of albums.slice(at, at + PER_TICK))
+        if (album.copy && !made.entries.has(album.copy.key)) place(made, album, album.copy);
       at += PER_TICK;
       if (at < albums.length) {
         setImmediate(step);
         return;
       }
-      if (building?.done === done) {
-        index = { of, entries };
+      if (building?.made === made) {
+        index = made;
         building = null;
       }
-      resolve(entries);
+      resolve(made.entries);
     };
     setImmediate(step);
   });
-  building = { of, done };
+  building = { made, done };
   return done;
 }
 
-// a copy matched since the index was made joins it at once (a person's pick too)
+const live = (): Index[] => [index, building?.made ?? null].filter((x) => x != null);
+
+// a copy matched since the index was made joins it at once (a person's pick too); a pick of none,
+// or a match that names no kept answer, leaves it too
 onMatchKept((album, tracks) => {
-  if (!index) return;
-  const copy = album.copy ?? albumCopyOf(album, tracks);
-  const entry = entryOf(album, copy);
-  // a pick of none, or a match that names no kept answer, leaves the index too
-  if (entry) index.entries.set(copy.key, entry);
-  else index.entries.delete(copy.key);
+  for (const x of live()) place(x, album, album.copy ?? albumCopyOf(album, tracks));
+});
+
+// a matched release's answer kept again (the lookups cleared since, or read afresh): its albums'
+// credits are read from it, where they had waited for the next launch
+onReleaseKept((id) => {
+  for (const [key, known] of read) if (known.release === id) read.delete(key);
+  for (const x of live())
+    for (const album of x.byRelease.get(id) ?? []) if (album.copy) place(x, album, album.copy);
 });
 
 /** Forgets the index (a test, or the notes cleared). */
 export function forgetCreditIndex(): void {
+  read.clear();
   index = null;
   building = null;
 }

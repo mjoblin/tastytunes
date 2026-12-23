@@ -94,6 +94,8 @@ function passDeps(over: Partial<MatchPassDeps> = {}, answers: Array<AlbumMatch |
       if (got) kept.add(m.key);
       return Promise.resolve(got);
     },
+    unread: () => [],
+    read: () => Promise.resolve(true),
     sleep: (ms) => {
       pauses.push(ms);
       return Promise.resolve();
@@ -112,6 +114,7 @@ describe("a pass", () => {
       matched: 1,
       none: 1,
       unfinished: 0,
+      read: 0,
       unanswered: 1,
       ended: null,
     });
@@ -159,5 +162,27 @@ describe("a pass", () => {
     expect(await runMatchPass(deps)).toMatchObject({ unanswered: 8, ended: "unanswered" });
     expect(asked).toHaveLength(8);
     expect(pauses).toEqual([10_000, 20_000, 40_000, 80_000, 160_000, 300_000, 300_000]);
+  });
+
+  it("asks last for the releases of albums matched before whose answers aren't kept, by the same rules", async () => {
+    const asked: string[] = [];
+    const reading = (over: Partial<MatchPassDeps> = {}) =>
+      passDeps({
+        matched: () => true,
+        unread: () => ["r1", "r2", "r3"],
+        read: (release) => {
+          asked.push(release);
+          return Promise.resolve(release !== "r2");
+        },
+        ...over,
+      });
+    const all = reading();
+    expect(await runMatchPass(all.deps)).toMatchObject({ read: 2, unanswered: 1, ended: null });
+    expect(asked).toEqual(["r1", "r2", "r3"]);
+    expect(all.asked).toEqual([]);
+    expect(all.pauses).toEqual([2_000, 10_000, 2_000]);
+    let room = 1;
+    const full = reading({ room: () => room-- > 0 });
+    expect(await runMatchPass(full.deps)).toMatchObject({ read: 1, ended: "full" });
   });
 });
