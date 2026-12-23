@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTES_UNANSWERED } from "@shared/model";
-import { askWhileShown, wentUnanswered, type Asked } from "./askAgain";
+import { askOnce, askWhileShown, wentUnanswered, type Asked } from "./askAgain";
 import { NOTES_RETRY_MS } from "./notesRetry";
 import { recall } from "./rememberedAnswers";
 
@@ -93,6 +93,32 @@ describe("a lookup asked again while it is shown", () => {
     await settle();
     expect(a.shown).toEqual([{ key: "had", value: { title: "Parklife" }, unanswered: null }]);
     a.stop();
+  });
+
+  it("reads one ask apart: answered, MusicBrainz's silence, and an ask that failed on its way", async () => {
+    const read = async (ask: () => Promise<string | null | typeof NOTES_UNANSWERED>) =>
+      askOnce("once", "k", ask);
+    expect(await read(() => Promise.resolve(NOTES_UNANSWERED))).toEqual({
+      value: null,
+      answered: false,
+      unanswered: true,
+    });
+    expect(wentUnanswered("once", "k")).toBe(true);
+    // a failure on its way leaves what MusicBrainz last did as it was
+    expect(await read(() => Promise.reject(new Error("busy")))).toEqual({
+      value: null,
+      answered: false,
+      unanswered: false,
+    });
+    expect(wentUnanswered("once", "k")).toBe(true);
+    expect(await read(() => Promise.resolve("told"))).toEqual({
+      value: "told",
+      answered: true,
+      unanswered: false,
+    });
+    expect(wentUnanswered("once", "k")).toBe(false);
+    // the silence after an answer keeps what was had
+    expect((await read(() => Promise.resolve(NOTES_UNANSWERED))).value).toBe("told");
   });
 
   it("asks again after a failure on its way, saying nothing of MusicBrainz", async () => {

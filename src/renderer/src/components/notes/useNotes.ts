@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  isUnanswered,
   playingFacts,
   type AlbumInfo,
   type AlbumNotesRef,
@@ -12,8 +11,8 @@ import {
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
-import { heardOf, wentUnanswered } from "@/lib/askAgain";
+import { recall } from "@/lib/rememberedAnswers";
+import { askOnce, saidUnanswered, wentUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
 import { sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 
@@ -189,16 +188,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     let timer = 0;
     const askAfter = (wait: number, force: boolean, asked: number): void => {
       timer = window.setTimeout(() => {
-        // an ask MusicBrainz never answered is a failed ask: the notes had stand, never kept as
-        // "none" (lib/rememberedAnswers), and the view can say it went unanswered
-        let unanswered = false;
-        const answer = askRef.current(force).then((v) => {
-          heardOf(kind, key, isUnanswered(v) ? "unanswered" : "answered");
-          if (!isUnanswered(v)) return v;
-          unanswered = true;
-          throw new Error("unanswered");
-        });
-        void answeredOrHad(kind, key, answer).then((info) => {
+        void askOnce(kind, key, () => askRef.current(force)).then(({ value: info, unanswered }) => {
           if (stale) return;
           const next = notesRetryIn(unanswered ? null : info, asked);
           setGot({
@@ -227,7 +217,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
       status: got.status,
       info: got.info,
       partial: !!got.info?.incomplete && !got.retrying,
-      unanswered: got.unanswered && !got.info ? (got.retrying ? "again" : "spent") : null,
+      unanswered: saidUnanswered(!!got.unanswered && !got.info, !!got.retrying),
       refreshing,
     };
   // asking: the notes had before, where there were any; what MusicBrainz last left unanswered says

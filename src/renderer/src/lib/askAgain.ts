@@ -35,6 +35,48 @@ export function heardOf(kind: string, key: string, was: "answered" | "unanswered
   else silent.set(slot(kind, key), true);
 }
 
+/** What one ask came to. */
+export interface Heard<T> {
+  /** The answer, or what was had before where this ask had none. */
+  value: T | null;
+  /** Main answered (a miss is an answer): neither MusicBrainz's silence nor an ask that failed on
+   *  its way. */
+  answered: boolean;
+  /** MusicBrainz never answered this ask. */
+  unanswered: boolean;
+}
+
+/**
+ * ONE ASK OF MAIN, ITS SILENCE READ IN ONE PLACE: MusicBrainz not answering is a failed ask, so
+ * what was had before stands and is never kept as "nothing" (lib/rememberedAnswers), and the next
+ * visit is told of it (heardOf). A track's and an album's notes (components/notes/useNotes), an
+ * artist's (lib/artistAnswers) and the lookups asked while shown (below) all ask through it.
+ */
+export async function askOnce<T>(
+  kind: string,
+  key: string,
+  ask: () => Promise<T | NotesUnanswered | null>,
+): Promise<Heard<T>> {
+  let answered = false;
+  let unanswered = false;
+  const answer = ask().then((v) => {
+    if (isUnanswered(v)) {
+      unanswered = true;
+      heardOf(kind, key, "unanswered");
+      throw new Error("unanswered");
+    }
+    answered = true;
+    heardOf(kind, key, "answered");
+    return v;
+  });
+  const value = await answeredOrHad(kind, key, answer);
+  return { value, answered, unanswered };
+}
+
+/** What a view says of notes MusicBrainz never answered for, where it has none to show. */
+export const saidUnanswered = (unanswered: boolean, coming: boolean): "again" | "spent" | null =>
+  !unanswered ? null : coming ? "again" : "spent";
+
 /** Asks until it is answered or the waits are spent, showing each answer; returns what stops it. */
 export function askWhileShown<T>(
   kind: string,
@@ -45,22 +87,14 @@ export function askWhileShown<T>(
   let live = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const round = (asked: number): void => {
-    let answered = false;
-    let unanswered = false;
-    const answer = ask().then((v) => {
-      if (isUnanswered(v)) {
-        unanswered = true;
-        throw new Error("unanswered");
-      }
-      answered = true;
-      return v;
-    });
-    void answeredOrHad(kind, key, answer).then((value) => {
-      if (answered || unanswered) heardOf(kind, key, answered ? "answered" : "unanswered");
+    void askOnce(kind, key, ask).then(({ value, answered, unanswered }) => {
       if (!live) return;
       const next = answered ? null : notesRetryIn(null, asked);
-      const said = unanswered && value == null;
-      show({ key, value, unanswered: said ? (next != null ? "again" : "spent") : null });
+      show({
+        key,
+        value,
+        unanswered: saidUnanswered(unanswered && value == null, next != null),
+      });
       if (next != null) timer = setTimeout(() => round(asked + 1), next);
     });
   };
