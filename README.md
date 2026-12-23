@@ -22,7 +22,8 @@
 TastyTunes shows whatever your streamer is playing (local media, Spotify, TIDAL, AirPlay, and
 more), with artwork, synced lyrics, internet radio, presets, queue, and transport
 controls. For local music, it pulls your media servers and the streamer's USB
-drive into one searchable library.
+drive into one searchable library. An AI agent you already use can control it
+too (optional).
 
 It also includes:
 
