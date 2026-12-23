@@ -1,11 +1,13 @@
 import { join } from "node:path";
 import { app } from "electron";
 import {
+  FAVORITES_SENT,
   PLAYLISTS_SENT,
   powerLine,
   powerVerb,
   queueWindow,
   screenCode,
+  twinned,
   type DisplayControl,
   type DisplayControlAnswer,
   type DisplayScreen,
@@ -13,32 +15,59 @@ import {
   type DisplayVerbArgs,
   type PowerFacts,
 } from "@shared/displayControl";
-import { isDeviceArt } from "@shared/artUrl";
+import { isDeviceArt, isKeptArt } from "@shared/artUrl";
 import { errorMessage } from "@shared/guards";
-import type { DisplayStatus } from "@shared/ipc";
-import { playlistTotalSecs, type AppSettings } from "@shared/model";
-import { activeSourceId, isCbusMode, isPreAmpMode } from "@shared/smoip";
+import { pageRead } from "./guard";
+import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
+import {
+  favoriteIsPlaying,
+  favoriteKey,
+  orderTracks,
+  playlistTotalSecs,
+  type AppSettings,
+  type Favorite,
+  type RadioStation,
+} from "@shared/model";
+import {
+  activeSourceId,
+  isCbusMode,
+  isPreAmpMode,
+  nextRepeatMode,
+  repeatModeOf,
+} from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
 import { carriedNone, withCarried } from "../data/savedChecks";
 import { getPlaylists } from "../data/playlists";
-import { artHostTrust, fetchPicture } from "../lookups/artFetch";
+import { getFavorites } from "../data/favorites";
+import { artHostTrust, fetchPicture, pictureTimeMs, whyMissing } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
 import { fetchLyrics } from "../lookups/lyrics";
 import { wantedRadioCover } from "../lookups/radioCover";
-import { recentCoverGet } from "../lookups/recentArt";
+import { passingCover } from "../lookups/passingCover";
 import { audioAnalysisGet } from "../lookups/audioAnalysis";
 import { lookupMediaInfo } from "../media/mediaInfo";
 import { displayToken, getSettings, newDisplayToken } from "../data/persist";
 import { DisplayServer } from "../servers/displayServer";
 import { ScreenBook, storedScreens } from "../servers/displayScreens";
 import { lanAddress } from "../servers/lanAddress";
-import { alsoHearSettings, broadcastDisplayScreens, broadcastDisplayStatus } from "./broadcast";
-import { connectedHost, deviceManager } from "./runtime";
+import {
+  alsoHearPushes,
+  alsoHearSettings,
+  broadcastDisplayScreens,
+  broadcastDisplayStatus,
+} from "./broadcast";
+import { readKeptArt } from "../lookups/keptArt";
+import { volumeCeiling } from "@shared/volumeCeiling";
+import { connectedHost, deviceManager, streamerHost } from "./runtime";
+import { poolsKept } from "../media/mediaIndex";
+import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
+import { browseChildrenOf } from "../media/upnpBrowser";
+import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
- * switch in Settings › Integrations, answers from the app's own state, and serves the built page
+ * switch in Settings › Second screen, answers from the app's own state, and serves the built page
  * (out/renderer/display.html). Settings shows the address it reports here: worked out each time
  * it is asked (the computer's address can change under a running server), and pushed to the
  * windows whenever the server starts, stops or fails.
@@ -85,8 +114,16 @@ export const screenBook = new ScreenBook({
  *  (the window's own rule, playback/VolumeCluster). */
 function volumeHere(): DisplayControl["volume"] {
   const z = deviceManager.streamerNow.zoneState;
-  if (isPreAmpMode(z)) return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null };
-  if (isCbusMode(z)) return { percent: null, step: null };
+  // the ceiling rides along, the ring's and the fader's as the window's dial's: the app's limit
+  // or the streamer's own, the lower (shared/volumeCeiling)
+  const limit = volumeCeiling(
+    getSettings().volumeLimitPercent,
+    deviceManager.streamerNow.zoneAudio?.volume_limit_percent,
+  );
+  const muted = z?.mute === true;
+  if (isPreAmpMode(z))
+    return { percent: z?.volume_percent ?? null, step: z?.volume_step ?? null, limit, muted };
+  if (isCbusMode(z)) return { percent: null, step: null, limit, muted };
   return null;
 }
 
@@ -112,6 +149,21 @@ function nextInQueue(): DisplayControl["next"] {
   const i = at == null ? -1 : items.findIndex((it) => it.id === at);
   const md = i >= 0 ? items[i + 1]?.metadata : null;
   return md?.title ? { title: md.title, artist: md.artist ?? null } : null;
+}
+
+/** The queue's shuffle and repeat while the queue is what plays: as the streamer has them, and
+ *  whether its source offers each (the window's own rule, shared/transport). */
+function modesHere(): DisplayControl["modes"] {
+  if (!queueAudible()) return null;
+  const v = deviceManager.streamerNow;
+  const can = transportAbilities(v.nowPlaying?.controls, v.playState?.metadata?.duration ?? null);
+  if (!can.canShuffle && !can.canRepeat) return null;
+  return {
+    shuffle: v.playState?.mode_shuffle === "all",
+    repeat: repeatModeOf(v.playState),
+    canShuffle: can.canShuffle,
+    canRepeat: can.canRepeat,
+  };
 }
 
 /** The queue around the playing track, while the queue is what plays and has anything in it. */
@@ -170,6 +222,90 @@ function playlistsHere(): DisplayControl["playlists"] {
   });
 }
 
+/** The app's favorites, as its Favorites screen holds them (the newest hearted first): a name, what
+ *  else the row says, a picture, and whether it plays by the window's rule (favoriteIsPlaying). */
+function favoritesHere(): DisplayControl["favorites"] {
+  const favs = getFavorites();
+  if (favs.length === 0) return null;
+  const v = deviceManager.streamerNow;
+  const audible = queueAudible();
+  return favs.slice(0, FAVORITES_SENT).map((f) => ({
+    key: favoriteKey(f),
+    kind: f.kind,
+    title: f.kind === "station" ? f.name : f.title,
+    detail:
+      f.kind === "station"
+        ? null
+        : f.kind === "album"
+          ? f.artist
+          : [f.artist, f.album].filter(Boolean).join(" · ") || null,
+    art: f.kind === "station" ? f.favicon : f.artUrl,
+    playing: favoriteIsPlaying(f, v.playState ?? null, audible),
+  }));
+}
+
+/** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
+ *  an album from its first track (the queue replaced), a track already in the queue played there
+ *  (the next of its copies from the playing row on) and else played now. A media favorite is found
+ *  by the agents' one rule (actOnFavorite: its own copy, else by content), the heart itself never
+ *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
+async function playFavoriteHere(fav: Favorite): Promise<void> {
+  if (fav.kind === "station") {
+    await deviceManager.command({
+      type: "streamRadio",
+      url: fav.url,
+      name: fav.name,
+      art: fav.favicon,
+    });
+    return;
+  }
+  if (fav.kind === "track") {
+    const items = deviceManager.streamerNow.queue?.items ?? [];
+    const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
+      a == null || b == null || a === b;
+    const matches = items.filter(
+      (i) =>
+        i.metadata?.title === fav.title &&
+        eq(fav.artist, i.metadata?.artist) &&
+        eq(fav.album, i.metadata?.album),
+    );
+    if (matches.length > 0) {
+      const at = items.findIndex((i) => i.id === playingQueueId());
+      const target = matches.find((m) => items.indexOf(m) >= at) ?? matches[0];
+      deviceManager.fire({ type: "playQueueId", queueId: target.id as number });
+      return;
+    }
+  }
+  await deviceManager.ensureAwake();
+  const got = await actOnFavorite(streamerHost(), fav, (udn, id) =>
+    fav.kind === "album"
+      ? playAlbumHere(udn, id, undefined)
+      : deviceManager.queueAdd(udn, id, "PLAY_NOW", undefined, { confirmLarge: false }),
+  );
+  if (!got) throw new Error("not found on any media server");
+}
+
+/** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
+ *  there: the only stations a screen may play, so a page can't have the streamer play an address
+ *  it made up. The newest kept, the oldest let go past the cap. */
+const heardStations = new Map<string, { url: string; name: string; favicon: string | null }>();
+const HEARD_STATIONS_MAX = 2000;
+function noteStations(answer: unknown): void {
+  if (!Array.isArray(answer)) return;
+  for (const st of answer as Array<Partial<RadioStation>>) {
+    if (typeof st?.uuid !== "string" || typeof st.url !== "string" || typeof st.name !== "string")
+      continue;
+    heardStations.delete(st.uuid);
+    heardStations.set(st.uuid, {
+      url: st.url,
+      name: st.name,
+      favicon: typeof st.favicon === "string" ? st.favicon : null,
+    });
+    while (heardStations.size > HEARD_STATIONS_MAX)
+      heardStations.delete(heardStations.keys().next().value!);
+  }
+}
+
 /** What standby and the sleep timer on a screen go by: the streamer on, the app's sleep action,
  *  what is playing (for the end of the track) and the timer as armed. */
 function powerFacts(): PowerFacts {
@@ -207,16 +343,19 @@ function resumeHere(): DisplayControl["resume"] {
 function controlFor(screen: string | null): DisplayControl {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
-  // the short code the page shows while it asks, as the prompt and Settings show it
-  const code = screen ? screenCode(screen) : null;
+  // the short code the page shows while it asks, as the prompt and Settings show it: only where
+  // another screen shares its name (twinned), the one case it tells two apart
+  const code = screen && twinned(screen, screenBook.known()) ? screenCode(screen) : null;
   if (state !== "allowed")
     return {
       state,
       volume: null,
       next: null,
       queue: null,
+      modes: null,
       presets: null,
       playlists: null,
+      favorites: null,
       wake: null,
       resume: null,
       standby: false,
@@ -230,8 +369,18 @@ function controlFor(screen: string | null): DisplayControl {
     volume: s.displayControlVolume ? volumeHere() : null,
     next: nextInQueue(),
     queue: queueHere(),
+    modes: modesHere(),
     presets: starts ? presetsHere() : null,
     playlists: starts ? playlistsHere() : null,
+    // the favorites, under the same switch, while there is a streamer to play them on (a play wakes
+    // it, as the window's does)
+    favorites: starts && deviceManager.connectionNow.phase === "connected" ? favoritesHere() : null,
+    // the station directory, under the same switch, with the window's Radio directory on
+    radio:
+      starts && deviceManager.connectionNow.phase === "connected" && s.radioDirectory !== false,
+    // an album from the Liner Notes Album tab, under the same switch, while there is a streamer to
+    // play it (a play wakes it, as the window's does)
+    albums: starts && deviceManager.connectionNow.phase === "connected",
     wake: !starts
       ? null
       : wakeCanWork()
@@ -246,12 +395,71 @@ function controlFor(screen: string | null): DisplayControl {
 
 const log = (text: string): void => deviceManager.log("info", "display", text);
 
+/** ONE LOG LINE FOR A TURN (0.18.0): a screen's volume steps are said together once it has been
+ *  quiet this long ("volume up 12 from iPad"), not a line for every post (each a file append and a
+ *  push to every window; a turn of the ring made dozens). */
+const VOLUME_SAID_MS = 1_500;
+const volumeSaid = new Map<
+  string,
+  { name: string; up: number; down: number; timer: ReturnType<typeof setTimeout> }
+>();
+
+/** A turn's line: what went up and what went down, from which screen. */
+export const volumeLine = ({
+  name,
+  up,
+  down,
+}: {
+  name: string;
+  up: number;
+  down: number;
+}): string =>
+  `volume ${[up ? `up ${up}` : null, down ? `down ${down}` : null].filter(Boolean).join(", ")} from ${name}`;
+
+function sayVolume(screen: string, name: string, delta: number): void {
+  const was = volumeSaid.get(screen);
+  if (was) clearTimeout(was.timer);
+  const said = {
+    name,
+    up: (was?.up ?? 0) + Math.max(0, delta),
+    down: (was?.down ?? 0) + Math.max(0, -delta),
+    timer: setTimeout(() => {
+      volumeSaid.delete(screen);
+      log(volumeLine(said));
+    }, VOLUME_SAID_MS),
+  };
+  said.timer.unref?.();
+  volumeSaid.set(screen, said);
+}
+
+/**
+ * AN ALBUM PLAYED FOR A SCREEN (0.18.0, the Liner Notes Album tab): as the agents' play_media plays
+ * one, its own browse giving the ids (one rotted by a re-mounted drive found again first), from the
+ * track at `from` on it or from its first; the streamer woken first, as the window's queue write
+ * does; a large album's ask taken as no (a screen has nothing to confirm it with).
+ */
+async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
+  await deviceManager.ensureAwake();
+  const fresh = await freshObjectId(streamerHost(), udn, id);
+  if ("error" in fresh) throw new Error(fresh.error);
+  const listed = await browseChildrenOf(streamerHost(), udn, fresh.id);
+  const tracks = orderTracks(
+    (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),
+  );
+  const target = tracks[(from ?? 1) - 1] ?? tracks[0];
+  if (target)
+    await deviceManager.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id, {
+      confirmLarge: false,
+    });
+  else await deviceManager.queueAdd(udn, fresh.id, "REPLACE", undefined, { confirmLarge: false });
+}
+
 /** A screen's verb, past the route's checks. */
 function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite, station, count }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -262,10 +470,30 @@ function steer(
     return { refused: asked };
   }
   if (state !== "allowed") return { refused: state };
+  // an ask from a screen already allowed: nothing to do
+  if (verb === "ask") return { done: true };
   if (verb === "volumeUp" || verb === "volumeDown") {
     if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
-    log(`volume ${verb === "volumeUp" ? "up" : "down"} from ${name}`);
-    deviceManager.fire({ type: "volumeStepChange", delta: verb === "volumeUp" ? 1 : -1 });
+    // a post's count of steps (a turn of the ring sends what it owes in one), as one step change
+    // the one command path holds to the limit, as the agents' change_volume and the links send it
+    const delta = (verb === "volumeUp" ? 1 : -1) * (count ?? 1);
+    const cmd: StreamerCommand = { type: "volumeStepChange", delta };
+    // a step that sends nothing (up at the limit) is nothing to do, so a turn of the ring stops
+    // paying off steps that never reached the streamer
+    if (!deviceManager.writesAnything(cmd)) return { refused: "nothing" };
+    sayVolume(screen, name, delta);
+    deviceManager.fire(cmd);
+    return { done: true };
+  }
+  // MUTE (0.18.0), with the volume's own switch: mute and unmute, never a toggle, so a screen a
+  // moment behind can't flip it the wrong way; asked for what already is, nothing to do
+  if (verb === "mute" || verb === "unmute") {
+    if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
+    const mute = verb === "mute";
+    if ((deviceManager.streamerNow.zoneState?.mute === true) === mute)
+      return { refused: "nothing" };
+    log(`${verb} from ${name}`);
+    deviceManager.fire({ type: "setMute", mute });
     return { done: true };
   }
   // a track already in the queue: view and select, nothing edited; parked while another source
@@ -310,10 +538,73 @@ function steer(
     verb === "playPreset" ||
     verb === "playPlaylist" ||
     verb === "stopPlaylist" ||
+    verb === "playAlbum" ||
+    verb === "playFavorite" ||
+    verb === "playStation" ||
     verb === "wake" ||
     verb === "resume"
   ) {
     if (!s.displayControlPresets) return { refused: "presets" };
+    if (verb === "playAlbum") {
+      // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
+      // row's, from there); only one the index knows, never an id the page made up. From the pools
+      // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
+      // looked for in pools() its Play was refused until the rebuild ended
+      const known = album
+        ? (poolsKept()
+            .find((p) => p.udn === album.server)
+            ?.albums.find((a) => a.id === album.id) ?? null)
+        : null;
+      const why = !known
+        ? "nothing to do (not an album of the library)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      const at = album?.from != null ? ` from track ${album.from}` : "";
+      log(
+        `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
+      );
+      if (why || !known || !album) return { refused: "nothing" };
+      void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
+        log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
+      );
+      return { done: true };
+    }
+    if (verb === "playFavorite") {
+      // one of the app's favorites, the window's Favorites screen's own play; only one the app
+      // holds under that key, never a station's address or a name the page made up
+      const fav = getFavorites().find((f) => favoriteKey(f) === favorite) ?? null;
+      const what = fav ? (fav.kind === "station" ? fav.name : fav.title) : "?";
+      const why = !fav
+        ? "nothing to do (not a favorite)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      log(
+        `favorite ${what} from ${name}: ${why ?? (fav?.kind === "station" ? "streamRadio" : "queueAdd")}`,
+      );
+      if (why || !fav) return { refused: "nothing" };
+      void playFavoriteHere(fav).catch((e: unknown) =>
+        log(`favorite ${what} from ${name} stopped: ${errorMessage(e)}`),
+      );
+      return { done: true };
+    }
+    if (verb === "playStation") {
+      // a station of the directory, as the window's Radio plays it; only one a directory answer
+      // handed a screen, never an address the page sent
+      const st = station != null ? (heardStations.get(station) ?? null) : null;
+      const why = !st
+        ? "nothing to do (not a station a screen was shown)"
+        : deviceManager.connectionNow.phase !== "connected"
+          ? "nothing to do (no streamer)"
+          : null;
+      log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
+      if (why || !st) return { refused: "nothing" };
+      void deviceManager
+        .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
+        .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
+      return { done: true };
+    }
     if (verb === "stopPlaylist") {
       // a playlist on its way into the queue, stopped: the window's Stop loading (what is already
       // in the queue stays, as there)
@@ -371,6 +662,24 @@ function steer(
   const v = deviceManager.streamerNow;
   const duration = v.playState?.metadata?.duration ?? null;
   const can = transportAbilities(v.nowPlaying?.controls, duration);
+  // SHUFFLE AND REPEAT (0.18.0), steering with Playback controls as the transport is: each steps
+  // from what the streamer has now, the window's way (shuffle on and off; repeat off, all, one),
+  // only while the queue plays and its source offers it
+  if (verb === "shuffle" || verb === "repeat") {
+    const offered = queueAudible() && (verb === "shuffle" ? can.canShuffle : can.canRepeat);
+    const cmd = !offered
+      ? null
+      : verb === "shuffle"
+        ? ({
+            type: "setShuffle",
+            mode: v.playState?.mode_shuffle === "all" ? "off" : "all",
+          } as const)
+        : ({ type: "setRepeat", mode: nextRepeatMode(repeatModeOf(v.playState)) } as const);
+    log(`${verb} from ${name}: ${cmd ? `${cmd.type} ${cmd.mode}` : "nothing to do"}`);
+    if (!cmd) return { refused: "nothing" };
+    deviceManager.fire(cmd);
+    return { done: true };
+  }
   // a seek (step four) lands inside the track playing now, whatever the page last heard of it;
   // commandForMedia refuses it where the source can't seek
   const to = secs != null && duration != null ? Math.min(secs, duration) : secs;
@@ -385,14 +694,39 @@ const PORT_RANGE = [1024, 65535] as const;
 
 export const displayServer = new DisplayServer({
   snapshot: () => deviceManager.snapshot(),
+  // the Liner Notes screen's reads, answered by the window's own handlers (app/guard); the
+  // stations a directory answer hands a screen are noted, the only ones it may play
+  read: async (method, args) => {
+    // a page's library keeps a rebuilding index's last build, as its own rule counts it
+    // (media/mediaIndex poolsKept, useReadyIndexSig); the window's pools let it go
+    const got = isIndexRead(method) ? poolsKept() : await pageRead(method, args);
+    if (PAGE_READS_STATIONS.has(method)) noteStations(got);
+    return got;
+  },
+  // THE LISTENING RECORD ONLY TO A SCREEN THE OWNER ALLOWED, and only while he keeps it and shows
+  // it (decisions/0018, what the address opens): the library and Liner Notes go to any screen with
+  // the address, the plays and the history to one allowed in Settings. No screen is allowed while
+  // Playback controls is off, so with that switch off none has it
+  listeningFor: (screen) => {
+    const s = getSettings();
+    return (
+      s.listeningRecord &&
+      s.showListeningHistory &&
+      screenBook.stateOf(screen, s.displayControl) === "allowed"
+    );
+  },
   lyrics: (q) => fetchLyrics(q, false),
   lyricsAllowed: () => getSettings().lyrics,
+  // a picture the app keeps (a chosen picture's copy, a logo's larger copy) read from its folder;
+  // the rest fetched
   picture: (url) =>
-    fetchPicture(url, artHostTrust(connectedHost()), {
-      maxBytes: MAX_PICTURE_BYTES,
-      timeoutMs: 8_000,
-      logged: false,
-    }),
+    isKeptArt(url)
+      ? readKeptArt(url)
+      : fetchPicture(url, artHostTrust(connectedHost()), {
+          maxBytes: MAX_PICTURE_BYTES,
+          timeoutMs: pictureTimeMs(url, 8_000),
+          logged: false,
+        }),
   // a list's row or card: the window's own thumbnail cache, keyed as the window's queue rows key
   // it (by the address), so a picture either drew is on disk for the other, and the streamer's
   // own art server is asked one picture at a time
@@ -400,13 +734,15 @@ export const displayServer = new DisplayServer({
     const host = connectedHost();
     return artThumb(url, tier, url, artHostTrust(host), isDeviceArt(url, host));
   },
+  // why a page's picture didn't come, for the server's log line
+  pictureWhy: (url) => whyMissing(url),
   // the window's own question, a show: a page never rebuilds an index
   trackInfo: (query) => lookupMediaInfo(connectedHost(), query, "show"),
   analysis: (key) => audioAnalysisGet(key),
-  // the covers past the streamer's picture, as the window asks them: a radio song's own, and the
-  // log's copy of a cover whose address died
+  // the covers past the streamer's picture, as the window asks them: a radio song's own, and a
+  // passing play's when the streamer won't hand it over (its kept copy, its album's, the archive's)
   radioCover: (artist, song) => wantedRadioCover(artist, song),
-  recentCover: (key) => recentCoverGet(key),
+  recentCover: (key) => passingCover(key, () => deviceManager.snapshot()),
   // a saved address that couldn't be read matches nothing (the server isn't started under one)
   token: async () => (await displayToken()) ?? "",
   pageDir: join(__dirname, "../renderer"),
@@ -426,6 +762,8 @@ export const displayServer = new DisplayServer({
 // a settings change reaches every open page as it reaches the windows (the theme, the accent,
 // the display font, the Lyrics switch)
 alsoHearSettings((settings) => displayServer.push({ kind: "settings", settings }));
+// and main's own pushes a page may hear (an artist's picture changed), passed on as it reduces them
+alsoHearPushes((msg) => displayServer.push(msg));
 // the controls' switch or the display's own turned off: nothing is asked about any more (each
 // screen hears "off" with the settings, or is let go, and the route refuses from now)
 alsoHearSettings((settings) => {

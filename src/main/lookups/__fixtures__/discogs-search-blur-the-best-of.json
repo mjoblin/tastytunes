@@ -1,0 +1,933 @@
+{
+ "pagination": {
+  "page": 1,
+  "pages": 1,
+  "per_page": 50,
+  "items": 25
+ },
+ "results": [
+  {
+   "id": 11580071,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Malaysia",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29861 2 5",
+   "label": [
+    "EMI",
+    "Food",
+    "Wembley Arena",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI (Malaysia)",
+    "EMI (Malaysia)",
+    "EMI (Malaysia)",
+    "EMI Music Publishing Ltd."
+   ],
+   "barcode": [
+    "724352986828",
+    "724352986828"
+   ],
+   "uri": "/release/11580071-Blur-The-Best-Of"
+  },
+  {
+   "id": 19094563,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Canada",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Canada",
+    "EMI Music Canada",
+    "Food Ltd.",
+    "140db Management",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "EMI Music Canada"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "72435 29868 2 8 E00059",
+    "IFPI 1F05"
+   ],
+   "uri": "/release/19094563-Blur-The-Best-Of"
+  },
+  {
+   "id": 34306834,
+   "type": "release",
+   "title": "Blur - The Best Of ",
+   "country": "Colombia",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation",
+    "Stereo"
+   ],
+   "format_quantity": 1,
+   "catno": "7243529868-2",
+   "label": [
+    "EMI"
+   ],
+   "barcode": [
+    "7-24352-98682-8"
+   ],
+   "uri": "/release/34306834-Blur-The-Best-Of-"
+  },
+  {
+   "id": 15869319,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Mexico",
+   "year": "2008",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 2,
+   "catno": "724352986828",
+   "label": [
+    "EMI"
+   ],
+   "barcode": [
+    "724352986828"
+   ],
+   "uri": "/release/15869319-Blur-The-Best-Of"
+  },
+  {
+   "id": 8054330,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Mexico",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI"
+   ],
+   "barcode": [
+    "724352986828"
+   ],
+   "uri": "/release/8054330-Blur-The-Best-Of"
+  },
+  {
+   "id": 16265109,
+   "type": "release",
+   "title": "Blur - The Best Of (Platinum Collection)",
+   "country": "Canada",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI Music Canada",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Canada",
+    "EMI Music Canada",
+    "Food Ltd.",
+    "140db Management",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "EMI MFG.",
+    "EMI Music Canada"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "72 4352986828CA 1-1-2",
+    "EMI MFG.",
+    "IFPI L043",
+    "IFPI 1F07"
+   ],
+   "uri": "/release/16265109-Blur-The-Best-Of-Platinum-Collection"
+  },
+  {
+   "id": 11257589,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Chile",
+   "year": "2013",
+   "format": [
+    "CD",
+    "Compilation",
+    "Stereo"
+   ],
+   "format_quantity": 1,
+   "catno": "2435-29868-2",
+   "label": [
+    "Parlophone",
+    "Food",
+    "Warner Music Chile",
+    "Parlophone Records Ltd.",
+    "Parlophone Records Ltd.",
+    "Música & Marketing Chile Ltda.",
+    "Música & Marketing Chile Ltda.",
+    "Warner Music Chile S.A.",
+    "Laser Disc Chile"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "L.D.CHILE 28627",
+    "IFPI L701",
+    "IFPI 9HG0"
+   ],
+   "uri": "/release/11257589-Blur-The-Best-Of"
+  },
+  {
+   "id": 3124196,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Canada",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Canada",
+    "EMI Music Canada",
+    "Food Ltd.",
+    "140db Management",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "EMI MFG.",
+    "EMI Music Canada"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "72 4352986828CA",
+    "1-1-2",
+    "EMI MFG.",
+    "IFPI L043",
+    "IFPI 1F07",
+    "72 4352986828CA 1-1-1 MASTERED BY EMI MFG.",
+    "IFPI L043",
+    "IFPI 1F02"
+   ],
+   "uri": "/release/3124196-Blur-The-Best-Of"
+  },
+  {
+   "id": 2607468,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Argentina",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI-Odeon S.A.I.C.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI-Odeon S.A.I.C.",
+    "EMI-Odeon S.A.I.C."
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "AADI-CAPIF",
+    "SADAIC-BIEM",
+    "SONOPRESS:5298682 A 15194/00",
+    "IFPI 1Q01"
+   ],
+   "uri": "/release/2607468-Blur-The-Best-Of"
+  },
+  {
+   "id": 28488058,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Brazil",
+   "format": [
+    "CD",
+    "Compilation",
+    "Reissue",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "EMI",
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Brasil Ltda.",
+    "Videolar S.A.",
+    "EMI Music Brasil Ltda.",
+    "140db Management",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "Vent",
+    "Videolar"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "[videolar logo] 5298682 1053/91",
+    "IFPI L563",
+    "IFPI 9632",
+    "AE0005000"
+   ],
+   "uri": "/release/28488058-Blur-The-Best-Of"
+  },
+  {
+   "id": 8079183,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Australia",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Group Australasia",
+    "EMI Music Group Australasia",
+    "Digital Audio Technologies Australia",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd."
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "D.A.T.A. 5298682 A E1",
+    "IFPIL 311",
+    "BEL BIEM",
+    "LC8514"
+   ],
+   "uri": "/release/8079183-Blur-The-Best-Of"
+  },
+  {
+   "id": 425115,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Brazil",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "529868 2",
+   "label": [
+    "EMI",
+    "Food",
+    "Parlophone",
+    "EMI",
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "Sonopress-Rimo da Amazônia Indústria e Comércio Fonográfica Ltda.",
+    "EMI Music Ltda.",
+    "Sonopress Brasil",
+    "140db Management",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "Vent"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "SONOPRESS 5298682 15402/00",
+    "IFPI LB49",
+    "IFPI 1125",
+    "SONOPRESS 5298682 15402/00",
+    "IFPI LB49",
+    "IFPI 1138"
+   ],
+   "uri": "/release/425115-Blur-The-Best-Of"
+  },
+  {
+   "id": 8114009,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Taiwan",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 52986828",
+   "label": [
+    "EMI",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI (Taiwan) Ltd.",
+    "另立X世代",
+    "Sony DADC",
+    "Sony Music Entertainment (Hong Kong) Ltd."
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "A0100339494-0101 13 B00",
+    "IFPI L553",
+    "IFPI 6315"
+   ],
+   "uri": "/release/8114009-Blur-The-Best-Of"
+  },
+  {
+   "id": 5040116,
+   "type": "release",
+   "title": "Blur - Best Of",
+   "country": "Ukraine",
+   "year": "2006",
+   "format": [
+    "CD",
+    "Compilation",
+    "Reissue"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Comp Music Ltd.",
+    "Comp Music Ltd.",
+    "EMI Uden"
+   ],
+   "barcode": [
+    "724352986828",
+    "EMI UDEN 5298682 @ 1 010219",
+    "IFPI L046",
+    "IFPI RJ00"
+   ],
+   "uri": "/release/5040116-Blur-Best-Of"
+  },
+  {
+   "id": 3617146,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Canada",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation",
+    "Limited Edition"
+   ],
+   "format_quantity": 2,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Parlophone",
+    "Food",
+    "EMI Music Canada",
+    "EMI Music Canada",
+    "Wembley Arena",
+    "EMI MFG.",
+    "EMI Music Canada"
+   ],
+   "barcode": [
+    "724352986828",
+    "IFPI L043",
+    "IFPI 1F02",
+    "IFPI 1F06",
+    "724352987122",
+    "72 4352986828CA   MASTERED BY EMI MFG.",
+    "72 4352987122CA   MASTERED BY EMI MFG."
+   ],
+   "uri": "/release/3617146-Blur-The-Best-Of"
+  },
+  {
+   "id": 6349480,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Australia",
+   "year": "2008",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Group Australasia",
+    "EMI Music Group Australasia",
+    "Regency Media"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "IFPI 6Z08",
+    "REGENCY MEDIA 108843.1 5298682 P54261"
+   ],
+   "uri": "/release/6349480-Blur-The-Best-Of"
+  },
+  {
+   "id": 9781022,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Europe",
+   "format": [
+    "CD",
+    "Compilation",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "FOODCD 33",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Ltd.",
+    "Vent",
+    "EMI",
+    "EMI",
+    "ims Manufacturing",
+    "ims Manufacturing"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "BEL BIEM",
+    "LC 8514",
+    "PM520",
+    "[ims Manufacturing's logo] www.imsgroup.it 5298682",
+    "IFPI LV04",
+    "ifpi 2537"
+   ],
+   "uri": "/release/9781022-Blur-The-Best-Of"
+  },
+  {
+   "id": 8724841,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Europe",
+   "format": [
+    "CD",
+    "Compilation",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "FOODCD 33",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Ltd.",
+    "Vent",
+    "EMI Uden",
+    "EMI",
+    "EMI"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "BEL BIEM",
+    "LC 8514",
+    "PM520",
+    "EMI UDEN 5298682 @ 1 010213-NL",
+    "IFPI L046",
+    "ifpi AAH61",
+    "EMI UDEN 5298682 @ 1 010211-NL",
+    "IFPI L046",
+    "ifpi AAHF3",
+    "EMI UDEN 5298682 @ 1 010213-NL",
+    "IFPI L046",
+    "ifpi AAHF1",
+    "EMI UDEN 5298682 @ 1 010219",
+    "IFPI L046",
+    "IFPI AAHT4",
+    "EMI UDEN 5298682 @ 1 010211-NL",
+    "IFPI L046",
+    "ifpi 1528"
+   ],
+   "uri": "/release/8724841-Blur-The-Best-Of"
+  },
+  {
+   "id": 30712109,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Argentina",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "EMI-Odeon S.A.I.C.",
+    "Teltron"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "teltron 6787-2 5298682 INDUSTRIA ARGENTINA",
+    "IFPI LL02",
+    "IFPI 6C05",
+    "SADAIC - BIEM / AADI - CAPIF"
+   ],
+   "uri": "/release/30712109-Blur-The-Best-Of"
+  },
+  {
+   "id": 11498337,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Europe",
+   "format": [
+    "CD",
+    "Compilation",
+    "Reissue",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "FOODCD 33",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI",
+    "EMI",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "Julian Opie",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Ltd.",
+    "EMI Uden",
+    "Vent"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "BEL BIEM",
+    "LC8514",
+    "PM520",
+    "EMI UDEN 5298682 @ 1 010115",
+    "IFPI L046",
+    "IFPI AAHP6",
+    "EMI UDEN 5298682 @ 1 010214",
+    "IFPI L046",
+    "IFPI AAHT0",
+    "EMI UDEN 5298682 @ 1 010117",
+    "IFPI L046",
+    "ifpi AAH49",
+    "EMI UDEN 5298682 @ 1 010115",
+    "IFPI L046",
+    "ifpi AAH27",
+    "EMI UDEN 5298682 @ 1 010214",
+    "IFPI L046",
+    "IFPI AAHA2",
+    "EMI UDEN 5298682 @ 1 010214",
+    "IFPI L046",
+    "ifpi AAHG9",
+    "EMI UDEN 5298682 @ 1 010116",
+    "IFPI L046",
+    "none"
+   ],
+   "uri": "/release/11498337-Blur-The-Best-Of"
+  },
+  {
+   "id": 32124894,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Argentina",
+   "format": [
+    "CD",
+    "Compilation",
+    "Reissue"
+   ],
+   "format_quantity": 1,
+   "catno": "2435-29868-2",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Parlophone Records Ltd.",
+    "Parlophone Records Ltd.",
+    "Warner Music Group",
+    "Warner Music Argentina S.A.",
+    "Warner Music Argentina S.A.",
+    "Laser Disc Argentina"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "SADAIC-BIEM, AADI-CAPIF",
+    "67244 - L.D.A. - INDUSTRIA ARGENTINA - WARNER - 243529868-2",
+    "IFPI L701",
+    "IFPI 1R09",
+    "FOODCD 33"
+   ],
+   "uri": "/release/32124894-Blur-The-Best-Of"
+  },
+  {
+   "id": 27740739,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "South America",
+   "format": [
+    "CD",
+    "Compilation",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "2435-29868-2",
+   "label": [
+    "Food",
+    "Food",
+    "Parlophone",
+    "Warner Music Group",
+    "Warner Music Argentina S.A.",
+    "Parlophone Records Ltd.",
+    "Parlophone Records Ltd.",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "Warner Music Argentina S.A.",
+    "Laser Disc Argentina"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "67244 - L.D.A. - INDUSTRIA ARGENTINA - WARNER - 243529868-2",
+    "IFPI L701",
+    "IFPI 1R06",
+    "SADAIC - BIEM / AADI - CAPIF"
+   ],
+   "uri": "/release/27740739-Blur-The-Best-Of"
+  },
+  {
+   "id": 8673808,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Europe",
+   "format": [
+    "CD",
+    "Compilation",
+    "Repress"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Food",
+    "Food",
+    "Parlophone Records Ltd.",
+    "Parlophone Records Ltd.",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "Optimal Media GmbH"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "LC 8514",
+    "PM520a",
+    "BEL BIEM",
+    "5298682 AB59603-01 manufactured by optimal media GmbH",
+    "ifpi L573",
+    "IFPI 9704",
+    "5298682 AB59603-01 manufactured by optimal media GmbH",
+    "ifpi L573",
+    "IFPI 9723",
+    "5298682 AB59603-01 manufactured by optimal media GmbH",
+    "ifpi L573",
+    "IFPI 9718",
+    "5298682 AB59603-01 manufactured by optimal media GmbH",
+    "ifpi L573",
+    "IFPI 9755",
+    "5298682 AB59603-01 manufactured by optimal media Gmbh",
+    "ifpi L573",
+    "IFPI 9709"
+   ],
+   "uri": "/release/8673808-Blur-The-Best-Of"
+  },
+  {
+   "id": 475375,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "Europe",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation"
+   ],
+   "format_quantity": 1,
+   "catno": "7243 5 29868 2 8",
+   "label": [
+    "Food",
+    "Parlophone",
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "Food Ltd.",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "Vent",
+    "EMI",
+    "EMI",
+    "EMI Uden",
+    "EMI Uden"
+   ],
+   "barcode": [
+    "7 24352 98682 8",
+    "724352986828",
+    "PM520",
+    "LC8514",
+    "BEL BIEM",
+    "IFPI L046",
+    "EMI UDEN 5298682 @ 1 1-1-20-NL",
+    "ifpi 15D8",
+    "EMI UDEN 5298682 @ 1 1-1-20-NL",
+    "ifpi 15BE",
+    "EMI UDEN 5298682 @ 1 1-1-30-NL",
+    "ifpi 154A",
+    "EMI UDEN 5298682 @ 1 1-1-7-NL",
+    "ifpi 1516",
+    "EMI UDEN 5298682 @ 1 1-2-2-NL",
+    "ifpi 15D8",
+    "EMI UDEN 5298682 @ 1 1-1-18-NL",
+    "ifpi 1594",
+    "EMI UDEN 5298682 @ 1 1-1-20-NL",
+    "ifpi 15E3",
+    "EMI UDEN 5298682 @ 1 1-1-8-NL",
+    "ifpi 1521",
+    "EMI UDEN 5298682 @ 1 1-1-2-NL",
+    "ifpi 1500",
+    "EMI UDEN 5298682 @ 1 1-2-3-NL",
+    "ifpi 1543",
+    "EMI UDEN 5298682 @ 1 1-2-9-NL",
+    "ifpi 1509",
+    "EMI UDEN 5298682 @ 1 1-1-1-NL",
+    "ifpi 15C8",
+    "EMI UDEN 5298682 @ 1 1-2-9-NL",
+    "none",
+    "EMI UDEN 5298682 @ 1 1-2-7-NL",
+    "ifpi 159C",
+    "EMI UDEN 5298682 @ 1 1-2-3-NL",
+    "ifpi 1501",
+    "EMI UDEN 5298682 @ 1  1-1-30-NL",
+    "IFPI 1538",
+    "EMI UDEN 5298682 @ 1  1-1-29-NL",
+    "ifpi 1594"
+   ],
+   "uri": "/release/475375-Blur-The-Best-Of"
+  },
+  {
+   "id": 936973,
+   "type": "release",
+   "title": "Blur - The Best Of",
+   "country": "UK & Europe",
+   "year": "2000",
+   "format": [
+    "CD",
+    "Compilation",
+    "Special Edition",
+    "Stereo"
+   ],
+   "format_quantity": 2,
+   "catno": "7243 5 29871 2 2",
+   "label": [
+    "Parlophone",
+    "Food",
+    "Parlophone",
+    "EMI Records Ltd.",
+    "EMI Records Ltd.",
+    "EMI",
+    "EMI",
+    "EMI Music Publishing Ltd.",
+    "MCA Music Publishing Ltd.",
+    "Food Ltd.",
+    "Wembley Arena",
+    "Fleetwood Mobile",
+    "Vent",
+    "EMI Uden",
+    "EMI Uden"
+   ],
+   "barcode": [
+    "7 24352 98712 2",
+    "7243 5 29868 2 8",
+    "7243 5 29871 2 2",
+    "LC8514",
+    "PM520",
+    "BEL/BIEM",
+    "EMI UDEN 529682 @ 1",
+    "IFPI L046",
+    "IFPI 15C8",
+    "EMI UDEN BESTCD 33 @ 1",
+    "IFPI L047",
+    "IFPI 15B0",
+    "EMI UDEN 5298682 @ 1 1-1-7-NL",
+    "IFPI L046",
+    "ifpi 1516",
+    "EMI UDEN BESTCD 33 @ 1 1-1-12-NL",
+    "IFPI L047",
+    "ifpi 15D0",
+    "EMI UDEN 5298682@ 1 1-1-14-NL",
+    "IFPI L046",
+    "ifpi 1594",
+    "EMI UDEN BESTCD 33 @ 1 1-1-8-NL",
+    "IFPI L047",
+    "ifpi 15B0",
+    "EMI UDEN 5298682@ 1 1-1-15-NL",
+    "IFPI L046",
+    "ifpi 15BE",
+    "EMI UDEN BESTCD 33 @ 1 1-1-12-NL",
+    "IFPI L047",
+    "ifpi 15D0"
+   ],
+   "uri": "/release/936973-Blur-The-Best-Of"
+  }
+ ]
+}

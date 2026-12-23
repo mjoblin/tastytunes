@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import {
   albumComposers,
-  albumDrKey,
+  albumNameKey,
   albumFormat,
   audioAnalysisKey,
   discCountIn,
@@ -28,7 +28,7 @@ import {
 } from "@shared/model";
 import { tt } from "@/api";
 import { albumDr14 } from "@/lib/dr14";
-import { analyzeAlbum, useAlbumDr } from "@/lib/audioAnalysis";
+import { analyzeAlbum, useAlbumDrOf } from "@/lib/audioAnalysis";
 import { artSrc } from "@/lib/artSrc";
 import { useStore } from "@/store";
 import { ModalShell } from "@/components/chrome/Overlay";
@@ -223,10 +223,10 @@ function MediaInfoBody({
       ? { tempo: tempoBpm(known.state.features?.beats), key: keyName(known.state.features?.key) }
       : null;
   const waveformsOn = useStore((s) => s.settings.waveforms);
-  const albumDrMap = useAlbumDr();
-  const albumEntry = kind === "album" ? (albumDrMap[albumDrKey(given)] ?? null) : null;
+  const albumDrOf = useAlbumDrOf();
+  const albumEntry = kind === "album" ? albumDrOf(given) : null;
   const progress = useStore((s) => s.analysisProgress);
-  const sweeping = kind === "album" && progress?.key === albumDrKey(given);
+  const sweeping = kind === "album" && progress?.key === albumNameKey(given);
   // each measured track's DR by its analysis key: the coverage line counts them, the Tracks
   // section shows each beside its track
   const [trackDrMap, setTrackDrMap] = useState<Record<string, number> | null>(null);

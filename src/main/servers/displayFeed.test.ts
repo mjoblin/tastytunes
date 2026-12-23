@@ -79,6 +79,27 @@ describe("what a screen on the network may see", () => {
     expect(s.displayServer).toEqual(DEFAULT_SETTINGS.displayServer);
   });
 
+  it("passes on what changes while a screen reads Liner Notes: an album's DR, an analysis landed, a play", () => {
+    const entry = { dr: 9, lufs: -11.2 } as never;
+    expect(displayPush({ kind: "albumDr", key: "a|b", entry }, art)).toEqual({
+      kind: "albumDr",
+      key: "a|b",
+      entry,
+    });
+    expect(displayPush({ kind: "analysisStats" }, art)).toEqual({ kind: "analysisStats" });
+    const event = { kind: "play", title: "Wild World" } as never;
+    expect(displayPush({ kind: "playEvent", event }, art)).toEqual({ kind: "playEvent", event });
+    // and what a page never draws from: the window's own record of recents, the queue
+    expect(displayPush({ kind: "recents", data: [] }, art)).toBeNull();
+  });
+
+  it("passes on a passing cover copied from the streamer, so a page's big pictures ask again", () => {
+    expect(displayPush({ kind: "coverCaptured", key: "song|band|record" }, art)).toEqual({
+      kind: "coverCaptured",
+      key: "song|band|record",
+    });
+  });
+
   it("passes on only the pushes a page draws from, reduced", () => {
     expect(displayPush({ kind: "logs", logs: [] } as never, art)).toBeNull();
     expect(displayPush({ kind: "devices", devices: [], discovering: false }, art)).toBeNull();
@@ -89,6 +110,11 @@ describe("what a screen on the network may see", () => {
     expect(JSON.stringify(conn)).not.toContain("10.0.0.2");
     const ps = displayPush({ kind: "playState", data: snap.playState! }, art);
     expect(JSON.stringify(ps)).not.toContain("192.168.1.5");
+    // an artist's picture changed: the name alone, so the page asks for it again
+    expect(displayPush({ kind: "artistPicture", name: "Keane" }, art)).toEqual({
+      kind: "artistPicture",
+      name: "Keane",
+    });
   });
 
   it("names every field it passes: one a firmware adds stays in the app", () => {
@@ -114,7 +140,7 @@ describe("what a screen on the network may see", () => {
     for (const k of SHOWN_SETTINGS) expect(k in DEFAULT_SETTINGS).toBe(true);
   });
 
-  it("tells a page which library indexes are ready, by an opaque id and nothing of their servers", () => {
+  it("tells a page which library indexes are ready or rebuilding, by an opaque id and nothing of their servers", () => {
     const ready: MediaIndexStatus = {
       udn: "uuid:nas-1",
       serverName: "Shelf NAS",
@@ -150,6 +176,19 @@ describe("what a screen on the network may see", () => {
         updateId: null,
         recentAt: 1_700_000_100_000,
       },
+      // a library being built is named as building (with no build before it, the page has none)
+      {
+        udn: artIdOf("uuid:usb-2"),
+        serverName: "",
+        state: "building",
+        strategy: null,
+        tracks: 0,
+        albums: 0,
+        artists: 0,
+        builtAt: null,
+        updateId: null,
+        recentAt: 1_700_000_100_000,
+      },
     ]);
     const text = JSON.stringify(
       displayPush({ kind: "mediaIndex", statuses: [ready, building] }, art),
@@ -173,8 +212,13 @@ describe("what a screen on the network may see", () => {
       builtAt,
       updateId: 7,
     });
-    // building, then ready: the page's ready set gains it; rebuilt: its builtAt moves
-    expect(displayIndexes([at("building", null)])).toEqual([]);
+    // building, then ready: the page hears it building, then ready; rebuilt: its builtAt moves,
+    // and while it rebuilds the page hears the build it had (and keeps that build's library)
+    expect(displayIndexes([at("building", null)]).map((x) => x.state)).toEqual(["building"]);
+    expect(displayIndexes([at("building", 1)])[0]).toMatchObject({
+      state: "building",
+      builtAt: 1,
+    });
     const first = displayIndexes([at("ready", 1)]);
     const again = displayIndexes([at("ready", 2)]);
     expect(first).toHaveLength(1);

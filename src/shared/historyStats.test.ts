@@ -79,3 +79,24 @@ describe("cardSources: the saved card's Where it played", () => {
     expect(out.reduce((a, r) => a + r.seconds, 0)).toBe(175);
   });
 });
+
+describe("statsFor: a station's songs", () => {
+  const sighting = (title: string, artist: string | null): ListeningEvent => ({
+    v: 1,
+    kind: "radio-track",
+    at,
+    tzOffsetMin: 0,
+    station: "The Hits",
+    title,
+    artist,
+  });
+  it("counts no song for the station's own line recorded between songs", () => {
+    const s = statsFor([
+      sighting("Galway Girl", "Ed Sheeran"),
+      sighting("The Hits Hawkes Bay - All the Hits from the 90s 'til Now", "Ed Sheeran"),
+      sighting("You and Me", "Lifehouse"),
+    ]);
+    expect(s.radioSongs).toBe(2);
+    expect(s.topStations[0]).toMatchObject({ name: "The Hits", plays: 2 });
+  });
+});

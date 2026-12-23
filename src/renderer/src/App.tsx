@@ -28,6 +28,8 @@ import { CommandPalette } from "@/components/overlays/CommandPalette";
 import { InfoModal } from "@/components/overlays/InfoModal";
 import { MediaInfoModal } from "@/components/overlays/MediaInfoModal";
 import { ArtistPictureHost } from "@/components/library/ArtistPictureDialog";
+import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
+import { AlbumReleaseHost } from "@/components/library/AlbumReleaseDialog";
 import { useArtistChoicesKept } from "@/lib/artistPictures";
 import { useStopSkippedAnalysis } from "@/components/media/waveformAnalysis";
 import { useAnalyzeAlbumOnPlay } from "@/lib/albumOnPlay";
@@ -47,9 +49,7 @@ import { DeviceScreen } from "@/screens/DeviceScreen";
 import { SearchScreen } from "@/screens/SearchScreen";
 import { SettingsScreen } from "@/screens/SettingsScreen";
 import { AmbientArt } from "@/components/media/AmbientArt";
-import { useDecodedArt } from "@/hooks/useDecodedArt";
-import { useBestArt } from "@/lib/bestArt";
-import { useRadioCover } from "@/lib/radioCover";
+import { useWashArt } from "@/hooks/useWashArt";
 import { usePrefetchNextArt } from "@/hooks/usePrefetchNextArt";
 import { useFontScaleGuard } from "@/hooks/useFontScaleGuard";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -72,6 +72,7 @@ export default function App(): React.JSX.Element {
   const diagnosticsOpen = useStore((s) => s.diagnosticsOpen);
   const mediaInfo = useStore((s) => s.mediaInfo);
   const pictureChooser = useStore((s) => s.pictureChooser);
+  const releaseChooser = useStore((s) => s.releaseChooser);
   const paletteOpen = useStore((s) => s.paletteOpen);
   const shortcutsOpen = useStore((s) => s.shortcutsOpen);
   const tipsOpen = useStore((s) => s.tipsOpen);
@@ -101,20 +102,9 @@ export default function App(): React.JSX.Element {
   const artActive = connected && !inStandby ? meta.artUrl : null;
   // A dead art URL must not leave the ambient wash/vignette up with no art.
   const artLoadable = useArtLoadable(artActive);
-  // The wash renders the last DECODED art, so a slow remote cover can't blank
-  // the window while it downloads (see useDecodedArt).
-  // the wash reads the same best-art rule as the hero (lib/bestArt), the song's own cover on
-  // the radio included (lib/radioCover)
-  const ambientBest = useRadioCover(
-    artActive ? meta : null,
-    useBestArt(
-      artActive,
-      !meta.isRadio && meta.title
-        ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-        : null,
-    ),
-  );
-  const { art: ambientArtUrl } = useDecodedArt(ambientBest);
+  // the wash's picture: the hero's best art, the last decoded (hooks/useWashArt, one home with a
+  // second screen's Liner Notes)
+  const ambientArtUrl = useWashArt(artActive);
   useAccentChoice(settings.accent);
   useArtAccent(settings.accent === "art" ? artActive : null, theme);
   useMotionPreference(settings.motion);
@@ -165,6 +155,8 @@ export default function App(): React.JSX.Element {
     switch (screen) {
       case "now-playing":
         return inStandby ? <StandbyGate busy={waking || holding} /> : <NowPlayingScreen />;
+      case "liner-notes":
+        return <LinerNotesScreen />;
       case "queue":
         return <QueueScreen />;
       case "presets":
@@ -236,6 +228,9 @@ export default function App(): React.JSX.Element {
         </SurfaceBoundary>
         <SurfaceBoundary surface="the picture chooser" shape="quiet" resetKey={pictureChooser}>
           <ArtistPictureHost />
+        </SurfaceBoundary>
+        <SurfaceBoundary surface="the release chooser" shape="quiet" resetKey={releaseChooser}>
+          <AlbumReleaseHost />
         </SurfaceBoundary>
         <SurfaceBoundary surface="the large queue confirm" shape="quiet">
           <LargeQueueConfirm />

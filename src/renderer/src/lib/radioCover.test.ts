@@ -5,19 +5,17 @@ vi.mock("@/store", () => ({ useStore: () => true }));
 const { radioSongOf, stationArtMemory } = await import("./radioCover");
 
 describe("the song a station announces", () => {
-  it("splits the station's line under its name into artist and song", () => {
-    expect(radioSongOf({ isRadio: true, subtitle: "Crowded House - Weather With You" })).toEqual({
-      artist: "Crowded House",
-      song: "Weather With You",
-    });
+  it("is the song Now Playing read from the streamer's report (lib/format, shared/elsewhere stationSong)", () => {
+    const song = { artist: "Crowded House", song: "Weather With You" };
+    expect(radioSongOf({ isRadio: true, song })).toEqual(song);
   });
 
-  it("is nothing off the radio, or for a line that doesn't split", () => {
+  it("is nothing off the radio, between songs, or for a line that doesn't split", () => {
     expect(
-      radioSongOf({ isRadio: false, subtitle: "Crowded House - Weather With You" }),
+      radioSongOf({ isRadio: false, song: { artist: "Crowded House", song: "Weather With You" } }),
     ).toBeNull();
-    expect(radioSongOf({ isRadio: true, subtitle: "Breakfast with the Team" })).toBeNull();
-    expect(radioSongOf({ isRadio: true, subtitle: null })).toBeNull();
+    expect(radioSongOf({ isRadio: true, song: null })).toBeNull();
+    expect(radioSongOf({ isRadio: true })).toBeNull();
     expect(radioSongOf(null)).toBeNull();
   });
 });

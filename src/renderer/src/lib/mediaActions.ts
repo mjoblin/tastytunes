@@ -1,6 +1,8 @@
-import { presetVolumeKey, type MediaNode } from "@shared/model";
+import { COPY_SECS_SLACK, presetVolumeKey, type MediaNode } from "@shared/model";
+import { nameKey } from "@shared/keys";
 import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
+import { queueRowFor } from "@/lib/queueJump";
 import { refToContentRef, type MediaRef } from "@/lib/mediaRef";
 
 // Shared verbs over MediaRef — the same fast-path-then-content-resolve
@@ -198,17 +200,97 @@ export async function queueRef(
  *  container and the track id (the album view's contract), a failure toasts,
  *  a declined large-queue ask stays quiet. */
 export async function playAlbumNode(album: MediaNode): Promise<boolean> {
+  return playAlbumFrom(album, null);
+}
+
+/** An index album played from one of its tracks (the Liner Notes screen's track list): the album
+ *  browsed for its own ids (an index's track may carry another fetch's), the track found there by
+ *  its id, else its place and title; from the first with no track named. */
+export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): Promise<boolean> {
   const udn = album.serverUdn;
   if (!udn) return false;
   const outcome = await queueWrite(async () => {
-    const kids = await tt.mediaBrowse(udn, album.id, [album.title]);
-    const first = kids.find((k) => !k.isContainer);
-    if (first) await tt.mediaQueueAdd(udn, album.id, "PLAY_FROM_HERE", first.id);
+    const kids = (await tt.mediaBrowse(udn, album.id, [album.title])).filter((k) => !k.isContainer);
+    const from =
+      (track &&
+        (kids.find((k) => k.id === track.id) ??
+          kids.find((k) => k.title === track.title && k.trackNumber === track.trackNumber) ??
+          kids.find((k) => k.title === track.title))) ||
+      kids[0];
+    if (from) await tt.mediaQueueAdd(udn, album.id, "PLAY_FROM_HERE", from.id);
     else await tt.mediaQueueAdd(udn, album.id, "REPLACE");
   });
   if (outcome === "failed")
     useStore.getState().showToast({ kind: "error", text: `Couldn't play “${album.title}”` });
   return outcome === "ok";
+}
+
+/**
+ * A track of the playing album played from a moment in it (the Liner Notes screen's ridgeline): the
+ * playing track seeks there; another is moved to in the queue (lib/queueJump, the queue never
+ * replaced) and seeks once the streamer says it
+ * is playing it AND takes a seek again (within a few seconds, else it plays from its start). A
+ * start passes through a buffering beat that names the new title while seek is gone from the
+ * controls (docs/streamer.md): a seek sent then is dropped, and the track played from its start.
+ * `frac` is the share of the track's length.
+ */
+export async function playTrackAt(
+  album: MediaNode,
+  track: MediaNode,
+  frac: number,
+  playingNow: boolean,
+): Promise<void> {
+  const secs = (track.durationSecs ?? 0) * Math.min(Math.max(frac, 0), 1);
+  if (playingNow) {
+    await tt.command({ type: "seek", positionSecs: secs });
+    return;
+  }
+  // another track of the playing album: its row in the queue, never the queue replaced (0.18.0);
+  // a track the queue doesn't hold plays nothing
+  const { queue, effectivePlayId } = useStore.getState();
+  const row = queueRowFor(
+    (queue?.items ?? []).map((it) => ({
+      id: it.id as number,
+      title: it.metadata?.title ?? null,
+      album: it.metadata?.album ?? null,
+      duration: it.metadata?.duration ?? null,
+    })),
+    effectivePlayId,
+    { title: track.title, album: track.album ?? album.title, durationSecs: track.durationSecs },
+  );
+  if (row == null) return;
+  await tt.command({ type: "playQueueId", queueId: row });
+  if (secs < 2) return;
+  const started = await new Promise<boolean>((resolve) => {
+    // the track by its title, its album and its length (each where known): a live take or another
+    // album's song of the same title, playing when the click came, is not the one asked for
+    const playingIt = (): boolean => {
+      const { playState, nowPlaying } = useStore.getState();
+      const md = playState?.metadata;
+      if (!md || md.title !== track.title) return false;
+      // past the buffering beat: playing, and seek offered again
+      if (playState?.state !== "play" || !(nowPlaying?.controls ?? []).includes("seek"))
+        return false;
+      if (md.album && nameKey(md.album) !== nameKey(track.album ?? album.title)) return false;
+      return (
+        md.duration == null ||
+        track.durationSecs == null ||
+        Math.abs(md.duration - track.durationSecs) <= COPY_SECS_SLACK
+      );
+    };
+    if (playingIt()) return resolve(true);
+    const off = useStore.subscribe(() => {
+      if (!playingIt()) return;
+      off();
+      clearTimeout(timer);
+      resolve(true);
+    });
+    const timer = setTimeout(() => {
+      off();
+      resolve(false);
+    }, 6000);
+  });
+  if (started) await tt.command({ type: "seek", positionSecs: secs });
 }
 
 /** Open an index album in the Library (its header, its tracks). */

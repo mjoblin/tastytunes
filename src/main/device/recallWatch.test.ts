@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ZonePlayState } from "@shared/smoip";
-import { DEAD_RECALL_MS, RecallWatch, recallSignature } from "./recallWatch";
+import { DEAD_RECALL_MS, RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
 
 /** A watch over a fake clock: `sig` is what plays, `awake` the streamer's power. */
 function rig(): {
@@ -199,5 +199,18 @@ describe("what a recall changes (0.15.0-rc.2, a preset recalled from standby)", 
     w.onPlayback();
     tick(DEAD_RECALL_MS - 7500);
     expect(dead).toEqual([22]);
+  });
+});
+
+describe("whether a recall asks for what already plays", () => {
+  it("is its lamp lit, or the app's own last recall of it still playing", () => {
+    expect(recallsWhatPlays(true, null, 3, false, false)).toBe(true);
+    expect(recallsWhatPlays(false, 3, 3, true, false)).toBe(true);
+    expect(recallsWhatPlays(false, 2, 3, true, false)).toBe(false);
+    expect(recallsWhatPlays(false, 3, 3, false, false)).toBe(false);
+  });
+
+  it("is never a recall that came to nothing: what plays is what played before it", () => {
+    expect(recallsWhatPlays(false, 3, 3, true, true)).toBe(false);
   });
 });

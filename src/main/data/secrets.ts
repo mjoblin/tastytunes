@@ -17,7 +17,7 @@ import { devOverride } from "../app/devOverride";
 // the user's account can read, and Settings says so. The suite's launches keep it that way too
 // (TASTYTUNES_SECRETS_PLAIN): an unsigned test build touching the Keychain asks macOS for leave.
 
-export type SecretName = "lbToken" | "mcpToken" | "fanartKey" | "displayToken";
+export type SecretName = "lbToken" | "mcpToken" | "fanartKey" | "discogsToken" | "displayToken";
 
 /** A secret as the store holds it: its value; absent, none saved; or unreadable, one saved that
  *  this system can't decrypt (another computer's keychain, a reset or locked one, an ask that was

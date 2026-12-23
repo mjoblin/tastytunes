@@ -6,7 +6,7 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames, type ArtistInfo, type MbArtistFacts } from "@shared/model";
+import { creditNames, type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import {
   MB,
@@ -20,9 +20,13 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
+import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
+import type { CreditArtist } from "@shared/model";
+import { albumIsLeads } from "./albumInfo";
+import { creditParts } from "./leadCredit";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
 // ahead since 0.13.0 (artistPrefetch), so the cap is a large library's artists rather than a
@@ -32,15 +36,24 @@ const MIN_MATCH_SCORE = 75;
 
 const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX);
 
-interface MbArtist {
-  id: string;
-  name: string;
-  score?: number;
-}
+/**
+ * EACH SAVED ANSWER'S MATCH CHECKED ONCE (0.18.0). The name matching changed (lookups/artistMatch),
+ * and answers saved under the earlier rules hold some wrong matches ("God" saved as Lamb of God)
+ * and some nobodies who are somebody. Rather than discard them (decision 0013: an answer, its photo
+ * above all, changes only when asked), each saved answer has its match asked again once, a look at
+ * once and the background pass in its own time: the same artist keeps their answer as it is, words
+ * and photo; another artist, or someone where nobody was saved, is looked up afresh. An answer
+ * checked, or saved under this rule, is marked here by the rule's number; a later change of rule
+ * raises MATCH_RULE to check again, never to discard.
+ */
+const MATCH_RULE = 1;
+const matchChecked = new DiskCache<number>("artistMatchChecked", CACHE_MAX);
 
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
 interface MbArtistAnswer {
+  /** Their name as MusicBrainz writes it. */
+  name?: string;
   type?: string;
   "life-span"?: { begin?: string | null; end?: string | null };
   "begin-area"?: { name?: string } | null;
@@ -48,9 +61,75 @@ interface MbArtistAnswer {
     MbRelation & {
       direction?: string;
       ended?: boolean;
-      artist?: { name?: string };
+      begin?: string | null;
+      end?: string | null;
+      attributes?: string[];
+      artist?: { id?: string; name?: string };
+      /** The name the relation credits the member under (a band's answer: its member's). */
+      "target-credit"?: string;
     }
   >;
+}
+
+/** A supporting musician's relation, any kind ("instrumental supporting musician", "vocal ...",
+ *  or plain). */
+const SUPPORTING = /^(instrumental |vocal )?supporting musician$/;
+
+/** The attributes of a membership that aren't instruments: whether they were there from the
+ *  start, and whether they were an additional member. */
+const NOT_ROLES = new Set(["original", "additional", "founder"]);
+
+/**
+ * A GROUP'S LINEUP OVER THE YEARS (0.18.0, the Liner Notes band chart): its "member of band"
+ * relations pointing back at it, one stint each. MusicBrainz answers a relation per instrument
+ * (Rivers Cuomo's lead vocals, guitar and keyboard are three), so relations of one person with
+ * the same dates are one stint with every instrument; a person who left and came back has two.
+ * Each stint keeps the name the band credited them under where it isn't their own (Ghost's
+ * singer is six stints, Papa Emeritus to Papa Emeritus IV and Cardinal Copia: the chart gives such
+ * a person a row a name). Its supporting musicians pointing back at it are touring stints, drawn
+ * as additional members are: MusicBrainz enters a touring player either way (Weezer's as
+ * additional members, Iron Maiden's keyboardist and the Beatles' 1964 stand-in drummer as
+ * supporting musicians), and the chart had shown the one and left out the other. The band first by
+ * when they joined (undated last), additional members and touring players after.
+ */
+export function lineupOf(body: MbArtistAnswer): BandMember[] {
+  const stints = new Map<string, BandMember>();
+  for (const r of body.relations ?? []) {
+    const supporting = SUPPORTING.test(r.type ?? "");
+    if ((r.type !== "member of band" && !supporting) || r.direction !== "backward") continue;
+    if (!r.artist?.name) continue;
+    const attrs = (r.attributes ?? []).map((a) => a.trim()).filter(Boolean);
+    const additional = supporting || attrs.includes("additional");
+    const begin = r.begin?.trim() || null;
+    const end = r.end?.trim() || null;
+    const key = [r.artist.id ?? r.artist.name, begin, end, additional, supporting].join("|");
+    const roles = attrs.filter((a) => !NOT_ROLES.has(a));
+    const credited = r["target-credit"]?.trim();
+    const credit = credited && credited !== r.artist.name ? credited : null;
+    const was = stints.get(key);
+    if (was) {
+      for (const role of roles) if (!was.roles.includes(role)) was.roles.push(role);
+      was.ended ||= r.ended === true || end != null;
+      was.credit ??= credit;
+    } else
+      stints.set(key, {
+        name: r.artist.name,
+        id: r.artist.id ?? null,
+        begin,
+        end,
+        ended: r.ended === true || end != null,
+        roles,
+        additional,
+        credit,
+        supporting,
+      });
+  }
+  return [...stints.values()].sort(
+    (a, b) =>
+      Number(a.additional) - Number(b.additional) ||
+      (a.begin ?? "9999").localeCompare(b.begin ?? "9999") ||
+      a.name.localeCompare(b.name),
+  );
 }
 
 const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
@@ -81,24 +160,55 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
     end: text(body["life-span"]?.end),
     beginArea: text(body["begin-area"]?.name),
     members: kind === "group" ? members : [],
+    lineup: kind === "group" ? lineupOf(body) : [],
     website: link("official homepage"),
     bandcamp: link("bandcamp"),
   };
 }
 
+/** The lookups under way, by artist and lane: the Artist tab, the singles, the listing and the
+ *  influences can each need one artist at once, and the gate shares only MusicBrainz's half of the
+ *  chain; a second ask joins the first instead of running Wikidata's and Wikipedia's again. A
+ *  refresh (force) runs its own. */
+const asking = new Map<string, Promise<ArtistInfo | null | undefined>>();
+
 /**
  * An artist looked up because someone asked (the panel's tab, an opened row, an agent) takes the
  * gate's urgent lane; the photos fetched ahead of time (artistPrefetch, 0.13.0) take the
- * speculative one, behind anything a person is waiting on.
+ * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
+ * Null is no such artist, an answer and kept; undefined is a search MusicBrainz never answered,
+ * and an answer with a request unanswered is marked incomplete, neither of them kept.
  */
-export async function fetchArtistInfo(
+export function fetchArtistInfo(
   artist: string,
   force = false,
-  lane: "urgent" | "speculative" = "urgent",
-): Promise<ArtistInfo | null> {
+  lane: "urgent" | "background" = "urgent",
+  /** BY THEIR MUSICBRAINZ ID (0.18.0, a name in Liner Notes' credits or lineup): that artist, never
+   *  the best match for the name (a namesake), kept apart from the name's own answer. */
+  mbid: string | null = null,
+): Promise<ArtistInfo | null | undefined> {
+  if (force) return lookUpArtist(artist, true, lane, mbid);
+  const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
+  const going = asking.get(at);
+  if (going) return going;
+  const p = lookUpArtist(artist, false, lane, mbid).finally(() => {
+    if (asking.get(at) === p) asking.delete(at);
+  });
+  asking.set(at, p);
+  return p;
+}
+
+async function lookUpArtist(
+  artist: string,
+  force: boolean,
+  lane: "urgent" | "background",
+  mbid: string | null = null,
+): Promise<ArtistInfo | null | undefined> {
   const urgent = lane === "urgent";
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane === "urgent");
-  const key = nameKey(artist);
+  // a refresh asks past the gate's last minute too, which would hand back what is being refreshed
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, lane, force);
+  // an artist by their id is kept under it, apart from whoever the name finds
+  const key = mbid ? `mbid:${mbid}` : nameKey(artist);
   if (!key) return null;
   // Refresh details asks the article's images again too, the next time the chooser opens
   if (force) mediaStale.add(key);
@@ -109,35 +219,63 @@ export async function fetchArtistInfo(
   // when someone looks (toppedUp). The background pass never reaches a held answer (it skips
   // the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
+  // a match the check below has asked already, which the lookup then takes as its own
+  let asked: Matched | null = null;
   if (!force && cache.has(key)) {
-    const hit = cache.get(key);
-    if (hit == null) return null;
-    if (hit.image !== undefined) {
-      if (!urgent) return hit;
-      return artistBehind(hit)
-        ? toppedUp(key, hit, ask)
-        : lookedAt(cache, key, hit, readArtistFacts);
+    const hit = cache.get(key) ?? null;
+    if (!mbid && matchChecked.get(key) !== MATCH_RULE) {
+      // someone looking waits for the check a moment at most (CHECK_WAIT_MS): a slow or refusing
+      // MusicBrainz shows the saved answer as before, the check finishing behind it and kept if it
+      // agrees, else asked again on the next look
+      const checking = checkedMatch(artist, hit, ask);
+      const verdict = urgent
+        ? await Promise.race([checking, waited(CHECK_WAIT_MS)])
+        : await checking;
+      if (verdict === "late")
+        void checking.then((v) => {
+          if (v === "same") matchChecked.set(key, MATCH_RULE);
+        });
+      else if (verdict === "same") matchChecked.set(key, MATCH_RULE);
+      else if (verdict !== "unsure") {
+        // another artist, or someone where nobody was: looked up afresh, the held words not kept,
+        // and the logo's verdict filed under the name let go with them
+        asked = verdict;
+        void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
+      }
+      // unsure (a search that failed): the answer stays as it is, checked on a later ask
     }
-    stale = hit;
+    if (!asked) {
+      if (hit == null) return null;
+      if (hit.image !== undefined) {
+        if (!urgent) return hit;
+        return artistBehind(hit)
+          ? toppedUp(key, hit, ask)
+          : lookedAt(cache, key, hit, readArtistFacts);
+      }
+      stale = hit;
+    }
   }
 
   let result: ArtistInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
   let definitive = true;
 
-  const searchGot = await ask(
-    `${MB}/ws/2/artist?query=artist:${encodeURIComponent(JSON.stringify(artist))}&fmt=json&limit=3`,
-  );
-  if (searchGot.kind !== "ok") {
+  // by their id, no search: the artist named, whatever else carries the name
+  const found: Matched | "failed" = mbid
+    ? { match: { id: mbid, name: artist, score: 100 }, byAlias: false, settled: true }
+    : (asked ?? (await matchOf(artist, ask)));
+  if (found === "failed") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
-    return stale;
+    return stale ?? undefined;
   }
-  const match = (searchGot.body as { artists?: MbArtist[] }).artists?.[0];
+  // an alias search that couldn't be asked: whatever is settled on below is for now only
+  if (!found.settled) definitive = false;
+  const { match, byAlias } = found;
 
-  if (match && (match.score ?? 0) >= MIN_MATCH_SCORE) {
+  if (match) {
     const musicbrainzUrl = `https://musicbrainz.org/artist/${match.id}`;
     result = {
-      name: match.name,
+      name: byAlias ? artist : match.name,
       summary: null,
       wikipediaUrl: null,
       musicbrainzUrl,
@@ -153,6 +291,10 @@ export async function fetchArtistInfo(
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
       const body = lookupGot.body as MbArtistAnswer;
+      // BY THEIR ID, THEIR NAME IS MUSICBRAINZ'S (0.18.0): the asker's name stood in for the search,
+      // and kept under the id it titled the person with a credit's own spelling (or any words a
+      // second screen sent) for every later visit
+      if (mbid && body.name) result.name = body.name;
       result.musicbrainzFacts = mbArtistFacts(body);
       const rels: MbRelation[] = body.relations ?? [];
       const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
@@ -179,16 +321,99 @@ export async function fetchArtistInfo(
       : null);
   // someone looking sees the facts' names (asked for once, then kept with the answer)
   if (urgent && answer) answer = await withFacts(answer, readArtistFacts);
-  if (definitive) cache.set(key, answer);
+  if (definitive) {
+    cache.set(key, answer);
+    // made under this rule: its match needs no check
+    if (!mbid) matchChecked.set(key, MATCH_RULE);
+  }
   // an ask that could not finish without a summary keeps the held answer
   if (!definitive && stale && !result?.summary) return stale;
-  return answer;
+  if (definitive) return answer;
+  // nobody by a search that wasn't all answered is no answer; what came of one that was in part is
+  return answer ? { ...answer, incomplete: true } : undefined;
+}
+
+/** A name's match as asked (matchOf): the hit, whether it is known by the name through an alias
+ *  (the asker's spelling kept for it), and whether every search it needed was answered. */
+interface Matched {
+  match: MbArtistHit | null;
+  byAlias: boolean;
+  settled: boolean;
+}
+
+/**
+ * WHICH ARTIST THE NAME MEANS, ASKED (lookups/artistMatch): the first hit known by the name, named so
+ * or by an alias, in MusicBrainz's order (a page of 25: a name that is a common word, "Girls", has
+ * the artist so named a dozen places down); else the first known by it in a second search, of
+ * aliases (an artist filed under a newer name); else the best-scored hit that isn't another act
+ * named for them, a person's fuller name standing. "failed" when the name search wasn't answered.
+ */
+async function matchOf(
+  artist: string,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<Matched | "failed"> {
+  const quoted = encodeURIComponent(JSON.stringify(artist));
+  const got = await ask(`${MB}/ws/2/artist?query=artist:${quoted}&fmt=json&limit=25`);
+  if (got.kind !== "ok") return "failed";
+  const hits = (got.body as { artists?: MbArtistHit[] }).artists ?? [];
+  let match = knownAs(hits, artist);
+  let settled = true;
+  if (!match) {
+    const aliasGot = await ask(`${MB}/ws/2/artist?query=alias:${quoted}&fmt=json&limit=5`);
+    if (aliasGot.kind === "ok")
+      match = knownAs((aliasGot.body as { artists?: MbArtistHit[] }).artists ?? [], artist);
+    else settled = false;
+    match ??= bestOther(hits, artist, MIN_MATCH_SCORE);
+  }
+  const byAlias = match != null && !isNamed(match, artist) && knownAs([match], artist) != null;
+  return { match, byAlias, settled };
+}
+
+/**
+ * A saved answer's match checked (MATCH_RULE): "same" when the name still means the artist held
+ * (or nobody still, where nobody was saved; or nobody now, where the one held isn't another act
+ * named for them, kept rather than lost); the new match when it means another artist, or someone
+ * where nobody was; "unsure" when a search wasn't answered, the answer left as it is.
+ */
+async function checkedMatch(
+  artist: string,
+  held: ArtistInfo | null,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<"same" | "unsure" | Matched> {
+  const found = await matchOf(artist, ask);
+  if (found === "failed" || !found.settled) return "unsure";
+  if (held == null) return found.match == null ? "same" : found;
+  if (found.match == null)
+    return namesAnother(held.name, artist, held.musicbrainzFacts?.kind === "person")
+      ? found
+      : "same";
+  return found.match.id === mbIdIn(held.musicbrainzUrl, "artist") ? "same" : found;
+}
+
+/** Whether a saved answer's match is still to be checked (MATCH_RULE): the background pass checks
+ *  these as it goes, as well as asking the artists it doesn't know. */
+export function artistMatchUnchecked(artist: string): boolean {
+  const key = nameKey(artist);
+  return !!key && cache.has(key) && matchChecked.get(key) !== MATCH_RULE;
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's
- *  facts or the Wikidata entry were read. The one test the lookup and the export share. */
+ *  facts, the Wikidata entry or the lineup were read. The one test the lookup and the export
+ *  share. */
 export function artistBehind(a: ArtistInfo): boolean {
-  return a.wikidata === undefined || a.musicbrainzFacts === undefined;
+  return (
+    a.wikidata === undefined ||
+    a.musicbrainzFacts === undefined ||
+    // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
+    (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined) ||
+    // and its members' credited names and its touring players (0.18.0-rc.2) with it
+    (a.musicbrainzFacts?.lineup?.some(
+      (m) => m.credit === undefined || m.supporting === undefined,
+    ) ??
+      false) ||
+    // and the influences (0.18.0) from the same entry
+    (a.wikidataFacts != null && a.wikidataFacts.influences === undefined)
+  );
 }
 
 /** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
@@ -235,6 +460,14 @@ async function toppedUp(
   return next;
 }
 
+/** An artist's MusicBrainz id as already known for a name, without asking anyone: the related
+ *  artists check a library name is the same artist by it. */
+export function knownArtistId(artist: string): string | null {
+  const key = nameKey(artist);
+  if (!key || !cache.has(key)) return null;
+  return mbIdIn(cache.get(key)?.musicbrainzUrl, "artist");
+}
+
 /** An artist's photo as already known, without asking anyone: the rows and cards read this
  *  (a lookup per row would be minutes of MusicBrainz at its one request a second). */
 export function knownArtistImage(artist: string): string | null {
@@ -258,11 +491,37 @@ const FEATURED = /\s(?:feat\.?|ft\.?|featuring)\s/i;
 export async function fetchArtistInfoForCredit(
   credit: string,
   force = false,
-): Promise<ArtistInfo | null> {
+): Promise<ArtistInfo | null | undefined> {
   const whole = await fetchArtistInfo(credit, force);
   if (whole || !FEATURED.test(credit) || !knowsArtist(credit)) return whole;
   const lead = creditNames(credit)[0];
   return lead && nameKey(lead) !== nameKey(credit) ? fetchArtistInfo(lead, force) : null;
+}
+
+/**
+ * WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4), for Liner Notes' Artist tab: AirPlay and the
+ * services send a track's artist as a credit of several names ("ISOxo & Brutalismus 3000",
+ * "ISOxo, PYRO, ss3bby & Dj Rennessy") and never the album's artist, and the tab asked about the
+ * whole credit as one artist and found no one. The whole credit first: an artist MusicBrainz knows
+ * by it (a band named "A & B") is the credit, and null says so. A settled miss, then: a featured
+ * credit is its lead's, as fetchArtistInfoForCredit reads it; any other is the lead's only when the
+ * playing album is theirs on MusicBrainz (albumIsLeads), so a name joined by chance never stands in.
+ * Null for a credit of one name or none of these; undefined when MusicBrainz didn't answer.
+ */
+export async function creditArtist(
+  credit: string,
+  album: string | null,
+): Promise<CreditArtist | null | undefined> {
+  const names = creditParts(credit);
+  if (names.length < 2) return null;
+  if (await fetchArtistInfo(credit, false)) return null;
+  if (!knowsArtist(credit)) return undefined;
+  const [artist, ...alongside] = names;
+  if (FEATURED.test(credit)) return { artist, alongside };
+  if (!album?.trim()) return null;
+  const theirs = await albumIsLeads(artist, album);
+  if (theirs === undefined) return undefined;
+  return theirs ? { artist, alongside } : null;
 }
 
 /** Whether another artist fits without the cache dropping one: the photos fetched ahead stop at
@@ -364,3 +623,10 @@ async function articleImages(artist: string): Promise<string[]> {
     decoded(u.split(/[?#]/)[0].split("/").pop() ?? "").replace(/^\d+px-/, "");
   return lead ? [lead, ...images.filter((u) => file(u) !== file(lead))] : images;
 }
+
+/** The longest a look waits for a saved answer's check before showing the answer. */
+const CHECK_WAIT_MS = 2_000;
+
+/** "late" after `ms`: the check's ceiling. */
+const waited = (ms: number): Promise<"late"> =>
+  new Promise((resolve) => setTimeout(() => resolve("late"), ms));

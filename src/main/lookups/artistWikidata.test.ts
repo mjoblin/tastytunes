@@ -8,8 +8,12 @@ import type { ArtistInfo } from "@shared/model";
 // than before, someone looking reads the entry and names what it points at (once), and an answer
 // saved before the entry was read is asked again only when someone looks. A fake fetch shaped
 // like the services' answers; Blur's saved entry and names stand in for Wikidata's.
-type Lane = "urgent" | "speculative";
-let fetchArtistInfo: (artist: string, force?: boolean, lane?: Lane) => Promise<ArtistInfo | null>;
+type Lane = "urgent" | "background";
+let fetchArtistInfo: (
+  artist: string,
+  force?: boolean,
+  lane?: Lane,
+) => Promise<ArtistInfo | null | undefined>;
 let asked: string[] = [];
 /** Which links MusicBrainz gives each artist. */
 let links: "both" | "wikidata" = "wikidata";
@@ -51,7 +55,7 @@ function answer(url: string): { status: number; body: unknown } {
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   // each test from nothing known (the caches live on disk across a file's tests)
-  for (const f of ["artist.json", "wikidataNames.json"])
+  for (const f of ["artist.json", "artistMatchChecked.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });
   asked = [];
   links = "wikidata";
@@ -74,7 +78,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function look(artist: string, lane: Lane = "urgent"): Promise<ArtistInfo | null> {
+async function look(artist: string, lane: Lane = "urgent"): Promise<ArtistInfo | null | undefined> {
   const got = fetchArtistInfo(artist, false, lane);
   await vi.runAllTimersAsync();
   return got;
@@ -97,7 +101,7 @@ const kinds = (): string[] =>
 describe("the background artist pass", () => {
   it("asks what it asked before: the entry only when it finds the article through it", async () => {
     links = "wikidata";
-    const a = await look("Pass One", "speculative");
+    const a = await look("Pass One", "background");
     expect(kinds()).toEqual(["search", "links", "entry", "summary"]);
     // the entry it downloaded anyway gives its facts, unnamed (names are for someone looking)
     expect(a?.wikidata).toBe("Q485820");
@@ -105,10 +109,21 @@ describe("the background artist pass", () => {
     expect(a?.wikidataFacts?.formedIn).toEqual({ id: "Q84", name: null });
     asked = [];
     links = "both";
-    const b = await look("Pass Two", "speculative");
+    const b = await look("Pass Two", "background");
     expect(kinds()).toEqual(["search", "links", "summary"]);
     expect(b?.wikidata).toBe("Q485820");
     expect(b?.wikidataFacts).toBeUndefined();
+  });
+});
+
+describe("two asks at once", () => {
+  it("share one lookup: the Artist tab, the singles and the listing asking one artist run one chain", async () => {
+    links = "both";
+    const one = fetchArtistInfo("Both At Once");
+    const two = fetchArtistInfo("Both At Once");
+    await vi.runAllTimersAsync();
+    expect((await one)?.name).toBe((await two)?.name);
+    expect(kinds()).toEqual(["search", "links", "entry", "summary", "names"]);
   });
 });
 
@@ -126,7 +141,7 @@ describe("someone looking", () => {
 
   it("fills an answer the pass left without its entry: the entry and the names, no MusicBrainz", async () => {
     links = "both";
-    await look("Look Two", "speculative");
+    await look("Look Two", "background");
     asked = [];
     const a = await look("Look Two");
     expect(kinds()).toEqual(["entry", "names"]);
@@ -154,9 +169,14 @@ describe("an answer saved before the entry was read", () => {
       join(dir, "artist.json"),
       JSON.stringify({ version: 1, entries: [["saved band", { v: old, at: Date.now() }]] }),
     );
+    // its match already checked (lookups/artistInfo MATCH_RULE), so the pass asks nothing of it
+    writeFileSync(
+      join(dir, "artistMatchChecked.json"),
+      JSON.stringify({ version: 1, entries: [["saved band", { v: 1, at: Date.now() }]] }),
+    );
     vi.resetModules();
     ({ fetchArtistInfo } = await import("./artistInfo"));
-    const kept = await look("Saved Band", "speculative");
+    const kept = await look("Saved Band", "background");
     expect(asked).toEqual([]);
     expect(kept?.summary).toBe("A band, as saved.");
     const topped = await look("Saved Band");
@@ -185,7 +205,10 @@ describe("MusicBrainz's own artist answer", () => {
     const body = JSON.parse(
       readFileSync(join(__dirname, "__fixtures__", "musicbrainz-artist-blur.json"), "utf8"),
     ) as Parameters<typeof mbArtistFacts>[0];
-    expect(mbArtistFacts(body)).toEqual({
+    const { lineup, ...facts } = mbArtistFacts(body);
+    // the lineup over the years has its own tests (lineup.test.ts)
+    expect(lineup?.length).toBeGreaterThan(0);
+    expect(facts).toEqual({
       kind: "group",
       begin: "1990",
       end: null,

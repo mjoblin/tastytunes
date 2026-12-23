@@ -53,6 +53,7 @@ export const cardChip = (alert = false): string =>
 export function HeaderChip({
   active = false,
   shape = "lg",
+  destructive = false,
   className,
   children,
   ...rest
@@ -60,6 +61,9 @@ export function HeaderChip({
   active?: boolean;
   /** `full` is for the round album-header buttons; everything else is `lg`. */
   shape?: "lg" | "full";
+  /** A verb that takes something away (Delete playlist, Clear the Recent list): red on hover
+   *  (0.18.0; each had hand-built this chip to say so). */
+  destructive?: boolean;
   className?: string;
   children?: React.ReactNode;
 } & Omit<
@@ -73,7 +77,9 @@ export function HeaderChip({
         "ring-1 transition-all",
         active
           ? "ring-accent/50 bg-accentdim text-accent"
-          : "ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
+          : destructive
+            ? "ring-edge bg-panel/70 text-dim hover:text-alert hover:ring-edge2 hover:bg-raised/70"
+            : "ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
         className,
       )}
       {...rest}
@@ -91,9 +97,11 @@ export function HeaderChip({
  * at rest sits 4px lower than it did; the bottom pads past the 28px ramp, or clears the floating
  * selection bar while one shows; a row brought into view stops clear of both. The Library page
  * sets its own (its trail reaches into the strip); a lens scrolls its own columns, unmasked.
+ * No-drag: the 12px lie over the header's drag region, which ignores what covers it, so a press on
+ * a row scrolled into them would move the window.
  */
 export function pageEdges(selecting = false): string {
-  return cx("-mt-3 pt-5 scroll-pt-5 scroll-pb-8 fade-edges", selecting ? "pb-28" : "pb-12");
+  return cx("no-drag -mt-3 pt-5 scroll-pt-5 scroll-pb-8 fade-edges", selecting ? "pb-28" : "pb-12");
 }
 
 /**
@@ -126,11 +134,15 @@ export function ScreenTitle({ children }: { children: React.ReactNode }): React.
  */
 export function Chip({
   state = "idle",
+  size = "md",
   className,
   children,
   ...rest
 }: {
   state?: "idle" | "active" | "open" | "disabled";
+  /** "touch": a finger's size, for a page on a tablet, 44px tall (Segmented's touch size); "mid":
+   *  a section's own choices on a page, 36px (Segmented's mid). */
+  size?: "md" | "mid" | "touch";
   className?: string;
   children?: React.ReactNode;
 } & Omit<
@@ -143,7 +155,11 @@ export function Chip({
         // h-8: the toolbar height every control shares (FilterInput, HeaderChip's
         // p-2 + 16px glyph, PrimaryButton, Segmented) — a 26px pill beside a 32px
         // filter box read as a different row
-        "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
+        size === "touch"
+          ? "inline-flex items-center rounded-full h-11 px-4 text-[14px] ring-1 transition-all"
+          : size === "mid"
+            ? "inline-flex items-center rounded-full h-9 px-3.5 text-[13px] ring-1 transition-all"
+            : "inline-flex items-center rounded-full h-8 px-3 text-[12px] ring-1 transition-all",
         state === "disabled"
           ? "ring-edge/60 bg-panel/40 text-faint/50 cursor-default"
           : state === "active"

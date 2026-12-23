@@ -5,7 +5,9 @@
 // summary (what the many-key reads need, so they touch no entry file) and its last access;
 // an entry's file is read when that entry is asked for, and written when it is set.
 // Least-recently-accessed entries are evicted past the cap. The index write is debounced
-// and atomic (tmp + rename); an entry file is written atomically on its own.
+// and atomic (tmp + rename), the longer the larger the index (writeDelay); an entry file is
+// written atomically on its own. A read never writes the index on its own, as a DiskCache's
+// doesn't: its access rides along with the next write, or the quit's flush.
 //
 // MIGRATION: the first load with no index reads the legacy single-file cache, if there is
 // one, into entry files and an index. The legacy file is left exactly where it was, so a
@@ -21,9 +23,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { gunzipSync, gzipSync } from "node:zlib";
 
 const VERSION = 1;
-const WRITE_DELAY_MS = 2000;
+/** How long after a change the index is written: two seconds, and a millisecond more for each entry
+ *  in it. It is rewritten whole, so an index of 20,000 (about 5 MB) goes out every 22 seconds of
+ *  steady measuring rather than every two. */
+const writeDelay = (entries: number): number => 2000 + entries;
 
 interface IndexEntry<S> {
   /** The entry's summary, made by the store's summarize when it was set. */
@@ -45,11 +51,20 @@ export interface EntryStoreOptions<T, S> {
   legacyFile?: string;
   /** A legacy entry's shape check (an entry that fails it is not migrated). */
   isValue?: (v: unknown) => v is T;
+  /** A legacy value as this store keeps it, before the shape check: a DiskCache kept a settled
+   *  miss as null, which an entry can't hold (a null entry reads as none kept), so a store of
+   *  answers that include a none maps it to its own (a dated none). */
+  fromLegacy?: (v: unknown) => unknown;
+  /** Each entry file gzipped (0.18.0: a release's whole answer, about 200 KB of JSON, keeps at a
+   *  tenth of that). */
+  gzip?: boolean;
 }
 
 export class EntryStore<T, S> {
   private index: Map<string, IndexEntry<S>> | null = null;
   private timer: NodeJS.Timeout | null = null;
+  /** A read moved an entry's access since the last write (written with the next, or at the quit). */
+  private bumped = false;
 
   constructor(private readonly o: EntryStoreOptions<T, S>) {}
 
@@ -62,7 +77,8 @@ export class EntryStore<T, S> {
   }
 
   private fileOf(key: string): string {
-    return join(this.folder, `${createHash("sha1").update(key).digest("hex")}.json`);
+    const name = createHash("sha1").update(key).digest("hex");
+    return join(this.folder, this.o.gzip ? `${name}.json.gz` : `${name}.json`);
   }
 
   private load(): Map<string, IndexEntry<S>> {
@@ -84,7 +100,7 @@ export class EntryStore<T, S> {
 
   /** The legacy single file, read once into entry files and an index; the file stays. */
   private migrate(): void {
-    const { legacyFile, isValue } = this.o;
+    const { legacyFile, isValue, fromLegacy } = this.o;
     if (!legacyFile || !this.index) return;
     let raw: { version?: number; entries?: [string, { v: unknown; at: number }][] };
     try {
@@ -96,10 +112,12 @@ export class EntryStore<T, S> {
     // the valid entries, oldest access first (the index's order is the LRU order), keeping the
     // most recent under the cap, which is what the old cache would have kept
     const valid = raw.entries
-      .filter(
-        ([key, e]) =>
-          typeof key === "string" && e != null && e.v != null && (!isValue || isValue(e.v)),
-      )
+      .filter(([key, e]) => typeof key === "string" && e != null)
+      .map(([key, e]): [string, { v: unknown; at: number }] => [
+        key,
+        { v: fromLegacy ? fromLegacy(e.v) : e.v, at: e.at },
+      ])
+      .filter(([, e]) => e.v != null && (!isValue || isValue(e.v)))
       .sort((a, b) => (a[1].at ?? 0) - (b[1].at ?? 0));
     for (const [key, e] of valid.slice(-this.o.cap)) {
       const bytes = this.writeEntry(key, e.v as T);
@@ -115,7 +133,7 @@ export class EntryStore<T, S> {
     index.delete(key);
     entry.at = Date.now();
     index.set(key, entry);
-    this.scheduleWrite();
+    this.bumped = true;
   }
 
   private writeEntry(key: string, value: T): number | null {
@@ -123,16 +141,30 @@ export class EntryStore<T, S> {
       mkdirSync(this.folder, { recursive: true });
       const file = this.fileOf(key);
       const text = JSON.stringify({ key, v: value });
-      writeFileSync(`${file}.tmp`, text);
+      const bytes = this.o.gzip ? gzipSync(text) : Buffer.from(text);
+      writeFileSync(`${file}.tmp`, bytes);
       renameSync(`${file}.tmp`, file);
-      return Buffer.byteLength(text);
+      return bytes.byteLength;
     } catch {
       return null;
     }
   }
 
+  /** An entry file as written: its key and its value (gzipped when the store says so). */
+  private readEntry(key: string): { key?: string; v?: T } {
+    const bytes = readFileSync(this.fileOf(key));
+    const text = this.o.gzip ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
+    return JSON.parse(text) as { key?: string; v?: T };
+  }
+
   has(key: string): boolean {
     return this.load().has(key);
+  }
+
+  /** Every key, least recently used first, WITHOUT counting a use: for a search over the keys
+   *  themselves (a cover kept for another track of an album), which reads no entry file. */
+  keys(): string[] {
+    return [...this.load().keys()];
   }
 
   /** The entry's summary WITHOUT counting a use: for a sweep over every entry (the album DR
@@ -141,12 +173,24 @@ export class EntryStore<T, S> {
     return this.load().get(key)?.s;
   }
 
+  /** The entry, read from its file WITHOUT counting a use: for a sweep over every entry (the
+   *  library's credit index), which must not make the whole store equally young. */
+  peek(key: string): T | null {
+    if (!this.load().has(key)) return null;
+    try {
+      const raw = this.readEntry(key);
+      return raw.key === key && raw.v != null ? raw.v : null;
+    } catch {
+      return null;
+    }
+  }
+
   /** The entry, read from its file; null when there is none (or its file is gone). Bumps the LRU. */
   get(key: string): T | null {
     const entry = this.load().get(key);
     if (!entry) return null;
     try {
-      const raw = JSON.parse(readFileSync(this.fileOf(key), "utf8")) as { key?: string; v?: T };
+      const raw = this.readEntry(key);
       if (raw.key !== key || raw.v == null) throw new Error("not this entry");
       this.use(key, entry);
       return raw.v;
@@ -204,10 +248,7 @@ export class EntryStore<T, S> {
           const entry = this.index?.get(key);
           if (!entry || !stale(entry.s)) continue;
           try {
-            const raw = JSON.parse(readFileSync(this.fileOf(key), "utf8")) as {
-              key?: string;
-              v?: T;
-            };
+            const raw = this.readEntry(key);
             if (raw.key !== key || raw.v == null) continue;
             entry.s = this.o.summarize(raw.v);
             changed++;
@@ -231,6 +272,7 @@ export class EntryStore<T, S> {
   /** Every entry, the legacy file too (Settings' Clear). */
   clear(): void {
     this.index = new Map();
+    this.bumped = false;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -261,8 +303,8 @@ export class EntryStore<T, S> {
   }
 
   flush(): void {
-    if (!this.timer) return;
-    clearTimeout(this.timer);
+    if (!this.timer && !this.bumped) return;
+    if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     this.writeIndex();
   }
@@ -272,11 +314,12 @@ export class EntryStore<T, S> {
     this.timer = setTimeout(() => {
       this.timer = null;
       this.writeIndex();
-    }, WRITE_DELAY_MS);
+    }, writeDelay(this.load().size));
   }
 
   private writeIndex(): void {
     if (!this.index) return;
+    this.bumped = false;
     try {
       mkdirSync(this.o.dir(), { recursive: true });
       const tmp = `${this.indexFile}.tmp`;

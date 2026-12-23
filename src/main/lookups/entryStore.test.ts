@@ -3,7 +3,7 @@
  * LRU cap, a missing file forgotten, and the one-time migration from the single-file cache
  * that leaves the old file where it was.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   existsSync,
   mkdtempSync,
@@ -49,6 +49,26 @@ describe("entries and their summaries", () => {
     expect(b.get("nobody")).toBeNull();
   });
 
+  it("keeps each entry gzipped when asked, read back whole by a fresh store", () => {
+    const gz = (): EntryStore<V, { dr: number }> =>
+      new EntryStore<V, { dr: number }>({
+        dir: () => dir,
+        name: "releases",
+        cap: 3,
+        gzip: true,
+        summarize: (v) => ({ dr: v.dr }),
+      });
+    const env = Array.from({ length: 5000 }, () => 1);
+    const a = gz();
+    a.set("release-1", { dr: 8, env });
+    a.flush();
+    const [file] = readdirSync(join(dir, "releases"));
+    expect(file.endsWith(".json.gz")).toBe(true);
+    // a JSON of ten thousand characters kept in well under a tenth of that
+    expect(readFileSync(join(dir, "releases", file)).length).toBeLessThan(1000);
+    expect(gz().get("release-1")).toEqual({ dr: 8, env });
+  });
+
   it("evicts the least recently accessed past the cap, file and all", () => {
     const s = store(2);
     s.set("a", { dr: 1, env: [] });
@@ -58,6 +78,51 @@ describe("entries and their summaries", () => {
     expect(s.has("b")).toBe(false);
     expect(s.has("a") && s.has("c")).toBe(true);
     expect(readdirSync(join(dir, "analysis"))).toHaveLength(2);
+  });
+
+  it("lists its keys least recently used first, counting no use and reading no file", () => {
+    const s = store();
+    s.set("a", { dr: 1, env: [] });
+    s.set("b", { dr: 2, env: [] });
+    s.get("a");
+    expect(s.keys()).toEqual(["b", "a"]);
+    for (const f of readdirSync(join(dir, "analysis"))) unlinkSync(join(dir, "analysis", f));
+    // no file read: both still listed, in the same order
+    expect(s.keys()).toEqual(["b", "a"]);
+  });
+
+  it("writes its index for a change after a wait that grows with it, and never for a read", () => {
+    vi.useFakeTimers();
+    try {
+      const index = join(dir, "analysis-index.json");
+      const order = (): string[] =>
+        (JSON.parse(readFileSync(index, "utf8")) as { entries: [string, unknown][] }).entries.map(
+          ([k]) => k,
+        );
+      const s = store(5000);
+      s.set("a", { dr: 1, env: [] });
+      s.set("b", { dr: 2, env: [] });
+      vi.advanceTimersByTime(2000);
+      expect(existsSync(index)).toBe(false);
+      vi.advanceTimersByTime(10);
+      expect(order()).toEqual(["a", "b"]);
+      // a read moves its entry, written with the next change or at the quit, never on its own
+      s.get("a");
+      vi.advanceTimersByTime(60_000);
+      expect(order()).toEqual(["a", "b"]);
+      s.flush();
+      expect(order()).toEqual(["b", "a"]);
+      // a large one is written less often: a second more for every thousand kept
+      for (let i = 0; i < 1000; i++) s.set(`t${i}`, { dr: 3, env: [] });
+      s.flush();
+      s.set("last", { dr: 4, env: [] });
+      vi.advanceTimersByTime(2500);
+      expect(order()).not.toContain("last");
+      vi.advanceTimersByTime(1000);
+      expect(order()).toContain("last");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("forgets an entry whose file went missing", () => {
@@ -88,6 +153,31 @@ describe("the migration from the single-file cache", () => {
     expect(s.has("old") || s.has("bad") || s.has("miss")).toBe(false);
     expect(readFileSync(join(dir, "analysis.json"), "utf8")).toBe(before);
     expect(existsSync(join(dir, "analysis-index.json"))).toBe(true);
+  });
+
+  it("maps a legacy value before its check, so a single file's null miss moves over as the store's own none", () => {
+    writeFileSync(
+      join(dir, "misses.json"),
+      JSON.stringify({
+        version: 1,
+        entries: [
+          ["kept", { v: { dr: 9, env: [] }, at: 1 }],
+          ["none", { v: null, at: 2 }],
+        ],
+      }),
+    );
+    const s = new EntryStore<V | { none: number }, null>({
+      dir: () => dir,
+      name: "misses",
+      cap: 3,
+      summarize: () => null,
+      legacyFile: "misses.json",
+      fromLegacy: (v) => (v === null ? { none: 0 } : v),
+      isValue: (v): v is V | { none: number } =>
+        typeof (v as V)?.dr === "number" || typeof (v as { none: number })?.none === "number",
+    });
+    expect(s.get("kept")).toEqual({ dr: 9, env: [] });
+    expect(s.get("none")).toEqual({ none: 0 });
   });
 
   it("happens once: with an index, the old file is not read again", () => {

@@ -12,7 +12,15 @@
 // lost: what is left is every copy the thing could be, and a play the facts cannot place still
 // counts on all of them, as it did before.
 
-import type { MediaNode } from "./media";
+import {
+  albumTracksOf,
+  albumVolume,
+  type AlbumCopy,
+  type MediaIndexPools,
+  type MediaNode,
+} from "./media";
+import type { TrackInfoQuery } from "./lookups";
+import { nameKey } from "@shared/keys";
 
 export interface CopyFacts {
   /** The picture's address without its query, where it is the copy's own: a media server's.
@@ -142,4 +150,196 @@ export function copiesOf<T>(
     if (pool.length === 1) break;
   }
   return pool.map(({ c }) => c);
+}
+
+/**
+ * WHICH COPY OF AN ALBUM (0.18.0, Liner Notes step 1). An album's measured facts (its DR) and its
+ * match to a release are kept per copy, not per artist and title: a CD rip and a vinyl rip of one
+ * album measured DR 10 and DR 13, and one saved value stood for both. A copy is told by what
+ * survives a rescan (a server re-mints its ids): its artist and title, its track count and its
+ * format in the key, and its total length beside it, compared within COPY_SECS_SLACK a track (a
+ * server and another round lengths differently). Two copies alike in all of that are one copy as
+ * far as anything can tell.
+ */
+export function albumCopyOf(
+  album: Pick<MediaNode, "title" | "artist">,
+  tracks: ReadonlyArray<Pick<MediaNode, "durationSecs" | "format">>,
+): AlbumCopy {
+  const first = tracks[0]?.format;
+  const secs = tracks.every((t) => t.durationSecs != null)
+    ? Math.round(tracks.reduce((n, t) => n + (t.durationSecs ?? 0), 0))
+    : null;
+  return {
+    key: `${nameKey(album.artist)}|${nameKey(album.title)}|${tracks.length}|${first?.rate ?? ""}|${first?.bits ?? ""}`,
+    tracks: tracks.length,
+    secs,
+  };
+}
+
+/** Whether a value kept with a copy's length is this copy's: the lengths within the slack, or
+ *  either not known. */
+export function sameCopyLength(
+  kept: number | null | undefined,
+  copy: Pick<AlbumCopy, "secs" | "tracks">,
+): boolean {
+  return (
+    kept == null || copy.secs == null || Math.abs(kept - copy.secs) <= COPY_SECS_SLACK * copy.tracks
+  );
+}
+
+/** A node's copy: its own, as the index stamps it, else the index's album with the same server and
+ *  id (a browsed folder row is the index's album under another fetch); null when no ready index
+ *  has it. */
+export function copyOfNode(
+  node: Pick<MediaNode, "id" | "serverUdn"> & { copy?: AlbumCopy },
+  pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
+): AlbumCopy | null {
+  if (node.copy) return node.copy;
+  const pool = pools.find((p) => p.udn === node.serverUdn);
+  return pool?.albums.find((a) => a.id === node.id)?.copy ?? null;
+}
+
+/** An album's kept value from a map kept per copy (the DR map): its copy's, when the lengths
+ *  agree. An album no ready index has (a server not indexed, a name alone) takes the one value
+ *  kept under its artist and title, when there is exactly one. */
+export function keptForCopy<T extends { secs?: number | null }>(
+  map: Readonly<Record<string, T>>,
+  node: Pick<MediaNode, "id" | "serverUdn" | "title" | "artist"> & { copy?: AlbumCopy },
+  pools: ReadonlyArray<{ udn: string; albums: ReadonlyArray<MediaNode> }>,
+): T | null {
+  const copy = copyOfNode(node, pools);
+  if (copy) {
+    const kept = map[copy.key];
+    return kept && sameCopyLength(kept.secs, copy) ? kept : null;
+  }
+  const prefix = `${nameKey(node.artist)}|${nameKey(node.title)}|`;
+  const named = Object.keys(map).filter((k) => k.startsWith(prefix));
+  return named.length === 1 ? map[named[0]] : null;
+}
+
+/** A track found on a copy of its album. */
+export interface TrackOnCopy {
+  album: MediaNode;
+  /** The copy's own tracks, in running order. */
+  tracks: MediaNode[];
+  /** The track's place among them. */
+  at: number;
+}
+
+/**
+ * THE DISC A PLAYING ALBUM'S NAME CARRIES (0.18.0): the streamer names what plays from the file's
+ * tags, so a two-disc album a media server merged into one (Asset, "X") plays as "X [Disc 2]"
+ * (lib/playingEntry says the same of the queue). The name without its disc marker ("[Disc 2]",
+ * "(CD 2)", "- Disc 2"), and the disc; null for a name with none. A disc only: a Vol. or a Part is
+ * an album of its own.
+ */
+export function readoutDisc(album: string): { base: string; disc: number } | null {
+  if (!/(?:disc|disk|cd)\s*(?:\d+|[a-z]+)\s*[\])]?\s*$/i.test(album.trim())) return null;
+  const v = albumVolume(album);
+  return v ? { base: v.base, disc: v.volume } : null;
+}
+
+/** Whether the album the streamer names as playing is this library album: the same name, or the
+ *  same with the disc marker the file's tags add (readoutDisc). */
+export function playingIsAlbum(playing: string | null | undefined, title: string): boolean {
+  if (playing == null) return false;
+  const key = nameKey(title);
+  if (nameKey(playing) === key) return true;
+  const disc = readoutDisc(playing);
+  return disc != null && nameKey(disc.base) === key;
+}
+
+/** The copies of the query's album that hold the track (0.18.0; main's release reading and the
+ *  Liner Notes screen find a playing track's copy by this one rule): the album by its title, the track by
+ *  its title, its artist (the track's, or the album's) and its length within the slack. A name
+ *  with a disc marker no album carries finds the merged album, the track on that disc. */
+export function copiesOfTrack(
+  query: TrackInfoQuery,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy[] {
+  if (!query.album) return [];
+  const artistKey = nameKey(query.artist);
+  const titleKey = nameKey(query.title);
+  const find = (albumKey: string, disc: number | null): TrackOnCopy[] => {
+    const out: TrackOnCopy[] = [];
+    for (const pool of pools)
+      for (const album of pool.albums) {
+        if (nameKey(album.title) !== albumKey) continue;
+        const tracks = albumTracksOf(album, pool);
+        const at = tracks.findIndex(
+          (t) =>
+            nameKey(t.title) === titleKey &&
+            (disc == null || t.discNumber == null || t.discNumber === disc) &&
+            [t.artist, t.albumArtist, album.artist].some((a) => nameKey(a) === artistKey) &&
+            (query.duration == null ||
+              t.durationSecs == null ||
+              Math.abs(t.durationSecs - query.duration) <= COPY_SECS_SLACK),
+        );
+        if (at >= 0) out.push({ album, tracks, at });
+      }
+    return out;
+  };
+  const exact = find(nameKey(query.album), null);
+  if (exact.length) return exact;
+  const disc = readoutDisc(query.album);
+  return disc ? find(nameKey(disc.base), disc.disc) : [];
+}
+
+/** A page's album on its copy in a ready index, with no track's place on it (0.18.0, the Liner
+ *  Notes screen held on an album): the index's album with its server and id, as main finds a
+ *  page's album for its release; else, for a folder browsed (another id for the same album), the
+ *  one album of its title and artist on that server, or of its title alone when the folder names no
+ *  artist; null when no ready index has it, or two could be it. */
+export function albumOnCopy(
+  album: Pick<MediaNode, "id" | "serverUdn" | "title" | "artist">,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy | null {
+  const pool = pools.find((p) => p.udn === album.serverUdn);
+  if (!pool) return null;
+  const named = (): MediaNode | undefined => {
+    const title = nameKey(album.title);
+    const artist = album.artist ? nameKey(album.artist) : null;
+    const same = pool.albums.filter(
+      (a) => nameKey(a.title) === title && (artist == null || nameKey(a.artist) === artist),
+    );
+    return same.length === 1 ? same[0] : undefined;
+  };
+  const indexed = pool.albums.find((a) => a.id === album.id) ?? named();
+  if (!indexed) return null;
+  const tracks = albumTracksOf(indexed, pool);
+  return tracks.length ? { album: indexed, tracks, at: -1 } : null;
+}
+
+/** What a play says of the copy playing it, from the streamer's play state: its picture's address
+ *  and host, its length, its rate and depth (the listening record keeps the same, playFacts). */
+export function playingFacts(
+  md:
+    | {
+        art_url?: string | null;
+        duration?: number | null;
+        sample_rate?: number | null;
+        bit_depth?: number | null;
+      }
+    | null
+    | undefined,
+): CopyFacts {
+  return {
+    art: artAddress(md?.art_url),
+    host: artHostOf(md?.art_url),
+    secs: md?.duration ?? null,
+    rate: md?.sample_rate ?? null,
+    bits: md?.bit_depth ?? null,
+  };
+}
+
+/** THE PLAYING TRACK'S COPY (0.18.0): of the copies holding the query's track, the one its play's
+ *  facts say it is (copiesOf, the rule a play and a heart are placed by), the first when they
+ *  can't tell. One rule for the Liner Notes screen and main's release reading, so the screen's
+ *  copy is the one main reads. */
+export function playingCopyOf(
+  query: TrackInfoQuery,
+  pools: readonly MediaIndexPools[],
+): TrackOnCopy | null {
+  const copies = copiesOfTrack(query, pools);
+  return copiesOf(query.facts ?? {}, copies, (c) => nodeFacts(c.tracks[c.at]))[0] ?? null;
 }

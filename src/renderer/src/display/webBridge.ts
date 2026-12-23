@@ -1,4 +1,5 @@
 import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
+import { PAGE_READS } from "@shared/pageReads";
 import type {
   AppSettings,
   AudioAnalysis,
@@ -8,6 +9,7 @@ import type {
 } from "@shared/model";
 import { listenPushes } from "./live";
 import { forThisPage, keepOwn, OWN_KEYS } from "./pageSettings";
+import { askToLeave } from "./leaving";
 
 /**
  * THE WINDOW'S API, AS A PAGE ON THE NETWORK HAS IT (0.17.0, Display on other screens). The
@@ -27,11 +29,6 @@ const LISTS = new Set([
   "getRecents",
   "mediaServers",
   "mediaSearchAll",
-  "mediaIndexPools",
-  "radioSearch",
-  "radioTop",
-  "radioByTags",
-  "listeningYears",
 ]);
 
 /** The largest picture handed back as a data URL: the window's own cap (main/lookups/artFetch). */
@@ -48,12 +45,19 @@ function dataUrlOf(bytes: Uint8Array, type: string): string {
 
 /** THE COVER, as the window's fetchArt gives it: the scenes take their colors from its pixels
  *  (components/display/palette) and the Turntable draws it (feed), each from a data URL so the
- *  cathode finish can read their canvases back. Same origin, the server's /art/<id> only, capped
- *  as the window caps it; anything else is null. */
+ *  cathode finish can read their canvases back. Same origin, the server's /art/<id>, or (0.18.0,
+ *  step 6) a picture a Liner Notes read named, by its address through /api/picture, which the
+ *  server serves only for an address it handed out; capped as the window caps it; anything else
+ *  is null. */
 export async function pageArt(url: string): Promise<{ dataUrl: string } | null> {
-  if (!OWN_ART.test(url)) return null;
+  const path = OWN_ART.test(url)
+    ? url
+    : /^https?:\/\//i.test(url)
+      ? `/api/picture?u=${encodeURIComponent(url)}`
+      : null;
+  if (!path) return null;
   try {
-    const res = await fetch(url, { credentials: "same-origin" });
+    const res = await fetch(path, { credentials: "same-origin" });
     if (!res.ok) return null;
     const type = (res.headers.get("content-type") ?? "").split(";")[0].trim();
     const length = Number(res.headers.get("content-length") ?? NaN);
@@ -79,6 +83,38 @@ async function pageCover(params: Record<string, string>): Promise<string | null>
     return typeof got === "string" && OWN_ART.test(got) ? got : null;
   } catch {
     return null;
+  }
+}
+
+/** How long a read the app answered busy waits before each ask again: about 25 seconds in all. */
+export const READ_BUSY_WAITS_MS = [800, 1600, 3200, 6400, 12800] as const;
+
+/**
+ * ONE OF THE LINER NOTES SCREEN'S READS (0.18.0), POSTed to the display server's read route. A read
+ * the app answers BUSY (429: the screen's lookups that wait on the internet at their cap, twelve,
+ * or its rate) was never started, so it waits and asks again (READ_BUSY_WAITS_MS): a tab asks more
+ * than twelve at once (an artist's albums, their notes, the lineage, who they worked with) while
+ * MusicBrainz answers one a second, and a part refused for it stayed empty until the screen was
+ * opened again. Any other failure rejects at once.
+ */
+export async function pageRead(
+  m: string,
+  args: unknown[],
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<unknown> {
+  for (let n = 0; ; n++) {
+    const res = await fetch("/api/read", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-tastytunes": "read" },
+      body: JSON.stringify({ m, a: args }),
+    });
+    if (res.status === 429 && n < READ_BUSY_WAITS_MS.length) {
+      await wait(READ_BUSY_WAITS_MS[n]);
+      continue;
+    }
+    if (!res.ok) throw new Error(`${m}: ${res.status}`);
+    return (await res.json()) as unknown;
   }
 }
 
@@ -149,11 +185,31 @@ export function webBridge(): TastyTunesApi {
     radioCover: (artist: string, song: string) => pageCover({ artist, song }),
     recentCover: (key: string) => pageCover({ key }),
     command: () => Promise.resolve(),
+    // a link out (the Liner Notes screen's sources, Discogs's notice) opens in this browser only
+    // once asked and Opened (display/leaving): on a tablet's Home Screen app it leaves TastyTunes
+    openExternal: (url: string) => {
+      askToLeave(url);
+      return Promise.resolve();
+    },
   };
+  // THE LINER NOTES SCREEN'S READS (0.18.0, step 6): answered by the app through the display
+  // server's read route (POST, with the write route's checks: its name and its arguments in the
+  // body, which has no address's length to outgrow), the window's own handlers behind the same
+  // switches. A read that fails REJECTS, as the window's call does: answered empty, a failure
+  // (the app restarting, the network blinking, a screen's cap reached) was kept as the answer, an
+  // album's measurements stored as null and the Library as empty until a reload
+  const reads = Object.fromEntries(
+    PAGE_READS.map((m) => [m, (...args: unknown[]): Promise<unknown> => pageRead(m, args)]),
+  );
   // EVERY method, written out from the channel table as the preload does, since the window's
   // wrapper (@/api) copies the methods it is given: the ones above answer, the rest answer empty
   const nothing = Object.fromEntries(
     INVOKE_METHODS.map((m) => [m, () => Promise.resolve(LISTS.has(m) ? [] : null)]),
   );
-  return { ...nothing, reportDisplayMode: () => {}, ...known } as unknown as TastyTunesApi;
+  return {
+    ...nothing,
+    reportDisplayMode: () => {},
+    ...reads,
+    ...known,
+  } as unknown as TastyTunesApi;
 }

@@ -9,7 +9,7 @@ import "@fontsource/instrument-serif/400.css";
 import "@fontsource-variable/schibsted-grotesk";
 import "../styles.css";
 
-import { Component, useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { AppSettings, DisplayScene } from "@shared/model";
 import ReactDOM from "react-dom/client";
 import { tt } from "@/api";
@@ -23,21 +23,51 @@ import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
-import { hearControl, useControl } from "./control";
+import {
+  hearControl,
+  hearVolume,
+  playAlbum,
+  seekTo,
+  steer,
+  touchScreen,
+  useControl,
+  useVolumeHere,
+} from "./control";
+import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
+import { offerSeek } from "@/lib/pageSeek";
+import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
+import { useUpright } from "./upright";
 import {
   drawsScenes,
   forgetOwn,
   forThisPage,
   keepOwn,
+  listeningAllowedHere,
   ownSettings,
   type OwnKey,
 } from "./pageSettings";
-import { ControlsSetting, PageTransport, SleepControls, useLocked } from "./PageTransport";
+import { PageTransport, SleepControls } from "./PageTransport";
+import { useCornerList } from "./PageCornerList";
+import { ControlsSetting } from "./ControlsSetting";
+import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
+import { PageLiner, PageLinerButtons } from "./PageLiner";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
+import { installFastTap } from "./fastTap";
+import { installTapTip } from "./tapTip";
+import { useSheetInUse } from "./sheetUse";
 import { useTouchShown } from "./touch";
+import { cueShows, holdsAwake } from "./awake";
+import { useKeepAwake } from "./useKeepAwake";
+import { AwakeCue, AwakeSetting } from "./PageAwake";
+import { LeavingCard } from "./leaving";
+import { browserBack, type BrowserBack } from "./browserBack";
+import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
+import { usePageLayers } from "./usePageLayers";
+import { closableModals, closeTopModal, onHoldersChange } from "@/lib/keyboardOwner";
+import { sheetFailedLine } from "./sheetClose";
 
 /**
  * DISPLAY ON OTHER SCREENS, THE PAGE (0.17.0): the app's own Display mode, full screen, always on,
@@ -117,6 +147,7 @@ function Page(): React.JSX.Element {
         },
         reachable: setHeard,
         control: hearControl,
+        volume: hearVolume,
         measured: storedNow,
       }),
     [],
@@ -126,67 +157,185 @@ function Page(): React.JSX.Element {
   const connected = useStore((s) => s.connection.phase === "connected");
   const awake = heard && connected && powered;
   const going = useStore((s) => musicGoing(s.playState?.state));
-  // the page's own buttons, at a touch (display/touch), held while the panel is open
-  const [panelOpen, setPanelOpen] = useState(false);
-  // the queue view and the sleep timer's sheet (display/PageTransport), held open like the panel;
-  // one of the three at a time, opening one closing the others
-  const [opened, setOpened] = useState<"list" | "sleep" | null>(null);
-  const queueOpen = opened === "list";
-  const sleepOpen = opened === "sleep";
-  const setQueueOpen = useCallback(
-    (open: boolean): void => setOpened((was) => (open ? "list" : was === "list" ? null : was)),
-    [],
-  );
-  const setSleepOpen = useCallback(
-    (open: boolean): void => setOpened((was) => (open ? "sleep" : was === "sleep" ? null : was)),
-    [],
-  );
-  const closeBoth = useCallback((): void => {
-    setPanelOpen(false);
-    setOpened(null);
-  }, []);
-  // a minute with nobody at the screen closes them (display/touch), the buttons going as after
-  // any touch
-  const shown = useTouchShown(panelOpen || opened != null, closeBoth);
+  // WHAT IS OPEN OVER THE PAGE, one home (display/layers): the page's own layers (the scene panel,
+  // the list, the sleep timer's sheet, the volume ring), one at a time, held open; and the screens
+  // over it (Liner Notes, the Library, Radio, on the window's one history: the page's store shows
+  // one of them while it is open). Liner Notes is open until closed: someone reading it is at the
+  // screen, and the page's own buttons under it can't be seen, so no tap there is swallowed
+  // (display/touch, covered); its booklet opens from the Album tab's cover. A minute with nobody at
+  // the screen closes the layers (display/touch), the buttons going as after any touch
+  const layers = usePageLayers();
+  const { layer, sheet, setLayer, closeLayers, closeAll, closeSheet } = layers;
+  const panelOpen = layer === "panel";
+  const queueOpen = layer === "list";
+  const setQueueOpen = useCallback((open: boolean) => setLayer("list", open), [setLayer]);
+  const linerOpen = sheet != null;
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
-  // carried into it would hold the buttons up all night
+  // carried into it would hold the buttons up all night. A SHORT LOSS OF THE APP CLOSES NOTHING (a
+  // phone unlocked, its timers frozen while it slept; the Wi-Fi blinking): what was open is open
+  // again when the app answers. The streamer going to sleep closes at once, a loss that lasts too
+  const lostLong = useLasting(!heard, LOSS_CLOSES_MS);
+  const goneDark = !awake && (heard || lostLong);
   useEffect(() => {
-    if (!awake) closeBoth();
-  }, [awake, closeBoth]);
-  const openPanel = (open: boolean): void => {
-    setPanelOpen(open);
-    if (open) setOpened(null);
-  };
+    if (goneDark) closeAll();
+  }, [goneDark, closeAll]);
+  // A SCREEN OVER THE PAGE THAT FAILED closes, and the page says so for a moment (its boundary,
+  // PageLiner): the window's toast isn't drawn on a page, and the screen had simply vanished
+  const [failedLine, setFailedLine] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failedLine) return;
+    const t = setTimeout(() => setFailedLine(null), SHEET_FAILED_MS);
+    return () => clearTimeout(t);
+  }, [failedLine]);
+  // THE BROWSER'S BACK (display/browserBack): what is open over the page holds an entry of the
+  // browser's history for each step, so Back steps back within the screens over the page as a
+  // swipe does (display/sheetSwipe), or closes what is open, and never leaves the page. The steps:
+  // a layer is one; a screen over the page one, and one more for each step forward within the
+  // screens over it (the steps a swipe back walks before it closes them); and one for each modal
+  // open over them (the booklet, the card before a link leaves: lib/keyboardOwner), which Back
+  // closes first, the newest first
+  const sheetSteps = useStore((s) =>
+    overPage({ screen: s.screen }) ? 1 + stepsWithin(s.navBackStack) : 0,
+  );
+  const modals = useSyncExternalStore(onHoldersChange, closableModals);
+  const steps = (sheetSteps || (layer != null ? 1 : 0)) + modals;
+  const back = useRef<BrowserBack | null>(null);
+  // the page's buttons put away (display/touch, below): a layer closed by Back comes back to the
+  // plain display, as its X and a tap beside it do
+  const putAwayRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const b = browserBack(window, () => {
+      if (closeTopModal()) return;
+      const s = useStore.getState();
+      if (!overPage({ screen: s.screen })) {
+        closeLayers();
+        putAwayRef.current?.();
+      } else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
+      else {
+        s.setScreen("now-playing");
+        putAwayRef.current?.();
+      }
+    });
+    back.current = b;
+    return () => {
+      b.stop();
+      back.current = null;
+    };
+  }, [closeLayers]);
+  useEffect(() => back.current?.update(steps), [steps]);
   // the playback buttons, where this screen may have them (display/PageTransport)
   const control = useControl();
+  // whether there is a volume here, never its level: the root isn't drawn again at a step
+  const hasVolume = useVolumeHere();
   const [locked] = useLocked();
+  // the listening record only where the app allowed this screen (pageSettings): its surfaces drawn
+  // again as that changes, absent until the line says so
+  const listening = control.state === "allowed";
+  useEffect(() => {
+    listeningAllowedHere(listening);
+    if (appSettings)
+      useStore.getState().applyPush({ kind: "settings", settings: forThisPage(appSettings) });
+  }, [listening]);
+  // an album played from the Liner Notes Album tab, where the app lets this screen start music
+  // (lib/pageAlbumPlay: the screen's components read the offer, never the page's control)
+  useEffect(() => {
+    offerAlbumPlay(
+      control.albums && !locked
+        ? (album, from) =>
+            album.serverUdn
+              ? playAlbum({
+                  server: album.serverUdn,
+                  id: album.id,
+                  ...(from != null ? { from } : {}),
+                }).then((a) => (a == null ? "unheard" : "done" in a ? "done" : "refused"))
+              : Promise.resolve("refused")
+        : null,
+    );
+    return () => offerAlbumPlay(null);
+  }, [control.albums, locked]);
+  // a track of the playing album moves to its row in the queue, where the app lets this screen
+  // steer (the Queue tab's own verb; lib/queueJump): Liner Notes' track rows
+  useEffect(() => {
+    const rows = control.queue;
+    const playing = rows?.find((r) => r.playing)?.id ?? null;
+    offerQueueJump(
+      control.state === "allowed" && !locked && rows
+        ? (track) => {
+            const id = queueRowFor(rows, playing, track);
+            return id == null ? null : () => void steer("playQueue", id);
+          }
+        : null,
+    );
+    return () => offerQueueJump(null);
+  }, [control.state, control.queue, locked]);
+  // a lyric line touched goes to where it is sung, where the app lets this screen steer (the seek
+  // bar's own verb; lib/pageSeek)
+  useEffect(() => {
+    offerSeek(control.state === "allowed" && !locked ? (secs) => void seekTo(secs) : null);
+    return () => offerSeek(null);
+  }, [control.state, locked]);
+  // Radio is there only while this screen may play a station: it closes when that ends (the switch
+  // off, the app's directory off, the screen locked)
+  const radioHere = control.radio === true && !locked;
+  useEffect(() => {
+    if (!radioHere && useStore.getState().screen === "radio") closeSheet();
+  }, [radioHere, closeSheet]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");
-  const transportShown = transport && shown && !panelOpen;
+  // THE PHONE REMOTE (0.18.0): upright, an allowed screen with the remote layout on keeps its buttons
+  // up, the tiles over them (display/PageTransport), the cover smaller to make room (styles.css)
+  const [remoteOn] = useRemoteLayout();
+  const upright = useUpright();
+  const remote = remoteOn && upright && control.state === "allowed" && !locked;
+  // the list's button in the corner beside Liner Notes, on every screen but the phone remote
+  const cornerList = useCornerList(layers, remote);
+  // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
+  // on one is meant, not swallowed
+  const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
+  putAwayRef.current = putAway;
+  const transportShown = transport && (shown || remote) && !panelOpen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
   const listHere =
-    transport && (control.queue != null || control.presets != null || control.playlists != null);
+    transport &&
+    (control.queue != null ||
+      control.presets != null ||
+      control.playlists != null ||
+      control.favorites != null);
   useEffect(() => {
     if (!listHere) setQueueOpen(false);
   }, [listHere, setQueueOpen]);
   // and the sleep timer's sheet when the timer isn't offered (the streamer not on, the switch off)
   const sleepHere = transport && control.sleep != null;
   useEffect(() => {
-    if (!sleepHere) setSleepOpen(false);
-  }, [sleepHere, setSleepOpen]);
+    if (!sleepHere) setLayer("sleep", false);
+  }, [sleepHere, setLayer]);
+  // and the volume ring when the volume isn't offered (its switch off, no level to change)
+  const volumeHere = transport && hasVolume;
+  useEffect(() => {
+    if (!volumeHere) setLayer("volume", false);
+  }, [volumeHere, setLayer]);
   // the panel in use (a touch in the last few seconds, or open) keeps the page awake, so a
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
   const [panelInUse, setPanelInUse] = useState(false);
-  const inUse = panelInUse || shown || opened != null;
+  // (a layer closes itself after a minute with nobody at the screen, display/touch; a screen open
+  // over the page stays open, so it counts only for a while after the last touch, display/sheetUse)
+  const sheetInUse = useSheetInUse(linerOpen);
+  const inUse = panelInUse || shown || layer != null || sheetInUse;
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
+  // the screen held on while the music plays and the page hasn't rested, unless this screen's
+  // switch is off (display/awake; a tablet otherwise dims and locks in the middle of an album)
+  const [awakeOn] = useKeepAwakeSetting();
+  const awakeHow = useKeepAwake(holdsAwake({ on: awakeOn, resting, dark: goneDark }));
   // and its scene holds its last picture rather than drawing every frame behind the dimming, once
   // a light page's turn to dark has been drawn (a held scene keeps the picture it last drew)
-  useEffect(() => holdStages(still), [still]);
+  // and while Liner Notes or the Library covers it, so a tablet draws one picture at a time
+  const covered = linerOpen;
+  useEffect(() => holdStages(still || covered), [still, covered]);
   // a light page turns dark once its dimming is done (display/rest), and the black screen is dark
   // too, so its mark and its line read on black
   const theme = useTheme(dark || !awake ? "dark" : settings.theme);
@@ -217,8 +366,16 @@ function Page(): React.JSX.Element {
     <div
       data-display-scenes={SCENES_HERE ? "on" : "off"}
       data-display-resting={resting || undefined}
+      data-page-awake={awakeHow ?? undefined}
       data-controls-shown={transportShown || undefined}
-      className="h-dvh w-screen overflow-hidden"
+      data-page-remote={remote || undefined}
+      // the corner buttons up (a touch): the phone remote's head fades under them (styles.css)
+      data-page-corners={shown || undefined}
+      // the screen's own edges, never a height: an iPad turned upright lays the page out at its new
+      // height before the view showing it has grown, and a page taller than its view for that
+      // moment was scrolled and pulled back, a shudder as it turned (a fit to what a browser
+      // shows, as the visible height was, since the edges are what shows)
+      className="fixed inset-0 overflow-hidden"
       style={{
         opacity: resting ? REST_OPACITY : 1,
         transform: `translate(${offset[0]}px, ${offset[1]}px)`,
@@ -232,14 +389,13 @@ function Page(): React.JSX.Element {
     >
       {awake ? (
         <>
-          <DisplayMode />
-          <PageTransport
-            shown={transportShown}
-            queueOpen={queueOpen}
-            onQueue={setQueueOpen}
-            sleepOpen={sleepOpen}
-            onSleep={setSleepOpen}
-          />
+          {/* the phone remote over the cover's wash alone, whatever the scene (DisplayMode
+              faceOnly); turned on its side, or the layout off, the scene comes back */}
+          <DisplayMode faceOnly={remote} />
+          {/* the hold waiting for a tap while the music plays: said on a touch screen till the
+              first (display/awake cueShows) */}
+          {cueShows(awakeHow, going, touchScreen()) && <AwakeCue />}
+          <PageTransport shown={transportShown} layers={layers} remote={remote} putAway={putAway} />
           <ScenePanel
             own={own}
             appScene={appScene}
@@ -248,23 +404,95 @@ function Page(): React.JSX.Element {
             scenes={SCENES_HERE}
             shown={shown}
             open={panelOpen}
-            onOpen={openPanel}
+            // closed (its X, or a tap beside it), back to the plain display, the buttons put away
+            onOpen={(open) => {
+              setLayer("panel", open);
+              if (!open) putAway();
+            }}
             onAwake={setPanelInUse}
-            extra={<ControlsSetting />}
+            extra={
+              <>
+                <ControlsSetting />
+                <AwakeSetting how={awakeHow} />
+              </>
+            }
           />
+          <PageLinerButtons
+            shown={shown && !panelOpen}
+            onLiner={() => layers.openSheet("liner-notes")}
+            onLibrary={() => layers.openSheet("library")}
+            radio={radioHere}
+            onRadio={() => layers.openSheet("radio")}
+            list={cornerList}
+          />
+          {linerOpen && (
+            <PageLiner
+              // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner
+              // Notes, the Library or Radio comes back to the display playing, not to the buttons
+              // the touch that opened it brought up
+              onClose={() => {
+                layers.closeSheet();
+                putAway();
+              }}
+              onFail={(failed) => {
+                layers.closeSheet();
+                setFailedLine(sheetFailedLine(failed));
+              }}
+            />
+          )}
+          {failedLine && (
+            <div
+              role="status"
+              data-page-sheet-failed
+              className="pointer-events-none absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+1.5rem)] z-[61] -translate-x-1/2 whitespace-nowrap rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur"
+            >
+              {failedLine}
+            </div>
+          )}
+          <LeavingCard />
         </>
       ) : (
         <div data-display-asleep className="relative h-full w-full bg-black">
-          <SleepControls heard={heard} shown={shown} listOpen={queueOpen} onList={setQueueOpen} />
+          <SleepControls
+            heard={heard}
+            shown={shown}
+            listOpen={queueOpen}
+            onList={setQueueOpen}
+            putAway={putAway}
+          />
         </div>
       )}
     </div>
   );
 }
 
+/** How long the app may go unheard before what was open closes (a phone's unlock, a blink of the
+ *  network, is seconds; an app quit or a laptop asleep, longer). */
+const LOSS_CLOSES_MS = 60_000;
+
+/** How long the page says a screen over it failed. */
+const SHEET_FAILED_MS = 4_000;
+
+/** Whether `on` has held for `ms` (false again the moment it doesn't). */
+function useLasting(on: boolean, ms: number): boolean {
+  const [lasted, setLasted] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setLasted(false);
+      return;
+    }
+    const t = setTimeout(() => setLasted(true), ms);
+    return () => clearTimeout(t);
+  }, [on, ms]);
+  return lasted;
+}
+
 // before the first render: Display mode reads it as it mounts (it asks for full screen only in
 // the app's window)
 document.documentElement.classList.add("display-page");
+// a finger's tap pressed by the page itself, never held back for a second (display/fastTap), and
+// a tap on a tipped thing with no action of its own shows its tip (display/tapTip)
+installFastTap(document, installTapTip().tapped);
 tt.onPush((msg) => {
   if (msg.kind === "settings") hearApp(msg.settings);
   useStore

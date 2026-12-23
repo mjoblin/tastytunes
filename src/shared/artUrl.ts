@@ -39,6 +39,16 @@ export function artUrlResizable(url: string | null | undefined): boolean {
  *  in, main/app/artProtocol serves it): this, then the copy's name. */
 export const PICKED_ART = "tt-art://picked/";
 
+/** Where an artist logo's larger copy is drawn from (main/lookups/artistLogo keeps it as a file,
+ *  so the logo's answer carries an address, not the picture): this, then the file's name. */
+export const LOGO_ART = "tt-art://logo/";
+
+/** A picture the app keeps on disk (a chosen picture's copy, a logo's larger copy), by its own
+ *  address: read from its folder (main/lookups/keptArt) and served as it is, by the window's
+ *  scheme and a second screen's server alike, never fetched from the web. */
+export const isKeptArt = (url: string): boolean =>
+  url.startsWith(PICKED_ART) || url.startsWith(LOGO_ART);
+
 // Wikimedia's thumbnails: .../wikipedia/<wiki>/thumb/<a>/<ab>/<file>/<width>px-<file>, on
 // upload. or, as Wikipedia has handed them out since 2026, thumb.wikimedia.org with a query
 // (found in 0.13.0 round 7: the pattern knew only the first, so no current photo was sharpened)
@@ -100,3 +110,9 @@ export function isDeviceArt(origin: string, streamerHost: string | null): boolea
 export function thumbKey(key: string, origin: string, device: boolean): string {
   return device ? key : `${key}|${origin}`;
 }
+
+/** The songs' covers a surface remembers (lib/radioCover's answers), and so the covers past the
+ *  streamer's picture a second screen's server keeps addressable (displayServer MAX_COVER_IDS): a
+ *  page's remembered answer is an /art/ address, and one the server had already let go was a song
+ *  back after a few others drawn with no cover. One number, read by both. */
+export const SONG_COVERS_KEPT = 60;

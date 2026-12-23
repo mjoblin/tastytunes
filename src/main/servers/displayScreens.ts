@@ -135,6 +135,11 @@ export class ScreenBook {
     };
   }
 
+  /** Every screen the app knows: the answered and the ones waiting to be asked about. */
+  known(): DisplayScreen[] {
+    return [...this.stored(), ...[...this.asks.values()].map((a) => a.screen)];
+  }
+
   /** Where a screen stands, with the switch `on` or off. */
   stateOf(id: string | null, on: boolean): DisplayControlState {
     if (!on) return "off";

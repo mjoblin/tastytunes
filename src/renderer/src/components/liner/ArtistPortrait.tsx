@@ -1,0 +1,43 @@
+import { UserRound } from "lucide-react";
+import { useArtistPictureAnswer } from "@/lib/artistPictures";
+import { artSrc } from "@/lib/artSrc";
+import { ArtImage } from "@/components/media/ArtImage";
+import { LINER_SLEEVE } from "./titles";
+
+/**
+ * THE ARTIST'S PICTURE AT THE HEAD OF THE ARTIST TAB (0.18.0), where the Album tab shows its cover
+ * and at its size (LINER_LEAF's column, LINER_SLEEVE's box): the picture their page in the Library
+ * shows (lib/artistPictures: the one chosen, else a known photo, else one of their covers), a photo
+ * taller than wide shown from its top. The box stands while it is asked and with none, the artist's
+ * mark in it, so what is beside it never moves.
+ */
+export function ArtistPortrait({
+  name,
+  byId,
+}: {
+  name: string;
+  /** An artist held by their MusicBrainz id (S338): their notes' own photo, never the picture the
+   *  library or a lookup keeps for whoever else has the name. */
+  byId?: { image: string | null } | null;
+}): React.JSX.Element {
+  const libraryPicture = useArtistPictureAnswer(byId ? "" : name);
+  const picture = byId ? byId.image : libraryPicture;
+  return (
+    <div className="w-full max-w-[250px]" data-liner-portrait>
+      <div className={LINER_SLEEVE} data-liner-artist-picture={picture ? "" : undefined}>
+        <ArtImage
+          // the app's 480 px copy (lib/artSrc's card tier): a photo from Wikimedia can be an
+          // original of many megabytes, more than a second screen is sent as it is
+          src={picture ? artSrc(picture, 240) : null}
+          className="w-full h-full object-cover"
+          portraitTop
+          fallback={
+            <div className="w-full h-full grid place-items-center">
+              <UserRound size={56} strokeWidth={1} className="text-faint" />
+            </div>
+          }
+        />
+      </div>
+    </div>
+  );
+}

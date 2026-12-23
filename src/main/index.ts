@@ -8,10 +8,15 @@ import { denyPermissionsByDefault, keepNoCookies, logWindowPictures } from "./ap
 import { lateStep, startupFailed } from "./app/bootFailure";
 import { broadcastSettings, wireListeningPushes } from "./app/broadcast";
 import { syncMediaKeys, watchMediaKeys } from "./app/mediaKeys";
-import { nowPlayingPush, nowPlayingRecalled } from "./app/nowPlaying";
+import {
+  nowPlayingAsked,
+  nowPlayingPush,
+  nowPlayingRecalled,
+  nowPlayingSlept,
+} from "./app/nowPlaying";
 import { displayServer, displayStreamerConnected, syncDisplay } from "./app/display";
 import { installAppMenu } from "./app/menu";
-import { deviceManager, mcpBridge } from "./app/runtime";
+import { connectedHost, deviceManager, mcpBridge } from "./app/runtime";
 import { catchUpOnResume, noteSuspend, startScheduler } from "./app/scheduler";
 import { hasTray, refreshTrayMenu, syncTray, trayWantsRefresh } from "./app/tray";
 import { startUpdater } from "./app/updater";
@@ -35,12 +40,13 @@ import { LOGIN_ARG, openedAtLogin, startsInTray } from "./app/loginItem";
 import { listeningRecord } from "./data/listeningRecord";
 import { registerIpc } from "./ipc";
 import { artistPrefetchAfterIndex, startArtistPrefetch } from "./lookups/artistPrefetch";
+import { albumMatchPassAfterIndex, startAlbumMatchPass } from "./lookups/albumMatchPass";
 import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
 import * as mediaIndex from "./media/mediaIndex";
 import { deviceLaneReset, refreshServers } from "./media/upnpBrowser";
-import { stopDemoStreamer } from "./servers/demoStreamer";
+import { demoHost, stopDemoStreamer } from "./servers/demoStreamer";
 
 // The main process's lifecycle: the single-instance lock, startup in whenReady, the device's
 // pushes that main itself acts on, sleep and wake, and quitting. The windows live in
@@ -171,6 +177,7 @@ if (!gotLock) {
       };
       // and every preset recall the app sends, the same preset again included (app/nowPlaying)
       deviceManager.onRecallSent = (_presetId, lit, station) => nowPlayingRecalled(lit, station);
+      deviceManager.onMusicAsked = () => nowPlayingAsked();
       // EACH LATE STEP IN ITS OWN TRY (app/bootFailure lateStep): with the window or the menu bar
       // icon up, a step that throws costs itself, never the steps after it
       lateStep("the agents' server", () => mcpBridge.sync(getSettings()));
@@ -180,18 +187,35 @@ if (!gotLock) {
       lateStep("links", () => serveUrlActions());
       lateStep("schedules", () => startScheduler(deviceManager));
       lateStep("artist pictures", () => startArtistPrefetch());
+      // every album matched to its release, quietly; the files' tags read through the connected
+      // streamer, never the built-in demo's library
+      lateStep("album matches", () =>
+        startAlbumMatchPass(
+          () => {
+            const host = connectedHost();
+            return host && host !== demoHost() ? host : null;
+          },
+          (text) => deviceManager.log("info", "matches", text),
+        ),
+      );
       lateStep("the library index", () =>
         mediaIndex.init((statuses) => {
           deviceManager.setMediaIndex(statuses);
           artistPrefetchAfterIndex();
+          albumMatchPassAfterIndex();
         }),
       );
 
       // Node timers stall during system sleep. The sleep timer fires what came
-      // due; the SCHEDULER offers it instead (an alarm minutes late is a
+      // due a few minutes ago and drops what is later (device/sleepCountdown);
+      // the SCHEDULER offers it instead (an alarm minutes late is a
       // question, not an instruction) — see scheduler.ts for the three rules.
       lateStep("the sleep handlers", () => {
         powerMonitor.on("suspend", () => {
+          // a sleep timer asks at the wake how long the sleep was (device/sleepCountdown)
+          deviceManager.suspended();
+          remoteStreamers.suspended();
+          nowPlayingSlept();
           noteSuspend();
           // a station's session waits for the wake to say whether it played through (data/listeningRecord)
           listeningRecord.noteSleep();

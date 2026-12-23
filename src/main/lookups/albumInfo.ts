@@ -1,12 +1,17 @@
 // Album context: MusicBrainz release-group search -> release-group lookup
-// (genre tags + Wikipedia via url-rels) -> earliest release lookup (label +
+// (genres + Wikipedia via url-rels) -> earliest release lookup (label +
 // release-level credits). Shares mb.ts's 1 rps MusicBrainz gate. Results
 // cache per artist+album in a bounded disk-persisted LRU (diskCache.ts),
 // including DEFINITIVE misses; transient failures return the best partial
 // answer but are never cached, so the next request retries. `force` bypasses
-// the cache read for the panel's refresh.
+// the cache read for the panel's refresh. A credit naming several artists that finds nothing is
+// asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
+import { albumCoreKey } from "@shared/songNotes";
 import { DiskCache } from "./diskCache";
+import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
+import { missStands } from "./missLife";
+import { notesReport, troubleOf } from "./lookupReport";
 import {
   MB,
   mbFetch,
@@ -20,7 +25,9 @@ import {
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readAlbumFacts } from "./wikidataFacts";
 
-const CACHE_MAX = 500;
+/** Albums kept (0.18.0-rc.4: 500 were full inside a month of one listener's albums, some 700, so
+ *  Liner Notes and the cover past the streamer asked MusicBrainz again; about 0.6 KB each). */
+const CACHE_MAX = 2000;
 const MIN_MATCH_SCORE = 75;
 
 /** The album as MusicBrainz names its release group: Apple's catalogue (and
@@ -36,6 +43,24 @@ export function albumSearchTitle(album: string): string {
     .replace(/\s+-\s+(?:single|ep)\s*$/i, "")
     .trim();
 }
+/** An album's title as two spellings of it are compared: what an edition adds left off, its letters
+ *  and digits alone ("“Heroes”" is "Heroes", "[Led Zeppelin IV]" is "Led Zeppelin IV"); a title
+ *  with neither ("( )") as it is. */
+export function albumTitleKey(album: string | null | undefined): string {
+  const core = albumCoreKey(albumSearchTitle(album ?? ""));
+  return looseKey(core) || core;
+}
+/** A MusicBrainz search's words for an album by its title in a field: as the copy has it, or
+ *  without what its edition adds ("OK Computer (Collector's Edition)"), which MusicBrainz leaves
+ *  off a release group's title. */
+export function albumTitleQuery(field: string, album: string): string {
+  const title = albumSearchTitle(album);
+  const core = albumCoreKey(title);
+  const whole = `${field}:${JSON.stringify(title)}`;
+  return looseKey(core) === looseKey(title) || !looseKey(core)
+    ? whole
+    : `(${whole} OR ${field}:${JSON.stringify(core)})`;
+}
 export function albumKey(artist: string, album: string): string {
   return `${artist.trim()}|${albumSearchTitle(album)}`.toLowerCase();
 }
@@ -43,27 +68,46 @@ export function albumKey(artist: string, album: string): string {
  *  for a reader that gets null from fetchAlbumInfo and must know whether that
  *  was an answer or a search that never happened (coverArt). */
 export function albumInfoKnown(artist: string, album: string): boolean {
-  return cache.has(albumKey(artist, album));
+  return cachedAlbumInfo(artist, album) !== undefined;
 }
 
 /** The cache's answer without asking anyone: the notes, null for a settled none, or undefined
- *  when nothing is known. */
+ *  when nothing is known. A credit of several artists that found nothing is settled only with its
+ *  lead artist's answer beside it (byLead). */
 export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null | undefined {
-  const key = albumKey(artist, album);
-  return cache.has(key) ? (cache.get(key) ?? null) : undefined;
+  const hit = standing(albumKey(artist, album));
+  if (hit === undefined) return undefined;
+  const lead = hit == null ? joinedLead(artist) : null;
+  if (lead == null) return hit;
+  return standing(leadKey(lead, album));
 }
+
+/** A name search's kept answer: the notes; null for a miss within its life (lookups/missLife: a
+ *  release MusicBrainz lists days after it plays is asked again); undefined when nothing stands. */
+function standing(key: string): AlbumInfo | null | undefined {
+  const hit = cache.get(key);
+  if (hit !== null) return hit;
+  return missStands(cache.missAt(key)) ? null : undefined;
+}
+
+/** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
+const leadKey = (lead: string, album: string): string => `lead:${albumKey(lead, album)}`;
+/** Release groups a lead artist's search reads: the lead's own records of a like title (its
+ *  remixes, a deluxe edition) can outscore the one titled as the album. */
+const LEAD_LIMIT = 10;
 const MAX_GENRES = 4;
 const MAX_CREDITS = 6;
 
 const cache = new DiskCache<AlbumInfo>("album", CACHE_MAX);
 
-interface MbReleaseGroup {
+export interface MbReleaseGroup {
   id: string;
   title: string;
   score?: number;
   "first-release-date"?: string;
   "primary-type"?: string;
   "secondary-types"?: string[];
+  "artist-credit"?: MbCredit[];
 }
 
 // Same-titled release groups tie on search score, and the plain studio album
@@ -76,7 +120,7 @@ interface MbReleaseGroup {
 // album genuinely IS live/compilation, every same-named candidate carries
 // those secondary types, so the middle rule degrades to a no-op.
 const TYPE_RANK: Record<string, number> = { Album: 0, EP: 1, Single: 2 };
-function rgRank(rg: MbReleaseGroup): [number, number, string] {
+export function rgRank(rg: MbReleaseGroup): [number, number, string] {
   return [
     TYPE_RANK[rg["primary-type"] ?? ""] ?? 3,
     (rg["secondary-types"]?.length ?? 0) > 0 ? 1 : 0,
@@ -112,7 +156,19 @@ interface MbCreditRel {
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its secondary
  *  types or its Wikidata entry were read. The one test the lookup and the export share. */
 export function albumBehind(a: AlbumInfo): boolean {
-  return a.wikidata === undefined || a.secondaryTypes === undefined;
+  return (
+    a.wikidata === undefined || a.secondaryTypes === undefined || a.genresCurated === undefined
+  );
+}
+
+/** An answer's genres: MusicBrainz's curated genres, most voted first, never its free tags (which
+ *  carry anyone's words: "alternativealternative", "offizielle charts"). */
+export function genresOf(body: { genres?: MbTag[] }): string[] {
+  return (body.genres ?? [])
+    .filter((t) => t.name && (t.count ?? 0) > 0)
+    .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
+    .slice(0, MAX_GENRES)
+    .map((t) => t.name as string);
 }
 
 /** Whether a held answer needs a look before it is a whole record (0.17.0-rc.5): it is behind, or
@@ -136,19 +192,31 @@ async function toppedUp(
 ): Promise<AlbumInfo> {
   const id = mbIdIn(held.musicbrainzUrl, "release-group");
   const got = id
-    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels&fmt=json`)
+    ? await ask(`${MB}/ws/2/release-group/${id}?inc=url-rels+genres&fmt=json`)
     : ({ kind: "missing" } as const);
   if (got.kind === "error") return held;
   let next: AlbumInfo;
   if (got.kind === "missing") {
-    next = { ...held, secondaryTypes: [], wikidata: null, wikidataFacts: null };
+    next = {
+      ...held,
+      secondaryTypes: [],
+      wikidata: null,
+      wikidataFacts: null,
+      genresCurated: true,
+    };
   } else {
-    const body = got.body as { "secondary-types"?: string[]; relations?: MbRelation[] };
+    const body = got.body as {
+      "secondary-types"?: string[];
+      relations?: MbRelation[];
+      genres?: MbTag[];
+    };
     const qid = wikidataIdIn(body.relations ?? []);
     const entity = qid ? await wikidataEntity(qid) : null;
     next = {
       ...held,
       secondaryTypes: body["secondary-types"] ?? [],
+      genres: genresOf(body),
+      genresCurated: true,
       wikidata: qid,
       wikidataFacts: factsOfEntry(qid, entity, readAlbumFacts),
     };
@@ -158,6 +226,233 @@ async function toppedUp(
   return next;
 }
 
+/** A release group's own lookup: its links, its genres and its releases. */
+const groupLookupUrl = (id: string): string =>
+  `${MB}/ws/2/release-group/${encodeURIComponent(id)}?inc=url-rels+genres+releases&fmt=json`;
+
+/** An answer's start from a release group as a search or its own lookup names it. */
+function baseOf(g: MbReleaseGroup): AlbumInfo {
+  return {
+    title: g.title,
+    year: g["first-release-date"]?.slice(0, 4) || null,
+    type: g["primary-type"] ?? null,
+    secondaryTypes: g["secondary-types"] ?? [],
+    label: null,
+    genres: [],
+    genresCurated: true,
+    credits: [],
+    summary: null,
+    wikipediaUrl: null,
+    musicbrainzUrl: `https://musicbrainz.org/release-group/${g.id}`,
+    wikidata: null,
+    wikidataFacts: null,
+  };
+}
+
+/**
+ * Fills an answer from its group's lookup: its genres, its Wikipedia summary and Wikidata entry,
+ * and the earliest dated release's label and release-level credits (recording-level credits would
+ * cost a query burst against MusicBrainz's one a second, so they stay out). Whether every answer
+ * came (an unanswered one shows the partial, and is asked again later).
+ */
+async function filledFrom(
+  result: AlbumInfo,
+  lookupGot: Fetched,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<boolean> {
+  if (lookupGot.kind !== "ok") return false;
+  let definitive = true;
+  const body = lookupGot.body as {
+    relations?: MbRelation[];
+    genres?: MbTag[];
+    releases?: MbRelease[];
+  };
+  result.genres = genresOf(body);
+
+  const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
+  result.summary = wiki.summary;
+  result.wikipediaUrl = wiki.wikipediaUrl;
+  result.wikidata = wiki.wikidata;
+  result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readAlbumFacts);
+  if (!wiki.definitive) definitive = false;
+
+  const releases = (body.releases ?? []).filter((r) => r.id);
+  releases.sort((a, b) => ((a.date || "9999") < (b.date || "9999") ? -1 : 1));
+  const first = releases[0];
+  if (first?.id) {
+    const relGot = await ask(`${MB}/ws/2/release/${first.id}?inc=labels+artist-rels&fmt=json`);
+    if (relGot.kind !== "ok") {
+      definitive = false;
+    } else {
+      const rel = relGot.body as {
+        "label-info"?: Array<{ label?: { name?: string } }>;
+        relations?: MbCreditRel[];
+      };
+      result.label = rel["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
+      const seen = new Set<string>();
+      for (const r of rel.relations ?? []) {
+        const name = r.artist?.name;
+        if (!r.type || !name) continue;
+        const role = r.type[0].toUpperCase() + r.type.slice(1);
+        const dedupe = `${role}|${name}`;
+        if (seen.has(dedupe)) continue;
+        seen.add(dedupe);
+        result.credits.push({ role, name });
+        if (result.credits.length >= MAX_CREDITS) break;
+      }
+    }
+  }
+  return definitive;
+}
+
+/**
+ * A MATCHED ALBUM'S NOTES (0.18.0, Fable's second read 3): read by the release group of the
+ * release its copy was matched to, not by a search on its names, so the screen's two leaves are
+ * about one record and an album the match knows exactly is never "nothing found" for a missed
+ * search. Kept under the group's id, beside the name-searched answers. For someone looking.
+ */
+export async function fetchAlbumInfoOfGroup(
+  id: string,
+  force = false,
+): Promise<AlbumInfo | null | undefined> {
+  // a refresh asks past the gate's last minute too, here and by the names (fetchAlbumInfo)
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, true, force);
+  const key = `rg:${id}`;
+  if (!force && cache.has(key)) {
+    const hit = cache.get(key) ?? null;
+    if (!hit) return null;
+    return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+  }
+  const got = await ask(groupLookupUrl(id));
+  if (got.kind === "error") {
+    notesReport(`release group ${id}: couldn't ask, ${troubleOf(got)}`);
+    return undefined;
+  }
+  if (got.kind !== "ok") {
+    cache.set(key, null);
+    return null;
+  }
+  let result = baseOf({ ...(got.body as MbReleaseGroup), id });
+  const definitive = await filledFrom(result, got, ask, true);
+  result = await withFacts(result, readAlbumFacts);
+  if (definitive) cache.set(key, result);
+  else {
+    result.incomplete = true;
+    notesReport(`release group ${id}: shown without part of its notes, asked again`);
+  }
+  return result;
+}
+
+/** A held answer as a reader takes it: for someone looking (0.17.0-rc.5) its Wikidata facts
+ *  filled, and one saved before they were read topped up by its release group's id (toppedUp),
+ *  never searched for again; cover art for a list scrolling past takes the answer as it is. */
+async function heldFor(
+  key: string,
+  hit: AlbumInfo | null,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<AlbumInfo | null> {
+  if (!hit || !urgent) return hit;
+  return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+}
+
+/**
+ * One release-group search and, when a group passes, its notes filled: kept under the key when
+ * every request was answered (a search that found nothing is an answer, and its null is kept).
+ * Undefined when the search itself went unanswered: nothing to show, nothing to remember.
+ */
+async function searchedFor(
+  key: string,
+  query: string,
+  limit: number,
+  passes: (rg: MbReleaseGroup) => boolean,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+  /** The album as the log names it ("Artist - Album"). */
+  told: string,
+): Promise<AlbumInfo | null | undefined> {
+  const searchGot = await ask(
+    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=${limit}`,
+  );
+  if (searchGot.kind !== "ok") {
+    // told only for someone looking: cover art for a list scrolling past would fill the log
+    if (urgent) notesReport(`${told}: couldn't ask, ${troubleOf(searchGot)}`);
+    return undefined;
+  }
+  const candidates = (
+    (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
+  ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE && passes(rg));
+  const match = pickReleaseGroup(candidates);
+
+  let result: AlbumInfo | null = null;
+  // Only a conclusion built purely from real answers goes into the cache.
+  let definitive = true;
+  if (match) {
+    result = baseOf(match);
+    const lookupGot = await ask(groupLookupUrl(match.id));
+    if (!(await filledFrom(result, lookupGot, ask, urgent))) definitive = false;
+  }
+  // no match / low score with an OK search: an answer — cache the null
+
+  if (urgent && result) result = await withFacts(result, readAlbumFacts);
+  if (definitive) cache.set(key, result);
+  else if (result) {
+    // shown as far as it goes, never kept: the view asks again (components/notes/useNotes)
+    result.incomplete = true;
+    if (urgent) notesReport(`${told}: shown without part of its notes, asked again`);
+  }
+  return result;
+}
+
+/**
+ * AN ALBUM CREDITED TO SEVERAL ARTISTS (0.18.0), when the whole credit found nothing. AirPlay
+ * joins the names its own way ("NURKO & Dia Frampton") and MusicBrainz its own ("NURKO feat. Dia
+ * Frampton"), so the whole credit can miss a record MusicBrainz has. Searched again by the lead
+ * artist, a release group counts only when titled as the album (letters and digits compared) and
+ * credited to the lead: "Faith (The Remixes)" never stands for "Faith", nor another artist's
+ * record of the same name for this one. Kept under its own key beside the whole credit's miss,
+ * so a miss kept before the lead was asked has none beside it, and is asked again.
+ */
+/**
+ * WHETHER THE ALBUM IS THE LEAD ARTIST'S (0.18.0-rc.4): its release group, as MusicBrainz has it,
+ * found by the lead's name and credited to them (byLead's strict rule), for Liner Notes' Artist tab
+ * on a track a shared credit names (artistInfo creditArtist). Undefined when MusicBrainz didn't
+ * answer; kept as byLead keeps it, so asking again costs nothing.
+ */
+export async function albumIsLeads(lead: string, album: string): Promise<boolean | undefined> {
+  if (!lead.trim() || !albumSearchTitle(album)) return false;
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, true);
+  const found = await byLead(lead, album, false, ask, true);
+  return found === undefined ? undefined : found !== null;
+}
+
+async function byLead(
+  lead: string,
+  album: string,
+  force: boolean,
+  ask: (url: string) => Promise<Fetched>,
+  urgent: boolean,
+): Promise<AlbumInfo | null | undefined> {
+  const key = leadKey(lead, album);
+  const kept = force ? undefined : standing(key);
+  if (kept !== undefined) return heldFor(key, kept, ask, urgent);
+  const title = albumSearchTitle(album);
+  const named = looseKey(title);
+  const who = looseKey(lead);
+  const query = `releasegroup:${JSON.stringify(title)} AND artist:${JSON.stringify(lead)}`;
+  const found = await searchedFor(
+    key,
+    query,
+    LEAD_LIMIT,
+    (rg) => looseKey(rg.title) === named && creditsLead(rg["artist-credit"], who),
+    ask,
+    urgent,
+    `"${lead} - ${title}"`,
+  );
+  return found;
+}
+
 export async function fetchAlbumInfo(
   artist: string,
   album: string,
@@ -165,112 +460,26 @@ export async function fetchAlbumInfo(
   /** Someone asked (the panel's Album tab, an agent): the gate's urgent lane.
    *  Cover art for a list scrolling past is not urgent and waits its turn. */
   urgent = false,
-): Promise<AlbumInfo | null> {
-  const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent);
+): Promise<AlbumInfo | null | undefined> {
+  const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent, force);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
-  // for someone looking (0.17.0-rc.5): a held answer has its Wikidata facts filled, and one saved
-  // before they were read is topped up by its release group's id (toppedUp), never searched for
-  // again; cover art for a list scrolling past takes the answer as it is
-  if (!force && cache.has(key)) {
-    const hit = cache.get(key) ?? null;
-    if (!hit || !urgent) return hit;
-    return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
+  const lead = joinedLead(artist);
+  const hit = force ? undefined : standing(key);
+  if (hit !== undefined) {
+    // a credit of several artists that found nothing is answered by its lead artist (byLead)
+    if (hit == null && lead != null) return byLead(lead, album, false, ask, urgent);
+    return heldFor(key, hit, ask, urgent);
   }
-
-  let result: AlbumInfo | null = null;
-  // Only a conclusion built purely from real answers goes into the cache.
-  let definitive = true;
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
-  const searchGot = await ask(
-    `${MB}/ws/2/release-group?query=${encodeURIComponent(query)}&fmt=json&limit=5`,
-  );
-  if (searchGot.kind !== "ok") {
-    // couldn't even search — nothing to show, nothing to remember
-    return null;
-  }
-  const candidates = (
-    (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
-  ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE);
-  const match = pickReleaseGroup(candidates);
-
-  if (match) {
-    result = {
-      title: match.title,
-      year: match["first-release-date"]?.slice(0, 4) || null,
-      type: match["primary-type"] ?? null,
-      secondaryTypes: match["secondary-types"] ?? [],
-      label: null,
-      genres: [],
-      credits: [],
-      summary: null,
-      wikipediaUrl: null,
-      musicbrainzUrl: `https://musicbrainz.org/release-group/${match.id}`,
-      wikidata: null,
-      wikidataFacts: null,
-    };
-
-    const lookupGot = await ask(
-      `${MB}/ws/2/release-group/${match.id}?inc=url-rels+tags+releases&fmt=json`,
-    );
-    if (lookupGot.kind !== "ok") {
-      definitive = false; // detail state unknown — show the partial, retry later
-    } else {
-      const body = lookupGot.body as {
-        relations?: MbRelation[];
-        tags?: MbTag[];
-        releases?: MbRelease[];
-      };
-
-      result.genres = (body.tags ?? [])
-        .filter((t) => t.name && (t.count ?? 0) > 0)
-        .sort((a, b) => (b.count ?? 0) - (a.count ?? 0))
-        .slice(0, MAX_GENRES)
-        .map((t) => t.name as string);
-
-      const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
-      result.summary = wiki.summary;
-      result.wikipediaUrl = wiki.wikipediaUrl;
-      result.wikidata = wiki.wikidata;
-      result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readAlbumFacts);
-      if (!wiki.definitive) definitive = false;
-
-      // The earliest dated release carries the original label and any
-      // release-level credits (producer etc.). Recording-level credits would
-      // cost a query burst against MB's 1 rps budget, so they stay out.
-      const releases = (body.releases ?? []).filter((r) => r.id);
-      releases.sort((a, b) => ((a.date || "9999") < (b.date || "9999") ? -1 : 1));
-      const first = releases[0];
-      if (first?.id) {
-        const relGot = await ask(`${MB}/ws/2/release/${first.id}?inc=labels+artist-rels&fmt=json`);
-        if (relGot.kind !== "ok") {
-          definitive = false;
-        } else {
-          const rel = relGot.body as {
-            "label-info"?: Array<{ label?: { name?: string } }>;
-            relations?: MbCreditRel[];
-          };
-          result.label = rel["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
-
-          const seen = new Set<string>();
-          for (const r of rel.relations ?? []) {
-            const name = r.artist?.name;
-            if (!r.type || !name) continue;
-            const role = r.type[0].toUpperCase() + r.type.slice(1);
-            const dedupe = `${role}|${name}`;
-            if (seen.has(dedupe)) continue;
-            seen.add(dedupe);
-            result.credits.push({ role, name });
-            if (result.credits.length >= MAX_CREDITS) break;
-          }
-        }
-      }
-    }
-  }
-  // no match / low score with an OK search: an answer — cache the null
-
-  if (urgent && result) result = await withFacts(result, readAlbumFacts);
-  if (definitive) cache.set(key, result);
-  return result;
+  const whole = await searchedFor(key, query, 5, () => true, ask, urgent, `"${artist} - ${album}"`);
+  // unanswered, a shared credit stands on its lead artist's album where byLead already found it,
+  // asking nothing more: an album whose every track names other guests is one record, and its
+  // cover and notes come through while MusicBrainz is busy (the whole credit is asked next time)
+  if (whole === undefined && lead != null && !force && cache.get(leadKey(lead, album)))
+    return byLead(lead, album, false, ask, urgent);
+  // a search that went unanswered asks nothing more and says so: MusicBrainz is busy or away
+  if (whole !== null || lead == null) return whole;
+  return byLead(lead, album, force, ask, urgent);
 }

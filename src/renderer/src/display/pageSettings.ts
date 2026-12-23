@@ -1,11 +1,14 @@
-import type { AppSettings } from "@shared/model";
+import { ALBUM_KINDS, DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
+import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
+import { isTouchScreen } from "@/lib/touchScreen";
 
 /**
  * WHAT A SCREEN KEEPS FOR ITSELF (0.17.0, Display on other screens): a screen can show a scene
  * other than the one TastyTunes shows (the lyrics on a tablet across the room, say), and set the
  * scenes' display-wide settings its own way (the glass's flicker, the corners, the lyric line, the
- * drops, the sync with the sound, which a screen across the network may want to differ). Kept in
+ * drops, the sync with the sound, which a screen across the network may want to differ), and choose
+ * the kinds of album Liner Notes' Discography shows (0.18.0-rc.2). Kept in
  * this browser only and never sent to the app: the page has no way back (the plan's rule 5, a
  * choice made on the page stays on the page). A setting the screen hasn't set is the app's.
  */
@@ -13,8 +16,8 @@ const KEY = "tastytunes.display";
 
 const isBool = (v: unknown): boolean => typeof v === "boolean";
 const SCENE_IDS = new Set<string>(SCENE_TEXT.map((s) => s.id));
-/** The settings a screen may keep, each with what a kept value may be. */
-const OWN = {
+/** The scenes' settings a screen may keep, each with what a kept value may be. */
+const SCENES = {
   displayScene: (v: unknown) => typeof v === "string" && SCENE_IDS.has(v),
   displayFinish: (v: unknown) => v === "plain" || v === "cathode",
   displayCathodeCurve: (v: unknown) => v === "gentle" || v === "deep",
@@ -23,17 +26,37 @@ const OWN = {
   displayCornerTitle: isBool,
   displayCornerClock: isBool,
   displayProgress: isBool,
+  // the window's switch is Display mode's corner button, which the page doesn't draw: the page's is
+  // its Progress row (ScenePicker SyncRow), the waveform, a plain line or none
+  displayWaveform: isBool,
+  displayFormat: isBool,
+  displaySource: isBool,
+  displayTextSize: (v: unknown) => DISPLAY_TEXT_SIZES.some((s) => s === v),
   // the window's switch is Display mode's corner button, which the page doesn't draw: the page's
   // is a line of its own in Settings (ScenePicker's SyncRow)
   displayLyrics: isBool,
-  displayDrops: (v: unknown) => v === "loose" || v === "normal" || v === "strict",
+  displayDrops: (v: unknown) => v === "off" || v === "loose" || v === "normal" || v === "strict",
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
+} satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
+/** Every setting a screen may keep: the scenes', and the kinds of album Liner Notes' Discography
+ *  shows (ArtistRun's chips), which otherwise went back to the app's at its next settings push. */
+const OWN = {
+  ...SCENES,
+  linerAlbumKinds: (v: unknown) =>
+    Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 
+/** The Library's views on a screen (display/PageLibrary), and the orders each offers there: the
+ *  window's own, less those a screen has no facts for (the analysis's and the listening record's). */
+export type LibraryTab = "artists" | "albums";
+export const LIBRARY_ALBUM_SORTS = ["artist", "title", "added", "year"] as const;
+export const LIBRARY_ARTIST_SORTS = ["name", "added"] as const;
+export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
+export type LibraryArtistSort = (typeof LIBRARY_ARTIST_SORTS)[number];
 /** What a screen keeps that the app has no setting for: its controls locked (display/
  *  PageTransport), so a touch shows only the corner buttons and the keys do nothing; and how its
- *  list shows the queue, the presets and the playlists, rows or cards (the menu bar panel's
+ *  list shows the queue, the presets, the playlists and the favorites, rows or cards (the menu bar panel's
  *  choice). */
 const isView = (v: unknown): boolean => v === "rows" || v === "cards";
 const HERE = {
@@ -41,20 +64,53 @@ const HERE = {
   queueView: isView,
   presetsView: isView,
   playlistsView: isView,
-} as const;
+  favoritesView: isView,
+  // the phone remote layout, on or off (display/PageTransport)
+  remoteLayout: isBool,
+  // which side the volume fader stands on, or the bottom: the volume in the row (display/VolumeFader)
+  volumeSide: (v: unknown) => v === "left" || v === "right" || v === "bottom",
+  // the screen held on while the music plays (display/awake), on unless turned off here
+  keepAwake: isBool,
+  // the controls along the foot of the screens over the page (display/sheetBar), on unless turned
+  // off here
+  sheetBar: isBool,
+  // and its Library's view and orders (display/PageLibrary)
+  libraryTab: (v: unknown) => v === "artists" || v === "albums",
+  libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
+  libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
+  // and each view as rows or cards
+  libraryAlbumsView: isView,
+  libraryArtistsView: isView,
+  // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
+  linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
+  // a key kept without its check here was dropped as it was read back, so the type asks for each
+} as const satisfies Record<keyof Here, (v: unknown) => boolean>;
 export type ListView = "rows" | "cards";
 type Here = {
   lockControls?: boolean;
+  linerHintsHidden?: LinerHintId[];
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
+  favoritesView?: ListView;
+  remoteLayout?: boolean;
+  volumeSide?: VolumeSide;
+  keepAwake?: boolean;
+  /** The controls along the foot of the screens over the page (display/sheetBar). */
+  sheetBar?: boolean;
+  libraryTab?: LibraryTab;
+  libraryAlbumsSort?: LibraryAlbumSort;
+  libraryArtistsSort?: LibraryArtistSort;
+  libraryAlbumsView?: ListView;
+  libraryArtistsView?: ListView;
 };
 /** The list's tabs (display/PageTransport). */
-export type ListTab = "queue" | "presets" | "playlists";
+export type ListTab = "queue" | "presets" | "playlists" | "favorites";
 const VIEW_KEY = {
   queue: "queueView",
   presets: "presetsView",
   playlists: "playlistsView",
+  favorites: "favoritesView",
 } as const satisfies Record<ListTab, keyof Here>;
 /** Each tab's view until this screen chooses: the presets as cards (the window's Presets screen),
  *  the queue and the playlists as rows (the menu bar panel's). */
@@ -62,13 +118,16 @@ const VIEW_FIRST: Record<ListTab, ListView> = {
   queue: "rows",
   presets: "cards",
   playlists: "rows",
+  favorites: "rows",
 };
 /** Every setting a screen may keep. */
 export const OWN_KEYS = Object.keys(OWN) as OwnKey[];
 type Own = Partial<Pick<AppSettings, OwnKey>>;
-/** The scenes' display-wide settings (the window's All scenes, and the lyric line): every kept
- *  key but the scene. */
-export const ALL_SCENES_KEYS = OWN_KEYS.filter((k) => k !== "displayScene");
+/** The scenes' display-wide settings (the window's All scenes, and the lyric line): every
+ *  scene key but the scene. */
+export const ALL_SCENES_KEYS = (Object.keys(SCENES) as OwnKey[]).filter(
+  (k) => k !== "displayScene",
+);
 
 // what this screen keeps when the browser's storage refuses it (a private window), for the
 // page's life
@@ -147,6 +206,87 @@ export function keepListView(tab: ListTab, view: ListView): void {
   keepHere(patch);
 }
 
+/** A phone, by its touch and its size: the remote layout's first setting there. */
+export const isPhone = (): boolean =>
+  isTouchScreen() && Math.min(window.screen.width, window.screen.height) <= 520;
+
+/** Whether this screen shows the phone remote layout: as it chose, else on for a phone. */
+export function remoteLayout(): boolean {
+  return here().remoteLayout ?? isPhone();
+}
+
+export function keepRemoteLayout(on: boolean): void {
+  keepHere({ remoteLayout: on });
+}
+
+/** Which side of the screen the volume fader stands on (display/VolumeFader), or the bottom: the
+ *  volume, mute, the sleep timer and power in the row beside the transport, as before the fader. */
+export type VolumeSide = "left" | "right" | "bottom";
+/** A side the fader stands on. */
+export type FaderSide = Exclude<VolumeSide, "bottom">;
+
+/** The fader's side on this screen: as it chose, else the right. */
+export function volumeSide(): VolumeSide {
+  return here().volumeSide ?? "right";
+}
+
+export function keepVolumeSide(side: VolumeSide): void {
+  keepHere({ volumeSide: side });
+}
+
+/** Whether this screen is held on while the music plays (display/awake): on unless turned off. */
+export function keepsAwake(): boolean {
+  return here().keepAwake ?? true;
+}
+
+export function keepKeepAwake(on: boolean): void {
+  keepHere({ keepAwake: on });
+}
+
+/** Whether this screen shows the controls along the foot of Liner Notes, the Library and Radio
+ *  (display/sheetBar), where it has room: on unless turned off. */
+export function sheetBarOn(): boolean {
+  return here().sheetBar ?? true;
+}
+
+export function keepSheetBar(on: boolean): void {
+  keepHere({ sheetBar: on });
+}
+
+/** How this screen's Library opens: the view, each view's order and each as rows or cards, as
+ *  last chosen here, else Albums by artist and Artists by name, both as cards. */
+export function libraryView(): {
+  tab: LibraryTab;
+  albums: LibraryAlbumSort;
+  artists: LibraryArtistSort;
+  albumsView: ListView;
+  artistsView: ListView;
+} {
+  const h = here();
+  return {
+    tab: h.libraryTab ?? "albums",
+    albums: h.libraryAlbumsSort ?? "artist",
+    artists: h.libraryArtistsSort ?? "name",
+    albumsView: h.libraryAlbumsView ?? "cards",
+    artistsView: h.libraryArtistsView ?? "cards",
+  };
+}
+
+export function keepLibraryView(
+  patch: Partial<
+    Pick<
+      Here,
+      | "libraryTab"
+      | "libraryAlbumsSort"
+      | "libraryArtistsSort"
+      | "libraryAlbumsView"
+      | "libraryArtistsView"
+    >
+  >,
+): void {
+  keepHere(patch);
+}
+
 /** Keep, for this screen, the settings of `patch` a screen may keep (the rest are dropped). */
 export function keepOwn(patch: Partial<AppSettings>): void {
   const own: Record<string, unknown> = { ...ownSettings() };
@@ -172,8 +312,30 @@ export function drawsScenes(on: boolean): void {
 
 /** The app's settings as this screen draws them: its own where it has them, and the Sleeve where
  *  it can't draw a scene. */
+/** Whether the app lets this screen have the listening record: one it allowed (display/page, from
+ *  the control line). Elsewhere its plays, "Your listening" and the most-played line are simply
+ *  absent, no line saying why, as the app sends it nothing of the record (decisions/0018). */
+let listeningHere = false;
+export function listeningAllowedHere(on: boolean): void {
+  listeningHere = on;
+}
+
 export function forThisPage(s: AppSettings): AppSettings {
   const out: AppSettings = { ...s, ...ownSettings() };
   if (!scenesHere) out.displayScene = "sleeve";
+  if (!listeningHere) {
+    out.listeningRecord = false;
+    out.showListeningHistory = false;
+  }
   return out;
+}
+
+/** The Liner Notes hints this screen put away. */
+export function pageHintsHidden(): LinerHintId[] {
+  return here().linerHintsHidden ?? [];
+}
+
+/** Put one away on this screen. */
+export function hidePageHint(id: LinerHintId): void {
+  keepHere({ linerHintsHidden: hideHint(here().linerHintsHidden, id) });
 }

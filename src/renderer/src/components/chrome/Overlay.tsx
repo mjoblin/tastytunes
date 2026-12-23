@@ -173,11 +173,15 @@ export function ModalShell({
   open = true,
   onClose,
   escapeCloses = false,
+  above = false,
   className,
   style,
   label,
   children,
 }: {
+  /** Over any popover open behind it, its catcher included (a card asked for from inside one: a
+   *  link out from an album's card, whose first tap on Open only closed the card). */
+  above?: boolean;
   /** Keep the shell mounted and flip this — the exit fade needs the DOM. */
   open?: boolean;
   onClose(): void;
@@ -195,8 +199,11 @@ export function ModalShell({
   const panelRef = useRef<HTMLDivElement | null>(null);
   // a modal holds keyboard focus while it is open and hands it back when it closes
   useDialogFocus(open && mounted, panelRef, { trap: true });
-  // …and the keys: nothing behind it acts on them while it is open (lib/keyboardOwner)
-  useEffect(() => (open ? holdKeyboard() : undefined), [open]);
+  // …and the keys: nothing behind it acts on them while it is open (lib/keyboardOwner), which
+  // holds its close too, so a second screen's Back closes it before what is under it
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (open ? holdKeyboard(() => closeRef.current()) : undefined), [open]);
   if (open) shown.current = children;
   if (!mounted) return null;
   return (
@@ -222,7 +229,10 @@ export function ModalShell({
     createPortal(
       <div
         className={cx(
-          "fixed inset-0 z-30 bg-black/60 backdrop-blur-sm flex items-center justify-center",
+          // no-drag: a header's drag region is a native hit-test that ignores what covers it, so
+          // a press on the dim over it, or on a tall card's top, would move the window
+          "no-drag fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center",
+          above ? "z-[70]" : "z-30",
           faded,
           !open && "pointer-events-none",
         )}

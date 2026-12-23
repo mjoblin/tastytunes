@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { ZonePlayState } from "./smoip";
 import {
+  type Favorite,
   type FavoriteMedia,
   type ListeningPlayEvent,
   type MediaNode,
+  albumCopyOf,
+  albumOnCopy,
   copiesOf,
   copyMarkOf,
+  keptForCopy,
+  favoriteIsPlaying,
   favoriteKey,
   heartOf,
   copyStat,
@@ -316,5 +322,147 @@ describe("heartOf: the heart a copy carries", () => {
   it("marks a new heart by its server and item, else by when it was made", () => {
     expect(copyMarkOf({ serverUdn: "uuid:nas", objectId: "us" }, 5)).toBe("uuid:nas|us");
     expect(copyMarkOf({ serverUdn: null, objectId: null }, 5)).toBe("t5");
+  });
+});
+
+describe("albumCopyOf and keptForCopy: an album's facts kept per copy", () => {
+  const track = (secs: number | null, rate = 44100, bits = 16): MediaNode =>
+    ({
+      id: `t${secs}`,
+      title: "x",
+      durationSecs: secs,
+      format: { codec: "FLAC", rate, bits },
+    }) as unknown as MediaNode;
+  const album = { title: "Blur: The Best Of", artist: "Blur" };
+
+  it("names a copy by its names, track count and format, its length beside", () => {
+    expect(albumCopyOf(album, [track(121.4), track(200.3)])).toEqual({
+      key: "blur|blur: the best of|2|44100|16",
+      tracks: 2,
+      secs: 322,
+    });
+    expect(albumCopyOf(album, [track(null)]).secs).toBeNull();
+  });
+
+  it("reads a copy's value when the lengths agree, never another length's", () => {
+    const copy = albumCopyOf(album, [track(121), track(200)]);
+    const node = { id: "a", serverUdn: "u", ...album, copy } as unknown as MediaNode;
+    const kept = { [copy.key]: { dr: 8, secs: 322 } };
+    expect(keptForCopy(kept, node, [])).toEqual({ dr: 8, secs: 322 });
+    // the same key and a remaster's length
+    expect(keptForCopy({ [copy.key]: { dr: 8, secs: 400 } }, node, [])).toBeNull();
+  });
+
+  it("finds a browsed row's copy in its index, and an unindexed album's one value by its names", () => {
+    const copy = albumCopyOf(album, [track(121), track(200)]);
+    const indexed = { id: "a", serverUdn: "u", ...album, copy } as unknown as MediaNode;
+    const browsed = { id: "a", serverUdn: "u", ...album } as unknown as MediaNode;
+    const kept = { [copy.key]: { dr: 8, secs: null } };
+    expect(keptForCopy(kept, browsed, [{ udn: "u", albums: [indexed] }])).toEqual({
+      dr: 8,
+      secs: null,
+    });
+    const alone = { id: "z", ...album } as unknown as MediaNode;
+    expect(keptForCopy(kept, alone, [])).toEqual({ dr: 8, secs: null });
+    // two copies under the names: no telling which
+    expect(
+      keptForCopy(
+        { ...kept, "blur|blur: the best of|2|96000|24": { dr: 11, secs: null } },
+        alone,
+        [],
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("albumOnCopy: a page's album on its copy in the index", () => {
+  const album = (over: Partial<MediaNode>): MediaNode =>
+    node({
+      upnpClass: "object.container.album.musicAlbum",
+      isContainer: true,
+      album: null,
+      ...over,
+    });
+  const track = (n: number, over: Partial<MediaNode> = {}): MediaNode =>
+    node({ id: `t${n}`, title: `Song ${n}`, album: "Songbooks", trackNumber: n, ...over });
+  const pool = {
+    udn: "uuid:nas",
+    serverName: "NAS",
+    artists: [],
+    albums: [
+      album({ id: "alb-1", title: "Songbooks" }),
+      album({ id: "alb-2", title: "Other Days" }),
+    ],
+    tracks: [track(1), track(2), track(1, { id: "o1", album: "Other Days" })],
+  };
+
+  it("finds the index's album by its server and id, its tracks in order and no place on them", () => {
+    const on = albumOnCopy(album({ id: "alb-1", title: "Songbooks" }), [pool]);
+    expect(on?.album.id).toBe("alb-1");
+    expect(on?.tracks.map((t) => t.id)).toEqual(["t1", "t2"]);
+    expect(on?.at).toBe(-1);
+  });
+
+  it("finds a folder browsed under another id by its title and artist, or its title alone", () => {
+    expect(albumOnCopy(album({ id: "folder-9", title: "Songbooks" }), [pool])?.album.id).toBe(
+      "alb-1",
+    );
+    expect(
+      albumOnCopy(album({ id: "folder-9", title: "Songbooks", artist: null }), [pool])?.album.id,
+    ).toBe("alb-1");
+    expect(
+      albumOnCopy(album({ id: "folder-9", title: "Songbooks", artist: "Someone" }), [pool]),
+    ).toBe(null);
+  });
+
+  it("is nothing on another server, or when two albums could be it", () => {
+    expect(albumOnCopy(album({ id: "alb-1", serverUdn: "uuid:other" }), [pool])).toBe(null);
+    const twice = { ...pool, albums: [...pool.albums, album({ id: "alb-3", title: "Songbooks" })] };
+    expect(albumOnCopy(album({ id: "folder-9", title: "Songbooks" }), [twice])).toBe(null);
+  });
+});
+
+describe("whether a favorite is what plays", () => {
+  const station: Favorite = {
+    kind: "station",
+    addedAt: 1,
+    name: "KCRW Eclectic 24",
+    url: "https://kcrw.example/e24",
+    favicon: null,
+    radioBrowserUuid: null,
+  };
+  const album: Favorite = {
+    kind: "album",
+    addedAt: 2,
+    title: "Disintegration",
+    artist: "The Cure",
+    album: null,
+    artUrl: null,
+    serverUdn: null,
+    serverName: null,
+    objectId: null,
+    titlePath: null,
+  };
+  const track: Favorite = {
+    ...album,
+    kind: "track",
+    title: "Pictures of You",
+    album: "Disintegration",
+  };
+  const playing = (md: Record<string, unknown>, state = "play"): ZonePlayState =>
+    ({ state, metadata: md }) as unknown as ZonePlayState;
+
+  it("lights a station by the playing station's name, while it plays", () => {
+    const radio = { class: "stream.radio", station: "kcrw eclectic 24", source: "IR" };
+    expect(favoriteIsPlaying(station, playing(radio), false)).toBe(true);
+    expect(favoriteIsPlaying(station, playing(radio, "stop"), false)).toBe(false);
+  });
+
+  it("lights an album or a track by the playing track's names, only while the queue plays", () => {
+    const md = { title: "Pictures of You", album: "Disintegration", artist: "The Cure" };
+    expect(favoriteIsPlaying(album, playing(md), true)).toBe(true);
+    expect(favoriteIsPlaying(track, playing(md), true)).toBe(true);
+    expect(favoriteIsPlaying(album, playing(md), false)).toBe(false);
+    expect(favoriteIsPlaying(album, playing({ ...md, artist: "Someone Else" }), true)).toBe(false);
   });
 });

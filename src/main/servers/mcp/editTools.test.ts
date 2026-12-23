@@ -17,6 +17,7 @@ vi.mock("../../media/upnpBrowser", () => ({
 }));
 vi.mock("../../media/mediaIndex", () => ({
   pools: () => [],
+  poolsKept: () => [],
   revalidate: (host: string) => {
     through.revalidated.push(host);
     return Promise.resolve(false);

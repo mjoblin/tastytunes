@@ -11,25 +11,31 @@ import { app } from "electron";
 import type { AlbumDr, AudioAnalysis, KnownStats, MediaIndexPools } from "@shared/model";
 import {
   currentFeatures,
-  FEATURES_VERSION,
+  FEATURES_SINCE,
   KEY_VERSION,
   keyFromStored,
   keyName,
   tempoBpm,
 } from "@shared/model";
 import { isRecord } from "@shared/guards";
+import { storedWidth, toneOf, unb64 } from "@shared/analysisCodec";
 import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
-import { albumDrsFromTracks } from "./albumDrFromTracks";
+import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
 
-const TRACK_CAP = 2000;
-const ALBUM_CAP = 2000;
+/** Tracks kept with their whole analysis (about 63 KB each): a large library's worth (0.18.0; it was
+ *  2,000, some 167 albums, past which the oldest lost their DR, loudness, tempo and key unsaid, and
+ *  the albums compared by their sound with them). Settings' cache row says the size and clears it. */
+const TRACK_CAP = 20_000;
+/** Albums' own values, small and apart from their tracks': more than that many tracks make. */
+const ALBUM_CAP = 10_000;
 
 // What the rows read without opening an entry: its DR and loudness, and since 0.12.0 its tempo
-// and key as Info says them (above their floors, and only from the current version's features,
-// shared/model). `sv` is the features version the summary was made under: a summary made
-// before tempo and key joined has none, and one made under an older version may hold a tempo
-// since corrected, so refreshAnalysisSummaries remakes both. `kv` is the key estimator's version
+// and key as Info says them (above their floors, and only from features whose facts still stand,
+// shared/model). `sv` is the oldest features version its tempo and key were read from
+// (FEATURES_SINCE): a summary made before tempo and key joined has none, and one made under
+// another rule may hold a tempo since corrected or lack one that stands, so
+// refreshAnalysisSummaries remakes both. `kv` is the key estimator's version
 // (0.16.0): a summary made under another says the older estimator's key, so it is remade too, its
 // key read again from the stored chroma.
 interface Summary {
@@ -39,7 +45,17 @@ interface Summary {
   key?: string | null;
   sv?: number;
   kv?: number;
+  /** Its sound for the albums compared by it (0.18.0, "sounds like, in your library"): the tonal
+   *  balance, the stereo width and the loudness range; `tv` the version they were made under (a
+   *  summary made before is remade in the background, refreshAnalysisSummaries). */
+  tone?: number[] | null;
+  width?: number | null;
+  lra?: number | null;
+  tv?: number;
 }
+
+/** The sound summaries' version: 1, tone, width and loudness range (0.18.0). */
+const TONE_VERSION = 1;
 const tracks = new EntryStore<AudioAnalysis, Summary>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "analysis",
@@ -51,8 +67,12 @@ const tracks = new EntryStore<AudioAnalysis, Summary>({
       lufs: a.lufs ?? null,
       bpm: tempoBpm(f?.beats),
       key: keyName(keyFromStored(f)),
-      sv: FEATURES_VERSION,
+      sv: FEATURES_SINCE,
       kv: KEY_VERSION,
+      tone: a.strip ? toneOf(unb64(a.strip.bands))?.map((v) => Math.round(v * 1000) / 1000) : null,
+      width: storedWidth(f?.stereo),
+      lra: a.lra ?? null,
+      tv: TONE_VERSION,
     };
   },
   // the single-file cache before 0.11.0, read once into entry files and left in place
@@ -85,6 +105,17 @@ export function audioAnalysisPut(key: string, analysis: unknown): void {
   if (isAnalysisShape(analysis)) tracks.set(key, analysis);
 }
 
+/** Each measured track's loudness strip (a byte a frame, base64), cache-only: all the Album tab's
+ *  shape of every track draws, so a second screen asks this rather than whole analyses. */
+export function audioLoudMany(keys: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const k of keys) {
+    const loud = tracks.get(k)?.strip?.loud;
+    if (loud) out[k] = loud;
+  }
+  return out;
+}
+
 /** The known DR per key — cache-only, for the album modal's coverage line. */
 export function audioDrMany(keys: string[]): Record<string, number> {
   const out: Record<string, number> = {};
@@ -115,7 +146,9 @@ export function audioStatsMany(keys: string[]): Record<string, KnownStats> {
  *  key version, in the background; resolves to how many changed (the rows then read again: main's
  *  analysisStats push). */
 export function refreshAnalysisSummaries(): Promise<number> {
-  return tracks.refreshSummaries((s) => s.sv !== FEATURES_VERSION || s.kv !== KEY_VERSION);
+  return tracks.refreshSummaries(
+    (s) => s.sv !== FEATURES_SINCE || s.kv !== KEY_VERSION || s.tv !== TONE_VERSION,
+  );
 }
 
 export function albumDrPut(key: string, entry: unknown): void {
@@ -128,6 +161,12 @@ export function recordAlbumDrsFromTracks(
   pools: readonly MediaIndexPools[],
   onlyTrackKey?: string,
 ): { key: string; entry: AlbumDr }[] {
+  // the values kept per artist and title before 0.18.0, moved to their copies once (the full pass)
+  if (onlyTrackKey == null)
+    for (const { from, to, entry } of legacyDrMoves(pools, new Map(albums.snapshot()))) {
+      if (to) albums.set(to, entry);
+      albums.delete(from);
+    }
   const found = albumDrsFromTracks(
     pools,
     {
@@ -143,4 +182,19 @@ export function recordAlbumDrsFromTracks(
 
 export function albumDrMap(): Record<string, AlbumDr> {
   return Object.fromEntries(albums.snapshot());
+}
+
+/** A track's sound as its summary holds it (the albums compared by it): null until measured with
+ *  its strip, or before its summary was remade. Read without counting a use: a comparison sweeps
+ *  every stored analysis, and must not make them all equally young. */
+export function trackSound(key: string): {
+  dr: number;
+  lufs: number | null;
+  lra: number | null;
+  tone: number[];
+  width: number | null;
+} | null {
+  const s = tracks.peekSummary(key);
+  if (!s || s.dr <= 0 || !s.tone?.length) return null;
+  return { dr: s.dr, lufs: s.lufs, lra: s.lra ?? null, tone: s.tone, width: s.width ?? null };
 }

@@ -4,6 +4,7 @@ import {
   badgeChangesIn,
   SHEET_MARGIN,
   SHEET_WIDTH,
+  sheetOverSide,
   sheetPlace,
   sleepBadge,
   sleepChoices,
@@ -101,5 +102,21 @@ describe("the sheet", () => {
     expect(sheetPlace(40, 1180).left).toBe(SHEET_MARGIN);
     // a phone: narrower, inside both margins
     expect(sheetPlace(300, 360)).toEqual({ left: SHEET_MARGIN, width: 360 - 2 * SHEET_MARGIN });
+  });
+
+  it("over its button beside power at a side, grows toward the middle from the button's outer edge", () => {
+    // the moon beside power on the right of an iPad mini sideways
+    const moon = { left: 981, right: 1045 };
+    expect(sheetOverSide(moon, 1133, "right")).toEqual({
+      left: 1045 - SHEET_WIDTH,
+      width: SHEET_WIDTH,
+    });
+    // and on the left, mirrored
+    expect(sheetOverSide({ left: 88, right: 152 }, 1133, "left")).toEqual({
+      left: 88,
+      width: SHEET_WIDTH,
+    });
+    // a narrow screen: as wide as the room toward the middle allows
+    expect(sheetOverSide({ left: 200, right: 264 }, 300, "right").width).toBe(264 - 16);
   });
 });

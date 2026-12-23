@@ -1,6 +1,6 @@
 import {
   Disc3,
-  Maximize2,
+  AppWindow,
   Minus,
   Plus,
   RadioTower,
@@ -30,6 +30,7 @@ import { Slider } from "@/components/controls/Slider";
 import { ArtImage } from "@/components/media/ArtImage";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { cx, deriveNowPlaying, fmtTime } from "@/lib/format";
 import { useDisc } from "@/hooks/useDisc";
 import { CurrentLyric } from "@/components/playback/CurrentLyric";
@@ -76,7 +77,8 @@ export function MiniPlayer(): React.JSX.Element {
   const { connected, active } = t;
   const meta = deriveNowPlaying(playState, nowPlaying);
   // Wash and tile both render the last DECODED cover (see useDecodedArt).
-  const { art: miniArt } = useDecodedArt(meta.artUrl);
+  // the cover past a dead streamer address too (lib/bestArt), asking no files: a small picture
+  const { art: miniArt } = useDecodedArt(useBestArt(meta.artUrl, playingQuery(meta), false));
   useMotionPreference(settings.motion);
 
   const muted = zoneState?.mute === true;
@@ -202,7 +204,7 @@ export function MiniPlayer(): React.JSX.Element {
                 }}
                 className="no-drag tip-bottom tip-end p-1 rounded text-faint hover:text-ink transition-colors"
               >
-                <Maximize2 size={12} />
+                <AppWindow size={12} />
               </button>
               <CloseButton
                 onClick={() => void tt.toggleMini()}

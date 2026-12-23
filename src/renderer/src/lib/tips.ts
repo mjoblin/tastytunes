@@ -50,11 +50,21 @@ export const TIPS: readonly Tip[] = [
     pieces: ["Press ", { key: "F" }, " for full-screen display mode."],
   },
   {
+    id: "liner-notes",
+    group: "keys",
+    pieces: ["Press ", { key: "O" }, " to open Liner Notes for the album that's playing."],
+  },
+  {
+    id: "liner-notes-pages",
+    group: "around",
+    pieces: ["Open any album or artist in Liner Notes from its page, while the music plays on."],
+  },
+  {
     id: "second-screen",
     group: "around",
     pieces: [
       "Show full-screen display mode on a tablet with Second screen, in ",
-      { place: { settings: "integrations" } },
+      { place: { settings: "second-screen" } },
       ".",
     ],
   },

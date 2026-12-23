@@ -11,13 +11,27 @@ export const HOLD_IDLE_MS = 60_000;
 
 /** Whether a press's click only shows the buttons: they were hidden when it landed, or it was a
  *  finger (or a pen) on a control still fading in (`sinceShown`, ms since they showed). A mouse's
- *  click on one is meant: the pointer moving showed the buttons, and it went to one it could see. */
+ *  click on one is meant: the pointer moving showed the buttons, and it went to one it could see.
+ *  So is any press on a control while the buttons stand (`standing`: the phone remote's layout
+ *  keeps them up, whatever the four seconds say). */
 export const swallows = (
   shown: boolean,
   sinceShown: number,
   control: boolean,
   touch: boolean,
-): boolean => !shown || (touch && control && sinceShown < SETTLING_MS);
+  standing = false,
+): boolean => !(standing && control) && (!shown || (touch && control && sinceShown < SETTLING_MS));
+
+/** Whether a press brings the buttons up: not one that puts them away (`away`), none while a
+ *  screen covers the page, and none on a control while the buttons stand (`standing`: the phone
+ *  remote's own are already up, so a press on Next or a tile brings up nothing more, and the
+ *  corner buttons that would come over the remote's head come only for a touch away from them). */
+export const raises = (
+  away: boolean,
+  covered: boolean,
+  standing: boolean,
+  control: boolean,
+): boolean => !away && !covered && !(standing && control);
 
 /** Whether a swallowed press is kept whole from what it landed on: a control that acts on the
  *  finger itself, going down and lifting, rather than on its click (the seek bar, which seeks at
@@ -49,6 +63,13 @@ export const lapsed = (hold: boolean, down: boolean): "close" | "hide" | null =>
  * a screen left with a list open still go, and it can rest (display/rest). The same minute lets go
  * of a finger the page never heard lift (low on an iPad a sideways drag is the system's,
  * display/PageTransport), whether or not anything is open: it is armed at every press.
+ * COVERED, NOTHING IS SWALLOWED: while Liner Notes or the booklet covers the page (`covered`), its
+ * buttons can't be seen, so a tap there is the reader's, never one that only shows them (a tab of
+ * Liner Notes took a second tap, or a longer press, four seconds after the last).
+ * STANDING, NOTHING ON A CONTROL IS SWALLOWED: while the phone remote's layout keeps the buttons up
+ * (`standing`), a tap on one is meant (four quiet seconds made every first tap on Pause, a tile or
+ * the level only show buttons already showing), and brings up nothing more (raises): the corner
+ * buttons, over the remote's head, come for a touch away from its controls.
  */
 
 /** A control, or anything a touch on means to use (a panel's, a list's, the sleep timer's sheet's
@@ -61,14 +82,54 @@ export const onControl = (t: EventTarget | null): boolean =>
 const ON_PRESS = "[data-page-seek], [data-page-hold]";
 const onPress = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(ON_PRESS) != null;
-export function useTouchShown(hold: boolean, onIdle?: () => void): boolean {
+/** Calls `touched` at every sign of someone at the screen (a press, a pointer moved, a scroll, the
+ *  wheel), until the returned stop. */
+export function onTouches(touched: () => void): () => void {
+  const moved = (e: PointerEvent): void => {
+    // a still pointer's move is the page changing under it, nobody at the screen
+    if (e.pointerType === "mouse" && e.movementX === 0 && e.movementY === 0) return;
+    touched();
+  };
+  const opts = { capture: true, passive: true };
+  window.addEventListener("pointerdown", touched, opts);
+  window.addEventListener("pointermove", moved, opts);
+  window.addEventListener("scroll", touched, opts);
+  window.addEventListener("wheel", touched, opts);
+  return () => {
+    window.removeEventListener("pointerdown", touched, opts);
+    window.removeEventListener("pointermove", moved, opts);
+    window.removeEventListener("scroll", touched, opts);
+    window.removeEventListener("wheel", touched, opts);
+  };
+}
+
+export function useTouchShown(
+  hold: boolean,
+  onIdle?: () => void,
+  covered = false,
+  standing = false,
+): {
+  /** The page's buttons show. */
+  shown: boolean;
+  /** Put them away at once: a panel closed by its X, a tap beside it or Back, from a touch, comes
+   *  back to the plain display, not to the buttons a touch shows (they had stood four seconds
+   *  more). After a mouse's press it leaves them: the pointer's next move would bring them back at
+   *  once, a blink. */
+  putAway(): void;
+} {
   const [shown, setShown] = useState(false);
+  const coveredRef = useRef(covered);
+  coveredRef.current = covered;
+  const standingRef = useRef(standing);
+  standingRef.current = standing;
   const shownRef = useRef(false);
   /** When the buttons last came up. */
   const shownAt = useRef(0);
   const holdRef = useRef(hold);
   const idleRef = useRef(onIdle);
   const down = useRef(false);
+  /** Whether the last press was a finger's (or a pen's), not a mouse's. */
+  const touched = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // both touch only refs and state's setter, so they never change
   const show = useCallback((on: boolean): void => {
@@ -105,23 +166,11 @@ export function useTouchShown(hold: boolean, onIdle?: () => void): boolean {
         else if (lets === "hide") later();
       }, HOLD_IDLE_MS);
     }
-    const moved = (e: PointerEvent): void => {
-      // a still pointer's move is the page changing under it, nobody at the screen
-      if (e.pointerType === "mouse" && e.movementX === 0 && e.movementY === 0) return;
-      arm();
-    };
-    const opts = { capture: true, passive: true };
     arm();
-    window.addEventListener("pointerdown", arm, opts);
-    window.addEventListener("pointermove", moved, opts);
-    window.addEventListener("scroll", arm, opts);
-    window.addEventListener("wheel", arm, opts);
+    const stop = onTouches(arm);
     return () => {
       clearTimeout(t);
-      window.removeEventListener("pointerdown", arm, opts);
-      window.removeEventListener("pointermove", moved, opts);
-      window.removeEventListener("scroll", arm, opts);
-      window.removeEventListener("wheel", arm, opts);
+      stop();
     };
   }, [hold, later]);
   useEffect(() => {
@@ -130,19 +179,25 @@ export function useTouchShown(hold: boolean, onIdle?: () => void): boolean {
     // whether this touch, away from every control, puts the buttons away when it lifts
     let away = false;
     const pressed = (e: PointerEvent): void => {
+      touched.current = e.pointerType !== "mouse";
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      swallow = swallows(
-        shownRef.current,
-        Date.now() - shownAt.current,
-        onControl(e.target),
-        e.pointerType !== "mouse",
-      );
+      swallow =
+        !coveredRef.current &&
+        swallows(
+          shownRef.current,
+          Date.now() - shownAt.current,
+          onControl(e.target),
+          e.pointerType !== "mouse",
+          standingRef.current,
+        );
       // the click's swallowing never reaches a control that acts on the finger itself: a quick
       // second tap low on the screen would start the seek bar's seek, so the press stops here
       if (keptWhole(swallow, onPress(e.target))) e.stopPropagation();
       away = shownRef.current && !holdRef.current && !onControl(e.target);
       down.current = true;
-      if (!away) show(true);
+      // a touch on a screen over the page (Liner Notes, the Library, Radio) is that screen's, and
+      // brings up nothing under it; nor does one on the remote's standing controls (raises)
+      if (raises(away, coveredRef.current, standingRef.current, onControl(e.target))) show(true);
       if (timer.current) clearTimeout(timer.current);
       timer.current = null;
     };
@@ -161,6 +216,7 @@ export function useTouchShown(hold: boolean, onIdle?: () => void): boolean {
       // a pointer that hasn't moved: the browser's own move when the page changes under a still
       // cursor (a track change, the screen going dark), which would show the buttons unasked
       if (e.movementX === 0 && e.movementY === 0) return;
+      if (coveredRef.current) return;
       show(true);
       later();
     };
@@ -184,5 +240,22 @@ export function useTouchShown(hold: boolean, onIdle?: () => void): boolean {
       if (timer.current) clearTimeout(timer.current);
     };
   }, [show, later]);
-  return shown;
+  // A SCREEN OVER THE PAGE PUTS THE BUTTONS UNDER IT AWAY (0.18.0): as it opens they go (out of
+  // sight under it), and no touch on it brings them back, so closing it comes back to the display
+  // at rest with nothing to fade; they had stood under it, shown, and faded out as it closed, a
+  // flash of them on the way back to the plain display
+  useEffect(() => {
+    if (!covered || !shownRef.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    show(false);
+  }, [covered, show]);
+  const putAway = useCallback((): void => {
+    if (!touched.current) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    down.current = false;
+    show(false);
+  }, [show]);
+  return { shown, putAway };
 }

@@ -1,0 +1,229 @@
+{
+  "id": "2bcf2e02-5bc3-4c76-bf76-41126cb11444",
+  "name": "Ghost",
+  "type": "Group",
+  "life-span": {
+    "end": null,
+    "ended": false,
+    "begin": "2008"
+  },
+  "relations": [
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2008",
+      "end": "2012",
+      "ended": true,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Papa Emeritus",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2012",
+      "end": "2015",
+      "ended": true,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Papa Emeritus II",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2015",
+      "end": "2017",
+      "ended": true,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Papa Emeritus III",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2017",
+      "end": "2018",
+      "ended": true,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Papa Emeritus 0",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2018",
+      "end": "2020",
+      "ended": true,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Cardinal Copia",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": "2020",
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "lead vocals"
+      ],
+      "target-credit": "Papa Emeritus IV",
+      "source-credit": "",
+      "artist": {
+        "id": "3a93c5e6-9b84-4ec8-bbb0-0d399342512e",
+        "name": "Tobias Forge",
+        "disambiguation": ""
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "54cc3ad6-ae6d-485c-9a31-1a708de5863a",
+        "name": "A Ghoul Writer",
+        "disambiguation": "writing credits for Ghost"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "bass guitar"
+      ],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "a7494386-cbc9-4ae9-943a-dce9c4a4c762",
+        "name": "Nameless Ghoul",
+        "disambiguation": "bass"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "drums (drum set)"
+      ],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "4e9a948d-12fb-4a13-9aba-918f3a30fc01",
+        "name": "Nameless Ghoul",
+        "disambiguation": "drums"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "keyboard"
+      ],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "d7e19caf-d8b1-4ddf-81c0-792cc82916b7",
+        "name": "Nameless Ghoul",
+        "disambiguation": "keyboards"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "guitar"
+      ],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "4a4d52d6-b659-4f3a-908b-5614dd3cadad",
+        "name": "Nameless Ghoul",
+        "disambiguation": "rhythm guitar"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [
+        "guitar"
+      ],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "c46ae0c2-96d6-482a-b4ec-502ebc4a94aa",
+        "name": "Nameless Ghoul",
+        "disambiguation": "lead guitar"
+      }
+    },
+    {
+      "type": "member of band",
+      "direction": "backward",
+      "begin": null,
+      "end": null,
+      "ended": false,
+      "attributes": [],
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "id": "a670bdca-f6f2-4d6e-ae2e-4d9b906f04ab",
+        "name": "Megan X Thomas",
+        "disambiguation": ""
+      }
+    }
+  ]
+}

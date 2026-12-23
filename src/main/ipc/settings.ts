@@ -1,8 +1,9 @@
+import { reopenHint } from "@shared/linerHints";
 import { IPC } from "@shared/ipc";
 import type { AppSettings } from "@shared/model";
 import { broadcastSettings } from "../app/broadcast";
 import { syncMediaKeys } from "../app/mediaKeys";
-import { nowPlayingRefresh } from "../app/nowPlaying";
+import { nowPlayingAsked, nowPlayingRefresh } from "../app/nowPlaying";
 import { syncDisplay } from "../app/display";
 import { deviceManager, mcpBridge } from "../app/runtime";
 import { syncTray } from "../app/tray";
@@ -19,6 +20,9 @@ export function registerSettingsIpc(): void {
     const patch = Object.fromEntries(
       Object.entries(sent ?? {}).filter(([k]) => k !== "agentExportFolder"),
     ) as Partial<AppSettings>;
+    // Liner notes switched off again brings back its hint, if it was put away (shared/linerHints)
+    if (patch.artistInfo === false && getSettings().artistInfo)
+      patch.linerHintsHidden = reopenHint(getSettings().linerHintsHidden, "notes-off");
     const next = updateSettings(patch);
     broadcastSettings(next);
     // OS-global shortcut churn only when the toggle itself changed — every
@@ -26,6 +30,8 @@ export function registerSettingsIpc(): void {
     if ("mediaKeys" in patch) syncMediaKeys();
     // which plays the Mac's Now Playing claims (app/nowPlaying), at once
     if ("mediaKeysExternal" in patch) nowPlayingRefresh();
+    // the keys turned on by hand are wanted now, not at the next play
+    if (patch.mediaKeys || patch.mediaKeysExternal) nowPlayingAsked();
     // the mini player's lyric line keeps its room, so the open mini grows or shrinks with it
     if ("lyricsLineMini" in patch || "lyrics" in patch) fitMiniPlayer();
     // The tray comes and goes live — toggling it is not a restart.

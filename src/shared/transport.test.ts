@@ -23,11 +23,11 @@ describe("the transport's abilities", () => {
 });
 
 describe("a media command", () => {
-  it("plays and pauses through the play button's toggle, and does nothing when already so", () => {
+  it("plays through the play button's toggle, pauses with a pause, and does nothing when already so", () => {
     expect(commandForMedia("play", "pause", all)).toEqual({ type: "togglePlayback" });
     expect(commandForMedia("play", "stop", all)).toEqual({ type: "togglePlayback" });
     expect(commandForMedia("play", "play", all)).toBeNull();
-    expect(commandForMedia("pause", "play", all)).toEqual({ type: "togglePlayback" });
+    expect(commandForMedia("pause", "play", all)).toEqual({ type: "pause" });
     expect(commandForMedia("pause", "pause", all)).toBeNull();
     expect(commandForMedia("toggle", "play", all)).toEqual({ type: "togglePlayback" });
   });

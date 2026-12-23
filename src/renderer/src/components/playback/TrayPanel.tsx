@@ -8,7 +8,7 @@ import {
   List,
   Rows2,
   Rows4,
-  Maximize2,
+  AppWindow,
   MonitorSpeaker,
   Moon,
   Power,
@@ -27,6 +27,7 @@ import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { useWakeHold } from "@/hooks/useWakeHold";
@@ -192,7 +193,8 @@ export function TrayPanel(): React.JSX.Element {
   // tuned to, and a song that did not need two lines left a gap. The song line
   // is the one that wraps.
   const lines = { title: meta.title, second: meta.subtitle, third: meta.album };
-  const { art } = useDecodedArt(meta.artUrl);
+  // the cover past a dead streamer address too (lib/bestArt), asking no files: a small picture
+  const { art } = useDecodedArt(useBestArt(meta.artUrl, playingQuery(meta), false));
 
   const muted = zoneState?.mute === true;
   const preAmp = isPreAmpMode(zoneState);
@@ -342,6 +344,7 @@ export function TrayPanel(): React.JSX.Element {
                       {heart.available && active && (
                         <button
                           aria-label={heart.active ? "Remove from favorites" : "Add to favorites"}
+                          aria-pressed={heart.active}
                           data-tip={heart.active ? "Remove from favorites" : "Add to favorites"}
                           onClick={heart.toggle}
                           className={cx(
@@ -614,7 +617,7 @@ export function TrayPanel(): React.JSX.Element {
           {/* Same glyph the mini player uses for the same job — one icon means
               "take me to the app" wherever you meet it. */}
           <ViewChip tip="Open TastyTunes" onClick={() => void tt.showMain()}>
-            <Maximize2 size={13} />
+            <AppWindow size={13} />
           </ViewChip>
         </div>
 

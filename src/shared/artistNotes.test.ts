@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ArtistFacts, ArtistInfo, MbArtistFacts } from "./model";
-import { artistNotes, statedYear } from "./artistNotes";
+import { artistNotes, statedPlace, statedYear } from "./artistNotes";
 
 const wdBlur: ArtistFacts = {
   kind: "group",
@@ -127,5 +127,57 @@ describe("an artist's facts", () => {
       "https://www.blur.co.uk/",
       "https://blur.bandcamp.com",
     ]);
+  });
+});
+
+describe("an artist's place", () => {
+  it("is read from the summary's words for where a group formed or a person was born", () => {
+    expect(statedPlace(SUMMARY, "formedIn")).toBe("London");
+    expect(statedPlace("A band formed in New York City by two brothers.", "formedIn")).toBe(
+      "New York City",
+    );
+    expect(statedPlace("She was born in Brixton, London, in 1947.", "birthplace")).toBe("Brixton");
+    expect(statedPlace("An English rock band.", "formedIn")).toBeNull();
+    expect(statedPlace(null, "birthplace")).toBeNull();
+  });
+
+  it("is never one the summary names otherwise: the next source's is tried, and with none, nothing", () => {
+    const colchester = "Blur are an English rock band formed in Colchester in 1988.";
+    // Wikidata's London against the summary's Colchester: MusicBrainz's Colchester stands
+    const mbColchester = { ...mbBlur, begin: "1988", beginArea: "Colchester" };
+    expect(
+      artistNotes(
+        info({ summary: colchester, wikidataFacts: wdBlur, musicbrainzFacts: mbColchester }),
+      ).formedIn,
+    ).toBe("Colchester");
+    // both name somewhere else: nothing
+    expect(
+      artistNotes(info({ summary: colchester, wikidataFacts: wdBlur, musicbrainzFacts: mbBlur }))
+        .formedIn,
+    ).toBeNull();
+    // a coarser place than the summary's town is not shown as if it were it
+    const person = {
+      ...wdBlur,
+      kind: "person" as const,
+      formed: null,
+      formedIn: null,
+      members: [],
+    };
+    const born = info({
+      summary: "She was born in Brixton, London, in 1947.",
+      wikidataFacts: { ...person, birthplace: null },
+      musicbrainzFacts: { ...mbBlur, kind: "person", begin: "1947", beginArea: "England" },
+    });
+    expect(artistNotes(born).birthplace).toBeNull();
+  });
+
+  it("takes a longer or shorter name of the same place, and any source when the summary names none", () => {
+    const nyc = info({
+      summary: "A band formed in New York in 1975.",
+      wikidataFacts: { ...wdBlur, formedIn: { id: "Q60", name: "New York City" } },
+    });
+    expect(artistNotes(nyc).formedIn).toBe("New York City");
+    const none = info({ summary: "An English rock band.", wikidataFacts: wdBlur });
+    expect(artistNotes(none).formedIn).toBe("London");
   });
 });

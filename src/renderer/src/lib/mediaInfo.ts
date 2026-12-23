@@ -1,5 +1,10 @@
 import type { MediaInfoQuery, MediaInfoTarget, MediaNode, StreamInfo } from "@shared/model";
-import { isCdPlayback, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
+import {
+  isCdPlayback,
+  isInputPlayback,
+  type ZoneNowPlaying,
+  type ZonePlayState,
+} from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { MediaRef } from "@/lib/mediaRef";
@@ -148,8 +153,10 @@ export function nowPlayingInfoTarget(
     presettable: playState?.presettable ?? null,
     controls: nowPlaying?.controls ?? [],
   };
-  const artist = isRadio ? null : (md?.artist ?? display?.line2 ?? null);
-  const album = isRadio ? null : (md?.album ?? display?.line3 ?? null);
+  // a wired input's lines name the input: no artist or album, and nothing to find in a library
+  const input = isInputPlayback(md, display);
+  const artist = isRadio || input ? null : (md?.artist ?? display?.line2 ?? null);
+  const album = isRadio || input ? null : (md?.album ?? display?.line3 ?? null);
   const stub: MediaNode = {
     id: "",
     parentId: null,
@@ -173,6 +180,7 @@ export function nowPlayingInfoTarget(
   // local media only: enrich from the library, by content
   const local =
     !isRadio &&
+    !input &&
     !/airplay|cast|bluetooth|spotify|tidal|qobuz/i.test(
       `${klass ?? ""} ${stream.playbackSource ?? ""} ${stream.source ?? ""}`,
     );

@@ -112,12 +112,76 @@ export interface SceneDeck {
   artKey: string | null;
 }
 
+/** A picture the Gallery draws: decoded once, shrunk to what a moment needs (feed galleryImage). */
+export type ScenePicture = ImageBitmap;
+
+/**
+ * THE GALLERY'S MATERIAL (0.18.0, Liner Notes step 5): what the Liner Notes screen gathers of the
+ * album playing, for the Gallery's six moments. Null for every other scene: the feed gathers it
+ * only for a host showing the Gallery. A part not known yet, or not there, is empty, and the moment
+ * that draws it is skipped.
+ */
+export interface SceneLiner {
+  /** Changes whenever any part does, so a scene can rebuild what it keeps. */
+  key: string;
+  /** What the Gallery is about, as Liner Notes holds it (a held album, or what plays): its big
+   *  line (the track's title, or a held album's), its album and artist, and its cover (null while
+   *  it plays, when the deck's art is the same picture, or until it decodes). The lyric line, the
+   *  song's loudness and the track's place show only while it plays. */
+  title: string | null;
+  album: string | null;
+  artist: string | null;
+  cover: ScenePicture | null;
+  playing: boolean;
+  /** The release's scans in reading order, and what each is ("Booklet · page 1"). */
+  scans: readonly ScenePicture[];
+  scanNames: readonly string[];
+  /** Each track's loudness, start to finish (null for a track not measured), and the playing
+   *  track's place among them (-1 when none). */
+  lines: ReadonlyArray<Float32Array | null>;
+  at: number;
+  /** The artist's mark (its transparency the shape, drawn in the ink), and one line of who they
+   *  are ("Formed 1988 in London"). */
+  mark: ScenePicture | null;
+  about: string | null;
+  /** Their photo, shown large only with its whole credit (a Commons photo's author and license, the
+   *  license never shortened; a fanart.tv backdrop's source, and its copyright when known); null
+   *  without one. */
+  photo: { picture: ScenePicture; credit: { by: string; license: string | null } } | null;
+  /** The album's disc art (fanart.tv), drawn out of the sleeve; null without it. */
+  disc: ScenePicture | null;
+  /** Their albums as MusicBrainz lists them, each with the Artist tab's cover (a missing one's
+   *  only with Missing album art on). */
+  wall: ReadonlyArray<{
+    title: string;
+    year: number | null;
+    cover: ScenePicture | null;
+    owned: boolean;
+    playing: boolean;
+  }>;
+  /** Moved by the Gallery tab's next and previous: the scene steps by the change. */
+  step: number;
+}
+
+/** WHAT STANDS AT THE STAGE'S FOOT, in pixels up from its bottom edge: the progress strip's band,
+ *  and the top of the corners' words over it (the track's name, the clock); and how far in from the
+ *  right edge the clock reaches. 0 for each that isn't shown. A scene that writes at its own foot
+ *  keeps its words clear of them. */
+export interface SceneFoot {
+  strip: number;
+  corners: number;
+  clock: number;
+}
+export const NO_FOOT: SceneFoot = { strip: 0, corners: 0, clock: 0 };
+
 export interface SceneFrame {
   /** performance.now() ms, and the seconds since the last frame (clamped). */
   now: number;
   dt: number;
   w: number;
   h: number;
+  /** What the display stands over the stage's foot; nothing (NO_FOOT) in a window or a tile. */
+  foot: SceneFoot;
   position: number;
   duration: number | null;
   playing: boolean;
@@ -174,6 +238,8 @@ export interface SceneFrame {
   title: string | null;
   subtitle: string | null;
   deck: SceneDeck;
+  /** The Gallery's material (SceneLiner); null for every other scene. */
+  liner: SceneLiner | null;
   palette: ScenePalette;
   /** The display font's family stack. */
   font: string;

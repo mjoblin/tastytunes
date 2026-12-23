@@ -38,6 +38,7 @@ import type {
 import type { DisplayScreens } from "./displayControl";
 import type {
   AlbumInfo,
+  NotesUnanswered,
   AppSettings,
   ArtistChoice,
   ArtistInfo,
@@ -79,6 +80,27 @@ import type {
   SleepTimer,
   TrackInfo,
   TrackInfoQuery,
+  AlbumRecord,
+  DiscogsPressing,
+  AlbumCreditGrid,
+  AlbumPlaces,
+  AlbumSingle,
+  AlbumVersions,
+  AlbumOfGroup,
+  ArtistAlbum,
+  ArtistInfluences,
+  ArtistTie,
+  CreditArtist,
+  SoundsLike,
+  WorkedWith,
+  PersonAlbum,
+  LineageLine,
+  PictureCredit,
+  AlbumReleasePick,
+  AlbumNotesRef,
+  AlbumReleaseRef,
+  AlbumReleaseState,
+  ReleaseListing,
   UpdateCheckResult,
   UpdateState,
   MediaInfoQuery,
@@ -169,9 +191,15 @@ export type PushMessage =
   | { kind: "frame"; entry: FrameEntry }
   | { kind: "log"; entry: LogEntry }
   | { kind: "recents"; data: RecentTrack[] }
+  /** A passing play's cover was copied from the streamer (by its play key): a big surface showing
+   *  a fallback for that play asks again (lib/bestArt). Second screens hear it too. */
+  | { kind: "coverCaptured"; key: string }
   /** An album's DR, recorded by main the moment its last track was measured (2026-10-12). */
   | { kind: "albumDr"; key: string; entry: AlbumDr }
   | { kind: "analysisStats" }
+  /** An artist's picture changed (chosen, reset, or its chosen copy kept): every window and every
+   *  second screen asks for it again (lib/artistPictures). */
+  | { kind: "artistPicture"; name: string }
   | { kind: "listening"; data: ListeningRecordStats }
   /** The record's aggregate, whole (after a clear) — the reading surfaces' seed. */
   | { kind: "playStats"; data: PlayStats }
@@ -196,6 +224,9 @@ export type PushMessage =
   | { kind: "recalledPreset"; id: number | null }
   /** A preset recall came to nothing: main decided (main/device/recallWatch), the repair chip shows. */
   | { kind: "presetRecallDead"; id: number }
+  /** A preset that had come to nothing was recalled again, from anywhere (a window, the tray, a
+   *  schedule, an agent, a second screen): its mark goes everywhere at once (deviceManager). */
+  | { kind: "presetDeadCleared"; id: number }
   | { kind: "mcpStatus"; status: McpStatus }
   /** Display on other screens started, stopped or failed (main/app/display); windows only. */
   | { kind: "displayStatus"; status: DisplayStatus }
@@ -251,7 +282,14 @@ export type StreamerCommand =
   /** Rename an existing preset (lets album saves carry a custom name). */
   | { type: "presetRename"; slot: number; name: string }
   /** Play an internet-radio stream by direct URL (/stream/radio — url+name both required). */
-  | { type: "streamRadio"; url: string; name: string }
+  | {
+      type: "streamRadio";
+      url: string;
+      name: string;
+      /** The station's logo as the app showed it (the directory's or a favorite's): the streamer
+       *  takes none with a stream, so main keeps it by the name (device/stationLogos). */
+      art?: string | null;
+    }
   /** Save the CURRENT playback to a preset slot (/zone/save_preset — the
    *  "save what's playing" verb; track-level for media, the natural verb for radio). */
   | { type: "zoneSavePreset"; slot: number }
@@ -442,15 +480,24 @@ export interface TastyTunesApi {
     /** `unreadable`: one is saved that couldn't be read (kept as it is; New token replaces it). */
     mcpToken: { saved: boolean; ends: string | null; unreadable: boolean };
     fanartKey: { saved: boolean; ends: string | null };
+    discogsToken: { saved: boolean; ends: string | null };
   }>;
+  /** Whether the reader's own fanart.tv key and Discogs token are saved, yes or no and nothing
+   *  more (0.18.0-rc.2), for the Liner Notes hints that ask for one, in a window and on a second
+   *  screen (a page read, shared/pageReads); the store's status, with how each one ends, stays a
+   *  window's (secretsStatus). */
+  keysSaved(): Promise<{ fanartKey: boolean; discogsToken: boolean }>;
   /** Save a personal fanart.tv key once fanart.tv takes it (refused: not saved; unreachable:
    *  saved, unchecked), or forget it (null). 0.13.0 round 11. */
   setFanartKey(key: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
+  /** Save a personal Discogs token once Discogs takes it (refused: not saved; unreachable: saved,
+   *  unchecked), or forget it (null). 0.18.0. */
+  setDiscogsToken(token: string | null): Promise<"works" | "refused" | "unreachable" | "removed">;
   /** An artist's photos at fanart.tv, for the picture chooser; empty with no key or Liner notes off. */
   artistFanart(name: string): Promise<string[]>;
   /** An artist's logo to draw above their name (fanart.tv's with a key, else Wikidata's), asked
    *  when the artist's page or the Artist tab is open; null with none, or Liner notes off. */
-  artistLogo(name: string): Promise<ArtistLogo | null>;
+  artistLogo(name: string, mbid?: string | null): Promise<ArtistLogo | null>;
   /** Save the ListenBrainz token once ListenBrainz takes it (into the store, never settings):
    *  refused, not kept; unreachable, kept unchecked; or forget it (null). */
   setLbToken(
@@ -467,9 +514,14 @@ export interface TastyTunesApi {
   updateInstall(): Promise<void>;
   /** User-initiated release check (works with automatic checks off). */
   updateCheckNow(): Promise<UpdateCheckResult>;
-  /** Artist bio via MusicBrainz + Wikipedia (main process, cached; null = no match).
+  /** Artist bio via MusicBrainz + Wikipedia (main process, cached; null = no match;
+   *  NotesUnanswered: MusicBrainz never answered, asked again later).
    *  `force` bypasses the cache read — the user-driven refresh. */
-  fetchArtistInfo(artist: string, force?: boolean): Promise<ArtistInfo | null>;
+  fetchArtistInfo(
+    artist: string,
+    force?: boolean,
+    mbid?: string | null,
+  ): Promise<ArtistInfo | NotesUnanswered | null>;
   /** Pictures for artists by name, never fetched: the server's own picture when it is not an
    *  album's cover, else a known photo (with the artist lookups on), else a cover from the
    *  artist's own albums in the indexed libraries, else null. */
@@ -494,10 +546,104 @@ export interface TastyTunesApi {
   pickArtistPictureFile(): Promise<{ file: string; url: string } | "unreadable" | null>;
   /** Album details via MusicBrainz + Wikipedia (main process, cached; null = no match).
    *  `force` bypasses the cache read — the user-driven refresh. */
-  fetchAlbumInfo(artist: string, album: string, force?: boolean): Promise<AlbumInfo | null>;
+  /** An album's notes: a matched copy's (the ref names which copy) or a missing album's (the ref
+   *  its group) by its release group, else by the names. Null is nothing on record;
+   *  NotesUnanswered a search MusicBrainz never answered. */
+  fetchAlbumInfo(
+    artist: string,
+    album: string,
+    force?: boolean,
+    ref?: AlbumNotesRef,
+  ): Promise<AlbumInfo | NotesUnanswered | null>;
   /** Recording-level credits for the playing track via MusicBrainz (main
-   *  process, cached; null = no match). `force` bypasses the cache read. */
-  fetchTrackInfo(query: TrackInfoQuery, force?: boolean): Promise<TrackInfo | null>;
+   *  process, cached; null = no match, NotesUnanswered = MusicBrainz never answered). `force`
+   *  bypasses the cache read. */
+  fetchTrackInfo(
+    query: TrackInfoQuery,
+    force?: boolean,
+  ): Promise<TrackInfo | NotesUnanswered | null>;
+  /** An album copy's release as the chooser opens on it, asking nothing (0.18.0, Liner Notes);
+   *  null when no ready index holds the copy, or Liner notes is off. */
+  albumRelease(ref: AlbumReleaseRef): Promise<AlbumReleaseState | null>;
+  /** The releases the copy could be, as MusicBrainz lists them, kept thirty days (`fresh` asks for
+   *  them again); null when it didn't answer with none kept, no ready index holds the copy, or
+   *  Liner notes is off. */
+  albumReleaseChoices(ref: AlbumReleaseRef, fresh?: boolean): Promise<ReleaseListing | null>;
+  /** The record in hand for the Liner Notes screen: the copy's release (matched now when it has
+   *  none) and its scans; null when no ready index holds the copy, or Liner notes is off. */
+  albumRecord(ref: AlbumReleaseRef): Promise<AlbumRecord | null>;
+  /** The copy's pressing as Discogs lists it (0.18.0): null with no Discogs token saved, a match
+   *  that doesn't name the pressing, none at Discogs that is surely it, no answer, or Liner notes
+   *  off. */
+  discogsPressing(ref: AlbumReleaseRef): Promise<DiscogsPressing | null>;
+  /** Who played on which track (0.18.0): the copy's matched release's credits as a grid, read
+   *  from its kept answer; null with no match, no kept answer, no recording credited, or Liner
+   *  notes off. */
+  albumCredits(ref: AlbumReleaseRef): Promise<AlbumCreditGrid | null>;
+  /** Where it was made (0.18.0): the places the copy's matched release and its recordings were
+   *  made at, read from its kept answer; null with none known or Liner notes off. */
+  albumPlaces(ref: AlbumReleaseRef): Promise<AlbumPlaces | null>;
+  /** The singles from the copy's album (0.18.0): the artist's singles that are its tracks, near its
+   *  year; null when MusicBrainz doesn't know the artist or Liner notes is off, NotesUnanswered when
+   *  it didn't answer. */
+  albumSingles(ref: AlbumReleaseRef): Promise<AlbumSingle[] | NotesUnanswered | null>;
+  /** Every version of the copy's album (0.18.0): its matched release's group's releases, the
+   *  library's copies of each; null with no match, no answer, or Liner notes off. */
+  albumVersions(ref: AlbumReleaseRef): Promise<AlbumVersions | null>;
+  /** Who an artist names as an influence and who names them (0.18.0), the library's marked; null
+   *  when Wikidata doesn't know them, or Liner notes is off. */
+  artistInfluences(name: string, mbid?: string | null): Promise<ArtistInfluences | null>;
+  /** The library's albums closest in measured sound to the copy's (0.18.0), from the analysis
+   *  store alone; null when the copy has too few tracks measured. */
+  soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
+  /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
+   *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them or
+   *  Liner notes is off, NotesUnanswered when it didn't answer. */
+  artistAlbums(name: string, mbid?: string | null): Promise<ArtistAlbum[] | NotesUnanswered | null>;
+  /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
+   *  NotesUnanswered when MusicBrainz didn't answer. */
+  albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
+  /** The other artists in the library this one has worked with, from the credits of the library's
+   *  matched albums (asking nothing); null with Liner notes off. */
+  artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
+  /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
+   *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
+  similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
+  /** Who a shared credit's artist is on the playing album (Liner Notes' Artist tab): the artist and
+   *  the others it names, or null for a credit of one artist, one not settled, or Liner notes off. */
+  creditArtist(credit: string, album: string | null): Promise<CreditArtist | null>;
+  /** Whether the library's artist of a name is the artist of a MusicBrainz id, by the library's
+   *  albums matched to theirs: "theirs", "another" (a namesake), or null with nothing to go on, no
+   *  albums of theirs listed, or Liner notes off. */
+  libraryArtistIs(name: string, mbid: string): Promise<"theirs" | "another" | null>;
+  /** For each person (a track's credits: the name as credited and their MusicBrainz id, which
+   *  finds them rather than a namesake), the library's albums they are on or made, by the name as
+   *  asked; names on nothing are left out; null with Liner notes off. */
+  albumsOfPeople(
+    people: Array<{ name: string; id: string | null }>,
+  ): Promise<Record<string, PersonAlbum[]> | null>;
+  /** A recording's lineage (remixes, samples, mash-ups), by its MusicBrainz id, asked when someone
+   *  looks and kept; null when it couldn't be asked, or Liner notes is off. */
+  trackLineage(recording: string): Promise<LineageLine[] | null>;
+  /** A Wikimedia picture's author and license, asked when the Gallery shows it and kept; null for a
+   *  picture from elsewhere, one with no credit, or with Liner notes off. */
+  pictureCredit(url: string): Promise<PictureCredit | null>;
+  /** An artist's backdrop at fanart.tv (0.18.0, step 6), the most liked, with who holds its
+   *  copyright when fanart.tv knows; null with no fanart.tv key saved, none there, or Liner notes
+   *  off. */
+  artistBackdrop(
+    name: string,
+    mbid?: string | null,
+  ): Promise<{ url: string; credit: string | null } | null>;
+  /** A copy's disc art at fanart.tv (0.18.0, step 6): its matched release group's, disc 1's most
+   *  liked; null with no key saved, no match, none there, or Liner notes off. */
+  albumDiscArt(ref: AlbumReleaseRef): Promise<string | null>;
+  /** A person's pick of the copy's release (a release, none, or matching again), kept as a
+   *  choice that stands; the state after it, or why it couldn't be kept. */
+  chooseAlbumRelease(
+    ref: AlbumReleaseRef,
+    pick: AlbumReleasePick,
+  ): Promise<{ ok: true; state: AlbumReleaseState } | { ok: false; why: string }>;
   /** A disc's track list via MusicBrainz, by the release its cover came from (main process,
    *  cached; null = no match, or the disc's count fits none of the release's media). `count`
    *  and `secs` are the disc's own track count and length when the streamer has said. */
@@ -552,6 +698,9 @@ export interface TastyTunesApi {
   audioDrMany(keys: string[]): Promise<Record<string, number>>;
   /** Cache-only DR and loudness for many content keys (the rows' cells and tooltips). */
   audioStatsMany(keys: string[]): Promise<Record<string, KnownStats>>;
+  /** Each measured track's loudness strip (base64, a byte a frame), cache-only: the Album tab's
+   *  shape of every track, on a second screen too (PAGE_READS). */
+  audioLoudMany(keys: string[]): Promise<Record<string, string>>;
   /** Art URLs from the library index for content keys (playKey) — the History
    *  Timeline's rows, which the record itself stores no art for. */
   libraryArtByKeys(keys: string[]): Promise<Record<string, string | null>>;
@@ -748,10 +897,12 @@ export const IPC = {
   fetchLyrics: "tt:fetchLyrics",
   lbValidate: "tt:lbValidate",
   secretsStatus: "tt:secretsStatus",
+  keysSaved: "tt:keysSaved",
   setLbToken: "tt:setLbToken",
   mcpTokenReveal: "tt:mcpTokenReveal",
   mcpTokenNew: "tt:mcpTokenNew",
   setFanartKey: "tt:setFanartKey",
+  setDiscogsToken: "tt:setDiscogsToken",
   artistFanart: "tt:artistFanart",
   artistLogo: "tt:artistLogo",
   updateDownload: "tt:updateDownload",
@@ -767,6 +918,28 @@ export const IPC = {
   pickArtistPictureFile: "tt:pickArtistPictureFile",
   fetchAlbumInfo: "tt:fetchAlbumInfo",
   fetchTrackInfo: "tt:fetchTrackInfo",
+  albumRelease: "tt:albumRelease",
+  albumReleaseChoices: "tt:albumReleaseChoices",
+  chooseAlbumRelease: "tt:chooseAlbumRelease",
+  albumRecord: "tt:albumRecord",
+  discogsPressing: "tt:discogsPressing",
+  albumCredits: "tt:albumCredits",
+  albumPlaces: "tt:albumPlaces",
+  albumSingles: "tt:albumSingles",
+  albumVersions: "tt:albumVersions",
+  artistInfluences: "tt:artistInfluences",
+  soundsLike: "tt:soundsLike",
+  albumOfGroup: "tt:albumOfGroup",
+  artistAlbums: "tt:artistAlbums",
+  artistWorkedWith: "tt:artistWorkedWith",
+  similarArtists: "tt:similarArtists",
+  creditArtist: "tt:creditArtist",
+  libraryArtistIs: "tt:libraryArtistIs",
+  albumsOfPeople: "tt:albumsOfPeople",
+  trackLineage: "tt:trackLineage",
+  pictureCredit: "tt:pictureCredit",
+  artistBackdrop: "tt:artistBackdrop",
+  albumDiscArt: "tt:albumDiscArt",
   fetchDiscTracks: "tt:fetchDiscTracks",
   expTrackAudio: "tt:expTrackAudio",
   audioStreamOpen: "tt:audioStreamOpen",
@@ -779,6 +952,7 @@ export const IPC = {
   albumDrPut: "tt:albumDrPut",
   audioDrMany: "tt:audioDrMany",
   audioStatsMany: "tt:audioStatsMany",
+  audioLoudMany: "tt:audioLoudMany",
   libraryArtByKeys: "tt:libraryArtByKeys",
   toggleMini: "tt:toggleMini",
   showMain: "tt:showMain",

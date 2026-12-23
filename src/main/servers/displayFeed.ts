@@ -41,6 +41,9 @@ export const SHOWN_SETTINGS = [
   "ambientArt",
   "motion",
   "lyrics",
+  // Liner notes' switch: off, a page's Liner Notes shows what's known locally and its hint, as the
+  // window's does (its reads answer nothing then anyway)
+  "artistInfo",
   // the audio analysis switch: off, the scenes draw nothing measured, as in the window
   "waveforms",
   // and the evidence the waveforms work on this installation, which Display's strip and the
@@ -50,6 +53,10 @@ export const SHOWN_SETTINGS = [
   // station's logo as the window's does; the requests' own switch stays with the app, which
   // answers a page's ask only with both on (lookups/radioCover)
   "radioCovers",
+  // the owner's listening switches: off, a page draws no plays, no "Your listening" and no
+  // most-played line, as the window doesn't (its reads and pushes are held back too: displayServer)
+  "listeningRecord",
+  "showListeningHistory",
   "displayFont",
   "displayHintSeen",
   "displayWaveform",
@@ -64,6 +71,9 @@ export const SHOWN_SETTINGS = [
   "displayCornerTitle",
   "displayCornerClock",
   "displayProgress",
+  "displayFormat",
+  "displaySource",
+  "displayTextSize",
   "displayCathodeFlicker",
   "displayShuffleOrder",
   "displayShuffleEvery",
@@ -180,12 +190,14 @@ const powerOf = (p: SystemPower): SystemPower => ({ power: p.power });
  * while an index was building finds the file once the index is ready, not at the next track.
  */
 export function displayIndexes(statuses: readonly MediaIndexStatus[]): MediaIndexStatus[] {
+  // a library rebuilding is named too, with the build it had, so a page keeps that build's
+  // library through the rebuild and says it is updating (hooks/useIndexPools, display/PageLibrary)
   return statuses
-    .filter((s) => s.state === "ready")
+    .filter((s) => s.state === "ready" || s.state === "building")
     .map((s) => ({
       udn: artIdOf(s.udn),
       serverName: "",
-      state: "ready",
+      state: s.state,
       strategy: null,
       tracks: 0,
       albums: 0,
@@ -236,8 +248,8 @@ export function displaySnapshot(snap: Snapshot, art: ArtRegistry): Snapshot {
   };
 }
 
-/** A screen's control line as it is sent: the queue's and the presets' pictures by id, never by
- *  address. */
+/** A screen's control line as it is sent: the queue's, the presets', the playlists' and the
+ *  favorites' pictures by id, never by address. */
 export function displayControlLine(c: DisplayControl, art: ArtRegistry): DisplayControl {
   const byId = <T extends { art: string | null }>(rows: T[] | null): T[] | null =>
     rows && rows.map((r) => ({ ...r, art: r.art ? art(r.art) : null }));
@@ -246,6 +258,7 @@ export function displayControlLine(c: DisplayControl, art: ArtRegistry): Display
     queue: byId(c.queue),
     presets: byId(c.presets),
     playlists: byId(c.playlists),
+    ...(c.favorites !== undefined ? { favorites: byId(c.favorites) } : {}),
   };
 }
 
@@ -279,6 +292,24 @@ export function displayPush(msg: PushMessage, art: ArtRegistry): PushMessage | n
       return { kind: "settings", settings: displaySettings(msg.settings) };
     case "mediaIndex":
       return { kind: "mediaIndex", statuses: displayIndexes(msg.statuses) };
+    // a name alone: the page asks for the picture again through its read
+    case "artistPicture":
+      return { kind: "artistPicture", name: msg.name };
+    // WHAT CHANGES WHILE A SCREEN READS (0.18.0): an album's DR as its last track is measured, word
+    // that a track's analysis landed (the screen reads its DRs again, as the window does), a play
+    // counted and the record re-seeded after a clear (Liner Notes' listening). Each what a page's
+    // own reads already answer (audioDrMany, playStats, listeningYear), heard as it happens.
+    case "albumDr":
+      return { kind: "albumDr", key: msg.key, entry: msg.entry };
+    case "analysisStats":
+      return { kind: "analysisStats" };
+    // a passing cover copied from the streamer: the page's big pictures ask again (lib/bestArt)
+    case "coverCaptured":
+      return { kind: "coverCaptured", key: msg.key };
+    case "playEvent":
+      return { kind: "playEvent", event: msg.event };
+    case "playStats":
+      return { kind: "playStats", data: msg.data };
     default:
       return null;
   }

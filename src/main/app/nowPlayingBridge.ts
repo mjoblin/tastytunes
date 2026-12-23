@@ -4,6 +4,7 @@ import type { StreamerCommand } from "@shared/ipc";
 import {
   cdToc,
   isCdPlayback,
+  isStationLine,
   playKindOf,
   radioTrackTitle,
   trackTitle,
@@ -28,7 +29,8 @@ import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from ".
  * - WHERE THE KEYS GO IS SAID (routeChanged): at its hello, when it goes down after one, and when
  *   it is given up on. app/mediaKeys binds the keys the old way until the hello and while it is
  *   down, and lets them go at the hello, before anything is claimed: a helper that can't run, or
- *   never says hello through the whole ladder (about two minutes), never leaves the keys dead.
+ *   never says hello through the whole ladder (about two minutes), never leaves the keys dead. On
+ *   a Mac, where a key once bound is never given back, it binds them only at the giving up.
  * - It is sent a message only when something a reader would see changed, never on a timer: the
  *   elapsed time and the rate let macOS run the clock, and a position that drifts or jumps (a seek)
  *   is sent again. A new track starts at play_state's own position: the position push is the last
@@ -40,8 +42,14 @@ import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from ".
  * - A NEW CONNECTION CLAIMS NOTHING until the streamer has said, on it, what it is playing and
  *   whether it is on: the socket's own reconnect keeps what the streamer said before the drop
  *   (after a night's sleep, last night's track).
+ * - WHERE SHOWING PLAYING TAKES THE HEADPHONES (`waitsForMusicAsked`, the Mac), it waits until the
+ *   app has been asked for music (musicAsked), and again after the computer slept (slept): opening
+ *   the app, or the lid, takes nobody's AirPods (nowPlayingRules, mayStart).
  * - A key or button from the system acts only while claimed: one in the instant after letting go
  *   (a standby) would otherwise send a toggle, which wakes the streamer.
+ * - A PLAY OR PAUSE SAID AGAIN AT ONCE IS ONE PRESS (REPEAT_MS): macOS sends the playing app a pause
+ *   several times over as its headphones leave, before the streamer has answered the first, and a
+ *   source with only a toggle (a station, AirPlay) would start and stop with each.
  * - The helper's own log lines reach the app's log, at most one a second (HELPER_LOG_MS).
  */
 
@@ -51,6 +59,8 @@ export const HELLO_MS = 5_000;
 /** How often a helper's own log line may reach the app's log: one failing at every message can't
  *  fill it. */
 const HELPER_LOG_MS = 1_000;
+/** How soon the same play or pause from the system is still the same press. */
+const REPEAT_MS = 1_000;
 const RESTARTS = [1_000, 5_000, 30_000];
 const RESTART_WINDOW_MS = 10 * 60_000;
 const MAX_RESTARTS = 5;
@@ -77,6 +87,8 @@ export interface BridgeDeps {
   claimExternal(): boolean;
   /** The built-in demo is claimed too (only the Windows smoke asks, to prove the claim). */
   claimDemo?: boolean;
+  /** Showing playing takes the headphones here (the Mac): not before the app is asked for music. */
+  waitsForMusicAsked?: boolean;
   fire(cmd: StreamerCommand): void;
   /** The Now Playing tile was clicked: the app's window forward. */
   activate(): void;
@@ -127,6 +139,8 @@ export class NowPlayingBridge {
   /** The station claimed last (its source and name), kept through a claim lost on this streamer. */
   private heldStation: string | null = null;
   private givenUp = false;
+  /** The app was asked for music since it opened, or since the computer last slept. */
+  private asked = false;
   private readonly started = new StartedHere();
   /** Whether the tile last showed playing, and its buttons: kept through a track change. */
   private shown: Pick<Info, "playing" | "can"> | null = null;
@@ -137,6 +151,8 @@ export class NowPlayingBridge {
   private track: string | null = null;
   private stalePosition: number | null | undefined = undefined;
   private helperLogAt = -Infinity;
+  /** The last command the system sent on, and when. */
+  private pressed: { name: string; at: number } | null = null;
 
   constructor(private readonly deps: BridgeDeps) {}
 
@@ -186,6 +202,20 @@ export class NowPlayingBridge {
   recalled(lit = false, station = false): void {
     this.started.recalled(this.deps.view().playState, this.deps.now(), lit, station);
     this.update();
+  }
+
+  /** TastyTunes was asked for music (device/playAsked), by whatever part of it: it may now show
+   *  playing. */
+  musicAsked(): void {
+    if (this.asked) return;
+    this.asked = true;
+    this.update();
+  }
+
+  /** The computer is going to sleep: what it wakes to is not something asked for since. A claim
+   *  that stands goes on. */
+  slept(): void {
+    this.asked = false;
   }
 
   /** The app connected to a streamer, or let one go (a socket's own reconnect is not this): a play
@@ -248,6 +278,8 @@ export class NowPlayingBridge {
       claimedSource: this.claimedSource,
       heldMs: this.holdingSince == null ? 0 : this.holdOver ? HOLD_MS : now - this.holdingSince,
       heldStation: state === "stop" && station != null && station === this.heldStation,
+      mayStart: this.asked || this.deps.waitsForMusicAsked !== true,
+      shownPlaying: this.shown?.playing === true,
     });
     if (verdict === "release-now") return this.release("now");
     if (verdict === "release-soon") {
@@ -341,7 +373,15 @@ export class NowPlayingBridge {
       t: "info",
       title,
       artist:
-        (radio ? (md?.station !== title ? md?.station : md?.artist) : md?.artist) ??
+        (radio
+          ? md?.station !== title
+            ? md?.station
+            : // the station's own line between songs goes under its name, as the window shows it,
+              // never the last song's artist left standing beside it
+              isStationLine(md?.title, md?.station, md?.artist)
+              ? md?.title
+              : md?.artist
+          : md?.artist) ??
         disc?.line2 ??
         "",
       album: md?.album ?? disc?.line3 ?? "",
@@ -517,6 +557,7 @@ export class NowPlayingBridge {
     if (kind !== "cmd") return;
     // let go (a standby a moment ago): the key is no longer the streamer's, and a toggle would wake it
     if (!this.claimed) return this.deps.log(`${name} from the system: not claimed, nothing sent`);
+    if (this.saidAgain(name)) return;
     const v = this.deps.view();
     const md = v.playState?.metadata ?? null;
     const can = transportAbilities(v.nowPlaying?.controls, md?.duration ?? null);
@@ -530,6 +571,16 @@ export class NowPlayingBridge {
       `${name}${arg ? ` ${arg}` : ""} from the system: ${cmd ? cmd.type : "nothing to do"}`,
     );
     if (cmd) this.deps.fire(cmd);
+  }
+
+  /** Whether this is the play or pause just sent on, said again; any other command is its own. */
+  private saidAgain(name: string): boolean {
+    const now = this.deps.now();
+    const last = this.pressed;
+    if ((name === "play" || name === "pause") && last?.name === name && now - last.at < REPEAT_MS)
+      return true;
+    this.pressed = { name, at: now };
+    return false;
   }
 
   /** A line of the helper's own (its errors among them), at most one a second; the same line said

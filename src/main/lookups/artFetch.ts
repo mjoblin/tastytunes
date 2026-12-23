@@ -1,6 +1,7 @@
 import { knownServerHost } from "../media/upnpBrowser";
 import { loggedFetch } from "../netlog";
-import { allowed, localOnly } from "./fetchGuard";
+import { allowed, localOnly, streamerCommand } from "./fetchGuard";
+import { askPaused, pauseOfUrl } from "./servicePause";
 import { mediaType } from "@shared/keys";
 import { pictureType } from "@shared/pictureType";
 
@@ -13,7 +14,9 @@ import { pictureType } from "@shared/pictureType";
  * a media server's the app knows (lookups/fetchGuard); an address on the internet is
  * fetched as before. A redirect is followed by hand so every hop is checked, the answer
  * must be a picture (by its type, or by its first bytes when a server calls it
- * octet-stream), and it is refused past the size limit before it is all read.
+ * octet-stream), and it is refused past the size limit before it is all read. No hop is ever a
+ * StreamMagic command, on the streamer's own trusted host least of all: a GET there acts, and a
+ * picture's address can come from outside (a server's answer, a redirect).
  * ONE HOME FOR EVERY PICTURE FETCH: the thumbnails behind the tt-art scheme fetched their
  * origin with a bare fetch, any URL, uncapped, and stored whatever came; they now come
  * through fetchPicture too, with their own limits.
@@ -33,6 +36,60 @@ export function artHostTrust(streamer: string | null): (hostname: string) => boo
 
 const MAX_REDIRECTS = 3;
 
+/**
+ * A PICTURE THAT ISN'T THERE IS REMEMBERED A WHILE (0.18.0): an internet address that answered "not
+ * there" (404, 410) is answered so again for MISS_MS without asking. A second screen asks a failed
+ * picture twice more (lib/artRetry: a failure for a moment can work on a second try), and a page
+ * can't tell a moment's failure from a cover the Cover Art Archive doesn't have: a discography of a
+ * dozen such albums sent thirty-six asks where it sent twelve, each time the row was drawn. A
+ * failure (a timeout, a 5xx, no answer) is never remembered, and neither is the local network,
+ * where the streamer's drive renumbers its pictures across a standby and an address comes back.
+ */
+const MISS_MS = 10 * 60 * 1000;
+const MISS_MAX = 2000;
+const misses = new Map<string, number>();
+function missedRecently(raw: string): boolean {
+  const at = misses.get(raw);
+  if (at == null) return false;
+  if (Date.now() - at <= MISS_MS) return true;
+  misses.delete(raw);
+  return false;
+}
+function noteMiss(raw: string): void {
+  misses.delete(raw);
+  misses.set(raw, Date.now());
+  while (misses.size > MISS_MAX) misses.delete(misses.keys().next().value!);
+}
+
+/** WHY A PICTURE DIDN'T COME (0.18.0): the last failure of each address, kept a while, so the display
+ *  server can say in its log what became of a page's pictures: "not there" (the archive's answer,
+ *  remembered as a miss) apart from a failure and its kind. Bounded, the oldest let go. A server's
+ *  own answer names the host that gave it (the hop's, past any redirect), so the log says whether
+ *  the streamer or a service answered. */
+export type PictureMiss =
+  | "not there"
+  | "refused"
+  | "out of time"
+  | "unreachable"
+  | "not allowed"
+  | "not a picture"
+  | "too big"
+  | `answered ${number} by ${string}`
+  | "other";
+const FAILURES_MAX = 500;
+const failures = new Map<string, PictureMiss>();
+function noteFailure(raw: string, kind: PictureMiss): null {
+  failures.delete(raw);
+  failures.set(raw, kind);
+  while (failures.size > FAILURES_MAX) failures.delete(failures.keys().next().value!);
+  return null;
+}
+
+/** Why the picture at `raw` didn't come the last time it was asked, or null when nothing failed. */
+export function whyMissing(raw: string): PictureMiss | null {
+  return missedRecently(raw) ? "not there" : (failures.get(raw) ?? null);
+}
+
 export interface PictureLimits {
   maxBytes: number;
   timeoutMs: number;
@@ -43,37 +100,204 @@ export interface PictureLimits {
   logged: boolean;
 }
 
-/** A picture from `raw`, checked at every hop, capped, and typed; null for anything else. */
+type Picture = { bytes: Buffer; type: string };
+
+/** A release's scan at its reading size, by its address (lookups/releaseArt's `url`): not its 250 px
+ *  thumbnail, nor a cover by its release group. */
+const ARCHIVE_SCAN = /\/release\/[0-9a-f-]{36}\/\d+(?:-(?:500|1200|large))?\.\w+$/i;
+/** How long a scan may take: the archive can be ten seconds and more before it sends the first
+ *  byte, and someone is looking at the page it goes on. */
+const SCAN_TIME_MS = 30_000;
+
+/** How long the picture at `raw` may take: `usual`, but for a scan from the archive. */
+export function pictureTimeMs(raw: string, usual: number): number {
+  const url = URL.canParse(raw) ? new URL(raw) : null;
+  return url && pauseOfUrl(url) === "caa" && ARCHIVE_SCAN.test(url.pathname) ? SCAN_TIME_MS : usual;
+}
+
+/**
+ * A STREAMER'S PASSING COVER, ASKED FOR ONCE AND HELD (0.18.0): an AirPlay or cast track's cover
+ * comes from an address the streamer serves for that track only (lookups/recentArt), and its small
+ * server answers it unreliably. It answers 500 for the cover being left while a track changes (the
+ * first frame of a new track still names it), then 400 once it is retired, and for stretches of a
+ * session it answers 500 to most asks for the current cover too, while an ask a moment later gets
+ * it. Every surface used to ask on its own (the window's thumbnails, the macOS tile, each second
+ * screen's cover, the log's copy a second on), and a second screen that lost showed no cover for
+ * the track. So main asks once, the moment the address arrives (holdPicture, from the device
+ * manager), and again a few times a beat apart while the server answers with an error rather
+ * than "gone" (HOLD_RETRY_MS); every fetchPicture of a held address waits on that one answer
+ * instead of asking the streamer. The last HELD_MAX are kept: a page opened mid-track, and an ask
+ * for the cover being left while the track changes, are answered from them.
+ */
+const HELD_MAX = 4;
+/** When a held ask that failed is made again: about twenty seconds in all. */
+export const HOLD_RETRY_MS = [700, 2_000, 5_000, 12_000] as const;
+const HOLD_LIMITS: PictureLimits = { maxBytes: 16 * 1024 * 1024, timeoutMs: 8_000, logged: false };
+const held = new Map<string, Promise<Picture | null>>();
+
+/** Ask for a passing cover now and hold the answer for every later fetchPicture of `raw`. */
+export function holdPicture(raw: string, trusted: (hostname: string) => boolean): void {
+  const have = held.get(raw);
+  if (have) {
+    held.delete(raw);
+    held.set(raw, have);
+    return;
+  }
+  const ask = async (): Promise<Picture | null> => {
+    for (let n = 0; ; n++) {
+      const got = await fetchOnce(raw, trusted, HOLD_LIMITS).catch(() => null);
+      if (got) return got;
+      // a retired address (400, 404) never comes back; an error or no answer may, a beat on
+      const why = failures.get(raw) ?? "";
+      if (n >= HOLD_RETRY_MS.length || /^(answered 4\d\d|not there|not allowed)/.test(why))
+        return null;
+      await new Promise((r) => setTimeout(r, HOLD_RETRY_MS[n]).unref?.());
+    }
+  };
+  const answer: Promise<Picture | null> = ask().then((got) => {
+    // a hold that came to nothing lets go, so the address is asked as any other
+    if (!got && held.get(raw) === answer) held.delete(raw);
+    return got;
+  });
+  held.set(raw, answer);
+  while (held.size > HELD_MAX) held.delete(held.keys().next().value!);
+}
+
+/** The held answer, or null once `ms` has passed without one. */
+function heldWithin(answer: Promise<Picture | null>, ms: number): Promise<Picture | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<null>((r) => {
+    timer = setTimeout(() => r(null), ms);
+    timer.unref?.();
+  });
+  return Promise.race([answer, late]).finally(() => clearTimeout(timer));
+}
+
+/** A picture from `raw`, checked at every hop, capped, and typed; null for anything else. A held
+ *  passing cover (holdPicture) is the held answer, never a second ask of the streamer. */
 export async function fetchPicture(
   raw: string,
   trusted: (hostname: string) => boolean,
   limits: PictureLimits,
-): Promise<{ bytes: Buffer; type: string } | null> {
+): Promise<Picture | null> {
+  const hold = held.get(raw);
+  if (hold) {
+    let url: URL;
+    try {
+      url = new URL(raw);
+    } catch {
+      return null;
+    }
+    if (!(await allowed(url, trusted))) return noteFailure(raw, "not allowed");
+    const got = await heldWithin(hold, limits.timeoutMs);
+    if (got && got.bytes.length > limits.maxBytes) return noteFailure(raw, "too big");
+    if (got || held.get(raw) === hold) return got;
+    // the hold came to nothing and let go: asked as any other
+  }
+  return fetchOnce(raw, trusted, limits);
+}
+
+/** One picture fetch, as fetchPicture's callers knew it before a cover could be held. */
+async function fetchOnce(
+  raw: string,
+  trusted: (hostname: string) => boolean,
+  limits: PictureLimits,
+): Promise<Picture | null> {
   let url: URL;
   try {
     url = new URL(raw);
   } catch {
     return null;
   }
+  // an internet address that said "not there" a moment ago says so again, unasked
+  if (missedRecently(raw)) return null;
+  // the internet only: not a local address, and not a host the caller trusts as the streamer's or
+  // a media server's (a dotted local name, a .lan or a router's own domain, isn't a local address)
+  const outside = !localOnly(url.hostname) && !trusted(url.hostname);
+  const miss = (kind: PictureMiss): null => noteFailure(raw, kind);
+  try {
+    const got = await fetchHops(raw, url, trusted, limits, outside, miss);
+    // a picture that came forgets an earlier failure
+    if (got) failures.delete(raw);
+    return got;
+  } catch (e) {
+    const name = (e as Error)?.name;
+    miss(name === "TimeoutError" || name === "AbortError" ? "out of time" : "unreachable");
+    throw e;
+  }
+}
+
+/**
+ * One request, asked again when its connection wasn't made in time: fetch gives a connection ten
+ * seconds, its secure handshake included, however long the request itself may take, and the
+ * archive's handshake alone can pass that. Until the picture's own time is up, so a picture given
+ * less than ten seconds is never asked for twice.
+ */
+async function connected(send: () => Promise<Response>, signal: AbortSignal): Promise<Response> {
+  for (;;) {
+    try {
+      return await send();
+    } catch (e) {
+      const cause = (e as { cause?: { code?: string } } | null)?.cause;
+      if (cause?.code !== "UND_ERR_CONNECT_TIMEOUT" || signal.aborted) throw e;
+    }
+  }
+}
+
+/** The hops of one picture fetch (fetchPicture), each failure said by its kind (`miss`). */
+async function fetchHops(
+  raw: string,
+  start: URL,
+  trusted: (hostname: string) => boolean,
+  limits: PictureLimits,
+  outside: boolean,
+  miss: (kind: PictureMiss) => null,
+): Promise<{ bytes: Buffer; type: string } | null> {
+  let url = start;
   const signal = AbortSignal.timeout(limits.timeoutMs);
+  const deadline = Date.now() + limits.timeoutMs;
   const init: RequestInit = { signal, redirect: "manual", headers: limits.headers };
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!(await allowed(url, trusted))) return null;
+    if (streamerCommand(url) || !(await allowed(url, trusted))) return miss("not allowed");
+    const here = url;
     // a hop that leaves the local network is always logged: the requests console lists every
-    // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it)
-    const res =
-      limits.logged || !localOnly(url.hostname)
-        ? await loggedFetch("art", url.href, init)
-        : await fetch(url, init);
+    // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it). A hop
+    // to the Cover Art Archive keeps its pause (lookups/servicePause): a row of covers is a burst
+    // it refuses in part with a 429, which waited out is a picture, and read as "not there" was a
+    // plain disc until the row was drawn again
+    const res = await askPaused(
+      pauseOfUrl(here),
+      () =>
+        connected(
+          () =>
+            limits.logged || !localOnly(here.hostname)
+              ? loggedFetch("art", here.href, init)
+              : fetch(here, init),
+          signal,
+        ),
+      // a wait leaves a second of the fetch's own time for the picture itself
+      { waitMs: () => deadline - Date.now() - 1_000 },
+    );
+    if (!res) return miss("refused");
     if (res.status >= 300 && res.status < 400) {
       const next = res.headers.get("location");
-      if (!next) return null;
+      if (!next) return miss("other");
       url = new URL(next, url);
       continue;
     }
-    if (!res.ok || !res.body) return null;
+    if (!res.ok || !res.body) {
+      if (res.status === 404 || res.status === 410) {
+        if (outside) noteMiss(raw);
+        return miss("not there");
+      }
+      return miss(
+        res.status === 429 || res.status === 503
+          ? "refused"
+          : `answered ${res.status} by ${here.hostname}`,
+      );
+    }
     const length = Number(res.headers.get("content-length") ?? 0);
-    if (length > limits.maxBytes) return null;
+    if (length > limits.maxBytes) return miss("too big");
     const chunks: Uint8Array[] = [];
     let total = 0;
     const reader = res.body.getReader();
@@ -84,27 +308,27 @@ export async function fetchPicture(
       total += value.byteLength;
       if (total > limits.maxBytes) {
         await reader.cancel();
-        return null;
+        return miss("too big");
       }
       chunks.push(value);
     }
     const bytes = Buffer.concat(chunks);
     const declared = mediaType(res.headers.get("content-type"));
     const type = declared.startsWith("image/") ? declared : pictureType(bytes);
-    if (!type) return null;
+    if (!type) return miss("not a picture");
     return { bytes, type };
   }
-  return null;
+  return miss("other");
 }
 
-/** The renderer's ask: a picture as a data URL, small and quick. */
+/** The renderer's ask: a picture as a data URL, small and quick, a scan given its own time. */
 export async function fetchArtDataUrl(
   raw: string,
   trusted: (hostname: string) => boolean,
 ): Promise<{ dataUrl: string } | null> {
   const got = await fetchPicture(raw, trusted, {
     maxBytes: 3_000_000,
-    timeoutMs: 5000,
+    timeoutMs: pictureTimeMs(raw, 5000),
     logged: true,
   });
   return got ? { dataUrl: `data:${got.type};base64,${got.bytes.toString("base64")}` } : null;

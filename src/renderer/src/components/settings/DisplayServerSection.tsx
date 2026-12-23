@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
-import { screenCode, type DisplayScreen, type DisplayScreens } from "@shared/displayControl";
+import {
+  screenCode,
+  twinned,
+  type DisplayScreen,
+  type DisplayScreens,
+} from "@shared/displayControl";
 import type { DisplayStatus } from "@shared/ipc";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { HeaderChip } from "@/components/chrome/Chrome";
+import { LinerHint } from "@/components/liner/LinerHint";
+import { useKeySaved } from "@/components/liner/useKeySaved";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { QrCode } from "@/components/settings/QrCode";
 import { maskedAddress } from "@/lib/displayAddress";
@@ -62,7 +69,7 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
       <div data-display-server className="space-y-3">
         <Toggle
           label="Second screen"
-          hint="Show full-screen display mode in a web browser on a tablet or another computer on your network. Each screen can have its own scene and settings. Lyrics are looked up for each track, as on this computer."
+          hint="Show full-screen display mode in a web browser on a tablet, phone or another computer on your network. Each second screen keeps its own scene and settings."
           checked={on}
           onChange={(enabled) =>
             void save({ displayServer: { ...settings.displayServer, enabled } })
@@ -99,7 +106,8 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
             <div className="flex items-center justify-between gap-4">
               <div className="text-[11.5px] text-faint max-w-sm space-y-1">
                 <p>
-                  Open this address once on each screen. Anyone who has it can see what's playing.
+                  Open this address once on each screen. Anyone who has it can see what's playing,
+                  browse your library and read its Liner Notes.
                 </p>
                 {FIREWALL && <p data-display-firewall>{FIREWALL}</p>}
               </div>
@@ -118,14 +126,13 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
               <div className="flex items-center gap-4 pt-1">
                 <QrCode text={status.url} label="QR code for the display's address" />
                 <div className="text-[11.5px] text-faint max-w-[16rem] space-y-2">
-                  <p>Point the tablet's camera at the QR code to open the address.</p>
-                  <p>Turn off auto-lock on the tablet to keep its screen on.</p>
+                  <p>To add a second screen, scan the QR code with the device's camera.</p>
                   <p>
                     For a full-screen app with no browser bars, add it to the Home Screen from the
                     browser's Share menu.
                   </p>
                   <p>
-                    If the address stops working after a restart, give this computer a fixed address
+                    If the address stops working after a restart, give your computer a fixed address
                     in your router.
                   </p>
                 </div>
@@ -147,9 +154,27 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
             />
           </SettingRow>
         )}
+        {on && <ConnectionsHint notesOn={settings.artistInfo} />}
       </div>
     </SettingsCard>
   );
+}
+
+/**
+ * WHAT SECOND SCREENS COULD SHOW (0.18.0-rc.2): Liner Notes and its pictures on a second screen
+ * come from Settings › Connections, as in the window, so the card ends on the Liner Notes hint the
+ * Gallery would show (LinerHint, the same hint and put away with it): Liner notes off, else no
+ * fanart.tv key, said for second screens. Nothing while both are there.
+ */
+function ConnectionsHint({ notesOn }: { notesOn: boolean }): React.JSX.Element | null {
+  const fanart = useKeySaved("fanartKey");
+  if (!notesOn) return <LinerHint id="notes-off" after="to show Liner Notes on second screens." />;
+  return fanart === false ? (
+    <LinerHint
+      id="fanart"
+      after="for backdrops, album discs and many more artist logos on second screens."
+    />
+  ) : null;
 }
 
 /** What a New address says in the card (NewAddress). */
@@ -217,7 +242,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
         <div className="pl-4 ml-1 border-l-2 border-edge/50 space-y-2">
           <Toggle
             label="Volume buttons"
-            hint="Change the volume one step for each tap, up to the volume limit (when the streamer reports its level)."
+            hint="Change the volume from second screens, up to the volume limit."
             checked={settings.displayControlVolume}
             onChange={(displayControlVolume) => void save({ displayControlVolume })}
           />
@@ -228,7 +253,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
           )}
           <Toggle
             label="Presets, playlists and power"
-            hint="Play presets and playlists from these screens, set the sleep timer, and put the streamer in standby or wake it."
+            hint="Play presets, playlists, albums and favorites from second screens, set the sleep timer, and put the streamer in standby or wake it."
             checked={settings.displayControlPresets}
             onChange={(displayControlPresets) => void save({ displayControlPresets })}
           />
@@ -239,7 +264,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
           <div className="text-[12px] text-dim">Screens</div>
           <div className="flex flex-col gap-2">
             {screens.map((s) => (
-              <ScreenRow key={s.id} screen={s} />
+              <ScreenRow key={s.id} screen={s} code={twinned(s.id, screens)} />
             ))}
           </div>
         </div>
@@ -248,7 +273,14 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
   );
 }
 
-function ScreenRow({ screen }: { screen: DisplayScreen }): React.JSX.Element {
+function ScreenRow({
+  screen,
+  code,
+}: {
+  screen: DisplayScreen;
+  /** Another screen shares its name: its short code tells the two apart (twinned). */
+  code: boolean;
+}): React.JSX.Element {
   return (
     <div
       data-display-screen={screen.id}
@@ -256,10 +288,11 @@ function ScreenRow({ screen }: { screen: DisplayScreen }): React.JSX.Element {
     >
       <div className="min-w-0 flex-1">
         <div className="truncate text-[12.5px] text-ink">{screen.name}</div>
-        {/* the code its page showed while it asked, as the app's prompt showed it */}
+        {/* the code its page showed while it asked, as the app's prompt showed it, where another
+            screen shares its name */}
         <div className="text-[11.5px] text-faint">
-          {screen.allowed ? "Allowed" : "Not allowed"} · Code {screenCode(screen.id)} · First asked{" "}
-          {fmtRelative(screen.firstSeen)}
+          {screen.allowed ? "Allowed" : "Not allowed"}
+          {code && ` · Code ${screenCode(screen.id)}`} · First asked {fmtRelative(screen.firstSeen)}
         </div>
       </div>
       {!screen.allowed && (

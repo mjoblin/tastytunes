@@ -1,0 +1,126 @@
+import { albumVolume, type AppSettings, type MediaNode, nameSortKey } from "@shared/model";
+import { compareRecentlyAdded } from "@shared/recentlyAdded";
+import { nameKey } from "@shared/keys";
+
+/**
+ * THE ALBUMS' ORDER AND THEIR TILES (0.18.0, moved out of the Albums lens when a second screen's
+ * Library took the same grid): one home for how albums sort and how a box set's volumes fold into
+ * one tile, for the window's Albums view and the page's alike.
+ */
+
+export type AlbumSort = AppSettings["lensAlbumsSort"];
+
+/** What a sort may read beyond the album itself: its DR and loudness (the analysis) and its
+ *  listening record. A sort whose facts are missing puts every album level, then by title. */
+export interface AlbumFacts {
+  dr?(n: MediaNode): { dr?: number | null; lufs?: number | null } | null | undefined;
+  play?(n: MediaNode): { plays: number; lastAt: number | null; whole: number };
+}
+
+const NO_PLAY = { plays: 0, lastAt: null, whole: 0 };
+
+/** The comparator for a sort, before any reversal. */
+export function albumComparator(
+  sort: AlbumSort,
+  facts: AlbumFacts = {},
+): (a: MediaNode, b: MediaNode) => number {
+  const playOf = (n: MediaNode): { plays: number; lastAt: number | null; whole: number } =>
+    facts.play?.(n) ?? NO_PLAY;
+  const drOf = (n: MediaNode): { dr?: number | null; lufs?: number | null } | null | undefined =>
+    facts.dr?.(n);
+  return (a, b) => {
+    if (sort === "artist")
+      return (
+        nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
+        // within an artist, a shelf's order: earliest first, the undated after, then by title
+        (a.year ?? "￿").localeCompare(b.year ?? "￿") ||
+        a.title.localeCompare(b.title)
+      );
+    if (sort === "added") return compareRecentlyAdded(a, b);
+    if (sort === "year")
+      return (b.year ?? "").localeCompare(a.year ?? "") || a.title.localeCompare(b.title);
+    if (sort === "dr") {
+      // analyzed albums first, most dynamic leading; the rest alphabetical
+      const d = (n: MediaNode): number => drOf(n)?.dr ?? -1;
+      return d(b) - d(a) || a.title.localeCompare(b.title);
+    }
+    if (sort === "loudness") {
+      // measured albums first, loudest leading; unmeasured alphabetical after
+      const l = (n: MediaNode): number => drOf(n)?.lufs ?? -1000;
+      return l(b) - l(a) || a.title.localeCompare(b.title);
+    }
+    // the record's sorts: most recent / most played first, unplayed last
+    if (sort === "lastPlayed")
+      return (playOf(b).lastAt ?? 0) - (playOf(a).lastAt ?? 0) || a.title.localeCompare(b.title);
+    if (sort === "plays")
+      return playOf(b).plays - playOf(a).plays || a.title.localeCompare(b.title);
+    if (sort === "wholeListens")
+      return (
+        playOf(b).whole - playOf(a).whole ||
+        playOf(b).plays - playOf(a).plays ||
+        a.title.localeCompare(b.title)
+      );
+    return a.title.localeCompare(b.title) || (a.serverName ?? "").localeCompare(b.serverName ?? "");
+  };
+}
+
+/** Albums in a sort's order, reversed when asked. */
+export function sortAlbums(
+  list: readonly MediaNode[],
+  sort: AlbumSort,
+  reversed = false,
+  facts: AlbumFacts = {},
+): MediaNode[] {
+  const sorted = [...list].sort(albumComparator(sort, facts));
+  return reversed ? sorted.reverse() : sorted;
+}
+
+/** One tile of the grid: an album, or a box set's volumes under its first. */
+export interface AlbumTile {
+  node: MediaNode;
+  set?: { base: string; volumes: MediaNode[] };
+}
+
+/**
+ * Box sets (2026-08-24): volume siblings (same parsed base and artist, two or more members with
+ * trailing Disc/Vol/Part markers) collapse to ONE tile at the first member's position, ordered by
+ * volume. Two same-titled EDITIONS never match (no marker). The tile opens volume 1; the album
+ * header's set line walks the rest.
+ */
+export function albumTiles(shown: readonly MediaNode[]): AlbumTile[] {
+  const setKey = (n: MediaNode, base: string): string =>
+    `${nameKey(base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}`;
+  const groups = new Map<string, MediaNode[]>();
+  for (const n of shown) {
+    const v = albumVolume(n.title);
+    if (!v) continue;
+    const k = setKey(n, v.base);
+    const list = groups.get(k);
+    if (list) list.push(n);
+    else groups.set(k, [n]);
+  }
+  const seen = new Set<string>();
+  const out: AlbumTile[] = [];
+  for (const n of shown) {
+    const v = albumVolume(n.title);
+    const k = v ? setKey(n, v.base) : null;
+    const g = k ? groups.get(k) : undefined;
+    if (!v || !k || !g || g.length < 2) {
+      out.push({ node: n });
+      continue;
+    }
+    if (seen.has(k)) continue;
+    seen.add(k);
+    const volumes = [...g].sort(
+      (a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0),
+    );
+    out.push({ node: volumes[0], set: { base: v.base, volumes } });
+  }
+  return out;
+}
+
+/** A name's letter on an A-Z rail ("The Cure" files under C; anything not a letter under #). */
+export const letterOf = (name: string): string => {
+  const c = nameSortKey(name)[0]?.toUpperCase() ?? "#";
+  return c >= "A" && c <= "Z" ? c : "#";
+};

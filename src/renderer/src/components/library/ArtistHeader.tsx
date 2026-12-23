@@ -9,6 +9,7 @@ import {
   ArtistLogoMark,
   ArtistPageFacts,
   useArtistAbout,
+  useShownLogo,
 } from "@/components/media/ArtistAbout";
 import { ArtImage } from "@/components/media/ArtImage";
 import { HeaderArt } from "@/components/library/HeaderArt";
@@ -26,6 +27,7 @@ import { artistPictureItems } from "@/lib/mediaMenus";
 import { cx, fmtCount } from "@/lib/format";
 import { menuAt } from "@/lib/menuAt";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
 
 /**
  * THE ARTIST PAGE'S HEADER (0.11.0: the artist's picture in place of a grey square with a disc),
@@ -79,6 +81,7 @@ export function ArtistHeader({
   const chosen = useArtistChoice(name);
   const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
   const { status, info } = useArtistAbout(name, true);
+  const logo = useShownLogo(name);
   const photo = lookups ? (info?.image ?? null) : null;
   // a slow lookup (MusicBrainz takes one request a second) stops being waited for
   const [waitedOut, setWaitedOut] = useState<string | null>(null);
@@ -203,10 +206,25 @@ export function ArtistHeader({
         <ArtistLogoMark name={name} height={26} maxWidth={280} />
         <div className="space-y-0.5">
           <div className="flex items-start gap-3">
-            <div className="min-w-0 flex-1 font-display font-bold text-[24px] tracking-tight leading-tight">
+            {/* with their logo above, the name is a caption under it, not a second title */}
+            <div
+              className={cx(
+                "min-w-0 flex-1",
+                logo
+                  ? "text-[14px] font-semibold leading-snug text-dim"
+                  : "font-display font-bold text-[24px] tracking-tight leading-tight",
+              )}
+              data-artist-name
+            >
               {name}
             </div>
-            <div className="flex h-[30px] shrink-0 items-center">
+            {/* the way into Liner Notes before the links out, which keep the column's edge */}
+            <div className="flex h-[30px] shrink-0 items-center gap-1.5">
+              <LinerNotesButton
+                hold={{ artist: name }}
+                size={14}
+                className="grid h-8 w-8 place-items-center motion-safe:active:scale-90"
+              />
               <ArtistLinks name={name} />
             </div>
           </div>

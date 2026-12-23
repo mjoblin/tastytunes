@@ -29,6 +29,13 @@ import { recallSignature } from "../device/recallWatch";
  * - NEVER A PLAY THE KEYS CAN'T STEER: a play that offers no play, pause, next or previous (an
  *   input such as AirPlay waiting, the TV, analog) is never claimed, even started here: claiming
  *   it would take the keys from another app and give nothing back.
+ * - ON A MAC, NEVER SHOWN AS PLAYING UNASKED (`mayStart`): to macOS an app that says it is playing
+ *   is playing sound here, so AirPods in use on a phone switch to the Mac, and nothing that takes
+ *   the keys avoids it (tried: every playback state, rate and media type). So a play already going
+ *   when the app opens or the Mac wakes, or one resumed from elsewhere, is left alone until
+ *   TastyTunes is asked for music (device/playAsked). A claim shown paused takes neither the
+ *   AirPods nor another app's keys, so a paused streamer is claimed as ever, its next key resuming
+ *   it; and a claim already showing playing goes on.
  * - A HELD CLAIM IS SHORT: while claimed, a moment with no title or no controls (a track change's
  *   lag) keeps the claim, but only on the source it was claimed on and for HOLD_MS; a move to
  *   another source, or a lag that outlasts it, lets go.
@@ -70,6 +77,11 @@ export interface ClaimInputs {
   /** A stopped station that is the one last claimed, the claim lost to a reconnect, the helper
    *  starting again or the setting turned off and on, on the same streamer. */
   heldStation: boolean;
+  /** A claim may begin to show playing: TastyTunes was asked for music since it opened (or the Mac
+   *  woke), or this system switches no headphones for it. */
+  mayStart: boolean;
+  /** The claim shows playing now. */
+  shownPlaying: boolean;
 }
 
 export function nowPlayingVerdict(i: ClaimInputs): NowPlayingVerdict {
@@ -96,7 +108,9 @@ export function nowPlayingVerdict(i: ClaimInputs): NowPlayingVerdict {
     i.kind === "radio" ||
     i.startedHere ||
     (i.kind === "external" && i.claimExternal);
-  return ours ? "claim" : "release-now";
+  if (!ours) return "release-now";
+  const starts = i.state !== "pause" && !(i.claimed && i.shownPlaying);
+  return starts && !i.mayStart ? "release-now" : "claim";
 }
 
 /**

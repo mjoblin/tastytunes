@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { tt } from "@/api";
 import { toggleInfo } from "@/lib/infoHotkey";
 import { infoBack, infoForward, stepInfo } from "@/lib/infoSteps";
-import { modalHasKeyboard } from "@/lib/keyboardOwner";
+import { modalHasKeyboard, spacePresses } from "@/lib/keyboardOwner";
 import { releaseKeyboard } from "@/lib/inputModality";
 import { useStore, type Screen } from "@/store";
 import { SCREENS, IS_MAC } from "@/lib/screens";
@@ -174,17 +174,9 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
       ) {
         return;
       }
-      // SPACE ON A FOCUSED CONTROL PRESSES THE CONTROL, nothing else. Native
-      // buttons activate on space, and the row-divs carry role="button" with
-      // their own space handler — but a window-level listener hears the
-      // keydown regardless (preventDefault doesn't stop bubbling), so one
-      // press played the focused row AND toggled playback underneath it. The
-      // panel made this easy to hit (every row is focusable and clicking one
-      // leaves it focused); the same collision existed on every surface.
-      // Space only: arrows and letters stay global — a focused button has no
-      // use for them, and yielding those would kill volume/seek for as long
-      // as any control held focus.
-      if (e.key === " " && target?.matches('button, [role="button"], a[href], summary')) return;
+      // a focused control's own (lib/keyboardOwner): the panel made one press playing the focused
+      // row and toggling playback under it easy to hit, every row being focusable
+      if (spacePresses(e)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       const s = useStore.getState();
@@ -199,7 +191,7 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
           else if (s.tipsOpen) s.setTipsOpen(false);
           else if (s.infoOpen) s.setInfoOpen(false);
           else if (s.lyricsOpen) s.setLyricsOpen(false);
-          else if (s.artistOpen) s.setArtistOpen(false);
+          else if (s.streamOpen) s.setStreamOpen(false);
           else if (s.displayMode) s.setDisplayMode(false);
           else if (s.diagnosticsOpen) s.setDiagnosticsOpen(false);
           // nothing to close: Escape lets go of the keyboard, as a click does (lib/inputModality),

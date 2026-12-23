@@ -3,6 +3,7 @@
 // bridge's history_summary and history_top all read statsFor — one home for
 // every number, so an agent's answer is the screen's. Pure over the events.
 import { type ListeningEvent, type ListeningPlayEvent, isHiRes, isListen, playKey } from "./model";
+import { radioTrackTitle } from "./smoip";
 
 /**
  * The listening record's FIGURES (0.8.0, the Stats round) — one home, pure.
@@ -178,6 +179,9 @@ export function statsFor(
   let radioSongs = 0;
   for (const e of events) {
     if (period && (e.at < period.from || e.at >= period.to)) continue;
+    // a station's own line, recorded before it was known for one (smoip radioTrackTitle), is no
+    // song heard
+    if (e.kind === "radio-track" && radioTrackTitle(e) == null) continue;
     const secs = secondsOf(e);
     if (secs > 0) {
       const d = dayStartOf(e.at);

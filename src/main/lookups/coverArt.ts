@@ -8,43 +8,81 @@
 // cover, or no MB match at all), so an artless album is not re-asked on
 // every render. Gated by settings.artistInfo at the IPC layer, like the
 // context lookups themselves.
+import { join } from "node:path";
+import { app } from "electron";
 import { fetchAlbumInfo } from "./albumInfo";
-import { DiskCache } from "./diskCache";
-import { loggedFetch } from "../netlog";
+import { registerCache } from "./diskCache";
+import { EntryStore } from "./entryStore";
+import { archiveFetch, CAA } from "./servicePause";
 import { albumInfoKnown, albumKey } from "./albumInfo";
+import { missStands } from "./missLife";
 
-export const CAA = process.env["TASTYTUNES_CAA_URL"] ?? "https://coverartarchive.org";
-/** Bounded low: entries are whole images as data URLs (~100 KB each). */
-const CACHE_MAX = 120;
-const cache = new DiskCache<string | null>("coverart", CACHE_MAX);
+/** A cover (a data URL, about 90 KB) or a settled none, dated. */
+type Kept = string | { none: number };
+const isKept = (v: unknown): v is Kept =>
+  (typeof v === "string" && v.startsWith("data:")) ||
+  typeof (v as { none?: unknown } | null)?.none === "number";
+/** A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 120 in one file of 6 MB, rewritten whole on
+ *  every answer, and full, its nones crowding out its covers, while a month of listening named
+ *  some 700 albums and an AirPlay play's cover past the streamer (passingCover) asks here too. No
+ *  size setting: Settings' cache row counts it and clears it. The old file's covers and nones move
+ *  over on the first read. */
+export const COVER_ART_MAX = 600;
+const cache = new EntryStore<Kept, null>({
+  dir: () => join(app.getPath("userData"), "cache"),
+  name: "coverart",
+  cap: COVER_ART_MAX,
+  summarize: () => null,
+  legacyFile: "coverart.json",
+  fromLegacy: (v) => (v === null ? { none: 0 } : v),
+  isValue: isKept,
+});
+registerCache(cache);
+const NONE = (): Kept => ({ none: Date.now() });
+
+/** The album's kept answer: its cover, null for a settled none, undefined for nothing to go on. */
+function keptCover(artist: string, album: string): string | null | undefined {
+  const kept = cache.get(albumKey(artist, album));
+  if (kept == null) return undefined;
+  if (typeof kept === "string") return kept;
+  // a none past its life is no verdict: a new release's cover reaches the archive late
+  if (!missStands(kept.none)) return undefined;
+  // A MISS HERE IS ONLY A VERDICT IF THE ALBUM CACHE HAS ONE TOO. Until
+  // 2026-09-12 a null from fetchAlbumInfo was mirrored as a definitive miss
+  // whether it was "MB knows no such album" or "the search never got an
+  // answer" (a 503, a timeout), so one bad second became a permanent blank
+  // (found on the History screen's Elsewhere art: albums absent from the
+  // album cache, null here). A none without an album verdict is that
+  // residue, and is asked again.
+  return albumInfoKnown(artist, album) ? null : undefined;
+}
+
+/** Whether the album's cover has a verdict: a cover kept, or a definitive none (MusicBrainz knows
+ *  no such album, or the archive has no cover for it). A null fetchCoverArt answered without one is
+ *  a failed ask (MusicBrainz busy, the archive slow), worth asking again. */
+export function coverArtSettled(artist: string, album: string): boolean {
+  return keptCover(artist, album) !== undefined;
+}
 
 export async function fetchCoverArt(artist: string, album: string): Promise<string | null> {
   const key = albumKey(artist, album);
-  if (cache.has(key)) {
-    const hit = cache.get(key) ?? null;
-    // A MISS HERE IS ONLY A VERDICT IF THE ALBUM CACHE HAS ONE TOO. Until
-    // 2026-09-12 a null from fetchAlbumInfo was mirrored as a definitive miss
-    // whether it was "MB knows no such album" or "the search never got an
-    // answer" (a 503, a timeout), so one bad second became a permanent blank
-    // (found on the History screen's Elsewhere art: albums absent from the
-    // album cache, null here). A null without an album verdict is that
-    // residue, and is asked again.
-    if (hit != null || albumInfoKnown(artist, album)) return hit;
-  }
+  const known = keptCover(artist, album);
+  if (known !== undefined) return known;
   const info = await fetchAlbumInfo(artist, album, false);
   const mbid = info?.musicbrainzUrl?.split("/").at(-1) ?? null;
   if (mbid == null) {
     // fetchAlbumInfo caches its own definitive misses: mirror its verdict only
     // when it reached one, a search that failed is nobody's verdict
-    if (albumInfoKnown(artist, album)) cache.set(key, null);
+    if (albumInfoKnown(artist, album)) cache.set(key, NONE());
     return null;
   }
   try {
-    const res = await loggedFetch("caa", `${CAA}/release-group/${mbid}/front-500`, {
+    const res = await archiveFetch(`${CAA}/release-group/${mbid}/front-500`, {
       signal: AbortSignal.timeout(10_000),
     });
+    if (!res) return null; // the archive's pause too long to wait out: asked next time
     if (res.status === 404) {
-      cache.set(key, null); // definitive: MB knows the album, the archive has no cover
+      cache.set(key, NONE()); // definitive: MB knows the album, the archive has no cover
       return null;
     }
     if (!res.ok) return null; // transient — retry next time, never cached

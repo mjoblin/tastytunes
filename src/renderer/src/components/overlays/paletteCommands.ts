@@ -52,7 +52,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { systemTheme } from "@/hooks/useTheme";
 import { activeSourceId, controlSet, deriveNowPlaying } from "@/lib/format";
-import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools } from "@/lib/screens";
+import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools, screenIcon } from "@/lib/screens";
 import { toggleInfo } from "@/lib/infoHotkey";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
@@ -152,8 +152,7 @@ export type CommandContext = Pick<
   | "setInfoOpen"
   | "setDisplayMode"
   | "setLyricsOpen"
-  | "setArtistOpen"
-  | "setContextTab"
+  | "openLinerNotes"
   | "systemPower"
   | "sources"
   | "presets"
@@ -189,8 +188,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     setInfoOpen,
     setDisplayMode,
     setLyricsOpen,
-    setArtistOpen,
-    setContextTab,
+    openLinerNotes,
     systemPower,
     sources,
     presets,
@@ -354,7 +352,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
         label: p.name,
         group: "Presets",
         hint: `Preset ${p.id}`,
-        icon: Radio,
+        icon: screenIcon("presets"),
         keywords: "recall station",
         run: () => void tt.command({ type: "recallPreset", presetId: p.id as number }),
       });
@@ -518,11 +516,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: UserRound,
         keywords: "artist bio wikipedia musicbrainz context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("artist");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "artist"),
       });
     }
     // Heart the current track — same content-only entry as the Now Playing
@@ -560,11 +555,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: Disc3,
         keywords: "album release year label credits context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("album");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "album"),
       });
     }
     if (settings.artistInfo && !npMeta.isRadio && npMeta.subtitle && npMeta.title) {
@@ -574,11 +566,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
         group: "View",
         icon: AudioLines,
         keywords: "track credits performers musicians personnel writers context",
-        run: () => {
-          setScreen("now-playing");
-          setContextTab("track");
-          setArtistOpen(true);
-        },
+        // the notes' home, Liner Notes, following the music on its own tab
+        run: () => openLinerNotes(null, "track"),
       });
     }
   }
@@ -732,8 +721,8 @@ export function buildCommands(ctx: CommandContext): Command[] {
       "settings ai agents mcp tools model context protocol action links url scheme stream deck shortcuts",
     run: () => jumpToSettingsTab("integrations"),
   });
-  // the second screen by its own name: its switch is Integrations' second row, and someone looking
-  // for full-screen display mode on a tablet searches for the tablet, not the tab
+  // the second screen by its own name, its own tab since 0.18.0: someone looking for full-screen
+  // display mode on a tablet searches for the tablet
   cmds.push({
     id: "settings:second-screen",
     label: "Set up a second screen",
@@ -741,7 +730,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     icon: Tablet,
     keywords:
       "settings second screen tablet ipad phone another computer browser web display mode other screens qr code address",
-    run: () => jumpToSettingsTab("integrations"),
+    run: () => jumpToSettingsTab("second-screen"),
   }); // the other tabs, so a setting is findable by what it governs (the terminology
   // pass, 2026-09-17: "privacy", "tracking" and "lyrics" found nothing here)
   cmds.push({

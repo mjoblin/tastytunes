@@ -97,6 +97,24 @@ export function localOnly(host: string): boolean {
   return host === "localhost" || host.endsWith(".local") || !host.includes(".");
 }
 
+/** Whether an address is a StreamMagic command (/smoip/...), where a GET acts: it can set the
+ *  volume or save a preset. Read however it is spelled, since a server decodes a path before it
+ *  matches one. */
+export function streamerCommand(url: URL): boolean {
+  let path = url.pathname;
+  for (let i = 0; i < 3; i++) {
+    let next: string;
+    try {
+      next = decodeURIComponent(path);
+    } catch {
+      break;
+    }
+    if (next === path) break;
+    path = next;
+  }
+  return path.split(/[\\/;]+/).some((part) => /^\s*smoip\s*$/i.test(part));
+}
+
 /** Whether `url` may be fetched: http(s), and on a private address only for a trusted host. */
 export async function allowed(
   url: URL,

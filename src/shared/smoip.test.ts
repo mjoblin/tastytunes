@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { cdReleaseId, cdToc, playKindOf, trackTitle, type ZonePlayState } from "./smoip";
+import {
+  cdReleaseId,
+  cdToc,
+  isInputPlayback,
+  isStationLine,
+  playKindOf,
+  radioTrackTitle,
+  trackTitle,
+  type ZonePlayState,
+} from "./smoip";
 
 const TOC = "Tracks: 10 Length: 37:39";
 const ART =
@@ -29,6 +38,37 @@ describe("trackTitle", () => {
     expect(trackTitle({ class: "md.track.cd", title: "Liberation" })).toBe("Liberation");
     expect(trackTitle({ class: "stream.media.upnp", title: TOC })).toBe(TOC);
   });
+
+  it("drops a wired input's own name", () => {
+    expect(trackTitle({ class: "digital.arc", title: "TV ARC" })).toBeNull();
+    expect(trackTitle({ class: "analogue.rca", title: "Aux" })).toBeNull();
+  });
+});
+
+describe("a wired input names itself, never a track", () => {
+  it("is the TV's ARC, optical, coax, USB audio and the analog inputs, by either class", () => {
+    for (const c of ["digital.arc", "digital.toslink", "digital.coax", "digital.usb"])
+      expect(isInputPlayback({ class: c }, null)).toBe(true);
+    for (const c of ["analogue.xlr", "analogue.rca", "analogue.phono"])
+      expect(isInputPlayback(null, { class: c })).toBe(true);
+  });
+
+  it("is the TV's input as the streamer reports it: play_state's md.input, now_playing's digital.arc", () => {
+    expect(isInputPlayback({ class: "md.input" }, null)).toBe(true);
+    expect(trackTitle({ class: "md.input", title: "TV ARC" })).toBeNull();
+  });
+
+  it("is never the CD, Bluetooth, a library, a service or the radio", () => {
+    expect(isInputPlayback({ class: "md.track.cd" }, { class: "digital.cd" })).toBe(false);
+    expect(isInputPlayback(null, { class: "bluetooth" })).toBe(false);
+    expect(isInputPlayback(null, { class: "digital.bluetooth" })).toBe(false);
+    expect(isInputPlayback({ class: "md.track.library" }, { class: "stream.media.upnp" })).toBe(
+      false,
+    );
+    expect(isInputPlayback(null, { class: "stream.service.airplay" })).toBe(false);
+    expect(isInputPlayback({ class: "stream.radio" }, null)).toBe(false);
+    expect(isInputPlayback(null, null)).toBe(false);
+  });
 });
 
 describe("what a play is, by who drives it", () => {
@@ -41,5 +81,47 @@ describe("what a play is, by who drives it", () => {
     expect(playKindOf(ps({ class: "stream.service.airplay", title: null }))).toBeNull();
     expect(playKindOf(ps(null))).toBeNull();
     expect(playKindOf(null)).toBeNull();
+  });
+});
+
+describe("a station's own line between songs is no song", () => {
+  const TAG = "The Hits Hawkes Bay - All the Hits from the 90s 'til Now";
+  it("opens with the station's name before its own ' - ', the last song's artist still beside it", () => {
+    expect(isStationLine(TAG, "The Hits", "Post Malone feat. Morgan Wallen")).toBe(true);
+    expect(isStationLine("The Hits - Today's Best Mix", "The Hits", "Shaggy")).toBe(true);
+    expect(isStationLine("MAGIC radio - Live and Local", "Magic Radio", "Coldplay")).toBe(true);
+  });
+
+  it("is never a song: a version's note after the ' - ', no ' - ' at all, another name, or a station packing its artist into the title", () => {
+    expect(isStationLine("Magic - Remastered 2009", "Magic", "Coldplay")).toBe(false);
+    expect(isStationLine("Magic - Live at Wembley", "Magic", "Coldplay")).toBe(false);
+    expect(isStationLine("Magic Carpet Ride - 2003 Remaster", "Magic", "Steppenwolf")).toBe(false);
+    expect(isStationLine("Kiss - Radio Edit", "Kiss", "Prince")).toBe(false);
+    expect(isStationLine("Magic Carpet Ride", "Magic", "Steppenwolf")).toBe(false);
+    expect(isStationLine("The Hitsville Sound - Part One", "The Hits", "Shaggy")).toBe(false);
+    expect(isStationLine("Capital Cities - Safe and Sound", "Capital", null)).toBe(false);
+    expect(isStationLine(TAG, null, "Shaggy")).toBe(false);
+  });
+
+  it("is a station's ad break, its title Advertisement, with the last song's artist beside it or none", () => {
+    expect(isStationLine("Advertisement", "The Hits", "Sonia Dada")).toBe(true);
+    expect(isStationLine("Advertisement", "The Hits", null)).toBe(true);
+    expect(isStationLine(" advertisement ", null, null)).toBe(true);
+    expect(
+      radioTrackTitle({ title: "Advertisement", station: "The Hits", artist: null }),
+    ).toBeNull();
+    expect(isStationLine("Advertising Space", "The Hits", "Robbie Williams")).toBe(false);
+    expect(isStationLine("Advertisement for Myself", "The Hits", "A Band")).toBe(false);
+  });
+
+  it("is no song recorded or matched, like the station's name echoed", () => {
+    expect(
+      radioTrackTitle({ title: TAG, station: "The Hits", artist: "Red Hot Chili Peppers" }),
+    ).toBeNull();
+    expect(radioTrackTitle({ title: "The Hits", station: "The Hits", artist: null })).toBeNull();
+    expect(
+      radioTrackTitle({ title: "Galway Girl", station: "The Hits", artist: "Ed Sheeran" }),
+    ).toBe("Galway Girl");
+    expect(radioTrackTitle({ title: TAG, station: "The Hits", artist: null })).toBe(TAG);
   });
 });

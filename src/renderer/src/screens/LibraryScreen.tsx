@@ -13,9 +13,9 @@ import {
   albumVolume,
   indexAlbumFor,
 } from "@shared/model";
-import { albumDrKey, artistSummary } from "@shared/model";
+import { artistSummary } from "@shared/model";
 import { setInfoHere } from "@/lib/infoHotkey";
-import { useAlbumDr } from "@/lib/audioAnalysis";
+import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { FACT_SEP, albumFactsLine, albumFromTracks, albumSecs } from "@/lib/mediaFacts";
 import { usePlayStats } from "@/lib/playStats";
 import { useBestArt } from "@/lib/bestArt";
@@ -412,6 +412,7 @@ export function LibraryScreen(): React.JSX.Element {
     openInfoFor,
     volumeNavVerbs,
     analyzeVerbs,
+    releaseVerbs,
     recentListVerbs,
     linkable,
     goToAlbum,
@@ -732,8 +733,8 @@ export function LibraryScreen(): React.JSX.Element {
   // while the sweep's track count still matches the listing (a changed
   // album re-earns its number). Zero listed tracks = a box set's volume
   // view — the recorded count stands.
-  const albumDrMap = useAlbumDr();
-  const albumDrEntry = albumNode ? (albumDrMap[albumDrKey(albumNode)] ?? null) : null;
+  const albumDrOf = useAlbumDrOf();
+  const albumDrEntry = albumNode ? albumDrOf(albumNode) : null;
   const albumDrShown =
     albumDrEntry && (allTracks.length === 0 || albumDrEntry.tracks === allTracks.length)
       ? albumDrEntry.dr
@@ -881,7 +882,7 @@ export function LibraryScreen(): React.JSX.Element {
         playing={queueSourceActive && isPlayingAlbum(node)}
         menuOpen={menuNodeId === node.id}
         favorited={isAlbumClass(node.upnpClass) ? nodeFavorited(node) : undefined}
-        dr={isAlbumClass(node.upnpClass) ? (albumDrMap[albumDrKey(node)]?.dr ?? null) : null}
+        dr={isAlbumClass(node.upnpClass) ? (albumDrOf(node)?.dr ?? null) : null}
         length={lengthOf(node)}
         analyzing={isAlbumClass(node.upnpClass) ? analyzingOf(node) : null}
         onArtistLink={
@@ -1057,8 +1058,24 @@ export function LibraryScreen(): React.JSX.Element {
               Search all of {server?.name ?? "this library"}
             </PrimaryButton>
           )}
-          {/* sort and layout are one presentation pairing: one group */}
+          {/* sort and layout are one presentation pairing: one group, View options first as on
+              every other screen (0.18.0) */}
           <div className={`flex items-center ${GAP_WITHIN} empty:hidden`}>
+            {/* the rows⇄cards toggle governs CONTAINER lists only (tracks are
+              always rows); hidden wherever it would sit dead — the root
+              (sources always cards), album views, and pure-track folders.
+              The ALBUMS LENS carries its own toggle beside its sort chip
+              (2026-08-31 — sort and layout are one presentation pairing,
+              and the lens keeps sort in its sub-row; the lens case had
+              slipped through these conditions and quietly locked the lens
+              to cards). */}
+            {!atRoot &&
+              !albumNode &&
+              (searchMode ? containers.length > 0 : rawContainerCount > 0) && (
+                // the Library's one Rows or Cards, the format line and the card grid's size, gap
+                // and Fill rows (0.14.0: the menu wherever the button was)
+                <ViewOptions kind="folders" />
+              )}
             {!searchMode &&
               !atRoot &&
               (rawContainerCount > 1 || (!albumNode && rawTrackCount > 1)) && (
@@ -1074,21 +1091,6 @@ export function LibraryScreen(): React.JSX.Element {
                       .then(setSettings)
                   }
                 />
-              )}
-            {/* the rows⇄cards toggle governs CONTAINER lists only (tracks are
-              always rows); hidden wherever it would sit dead — the root
-              (sources always cards), album views, and pure-track folders.
-              The ALBUMS LENS carries its own toggle beside its sort chip
-              (2026-08-31 — sort and layout are one presentation pairing,
-              and the lens keeps sort in its sub-row; the lens case had
-              slipped through these conditions and quietly locked the lens
-              to cards). */}
-            {!atRoot &&
-              !albumNode &&
-              (searchMode ? containers.length > 0 : rawContainerCount > 0) && (
-                // the Library's one Rows or Cards, the format line and the card grid's size, gap
-                // and Fill rows (0.14.0: the menu wherever the button was)
-                <ViewOptions kind="folders" />
               )}
           </div>
         </div>
@@ -1241,6 +1243,8 @@ export function LibraryScreen(): React.JSX.Element {
             ? "pt-1 overflow-hidden min-h-0 pb-6"
             : cx(
                 "-mt-6 pt-7 scroll-pt-6 scroll-pb-8 fade-edges",
+                // the strip lies over the header's drag region (chrome/Chrome pageEdges)
+                "no-drag",
                 // the floating bar overlaps the last rows at full scroll —
                 // selection mode adds scroll-room so every row can clear it
                 selTracks.size > 0 ? "overflow-y-auto pb-28" : "overflow-y-auto pb-12",
@@ -1342,6 +1346,7 @@ export function LibraryScreen(): React.JSX.Element {
         {!atRoot && state === "ready" && albumNode && (
           <AlbumHeader
             albumNode={albumNode}
+            albumUdn={nodeUdn(albumNode)}
             albumArt={albumArt}
             albumArtist={albumArtist}
             albumFacts={albumFacts}
@@ -1537,6 +1542,7 @@ export function LibraryScreen(): React.JSX.Element {
         heartNodes={heartNodes}
         volumeNavVerbs={volumeNavVerbs}
         analyzeVerbs={analyzeVerbs}
+        releaseVerbs={releaseVerbs}
         recentListVerbs={recentListVerbs}
         linkable={linkable}
         goToAlbum={goToAlbum}

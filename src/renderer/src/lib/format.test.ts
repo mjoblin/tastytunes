@@ -226,6 +226,63 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
     expect(deriveNowPlaying(ps({}, { station: "A Station" }), null).isRadio).toBe(true);
   });
 
+  it("puts a station's song artist sent apart before the song, as one line the rest can split", () => {
+    const line = (title: string | null, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null).subtitle;
+    expect(line("It Wasn't Me", "Shaggy")).toBe("Shaggy - It Wasn't Me");
+    // a title that already names the artist, the station as its own artist, no artist at all
+    expect(line("Shaggy - It Wasn't Me", "Shaggy")).toBe("Shaggy - It Wasn't Me");
+    expect(line("Breakfast with Jono", "The Hits")).toBe("Breakfast with Jono");
+    expect(line("Advertisement", null)).toBe("Advertisement");
+    expect(line(null, "Shaggy")).toBeNull();
+  });
+
+  it("reads a station's song once, as artist and song, from a title packing both or an artist sent apart", () => {
+    const song = (title: string | null, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null).song;
+    expect(song("Crowded House - Weather With You", null)).toEqual({
+      artist: "Crowded House",
+      song: "Weather With You",
+    });
+    expect(song("It Wasn't Me", "Shaggy")).toEqual({ artist: "Shaggy", song: "It Wasn't Me" });
+    // a show's name, the station's name echoed, nothing at all
+    expect(song("Breakfast with Jono", null)).toBeNull();
+    expect(song("The Hits", "The Hits")).toBeNull();
+    expect(song(null, "Shaggy")).toBeNull();
+    // off the radio, no song is read this way
+    expect(deriveNowPlaying(ps({}, { title: "Song", artist: "Band" }), null).song).toBeUndefined();
+  });
+
+  it("THE STATION'S OWN LINE between songs, the last song's artist still beside it, shows alone and is no song", () => {
+    const meta = (title: string, artist: string | null, station = "The Hits") =>
+      deriveNowPlaying(ps({}, { class: "stream.radio", station, title, artist }), null);
+    const tag = "The Hits Hawkes Bay - All the Hits from the 90s 'til Now";
+    expect(meta(tag, "Post Malone feat. Morgan Wallen").subtitle).toBe(tag);
+    expect(meta(tag, "Post Malone feat. Morgan Wallen").song).toBeNull();
+    expect(meta(tag, "The Hits").song).toBeNull();
+    // a song whose title opens with the station's name keeps its artist and is looked up
+    const remaster = meta("Magic - Remastered 2009", "Coldplay", "Magic");
+    expect(remaster.subtitle).toBe("Coldplay - Magic - Remastered 2009");
+    expect(remaster.song).toEqual({ artist: "Coldplay", song: "Magic - Remastered 2009" });
+    // a station packing its artist into the title is read as before (Capital Cities on Capital)
+    expect(meta("Capital Cities - Safe and Sound", null, "Capital").song).toEqual({
+      artist: "Capital Cities",
+      song: "Safe and Sound",
+    });
+  });
+
+  it("A STATION'S AD BREAK shows alone and is no song, whatever artist stands beside it", () => {
+    const meta = (artist: string | null) =>
+      deriveNowPlaying(
+        ps({}, { class: "stream.radio", station: "The Hits", title: "Advertisement", artist }),
+        null,
+      );
+    expect(meta("Sonia Dada").subtitle).toBe("Advertisement");
+    expect(meta("Sonia Dada").song).toBeNull();
+    expect(meta(null).subtitle).toBe("Advertisement");
+    expect(meta(null).song).toBeNull();
+  });
+
   it("NOTHING LOADED: an emptied queue's stale title reads as empty", () => {
     // state ready, no queue id and no duration, still carrying the last title
     const idle = ps({ state: "ready", queue_id: null }, { title: "Last Track" });
@@ -318,6 +375,59 @@ describe("deriveNowPlaying: a disc", () => {
     expect(meta.title).toBe("Liberation");
     expect(meta.album).toBe("Will of the People");
     expect(meta.disc).toBeNull();
+  });
+});
+
+describe("deriveNowPlaying: a wired input", () => {
+  // the TV's input as the streamer reports it: play_state's class md.input with the input's name
+  // and no title, now_playing's digital.arc with "TV ARC" over its description, "ARC"
+  const tv = asNowPlaying({
+    state: "PLAYING",
+    source: { id: "HDMI1", name: "TV ARC" },
+    display: { line1: "TV ARC", line2: "ARC", class: "digital.arc" },
+  });
+
+  it("reads as the input's name alone, with no artist or album to look a song up by", () => {
+    const fromDisplay = deriveNowPlaying(
+      asPlayState({
+        state: "play",
+        metadata: md({ class: "md.input", source: "HDMI1", name: "TV ARC" }),
+      }),
+      tv,
+    );
+    const fromPlayState = deriveNowPlaying(
+      asPlayState({
+        state: "play",
+        metadata: md({ class: "digital.arc", title: "TV ARC", artist: "ARC" }),
+      }),
+      null,
+    );
+    for (const meta of [fromDisplay, fromPlayState]) {
+      expect(meta.title).toBe("TV ARC");
+      expect(meta.subtitle).toBeNull();
+      expect(meta.album).toBeNull();
+      expect(meta.input).toBe(true);
+      expect(meta.isRadio).toBe(false);
+    }
+  });
+
+  it("leaves a library track and a disc as they were", () => {
+    const track = deriveNowPlaying(
+      asPlayState({
+        state: "play",
+        queue_id: 3,
+        metadata: md({ class: "md.track.library", title: "Song", artist: "Band", album: "LP" }),
+      }),
+      null,
+    );
+    expect(track.input).toBeUndefined();
+    expect(track.subtitle).toBe("Band");
+    const disc = deriveNowPlaying(
+      asPlayState({ ...cdStopped, state: "play" }),
+      asNowPlaying(cdNowPlaying),
+    );
+    expect(disc.input).toBeUndefined();
+    expect(disc.subtitle).toBe("Muse");
   });
 });
 

@@ -1,6 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { DisplayControl } from "@shared/displayControl";
-import { appNow, hearControl, POST_MS, seekTo, steer, wasDone } from "./control";
+import type { DisplayControl, DisplayControlAnswer } from "@shared/displayControl";
+import {
+  appNow,
+  BUSY_RETRY_MS,
+  hearControl,
+  POST_MS,
+  pressed,
+  pressWord,
+  seekTo,
+  steer,
+  wasDone,
+} from "./control";
 import { sleepBadge, sleepCountdown } from "./sleepTimer";
 
 afterEach(() => {
@@ -113,5 +123,38 @@ describe("the app's clock on a screen", () => {
     );
     await steer("next");
     expect(appNow(APP)).toBe(APP + 5 * MIN);
+  });
+});
+
+describe("a press's ask", () => {
+  it("asks once more after a busy answer, and no more", async () => {
+    vi.useFakeTimers();
+    try {
+      const answers: Array<DisplayControlAnswer | null> = [{ refused: "busy" }, { done: true }];
+      let asked = 0;
+      const got = pressed(() => Promise.resolve(answers[asked++] ?? null));
+      await vi.advanceTimersByTimeAsync(BUSY_RETRY_MS);
+      expect(await got).toEqual({ done: true });
+      expect(asked).toBe(2);
+      // busy twice: said, not asked a third time
+      asked = 0;
+      const again = pressed(() => {
+        asked++;
+        return Promise.resolve({ refused: "busy" } as DisplayControlAnswer);
+      });
+      await vi.advanceTimersByTimeAsync(BUSY_RETRY_MS);
+      expect(pressWord(await again)).toMatch(/busy/);
+      expect(asked).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says a busy answer and no answer at all, and nothing for what the line already says", () => {
+    expect(pressWord(null)).toBe("TastyTunes didn't answer.");
+    expect(pressWord({ refused: "busy" })).toMatch(/busy/);
+    expect(pressWord({ done: true })).toBeNull();
+    expect(pressWord({ refused: "nothing" })).toBeNull();
+    expect(pressWord({ refused: "volume" })).toBeNull();
   });
 });

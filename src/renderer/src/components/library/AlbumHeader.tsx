@@ -8,8 +8,9 @@ import { HeaderArt } from "@/components/library/HeaderArt";
 import { HEADER_ART_PX, useHeaderArtSize } from "@/hooks/useHeaderArtSize";
 import { NameLink } from "@/components/media/NameLine";
 import { DrChip, LufsChip } from "@/components/media/Waveform";
-import { HeaderChip } from "@/components/chrome/Chrome";
+import { VerbPill, verbPillButton } from "@/components/chrome/VerbPill";
 import { Segmented } from "@/components/controls/Segmented";
+import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
 import type { useLibraryFavorites } from "@/components/library/useLibraryFavorites";
 import type { useLibraryMenus } from "@/components/library/useLibraryMenus";
 
@@ -29,6 +30,8 @@ export function AlbumHeader(
   p: Pick<Fav, "nodeFavorited" | "heartNode"> &
     Pick<Men, "openMenu"> & {
       albumNode: MediaNode;
+      /** The album's server: a browsed node's own, else the one being browsed. */
+      albumUdn: string | null;
       albumArt: string | null;
       albumArtist: string | null;
       albumFacts: string | null;
@@ -52,6 +55,7 @@ export function AlbumHeader(
 ): React.JSX.Element {
   const {
     albumNode,
+    albumUdn,
     albumArt,
     albumArtist,
     albumFacts,
@@ -208,28 +212,33 @@ export function AlbumHeader(
             >
               <Play size={14} fill="currentColor" /> Play
             </button>
-            <button
-              data-tip={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
-              aria-label={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
-              data-album-heart={nodeFavorited(albumNode) ? "on" : "off"}
-              onClick={() => heartNode(albumNode)}
-              className={cx(
-                "tip-bottom p-2 rounded-full ring-1 ring-edge bg-panel/70 transition-all motion-safe:active:scale-90",
-                nodeFavorited(albumNode)
-                  ? "text-accent hover:text-ink"
-                  : "text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
-              )}
-            >
-              <Heart size={16} fill={nodeFavorited(albumNode) ? "currentColor" : "none"} />
-            </button>
-            <HeaderChip
-              aria-label="More actions"
-              onClick={(e) => openMenu(albumNode, e)}
-              shape="full"
-              className="p-2"
-            >
-              <MoreHorizontal size={16} />
-            </HeaderChip>
+            {/* the verbs beside Play as one pill, as Liner Notes' album row has them
+                (components/chrome/VerbPill) */}
+            <VerbPill data-album-verb-pill>
+              <button
+                data-tip={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
+                aria-label={nodeFavorited(albumNode) ? "Remove from favorites" : "Add to favorites"}
+                data-album-heart={nodeFavorited(albumNode) ? "on" : "off"}
+                aria-pressed={nodeFavorited(albumNode)}
+                onClick={() => heartNode(albumNode)}
+                className={cx(verbPillButton("md", nodeFavorited(albumNode)), "tip-bottom")}
+              >
+                <Heart size={16} fill={nodeFavorited(albumNode) ? "currentColor" : "none"} />
+              </button>
+              <LinerNotesButton
+                hold={{ album: albumUdn ? { ...albumNode, serverUdn: albumUdn } : albumNode }}
+                size={16}
+                pill="md"
+              />
+              <button
+                aria-label="More actions"
+                data-tip="More actions"
+                onClick={(e) => openMenu(albumNode, e)}
+                className={cx(verbPillButton("md"), "tip-bottom")}
+              >
+                <MoreHorizontal size={16} />
+              </button>
+            </VerbPill>
           </div>
         </div>
       </div>
@@ -294,6 +303,7 @@ export function AlbumCompactVerbs(
         data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
         aria-label={hearted ? "Remove from favorites" : "Add to favorites"}
         data-album-compact-heart={hearted ? "on" : "off"}
+        aria-pressed={hearted}
         onClick={() => heartNode(albumNode)}
         className={cx(
           "tip-bottom grid h-6 w-6 place-items-center rounded-full transition-all motion-safe:active:scale-90",

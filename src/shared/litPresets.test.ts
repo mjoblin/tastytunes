@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isStationPreset, litPresetIds, type LitInput } from "./litPresets";
+import { isInputPreset, isStationPreset, litPresetIds, type LitInput } from "./litPresets";
 import type { PresetItem, ZonePlayState } from "./smoip";
 
 const radio = (id: number, rid: number): PresetItem =>
@@ -75,6 +75,49 @@ describe("which presets are playing (one rule, the window's and another screen's
   });
 });
 
+describe("an album preset with the queue around the track", () => {
+  const items = [album(3, "Amber Nights", "http://nas/a.jpg")];
+  const track = (id: number, albumName: string, art: string) => ({
+    id,
+    position: id,
+    metadata: { title: `Track ${id}`, album: albumName, art_url: art },
+  });
+  const playing = { queue_id: 2, metadata: { album: "Amber Nights", art_url: "http://nas/a.jpg" } };
+
+  it("lights while the queue around the track is that album", () => {
+    const queue = {
+      play_id: 2,
+      items: [
+        track(1, "Amber Nights", "http://nas/a.jpg"),
+        track(2, "Amber Nights", "http://nas/a.jpg"),
+      ],
+    };
+    expect([...litPresetIds(items, base(playing as never, { queue: queue as never }))]).toEqual([
+      3,
+    ]);
+  });
+
+  it("stays dark for a track of it dropped into another queue", () => {
+    const queue = {
+      play_id: 2,
+      items: [
+        track(1, "Other Album", "http://nas/o.jpg"),
+        track(2, "Amber Nights", "http://nas/a.jpg"),
+        track(3, "Other Album", "http://nas/o.jpg"),
+      ],
+    };
+    expect(litPresetIds(items, base(playing as never, { queue: queue as never })).size).toBe(0);
+  });
+
+  it("lights for the track alone in the queue, or a queue it can't read", () => {
+    const alone = { play_id: 2, items: [track(2, "Amber Nights", "http://nas/a.jpg")] };
+    expect([...litPresetIds(items, base(playing as never, { queue: alone as never }))]).toEqual([
+      3,
+    ]);
+    expect([...litPresetIds(items, base(playing as never))]).toEqual([3]);
+  });
+});
+
 describe("a station's preset", () => {
   it("is one with an airable id, or saved from the Radio screen, never an album's", () => {
     expect(isStationPreset(radio(1, 100))).toBe(true);
@@ -83,5 +126,17 @@ describe("a station's preset", () => {
     expect(isStationPreset(album(3, "Amber Nights", "http://nas/a.jpg"))).toBe(false);
     const tidal = { ...album(4, "Mix", "x"), type: "TIDAL", class: "stream.service.tidal" };
     expect(isStationPreset(tidal as PresetItem)).toBe(false);
+  });
+});
+
+describe("an input's preset", () => {
+  it("is the streamer's Input type or an input's class, never an album's, a station's or a service's", () => {
+    const tv = { id: 1, name: "TV ARC", type: "Input", class: "digital.arc", art_url: null };
+    expect(isInputPreset(tv as PresetItem)).toBe(true);
+    expect(isInputPreset({ ...tv, type: null, class: "analogue.rca" } as PresetItem)).toBe(true);
+    expect(isInputPreset(album(3, "Amber Nights", "http://nas/a.jpg"))).toBe(false);
+    expect(isInputPreset(radio(1, 100))).toBe(false);
+    const tidal = { ...album(4, "Mix", "x"), type: "TIDAL", class: "stream.service.tidal" };
+    expect(isInputPreset(tidal as PresetItem)).toBe(false);
   });
 });

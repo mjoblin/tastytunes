@@ -9,21 +9,25 @@ import { usePlayingAnalysis, type Analysis } from "@/components/media/waveformAn
 import { useScenePalette } from "./palette";
 import { ONSET_TYPES, type Onsets } from "@/lib/onsets";
 import { dropClears, type DropTier, type Features } from "@/lib/features";
-import type {
-  SceneFrame,
-  SceneLyric,
-  ScenePalette,
-  SceneRecord,
-  SceneHit,
-  SceneBeat,
-  SceneSection,
-  SceneDrop,
+import {
+  NO_FOOT,
+  type SceneFoot,
+  type SceneLiner,
+  type SceneFrame,
+  type SceneLyric,
+  type ScenePalette,
+  type SceneRecord,
+  type SceneHit,
+  type SceneBeat,
+  type SceneSection,
+  type SceneDrop,
 } from "./scenes/types";
 import { easeTowards, frameDelta } from "./clock";
 import { clamp, cubic, noise } from "./scenes/lib";
 import { keptLookup, Lru } from "@/lib/lru";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
 import { FeedHits } from "./feedHits";
+import { useGalleryMaterial } from "@/components/liner/galleryMaterial";
 
 /**
  * THE FEED: the one reader. Each animation frame it turns the store's
@@ -98,6 +102,11 @@ export class SceneFeed {
   title: string | null = null;
   subtitle: string | null = null;
   album: string | null = null;
+  /** The Gallery's material, set by its host (useSceneFeed with the Gallery shown), and the
+   *  step its tab's next and previous move. */
+  liner: Omit<SceneLiner, "step"> | null = null;
+  galleryStep = 0;
+  private linerFrame: SceneLiner | null = null;
   /** The album art decoded for the deck scenes, and the URL it came from. */
   art: HTMLImageElement | null = null;
   artKey: string | null = null;
@@ -109,6 +118,16 @@ export class SceneFeed {
   private hitPos: number | null = null;
   /** The feed's own hits, for a track with no onset list (feedHits.ts). */
   private feedHits = new FeedHits();
+  /** The frame's Gallery material: the host's, with the step its tab moved, one object while
+   *  neither changes. */
+  private linerOf(): SceneLiner | null {
+    const m = this.liner;
+    if (!m) return (this.linerFrame = null);
+    const kept = this.linerFrame;
+    if (kept && kept.key === m.key && kept.step === this.galleryStep) return kept;
+    return (this.linerFrame = { ...m, step: this.galleryStep });
+  }
+
   /** Whether the last fresh frame was playing (a start holds the feed's own hits). */
   private wasPlaying = false;
   private hits: SceneHit[] = [];
@@ -429,6 +448,7 @@ export class SceneFeed {
     mini: boolean,
     callerDt?: number,
     words: boolean = !mini,
+    foot: SceneFoot = NO_FOOT,
   ): SceneFrame {
     const s = useStore.getState();
     const playing = s.playState?.state === "play";
@@ -564,6 +584,8 @@ export class SceneFeed {
         art: this.art,
         artKey: this.art ? this.artKey : null,
       },
+      liner: this.linerOf(),
+      foot,
       palette: this.palette,
       font: this.font,
       reduced: document.documentElement.classList.contains("reduce-motion"),
@@ -606,10 +628,15 @@ export function artImage(url: string): Promise<HTMLImageElement | null> {
 
 /** One feed per display mode, kept current from the hooks; `enabled` gates
  *  the analysis fetch so the Sleeve pays nothing for the scenes. */
-export function useSceneFeed(enabled: boolean): SceneFeed {
+export function useSceneFeed(
+  enabled: boolean,
+  /** The Gallery is shown: its material is gathered (liner/galleryMaterial), only then. */
+  gallery = false,
+): SceneFeed {
   const ref = useRef<SceneFeed | null>(null);
   if (!ref.current) ref.current = new SceneFeed();
   const feed = ref.current;
+  feed.liner = useGalleryMaterial(enabled && gallery);
   const analysis = usePlayingAnalysis(enabled);
   const { synced } = useLyrics();
   const lyricsOn = useStore((st) => st.settings.lyrics && st.settings.displayLyrics);

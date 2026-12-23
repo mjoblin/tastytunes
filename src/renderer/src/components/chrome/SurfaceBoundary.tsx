@@ -20,6 +20,9 @@ import { EmptyState } from "@/components/chrome/EmptyState";
  *   panel   a small window's root (the mini player, the menu bar panel): the compact face
  *   strip   a band (the navigation, the playback bar): one line and Try again
  *   quiet   an overlay: nothing drawn, an error toast, and the next open tries again
+ *
+ * `onFail` hands the failure to the surface's owner instead of the toast: a second screen's
+ * sheet closes, back to the display it opened over, rather than the page going dark.
  */
 type Shape = "screen" | "panel" | "strip" | "quiet";
 
@@ -28,6 +31,8 @@ interface Props {
   surface: string;
   shape: Shape;
   resetKey?: unknown;
+  /** Called once the surface failed (in place of a quiet surface's toast). */
+  onFail?: () => void;
   children: ReactNode;
 }
 
@@ -51,7 +56,8 @@ export class SurfaceBoundary extends Component<Props, State> {
     void tt
       .reportRenderError(this.props.surface, `${error.name}: ${error.message}`)
       .catch(() => {});
-    if (this.props.shape === "quiet") {
+    if (this.props.onFail) this.props.onFail();
+    else if (this.props.shape === "quiet") {
       useStore.getState().showToast({ kind: "error", text: "Couldn't open that window." });
     }
   }

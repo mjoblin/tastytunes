@@ -111,12 +111,14 @@ export interface ExportEnv {
   credits(node: MediaNode, fill: boolean): Promise<Looked<TrackInfo>>;
   albumNotes(artist: string, album: string, fill: boolean): Promise<Looked<AlbumInfo>>;
   artistNotes(artist: string, fill: boolean): Promise<Looked<ArtistInfo>>;
-  /** One release's scans on the Cover Art Archive (back cover, booklet...), chosen from the
-   *  album's release group by its track count. */
+  /** One release's scans on the Cover Art Archive (back cover, booklet...): the album copy's own
+   *  release when it is matched to one, else chosen from the album's release group by its track
+   *  count. */
   releaseArt(
     releaseGroup: string,
     tracks: number | null,
     fill: boolean,
+    album: MediaNode | null,
   ): Promise<Looked<ReleaseArt>>;
   /** `late`: fill was asked for, and the call's time for lookups ran out before these. */
   artistPictures(
@@ -796,10 +798,11 @@ function releaseArtOf(
   env: ExportEnv,
   notes: Looked<AlbumInfo>,
   tracks: number | null,
+  album: MediaNode | null,
   budget: Budget,
 ): Promise<Looked<ReleaseArt>> | null {
   const group = releaseGroupOf(notes);
-  return group ? budget.look((fill) => env.releaseArt(group, tracks, fill)) : null;
+  return group ? budget.look((fill) => env.releaseArt(group, tracks, fill, album)) : null;
 }
 
 /** Notes on the album and the artist, when known or asked for under the budget; with no name to
@@ -925,7 +928,7 @@ export function exportTrack(
       let notes = await notesOf(env, albumArtist, t.node.album, artist, "track", budget);
       const pool = env.pools().find((p) => p.udn === t.serverUdn);
       const albumTracks = album && pool ? albumTracksOf(album, pool).length || null : null;
-      let release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
+      let release = await releaseArtOf(env, notes.albumNotes, albumTracks, album, budget);
       // the second pass (unanswered above): what didn't answer, asked once more in order
       if (budget.open && rec.unsettled)
         rec = await trackRecordOf(env, t, opts, shared, budget, tried);
@@ -934,7 +937,7 @@ export function exportTrack(
       // the scans hang on the notes' release group, so notes found only in this pass mean scans
       // never asked (a null): asked now, and said late when the time is spent (Budget.look)
       if (release == null || (budget.open && unanswered(release)))
-        release = await releaseArtOf(env, notes.albumNotes, albumTracks, budget);
+        release = await releaseArtOf(env, notes.albumNotes, albumTracks, album, budget);
       missing.push(...rec.missing);
       missing.push(
         ...[
@@ -1045,7 +1048,7 @@ export function exportAlbum(
           notExported(folder, e);
         }
       }
-      let release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
+      let release = await releaseArtOf(env, notes.albumNotes, tracks.length, a.node, budget);
       // the second pass (unanswered above): the album's notes, then each track whose lookups
       // didn't answer, in running order, then the release's scans, while the time lasts (a track
       // the time no longer reaches says so as a late one does)
@@ -1061,7 +1064,7 @@ export function exportAlbum(
       }
       // as the track's: scans never asked because the notes answered only now are asked now
       if (release == null || (budget.open && unanswered(release)))
-        release = await releaseArtOf(env, notes.albumNotes, tracks.length, budget);
+        release = await releaseArtOf(env, notes.albumNotes, tracks.length, a.node, budget);
       if (compilation)
         missing.push({
           what: "artist notes and pictures",

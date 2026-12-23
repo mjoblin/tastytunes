@@ -3,7 +3,14 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import type { SceneFeed } from "./feed";
 import { makeScene, resolveSettings, sceneDef } from "./scenes";
-import { isGlScene, isThreeScene, type SceneHit, type SceneId } from "./scenes/types";
+import {
+  isGlScene,
+  isThreeScene,
+  NO_FOOT,
+  type SceneFoot,
+  type SceneHit,
+  type SceneId,
+} from "./scenes/types";
 import { disposeRenderer, makeRenderer } from "./three";
 import { frameDelta } from "./clock";
 import { CATHODE_CURVES, CathodeFinish } from "./cathode";
@@ -52,18 +59,31 @@ export function SceneCanvas({
   feed,
   mini = false,
   words = !mini,
+  restsWithPage = true,
+  foot = NO_FOOT,
   className,
 }: {
   scene: SceneId;
   feed: SceneFeed;
+  /** Whether the page's holds still it (holdStages: a resting page, Liner Notes over the page's
+   *  scene). Not the Gallery tab's stage, which is what Liner Notes shows: held there, it drew
+   *  half a second and then neither moved nor stepped. */
+  restsWithPage?: boolean;
   mini?: boolean;
   /** Whether this canvas draws the lyric: the wall's default, never a thumbnail's, the Now
    *  Playing tile's own switch. Read each frame, so a toggle never rebuilds the scene. */
   words?: boolean;
+  /** What its host stands over the canvas's foot (Display mode's strip and corners), read each
+   *  frame like the words. */
+  foot?: SceneFoot;
   className?: string;
 }): React.JSX.Element {
   const wordsRef = useRef(words);
   wordsRef.current = words;
+  const restsRef = useRef(restsWithPage);
+  restsRef.current = restsWithPage;
+  const footRef = useRef(foot);
+  footRef.current = foot;
   const def = sceneDef(scene);
   const gl = def.kind === "gl" || def.kind === "three";
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -160,13 +180,13 @@ export function SceneCanvas({
         inst.resize?.(w, h);
       }
       awakeUntil = performance.now() + HELD_DRAW_MS;
-      if (held && !raf && !document.hidden) raf = requestAnimationFrame(loop);
+      if (held && restsRef.current && !raf && !document.hidden) raf = requestAnimationFrame(loop);
     };
     size();
     const ro = new ResizeObserver(size);
     ro.observe(wrap);
     function loop(now: number): void {
-      if (document.hidden || (held && performance.now() >= awakeUntil)) {
+      if (document.hidden || (held && restsRef.current && performance.now() >= awakeUntil)) {
         // the stage sleeps while the document is hidden (or the page rests): no frame is
         // scheduled, and wake below starts it with a fresh clock so the first frame back
         // does not carry the whole absence as its delta
@@ -183,7 +203,7 @@ export function SceneCanvas({
       const reduced = document.documentElement.classList.contains("reduce-motion");
       const dt = lastFrame ? frameDelta((now - lastFrame) / 1000) : 0;
       lastFrame = now;
-      const f = feed.frame(now, w, h, mini, dt, wordsRef.current);
+      const f = feed.frame(now, w, h, mini, dt, wordsRef.current, footRef.current);
       if (f.hits.length > 0) countHits(stage, f.hits);
       if (isThreeScene(inst) && renderer) {
         inst.draw(renderer, f);
@@ -228,7 +248,7 @@ export function SceneCanvas({
       }
     }
     const onVisibility = (): void => {
-      if (document.hidden || (held && performance.now() >= awakeUntil)) {
+      if (document.hidden || (held && restsRef.current && performance.now() >= awakeUntil)) {
         cancelAnimationFrame(raf);
         raf = 0;
         return;

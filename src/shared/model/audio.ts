@@ -164,6 +164,9 @@ export interface AlbumDr {
   /** The album's integrated loudness (R128, gated across all tracks), when
    *  every track carried a histogram. */
   lufs?: number | null;
+  /** The copy's total length when it was recorded (0.18.0), so a copy of the same key and another
+   *  length (a remaster in the same format) isn't given another's value. */
+  secs?: number | null;
 }
 
 /** Content identity for stored audio analysis — the trackInfo key precedent
@@ -176,8 +179,10 @@ export function audioAnalysisKey(
   return `${t.artist ?? ""}|${t.album ?? ""}|${t.title}|${t.durationSecs ?? ""}`.toLowerCase();
 }
 
-/** Album identity for the DR map — artist|title, lowercased. */
-export function albumDrKey(a: Pick<MediaNode, "title" | "artist">): string {
+/** An album by its names, artist|title, lowercased: which album an Analyze audio sweep is on (its
+ *  progress, its guard against a second), as a person sees it. The DR map itself is kept per copy
+ *  (shared/model/copies albumCopyOf, albumDrOf) since 0.18.0; this was its key before. */
+export function albumNameKey(a: Pick<MediaNode, "title" | "artist">): string {
   return `${a.artist ?? ""}|${a.title}`.toLowerCase();
 }
 
@@ -190,13 +195,21 @@ export function albumDrKey(a: Pick<MediaNode, "title" | "artist">): string {
 /** The music features' version (lib/features measures them): a stored analysis whose features
  *  carry another is measured again once, on its next play or sweep. In shared/model since 0.12.0,
  *  when the rows' and the agents' tempo and key, read in main, began to need it. */
-export const FEATURES_VERSION = 13; // 13: beat and drop times stored as gaps (a beat past 10:55 read 10:55) and the strip's loudness its window's own mean (it read 3 to 7 dB low by rate), for analysis with no size limit; 12: the tempo's octave check; 11: the breath and the cut read past a riser before the slam; 9: drops at frame resolution
+export const FEATURES_VERSION = 14; // 14: a sweep into the lull read as lull (a filter sweep or a fade whose bass falls toward the beat going); 13: beat and drop times stored as gaps (a beat past 10:55 read 10:55) and the strip's loudness its window's own mean (it read 3 to 7 dB low by rate), for analysis with no size limit; 12: the tempo's octave check; 11: the breath and the cut read past a riser before the slam; 9: drops at frame resolution
 
-/** A stored analysis's music features when they are the current version's, else null: an older
- *  version's tempo may sit an octave off (the 0.9.0 octave check), so none of its facts is said
- *  until the track is measured again (0.12.0). */
+/**
+ * THE OLDEST FEATURES WHOSE FACTS STILL STAND (0.18.0): 14 changed only which drops are found, so a
+ * tempo, a key or a section measured under 13 is what 14 would say, and none goes blank for it at
+ * an update. The track is still measured again once (analysisOutdated), for its drops. Raised
+ * beside FEATURES_VERSION whenever anything but the drops changes.
+ */
+export const FEATURES_SINCE = 13;
+
+/** A stored analysis's music features while what they say still stands (FEATURES_SINCE), else null:
+ *  an older version's tempo may sit an octave off (the 0.9.0 octave check), so none of its facts is
+ *  said until the track is measured again (0.12.0). */
 export function currentFeatures<F extends { version: number }>(f: F | null | undefined): F | null {
-  return f != null && f.version === FEATURES_VERSION ? f : null;
+  return f != null && f.version >= FEATURES_SINCE ? f : null;
 }
 
 /**

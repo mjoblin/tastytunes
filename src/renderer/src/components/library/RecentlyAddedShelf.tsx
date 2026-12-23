@@ -1,19 +1,15 @@
-import { useMemo, useRef, useState } from "react";
-import type { MediaNode } from "@shared/model";
+import { useMemo, useRef } from "react";
 import { recentlyAdded } from "@shared/recentlyAdded";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
 import { ContainerCard } from "@/components/library/LibraryCards";
-import { RowMenu } from "@/components/media/RowMenu";
 import { useColumns } from "@/hooks/useColumns";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { lensIndexOf } from "@/components/library/lenses/useLensIndex";
 import { useCardDetails } from "@/components/library/useCardDetails";
+import { useAlbumCardVerbs } from "@/components/library/useAlbumCardVerbs";
 import { fmtAdded, fmtCount } from "@/lib/format";
-import { albumMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
 import { openAlbumNode, playAlbumNode } from "@/lib/mediaActions";
-import { fromNode } from "@/lib/mediaRef";
-import { menuAt } from "@/lib/menuAt";
 import { gridColumnsOf, ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 
@@ -41,13 +37,8 @@ export function RecentlyAddedShelf({ seeAll }: { seeAll(): void }): React.JSX.El
     () => (pools ? recentlyAdded(pools.flatMap((p) => p.albums)) : []),
     [pools],
   );
-  const [menu, setMenu] = useState<{
-    key: string;
-    title: string;
-    x: number;
-    y: number;
-    items: MediaMenuItem[];
-  } | null>(null);
+  // the heart chip and the whole album menu, as every album card has them (useAlbumCardVerbs)
+  const verbs = useAlbumCardVerbs();
   // FROM THE KEYBOARD (0.15.0): the shelf one Tab stop, the arrows across its
   // cards, Enter opens an album as its click does, "." its More menu (Play is there)
   const shown = albums.slice(0, columns);
@@ -61,33 +52,13 @@ export function RecentlyAddedShelf({ seeAll }: { seeAll(): void }): React.JSX.El
     },
     onMenu: (i, el) => {
       const a = shown[i];
-      if (a) openMenu(a, keyedEvent(el));
+      if (a) verbs.openMenu(a, keyedEvent(el));
     },
   });
   if (albums.length === 0) return null;
-  const openMenu = (album: MediaNode, e: React.MouseEvent): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenu({
-      key: `${album.serverUdn}|${album.id}`,
-      title: album.title,
-      ...menuAt(e),
-      items: albumMenuItems(fromNode(album, album.serverUdn, album.serverName), {
-        playNow: () => void playAlbumNode(album),
-        openInLibrary: () => openAlbumNode(album),
-      }),
-    });
-  };
   return (
     <section data-recently-added={albums.length}>
-      {menu && (
-        <RowMenu
-          title={menu.title}
-          at={{ x: menu.x, y: menu.y }}
-          onClose={() => setMenu(null)}
-          items={menu.items}
-        />
-      )}
+      {verbs.popovers}
       <div className="flex items-center gap-2 mb-0.5 px-1">
         <div className="microlabel">Recently added</div>
         <span className="text-[11px] text-faint tabular-nums">{fmtCount(albums.length)}</span>
@@ -109,18 +80,21 @@ export function RecentlyAddedShelf({ seeAll }: { seeAll(): void }): React.JSX.El
         <ListKeysContext.Provider value={true}>
           {shown.map((a, i) => {
             const key = `${a.serverUdn}|${a.id}`;
+            const heart = verbs.heartOf(a);
             return (
               <ContainerCard
                 item={keys.item(i)}
                 key={key}
                 node={a}
                 playing={false}
-                menuOpen={menu?.key === key}
+                menuOpen={verbs.menuKey === key}
+                favorited={heart?.favorited}
+                onHeart={heart?.onHeart}
                 details={detailsOf?.(a)}
                 note={a.addedAt ? fmtAdded(a.addedAt) : undefined}
                 onEnter={() => openAlbumNode(a)}
                 onPlay={() => void playAlbumNode(a)}
-                onMenu={(e) => openMenu(a, e)}
+                onMenu={(e) => verbs.openMenu(a, e)}
               />
             );
           })}

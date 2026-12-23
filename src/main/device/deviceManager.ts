@@ -55,17 +55,27 @@ import {
   type RecallsNow,
   type StreamerCache,
 } from "./streamerCache";
-import { isStationPreset } from "@shared/litPresets";
+import { isInputPreset, isStationPreset } from "@shared/litPresets";
 import * as smoipHttp from "./smoipHttp";
 import { getSettings, updateSettings } from "../data/persist";
 import { getRecents } from "../data/recents";
-import { decorateRecents } from "../lookups/recentArt";
+import { decorateRecents, passingCovers } from "../lookups/recentArt";
+import { artHostTrust, holdPicture } from "../lookups/artFetch";
 import { listeningRecord } from "../data/listeningRecord";
 import { getFavorites } from "../data/favorites";
+import {
+  logoFill,
+  logoOfFrom,
+  playStateWithLogo,
+  presetsWithLogos,
+  renamedLogo,
+  withLogo,
+  type LogoOf,
+} from "./stationLogos";
 import { getPlaylists } from "../data/playlists";
 import { QueueOps } from "./queueOps";
 import { Collections } from "./collections";
-import { type CommandConnection, openAgain, sendCommand } from "./commandPath";
+import { type CommandConnection, openAgain, sendCommand, writesAnything } from "./commandPath";
 import { SleepCountdown } from "./sleepCountdown";
 import { TrackNotifier } from "./trackNotifier";
 import { VolumeFader } from "./volumeFader";
@@ -86,7 +96,8 @@ import {
   renamedSlotFacts,
   slotsAfterMove,
 } from "./presetSlots";
-import { RecallWatch, recallSignature } from "./recallWatch";
+import { RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
+import { commandAsksForMusic, queueWritePlays } from "./playAsked";
 import { checkDocument, checkFrame } from "./frameCheck";
 import { appLog } from "../app/appLog";
 
@@ -361,7 +372,10 @@ export class DeviceManager {
     opts?: { confirmLarge?: boolean },
   ): Promise<void> {
     // something else asked to play: a recall's level no longer belongs (device/streamerCache)
-    if (action !== "APPEND" && action !== "PLAY_NEXT") this.presetLevel.cancel();
+    if (queueWritePlays(action)) {
+      this.onMusicAsked?.();
+      this.presetLevel.cancel();
+    }
     await this.ensureAwake();
     const conn = this.snapshot().connection;
     if (conn.phase !== "connected") throw new Error("not connected to a streamer");
@@ -448,7 +462,12 @@ export class DeviceManager {
     return this.sleeper.current;
   }
 
-  /** Fire a countdown that came due while the system was asleep (on resume). */
+  /** The computer is going to sleep (its timer asks for how long, at the wake). */
+  suspended(): void {
+    this.sleeper.suspended();
+  }
+
+  /** The computer woke: a countdown that came due meanwhile (device/sleepCountdown). */
   checkSleepTimer(): void {
     this.sleeper.checkSleepTimer();
   }
@@ -497,6 +516,15 @@ export class DeviceManager {
       }
     })();
     return this.wakePromise;
+  }
+
+  /** A passing cover (AirPlay, a cast) asked for once, the moment its address arrives, and held
+   *  for every surface that draws it: the window's thumbnails, the macOS tile, each second
+   *  screen, the log's copy (lookups/artFetch holdPicture). */
+  private holdCovers(): void {
+    const host = this.connection.phase === "connected" ? this.connection.host : null;
+    const urls = passingCovers(this.cache.playState ?? null, this.cache.nowPlaying ?? null, host);
+    for (const url of urls) holdPicture(url, artHostTrust(host));
   }
 
   /** Keeps the live copy of what the streamer is doing (see HeldState), saved whenever what
@@ -593,12 +621,19 @@ export class DeviceManager {
     );
   }
 
+  /** Whether a command would send the streamer anything now: a step up at the volume limit sends
+   *  nothing, and a second screen is told so rather than "done" (app/display). */
+  writesAnything(cmd: StreamerCommand): boolean {
+    return writesAnything(cmd, this.cache);
+  }
+
   /** A rejection main never caught, kept in the log where the diagnostics show it. */
   logUnhandled(reason: unknown, what = "unhandled rejection"): void {
     this.log("error", "main", `${what}: ${errorMessage(reason)}`);
   }
 
   async command(cmd: StreamerCommand): Promise<void> {
+    if (commandAsksForMusic(cmd, this.cache.playState?.state)) this.onMusicAsked?.();
     // the shared rules (device/commandPath): the fade take-over, the open socket, the wake first
     // and the wait after it, the plain writes; what comes back is this connection's own verb
     const socket = await sendCommand(this.path, cmd);
@@ -613,16 +648,29 @@ export class DeviceManager {
         // or main's own for every caller (read before this recall becomes the last), and the
         // app's own last recall still playing says so too
         const lit = cmd.alreadyPlaying === true || this.litPresetsNow().has(cmd.presetId);
-        const already =
-          lit ||
-          (this.lastRecalledPresetId === cmd.presetId && this.cache.playState?.state === "play");
+        // never a recall that came to nothing: what plays is what played before it (recallWatch)
+        const already = recallsWhatPlays(
+          lit,
+          this.lastRecalledPresetId,
+          cmd.presetId,
+          this.cache.playState?.state === "play",
+          this.deadPresets.includes(cmd.presetId),
+        );
+        // recalled again, it is given another chance, AND SAID AT ONCE, before the recall's own
+        // push: the windows cleared only their own click's mark and a second screen heard it with
+        // the next unrelated update, so a mark from an earlier try stood over this one
+        if (this.deadPresets.includes(cmd.presetId)) {
+          this.deadPresets = this.deadPresets.filter((x) => x !== cmd.presetId);
+          this.push({ kind: "presetDeadCleared", id: cmd.presetId });
+        }
         this.setRecalledPreset(cmd.presetId);
-        // recalled again, it is given another chance, as the windows give it (clearDeadPreset)
-        this.deadPresets = this.deadPresets.filter((x) => x !== cmd.presetId);
         const udn = this.cache.systemInfo?.udn ?? null;
         const preset = this.cache.presets?.presets?.find((p) => p.id === cmd.presetId) ?? null;
         const name = preset?.name ?? null;
-        listeningRecord.openContext({ kind: "preset", id: cmd.presetId, name, streamer: udn });
+        // an input's preset plays nothing the record could name, so it opens no context, which
+        // would otherwise wait unbound and claim the next album started from the Library
+        if (!(preset && isInputPreset(preset)))
+          listeningRecord.openContext({ kind: "preset", id: cmd.presetId, name, streamer: udn });
         socket.send("/zone/recall_preset", { preset: cmd.presetId });
         // every recall, while the cache still holds what played as it went (the streamer's answer
         // comes on a later frame), as the watch below notes it; lit by its lamp, never the guess
@@ -662,7 +710,8 @@ export class DeviceManager {
             );
           },
         );
-      case "presetRename":
+      case "presetRename": {
+        const was = this.cache.presets?.presets?.find((p) => p.id === cmd.slot)?.name;
         return this.presetWrite(
           socket,
           () => smoipHttp.presetRename(host, cmd.slot, cmd.name),
@@ -670,12 +719,17 @@ export class DeviceManager {
             // a level set for this preset keeps holding, under the name the streamer kept
             const renamed = renamedSlotFacts(this.cache.systemInfo?.udn, cmd.slot, getSettings());
             if (renamed) this.saveSlotFacts(renamed);
+            // and a station's logo goes with its preset's new name
+            this.keepLogos(renamedLogo(getSettings().stationLogos, was, cmd.name));
           },
         );
+      }
       case "queueSavePreset":
         return this.presetWrite(socket, () => smoipHttp.queueSavePreset(host, cmd.slot, cmd.name));
       case "streamRadio":
-        return smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        await smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        // the logo the app showed for it, which the streamer takes no part of
+        return this.keepLogos(withLogo(getSettings().stationLogos, cmd.name, cmd.art));
       case "zoneSavePreset":
         return this.presetWrite(socket, () => smoipHttp.zoneSavePreset(host, cmd.slot));
       case "presetMove": {
@@ -762,11 +816,17 @@ export class DeviceManager {
     switch (frame.path) {
       case "/zone/play_state": {
         const playState = data as ZonePlayState;
+        this.holdCovers();
         this.trackNotifier.note(playState);
-        this.collections.recordRecentlyPlayed(playState, {
-          nowPlaying: this.cache.nowPlaying ?? null,
-          streamer: this.cache.systemInfo?.udn ?? null,
-        });
+        // Recently Played keeps the picture every surface draws: a station's logo where the
+        // streamer gave none (device/stationLogos)
+        this.collections.recordRecentlyPlayed(
+          playStateWithLogo(playState, this.cache.nowPlaying, this.logoOf()) ?? playState,
+          {
+            nowPlaying: this.cache.nowPlaying ?? null,
+            streamer: this.cache.systemInfo?.udn ?? null,
+          },
+        );
         this.sleeper.boundaryCheck(playState);
         this.recallWatch.onPlayback();
         this.presetLevel.onPlayback();
@@ -787,9 +847,17 @@ export class DeviceManager {
       }
       case "/zone/now_playing": {
         const nowPlaying = data as ZoneNowPlaying;
+        this.holdCovers();
         this.sourceChanged((data as ZoneNowPlaying).source?.id);
         this.noteHeld();
-        return this.push({ kind: "nowPlaying", data: nowPlaying });
+        this.push({ kind: "nowPlaying", data: nowPlaying });
+        // a station's logo stands only where now_playing has no picture either: its picture
+        // clearing after the station's play_state was passed on (the last album's, a moment
+        // late) passes the station on again, with the logo
+        const ps = this.cache.playState;
+        if (ps && logoFill(ps, nowPlaying, this.logoOf()) !== this.filledLogo)
+          this.push({ kind: "playState", data: ps });
+        return;
       }
       case "/zone/state": {
         const zoneState = data as ZoneState;
@@ -1065,6 +1133,7 @@ export class DeviceManager {
 
   /** See QueueOps.playlistActivate — one run at a time, batched, self-healing. */
   async playlistActivate(id: string): Promise<PlaylistActivation> {
+    this.onMusicAsked?.();
     return this.queueOps.playlistActivate(id);
   }
 
@@ -1073,6 +1142,7 @@ export class DeviceManager {
     items: readonly PlaylistItem[],
     mode: "play_now" | "play_next" | "append" | "replace",
   ): Promise<{ added: number; missed: string[]; total: number; replaced: number | null }> {
+    if (mode === "play_now" || mode === "replace") this.onMusicAsked?.();
     return this.queueOps.queueTracks(items, mode);
   }
 
@@ -1105,11 +1175,48 @@ export class DeviceManager {
    */
   onRecallSent: ((presetId: number, lit: boolean, station: boolean) => void) | null = null;
 
-  private push(msg: PushMessage): void {
+  /** Main's tap on every ask for music that goes through the app, whoever made it: a command or a
+   *  queue write that starts, resumes or moves it on (device/playAsked). Said as it is asked. */
+  onMusicAsked: (() => void) | null = null;
+
+  private push(sent: PushMessage): void {
+    const msg = this.withLogos(sent);
     for (const wc of webContents.getAllWebContents()) {
       if (!wc.isDestroyed()) wc.send("tt:push", msg);
     }
     this.onPush?.(msg);
+  }
+
+  /** A station's logo by its name: the one the app kept, else a hearted station's. */
+  private logoOf(): LogoOf {
+    return logoOfFrom(getSettings().stationLogos, getFavorites());
+  }
+
+  /** The logo the playing station was last passed on with (null for none). */
+  private filledLogo: string | null = null;
+
+  /** The playing station and the presets as passed on: a station's logo where the streamer gave
+   *  no picture (device/stationLogos); the cache keeps what the streamer said. */
+  private withLogos(msg: PushMessage): PushMessage {
+    if (msg.kind === "playState") {
+      this.filledLogo = logoFill(msg.data, this.cache.nowPlaying, this.logoOf());
+      return {
+        ...msg,
+        data: playStateWithLogo(msg.data, this.cache.nowPlaying, this.logoOf()) ?? msg.data,
+      };
+    }
+    if (msg.kind === "presets")
+      return { ...msg, data: presetsWithLogos(msg.data, this.logoOf()) ?? msg.data };
+    return msg;
+  }
+
+  /** Keeps the logos when they changed, and passes the playing station and the presets on again
+   *  with them. */
+  private keepLogos(next: Record<string, string> | null): void {
+    if (!next) return;
+    this.push({ kind: "settings", settings: updateSettings({ stationLogos: next }) });
+    if (this.cache.playState) this.push({ kind: "playState", data: this.cache.playState });
+    if (this.cache.presets) this.push({ kind: "presets", data: this.cache.presets });
   }
 
   private setRecalledPreset(id: number | null): void {
@@ -1199,6 +1306,11 @@ export class DeviceManager {
       discovering: this.discovering,
       settings: getSettings(),
       ...this.cache,
+      // a station's logo where the streamer gave no picture, as every push carries it
+      playState:
+        this.cache.playState &&
+        playStateWithLogo(this.cache.playState, this.cache.nowPlaying, this.logoOf()),
+      presets: this.cache.presets && presetsWithLogos(this.cache.presets, this.logoOf()),
       sleep: this.sleeper.current,
       lastRecalledPresetId: this.lastRecalledPresetId,
       // the snapshot carries the captured pictures too (a capture that landed

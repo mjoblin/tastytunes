@@ -139,7 +139,9 @@ export function ArtistPage({
               const n = albums[i];
               if (n) actions.openMenu(n, keyedEvent(el));
             }}
-            className={cx(!cards && "divide-y divide-edge/50 -mx-3")}
+            // the same 8px under the heading's controls in both views: a hovered row's highlight
+            // had met the buttons above it
+            className={cx("pt-2", !cards && "divide-y divide-edge/50 -mx-3")}
             style={
               cards
                 ? {
@@ -148,7 +150,6 @@ export function ArtistPage({
                       ? `repeat(auto-fill, minmax(${cardSize}px, 1fr))`
                       : `repeat(auto-fill, ${cardSize}px)`,
                     gap: cardGap,
-                    paddingTop: 8,
                   }
                 : undefined
             }

@@ -154,6 +154,7 @@ export function readArtistFacts(e: WdEntity): ArtistFacts {
     dissolved: kind === "person" ? null : first(e, "P576", dateOf),
     formedIn: kind === "person" ? null : formedIn,
     members: kind === "person" ? [] : members,
+    influences: refs(e, "P737"),
     born: first(e, "P569", dateOf),
     died: first(e, "P570", dateOf),
     birthplace: first(e, "P19", refOf),

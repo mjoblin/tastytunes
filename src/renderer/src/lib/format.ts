@@ -1,5 +1,12 @@
 import { isHiRes, LOSSLESS_CODECS, type MediaFormat } from "@shared/model";
-import { cdToc, isCdPlayback, type ZoneNowPlaying, type ZonePlayState } from "@shared/smoip";
+import {
+  cdToc,
+  isCdPlayback,
+  isInputPlayback,
+  type ZoneNowPlaying,
+  type ZonePlayState,
+} from "@shared/smoip";
+import { stationSong, stationSongLine } from "@shared/elsewhere";
 import { matchesQuery } from "@shared/keys";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -95,11 +102,18 @@ export interface NowPlayingMeta {
   album: string | null;
   artUrl: string | null;
   isRadio: boolean;
+  /** On the radio, the song the station announces as artist and song (shared/elsewhere
+   *  stationSong): null between songs, for the station's own line, or a title that won't split;
+   *  absent off the radio. */
+  song?: { artist: string; song: string } | null;
   badges: string[];
   /** A stopped disc (0.10.0, the CD): the title is the disc's album (so no track's: no lyrics,
    *  no heart, no track facts), and this is its track count and length from the table of
    *  contents the streamer titles it with. */
   disc: { tracks: number; secs: number } | null;
+  /** A wired input (shared/smoip isInputPlayback): the title is the input's name, no track's,
+   *  and there is no artist or album, so nothing looks a song up by it; absent for anything else. */
+  input?: true;
 }
 
 /**
@@ -135,7 +149,9 @@ export function deriveNowPlaying(
   if (isRadio) {
     return {
       title: md?.station ?? display?.line1 ?? md?.title ?? null,
-      subtitle: md?.title ?? display?.line2 ?? null,
+      // the station's song as one line, the app's and the display server's one rule
+      subtitle: stationSongLine(md, display),
+      song: stationSong(md, display),
       album: null,
       artUrl: md?.art_url ?? display?.art_url ?? null,
       isRadio,
@@ -165,6 +181,21 @@ export function deriveNowPlaying(
       isRadio,
       badges,
       disc: null,
+    };
+  }
+
+  // A WIRED INPUT (the TV's ARC, optical, coax): its lines name the input, so it reads as the
+  // input's name alone, never a song by its description
+  if (isInputPlayback(md, display)) {
+    return {
+      title: md?.title ?? display?.line1 ?? md?.name ?? null,
+      subtitle: null,
+      album: null,
+      artUrl: md?.art_url ?? display?.art_url ?? null,
+      isRadio,
+      badges,
+      disc: null,
+      input: true,
     };
   }
 

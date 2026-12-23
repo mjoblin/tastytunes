@@ -17,6 +17,7 @@ import {
 } from "@shared/model";
 import {
   favoriteContentKey,
+  favoriteIsPlaying,
   favoriteKey,
   type Favorite,
   type FavoriteMedia,
@@ -56,7 +57,6 @@ import { useCardDetails } from "@/components/library/useCardDetails";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { KeyedList } from "@/components/controls/KeyedList";
 import type { ListItemAttrs } from "@/hooks/useListKeys";
-import { nameKey } from "@shared/keys";
 
 /** Kind visibility — session memory, like the Radio screen's chip state. */
 type FavKind = "all" | "station" | "album" | "track";
@@ -197,7 +197,6 @@ export function FavoritesScreen(): React.JSX.Element {
 
   // ---------------------------------------------------------------- stations
 
-  const md = playState?.metadata;
   // The same identity + play path + tuning window as Radio and unified search
   // (lib/radio, useStationTuning) — a favorite plays through playStation so
   // lastStation is recorded once the command LANDS, like everywhere else.
@@ -207,16 +206,10 @@ export function FavoritesScreen(): React.JSX.Element {
   // ------------------------------------------------------------------- media
 
   const queueSourceActive = useQueueSourceActive();
+  // one rule for what plays, here and on a second screen (shared/model favoriteIsPlaying)
   const albumPlaying = (f: FavoriteMedia): boolean =>
-    queueSourceActive &&
-    md != null &&
-    md.album === f.title &&
-    (f.artist == null || md.artist == null || md.artist === f.artist);
-  const trackPlaying = (f: FavoriteMedia): boolean =>
-    queueSourceActive &&
-    md != null &&
-    md.title === f.title &&
-    (f.artist == null || md.artist == null || md.artist === f.artist);
+    favoriteIsPlaying(f, playState, queueSourceActive);
+  const trackPlaying = albumPlaying;
 
   const reportAct = (f: FavoriteMedia, res: FavoriteActResult): void => {
     if (res === "missing")
@@ -452,7 +445,7 @@ export function FavoritesScreen(): React.JSX.Element {
                 {(item) =>
                   shownStations.map((st, si) => {
                     const active = activeKeys.has(favoriteKey(st));
-                    const playing = playingStation != null && nameKey(st.name) === playingStation;
+                    const playing = favoriteIsPlaying(st, playState, queueSourceActive);
                     return (
                       <StationFavRow
                         key={st.url}

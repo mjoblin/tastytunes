@@ -1,7 +1,8 @@
 import { app, ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent } from "electron";
 import { join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IPC, InvokeMethod, MethodOf, TastyTunesApi } from "@shared/ipc";
+import { type IPC, type InvokeMethod, type MethodOf, type TastyTunesApi } from "@shared/ipc";
+import { isPageRead, pageReadRefresh } from "@shared/pageReads";
 import { devOverride } from "./devOverride";
 
 /**
@@ -63,6 +64,25 @@ export function installNavigationGuard(): void {
 type InvokeChannel = (typeof IPC)[InvokeMethod];
 type MethodFor<C extends InvokeChannel> = MethodOf<C> & InvokeMethod;
 
+/** Every handler as registered, by its channel: what a page's allowed read is answered with
+ *  (pageRead), the window's own, never a second copy. */
+const handlers = new Map<string, (e: IpcMainInvokeEvent, ...args: never[]) => unknown>();
+
+/**
+ * A SECOND SCREEN'S READ (0.18.0, step 6): one of the Liner Notes screen's read-only questions
+ * (shared/pageReads), answered by the handler the window's ask reaches, with a page's refresh argument
+ * dropped. Anything not on the list is refused.
+ */
+export function pageRead(method: string, args: readonly unknown[]): Promise<unknown> {
+  if (!isPageRead(method)) return Promise.reject(new Error(`no read ${method}`));
+  const fn = handlers.get(`tt:${method}`);
+  if (!fn) return Promise.reject(new Error(`no handler for ${method}`));
+  const given = [...args];
+  const force = pageReadRefresh(method);
+  if (force != null && given.length > force) given[force] = false;
+  return Promise.resolve(fn({} as IpcMainInvokeEvent, ...(given as never[])));
+}
+
 /**
  * ipcMain.handle for the app's own frames only, TYPED BY THE CONTRACT (0.11.0 sweep): the
  * channel names its TastyTunesApi method (`tt:<method>`), so the handler's arguments are
@@ -77,6 +97,7 @@ export function handle<C extends InvokeChannel>(
     ...args: Parameters<TastyTunesApi[MethodFor<C>]>
   ) => ReturnType<TastyTunesApi[MethodFor<C>]> | Awaited<ReturnType<TastyTunesApi[MethodFor<C>]>>,
 ): void {
+  handlers.set(channel, fn as (e: IpcMainInvokeEvent, ...args: never[]) => unknown);
   ipcMain.handle(channel, (e, ...args: unknown[]) => {
     const from = e.senderFrame?.url ?? "";
     if (!isAppUrl(from)) throw new Error(`refused ${channel} from ${from || "an unknown frame"}`);

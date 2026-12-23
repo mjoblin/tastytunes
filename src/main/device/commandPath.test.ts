@@ -4,7 +4,13 @@ import type { StreamerCommand } from "@shared/ipc";
 const settings = vi.hoisted(() => ({ volumeLimitPercent: null as number | null }));
 vi.mock("../data/persist", () => ({ getSettings: () => settings }));
 
-import { type CommandConnection, FADE_TAKEOVER, openAgain, sendCommand } from "./commandPath";
+import {
+  type CommandConnection,
+  FADE_TAKEOVER,
+  openAgain,
+  sendCommand,
+  writesAnything,
+} from "./commandPath";
 import type { SmoipSocket } from "./smoipSocket";
 import { emptyCache, type PresetVolumeAfterRecall, type StreamerCache } from "./streamerCache";
 import type { VolumeFader } from "./volumeFader";
@@ -116,6 +122,28 @@ describe("one command path for every connection", () => {
         { path: "/zone/state", params: { volume_step_change: 1 } },
         { path: "/zone/state", params: { volume_percent: 40 } },
       ]);
+    } finally {
+      settings.volumeLimitPercent = null;
+    }
+  });
+
+  it("says a step up at the limit sends nothing, counting a level asked and not yet heard", async () => {
+    settings.volumeLimitPercent = 40;
+    try {
+      const c = connection();
+      const cache = c.conn.cache();
+      const up: StreamerCommand = { type: "volumeStepChange", delta: 1 };
+      const down: StreamerCommand = { type: "volumeStepChange", delta: -1 };
+      cache.zoneState = { volume_percent: 40 } as StreamerCache["zoneState"];
+      expect(writesAnything(up, cache)).toBe(false);
+      expect(writesAnything(down, cache)).toBe(true);
+      // one below, and a step asked that the streamer hasn't answered: the next has nowhere to go
+      cache.zoneState = { volume_percent: 39 } as StreamerCache["zoneState"];
+      expect(writesAnything(up, cache)).toBe(true);
+      await sendCommand(c.conn, up);
+      expect(writesAnything(up, cache)).toBe(false);
+      // a command that isn't a plain write counts as sending
+      expect(writesAnything(recall, cache)).toBe(true);
     } finally {
       settings.volumeLimitPercent = null;
     }

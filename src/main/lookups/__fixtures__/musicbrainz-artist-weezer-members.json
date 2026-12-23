@@ -1,0 +1,394 @@
+{
+ "id": "6fe07aa5-fec0-4eca-a456-f29bff451b04",
+ "name": "Weezer",
+ "type": "Group",
+ "life-span": {
+  "end": null,
+  "begin": "1992-02-14",
+  "ended": false
+ },
+ "relations": [
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": "1993",
+   "ended": true,
+   "attributes": [
+    "background vocals",
+    "original"
+   ],
+   "artist": {
+    "id": "241a6507-e045-4fa9-bd0a-ce0c99e18e6d",
+    "name": "Jason Cropper"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": "1993",
+   "ended": true,
+   "attributes": [
+    "guitar",
+    "original"
+   ],
+   "artist": {
+    "id": "241a6507-e045-4fa9-bd0a-ce0c99e18e6d",
+    "name": "Jason Cropper"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": "1998-02",
+   "ended": true,
+   "attributes": [
+    "background vocals",
+    "original"
+   ],
+   "artist": {
+    "id": "50d0e9b4-0f89-44a0-ab97-a3ba71573346",
+    "name": "Matt Sharp"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": "1998-02",
+   "ended": true,
+   "attributes": [
+    "bass",
+    "original"
+   ],
+   "artist": {
+    "id": "50d0e9b4-0f89-44a0-ab97-a3ba71573346",
+    "name": "Matt Sharp"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "lead vocals",
+    "original"
+   ],
+   "artist": {
+    "id": "87b6344f-c874-49ce-a8b3-e467ed6e05d0",
+    "name": "Rivers Cuomo"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "guitar",
+    "original"
+   ],
+   "artist": {
+    "id": "87b6344f-c874-49ce-a8b3-e467ed6e05d0",
+    "name": "Rivers Cuomo"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "keyboard",
+    "original"
+   ],
+   "artist": {
+    "id": "87b6344f-c874-49ce-a8b3-e467ed6e05d0",
+    "name": "Rivers Cuomo"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "background vocals",
+    "original"
+   ],
+   "artist": {
+    "id": "1f8bdf5d-aed1-45aa-bf1f-94af1d7e71c1",
+    "name": "Patrick Wilson"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "original",
+    "percussion"
+   ],
+   "artist": {
+    "id": "1f8bdf5d-aed1-45aa-bf1f-94af1d7e71c1",
+    "name": "Patrick Wilson"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "drums (drum set)",
+    "original"
+   ],
+   "artist": {
+    "id": "1f8bdf5d-aed1-45aa-bf1f-94af1d7e71c1",
+    "name": "Patrick Wilson"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "guitar",
+    "original"
+   ],
+   "artist": {
+    "id": "1f8bdf5d-aed1-45aa-bf1f-94af1d7e71c1",
+    "name": "Patrick Wilson"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1992-02-14",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "keyboard",
+    "original"
+   ],
+   "artist": {
+    "id": "1f8bdf5d-aed1-45aa-bf1f-94af1d7e71c1",
+    "name": "Patrick Wilson"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1993",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "background vocals"
+   ],
+   "artist": {
+    "id": "92cd9723-4d19-42bd-89ad-05ce39a50195",
+    "name": "Brian Bell"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1993",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "guitar"
+   ],
+   "artist": {
+    "id": "92cd9723-4d19-42bd-89ad-05ce39a50195",
+    "name": "Brian Bell"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1993",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "keyboard"
+   ],
+   "artist": {
+    "id": "92cd9723-4d19-42bd-89ad-05ce39a50195",
+    "name": "Brian Bell"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1998",
+   "end": "2001",
+   "ended": true,
+   "attributes": [
+    "background vocals"
+   ],
+   "artist": {
+    "id": "da508301-0c7d-462e-a624-691961a24830",
+    "name": "Mikey Welsh"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "1998",
+   "end": "2001",
+   "ended": true,
+   "attributes": [
+    "bass"
+   ],
+   "artist": {
+    "id": "da508301-0c7d-462e-a624-691961a24830",
+    "name": "Mikey Welsh"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2000",
+   "end": "2005",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "guitar"
+   ],
+   "artist": {
+    "id": "60ed5fd8-dd2d-440e-b039-2fd2af8f4fd3",
+    "name": "Bobby Schneck"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2000",
+   "end": "2005",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "keyboard"
+   ],
+   "artist": {
+    "id": "60ed5fd8-dd2d-440e-b039-2fd2af8f4fd3",
+    "name": "Bobby Schneck"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2001",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "background vocals"
+   ],
+   "artist": {
+    "id": "dcbb6c8c-2f83-404c-8e99-9ba16333516f",
+    "name": "Scott Shriner"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2001",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "bass"
+   ],
+   "artist": {
+    "id": "dcbb6c8c-2f83-404c-8e99-9ba16333516f",
+    "name": "Scott Shriner"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2001",
+   "end": null,
+   "ended": false,
+   "attributes": [
+    "keyboard"
+   ],
+   "artist": {
+    "id": "dcbb6c8c-2f83-404c-8e99-9ba16333516f",
+    "name": "Scott Shriner"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2012",
+   "end": "2014",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "drums (drum set)"
+   ],
+   "artist": {
+    "id": "aee4692d-8880-47a6-8258-15ba8ce46b62",
+    "name": "Daniel Brummel"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2012",
+   "end": "2014",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "guitar"
+   ],
+   "artist": {
+    "id": "aee4692d-8880-47a6-8258-15ba8ce46b62",
+    "name": "Daniel Brummel"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2012",
+   "end": "2014",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "keyboard"
+   ],
+   "artist": {
+    "id": "aee4692d-8880-47a6-8258-15ba8ce46b62",
+    "name": "Daniel Brummel"
+   }
+  },
+  {
+   "type": "member of band",
+   "direction": "backward",
+   "begin": "2022-05-03",
+   "end": "2022",
+   "ended": true,
+   "attributes": [
+    "additional",
+    "drums (drum set)"
+   ],
+   "artist": {
+    "id": "c07d4429-e9f0-44d7-b948-5e12d96669a8",
+    "name": "David Elitch"
+   }
+  }
+ ]
+}

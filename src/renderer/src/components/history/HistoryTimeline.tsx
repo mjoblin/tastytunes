@@ -24,9 +24,13 @@ import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useWindowedList } from "@/hooks/useWindowedList";
 import { useArtByKeys } from "@/lib/artByKey";
-import { fromPlayEvent } from "@/lib/mediaRef";
+import { fromPlayEvent, refToFavorite, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
+import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { RowHeart } from "@/components/media/RowHeart";
+import { PresetPicker } from "@/components/library/LibraryMenus";
+import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { refSiblings } from "@/lib/infoSteps";
-import { openRefInLibrary, playRefNow } from "@/lib/mediaActions";
+import { openRefInLibrary, playRefNow, saveRefToPreset } from "@/lib/mediaActions";
 import { trackMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
 import { cx, fmtCount, fmtDuration, fmtTime, matchesFilter } from "@/lib/format";
 import { scrollToStart } from "@/lib/scroll";
@@ -563,16 +567,25 @@ export function HistoryTimeline({
     y: number;
     items: MediaMenuItem[];
   } | null>(null);
+  const [presetFor, setPresetFor] = useState<{ ref: MediaRef; x: number; y: number } | null>(null);
+  const [playlistFor, setPlaylistFor] = useState<{ ref: MediaRef; x: number; y: number } | null>(
+    null,
+  );
   const openRowMenu = (ev: ListeningPlayEvent, e: React.MouseEvent): void => {
     const ref = fromPlayEvent(ev);
     e.preventDefault();
     e.stopPropagation();
+    // the menu's place taken once, at the click: its pickers open there after the event is gone
+    const at = menuAt(e);
     setRowMenu({
       title: ref.title,
-      ...menuAt(e),
+      ...at,
       items: trackMenuItems(ref, {
         playNow: () => void playRefNow(ref),
         openInLibrary: () => void openRefInLibrary(ref),
+        // the write verbs Recent's menu has (0.18.0)
+        saveToPreset: () => setPresetFor({ ref, ...at }),
+        addToPlaylist: () => setPlaylistFor({ ref, ...at }),
         // Info steps through the plays as shown, the open sessions' (lib/infoSteps)
         infoList: refSiblings(
           items.flatMap((it) => (it.kind === "play" && it.event.kind === "play" ? [it.event] : [])),
@@ -612,6 +625,24 @@ export function HistoryTimeline({
           at={{ x: rowMenu.x, y: rowMenu.y }}
           onClose={() => setRowMenu(null)}
           items={rowMenu.items}
+        />
+      )}
+      {presetFor && (
+        <PresetPicker
+          picker={{ node: { title: presetFor.ref.title }, x: presetFor.x, y: presetFor.y }}
+          onClose={() => setPresetFor(null)}
+          onSave={async (slot, name) => {
+            await saveRefToPreset(presetFor.ref, slot, name);
+            setPresetFor(null);
+          }}
+        />
+      )}
+      {playlistFor && (
+        <AddToPlaylistPanel
+          label={playlistFor.ref.title}
+          at={{ x: playlistFor.x, y: playlistFor.y }}
+          onClose={() => setPlaylistFor(null)}
+          resolve={() => Promise.resolve([refToPlaylistItem(playlistFor.ref)])}
         />
       )}
       {/* the unit, then the facets (the lenses' grammar): a group that hides when empty */}
@@ -886,10 +917,11 @@ function EventRow({
             <RowAction
               icon={Play}
               label="Play again"
-              tip="Play now. Slots in after the current track"
+              tip="Play now, slotted in after the current track"
               onClick={() => void playRefNow(ref)}
             />
             <RowAction icon={MoreHorizontal} label="More actions" onClick={(ev) => onMenu(e, ev)} />
+            <PlayHeart of={ref} />
           </>
         }
       />
@@ -953,5 +985,20 @@ function Meta({
         {detail}
       </div>
     </div>
+  );
+}
+
+/** A play's heart, last in its row as in every list (0.18.0; Recent's rows had it, the
+ *  Timeline's not): a component of its own, so the row's branches keep no hook. */
+function PlayHeart({ of }: { of: MediaRef }): React.JSX.Element | null {
+  const favorites = useStore((s) => s.favorites);
+  const fav = refToFavorite(of);
+  if (!fav) return null;
+  return (
+    <RowHeart
+      favorited={isFavorited(fav, favorites)}
+      held={false}
+      onHeart={() => void toggleFavorite(fav)}
+    />
   );
 }

@@ -7,6 +7,7 @@ import {
   Palette,
   Plug,
   SlidersHorizontal,
+  Tablet,
 } from "lucide-react";
 
 /**
@@ -15,7 +16,8 @@ import {
  * label and icon from the same entry, so a pointer can't name a tab that has moved. Kept apart from
  * the screen so a pointer doesn't bring every section with it (a second screen's page draws display
  * mode's line). Updates last, where an app's updates are looked for, right above the version line
- * that opens it.
+ * that opens it. Second screen a tab of its own (0.18.0), found under its name rather than inside
+ * Integrations, which keeps what other apps use to control TastyTunes.
  */
 export const SETTINGS_TABS = [
   { id: "appearance", label: "Appearance", icon: Palette },
@@ -24,6 +26,7 @@ export const SETTINGS_TABS = [
   { id: "libraries", label: "Libraries", icon: Library },
   { id: "history", label: "History", icon: History },
   { id: "schedules", label: "Schedules", icon: AlarmClock },
+  { id: "second-screen", label: "Second screen", icon: Tablet },
   { id: "integrations", label: "Integrations", icon: Plug },
   { id: "updates", label: "Updates", icon: ArrowUpCircle },
 ] as const;

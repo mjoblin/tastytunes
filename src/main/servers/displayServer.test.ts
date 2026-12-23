@@ -1,7 +1,9 @@
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, type ReadStream } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
+import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@shared/ipc";
 import { DEFAULT_SETTINGS, playKey } from "@shared/model";
@@ -11,6 +13,7 @@ import {
   PRESETS_MAX,
   QUEUE_AFTER,
   QUEUE_BEFORE,
+  VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayVerb,
 } from "@shared/displayControl";
@@ -22,8 +25,26 @@ import {
   PING_MS,
   playingCoverKey,
   playingRadioSong,
+  READ_RATE,
+  READ_WAITING,
+  READ_WAITING_ALL,
   VOLUME_RATE,
+  pictureLine,
 } from "./displayServer";
+
+// the page's files as the server opened them, so a test can see each one closed
+const opened = vi.hoisted((): ReadStream[] => []);
+vi.mock("node:fs", async (original) => {
+  const fs = await original<typeof import("node:fs")>();
+  return {
+    ...fs,
+    createReadStream: (path: string) => {
+      const s = fs.createReadStream(path);
+      opened.push(s);
+      return s;
+    },
+  };
+});
 
 const TOKEN = "tok-123";
 let token = TOKEN;
@@ -58,6 +79,14 @@ async function rig(
     thumb?: (url: string) => Promise<never>;
     token?: () => Promise<string>;
     snap?: Snapshot;
+    /** Whether a screen may have the listening record (default: every screen may). */
+    listening?: (screen: string | null) => boolean;
+    /** Holds every read's answer until it settles (a slow lookup). */
+    readsWait?: Promise<void>;
+    /** A read's answer by its name, in place of the rig's own. */
+    answers?: Record<string, unknown>;
+    /** Reads whose handler throws. */
+    fails?: readonly string[];
   } = {},
 ) {
   const page = mkdtempSync(join(tmpdir(), "tt-display-"));
@@ -67,6 +96,7 @@ async function rig(
   writeFileSync(join(page, "apple-touch-icon.png"), "png");
   writeFileSync(join(tmpdir(), "outside.txt"), "outside");
   const fetched: string[] = [];
+  const reads: string[] = [];
   const thumbs: string[] = [];
   const asked: string[] = [];
   const covers: string[] = [];
@@ -79,6 +109,10 @@ async function rig(
     secs?: number;
     playlist?: string;
     minutes?: number | "track";
+    album?: { server: string; id: string; from?: number };
+    favorite?: string;
+    station?: string;
+    count?: number;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -143,12 +177,30 @@ async function rig(
       return Promise.resolve("data:image/png;base64,c29uZw==");
     },
     recentCover: (key) =>
-      key === playKey("Song", "Band", "Record") ? "data:image/png;base64,c2F2ZWQ=" : null,
+      Promise.resolve(
+        key === playKey("Song", "Band", "Record") ? "data:image/png;base64,c2F2ZWQ=" : null,
+      ),
     token: opts.token ?? (() => Promise.resolve(token)),
     pageDir: page,
     log: (text) => logged.push(text),
+    // the Liner Notes screen's reads: one answered here, with a picture's address in it
+    read: async (method, args) => {
+      reads.push(`${method} ${JSON.stringify(args)}`);
+      await opts.readsWait;
+      if (opts.fails?.includes(method)) throw new Error("the handler broke");
+      if (opts.answers && method in opts.answers) return opts.answers[method];
+      return method === "albumRecord"
+        ? { scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }] }
+        : null;
+    },
+    listeningFor: opts.listening ?? (() => true),
     controlFor: () => control.now,
-    steer: (screen, name, verb, { id, secs, playlist, minutes }) => {
+    steer: (
+      screen,
+      name,
+      verb,
+      { id, secs, playlist, minutes, album, favorite, station, count },
+    ) => {
       steered.push({
         screen,
         name,
@@ -157,6 +209,10 @@ async function rig(
         ...(secs !== undefined ? { secs } : {}),
         ...(playlist !== undefined ? { playlist } : {}),
         ...(minutes !== undefined ? { minutes } : {}),
+        ...(album !== undefined ? { album } : {}),
+        ...(favorite !== undefined ? { favorite } : {}),
+        ...(station !== undefined ? { station } : {}),
+        ...(count !== undefined ? { count } : {}),
       });
       return { done: true };
     },
@@ -211,6 +267,10 @@ async function rig(
       id?: unknown;
       secs?: unknown;
       minutes?: unknown;
+      album?: unknown;
+      favorite?: unknown;
+      station?: unknown;
+      count?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -230,7 +290,29 @@ async function rig(
         ...("id" in opts ? { id: opts.id } : {}),
         ...("secs" in opts ? { secs: opts.secs } : {}),
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
+        ...("album" in opts ? { album: opts.album } : {}),
+        ...("favorite" in opts ? { favorite: opts.favorite } : {}),
+        ...("station" in opts ? { station: opts.station } : {}),
+        ...("count" in opts ? { count: opts.count } : {}),
       }),
+    });
+  /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
+   *  body with the read's name and its arguments. */
+  const read = (
+    m: unknown,
+    a: unknown,
+    opts: { cookie?: string; headers?: Record<string, string>; origin?: string | null } = {},
+  ) =>
+    get("/api/read", {
+      method: "POST",
+      cookie: opts.cookie ?? `${cookie}; tt_screen=${SCREEN}`,
+      headers: {
+        ...(opts.origin === null ? {} : { origin: opts.origin ?? `http://127.0.0.1:${port}` }),
+        "x-tastytunes": "read",
+        "content-type": "application/json",
+        ...opts.headers,
+      },
+      body: JSON.stringify({ m, a }),
     });
   /** /api/live's first bytes, then whether the stream ended. */
   const live = (cookieHeader: string) =>
@@ -260,7 +342,22 @@ async function rig(
       req.on("error", (e) => (e.message === "socket hang up" ? undefined : reject(e)));
       req.end();
     });
-  return { get, live, steer, fetched, thumbs, asked, covers, logged, steered, control, server };
+  return {
+    get,
+    read,
+    live,
+    steer,
+    fetched,
+    thumbs,
+    asked,
+    covers,
+    logged,
+    steered,
+    control,
+    server,
+    reads,
+    page,
+  };
 }
 
 const cookie = `tt_display=${TOKEN}`;
@@ -528,6 +625,62 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
+  it("plays an album by its server and index id, from a track's place or its start; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const album = { server: "uuid:4d696e69-444c-164e-9d41-001c42b1d5f6", id: "1$12$3" };
+    expect((await steer("playAlbum")).status).toBe(400);
+    for (const bad of [
+      "1$12$3",
+      { server: "", id: "1" },
+      { server: album.server },
+      { ...album, from: 0 },
+      { ...album, from: 2.5 },
+      { ...album, from: "2" },
+      { ...album, id: "a\u0000b" },
+    ])
+      expect((await steer("playAlbum", { album: bad })).status).toBe(400);
+    expect((await steer("playAlbum", { album })).status).toBe(200);
+    expect((await steer("playAlbum", { album: { ...album, from: 4 } })).status).toBe(200);
+    // a playlist's verb never carries an album
+    await steer("playPlaylist", { id: "0b8e2c4a", album });
+    expect(steered.map((x) => [x.verb, x.album])).toEqual([
+      ["playAlbum", album],
+      ["playAlbum", { ...album, from: 4 }],
+      ["playPlaylist", undefined],
+    ]);
+  });
+
+  it("plays a favorite by its key only, plain text of a sane length; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const favorite = "album:disintegration:the cure@uuid:4d69|1$12$3";
+    expect((await steer("playFavorite")).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: 7 })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "" })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "a\nb" })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite: "a".repeat(2049) })).status).toBe(400);
+    expect((await steer("playFavorite", { favorite })).status).toBe(200);
+    // a playlist's verb never carries a favorite
+    await steer("playPlaylist", { id: "0b8e2c4a", favorite });
+    expect(steered.map((x) => [x.verb, x.favorite])).toEqual([
+      ["playFavorite", favorite],
+      ["playPlaylist", undefined],
+    ]);
+  });
+
+  it("plays a station by its id in the directory only, letters, digits and dashes; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    const station = "9617a958-0601-11e8-ae97-52543be04c81";
+    expect((await steer("playStation")).status).toBe(400);
+    expect((await steer("playStation", { station: "http://made.up/stream" })).status).toBe(400);
+    expect((await steer("playStation", { station: "a".repeat(65) })).status).toBe(400);
+    expect((await steer("playStation", { station })).status).toBe(200);
+    await steer("playFavorite", { favorite: "station:x", station });
+    expect(steered.map((x) => [x.verb, x.station])).toEqual([
+      ["playStation", station],
+      ["playFavorite", undefined],
+    ]);
+  });
+
   it("sets the sleep timer for one of the window's lengths or the end of the track; standby and cancelling take nothing", async () => {
     const { steer, steered } = await rig();
     expect((await steer("sleep")).status).toBe(400);
@@ -546,19 +699,38 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("caps one screen's commands, the volume's more tightly", async () => {
+  it("caps one screen's commands, and its volume posts by a budget of their own, up and down alike", async () => {
     const { steer, steered } = await rig();
-    for (let i = 0; i < VOLUME_RATE.count; i++) expect((await steer("volumeUp")).status).toBe(200);
+    for (let i = 0; i < VOLUME_RATE.count; i++)
+      expect((await steer(i % 2 ? "volumeDown" : "volumeUp")).status).toBe(200);
     expect((await steer("volumeUp")).status).toBe(429);
-    for (let i = VOLUME_RATE.count; i < CONTROL_RATE.count; i++)
-      expect((await steer("next")).status).toBe(200);
+    expect((await steer("volumeDown")).status).toBe(429);
+    // a turn of the ring at its cap takes no place from Pause: the commands' cap is whole
+    for (let i = 0; i < CONTROL_RATE.count; i++) expect((await steer("toggle")).status).toBe(200);
     expect((await steer("next")).status).toBe(429);
-    expect(steered).toHaveLength(CONTROL_RATE.count);
+    expect(steered).toHaveLength(VOLUME_RATE.count + CONTROL_RATE.count);
+  });
+
+  it("takes a count of volume steps in one post, 1 when not said, and no count on any other verb", async () => {
+    const { steer, steered } = await rig();
+    expect((await steer("volumeUp", { count: 7 })).status).toBe(200);
+    expect((await steer("volumeDown")).status).toBe(200);
+    expect((await steer("volumeUp", { count: VOLUME_COUNT_MAX })).status).toBe(200);
+    // a count past the most, under one, not whole or not a number is no ask
+    for (const count of [VOLUME_COUNT_MAX + 1, 0, -2, 1.5, "3"])
+      expect((await steer("volumeUp", { count })).status).toBe(400);
+    expect((await steer("next", { count: 3 })).status).toBe(200);
+    expect(steered.map(({ verb, count }) => [verb, count])).toEqual([
+      ["volumeUp", 7],
+      ["volumeDown", 1],
+      ["volumeUp", VOLUME_COUNT_MAX],
+      ["next", undefined],
+    ]);
   });
 
   it("remembers a bounded number of screens for the cap, however many made-up ids arrive", async () => {
     const { steer, server } = await rig();
-    // a volume step is two entries a screen: the bound holds against a stream of them
+    // each screen's steps up are an entry of their own: the bound holds against a stream of them
     for (let i = 0; i < MAX_RATE_KEYS; i++) {
       const id = i.toString(16).padStart(32, "0");
       expect((await steer("volumeUp", { cookie: `${cookie}; tt_screen=${id}` })).status).toBe(200);
@@ -577,11 +749,25 @@ describe("Display on other screens' server", () => {
   it("names the build of the page it serves on every live connection, before the snapshot", async () => {
     const { live } = await rig();
     const opened = await live(cookie);
-    expect(opened.first).toMatch(/event: build\ndata: "[0-9a-f]{16}"\n\n/);
+    expect(opened.first).toMatch(/event: build\ndata: "[0-9a-f]{16}\.[0-9a-f]{12}"\n\n/);
     // a page from an older build reloads before it is handed anything to draw
     expect(opened.first.indexOf("event: build")).toBeLessThan(
       opened.first.indexOf("event: snapshot"),
     );
+  });
+
+  it("names the app's run with the build, so a page carried across a relaunch reloads", async () => {
+    const buildOf = (first: string): string => /event: build\ndata: "([^"]+)"/.exec(first)![1];
+    const one = await rig();
+    const before = buildOf((await one.live(cookie)).first);
+    // the same run: the same build on every connection
+    expect(buildOf((await one.live(cookie)).first)).toBe(before);
+    one.server.stop();
+    // a relaunch: the same page, another run
+    const two = await rig();
+    const after = buildOf((await two.live(cookie)).first);
+    expect(after.split(".")[0]).toBe(before.split(".")[0]);
+    expect(after).not.toBe(before);
   });
 
   it("keeps no place for a live connection that closed while its token was read", async () => {
@@ -658,6 +844,41 @@ describe("Display on other screens' server", () => {
     expect(opened.more().length).toBe(sent);
   });
 
+  it("sends the volume on a line of its own, so a step sends no control line again", async () => {
+    const { live, control, server } = await rig();
+    const at = (percent: number): DisplayControl => ({
+      state: "allowed",
+      volume: { percent, step: null, limit: 40, muted: false },
+      next: null,
+      queue: null,
+      presets: null,
+      playlists: null,
+      wake: null,
+      resume: null,
+      standby: false,
+      sleep: null,
+    });
+    control.now = at(20);
+    const opened = await live(`${cookie}; tt_screen=${SCREEN}`);
+    await vi.waitFor(() =>
+      expect(opened.more()).toContain('event: volume\ndata: {"percent":20,"step":null'),
+    );
+    expect(opened.more()).toMatch(/event: control\ndata: \{"state":"allowed"[^\n]*"volume":null/);
+    const lines = () => opened.more().split("event: control").length - 1;
+    const before = lines();
+    control.now = at(27);
+    server.pushControl();
+    await vi.waitFor(() =>
+      expect(opened.more()).toContain('event: volume\ndata: {"percent":27,"step":null'),
+    );
+    expect(lines()).toBe(before);
+    // the same again sends nothing
+    const sent = opened.more().length;
+    server.pushControl();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opened.more().length).toBe(sent);
+  });
+
   it("tells an open screen of the sleep timer as it is armed", async () => {
     const { live, control, server } = await rig();
     const sleep = { action: "standby" as const, endOfTrack: true, armed: null };
@@ -691,6 +912,323 @@ describe("Display on other screens' server", () => {
     expect(pic.status).toBe(200);
     expect(pic.headers["content-type"]).toBe("image/jpeg");
     expect(fetched).toEqual(["http://192.168.1.5/a.jpg"]);
+  });
+
+  it("answers the Liner Notes screen's reads alone, and serves only the pictures they named", async () => {
+    const { get, read, reads, fetched } = await rig();
+    const ref = [{ album: { serverUdn: "uuid:nas-1", id: "a" } }];
+    const ok = await read("albumRecord", ref);
+    expect(ok.status).toBe(200);
+    expect(JSON.parse(ok.body)).toEqual({
+      scans: [{ types: ["Booklet"], url: "https://archive.org/scan-1.jpg" }],
+    });
+    // a call that changes something is no read
+    expect((await read("setSettings", [])).status).toBe(404);
+    expect((await read("command", [])).status).toBe(404);
+    expect(reads).toEqual([`albumRecord ${JSON.stringify(ref)}`]);
+    // the picture the answer named is served; an address it didn't name never fetched
+    const scan = await get(
+      `/api/picture?u=${encodeURIComponent("https://archive.org/scan-1.jpg")}`,
+      {
+        cookie,
+      },
+    );
+    expect(scan.status).toBe(200);
+    const other = await get(`/api/picture?u=${encodeURIComponent("http://evil.example/a.jpg")}`, {
+      cookie,
+    });
+    expect(other.status).toBe(404);
+    expect(fetched).toEqual(["https://archive.org/scan-1.jpg"]);
+    // and nothing is read without the screen's cookie
+    expect((await read("albumRecord", ref, { cookie: `tt_screen=${SCREEN}` })).status).toBe(401);
+  });
+
+  it("never serves an address the page itself sent, though an answer repeats it", async () => {
+    const mine = "http://192.168.1.5/anything?volume_percent=100";
+    const { get, read, fetched } = await rig({
+      answers: {
+        creditArtist: { artist: mine, alongside: ["x"] },
+        fetchArtistInfo: { name: mine, image: "https://pictures.example/band.jpg" },
+      },
+    });
+    const pic = (u: string) => get(`/api/picture?u=${encodeURIComponent(u)}`, { cookie });
+    expect((await read("creditArtist", [`${mine} feat. x`])).status).toBe(200);
+    expect((await pic(mine)).status).toBe(404);
+    expect((await read("fetchArtistInfo", [mine.toUpperCase()])).status).toBe(200);
+    expect((await pic(mine)).status).toBe(404);
+    // the answer's own picture is served as ever
+    expect((await pic("https://pictures.example/band.jpg")).status).toBe(200);
+    expect(fetched).toEqual(["https://pictures.example/band.jpg"]);
+  });
+
+  it("answers a read only by POST, with the write route's checks: no GET, no other site, no form", async () => {
+    const { get, read, reads } = await rig();
+    const ref = [{ album: { serverUdn: "uuid:nas-1", id: "a" } }];
+    // a GET, as a link followed from anywhere would send, changes nothing and reads nothing
+    const q = encodeURIComponent(JSON.stringify(ref));
+    expect((await get(`/api/read?m=albumRecord&a=${q}`, { cookie })).status).toBe(404);
+    expect((await read("albumRecord", ref, { origin: null })).status).toBe(403);
+    expect((await read("albumRecord", ref, { origin: "http://evil.example" })).status).toBe(403);
+    expect(
+      (await read("albumRecord", ref, { headers: { "x-tastytunes": "control" } })).status,
+    ).toBe(403);
+    expect(
+      (await read("albumRecord", ref, { headers: { "content-type": "text/plain" } })).status,
+    ).toBe(415);
+    expect((await read("albumRecord", ref, { cookie })).status).toBe(403);
+    expect(reads).toEqual([]);
+  });
+
+  it("refuses a read asked with what its handler doesn't take, before the handler sees it", async () => {
+    const { read, reads, logged } = await rig();
+    expect((await read("fetchArtistInfo", [42])).status).toBe(400);
+    expect((await read("radioByTags", ["rock"])).status).toBe(400);
+    expect(
+      (await read("radioByTags", [Array.from({ length: 50 }, (_, i) => `t${i}`)])).status,
+    ).toBe(400);
+    expect((await read("albumRecord", "not a list")).status).toBe(400);
+    expect(reads).toEqual([]);
+    // refused at the door, never a handler's throw in the app's log
+    expect(logged.filter((l) => /failed/.test(l))).toEqual([]);
+  });
+
+  it("takes a read whose arguments outgrow an address (a long album's keys)", async () => {
+    const { read, reads } = await rig();
+    // forty titles in a script that takes nine bytes a character once encoded: past 16 KB as a
+    // query, a few KB as a body
+    const keys = Array.from(
+      { length: 40 },
+      (_, i) => `アーティスト|アルバム|曲名${"あ".repeat(60)}${i}|200`,
+    );
+    expect(encodeURIComponent(JSON.stringify([keys])).length).toBeGreaterThan(16_384);
+    const res = await read("audioLoudMany", [keys]);
+    expect(res.status).toBe(200);
+    expect(reads).toHaveLength(1);
+  });
+
+  it("holds the listening record back from a screen that may not have it, its pushes too", async () => {
+    const may = { now: false };
+    const { read, reads, live, server } = await rig({ listening: () => may.now });
+    expect((await read("playStats", [])).status).toBe(403);
+    expect((await read("listeningYears", [])).status).toBe(403);
+    expect(reads).toEqual([]);
+    const screen = await live(`${cookie}; tt_screen=${SCREEN}`);
+    server.push({ kind: "playEvent", event: { at: 1 } as never });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.more()).not.toContain("playEvent");
+    may.now = true;
+    expect((await read("playStats", [])).status).toBe(200);
+    server.push({ kind: "playEvent", event: { at: 2 } as never });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.more()).toContain("playEvent");
+  });
+
+  it("closes a file whose download was dropped partway, compressed or not", async () => {
+    const { server, page } = await rig();
+    // more than a socket holds, and nothing gzip can make small
+    const big = Buffer.concat(Array.from({ length: 16 }, () => randomBytes(1_000_000)));
+    writeFileSync(join(page, "assets", "big.js"), big);
+    writeFileSync(join(page, "assets", "big.png"), big);
+    opened.length = 0;
+    for (const path of ["/assets/big.js", "/assets/big.png"]) {
+      await new Promise<void>((resolve, reject) => {
+        const req = request(
+          {
+            host: "127.0.0.1",
+            port: server.port!,
+            path,
+            agent: false,
+            headers: { cookie, "accept-encoding": "gzip" },
+          },
+          (res) => {
+            res.once("data", () => {
+              res.destroy();
+              resolve();
+            });
+          },
+        );
+        req.on("error", reject);
+        req.end();
+      });
+    }
+    await vi.waitFor(() => expect(opened.map((s) => s.closed)).toEqual([true, true]));
+    expect(opened.every((s) => s.bytesRead < big.length)).toBe(true);
+  });
+
+  it("sends a browser that takes gzip its JSON and the page's text compressed, its pictures as they are", async () => {
+    const pools = [
+      {
+        udn: "uuid:nas-1",
+        serverName: "Shelf NAS",
+        albums: Array.from({ length: 200 }, (_, i) => ({ id: `a${i}`, title: `Album ${i}` })),
+        artists: [],
+        tracks: [],
+      },
+    ];
+    const { server } = await rig({ answers: { mediaIndexPools: pools } });
+    const raw = (
+      path: string,
+      init: { method?: string; headers?: Record<string, string>; body?: string },
+    ) =>
+      new Promise<{ headers: Record<string, unknown>; bytes: Buffer }>((resolve, reject) => {
+        const req = request(
+          {
+            host: "127.0.0.1",
+            port: server.port!,
+            path,
+            agent: false,
+            method: init.method ?? "GET",
+            headers: init.headers,
+          },
+          (res) => {
+            const parts: Buffer[] = [];
+            res.on("data", (c: Buffer) => parts.push(c));
+            res.on("end", () => resolve({ headers: res.headers, bytes: Buffer.concat(parts) }));
+          },
+        );
+        req.on("error", reject);
+        req.end(init.body);
+      });
+    const json = await raw("/api/read", {
+      method: "POST",
+      headers: {
+        cookie: `${cookie}; tt_screen=${SCREEN}`,
+        origin: `http://127.0.0.1:${server.port}`,
+        "x-tastytunes": "read",
+        "content-type": "application/json",
+        "accept-encoding": "gzip, deflate",
+      },
+      body: JSON.stringify({ m: "mediaIndexPools", a: [] }),
+    });
+    expect(json.headers["content-encoding"]).toBe("gzip");
+    expect(JSON.parse(gunzipSync(json.bytes).toString("utf8"))).toEqual(pools);
+    const script = await raw("/assets/a.js", { headers: { cookie, "accept-encoding": "gzip" } });
+    expect(script.headers["content-encoding"]).toBe("gzip");
+    expect(gunzipSync(script.bytes).toString("utf8")).toBe("js");
+    // and a browser that doesn't take it gets it plain
+    const plain = await raw("/assets/a.js", { headers: { cookie } });
+    expect(plain.headers["content-encoding"]).toBeUndefined();
+    expect(plain.bytes.toString("utf8")).toBe("js");
+  });
+
+  it("notes the index's album and artist pictures for a page, never a track's own", async () => {
+    const pools = [
+      {
+        udn: "uuid:nas-1",
+        serverName: "Shelf NAS",
+        albums: [{ id: "a", title: "Record", artUrl: "http://192.168.1.5/album.jpg" }],
+        artists: [{ id: "b", title: "Band", artUrl: "http://192.168.1.5/band.jpg" }],
+        tracks: [{ id: "t", title: "Song", artUrl: "http://192.168.1.5/track.jpg" }],
+      },
+    ];
+    const { get, read } = await rig({ answers: { mediaIndexPools: pools } });
+    expect((await read("mediaIndexPools", [])).status).toBe(200);
+    const pic = (u: string) => get(`/api/picture?u=${encodeURIComponent(u)}`, { cookie });
+    expect((await pic("http://192.168.1.5/album.jpg")).status).toBe(200);
+    expect((await pic("http://192.168.1.5/band.jpg")).status).toBe(200);
+    expect((await pic("http://192.168.1.5/track.jpg")).status).toBe(404);
+  });
+
+  it("caps a screen's reads that may ask outside, by how many wait and how many in a while", async () => {
+    let release = (): void => {};
+    const readsWait = new Promise<void>((r) => (release = r));
+    const { read, reads } = await rig({ readsWait });
+    const waiting = Array.from({ length: READ_WAITING }, () => read("artistLogo", ["Band"]));
+    await new Promise((r) => setTimeout(r, 50));
+    // one more lookup waits nowhere: it is answered busy, never queued behind the owner's own
+    const extra = await read("artistLogo", ["Band"]);
+    expect(extra.status).toBe(429);
+    expect(JSON.parse(extra.body)).toEqual({ refused: "busy" });
+    // a read the app answers from what it holds isn't capped
+    const held = read("mediaIndexPools", []);
+    release();
+    expect((await held).status).toBe(200);
+    for (const r of await Promise.all(waiting)) expect(r.status).toBe(200);
+    expect(reads).toHaveLength(READ_WAITING + 1);
+    // and so many in a while: the rest of the window's count, then busy
+    const more = [];
+    for (let i = READ_WAITING; i < READ_RATE.count; i++)
+      more.push((await read("artistLogo", ["Band"])).status);
+    expect(more.every((st) => st === 200)).toBe(true);
+    expect((await read("artistLogo", ["Band"])).status).toBe(429);
+    // the Library's pictures as it scrolls, and a record's credits and places, are read from what
+    // the app holds: past the cap, still answered
+    for (const [method, args] of [
+      ["artistPictures", [["Band"]]],
+      ["artistChoices", []],
+      ["albumCredits", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }]],
+      ["albumPlaces", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }]],
+    ] as const)
+      expect((await read(method, args)).status).toBe(200);
+  });
+
+  it("caps the reads waiting across every screen, whatever id each cookie names", async () => {
+    let release = (): void => {};
+    const readsWait = new Promise<void>((r) => (release = r));
+    const { read } = await rig({ readsWait });
+    const as = (i: number) => ({
+      cookie: `${cookie}; tt_screen=${i.toString(16).padStart(32, "0")}`,
+    });
+    // each a screen of its own, one read each: past the count across them all, busy
+    const waiting = Array.from({ length: READ_WAITING_ALL }, (_, i) =>
+      read("artistLogo", ["Band"], as(i + 1)),
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    const extra = await read("artistLogo", ["Band"], as(999));
+    expect(extra.status).toBe(429);
+    release();
+    for (const r of await Promise.all(waiting)) expect(r.status).toBe(200);
+    // and the count goes down as they are answered
+    expect((await read("artistLogo", ["Band"], as(999))).status).toBe(200);
+  });
+
+  it("says a read whose handler failed in the log, once a minute for each read", async () => {
+    const { read, logged } = await rig({ fails: ["artistLogo", "albumRecord"] });
+    expect((await read("artistLogo", ["Band"])).status).toBe(500);
+    expect((await read("artistLogo", ["Other"])).status).toBe(500);
+    expect(
+      (await read("albumRecord", [{ album: { serverUdn: "uuid:nas-1", id: "a" } }])).status,
+    ).toBe(500);
+    expect(logged.filter((l) => l.includes("read failed"))).toEqual([
+      "a page's artistLogo read failed: the handler broke",
+      "a page's albumRecord read failed: the handler broke",
+    ]);
+  });
+
+  it("packs the library's index once while it is the same, keeping its compressed copy alone", async () => {
+    let packed = 0;
+    const pools = [
+      {
+        udn: "u",
+        serverName: "Shelf",
+        albums: [],
+        artists: [],
+        tracks: [],
+        pad: "x".repeat(4_000),
+      },
+    ];
+    Object.defineProperty(pools, "toJSON", {
+      value: function (this: unknown[]) {
+        packed++;
+        return [...this];
+      },
+    });
+    const { read } = await rig({ answers: { mediaIndexPools: pools } });
+    const zipped = { headers: { "accept-encoding": "gzip" } };
+    // plain twice: the text made once and kept, no compressed copy yet
+    await read("mediaIndexPools", []);
+    await read("mediaIndexPools", []);
+    expect(packed).toBe(1);
+    // gzipped twice: compressed once from the kept text
+    const first = await read("mediaIndexPools", [], zipped);
+    const second = await read("mediaIndexPools", [], zipped);
+    expect(first.headers["content-encoding"]).toBe("gzip");
+    expect(second.body).toBe(first.body);
+    expect(packed).toBe(1);
+    // the compressed copy kept alone: a plain ask makes the text again
+    const plain = await read("mediaIndexPools", []);
+    expect((JSON.parse(plain.body) as Array<{ udn: string }>)[0].udn).toBe("u");
+    expect(packed).toBe(2);
   });
 
   it("serves the built page's files and nothing outside it", async () => {
@@ -753,7 +1291,7 @@ describe("Display on other screens' server", () => {
     expect(asked).toEqual(["Band|Song"]);
   });
 
-  it("hands over the log's copy of a cover only for the track that is playing", async () => {
+  it("hands over a passing play's cover only for the track that is playing", async () => {
     const { get, covers } = await rig();
     const key = encodeURIComponent(playKey("Song", "Band", "Record"));
     const saved = await get(`/api/cover?key=${key}`, { cookie });
@@ -808,6 +1346,21 @@ describe("Display on other screens' server", () => {
     expect(thumbs).toHaveLength(2);
   });
 
+  it("serves a logo's larger copy a read named as it is, never a small copy of it", async () => {
+    const large = `tt-art://logo/${"a".repeat(24)}.png`;
+    const logo = { src: "data:image/png;base64,AA", width: 2, height: 1, source: "wikidata" };
+    const { get, read, fetched, thumbs } = await rig({
+      answers: { artistLogo: { ...logo, large: { src: large, width: 4, height: 2 } } },
+    });
+    const pic = (u: string, size = "") =>
+      get(`/api/picture?u=${encodeURIComponent(u)}${size}`, { cookie });
+    expect((await pic(large)).status).toBe(404);
+    expect((await read("artistLogo", ["Band"])).status).toBe(200);
+    expect((await pic(large, "&size=card")).status).toBe(200);
+    expect(fetched).toEqual([large]);
+    expect(thumbs).toEqual([]);
+  });
+
   it("makes a small copy only of a picture it handed out, and answers one it couldn't make as missing", async () => {
     const { get, thumbs } = await rig();
     expect((await get(`/art/${"0".repeat(24)}?size=thumb`, { cookie })).status).toBe(404);
@@ -856,7 +1409,7 @@ describe("the scenes' analysis on a page", () => {
     expect(JSON.parse(other.body)).toBeNull();
   });
 
-  it("tells every open page when a library index is ready, by an opaque id alone", async () => {
+  it("tells every open page when a library index is ready or rebuilding, by an opaque id alone", async () => {
     const { live, server } = await rig();
     const opened = await live(cookie);
     server.push({
@@ -891,9 +1444,9 @@ describe("the scenes' analysis on a page", () => {
     const msg = JSON.parse(line.slice(6, line.indexOf("\n"))) as {
       statuses: Array<{ udn: string; state: string; builtAt: number | null }>;
     };
-    expect(msg.statuses).toHaveLength(1);
+    expect(msg.statuses.map((x) => x.state)).toEqual(["ready", "building"]);
     expect(msg.statuses[0]).toMatchObject({ state: "ready", builtAt: 1_700_000_000_000 });
-    expect(msg.statuses[0].udn).toMatch(/^[0-9a-f]{24}$/);
+    for (const x of msg.statuses) expect(x.udn).toMatch(/^[0-9a-f]{24}$/);
     expect(line).not.toMatch(/uuid:|Shelf NAS|Lounge USB/);
   });
 
@@ -989,6 +1542,10 @@ describe("the covers past the streamer's picture", () => {
       artist: "Sam Fender feat. Olivia Dean",
       song: "Rein Me In",
     });
+    // a station that sends its song's artist apart: the line the page splits
+    const apart = station("It Wasn't Me");
+    (apart.playState?.metadata as { artist?: string }).artist = "Shaggy";
+    expect(playingRadioSong(apart)).toEqual({ artist: "Shaggy", song: "It Wasn't Me" });
     // a show's name, the station's own message, or nothing announced: no song
     expect(playingRadioSong(station("Breakfast with the Team"))).toBeNull();
     expect(playingRadioSong(station(null))).toBeNull();
@@ -1018,5 +1575,21 @@ describe("the covers past the streamer's picture", () => {
   it("keys the playing track as the log keys it, and never a station", () => {
     expect(playingCoverKey(snapshot)).toBe(playKey("Song", "Band", "Record"));
     expect(playingCoverKey(station("Band - Song"))).toBeNull();
+  });
+});
+
+describe("the log's line for a minute's pictures", () => {
+  it("counts each picture once, the archive's not there apart from the failures and their kinds", () => {
+    const notes = new Map([
+      ["not there", new Set(["a", "b"])],
+      ["refused", new Set(["c"])],
+      ["out of time", new Set(["d", "e"])],
+    ]);
+    expect(pictureLine(notes)).toBe(
+      "a page's pictures in the last minute: 2 not there, 3 failed (1 refused, 2 out of time), 0 not handed out, 0 slower than 5 s",
+    );
+    expect(pictureLine(new Map())).toBe(
+      "a page's pictures in the last minute: 0 not there, 0 failed, 0 not handed out, 0 slower than 5 s",
+    );
   });
 });

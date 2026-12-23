@@ -1,6 +1,6 @@
 import type { StreamerCommand } from "@shared/ipc";
 import { getSettings } from "../data/persist";
-import { askedAfter, type AskedVolume, commandFrames } from "./commandFrames";
+import { askedAfter, type AskedVolume, type CommandState, commandFrames } from "./commandFrames";
 import type { SmoipSocket } from "./smoipSocket";
 import { type PresetVolumeAfterRecall, type StreamerCache, WAKE_COMMANDS } from "./streamerCache";
 import type { VolumeFader } from "./volumeFader";
@@ -43,6 +43,28 @@ function askedNow(cache: StreamerCache): AskedVolume | null {
   if (a && a.over === cache.zoneState) return a.level;
   asked.delete(cache);
   return null;
+}
+
+/** What a command's frames are built from: what the streamer is doing, the volume limit, and the
+ *  level asked and not yet heard back. */
+function commandStateOf(cache: StreamerCache): CommandState {
+  return {
+    nowPlaying: cache.nowPlaying,
+    playState: cache.playState,
+    zoneState: cache.zoneState,
+    systemPower: cache.systemPower,
+    audioSpec: cache.audioSpec,
+    powerSpec: cache.powerSpec,
+    volumeLimitPercent: getSettings().volumeLimitPercent,
+    askedVolume: askedNow(cache),
+  };
+}
+
+/** Whether a plain write would send anything now (a step up at the volume limit sends nothing);
+ *  a command that is not a plain write (commandFrames answers null) is taken as sending. */
+export function writesAnything(cmd: StreamerCommand, cache: StreamerCache): boolean {
+  const frames = commandFrames(cmd, commandStateOf(cache));
+  return frames == null || frames.length > 0;
 }
 
 /** Why a command didn't go out. */
@@ -110,16 +132,7 @@ export async function sendCommand(
   // available; checking for or installing firmware stays the Cambridge Audio app's or the
   // streamer's own web admin's. No firmware check or install belongs here or in commandFrames.
   const cache = conn.cache();
-  const state = {
-    nowPlaying: cache.nowPlaying,
-    playState: cache.playState,
-    zoneState: cache.zoneState,
-    systemPower: cache.systemPower,
-    audioSpec: cache.audioSpec,
-    powerSpec: cache.powerSpec,
-    volumeLimitPercent: getSettings().volumeLimitPercent,
-    askedVolume: askedNow(cache),
-  };
+  const state = commandStateOf(cache);
   const frames = commandFrames(cmd, state);
   if (frames) {
     // a volume write raises the asked level as it goes, before the streamer answers

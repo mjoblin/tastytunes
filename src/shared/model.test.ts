@@ -60,6 +60,7 @@ import {
   KEY_CONFIDENCE_FLOOR,
   TEMPO_CONFIDENCE_FLOOR,
   currentFeatures,
+  FEATURES_SINCE,
   FEATURES_VERSION,
   keyFromStored,
   keyMatches,
@@ -952,10 +953,14 @@ describe("measured facts: tempo and key, said once (0.12.0)", () => {
     expect(keyMatches(null, { tonic: null, mode: null })).toBe(false);
   });
 
-  it("says a tempo or key only from the current version's features", () => {
+  it("says a tempo or key only from features whose facts still stand", () => {
     const now = { version: FEATURES_VERSION, beats: { bpm: 81, confidence: 0.8 } };
     expect(currentFeatures(now)).toBe(now);
-    expect(currentFeatures({ ...now, version: FEATURES_VERSION - 1 })).toBeNull();
+    // the last version to change either, so an update that changed neither blanks neither
+    const stands = { ...now, version: FEATURES_SINCE };
+    expect(currentFeatures(stands)).toBe(stands);
+    expect(FEATURES_SINCE).toBeLessThanOrEqual(FEATURES_VERSION);
+    expect(currentFeatures({ ...now, version: FEATURES_SINCE - 1 })).toBeNull();
     expect(currentFeatures(null)).toBeNull();
     expect(currentFeatures(undefined)).toBeNull();
   });

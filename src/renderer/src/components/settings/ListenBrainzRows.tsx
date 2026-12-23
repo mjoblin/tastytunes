@@ -3,8 +3,9 @@ import { tt } from "@/api";
 import { SettingRow, Toggle, type SectionProps } from "@/components/settings/SettingsKit";
 import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
 
-// The ListenBrainz section, split out of SettingsScreen.tsx 2026-09-13 (the Settings split: the screen had held every
-// section and control at 2,142 lines); the shared rows and controls live in ./SettingsKit.
+// The ListenBrainz rows of Settings › Connections: the token sits with the other keys at the top
+// of the tab, and the switch it unlocks with the other switches below, so one hook holds the
+// token's state for both (useLbToken), and the switch wakes as soon as a token is saved above.
 
 // the token is checked with ListenBrainz before it is kept (ipc/lookups setLbToken): one it
 // refuses is not saved, and the dialog says so with the field still there to fix; a working one
@@ -40,7 +41,16 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   removeQuestion: "Remove your ListenBrainz token? Scrobbling stops until you add it again.",
 });
 
-export function ListenBrainzSection({ settings, save }: SectionProps): React.JSX.Element {
+export type LbToken = {
+  saved: boolean;
+  ends: string | null;
+  /** The token row's hint: what it is for, or how the saved one checked out. */
+  hint: string;
+  refresh(): void;
+};
+
+/** The token's state, held once by the tab for its row and the switch it unlocks. */
+export function useLbToken(): LbToken {
   // THE TOKEN IS WRITE-ONLY HERE (0.13.0 round 10, the secrets store): the window learns only
   // whether one is saved and how it ends; it is pasted in, replaced or removed, never shown
   const [stored, setStored] = useState<{
@@ -55,7 +65,7 @@ export function ListenBrainzSection({ settings, save }: SectionProps): React.JSX
       .catch(() => {});
   }, []);
   useEffect(() => refresh(), [refresh]);
-  const hasToken = stored?.saved === true;
+  const saved = stored?.saved === true;
   const [tokenStatus, setTokenStatus] = useState<
     { valid: boolean; userName: string | null } | null | "checking" | "idle"
   >("idle");
@@ -65,12 +75,12 @@ export function ListenBrainzSection({ settings, save }: SectionProps): React.JSX
     setTokenStatus(await tt.lbValidate());
   };
   useEffect(() => {
-    if (hasToken) void validate();
+    if (saved) void validate();
     else setTokenStatus("idle");
     // re-checked per token: whether one is saved, and how it ends
-  }, [hasToken, stored?.ends]);
+  }, [saved, stored?.ends]);
 
-  const status = !hasToken
+  const status = !saved
     ? "Your user token from listenbrainz.org, for scrobbling what you play to your account."
     : tokenStatus === "checking" || tokenStatus === "idle"
       ? "Checking token…"
@@ -83,25 +93,43 @@ export function ListenBrainzSection({ settings, save }: SectionProps): React.JSX
     stored && !stored.encrypted
       ? " This system has no keyring, so the token is kept unencrypted in a file only your account can read."
       : "";
+  return { saved, ends: stored?.ends ?? null, hint: status + kept, refresh };
+}
 
+export function ListenBrainzTokenRow({
+  lb,
+  scrobbling,
+}: {
+  lb: LbToken;
+  scrobbling: boolean;
+}): React.JSX.Element {
   return (
-    <div className="space-y-4 pt-1 border-t border-edge">
-      <SettingRow label="ListenBrainz token" hint={status + kept}>
-        <SecretKeyRow
-          spec={lbToken(settings.lbEnabled)}
-          saved={hasToken}
-          ends={stored?.ends ?? null}
-          onChanged={refresh}
-        />
-      </SettingRow>
+    <SettingRow label="ListenBrainz token" hint={lb.hint}>
+      <SecretKeyRow
+        spec={lbToken(scrobbling)}
+        saved={lb.saved}
+        ends={lb.ends}
+        onChanged={lb.refresh}
+      />
+    </SettingRow>
+  );
+}
+
+export function ScrobbleToggle({
+  lb,
+  settings,
+  save,
+}: SectionProps & { lb: LbToken }): React.JSX.Element {
+  return (
+    <div data-scrobble-row>
       <Toggle
         label="Scrobble to ListenBrainz"
         hint={
-          hasToken
+          lb.saved
             ? "Logs what you play at listenbrainz.org, sending each track's artist, title and album. Radio is never scrobbled."
-            : "Add your user token above first. The switch is enabled once a token is saved."
+            : "Add your ListenBrainz token above first. The switch is enabled once a token is saved."
         }
-        disabled={!hasToken}
+        disabled={!lb.saved}
         checked={settings.lbEnabled}
         onChange={(lbEnabled) => void save({ lbEnabled })}
       />

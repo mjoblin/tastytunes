@@ -29,6 +29,21 @@ export function recallSignature(ps: ZonePlayState | null | undefined): string {
   return JSON.stringify(["track", md?.source ?? null, ps?.queue_id ?? null, md?.title ?? null]);
 }
 
+/**
+ * WHETHER A RECALL ASKS FOR WHAT ALREADY PLAYS (0.18.0): its lamp lit, or the app's own last
+ * recall of the same preset still playing. NOT A RECALL THAT CAME TO NOTHING: what plays after a
+ * dead preset's recall is what played before it, and its second try, taken as already playing,
+ * was never watched, so the preset lost its "Nothing played" and never had it back (a second
+ * screen's row then tuned for the whole wait and said nothing).
+ */
+export const recallsWhatPlays = (
+  lit: boolean,
+  lastRecalled: number | null,
+  presetId: number,
+  playing: boolean,
+  cameToNothing: boolean,
+): boolean => lit || (!cameToNothing && lastRecalled === presetId && playing);
+
 export interface RecallWatchDeps {
   /** What plays, as one comparable string: a recall that loads anything changes it. */
   signature(): string;

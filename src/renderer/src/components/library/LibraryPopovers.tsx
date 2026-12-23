@@ -41,6 +41,7 @@ export function LibraryPopovers(
       | "setPresetPicker"
       | "volumeNavVerbs"
       | "analyzeVerbs"
+      | "releaseVerbs"
       | "recentListVerbs"
       | "linkable"
       | "goToAlbum"
@@ -85,6 +86,7 @@ export function LibraryPopovers(
     heartNodes,
     volumeNavVerbs,
     analyzeVerbs,
+    releaseVerbs,
     recentListVerbs,
     linkable,
     goToAlbum,
@@ -148,12 +150,19 @@ export function LibraryPopovers(
         !plainFolder(menu.node) &&
         !(!menu.node.isContainer && selTracks.has(menu.node.id) && selTracks.size > 1) && (
           <ItemMenu
-            menu={menu}
+            // a node browsed on a server carries no server of its own: the menu's derived verbs
+            // (Open in Liner Notes names the copy by its server) take the one being browsed
+            menu={
+              menu.node.serverUdn || !serverUdn
+                ? menu
+                : { ...menu, node: { ...menu.node, serverUdn } }
+            }
             onClose={() => setMenu(null)}
             navVerbs={volumeNavVerbs(menu.node)}
             utilityVerbs={(() => {
               const verbs = [
                 ...(analyzeVerbs(menu.node) ?? []),
+                ...(releaseVerbs(menu.node) ?? []),
                 ...(lens == null && !searchMode ? (recentListVerbs(menu.node) ?? []) : []),
               ];
               return verbs.length > 0 ? verbs : undefined;

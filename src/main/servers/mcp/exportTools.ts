@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { z } from "zod";
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import { nodeFacts, type MediaIndexPools, type MediaNode } from "@shared/model";
 import {
-  albumDrKey,
+  keptForCopy,
   albumTracksOf,
   audioAnalysisKey,
   creditNames,
@@ -17,6 +17,7 @@ import { getPlaylists } from "../../data/playlists";
 import { listeningRecord } from "../../data/listeningRecord";
 import { choiceOf, pickedPath, resolveChoice } from "../../data/artistChoices";
 import { pools as indexPools } from "../../media/mediaIndex";
+import { keptMatchOf } from "../../lookups/albumMatch";
 import { audioRes, refreshServers } from "../../media/upnpBrowser";
 import { albumDrMap, audioAnalysisGet } from "../../lookups/audioAnalysis";
 import { artHostTrust, fetchPicture } from "../../lookups/artFetch";
@@ -109,7 +110,8 @@ export async function lookup<T>(
   on: boolean,
   fill: boolean,
   cached: () => T | null | undefined,
-  ask: () => Promise<T | null | "unreachable">,
+  /** Undefined, like "unreachable", is a service that never answered (a notes lookup's way). */
+  ask: () => Promise<T | null | undefined | "unreachable">,
   /** A held answer that isn't yet a whole record (0.17.0-rc.5: saved before its newer facts were
    *  read, or not yet filled): with fill it is asked again, the path a look takes; without, it is
    *  written as it is, its gap said under missing, never as a null fact. */
@@ -125,7 +127,7 @@ export async function lookup<T>(
       ? { kind: "found", value: held, behind: "not_asked" }
       : { kind: "not_asked" };
   const got = await ask();
-  if (got === "unreachable")
+  if (got === "unreachable" || got === undefined)
     return behind && held != null
       ? { kind: "found", value: held, behind: "unreachable" }
       : { kind: "unreachable" };
@@ -167,7 +169,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
   const env: ExportEnv = {
     pools: () => indexPools(),
     analysis: (n) => audioAnalysisGet(audioAnalysisKey(n)),
-    albumMeasured: (album) => albumDrMap()[albumDrKey(album)] ?? null,
+    albumMeasured: (album) => keptForCopy(albumDrMap(), album, indexPools()),
     analysisPossible: async (udn) => {
       if (!getSettings().waveforms)
         return {
@@ -212,18 +214,21 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
       );
     },
     credits: (n, fill) => {
+      // the very track exported, by its own facts (its server, picture, rate, depth), so of two
+      // copies of its album the release read is this one's (shared/model playingCopyOf)
       const q = {
         artist: n.artist ?? "",
         title: n.title,
         album: n.album,
         duration: n.durationSecs,
+        facts: nodeFacts(n),
       };
       if (getSettings().artistInfo && !n.artist) return Promise.resolve(NO_ARTIST);
       return lookup(
         getSettings().artistInfo,
         fill,
         () => cachedTrackInfo(q),
-        () => fetchTrackInfo(q),
+        () => fetchTrackInfo(q, false, host()),
         trackNeedsLook,
       );
     },
@@ -237,9 +242,13 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
           const whole = cachedAlbumInfo(artist, album);
           return whole !== null || lead === artist ? whole : cachedAlbumInfo(lead, album);
         },
-        async () =>
-          (await fetchAlbumInfo(artist, album, false, true)) ??
-          (lead !== artist ? await fetchAlbumInfo(lead, album, false, true) : null),
+        // its lead name's only after a settled miss, never past a search that went unanswered
+        async () => {
+          const whole = await fetchAlbumInfo(artist, album, false, true);
+          return whole !== null || lead === artist
+            ? whole
+            : fetchAlbumInfo(lead, album, false, true);
+        },
         albumNeedsLook,
       );
     },
@@ -253,8 +262,11 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
       ),
     // the archive is asked only with Missing album art on, as for a missing cover (the switch
     // that names it), and its release group comes from Liner notes' answer
-    releaseArt: (group, tracks, fill) =>
-      getSettings().artistInfo && !getSettings().albumArtLookup
+    releaseArt: (group, tracks, fill, album) => {
+      // the copy's own pressing, when it is matched to one: the match the tracks' credits made or
+      // read (asked before the scans), never one made for the scans
+      const matched = album ? (keptMatchOf(album, indexPools())?.release ?? null) : null;
+      return getSettings().artistInfo && !getSettings().albumArtLookup
         ? Promise.resolve({
             kind: "cannot",
             why: "Missing album art is switched off in Settings › Connections, so the Cover Art Archive isn't asked.",
@@ -264,9 +276,10 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         : lookup(
             getSettings().artistInfo,
             fill,
-            () => cachedReleaseArt(group, tracks),
-            () => fetchReleaseArt(group, tracks),
-          ),
+            () => cachedReleaseArt(group, tracks, matched),
+            () => fetchReleaseArt(group, tracks, matched),
+          );
+    },
     artistPictures: async (artist, fill, late = false) => {
       const offers: ArtistPictureOffer[] = [];
       const online = getSettings().artistInfo;

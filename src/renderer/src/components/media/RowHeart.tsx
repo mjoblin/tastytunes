@@ -24,6 +24,7 @@ export function RowHeart({
   return (
     <button
       aria-label={favorited ? "Remove from favorites" : "Add to favorites"}
+      aria-pressed={favorited}
       tabIndex={inList ? -1 : undefined}
       data-row-heart={favorited ? "on" : "off"}
       onClick={(e) => {

@@ -3,6 +3,7 @@ import { create } from "zustand";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
+import type { AlbumReleaseRef } from "@shared/model";
 import { modalHasKeyboard } from "@/lib/keyboardOwner";
 import type { DisplayScreens } from "@shared/displayControl";
 import type { DisplayStatus, MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
@@ -61,8 +62,26 @@ import {
 import { isRadioMetadata } from "@shared/smoip";
 import { tt } from "./api";
 
+/** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
+/** What Liner Notes holds on: an album (its page's node; `group`, its MusicBrainz release group, for
+ *  one the library doesn't have, its node a stand-in, and `artistMbid` its artist's id where their
+ *  shelf was asked by it), or an artist by name (`mbid`, their MusicBrainz id, for one named in
+ *  credits or a lineup: that person, never a namesake). */
+export type LinerHold =
+  { album: MediaNode; group?: string; artistMbid?: string } | { artist: string; mbid?: string };
+
+/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
+ *  playing, and the Gallery. */
+export type LinerTab = "artist" | "album" | "track" | "gallery";
+
+/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, or the
+ *  music it follows). */
+export const linerTabOf = (hold: LinerHold | null): LinerTab =>
+  hold == null ? "track" : "album" in hold ? "album" : "artist";
+
 export type Screen =
   | "now-playing"
+  | "liner-notes"
   | "queue"
   | "search"
   | "presets"
@@ -101,6 +120,9 @@ export interface LibrarySpot {
 export interface NavEntry {
   screen: Screen;
   library?: LibrarySpot;
+  /** Liner Notes as it was left (0.18.0): its tab and what it held, so Back walks its tabs and the
+   *  albums and artists it was held on. */
+  liner?: { tab: LinerTab; hold: LinerHold | null };
 }
 
 /** A Library destination planted by another screen (Favorites "open album"):
@@ -341,14 +363,21 @@ interface TTState {
   /** The artist whose picture is being chosen (ArtistPictureHost), and the covers the caller
    *  offers when it has its own; null = closed. */
   pictureChooser: { name: string; covers?: readonly CoverOffer[] } | null;
+  /** The album copy whose release is being chosen (AlbumReleaseHost); null = closed. */
+  releaseChooser: AlbumReleaseRef | null;
+  /** Bumped by each release choice: an open panel reads the album's tracks again. */
+  releaseNonce: number;
+  /** What the Liner Notes screen holds on, opened from an album's or an artist's page; null = it
+   *  follows what is playing. Any plain navigation follows again (setScreen). */
+  linerHold: LinerHold | null;
+  /** The Liner Notes tab shown: set by what opened the screen, then by the tab chosen. */
+  linerTab: LinerTab;
   paletteOpen: boolean;
   displayMode: boolean;
   /** Lyrics drawer on the Now Playing screen (ephemeral, not persisted). */
   lyricsOpen: boolean;
-  /** Artist-context drawer on Now Playing (mutually exclusive with lyrics). */
-  artistOpen: boolean;
-  /** Active tab in the context drawer — remembered for the session only. */
-  contextTab: "artist" | "album" | "track" | "stream";
+  /** The Stream drawer on Now Playing (mutually exclusive with lyrics; overlays/StreamPanel). */
+  streamOpen: boolean;
   /** Per-screen list filters — session only; always visible in the screen's header box. */
   screenFilters: {
     queue: string;
@@ -505,6 +534,16 @@ interface TTState {
   /** A recall again, or a repair: the chip goes. */
   clearDeadPreset: (id: number) => void;
   setScreen: (screen: Screen) => void;
+  /** Opens Liner Notes holding on an album or an artist (their pages' way in), or following. */
+  /** Liner Notes, held on an album or an artist, or (null) following the music; on `tab` where
+   *  given (the palette's About the artist, the album, the track), else the one it opens on. */
+  openLinerNotes: (hold: LinerHold | null, tab?: LinerTab) => void;
+  /** Holds Liner Notes where it is, or (null) has it follow the music again. */
+  setLinerHold: (hold: LinerHold | null) => void;
+  /** The screen letting go of a hold on its own (the album held began playing): no history step,
+   *  the tab kept. */
+  releaseLinerHold: () => void;
+  setLinerTab: (tab: LinerTab) => void;
   setDiagnosticsOpen: (open: boolean) => void;
   /** The frame ring main answered when this window's drawer opened (diagnosticsWatch). */
   adoptFrames: (frames: FrameEntry[]) => void;
@@ -516,12 +555,20 @@ interface TTState {
   setMediaInfo: (target: MediaInfoTarget | null, list?: InfoList | null) => void;
   setArtistChoices: (choices: Record<string, ChosenPicture>) => void;
   setPictureChooser: (chooser: { name: string; covers?: readonly CoverOffer[] } | null) => void;
+  setReleaseChooser: (ref: AlbumReleaseRef | null) => void;
+  bumpReleaseNonce: () => void;
   /** EXPERIMENT (0.7 exploration): the album-DR map (albumDrKey -> AlbumDr),
    *  loaded lazily by useAlbumDr and updated in place by Analyze audio. */
   albumDr: Record<string, AlbumDr>;
   /** Bumped when main remade the stored analyses' summaries (the rows' measured facts read
    *  again: useKnownStats). */
   analysisStatsEpoch: number;
+  /** The last artist whose picture changed anywhere (main's artistPicture push), counted, so
+   *  lib/artistPictures asks for it again in every window and on every second screen. */
+  artistPictureChange: { name: string; n: number } | null;
+  /** The last passing play whose cover was copied from the streamer (main's coverCaptured push),
+   *  counted, so lib/bestArt asks again for that play in every window and on every second screen. */
+  coverCaptured: { key: string; n: number } | null;
   setAlbumDr: (map: Record<string, AlbumDr>) => void;
   setAlbumDrEntry: (key: string, entry: AlbumDr) => void;
   /** EXPERIMENT: the running sweep's position (null = idle). */
@@ -532,8 +579,7 @@ interface TTState {
   setPaletteOpen: (open: boolean) => void;
   setDisplayMode: (on: boolean) => void;
   setLyricsOpen: (open: boolean) => void;
-  setArtistOpen: (open: boolean) => void;
-  setContextTab: (tab: "artist" | "album" | "track" | "stream") => void;
+  setStreamOpen: (open: boolean) => void;
   setScreenFilter: (screen: keyof TTState["screenFilters"], text: string) => void;
   /** Navigate to the Library opened at a specific node (Favorites → album). */
   openInLibrary: (target: Omit<LibraryNodeTarget, "nonce">) => void;
@@ -551,23 +597,62 @@ interface TTState {
   applyMenu: (command: MenuCommand) => void;
 }
 
-/** The spot being left right now, as a history entry (the Library's snapshot rides along). */
-const leaving = (s: { screen: Screen; libraryLocation: LibrarySpot | null }): NavEntry =>
+/** The spot being left right now, as a history entry (the Library's snapshot rides along, and
+ *  Liner Notes' tab and hold). */
+const leaving = (s: {
+  screen: Screen;
+  libraryLocation: LibrarySpot | null;
+  linerTab: LinerTab;
+  linerHold: LinerHold | null;
+}): NavEntry =>
   s.screen === "library" && s.libraryLocation
     ? { screen: "library", library: s.libraryLocation }
-    : { screen: s.screen };
+    : s.screen === "liner-notes"
+      ? { screen: "liner-notes", liner: { tab: s.linerTab, hold: s.linerHold } }
+      : { screen: s.screen };
+/** The steps Back keeps: the oldest go past this many. */
+const NAV_MAX = 100;
+/** The back stack with one more step, the oldest let go past NAV_MAX. */
+const withStep = (stack: readonly NavEntry[], entry: NavEntry): NavEntry[] =>
+  [...stack, entry].slice(-NAV_MAX);
+
 /** History push for a navigation to `screen` from state `s` — nothing for a same-screen re-invoke. */
 const navTo = (
-  s: { screen: Screen; navBackStack: NavEntry[]; libraryLocation: LibrarySpot | null },
+  s: {
+    screen: Screen;
+    navBackStack: NavEntry[];
+    libraryLocation: LibrarySpot | null;
+    linerTab: LinerTab;
+    linerHold: LinerHold | null;
+  },
   screen: Screen,
 ): Partial<{ navBackStack: NavEntry[]; navForwardStack: NavEntry[]; arrivedByHistory: boolean }> =>
   screen === s.screen
     ? {}
     : {
-        navBackStack: [...s.navBackStack, leaving(s)],
+        navBackStack: withStep(s.navBackStack, leaving(s)),
         navForwardStack: [],
         arrivedByHistory: false,
       };
+/** A step inside Liner Notes (another tab, another hold) as history, while the screen shows. */
+const linerStep = (s: {
+  screen: Screen;
+  navBackStack: NavEntry[];
+  libraryLocation: LibrarySpot | null;
+  linerTab: LinerTab;
+  linerHold: LinerHold | null;
+}): Partial<{
+  navBackStack: NavEntry[];
+  navForwardStack: NavEntry[];
+  arrivedByHistory: boolean;
+}> =>
+  s.screen === "liner-notes"
+    ? {
+        navBackStack: withStep(s.navBackStack, leaving(s)),
+        navForwardStack: [],
+        arrivedByHistory: false,
+      }
+    : {};
 let navRestoreSeq = 0;
 
 // The pointer-vs-readout disagreement (lib/playingEntry) must PERSIST before
@@ -613,7 +698,7 @@ export const useStore = create<TTState>((set, get) => ({
   navRestore: null,
   arrivedByHistory: false,
   navPush: (entry) =>
-    set((s) => ({ navBackStack: [...s.navBackStack, entry], navForwardStack: [] })),
+    set((s) => ({ navBackStack: withStep(s.navBackStack, entry), navForwardStack: [] })),
   libraryLocation: null,
   setLibraryLocation: (spot) => set({ libraryLocation: spot }),
   goBack: () => {
@@ -626,6 +711,7 @@ export const useStore = create<TTState>((set, get) => ({
       screen: entry.screen,
       arrivedByHistory: true,
       navRestore: entry.library ? { nonce: ++navRestoreSeq, spot: entry.library } : null,
+      ...(entry.liner ? { linerTab: entry.liner.tab, linerHold: entry.liner.hold } : {}),
     });
   },
   goForward: () => {
@@ -634,10 +720,11 @@ export const useStore = create<TTState>((set, get) => ({
     if (!entry) return;
     set({
       navForwardStack: s.navForwardStack.slice(0, -1),
-      navBackStack: [...s.navBackStack, leaving(s)],
+      navBackStack: withStep(s.navBackStack, leaving(s)),
       screen: entry.screen,
       arrivedByHistory: true,
       navRestore: entry.library ? { nonce: ++navRestoreSeq, spot: entry.library } : null,
+      ...(entry.liner ? { linerTab: entry.liner.tab, linerHold: entry.liner.hold } : {}),
     });
   },
   clearNavRestore: () => set({ navRestore: null }),
@@ -682,11 +769,14 @@ export const useStore = create<TTState>((set, get) => ({
   mediaInfoForward: [],
   artistChoices: null,
   pictureChooser: null,
+  releaseChooser: null,
+  releaseNonce: 0,
+  linerHold: null,
+  linerTab: "track",
   paletteOpen: false,
   displayMode: false,
   lyricsOpen: false,
-  artistOpen: false,
-  contextTab: "artist",
+  streamOpen: false,
   screenFilters: {
     queue: "",
     presets: "",
@@ -855,10 +945,46 @@ export const useStore = create<TTState>((set, get) => ({
       // …and records the spot being left (history); a same-screen re-invoke
       // of the Library is its front-door reset, not a navigation
       ...navTo(s, screen),
+      // the screen's own letter on a held Liner Notes follows the music again as a step Back
+      // retraces, as any change of what it holds is
+      ...(screen === "liner-notes" && (s.linerHold != null || s.linerTab !== "track")
+        ? linerStep(s)
+        : {}),
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
+      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on
+      // the track's tab
+      linerHold: null,
+      linerTab: "track",
     })),
+  // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
+  // from inside the screen (a sleeve, a name) shows its tab too
+  openLinerNotes: (linerHold, tab) =>
+    set((s) => ({
+      ...navTo(s, "liner-notes"),
+      screen: "liner-notes",
+      linerHold,
+      linerTab: tab ?? linerTabOf(linerHold),
+    })),
+  // a change of tab or of what the screen holds is a step Back retraces, as a screen is
+  setLinerHold: (linerHold) =>
+    set((s) => ({
+      ...linerStep(s),
+      linerHold,
+      linerTab: linerTabOf(linerHold),
+    })),
+  setLinerTab: (linerTab) =>
+    set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),
+  // the screen letting go of a hold leaves no step, and takes back one that would now be the
+  // screen as it is (held on the album that then began playing): Back never does nothing
+  releaseLinerHold: () =>
+    set((s) => {
+      const top = s.navBackStack[s.navBackStack.length - 1];
+      const same =
+        top?.screen === "liner-notes" && top.liner?.hold == null && top.liner?.tab === s.linerTab;
+      return { linerHold: null, ...(same ? { navBackStack: s.navBackStack.slice(0, -1) } : {}) };
+    }),
   setDiagnosticsOpen: (diagnosticsOpen) => set({ diagnosticsOpen }),
   adoptFrames: (frames) => set({ frames: frames.slice(-FRAME_RING_SIZE) }),
   setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
@@ -873,8 +999,12 @@ export const useStore = create<TTState>((set, get) => ({
     ),
   setArtistChoices: (artistChoices) => set({ artistChoices }),
   setPictureChooser: (pictureChooser) => set({ pictureChooser }),
+  setReleaseChooser: (releaseChooser) => set({ releaseChooser }),
+  bumpReleaseNonce: () => set((s) => ({ releaseNonce: s.releaseNonce + 1 })),
   albumDr: {},
   analysisStatsEpoch: 0,
+  artistPictureChange: null,
+  coverCaptured: null,
   setAlbumDr: (albumDr) => set({ albumDr }),
   setAlbumDrEntry: (key, entry) => set((s) => ({ albumDr: { ...s.albumDr, [key]: entry } })),
   analysisProgress: null,
@@ -890,10 +1020,9 @@ export const useStore = create<TTState>((set, get) => ({
   // the other here, so every opener (header buttons, future palette entries)
   // inherits the rule.
   setLyricsOpen: (lyricsOpen) =>
-    set(lyricsOpen ? { lyricsOpen, artistOpen: false } : { lyricsOpen }),
-  setArtistOpen: (artistOpen) =>
-    set(artistOpen ? { artistOpen, lyricsOpen: false } : { artistOpen }),
-  setContextTab: (contextTab) => set({ contextTab }),
+    set(lyricsOpen ? { lyricsOpen, streamOpen: false } : { lyricsOpen }),
+  setStreamOpen: (streamOpen) =>
+    set(streamOpen ? { streamOpen, lyricsOpen: false } : { streamOpen }),
   setScreenFilter: (screen, text) =>
     set((s) => ({ screenFilters: { ...s.screenFilters, [screen]: text } })),
   // The target is stamped with the nonce it belongs to — the consuming
@@ -1109,12 +1238,24 @@ export const useStore = create<TTState>((set, get) => ({
           return { lastRecalledPresetId: msg.id };
         case "presetRecallDead":
           return s.deadPresets.includes(msg.id) ? {} : { deadPresets: [...s.deadPresets, msg.id] };
+        // recalled again from anywhere: the window's mark goes too (its own click clears at once)
+        case "presetDeadCleared":
+          return s.deadPresets.includes(msg.id)
+            ? { deadPresets: s.deadPresets.filter((x) => x !== msg.id) }
+            : {};
         case "recents":
           return { recents: msg.data };
         case "albumDr":
           return { albumDr: { ...s.albumDr, [msg.key]: msg.entry } };
         case "analysisStats":
           return { analysisStatsEpoch: s.analysisStatsEpoch + 1 };
+        case "coverCaptured":
+          return { coverCaptured: { key: msg.key, n: (s.coverCaptured?.n ?? 0) + 1 } };
+        case "artistPicture":
+          // asked again by lib/artistPictures, which watches this
+          return {
+            artistPictureChange: { name: msg.name, n: (s.artistPictureChange?.n ?? 0) + 1 },
+          };
         case "listening":
           return { listeningStats: msg.data };
         case "playStats":

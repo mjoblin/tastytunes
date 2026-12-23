@@ -1,4 +1,5 @@
 import type { ArtistInfo } from "./model";
+import { nameKey } from "./keys";
 
 /**
  * AN ARTIST'S FACTS AND THEIR OWN LINKS (0.17.0-rc.5), from two sources: Wikidata where it has
@@ -6,8 +7,10 @@ import type { ArtistInfo } from "./model";
  * matched, Wikidata a few in five fewer). The two can disagree (Wikidata has Blur forming in
  * 1988, MusicBrainz in 1990, the year the band took its name), and the line sits right above the
  * Wikipedia summary, so a year the summary states otherwise is never shown: the next source's is
- * tried, and with none that agrees, nothing. A missing fact is simply absent. Pure, shared by the
- * Artist tab, the artist's page and the export.
+ * tried, and with none that agrees, nothing. A place the same (0.18.0): where a group formed or a
+ * person was born, when the summary names it, is shown only from a source that names the same
+ * place (MusicBrainz's begin area can be coarser, or another town). A missing fact is simply
+ * absent. Pure, shared by the Artist tab, the artist's page and the export.
  */
 export interface ArtistNotes {
   kind: "group" | "person" | null;
@@ -67,6 +70,38 @@ export function statedYear(summary: string | null, fact: Fact): number | null {
   return null;
 }
 
+type Place = "formedIn" | "birthplace";
+/** Words a summary names each place with, and where the name ends (a comma, a stop, a year, the
+ *  next clause): "formed in London in 1988", "born in Brixton, London". */
+const PLACE_WORDS: Record<Place, RegExp> = {
+  formedIn:
+    /\b(?:formed|founded|established)\b[^.;]{0,40}?\bin ([A-Z][^.,;()]*?)(?=,|\.|;|\)| in \d| by | and |$)/,
+  birthplace: /\bborn\b[^.;]{0,60}?\bin ([A-Z][^.,;()]*?)(?=,|\.|;|\)| on | to | and |$)/,
+};
+
+/** The place a summary names for a group's start or a person's birth, if it names one. */
+export function statedPlace(summary: string | null, place: Place): string | null {
+  return summary ? (PLACE_WORDS[place].exec(summary)?.[1]?.trim() ?? null) : null;
+}
+
+/** Whether a source's place is the one the summary names: the same name, or one the start of the
+ *  other ("New York" and "New York City", "London" and "London, England"). */
+function samePlace(a: string, b: string): boolean {
+  const x = nameKey(a);
+  const y = nameKey(b);
+  return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
+}
+
+/** The first candidate place the summary doesn't contradict. */
+function agreedPlace(
+  summary: string | null,
+  place: Place,
+  ...names: Array<string | null>
+): string | null {
+  const stated = statedPlace(summary, place);
+  return names.find((n) => n != null && (stated == null || samePlace(n, stated))) ?? null;
+}
+
 /** The first candidate year the summary doesn't contradict. */
 function agreed(summary: string | null, fact: Fact, ...years: Array<number | null>): number | null {
   const stated = statedYear(summary, fact);
@@ -78,15 +113,10 @@ export function artistNotes(info: ArtistInfo): ArtistNotes {
   const mb = info.musicbrainzFacts ?? null;
   const s = info.summary;
   const wdMembers = (wd?.members ?? []).flatMap((m) => (m.name ? [m.name] : []));
-  // the kind: Wikidata's, else MusicBrainz's, else what the facts themselves show
-  const kind =
-    wd?.kind ??
-    mb?.kind ??
-    (wd?.formed || wd?.formedIn || wdMembers.length
-      ? "group"
-      : wd?.born || wd?.birthplace
-        ? "person"
-        : null);
+  // the kind: Wikidata's, else MusicBrainz's, else a person's facts showing it. (No group arm: the
+  // reader, lookups/wikidataFacts, already calls an entry a group whenever it has a start, a
+  // place it formed or members, so one with no kind has none of them.)
+  const kind = wd?.kind ?? mb?.kind ?? (wd?.born || wd?.birthplace ? "person" : null);
   const group = kind === "group";
   const person = kind === "person";
   // MusicBrainz's life-span is a group's start and end, a person's birth and death, so it, and
@@ -99,13 +129,13 @@ export function artistNotes(info: ArtistInfo): ArtistNotes {
     kind,
     formed: group ? agreed(s, "formed", wd?.formed?.year ?? null, mbBegin) : null,
     dissolved: group ? agreed(s, "dissolved", wd?.dissolved?.year ?? null, mbEnd) : null,
-    formedIn: group ? (wd?.formedIn?.name ?? mbPlace) : null,
+    formedIn: group ? agreedPlace(s, "formedIn", wd?.formedIn?.name ?? null, mbPlace) : null,
     // MusicBrainz's current members first (it marks who left; Wikidata's lists rarely do), else
     // Wikidata's, without anyone it marks as having left (the reader leaves them out)
     members: group ? (mbAgrees && mb?.members.length ? mb.members : wdMembers) : [],
     born: person ? agreed(s, "born", wd?.born?.year ?? null, mbBegin) : null,
     died: person ? agreed(s, "died", wd?.died?.year ?? null, mbEnd) : null,
-    birthplace: person ? (wd?.birthplace?.name ?? mbPlace) : null,
+    birthplace: person ? agreedPlace(s, "birthplace", wd?.birthplace?.name ?? null, mbPlace) : null,
     website: mb?.website ?? wd?.website ?? null,
     bandcamp: mb?.bandcamp ?? wd?.bandcamp ?? null,
   };

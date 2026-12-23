@@ -59,6 +59,16 @@
   --signal-lossless: #5aa9ff;
   --signal-lossy: #9d968a;
   --signal-unknown: #4a453d;
+  /* the band chart's instruments (0.18.0, Liner Notes): Wikipedia's members-chart hues, muted to
+     sit on the faceplate (light deepens them, under :root.light). Here, not in @theme: the chart
+     reads them by name (var(--color-role-<key>)), no class uses them, and Tailwind leaves out a
+     theme variable no class uses, so in @theme the dark ones never reached the stylesheet. */
+  --color-role-voc: #d4685f;
+  --color-role-drm: #d99a48;
+  --color-role-bass: #5f93d6;
+  --color-role-gtr: #78b36c;
+  --color-role-key: #a883d4;
+  --color-role-other: #9c9486;
 }
 
 /* Optical-size match: scale every display-font element by the chosen face's
@@ -148,6 +158,27 @@
 .art-in {
   animation: art-fade-in 0.15s ease-out;
 }
+/* What arrives on the Liner Notes screen (components/liner/Arriving): a placeholder eases in as a
+   whole, and a part that lands eases in its body, every child after its heading, so a heading
+   that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. Its own
+   name, so a page shown again can finish exactly these before its first frame (LinerNotesScreen's
+   Pages: what it already has is simply there). */
+@keyframes liner-arrive {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.liner-arrive,
+.liner-arrives > :not(:first-child) {
+  animation: liner-arrive 0.25s ease-out;
+}
+/* a band chart cover's card (BandChart's AlbumPeek): after the tips' dwell, as a tip shows */
+.band-peek {
+  animation: art-fade-in 0.12s ease 0.45s both;
+}
 /* the album page's compact bar arriving in its trail (AlbumHeader's AlbumCompactVerbs) */
 .compact-in {
   animation: art-fade-in 0.15s ease-out;
@@ -218,6 +249,12 @@
   --color-bg: #f2eee6;
   --color-panel: #eae5da;
   --color-raised: #e0dacc;
+  --color-role-voc: #b84a40;
+  --color-role-drm: #b5761f;
+  --color-role-bass: #3a6fb5;
+  --color-role-gtr: #4c8e40;
+  --color-role-key: #8458b8;
+  --color-role-other: #6f685a;
   /* Firmer ink and edges: paper offers no glow to carry definition. */
   --color-edge: rgb(30 20 5 / 0.14);
   --color-edge2: rgb(30 20 5 / 0.26);
@@ -403,6 +440,13 @@ img {
 .no-drag {
   -webkit-app-region: no-drag;
 }
+/* WHAT A HEADER HOLDS NEVER DRAGS THE WINDOW: anything to press, type in or hover for its tip is
+   taken out of its drag region here, so no control has to remember to (a mark that wasn't a button
+   had been missed: a press on it moved the window, and its tip never came up). A box whose gaps
+   should not drag either (a filter, a row of tabs) still says no-drag itself. */
+.drag-region :is(button, a, input, select, textarea, [role="button"], [role="option"], [data-tip]) {
+  -webkit-app-region: no-drag;
+}
 
 /* faceplate silkscreen labels */
 /* Section landmarks: TODAY, ALBUMS, TRACKS, CONNECTION.
@@ -551,20 +595,23 @@ img {
   animation: spin 1.2s linear infinite;
 }
 
-/* playing preset tile: gold ring + a soft steady bloom */
+/* playing tile or card: gold ring + a soft steady bloom (taken down the row's notch: 1.5px at 0.55
+   in place of 2px at 0.9, the bloom halved; the light theme keeps its own ring below) */
 .tile-playing {
   box-shadow:
-    0 0 0 2px rgb(var(--gold-rgb) / 0.9),
-    0 0 26px rgb(var(--gold-rgb) / 0.32),
-    0 0 62px 12px rgb(var(--gold-rgb) / 0.2);
+    0 0 0 1.5px rgb(var(--gold-rgb) / 0.55),
+    0 0 26px rgb(var(--gold-rgb) / 0.16),
+    0 0 62px 12px rgb(var(--gold-rgb) / 0.1);
 }
 
-/* subtler variant for rows in dense lists (queue, sources): same ring, less bloom */
+/* subtler variant for rows in dense lists (queue, sources): a finer, softer ring than the tile's,
+   less bloom (0.18.0-rc.4: taken down a notch, 2px at 0.9 read as intense over the ambient wash;
+   the light theme keeps its own ring below, held to the non-text contrast) */
 .row-playing {
   box-shadow:
-    0 0 0 2px rgb(var(--gold-rgb) / 0.9),
-    0 0 14px rgb(var(--gold-rgb) / 0.2),
-    0 0 30px 4px rgb(var(--gold-rgb) / 0.1);
+    0 0 0 1.5px rgb(var(--gold-rgb) / 0.55),
+    0 0 12px rgb(var(--gold-rgb) / 0.1),
+    0 0 26px 2px rgb(var(--gold-rgb) / 0.05);
 }
 
 /* Card hover: the playing tile's glow anatomy in neutral grey (dark) /
@@ -781,6 +828,40 @@ img {
   pointer-events: none;
   z-index: 60;
   transition: opacity 0.12s ease;
+}
+/* A TIP A FINGER CAN SEE (display/tapTip): a tapped tip in a bubble on a second screen, the
+   hover tip's face at a size read from a step back, placed by the page inside the screen */
+.tap-tip {
+  position: fixed;
+  z-index: 80;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-raised);
+  color: var(--color-ink);
+  box-shadow:
+    0 0 0 1px var(--color-edge2),
+    0 8px 24px rgb(0 0 0 / 0.35);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.35;
+  pointer-events: none;
+  animation: tap-tip-in 0.14s ease-out;
+}
+/* a finger touching the page: the hover tips held back, so a tapped thing shows the bubble alone
+   (an iPad keeps what a finger touched hovered); a mouse moving brings them back */
+:root[data-touch-tips] [data-tip]::after {
+  content: none;
+}
+@keyframes tap-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tap-tip {
+    animation: none;
+  }
 }
 [data-tip]:hover::after,
 :root[data-keyboard-nav] [data-tip]:focus-visible::after {
@@ -1314,11 +1395,86 @@ img {
 .display-page [data-display-corner] {
   display: none;
 }
+/* THE COVER'S ROOM ON A SECOND SCREEN (0.18.0-rc.5): on a tablet, a computer's window or a TV (the
+   corner buttons' size's own query), the Sleeve's cover as large as the screen leaves it, with or
+   without a lyric: up to 64vmin and clear of a volume fader at either side, between the corner
+   buttons (8px clear) and 72px over the bottom edge (the progress strip's 40px and 32 more; a
+   lyric on its own band, 4rem over it), less
+   the words as drawn (DisplayMode WORDS_ROOM: a title that wraps makes the cover give way for that
+   song) and, with a lyric, the lyric hung under them on its lines as the song has them (one, or two
+   for a song with a long line: DisplayMode LYRIC_HUNG); the cover, its words and the lyric centered
+   in that span, the lyric line reckoned from the same art and lift (LYRIC_FOOT). The same rule
+   with and without the lyric, so turning it off never shrinks the cover. ON ITS SIDE the span
+   starts 40px further down: an iPad's status bar fades to black over the corner buttons, and a
+   cover up against them looked pushed up. THE LYRIC'S AIR grows with the screen's shorter side, so
+   a tablet has the same either way up, over the lyric (LYRIC_HUNG) and under it: none on the
+   smallest tablet, whose cover needs every point on its side, about 20px on the largest, where the
+   small tablet's gaps crowded the lyric between the chips and the progress strip; on its side the
+   cover gives way for it, and upright it has the room. 120px at least. A phone keeps its own
+   layouts, the window's display mode its own sizes. */
+@media (min-width: 700px) and (min-height: 600px) {
+  .display-page {
+    --cover-top: calc(env(safe-area-inset-top, 0px) + 1rem + var(--page-corner) + 8px);
+    --cover-breath: 0px;
+    --cover-foot: 72px;
+    /* with a lyric, the lyric line on its own band, 4rem over the edge, as it has always been */
+    --cover-foot-lyric: calc(4rem + var(--lyric-air));
+    --lyric-air: clamp(0px, (100dvmin - 744px) / 14, 24px);
+    --cover-most: min(64vmin, 100vw - 2 * (2rem + var(--page-corner)));
+    --cover-span: calc(100dvh - var(--cover-top) - var(--cover-breath) - var(--cover-foot));
+  }
+  .display-page [data-display-stack][data-display-cover-room] {
+    --display-art: max(
+      120px,
+      min(var(--cover-most), var(--cover-span) - var(--sleeve-words-room))
+    ) !important;
+    --display-lift: calc(
+      (var(--sleeve-words-room) + var(--cover-foot) - var(--cover-top) - var(--cover-breath)) / 2
+    ) !important;
+  }
+  .display-page [data-display-stack]:not([data-display-cover-room]),
+  .display-page [data-display-lyric] {
+    --display-art: max(
+      120px,
+      min(
+        var(--cover-most),
+        var(--cover-span) + var(--cover-foot) - var(--cover-foot-lyric) - var(--sleeve-words-room) -
+          var(--sleeve-lyric-hung)
+      )
+    ) !important;
+    --display-lift: calc(
+      (
+          var(--sleeve-words-room) + var(--sleeve-lyric-hung) + var(--cover-foot-lyric) -
+            var(--cover-top) - var(--cover-breath)
+        ) /
+        2
+    ) !important;
+  }
+}
+@media (min-width: 700px) and (min-height: 600px) and (orientation: landscape) {
+  .display-page {
+    --cover-breath: 40px;
+  }
+}
 /* the page's playback buttons sit just above the bottom edge (and an iPad's home bar); over a
    scene a little higher, inside the cathode glass's curved bottom edge, and only while one draws (a
    scene with nothing to draw stands in with the Sleeve's face, whose text the higher buttons met) */
 .display-page {
   --page-transport-lift: 0.75rem;
+}
+/* the page never scrolls as a whole: its root is fixed to the screen's edges (display/page) and
+   the document's own scroller is held. In a browser's tab a pull at its top is never Safari's pull
+   to refresh (a sideways swipe through Liner Notes that drifted down reloaded the page); a Home
+   Screen app has no pull to refresh, and there the rule fought iOS's own correction as an iPad
+   turned upright (a shudder), so it is held back there */
+html.display-page {
+  overflow: hidden;
+}
+@media not all and (display-mode: standalone) {
+  html.display-page,
+  html.display-page body {
+    overscroll-behavior: none;
+  }
 }
 .display-page:has([data-display-stage]) {
   --page-transport-lift: 2.5rem;
@@ -1329,18 +1485,76 @@ img {
 .display-page [data-display-lyric] {
   transition: opacity 300ms ease;
 }
+/* (and, as in the window, it glides with the art between its band and its place under the words,
+   DisplayMode's LYRIC_FOOT) */
+@media (prefers-reduced-motion: no-preference) {
+  .display-page [data-display-lyric] {
+    transition:
+      opacity 300ms ease,
+      bottom 500ms ease-out;
+  }
+}
 .display-page [data-controls-shown] [data-display-lyric] {
   opacity: 0;
 }
 /* and the Sleeve's details (the title, the artist and album, the format chips) step back with the
    lyric: the buttons, the next track and the seek bar stand taller than the lyric's band, and on a
    tablet they met the artist, or the title once the lyric line was off and the cover took the band
-   back. The cover stays; the details fade with the class's own 300ms (DisplayMode) */
-.display-page [data-controls-shown] [data-display-details] {
+   back, and on a phone on its side, however wide, the next track and the seek bar reached the
+   title beside the cover. The cover stays; the details fade with the class's own 300ms
+   (DisplayMode) */
+@media not all and (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
+  /* not in the phone remote's layout, whose buttons always show: its own rules make room
+     (the cover smaller, the band taller), and the title and the artist stay */
+  .display-page [data-controls-shown]:not([data-page-remote]) [data-display-details] {
+    opacity: 0;
+  }
+}
+/* A TEXT SIZE PICKED (Show's four A's, ScenePicker's SyncRow): the panel over the Sleeve, the
+   window's scene picker or a screen's Settings, turns see-through for a moment but for the A's,
+   so the words under the cover show at their new size, then comes back by itself. What is hidden
+   takes no touch meanwhile (a switch unseen is never turned by mistake). */
+/* (html first, so it outweighs a page panel's lift, .display-page .page-lift-panel) */
+html [data-text-peek-host]:has([data-text-peek]) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+[data-text-peek-host]:has([data-text-peek]) :has([data-display-text-size]) {
+  border-color: transparent;
+  background-color: transparent;
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+[data-text-peek-host]:has([data-text-peek])
+  :not(:has([data-display-text-size]), [data-display-text-size], [data-display-text-size] *) {
   opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
 }
 .display-page [data-controls-shown] [data-display-scene-toast] {
   bottom: 13rem;
+}
+/* THE PHONE REMOTE'S OWN HEAD (0.18.0, display/PageRemote RemoteHead): the display's cover, its
+   words and its lyric step aside in the remote layout, the remote's head showing what plays, so
+   nothing shows through the buttons and the next track's line meets no title */
+.display-page [data-page-remote] [data-display-stack],
+.display-page [data-page-remote] [data-display-lyric] {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+/* and the remote's head (its cover, the title, the artist and what's next) fades out while the
+   corner buttons a touch brings up stand over it, in its row, so they read on their own; it comes
+   back as they go. A press on the remote's own buttons brings them up no more (display/touch
+   raises), so Next never fades the title it changes */
+.display-page [data-page-remote-head] {
+  transition: opacity 300ms ease;
+}
+.display-page [data-page-remote][data-page-corners] [data-page-remote-head] {
+  opacity: 0;
 }
 /* the seek bar (step four, display/PageTransport) is the strip at the bottom edge raised above the
    buttons: while it is up, the strip steps back from the edge as the bar rises (the format chips,
@@ -1349,13 +1563,58 @@ img {
 .display-page [data-display-waveform] {
   transition: opacity 300ms ease;
 }
+/* A PICTURE LIFTED OFF A SECOND SCREEN'S PAGE (0.18.0): a close dark edge under it and a wider
+   fall, so a cover or a photo stands off the wash on a tablet across a room (one soft fall alone
+   read as flat there). One home for the Library's cards and Liner Notes' pictures, by size: a card
+   (the Library's covers and pictures, the Artist tab's shelf, a person's picture beside their
+   words), the sleeve (the Album tab's cover, the Artist tab's photo) and the small covers (a run of
+   albums, Sounds like). Only the shadow's own variable changes, so each picture's ring (also a
+   box-shadow) stays; the window keeps each picture's own shadow. */
+.display-page .page-lift-small {
+  --tw-shadow: 0 1px 4px rgb(0 0 0 / 0.4), 0 8px 20px rgb(0 0 0 / 0.55);
+}
+.display-page .page-lift-card {
+  --tw-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.6);
+}
+/* THE SCREENS OVER THE PAGE'S LEFT SIDE (0.18.0): one margin for Liner Notes, the Library and
+   Radio, the way back hanging in it (display/PageLiner SheetBack) as the close stands at the
+   right, so the title never moves and no slot stands empty without a step back */
+.display-page {
+  /* the back's 44px disc, 8px in from the edge and 12px clear of the title */
+  --sheet-side: 4rem;
+  /* THE CORNER BUTTONS' SIZE (0.18.0-rc.5, display/pagePress CORNER_ROUND): Liner Notes, the
+     Library, Radio, full screen and the panel's "…", 44 points with a 20-point sign; the panels
+     that open under them (the list, the scene panel) start 8 points below */
+  --page-corner: 2.75rem;
+  --page-corner-icon: 20px;
+}
+/* on a tablet or a computer's window (700 points wide and 600 tall or more: both iPads either way
+   up), the 56 of the transport's round buttons beside them, so the page's buttons are one size
+   there; a phone keeps 44 */
+@media (min-width: 700px) and (min-height: 600px) {
+  .display-page {
+    --page-corner: 3.5rem;
+    --page-corner-icon: 22px;
+  }
+}
+/* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
+.display-page .page-lift-panel {
+  box-shadow:
+    0 4px 14px rgb(0 0 0 / 0.3),
+    0 28px 70px rgb(0 0 0 / 0.45);
+}
+.display-page .page-lift-sleeve {
+  --tw-shadow: 0 3px 8px rgb(0 0 0 / 0.45), 0 22px 50px rgb(0 0 0 / 0.6);
+}
 .display-page:has([data-page-seek-live]) [data-display-waveform] {
   opacity: 0;
 }
 .display-page:has([data-page-seek-live]) [data-display-scene-toast] {
   bottom: 16.5rem;
 }
-@media (max-width: 640px) {
+/* and on any upright screen too: a tablet's row of buttons reaches its corners (the power button
+   met the clock on an upright iPad) */
+@media (max-width: 640px), (orientation: portrait) {
   .display-page [data-display-caption],
   .display-page [data-display-clock] {
     transition: opacity 300ms ease;
@@ -1364,4 +1623,352 @@ img {
   .display-page [data-controls-shown] [data-display-clock] {
     opacity: 0;
   }
+}
+/* and wherever the volume stands at a side (display/VolumeFader) or power in the corner
+   (display/PowerCorner), sideways too: power, the moon or the column's foot stands in the corner the
+   clock or a scene's caption keeps, so they step back while the buttons show */
+.display-page:is(:has([data-page-volume-fader]), :has([data-page-power-corner]))
+  :is([data-display-caption], [data-display-clock]) {
+  transition: opacity 300ms ease;
+}
+.display-page:is(:has([data-page-volume-fader]), :has([data-page-power-corner]))
+  [data-controls-shown]
+  :is([data-display-caption], [data-display-clock]) {
+  opacity: 0;
+}
+/* the clock on, the lyric line keeps clear of its corner on every screen the Sleeve lays out for a
+   tablet (it shares the clock's band, centered; a long line reached the clock on a narrow one) */
+@media not all and (max-width: 520px) and (orientation: portrait) {
+  @media not all and (orientation: landscape) and (max-height: 500px) {
+    .display-page:has([data-display-clock]) [data-display-lyric] {
+      padding-inline: 6.5rem;
+    }
+  }
+}
+/* a second screen's scroll bars are quieter than the window's: thinner and dimmer where a page can
+   style them (a computer's browser), and on a touch screen none, since a phone's or a tablet's
+   browser draws its own light bar over a dark page and a page can't dim it, only leave it out (the
+   panels' fading edges still say there is more) */
+.display-page ::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.display-page ::-webkit-scrollbar-thumb {
+  background: var(--color-veil);
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background-clip: content-box;
+}
+.display-page ::-webkit-scrollbar-thumb:hover {
+  background: var(--color-veil2);
+  border: 1px solid transparent;
+  background-clip: content-box;
+}
+@media (pointer: coarse) {
+  .display-page * {
+    scrollbar-width: none;
+  }
+  .display-page ::-webkit-scrollbar {
+    display: none;
+  }
+}
+/* a link out's card (display/leaving) is touched, not clicked: its buttons a finger's size */
+.display-page [data-page-leaving] button {
+  min-height: 2.75rem;
+  padding-inline: 1.25rem;
+  font-size: 15px;
+}
+/* on a phone the panels' tabs are their words alone, a little closer: Queue, Presets and
+   Playlists then all show beside the view and close buttons, none hidden past the edge (four, the
+   chosen one's word and the others' icons, below) */
+@media (max-width: 520px) {
+  .display-page [role="tablist"] > [role="tab"] {
+    gap: 0;
+    padding-inline: 12px;
+  }
+  .display-page [role="tablist"] > [role="tab"] > svg {
+    display: none;
+  }
+  /* four tabs (the list with Favorites) don't fit as words: the chosen one keeps its word, the
+     others their icon alone, their names kept for a screen reader */
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg) {
+    padding-inline: 12px;
+  }
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg)
+    > svg {
+    display: block;
+  }
+  .display-page
+    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
+    > [role="tab"][aria-selected="false"]:has(> svg)
+    > [data-tab-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding
+     narrowed a phone's column to 270px */
+  .display-page [data-liner-page] {
+    padding-inline: 12px;
+  }
+  /* and Radio, in Liner Notes' column and panel, as wide (display/PageRadio), and the Library's
+     cards as wide again (the back's 4rem margin left them one to a row) */
+  .display-page [data-page-radio] > :not(header) {
+    padding-inline: 12px;
+  }
+  .display-page :is([data-page-library-grid], [data-page-library-updating]) {
+    padding-left: 12px;
+  }
+  /* the three screens' heads alike: the title on a row of its own, level with the close, so the
+     rows under it (the tabs, the categories, the search) take the whole width, never wrapping
+     short of a close that isn't beside them; and with the way back showing, the title stands
+     clear of its disc, 12px on (it covered the title's first letters) */
+  .display-page :is([data-liner-notes], [data-page-library], [data-page-radio]) > header {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .display-page :is([data-liner-notes], [data-page-library], [data-page-radio]) > header > h1 {
+    flex-basis: 100%;
+    padding-right: 3.5rem;
+    /* as tall as the close and the way back beside it (44px), the title centered on them, so the
+       row under it starts the head's gap below their discs, not against them */
+    min-height: 2.75rem;
+    display: flex;
+    align-items: center;
+  }
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-back])
+    :is([data-liner-notes], [data-page-library], [data-page-radio])
+    > header
+    > h1 {
+    padding-left: 48px;
+  }
+  /* Liner Notes' head picture (the Album tab's cover, the Artist tab's photo) the column's width,
+     stacked over the words on a phone, where 250px at the left left a quarter of the panel empty */
+  .display-page :is([data-liner-sleeve], [data-liner-portrait]) {
+    max-width: none;
+  }
+  /* (and each one's find fills its row, the tablet's cap leaving a phone's row short) */
+  .display-page :is([data-liner-find], [data-page-library-search], [data-page-radio-search]) {
+    max-width: none;
+  }
+  .display-page [data-liner-panel-body] {
+    padding: 14px;
+    --fade-top-solid: 10px;
+    --fade-bottom: 12px;
+  }
+  /* who played on which track: narrower track columns, the names shorter, and each person's count
+     gone (the dots say it), so an album's dozen tracks fit and a longer one scrolls as before */
+  .display-page [data-liner-credit-grid] th[scope="col"] {
+    width: 16px;
+  }
+  .display-page [data-liner-credit-row] > th {
+    max-width: 140px;
+    padding-right: 8px;
+  }
+  .display-page [data-liner-credit-grid] tr > :last-child:not([colspan]) {
+    display: none;
+  }
+}
+/* A PHONE HELD UPRIGHT (0.18.0): the Sleeve is laid out for a wide screen (a 46vmin cover, a
+   phone's width), so upright on a phone the cover takes most of the width, and it and the details
+   hung under it are centered together in the room above the lyric's band, never under the top
+   buttons (and the island). The lyric takes the width, and with the clock on it rises a band,
+   clear of the clock in its corner. Over the inline lyric room (DisplayMode's LYRIC_ROOM), so
+   !important. The details' room grows with the text size (DisplayMode's --sleeve-text) and lets
+   the chips' row go when both kinds are switched off (--sleeve-chips). */
+@media (max-width: 520px) and (orientation: portrait) {
+  .display-page [data-display-stack] {
+    --phone-details: calc(186px * var(--sleeve-text, 1) - 50px * (1 - var(--sleeve-chips, 1)));
+    --phone-band: 150px;
+    --display-art: min(80vw, 40dvh) !important;
+    --display-lift: calc(
+      50dvh - var(--display-art) / 2 -
+        max(
+          calc(env(safe-area-inset-top, 0px) + 72px),
+          calc(
+            (
+                100dvh - var(--phone-band) - var(--display-art) - var(--phone-details) +
+                  env(safe-area-inset-top, 0px) + 16px
+              ) /
+              2
+          )
+        )
+    ) !important;
+    padding-inline: 16px;
+  }
+  .display-page [data-display-details] {
+    width: calc(100vw - 32px);
+  }
+  /* the lyric on its band, never hung under the words (DisplayMode's LYRIC_FOOT reckons the wide
+     screen's cover, not this one's) */
+  .display-page [data-display-lyric] {
+    padding-inline: 24px;
+    bottom: 4rem;
+  }
+  .display-page:has([data-display-clock]) [data-display-stack] {
+    --phone-band: 178px;
+  }
+  /* the phone remote (display/page): the tiles over the buttons take two rows more of the band,
+     and the cover gives way to them */
+  .display-page [data-page-remote] [data-display-stack] {
+    --phone-band: 296px;
+    --display-art: min(64vw, 30dvh) !important;
+  }
+  .display-page:has([data-display-clock]) [data-page-remote] [data-display-stack] {
+    --phone-band: 324px;
+  }
+  .display-page:has([data-display-clock]) [data-display-lyric] {
+    bottom: 5.75rem;
+  }
+  /* the booklet's spread, its two pages side by side, left each a sliver of an upright phone: the
+     pages stack, one over the other, each the width */
+  .display-page [data-scan-pages="spread"] {
+    flex-direction: column;
+  }
+  .display-page [data-scan-pages="spread"] > button {
+    height: auto;
+    width: 100%;
+  }
+  .display-page :is(button:has(+ [data-scan-pages]), [data-scan-pages] + button) {
+    width: 2.25rem;
+  }
+  .display-page [data-turn-disc] {
+    height: 2rem;
+    width: 2rem;
+  }
+}
+/* a short upright screen (a small phone, or Safari's bars taking the room): under 680px tall the
+   buttons reach the cover, so it dims under them in place, as on a phone on its side; under 640px
+   the format chips go, so a lyric's two lines keep clear of the details */
+@media (max-width: 520px) and (orientation: portrait) and (max-height: 680px) {
+  .display-page [data-display-stack] > div > :first-child {
+    transition: opacity 300ms ease;
+  }
+  /* (not in the phone remote's layout, whose buttons always show and whose cover already gives
+     way to them) */
+  .display-page
+    [data-controls-shown]:not([data-page-remote])
+    [data-display-stack]
+    > div
+    > :first-child {
+    opacity: 0.3;
+  }
+}
+@media (max-width: 520px) and (orientation: portrait) and (max-height: 640px) {
+  .display-page [data-display-stack] {
+    --phone-details: calc(130px * var(--sleeve-text, 1));
+  }
+  .display-page [data-display-badges] {
+    display: none;
+  }
+}
+/* A PHONE ON ITS SIDE (0.18.0): too short for the cover over its details (the cover fell to 120px),
+   so the cover stands at the left, sized by the height, and the details hang beside it from its
+   top, the lyric line beside it at its foot, the whole centered across the screen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .display-page {
+    --phone-art: min(64dvh, 40vw);
+    --phone-gap: 32px;
+    --phone-side: min(44vw, 400px);
+    --phone-lift: 16px;
+  }
+  .display-page [data-display-stack] {
+    --display-art: var(--phone-art) !important;
+    --display-lift: var(--phone-lift) !important;
+    padding-inline: 0;
+  }
+  .display-page [data-display-stack] > div {
+    translate: calc((var(--phone-gap) + var(--phone-side)) / -2) calc(var(--phone-lift) * -1);
+  }
+  .display-page [data-display-details] {
+    top: 0;
+    left: calc(100% + var(--phone-gap));
+    margin-top: 0;
+    translate: none;
+    width: var(--phone-side);
+    text-align: left;
+  }
+  .display-page [data-display-badges] {
+    justify-content: flex-start;
+    padding-top: 1rem;
+  }
+  /* while the buttons show, the details beside the cover step back (the media query near the
+     top), the cover dims under them without moving, and the clock steps back with the lyric */
+  .display-page [data-display-stack] > div > :first-child,
+  .display-page [data-display-clock] {
+    transition: opacity 300ms ease;
+  }
+  .display-page [data-controls-shown] [data-display-stack] > div > :first-child {
+    opacity: 0.3;
+  }
+  .display-page [data-controls-shown] [data-display-clock] {
+    opacity: 0;
+  }
+  /* the list or the sleep sheet open: the seek bar and the next track step aside for it, so the
+     list reaches down to the buttons and shows rows (the strip is marked open in the render it is
+     measured in for the list, display/PageTransport) */
+  .display-page [data-page-panel-open] :is([data-page-transport-next], [data-page-seek]) {
+    display: none;
+  }
+  /* and the list rises over the top buttons, which step back while it is open */
+  .display-page [data-page-list] {
+    top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+  }
+  .display-page:has([data-page-queue])
+    :is([data-page-liner-buttons], [data-page-fullscreen], [data-page-scene-button]) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .display-page [data-display-lyric] {
+    left: calc(50% + (var(--phone-art) + var(--phone-gap) - var(--phone-side)) / 2);
+    right: auto;
+    bottom: calc(50% - var(--phone-art) / 2 + var(--phone-lift));
+    width: var(--phone-side);
+    padding-inline: 0;
+    text-align: left;
+  }
+  /* with the clock on, never lower than the band above it (a short screen's cover ends lower) */
+  .display-page:has([data-display-clock]) [data-display-lyric] {
+    bottom: max(calc(50% - var(--phone-art) / 2 + var(--phone-lift)), 5.75rem);
+  }
+}
+/* the shortest phones on their side (a small one with Safari's bars): the format chips go, so the
+   title, the artist and a lyric's two lines fit beside the cover */
+@media (orientation: landscape) and (max-height: 340px) {
+  .display-page [data-display-badges] {
+    display: none;
+  }
+}
+/* a tall phone upright (a Home Screen app) has room for the title and the artist between the cover
+   and the buttons: they stay while the buttons show, the title on one line, and only the format
+   chips step back (the media query above keeps a shorter screen's details stepping back whole) */
+@media (max-width: 520px) and (orientation: portrait) and (min-height: 800px) {
+  .display-page [data-display-badges] {
+    transition: opacity 300ms ease;
+  }
+  .display-page [data-controls-shown] [data-display-badges] {
+    opacity: 0;
+  }
+  .display-page [data-controls-shown] [data-display-details] > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* the band chart's additional members (0.18.0, Liner Notes): their bar hatched over its color */
+.band-hatch {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgb(0 0 0 / 0.38) 0 2px,
+    transparent 2px 5px
+  ) !important;
 }

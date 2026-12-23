@@ -57,6 +57,21 @@ export function sleepRefused(
   return answer?.refused === "nothing" ? null : "TastyTunes couldn't cancel the sleep timer.";
 }
 
+/** The sheet's place over its button where the button stands beside power at a side
+ *  (display/VolumeFader): above the buttons as ever, its edge in line with the button's outer edge
+ *  (the right edge on the right), so it grows toward the screen's middle, clear of the volume's
+ *  column beyond the button; as wide as it can be up to SHEET_WIDTH, kept SHEET_MARGIN inside. */
+export function sheetOverSide(
+  button: { left: number; right: number },
+  screenW: number,
+  side: "left" | "right",
+): { left: number; width: number } {
+  const room =
+    side === "right" ? button.right - SHEET_MARGIN : screenW - button.left - SHEET_MARGIN;
+  const width = Math.max(0, Math.min(SHEET_WIDTH, room));
+  return { left: side === "right" ? button.right - width : button.left, width };
+}
+
 /** The sheet's place on a screen `screenW` wide: SHEET_WIDTH (narrower on a phone, inside the
  *  margins), centered over its button at `center` and kept SHEET_MARGIN inside either edge. */
 export function sheetPlace(center: number, screenW: number): { left: number; width: number } {

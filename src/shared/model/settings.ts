@@ -1,8 +1,10 @@
 // The persisted settings (AppSettings) and their defaults: the domain par excellence. Read
 // defaults from DEFAULT_SETTINGS, never restate them.
 
+import type { LinerHintId } from "../linerHints";
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
+import type { AlbumKind } from "./lookups";
 
 // ---------------------------------------------------------------------- settings
 
@@ -52,9 +54,14 @@ export const DISPLAY_SCENE_IDS = [
   "refrain",
   "panel",
   "turntable",
+  "gallery",
   "shuffle",
 ] as const;
 export type DisplayScene = (typeof DISPLAY_SCENE_IDS)[number];
+/** The Sleeve's text sizes, in percent, smallest first (Show's four A's): a few steps rather than
+ *  a free slider, each a layout tested on a phone, a small tablet, a large one and the window. */
+export const DISPLAY_TEXT_SIZES = [90, 100, 115, 130] as const;
+export type DisplayTextSize = (typeof DISPLAY_TEXT_SIZES)[number];
 /** A scene's declared setting value (slider, toggle or select). */
 export type SceneSettingValue = number | boolean | string;
 /** How a collection screen lays out its items. */
@@ -188,6 +195,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** The Liner Notes hints put away with their × (shared/linerHints), each back once what it asks
+   *  for is switched on and off again. */
+  linerHintsHidden: LinerHintId[];
   /** Where Now Playing's tip line is in its turn (playback/TipLine): the next showing's line, a
    *  count the line reads modulo the rotation, so lines added later keep a place. */
   tipNext: number;
@@ -415,8 +425,9 @@ export interface AppSettings {
    *  hits and words may sit a constant offset from what is heard. In-mode, remembered. */
   displaySyncMs: number;
   /** How much lull a DROP needs (lib/features DROP_TIERS): loose, normal (three seconds of
-   *  chill or one of near silence), strict. Taste and genre, so it is in-mode. */
-  displayDrops: "loose" | "normal" | "strict";
+   *  chill or one of near silence), strict; or off, no drops on any scene, for someone who
+   *  doesn't like how they look. Taste and genre, so it is in-mode. */
+  displayDrops: "off" | "loose" | "normal" | "strict";
   /** A finish over every display-mode scene: plain, or a cathode glass (scanlines, a slight
    *  curve, phosphor glow, a vignette). Taste, so it is in-mode; never on the picker's tiles.
    *  Cathode by default. */
@@ -435,6 +446,17 @@ export interface AppSettings {
   /** The track's progress along the bottom (the waveform, or the line where there is none): off
    *  for a scene that should fill the screen alone. On by default. In-mode, beside the corners. */
   displayProgress: boolean;
+  /** The Sleeve's format chips under the title (the codec, the rate, the depth): off for a sleeve
+   *  that is only the art, the title and the artist. On by default. In-mode, beside Progress. */
+  displayFormat: boolean;
+  /** The source the streamer is playing from (its own name for the input: Qobuz, AirPlay, Media
+   *  Player), the Sleeve's first chip, before the format, as Now Playing wears it above its
+   *  title. On by default. In-mode, beside Format. */
+  displaySource: boolean;
+  /** The size of the Sleeve's words, in percent: the title, the artist and the lyric line, one of
+   *  DISPLAY_TEXT_SIZES. A screen across a room, or eyes that want more, reads them larger; 100 is
+   *  the size the screen gives them by itself. In-mode, under Show (a screen may keep its own). */
+  displayTextSize: DisplayTextSize;
   /** The glass's flicker (an accessibility concern): the cathode finish
    *  breathes a mains hum into the brightness at ten hertz, three percent either way, which
    *  sits in the band photosensitive people are warned about; its own switch, off by default
@@ -569,6 +591,12 @@ export interface AppSettings {
   diagnosticsTab: string;
   /** Height (px) of the diagnostics drawer, drag-resizable from its top edge. */
   diagnosticsHeight: number;
+  /** The kinds of album the Liner Notes screen's artist albums show (0.18.0), the same for every
+   *  artist: studio albums at first. */
+  linerAlbumKinds: AlbumKind[];
+  /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
+   *  players in turn. */
+  linerBandChartBy: "member" | "instrument";
   /** Last-selected Device-screen tab (tabs appear only on tone-capable streamers). */
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
@@ -588,6 +616,14 @@ export interface AppSettings {
    * TastyTunes and dropped with a delete made here (main/device/presetSlots).
    */
   presetArtists: Record<string, string>;
+  /**
+   * A station's logo by its name (nameKey), kept when the app starts a station from the radio
+   * directory or the favorites (0.18.0-rc.2): the streamer takes a stream with no picture, so it
+   * reports none for the station and a preset saved from it has none. The state main passes on
+   * carries it where the streamer gave no picture (main/device/stationLogos); the most recent
+   * LOGOS_MAX kept.
+   */
+  stationLogos: Record<string, string>;
   /**
    * Each media server's own Recently added list, as the reader set it (0.13.0 round 9): a
    * container chosen in the Library (a folder's ⋯, Use as Recently added), with the titles of
@@ -624,6 +660,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  linerHintsHidden: [],
   tipNext: 0,
   resumeDismissedAt: null,
   theme: "dark",
@@ -700,6 +737,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayCornerTitle: true,
   displayCornerClock: true,
   displayProgress: true,
+  displayFormat: true,
+  displaySource: true,
+  displayTextSize: 100,
   displayCathodeFlicker: false,
   displayShuffleOrder: "random",
   displayShuffleEvery: 1,
@@ -741,11 +781,14 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trayPresetsLayout: "cards",
   diagnosticsTab: "smoip",
   diagnosticsHeight: 288,
+  linerAlbumKinds: ["studio"],
+  linerBandChartBy: "member",
   deviceTab: "streamer",
   panelWidth: 400,
   miniBounds: null,
   mainBounds: null,
   presetArtists: {},
+  stationLogos: {},
   recentlyAddedLists: {},
   eqPresets: [],
 };

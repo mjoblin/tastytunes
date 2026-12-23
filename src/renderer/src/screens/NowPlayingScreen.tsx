@@ -1,22 +1,23 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Airplay,
   Captions,
   Disc3,
   Heart,
-  Info,
+  Activity,
   Library,
   ListMusic,
-  ListOrdered,
   Maximize2,
   MicVocal,
   MoreHorizontal,
-  Radio,
   RadioTower,
   Sparkles,
   X,
+  BookOpen,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { screenIcon } from "@/lib/screens";
+import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
 import { playingQueueEntry } from "@/lib/playingEntry";
@@ -24,7 +25,8 @@ import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
 import { playingSongItems, playingSongOf, trackMenuItems } from "@/lib/mediaMenus";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openArtistInLibrary, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { PresetPicker } from "@/components/library/LibraryMenus";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
@@ -33,13 +35,13 @@ import { SignalLamp } from "@/components/device/SignalLamp";
 import { Key } from "@/components/chrome/KeyCaps";
 import { TipLine } from "@/components/playback/TipLine";
 import { ArtImage } from "@/components/media/ArtImage";
-import { useBestArt } from "@/lib/bestArt";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
 import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { LyricsPanel } from "@/components/overlays/LyricsPanel";
 import { LyricLine } from "@/components/playback/LyricLine";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
-import { ArtistPanel } from "@/components/overlays/ArtistPanel";
+import { StreamPanel } from "@/components/overlays/StreamPanel";
 import { NowPlayingWaveform, PlayingDrChip } from "@/components/media/Waveform";
 import { usePlayingAnalysis } from "@/components/media/waveformAnalysis";
 import { SceneCanvas } from "@/components/display/SceneCanvas";
@@ -82,8 +84,9 @@ export function NowPlayingScreen(): React.JSX.Element {
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const lyricsOpen = useStore((s) => s.lyricsOpen);
   const setLyricsOpen = useStore((s) => s.setLyricsOpen);
-  const artistOpen = useStore((s) => s.artistOpen);
-  const setArtistOpen = useStore((s) => s.setArtistOpen);
+  const streamOpen = useStore((s) => s.streamOpen);
+  const setStreamOpen = useStore((s) => s.setStreamOpen);
+  const openLinerNotes = useStore((s) => s.openLinerNotes);
   const {
     nowPlayingAlignH,
     nowPlayingAlignV,
@@ -111,7 +114,9 @@ export function NowPlayingScreen(): React.JSX.Element {
   const chipOn = meta.title != null;
   const tileStage: SceneId | null = chipOn && isAbstract(tileActive) ? tileActive : null;
   const tileNeeds = tileStage ? sceneNeeds(tileStage) : "analysis";
-  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen);
+  // the tile draws the Gallery's sleeve alone, from the deck: it gathers none of its material
+  // (the record, the scans, the artist's notes and photo, their albums), which it never draws
+  const sceneFeed = useSceneFeed(tileStage != null || scenesOpen, false);
   const sceneAnalysis = usePlayingAnalysis(tileStage != null && tileNeeds === "analysis");
   // THE GATE HOLDS ACROSS A TRACK CHANGE: on a skip the playing track's identity is resolved
   // again and the analysis hook passes through absent, then loading, before the new record
@@ -216,7 +221,7 @@ export function NowPlayingScreen(): React.JSX.Element {
     (meta.title != null && meta.title !== "") || playState?.metadata?.station != null;
   // Quick fade on open/close — see useFadePresence for why 140ms.
   const lyricsFade = useFadePresence(lyricsAvailable && lyricsOpen);
-  const artistFade = useFadePresence(aboutAvailable && artistOpen);
+  const streamFade = useFadePresence(aboutAvailable && streamOpen);
 
   // The heart: content-only favoriting of whatever is playing. Shared with the
   // tray panel — the track/station/last-station asymmetry lives in the hook.
@@ -239,10 +244,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   // carries a bigger picture (lib/bestArt), read for local media only; every
   // titled track keeps its query so a DEAD streamer URL (an AirPlay cover's,
   // 2026-09-06) can fall back to the log's own copy
-  const heroQuery =
-    !meta.isRadio && meta.title
-      ? { title: meta.title, artist: meta.subtitle ?? null, album: meta.album ?? null }
-      : null;
+  const heroQuery = playingQuery(meta);
   // and on the radio, the song's own cover over the station's logo (lib/radioCover)
   const heroArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
   const { art: tileArt } = useDecodedArt(heroArt);
@@ -283,23 +285,48 @@ export function NowPlayingScreen(): React.JSX.Element {
 
   // Adding what's playing is the other half of "add from wherever you see
   // music". Tracks only — a radio stream can't hold a position in an ordered
-  // list, so the button simply isn't offered for one.
-  const playlistBtn = useRef<HTMLButtonElement | null>(null);
+  // list, so the art's menu simply doesn't offer it for one (the header's own
+  // button left in 0.18.0: rarely used, and the art's ⋯ holds it).
   const [playlistAt, setPlaylistAt] = useState<{ x: number; y: number } | null>(null);
+  const [presetAt, setPresetAt] = useState<{ x: number; y: number } | null>(null);
   // THE ART'S ⋯ (0.12.0-rc.3: the Queue offered Open in Library and Go to album for the
   // playing track, Now Playing only through its name links): the Queue's own track menu for the
   // playing entry, from a ⋯ on the art that shows under the cursor or from a right-click there.
   const [artMenu, setArtMenu] = useState<{ x: number; y: number } | null>(null);
-  const playlistAvailable = !meta.isRadio && !meta.disc && !!meta.title;
+  const playlistAvailable = !meta.isRadio && !meta.disc && !meta.input && !!meta.title;
+  // THE HEADER'S ICONS HOLD STILL THROUGH A TRACK CHANGE (0.18.0): each shows while what it acts
+  // on is there (a title for Liner Notes, an artist too for the heart and the lyrics), and a change can pass a frame whose title has moved on before its artist, so the
+  // row emptied and refilled. As the queue place does, the set holds as last settled until the new
+  // track settles; a source that truly has none (a station, a CD) settles without them.
+  // Liner Notes follows whatever has a title, a station's song too (its notes look for
+  // themselves), but not a wired input, whose title is its own name (format.ts input)
+  const linerAvailable = meta.title != null && meta.title !== "" && !meta.input;
+  const liveIcons = {
+    heart: heartAvailable,
+    liner: linerAvailable,
+    lyrics: lyricsAvailable,
+    about: aboutAvailable,
+  };
+  const [heldIcons, setHeldIcons] = useState(liveIcons);
+  useEffect(() => {
+    if (!placeSettled) return;
+    setHeldIcons({
+      heart: heartAvailable,
+      liner: linerAvailable,
+      lyrics: lyricsAvailable,
+      about: aboutAvailable,
+    });
+  }, [placeSettled, heartAvailable, linerAvailable, lyricsAvailable, aboutAvailable]);
+  const icons = placeSettled ? liveIcons : heldIcons;
 
   const empty = !meta.title && !meta.subtitle;
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
-  const drawersClosed = !lyricsOpen && !artistOpen;
+  const drawersClosed = !lyricsOpen && !streamOpen;
   // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
   const clickAway = useSidePanelClickAway(!drawersClosed, () => {
     setLyricsOpen(false);
-    setArtistOpen(false);
+    setStreamOpen(false);
   });
 
   // Titleless top band: preserves the header's vertical rhythm (and houses the
@@ -309,47 +336,36 @@ export function NowPlayingScreen(): React.JSX.Element {
     // (z-10) — but pointer-events-none on the strip itself, restored per
     // button, so the empty band never eats the drawer ✕ beneath it. Window
     // dragging is unaffected: app-region is a native hit-test, not CSS.
-    <header className="drag-region relative z-20 pointer-events-none flex items-center justify-end gap-6 px-8 pt-8 pb-4 min-h-[83px]">
-      {/* THREE GROUPS, told apart by gaps (two groups at first;
-          the third named 2026-08-30 when the Info button folded into the About
-          drawer's Stream tab). The strip's buttons do three different jobs:
-          the first pair WRITES to stored collections, the middle pair opens a
-          SIDE PANEL about the music, and the last pair changes what THIS
-          SCREEN shows (the lyric line, display mode). Grouped by proximity
-          rather than a hairline rule — proximity is already the app's grouping
-          device (see the row-action clusters), a rule would be the loudest
-          thing in a strip meant to sit quietly over album art, and since most
-          buttons here are conditional a divider would need its own logic to
-          avoid floating with nothing left to separate. A gap between groups
-          just collapses.
-          gap-6 here against the Queue header's gap-4 on purpose: these are bare
-          icons and those are ringed chips, which already separate themselves.
-          The aim is equal PERCEIVED separation, not equal pixels.
+    <header className="drag-region relative z-20 pointer-events-none flex items-center justify-end gap-2.5 px-8 pt-8 pb-4 min-h-[83px]">
+      {/* TWO QUIET WELLS AND THE CORNER (0.18.0; three groups told apart by gaps alone
+          before, which across seven icons read as one long row). The first well holds the
+          SWITCHES, the two that light when on (the heart, the lyric line under the title);
+          the second the OPENERS, the three that open something about the music (Liner
+          Notes, then the lyrics and the stream in side panels; the book first, beside the
+          heart, as it follows the heart on the album and artist pages). Full-screen display
+          mode stands alone and bare at the corner, where a close button stands on the other
+          screens. A well is a faint fill with no outline (bg-veil), quieter than the album
+          verbs' pill: a strip meant to sit quietly over album art, which a rule between the
+          groups would have outshouted; a well with none of its buttons left goes with them.
+          The header's Add to playlist left (rarely used; the art's ⋯ holds it).
+          A well's 2px rim is taken back by -my-0.5: the header keeps its 83px whether
+          its buttons show or a drawer has hidden them (with the rim counted, the screen
+          under it rose a pixel as a drawer opened).
           While a drawer is open the header goes quiet entirely — the panel's
           own ✕, Escape, or a click on the screen's empty area closes it
           (Overlay's useSidePanelClickAway, 0.17.0). */}
-      {drawersClosed && (playlistAvailable || heartAvailable) && (
-        <div data-np-group="write" className="flex items-center">
-          {playlistAvailable && (
-            <button
-              ref={playlistBtn}
-              onClick={() => {
-                const r = playlistBtn.current?.getBoundingClientRect();
-                setPlaylistAt({ x: r ? r.left : 0, y: r ? r.bottom + 6 : 0 });
-              }}
-              data-tip="Add to playlist"
-              aria-label="Add to playlist"
-              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-            >
-              <ListOrdered size={18} />
-            </button>
-          )}
-          {heartAvailable && (
+      {drawersClosed && (icons.heart || icons.lyrics) && (
+        <div
+          data-np-group="switches"
+          className="flex items-center rounded-full bg-veil p-0.5 -my-0.5"
+        >
+          {icons.heart && (
             <button
               onClick={toggleHeart}
               data-tip={heartActive ? "Remove from favorites" : "Add to favorites"}
               aria-label={heartActive ? "Remove from favorites" : "Add to favorites"}
               data-np-heart={heartActive ? "on" : "off"}
+              aria-pressed={heartActive}
               className={cx(
                 "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
                 heartActive ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
@@ -358,11 +374,41 @@ export function NowPlayingScreen(): React.JSX.Element {
               <Heart size={16} fill={heartActive ? "currentColor" : "none"} />
             </button>
           )}
+          {icons.lyrics && (
+            <button
+              onClick={() => void toggleLyricLine()}
+              data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
+              aria-label="Current lyric line"
+              aria-pressed={lyricsLine}
+              className={cx(
+                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full motion-safe:active:scale-90 transition-all",
+                switchLook(lyricsLine, "faint"),
+              )}
+            >
+              <Captions size={16} />
+            </button>
+          )}
         </div>
       )}
-      {drawersClosed && (lyricsAvailable || aboutAvailable) && (
-        <div data-np-group="panels" className="flex items-center">
-          {lyricsAvailable && (
+      {drawersClosed && (icons.liner || icons.lyrics || icons.about) && (
+        <div
+          data-np-group="openers"
+          className="flex items-center rounded-full bg-veil p-0.5 -my-0.5"
+        >
+          {icons.liner && (
+            // THE WAY TO LINER NOTES (0.18.0): the book the album and artist pages carry, opening
+            // Liner Notes following the music
+            <button
+              onClick={() => openLinerNotes(null)}
+              data-tip="Open in Liner Notes"
+              aria-label="Open in Liner Notes"
+              data-np-liner
+              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+            >
+              <BookOpen size={16} />
+            </button>
+          )}
+          {icons.lyrics && (
             <button
               onClick={() => setLyricsOpen(true)}
               data-tip="Lyrics"
@@ -372,42 +418,29 @@ export function NowPlayingScreen(): React.JSX.Element {
               <MicVocal size={16} />
             </button>
           )}
-          {aboutAvailable && (
+          {icons.about && (
+            // THE STREAM DRAWER (0.18.0): what the streamer is playing, its pulse; the notes it once
+            // held are the Liner Notes screen's, which the book opens
             <button
-              onClick={() => setArtistOpen(true)}
-              data-tip="Liner notes"
-              aria-label="Liner notes"
+              onClick={() => setStreamOpen(true)}
+              data-tip="Stream"
+              aria-label="Stream"
               className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
             >
-              <Info size={16} />
+              <Activity size={16} />
             </button>
           )}
         </div>
       )}
       {drawersClosed && (
-        <div data-np-group="screen" className="flex items-center">
-          {lyricsAvailable && (
-            <button
-              onClick={() => void toggleLyricLine()}
-              data-tip={lyricsLine ? "Hide current lyric line" : "Show current lyric line"}
-              aria-label="Current lyric line"
-              className={cx(
-                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
-                lyricsLine ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
-              )}
-            >
-              <Captions size={16} />
-            </button>
-          )}
-          <button
-            onClick={() => setDisplayMode(true)}
-            data-tip="Full-screen display mode (F)"
-            aria-label="Full-screen display mode (F)"
-            className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-          >
-            <Maximize2 size={16} />
-          </button>
-        </div>
+        <button
+          onClick={() => setDisplayMode(true)}
+          data-tip="Full-screen display mode (F)"
+          aria-label="Full-screen display mode (F)"
+          className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+        >
+          <Maximize2 size={16} />
+        </button>
       )}
     </header>
   );
@@ -456,7 +489,12 @@ export function NowPlayingScreen(): React.JSX.Element {
                 keyHint: "I",
                 onClick: () => setScreen("library"),
               },
-              { label: "Presets", icon: Radio, keyHint: "P", onClick: () => setScreen("presets") },
+              {
+                label: "Presets",
+                icon: screenIcon("presets"),
+                keyHint: "P",
+                onClick: () => setScreen("presets"),
+              },
               { label: "Radio", icon: RadioTower, keyHint: "R", onClick: () => setScreen("radio") },
               ...((queue?.items?.length ?? 0) > 0
                 ? [
@@ -502,11 +540,17 @@ export function NowPlayingScreen(): React.JSX.Element {
           title={meta.title ?? "Track"}
           at={artMenu}
           onClose={() => setArtMenu(null)}
-          items={trackMenuItems(entryRef, {
-            openInLibrary: () => void openRefInLibrary(entryRef),
-            goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
-            addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
-          })}
+          items={[
+            ...trackMenuItems(entryRef, {
+              openInLibrary: () => void openRefInLibrary(entryRef),
+              goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
+              // a preset of the playing track, as every other track menu offers (0.18.0)
+              saveToPreset: () => setPresetAt(artMenu),
+              addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
+            }),
+            // the playing track's notes, as the header's book opens them
+            { label: "Open in Liner Notes", run: () => openLinerNotes(null) },
+          ]}
         />
       )}
       {artMenu && otherSong && (
@@ -515,6 +559,16 @@ export function NowPlayingScreen(): React.JSX.Element {
           at={artMenu}
           onClose={() => setArtMenu(null)}
           items={playingSongItems(otherSong)}
+        />
+      )}
+      {presetAt && entryRef && (
+        <PresetPicker
+          picker={{ node: { title: entryRef.title }, ...presetAt }}
+          onClose={() => setPresetAt(null)}
+          onSave={async (slot, name) => {
+            await saveRefToPreset(entryRef, slot, name);
+            setPresetAt(null);
+          }}
         />
       )}
       {playlistAt && (
@@ -541,7 +595,7 @@ export function NowPlayingScreen(): React.JSX.Element {
         />
       )}
       {lyricsFade.mounted && <LyricsPanel className={lyricsFade.faded} />}
-      {artistFade.mounted && <ArtistPanel className={artistFade.faded} />}
+      {streamFade.mounted && <StreamPanel className={streamFade.faded} />}
 
       {/* fixed alignment (settings-chosen) so the layout doesn't shift as track lengths change.
           The art+text pair is one inner unit: text always tops-out level with the art
@@ -625,8 +679,8 @@ export function NowPlayingScreen(): React.JSX.Element {
                   }
                   data-now-playing-scene-words
                   className={cx(
-                    "tip-bottom tip-start absolute top-2 left-2 p-2 rounded-full bg-panel/60 backdrop-blur ring-1 ring-edge transition-all opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
-                    tileWords ? "text-accent" : "text-dim",
+                    "tip-bottom tip-start absolute top-2 left-2 p-2 rounded-full backdrop-blur ring-1 transition-all opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
+                    switchGlass(tileWords),
                     wordsForced
                       ? "cursor-default disabled:opacity-60"
                       : "hover:text-ink motion-safe:active:scale-90",

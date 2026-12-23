@@ -32,6 +32,9 @@ interface SliderProps {
    *  the centerline never moves as coverage comes and goes — the plain line
    *  simply rests on the same center. */
   tall?: boolean;
+  /** A taller drawn track's height class (the Track tab's waveform, 0.18.0); the bar's h-8 by
+   *  default. */
+  trackHeight?: string;
   /** One arrow key's step, 0..1 (Page Up and Page Down take five). */
   step?: number;
   /** THE TRANSPORT'S SLIDERS (the playheads, the volume) take their keys only when Tab brought
@@ -46,6 +49,10 @@ interface SliderProps {
    *  focused, so its keys are guarded too: a key raises by raiseBy at most (Page Up included), and
    *  a held one is paced as the volume shortcut is (lib/volumePace). Down is never guarded. */
   raiseBy?: number;
+  /** A DRAG TAKEN AWAY LETS GO (0.18.0, the Track tab's waveform on a tablet): a finger more than
+   *  this many px above or below the track drops its scrub (the value shown again, no bubble), and
+   *  lifting there commits nothing; brought back, the drag goes on. Off where it isn't given. */
+  cancelAway?: number;
 }
 
 /**
@@ -110,9 +117,11 @@ export function Slider({
   scrubLabel,
   track,
   tall,
+  trackHeight = "h-8",
   step = 0.02,
   raiseBy,
   keysAfterTab = false,
+  cancelAway,
 }: SliderProps): React.JSX.Element {
   const trackRef = useRef<HTMLDivElement>(null);
   const [pace] = useState(raisePace);
@@ -137,8 +146,9 @@ export function Slider({
     // Anchor from the track's CENTER, not its top: the plain and waveform
     // tracks differ in height, and a top-anchored bubble floated higher above
     // the tall one, reading as detached. Center minus 18
-    // reproduces the plain track's exact gap on both.
-    setBubble({ left: x, top: rect.top + rect.height / 2 - 18 });
+    // reproduces the plain track's exact gap on both. A taller drawn track
+    // (trackHeight) keeps the tall one's gap above its top, off the drawing.
+    setBubble({ left: x, top: rect.top + Math.min(rect.height / 2, 16) - 18 });
   }, []);
 
   // Claimed synchronously on pointerdown and released by whichever handler ends
@@ -146,6 +156,21 @@ export function Slider({
   // sees the same event, and neither has re-rendered by then — a state flag
   // would be stale and the drag would commit twice.
   const dragRef = useRef(false);
+  // the drag taken away (cancelAway): its scrub dropped, a lift there committing nothing
+  const awayRef = useRef(false);
+  const [away, setAway] = useState(false);
+  const isAway = (clientY: number): boolean => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    return (
+      cancelAway != null &&
+      rect != null &&
+      (clientY < rect.top - cancelAway || clientY > rect.bottom + cancelAway)
+    );
+  };
+  const goAway = (on: boolean): void => {
+    awayRef.current = on;
+    setAway(on);
+  };
 
   const ratioFromX = useCallback((clientX: number): number => {
     const track = trackRef.current;
@@ -164,6 +189,8 @@ export function Slider({
     if (!dragging) return;
     const end = (): void => {
       dragRef.current = false;
+      awayRef.current = false;
+      setAway(false);
       setDragValue(null);
       setHoverValue(null);
       setBubble(null);
@@ -183,8 +210,10 @@ export function Slider({
     const onUp = (e: PointerEvent): void => {
       if (!dragRef.current) return;
       const v = ratioFromX(e.clientX);
+      const wasAway = awayRef.current;
       end();
-      onCommit(v);
+      if (wasAway) onCancel?.();
+      else onCommit(v);
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerup", onUp);
@@ -196,7 +225,7 @@ export function Slider({
     };
   }, [dragging, onCancel, onCommit, ratioFromX]);
 
-  const shown = dragValue ?? Math.max(0, Math.min(1, value));
+  const shown = (away ? null : dragValue) ?? Math.max(0, Math.min(1, value));
 
   return (
     <div
@@ -240,7 +269,7 @@ export function Slider({
       }}
       className={cx(
         "group relative flex items-center no-drag",
-        track || tall ? "h-8" : "h-4",
+        track || tall ? trackHeight : "h-4",
         disabled ? "opacity-35 pointer-events-none" : "cursor-pointer",
       )}
       onPointerDown={(e) => {
@@ -252,6 +281,7 @@ export function Slider({
         }
         e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current = true;
+        goAway(false);
         setDragValue(v);
         placeBubble(v);
         onScrub?.(v);
@@ -266,6 +296,16 @@ export function Slider({
           }
           return;
         }
+        // taken away: the scrub dropped till the finger comes back (cancelAway)
+        if (isAway(e.clientY)) {
+          if (!awayRef.current) {
+            goAway(true);
+            setBubble(null);
+            onCancel?.();
+          }
+          return;
+        }
+        if (awayRef.current) goAway(false);
         setDragValue(v);
         placeBubble(v);
         onScrub?.(v);
@@ -281,6 +321,14 @@ export function Slider({
         dragRef.current = false;
         const v = ratioFromEvent(e);
         setDragValue(null);
+        // lifted away (cancelAway): nothing committed, the scrub already dropped
+        if (awayRef.current || isAway(e.clientY)) {
+          goAway(false);
+          setHoverValue(null);
+          setBubble(null);
+          onCancel?.();
+          return;
+        }
         // Release with the pointer still over the track and the bubble simply
         // becomes the hover preview — blinking it out only to bring it back on
         // the next mouse move would read as a glitch.
@@ -303,6 +351,7 @@ export function Slider({
       onPointerCancel={() => {
         if (!dragRef.current) return;
         dragRef.current = false;
+        goAway(false);
         setDragValue(null);
         setBubble(null);
         onCancel?.();
@@ -311,7 +360,7 @@ export function Slider({
       <div
         className={cx(
           "relative w-full overflow-visible",
-          track ? "h-8" : "h-[3px] rounded-full bg-veil2",
+          track ? trackHeight : "h-[3px] rounded-full bg-veil2",
         )}
       >
         {track ? (

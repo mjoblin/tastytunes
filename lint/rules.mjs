@@ -545,6 +545,26 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "kept-art-one-check",
+    was: "none (0.18.0: an artist logo's larger copy became a picture the app keeps beside a chosen picture's copy, and the places that knew only the chosen kind took isKeptArt)",
+    // a picture the app keeps on disk is told by its address in one check and read by one reader;
+    // only the homes of its kinds look at a prefix themselves
+    selector:
+      "CallExpression[callee.property.name='startsWith'][arguments.0.name=/^(PICKED_ART|LOGO_ART)$/]",
+    allow: [
+      "^src/shared/artUrl\\.ts$",
+      "^src/main/lookups/keptArt\\.ts$",
+      "^src/main/lookups/artistLogo\\.ts$",
+      "^src/main/data/artistChoices\\.ts$",
+    ],
+    message:
+      "A picture the app keeps is told by isKeptArt (shared/artUrl) and read by readKeptArt (lookups/keptArt), so a new kind is added once",
+    bad: {
+      file: "src/main/servers/displayServer.ts",
+      code: "const kept = v.startsWith(PICKED_ART);",
+    },
+  },
+  {
     id: "card-badge",
     was: "none (0.13.0-rc.4: the album chip's tip arrived, and its three hand-written copies became CardBadge)",
     // a set's volume count or which copy an album is, at the end of its line
@@ -669,6 +689,21 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "album-identity",
+    was: "none (0.18.0: each part of the Liner Notes screen told albums apart in its own way, mostly by title, so an album showed the facts of another of its name)",
+    // an album's copy key read off a copy found, to keep or compare an answer by
+    selector:
+      "MemberExpression[property.name='key'][object.type='MemberExpression'][object.property.name='copy'][object.object.type='MemberExpression'][object.object.property.name='album']",
+    files: [`^${R}`],
+    allow: [`^${R}lib/albumIdentity\\.ts$`, "\\.test\\.tsx?$"],
+    message:
+      "Which album an answer is about is lib/albumIdentity's (copyId, sameCopy, albumIdentity, sameAlbum), never a copy's key read here: two albums of one name, track count and format share it",
+    bad: {
+      file: `${R}components/liner/useLinerRecord.ts`,
+      code: "const key = (copy: { album: { copy?: { key: string } } }): string | null => copy.album.copy?.key ?? null;",
+    },
+  },
+  {
     id: "upnp-shapes",
     was: "none (0.15.0, the hygiene pass: the demo and the tests' fake streamer each kept a copy of the media server's answers, and a live truth reached the second only if someone remembered)",
     // a SOAP envelope, a DIDL-Lite document or a ContentDirectory answer spelled out
@@ -699,9 +734,14 @@ export const ONE_HOME = [
       // what's playing: its rows, tiles and bars, a station tuning in, the connected streamer
       // and the source in use
       "screens/(Queue|History|Playlists|Favorites)Screen\\.tsx$",
+      // Liner Notes while it follows the music: its follow mark and the open tab's line
+      "screens/LinerNotesScreen\\.tsx$",
+      "liner/ContentsTabs\\.tsx$",
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
+      // and the playing album's card on a second screen's Library
+      "display/PageLibrary\\.tsx$",
       "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",
@@ -718,6 +758,10 @@ export const ONE_HOME = [
       // the playback bar, which belongs to the music (styles.css .music-gold), and the mini player
       // and the tray panel beside it
       "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
+      // and a second screen's volume ring, the window's arc made large
+      "display/VolumeRing\\.tsx$",
+      // the fader is the ring's level drawn along a line: the music's, as the ring's arc is
+      "display/VolumeFader\\.tsx$",
     ],
     message:
       "Gold is TastyTunes and what's playing; what you click, select or are shown arriving takes the accent (styles.css, two colors, two meanings)",
@@ -791,13 +835,74 @@ export const ONE_HOME = [
     // the second screen and the menu bar panel draw the Queue, Presets and Playlists as the app's
     // navigation panel does, from the screen registry, never from an icon import of their own
     selector:
-      "ImportDeclaration[source.value='lucide-react'] > ImportSpecifier[imported.name=/^(ListMusic|ListOrdered|Radio)$/]",
+      "ImportDeclaration[source.value='lucide-react'] > ImportSpecifier[imported.name=/^(ListMusic|ListOrdered|Bookmark)$/]",
     files: [`^${R}display/`, "playback/TrayPanel(Tabs)?\\.tsx$"],
     message:
       "The second screen and the menu bar panel take the Queue, Presets and Playlists icons from screenIcon (lib/screens.ts), the app's own",
     bad: {
       file: `${R}display/PageTransport.tsx`,
       code: 'import { ListMusic } from "lucide-react";',
+    },
+  },
+  {
+    id: "notes-ask",
+    was: "none (0.18.0: the Liner Notes screen shows the notes Now Playing's panel shows, and each asked main its own way)",
+    // a track's and an album's notes are asked in one home, components/notes/useNotes, and an
+    // artist's in theirs, lib/artistAnswers (read through ArtistAbout's useArtistAbout), so the panel
+    // and the screen read one saved answer the same way
+    selector:
+      "CallExpression[callee.property.name=/^fetch(Track|Album|Artist)Info$/][callee.object.name='tt']",
+    files: [`^${R}`],
+    allow: ["components/notes/useNotes\\.ts$", "lib/artistAnswers\\.ts$"],
+    message:
+      "A track's and an album's notes are asked through useTrackNotes and useAlbumNotes (components/notes/useNotes), an artist's through useArtistAbout",
+    bad: {
+      file: `${R}screens/LinerNotesScreen.tsx`,
+      code: "void tt.fetchTrackInfo(q, false);",
+    },
+  },
+  {
+    id: "archive-paused",
+    was: "none (0.18.0: the Cover Art Archive refuses part of a burst of covers with a 429, and a refusal read as no picture left a cover a plain disc)",
+    // the archive is asked under its pause (lookups/servicePause archiveFetch, getJson and the
+    // picture fetch by its host), so one caller's refusal holds them all for its Retry-After
+    selector: "CallExpression[callee.name='loggedFetch'][arguments.0.value='caa']",
+    files: ["^src/main/"],
+    allow: ["^src/main/lookups/servicePause\\.ts$"],
+    message:
+      "The Cover Art Archive is asked through archiveFetch (lookups/servicePause), under its pause, never by a bare loggedFetch",
+    bad: {
+      file: "src/main/lookups/coverArt.ts",
+      code: 'const res = await loggedFetch("caa", url, {});',
+    },
+  },
+  {
+    id: "store-selector-identity",
+    was: "none (0.18.0: the controls bar over the second screen's screens read what plays as deriveNowPlaying's object, a new one each read; zustand 5 compares a selection by identity, so the subscription looped until React gave up, and the screens over the page went blank)",
+    // a selection handed back new each read loops the store's subscription: select a value, or
+    // several selections, never a fresh object or array (or deriveNowPlaying's whole answer)
+    selector:
+      "CallExpression[callee.name='useStore'] > ArrowFunctionExpression:matches([body.type='ObjectExpression'], [body.type='ArrayExpression'], [body.type='CallExpression'][body.callee.name='deriveNowPlaying'])",
+    files: [`^${R}`],
+    message:
+      "A store selector hands back a value, never a new object or array each read (zustand 5 compares by identity, and the subscription loops): select its parts one by one",
+    bad: {
+      file: `${R}display/PageSheetBar.tsx`,
+      code: "const now = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying));",
+    },
+  },
+  {
+    id: "page-lift",
+    was: "S295's shadow clause (converted at its second break, then broken a third time when Liner Notes' pictures took the Library's lift; deleted for this rule, 0.18.0)",
+    // the second screen's Library lifts its covers and pictures by the one home it shares with
+    // Liner Notes' pictures (styles.css, page-lift-card), never a shadow of its own
+    selector: strings(String.raw`/(^|\s)shadow-\[/`),
+    files: [`^${R}display/PageLibrary\\.tsx$`],
+    message:
+      "The second screen's Library lifts its pictures by page-lift-card (styles.css), the shadow Liner Notes' pictures share, never a shadow of its own",
+    bad: {
+      file: `${R}display/PageLibrary.tsx`,
+      code: 'const s = "rounded-xl shadow-[0_8px_22px_rgb(0_0_0/0.32)]";',
     },
   },
 ];

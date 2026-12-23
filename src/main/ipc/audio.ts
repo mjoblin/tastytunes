@@ -1,6 +1,11 @@
 import { IPC } from "@shared/ipc";
 import { unhurried } from "@shared/model";
-import { broadcastAlbumDrs, broadcastAnalysisStats, broadcastSettings } from "../app/broadcast";
+import {
+  broadcastAlbumDrs,
+  broadcastAnalysisStats,
+  broadcastSettings,
+  tellScreensMeasured,
+} from "../app/broadcast";
 import { displayServer } from "../app/display";
 import { streamerHost } from "../app/runtime";
 import { getSettings, updateSettings } from "../data/persist";
@@ -11,6 +16,7 @@ import {
   audioAnalysisPut,
   audioDrMany,
   audioStatsMany,
+  audioLoudMany,
   refreshAnalysisSummaries,
   recordAlbumDrsFromTracks,
 } from "../lookups/audioAnalysis";
@@ -174,8 +180,10 @@ export function registerAudioIpc(): void {
     if (typeof key !== "string") return;
     audioAnalysisPut(key, analysis);
     noteWaveformSeen();
-    // a page on another screen showing this track draws it now, not from the next track
+    // a page on another screen showing this track draws it now, not from the next track, and
+    // every screen reads its rows' measured facts again (its Liner Notes' DRs and lines)
     displayServer.analysisStored(key);
+    tellScreensMeasured();
     // the album this track completes, if it does, gets its DR (as the sweep would give it),
     // and every window hears it
     broadcastAlbumDrs(recordAlbumDrsFromTracks(pools(), key));
@@ -203,6 +211,11 @@ export function registerAudioIpc(): void {
       ? audioStatsMany(keys.filter((k): k is string => typeof k === "string"))
       : {};
   });
+  handle(IPC.audioLoudMany, (_e, keys: unknown) =>
+    Array.isArray(keys)
+      ? audioLoudMany(keys.filter((k): k is string => typeof k === "string"))
+      : {},
+  );
   handle(IPC.albumDrPut, (_e, key: unknown, entry: unknown) => {
     if (typeof key === "string") albumDrPut(key, entry);
   });

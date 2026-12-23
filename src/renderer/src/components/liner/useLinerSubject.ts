@@ -1,0 +1,261 @@
+import { useEffect, useMemo, useState } from "react";
+import { nameKey } from "@shared/keys";
+import {
+  albumOnCopy,
+  isCompilation,
+  playingCopyOf,
+  playingIsAlbum,
+  type TrackOnCopy,
+} from "@shared/model";
+import { useStore, type LinerHold } from "@/store";
+import { sameCopy } from "@/lib/albumIdentity";
+import { deriveNowPlaying } from "@/lib/format";
+import { useIndexPools } from "@/hooks/useIndexPools";
+import {
+  playFactsOf,
+  playingNotesNames,
+  usePlayFacts,
+  type NotesNames,
+  type PlayFacts,
+} from "@/components/notes/useNotes";
+
+/**
+ * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
+ * With nothing playing it keeps the last thing played this session, so opening the screen between
+ * albums shows the record just heard rather than an empty page. A track the library holds is found
+ * on its album's copy by the rule main reads its release with (shared playingCopyOf, by the play's
+ * facts, so of two copies it is the one playing), so the
+ * leaves can show the copy's own tracks, measures and plays.
+ *
+ * HELD (step 3): opened from an album's or an artist's page, the screen holds there (the store's
+ * linerHold) until its chip, or any plain way to the screen, follows the music again; an album held
+ * that turns out to be the one playing is simply followed.
+ */
+export interface LinerSubject {
+  title: string;
+  artist: string | null;
+  album: string | null;
+  artUrl: string | null;
+  isRadio: boolean;
+  /** Length in seconds, when the streamer says. */
+  duration: number | null;
+  /** Playing now, or the last thing played. */
+  playing: boolean;
+  /** The names its notes are asked by, by the panel's own rule (components/notes), so the screen
+   *  and the panel read one saved answer. */
+  notes: NotesNames;
+  /** What the screen holds on, from that page; null for a track playing or last played. */
+  held: "album" | "artist" | null;
+  /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
+   *  artist to write about (shared/model isCompilation). */
+  compilation?: boolean;
+  /** An album held that the library doesn't have: its MusicBrainz release group (its page lists
+   *  its tracks and versions from there, with nothing to play). */
+  group?: string | null;
+  /** A held album's year, as its page knows it (the library's copy says it where there is one). */
+  year?: string | null;
+  /** An artist held by their MusicBrainz id (a name in credits or a lineup): every lookup of the
+   *  Artist tab asks by it, never the name's best match. */
+  artistId?: string | null;
+}
+
+/** The subject for what plays, from what the play state says of it; null with nothing titled. */
+function playingSubject(
+  m: {
+    title: string | null | undefined;
+    subtitle: string | null | undefined;
+    album: string | null | undefined;
+    artUrl: string | null | undefined;
+    isRadio: boolean;
+    disc: boolean;
+    /** A wired input, whose title is its own name: no subject (format.ts input). */
+    input: boolean;
+    duration: number | null;
+  },
+  play: PlayFacts,
+): LinerSubject | null {
+  const title = m.title?.trim() || null;
+  if (!title || m.input) return null;
+  return {
+    title,
+    artist: m.subtitle?.trim() || null,
+    album: m.album?.trim() || null,
+    artUrl: m.artUrl ?? null,
+    isRadio: m.isRadio,
+    duration: m.duration,
+    playing: true,
+    held: null,
+    notes: playingNotesNames(
+      {
+        isRadio: m.isRadio,
+        disc: m.disc,
+        subtitle: m.subtitle ?? null,
+        album: m.album ?? null,
+        title: m.title ?? null,
+      },
+      play,
+      true,
+    ),
+  };
+}
+
+/** The last subject seen playing this session: what the screen shows once nothing plays. Kept
+ *  from the app's start by a subscription, not the screen's mount, so a record played with the
+ *  screen closed is the one it opens on. */
+let lastPlayed: LinerSubject | null = null;
+let lastSeen: { ps: unknown; np: unknown } = { ps: undefined, np: undefined };
+useStore.subscribe((s) => {
+  if (s.playState === lastSeen.ps && s.nowPlaying === lastSeen.np) return;
+  lastSeen = { ps: s.playState, np: s.nowPlaying };
+  const meta = deriveNowPlaying(s.playState, s.nowPlaying);
+  const md = s.playState?.metadata;
+  const now = playingSubject(
+    {
+      title: meta.title,
+      subtitle: meta.subtitle,
+      album: meta.album,
+      artUrl: meta.artUrl,
+      isRadio: meta.isRadio,
+      disc: !!meta.disc,
+      input: !!meta.input,
+      duration: meta.isRadio ? null : (md?.duration ?? null),
+    },
+    playFactsOf({
+      art: md?.art_url ?? null,
+      duration: md?.duration ?? null,
+      rate: md?.sample_rate ?? null,
+      bits: md?.bit_depth ?? null,
+    }),
+  );
+  if (now) lastPlayed = now;
+});
+
+/** The longest a track's title may wait for its artist and album before it shows as it is. */
+const STAGE_MS = 2_000;
+
+export function useLinerSubject(
+  /** Whether the library's copy is wanted: the Gallery's material wants it only while the Gallery
+   *  shows, so a second screen reads the whole index only when something showing needs it (it
+   *  read it as it loaded, whether or not anything was ever opened). */
+  wantsCopy = true,
+): {
+  subject: LinerSubject | null;
+  /** The library's copy of the subject's album with the subject's place on it, when held. */
+  copy: TrackOnCopy | null;
+} {
+  const playState = useStore((s) => s.playState);
+  const nowPlaying = useStore((s) => s.nowPlaying);
+  const meta = deriveNowPlaying(playState, nowPlaying);
+  const duration = meta.isRadio ? null : (playState?.metadata?.duration ?? null);
+  const { subtitle, album, artUrl, isRadio } = meta;
+  const stoppedDisc = !!meta.disc;
+  const input = !!meta.input;
+  const play = usePlayFacts();
+  const now = useMemo(
+    (): LinerSubject | null =>
+      playingSubject(
+        { title: meta.title, subtitle, album, artUrl, isRadio, disc: stoppedDisc, input, duration },
+        play,
+      ),
+    [meta.title, subtitle, album, artUrl, isRadio, stoppedDisc, input, duration, play],
+  );
+  // THE TITLE BEFORE ITS NAMES (0.18.0): a track change can name the new title a beat before its
+  // artist and album, and for that beat the subject had neither, so the screen dropped its Artist
+  // and Album tabs and remounted them (the Artist tab flashed, its pictures asked again). A subject
+  // with neither, after one that had them, lets the last whole one stand for that beat, at most
+  // STAGE_MS (an artistless track then shows as it is).
+  const [lastWhole, setLastWhole] = useState<LinerSubject | null>(null);
+  const partial = now != null && !now.isRadio && !now.artist && !now.album;
+  useEffect(() => {
+    if (now && !now.isRadio && (now.artist || now.album)) setLastWhole(now);
+  }, [now]);
+  // the title that waited its whole beat: it shows as it is from then
+  const [expired, setExpired] = useState<string | null>(null);
+  const title = now?.title ?? "";
+  useEffect(() => {
+    if (!partial) return;
+    const t = window.setTimeout(() => setExpired(title), STAGE_MS);
+    return () => window.clearTimeout(t);
+  }, [partial, title]);
+  const waiting = partial && lastWhole != null && expired !== title;
+  const subject = useMemo(
+    () => (waiting ? lastWhole : now) ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
+    [now, waiting, lastWhole],
+  );
+  // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
+  // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
+  const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
+  const releaseLinerHold = useStore((s) => s.releaseLinerHold);
+  const pools = useIndexPools(wantsCopy && ((subject != null && !subject.isRadio) || hold != null));
+  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
+  const foundCopy = useMemo(() => {
+    if (!subject || subject.isRadio || !subject.artist || !pools) return null;
+    const query = {
+      artist: subject.artist,
+      title: subject.title,
+      album: subject.album,
+      duration: subject.duration,
+    };
+    return playingCopyOf({ ...query, facts: subject.notes.facts }, pools);
+  }, [subject, pools]);
+  // A TRACK CHANGE ARRIVES IN STAGES (the new title a beat before its length, the old length
+  // riding with it): for that beat the track is on no copy, and everything the copy carries would
+  // go and come back. While the album is the same, the copy last found stands, the track's place
+  // on it by its title.
+  const [lastCopy, setLastCopy] = useState<TrackOnCopy | null>(null);
+  useEffect(() => {
+    if (foundCopy) setLastCopy(foundCopy);
+  }, [foundCopy]);
+  const playingCopy = useMemo(() => {
+    if (foundCopy) return foundCopy;
+    if (!lastCopy || !subject || subject.isRadio || !subject.album) return null;
+    if (!playingIsAlbum(subject.album, lastCopy.album.title)) return null;
+    const at = lastCopy.tracks.findIndex((t) => nameKey(t.title) === nameKey(subject.title));
+    return at >= 0 ? { ...lastCopy, at } : null;
+  }, [foundCopy, lastCopy, subject]);
+  const heldCopy = useMemo(
+    () => (hold && "album" in hold && pools ? albumOnCopy(hold.album, pools) : null),
+    [hold, pools],
+  );
+  // the album held is the one playing: follow it (so the next album is followed too)
+  const heldPlaying =
+    heldCopy != null && subject?.playing === true && sameCopy(playingCopy, heldCopy);
+  useEffect(() => {
+    if (heldPlaying) releaseLinerHold();
+  }, [heldPlaying, releaseLinerHold]);
+  const held = useMemo(() => (hold ? heldSubject(hold) : null), [hold]);
+  if (held && !heldPlaying) return { subject: held, copy: heldCopy };
+  return { subject, copy: playingCopy };
+}
+
+/** The subject a page's way in holds on: an album (its page's node), or an artist by name. */
+function heldSubject(hold: LinerHold): LinerSubject {
+  const none = { isRadio: false, duration: null, playing: false };
+  if ("album" in hold) {
+    const a = hold.album;
+    const artist = a.artist?.trim() || null;
+    return {
+      ...none,
+      compilation: isCompilation(a),
+      title: a.title,
+      artist,
+      album: a.title,
+      artUrl: a.artUrl ?? null,
+      notes: { artist, album: a.title, title: null, duration: null },
+      held: "album",
+      group: hold.group ?? null,
+      year: a.year ?? null,
+      artistId: hold.artistMbid ?? null,
+    };
+  }
+  return {
+    ...none,
+    title: hold.artist,
+    artist: hold.artist,
+    album: null,
+    artUrl: null,
+    notes: { artist: hold.artist, album: null, title: null, duration: null },
+    held: "artist",
+    artistId: hold.mbid ?? null,
+  };
+}

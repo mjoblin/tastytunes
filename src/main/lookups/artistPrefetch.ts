@@ -3,7 +3,12 @@ import { getSettings } from "../data/persist";
 import { listeningRecord } from "../data/listeningRecord";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
-import { artistCacheHasRoom, fetchArtistInfo, knowsArtist } from "./artistInfo";
+import {
+  artistCacheHasRoom,
+  artistMatchUnchecked,
+  fetchArtistInfo,
+  knowsArtist,
+} from "./artistInfo";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -11,7 +16,8 @@ import { nameKey } from "@shared/keys";
  * fetched the 50 most-played; round 8 every artist in the libraries, the most-played first (the
  * listening record's library plays), then the rest by how much of the
  * library is theirs. One at a time, an artist page's own lookup but on the MusicBrainz gate's
- * speculative lane, behind anything a person is waiting on, with a pause between artists: a
+ * background lane (0.18.0; the speculative one before), behind anything a person is waiting on
+ * and the covers on screen, with a pause between artists: a
  * first pass over 500 artists takes about 40 minutes, once. Only with the artist lookups on,
  * checked before every artist; an artist already asked about is skipped (a settled answer, a
  * photo or none, is never asked again); and the pass stops short of the cache's
@@ -116,9 +122,10 @@ async function pass(): Promise<void> {
     }
     for (const name of names) {
       if (!getSettings().artistInfo || !artistCacheHasRoom()) return;
-      if (knowsArtist(name)) continue;
+      // an artist known and their match checked (lookups/artistInfo MATCH_RULE) is passed by
+      if (knowsArtist(name) && !artistMatchUnchecked(name)) continue;
       try {
-        await fetchArtistInfo(name, false, "speculative");
+        await fetchArtistInfo(name, false, "background");
       } catch {
         // a failed lookup is asked again by the page, or by the next pass
       }

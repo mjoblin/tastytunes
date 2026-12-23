@@ -1,0 +1,44 @@
+/**
+ * WHAT IS OPEN OVER THE PAGE, ONE HOME (0.18.0, Display on other screens): the page's own layers
+ * (the scene panel, the list, the sleep timer's sheet, the volume ring), one at a time, opening one
+ * closing another; and the screens over it (Liner Notes, the Library, Radio), which are the store's
+ * screen on the window's one history. Back, the touch rule, the resting screen, the keys and the
+ * line above the buttons each ask here whether anything is open, and what. They each spelled it out
+ * before (the keys' list without the scene panel, Back's with it), and a new way to leave the page
+ * had to know everything that could be open with nothing saying what that was.
+ */
+
+export type PageLayer = "panel" | "list" | "sleep" | "volume";
+export type PageSheet = "liner-notes" | "library" | "radio";
+
+/** The layer after `which` is opened or closed: one at a time, a close leaving another alone. */
+export const layerAfter = (
+  was: PageLayer | null,
+  which: PageLayer,
+  open: boolean,
+): PageLayer | null => (open ? which : was === which ? null : was);
+
+/** Whether a screen of the store is one of those over the page. */
+export const isPageSheet = (screen: string): screen is PageSheet =>
+  screen === "liner-notes" || screen === "library" || screen === "radio";
+
+export interface PageLayers {
+  /** The page's own layer open, or null. */
+  layer: PageLayer | null;
+  /** The screen over the page, or null. */
+  sheet: PageSheet | null;
+  /** Anything open over the page. */
+  any: boolean;
+  /** The arrow keys step tracks: nothing over the page but, as ever, the scene panel. */
+  arrowsFree: boolean;
+  /** Opens or closes one of the page's layers. */
+  setLayer(which: PageLayer, open: boolean): void;
+  /** Closes the page's layers (a minute with nobody at the screen, a screen opening over it). */
+  closeLayers(): void;
+  /** Opens a screen over the page, closing its layers. */
+  openSheet(sheet: PageSheet): void;
+  /** Closes the screen over the page, back to the display. */
+  closeSheet(): void;
+  /** Closes everything over the page, back to the display (the screen gone dark). */
+  closeAll(): void;
+}

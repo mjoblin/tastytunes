@@ -3,7 +3,7 @@
 // playlist entry key on the same lowercased fields, so the healing path is shared).
 
 import type { ZonePlayState } from "../smoip";
-import { contentRowsHash, isRadioMetadata, radioTrackTitle } from "../smoip";
+import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle } from "../smoip";
 import type { MediaNode } from "./media";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
 import { nameKey } from "@shared/keys";
@@ -115,6 +115,27 @@ export interface FavoriteMedia {
 }
 
 export type Favorite = FavoriteStation | FavoriteMedia;
+
+/**
+ * WHETHER A FAVORITE IS WHAT PLAYS (the Favorites screen's rule, 0.18.0 one home for a second
+ * screen's Favorites too): a station by the playing station's name (playingStationName); an album
+ * by the playing track's album, a track by its title, each with the artist where both know it, and
+ * only while the queue is what plays (`queueAudible`, the media player the active source).
+ */
+export function favoriteIsPlaying(
+  f: Favorite,
+  playState: ZonePlayState | null,
+  queueAudible: boolean,
+): boolean {
+  if (f.kind === "station") {
+    const station = playingStationName(playState);
+    return station != null && nameKey(f.name) === station;
+  }
+  const md = playState?.metadata;
+  if (!queueAudible || md == null) return false;
+  const artistAgrees = f.artist == null || md.artist == null || md.artist === f.artist;
+  return (f.kind === "album" ? md.album === f.title : md.title === f.title) && artistAgrees;
+}
 
 /** The content a favorite is of, with no copy: what two copies of one album share. Stations key
  *  on the URL; media on lowercased content fields, without the server. */

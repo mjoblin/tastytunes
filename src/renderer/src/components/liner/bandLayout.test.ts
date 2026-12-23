@@ -1,0 +1,244 @@
+import { describe, expect, it } from "vitest";
+import type { BandMember } from "@shared/model";
+import { byInstrument, byMember, memberTip, rolesOf } from "./bandLayout";
+
+const NOW = 2026.9;
+const stint = (
+  name: string,
+  begin: string,
+  end: string | null,
+  roles: string[],
+  credit: string | null = null,
+): BandMember => ({
+  name,
+  id: `id-${name}`,
+  begin,
+  end,
+  ended: end != null,
+  roles,
+  additional: false,
+  credit,
+});
+
+// Ghost's singer as MusicBrainz lists him: six stints in turn, a year each end, each credited
+// under a persona
+const singer = [
+  stint("Tobias Forge", "2008", "2012", ["lead vocals"], "Papa Emeritus"),
+  stint("Tobias Forge", "2012", "2015", ["lead vocals"], "Papa Emeritus II"),
+  stint("Tobias Forge", "2015", "2017", ["lead vocals"], "Papa Emeritus III"),
+  stint("Tobias Forge", "2017", "2018", ["lead vocals"], "Papa Emeritus 0"),
+  stint("Tobias Forge", "2018", "2020", ["lead vocals"], "Cardinal Copia"),
+  stint("Tobias Forge", "2020", null, ["lead vocals"], "Papa Emeritus IV"),
+];
+
+// Arctic Monkeys as MusicBrainz lists them: an instrument's own dates, so a person is several
+// stints at once (in the lineup's order, by when each began)
+const monkeys = [
+  stint("Alex Turner", "2002", "2006", ["percussion"]),
+  stint("Alex Turner", "2002", null, ["guitar", "lead vocals"]),
+  stint("Andy Nicholson", "2002", "2006-05", ["background vocals", "bass guitar"]),
+  stint("Jamie Cook", "2002", "2007", ["background vocals"]),
+  stint("Jamie Cook", "2002", null, ["guitar"]),
+  stint("Matt Helders", "2002", null, ["background vocals", "drums (drum set)", "percussion"]),
+  stint("Alex Turner", "2006", "2009", ["keyboard"]),
+  stint("Nick O'Malley", "2006-05", null, ["background vocals", "bass guitar"]),
+  stint("Alex Turner", "2017", null, ["keyboard"]),
+  stint("Jamie Cook", "2017", null, ["keyboard", "lap steel guitar"]),
+];
+
+describe("the band chart's rows", () => {
+  it("gives a person credited under several names a row a name, each meeting the next", () => {
+    const rows = byMember(singer, NOW);
+    expect(rows.map((r) => r.label)).toEqual([
+      "Papa Emeritus",
+      "Papa Emeritus II",
+      "Papa Emeritus III",
+      "Papa Emeritus 0",
+      "Cardinal Copia",
+      "Papa Emeritus IV",
+    ]);
+    expect(rows.every((r) => r.lanes.length === 1)).toBe(true);
+    const spans = rows.map((r) => r.lanes[0][0]);
+    // a year alone at both ends of a hand-off: they meet in the middle of it
+    expect([spans[0].b, spans[0].e, spans[1].b]).toEqual([2008, 2012.5, 2012.5]);
+    for (let i = 1; i < spans.length; i++) expect(spans[i].b).toBe(spans[i - 1].e);
+    expect(spans[5].e).toBe(NOW);
+  });
+
+  it("draws the personas in turn on one lane by instrument, each under its name", () => {
+    const [vocals] = byInstrument(singer, NOW);
+    expect(vocals.label).toBe("Vocals");
+    expect(vocals.lanes).toHaveLength(1);
+    expect(vocals.lanes[0].map((s) => s.name)).toEqual([
+      "Papa Emeritus",
+      "Papa Emeritus II",
+      "Papa Emeritus III",
+      "Papa Emeritus 0",
+      "Cardinal Copia",
+      "Papa Emeritus IV",
+    ]);
+  });
+
+  it("keeps a person credited under one name alone under their own", () => {
+    const rows = byMember(
+      [
+        stint("Tricky", "1987", "1995", ["vocals"], "Adrian Thaws"),
+        stint("Tricky", "1995", "1996", ["vocals"], "Adrian Thaws"),
+      ],
+      NOW,
+    );
+    expect(rows.map((r) => r.label)).toEqual(["Tricky"]);
+    expect(rows[0].lanes).toHaveLength(1);
+  });
+
+  it("keeps a person's persona rows together, where they first joined", () => {
+    const rows = byMember(
+      [
+        stint("Ada Lane", "2008", "2010", ["lead vocals"], "Sister One"),
+        stint("Dee Moss", "2009", null, ["bass"]),
+        stint("Ada Lane", "2010", null, ["lead vocals"], "Sister Two"),
+      ],
+      NOW,
+    );
+    expect(rows.map((r) => r.label)).toEqual(["Sister One", "Sister Two", "Dee Moss"]);
+  });
+
+  it("puts two players of an instrument who hand over in a year on one lane, where a month either gives", () => {
+    const lanes = (a: string, b: string) => {
+      const [drums] = byInstrument(
+        [stint("Kit One", "2008", a, ["drums"]), stint("Kit Two", b, null, ["drums"])],
+        NOW,
+      );
+      return drums.lanes.map((ln) => ln.map((s) => [s.b, s.e]));
+    };
+    expect(lanes("2013", "2013")).toEqual([
+      [
+        [2008, 2013.5],
+        [2013.5, NOW],
+      ],
+    ]);
+    // the month the one leaving gives
+    const left = 2013 + 2 / 12 + 1 / 24;
+    expect(lanes("2013-03", "2013")).toEqual([
+      [
+        [2008, left],
+        [left, NOW],
+      ],
+    ]);
+    // the month the one joining gives
+    const joined = 2013 + 8 / 12;
+    expect(lanes("2013", "2013-09")).toEqual([
+      [
+        [2008, joined],
+        [joined, NOW],
+      ],
+    ]);
+    // months both give that overlap: they played together, two lanes
+    expect(lanes("2013-09", "2013-03")).toHaveLength(2);
+  });
+
+  it("reads a bass guitar as a bass alone, and a guitar beside it as a guitar", () => {
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar"]))).toEqual(["bass"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["electric bass guitar"]))).toEqual(["bass"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["double bass"]))).toEqual(["bass"]);
+    // a bass drum is a drum, and a bass clarinet no bass
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass drum"]))).toEqual(["drm"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass clarinet"]))).toEqual(["other"]);
+    expect(rolesOf(stint("Ira Quill", "2008", null, ["bass guitar", "guitar"]))).toEqual([
+      "bass",
+      "gtr",
+    ]);
+    expect(rolesOf(stint("Ada Lane", "2008", null, ["guitar"]))).toEqual(["gtr"]);
+  });
+
+  it("names a persona's person in its bar's tip", () => {
+    expect(memberTip([singer[1]], NOW, "Papa Emeritus II")).toBe(
+      "Papa Emeritus II (Tobias Forge) · lead vocals · 2012–2015",
+    );
+    expect(memberTip([singer[5]], NOW)).toBe("Tobias Forge · lead vocals · 2020–today");
+  });
+
+  it("draws a person as one bar in each stretch's main instrument, the others stripes only where they played them", () => {
+    const rows = byMember(monkeys, NOW);
+    expect(rows.map((r) => r.label)).toEqual([
+      "Alex Turner",
+      "Andy Nicholson",
+      "Jamie Cook",
+      "Matt Helders",
+      "Nick O'Malley",
+    ]);
+    const [alex, , jamie] = rows;
+    // one lane each, one bar: no second row for their own instruments
+    expect(alex.lanes).toHaveLength(1);
+    expect(alex.lanes[0].map((bar) => [bar.key, bar.b, bar.e])).toEqual([["voc", 2002, NOW]]);
+    // percussion to 2006, guitar throughout, keyboard 2006 to 2009 and from 2017, each at its
+    // own height (the percussion's end and the keyboard's start meeting mid-2006)
+    expect(alex.lanes[0][0].stripes.map((st) => [st.key, st.slot, st.b, st.e])).toEqual([
+      ["drm", 0, 2002, 2006.5],
+      ["gtr", 1, 2002, NOW],
+      ["key", 2, 2006.5, 2009.5],
+      ["key", 2, 2017, NOW],
+    ]);
+    // background vocals aren't a stripe; the lap steel is his guitar, the keyboard a stripe
+    expect(jamie.lanes[0].map((bar) => [bar.key, bar.b, bar.e])).toEqual([["gtr", 2002, NOW]]);
+    expect(jamie.lanes[0][0].stripes.map((st) => [st.key, st.b, st.e])).toEqual([
+      ["key", 2017, NOW],
+    ]);
+  });
+
+  it("makes a person a player only of their main instrument by instrument, and meets a hand-off in a month", () => {
+    const rows = byInstrument(monkeys, NOW);
+    const names = (label: string) =>
+      rows.find((r) => r.label === label)?.lanes.map((ln) => ln.map((bar) => bar.name));
+    expect(rows.map((r) => r.label)).toEqual(["Vocals", "Drums", "Bass", "Guitar"]);
+    expect(names("Vocals")).toEqual([["Alex Turner"]]);
+    expect(names("Drums")).toEqual([["Matt Helders"]]);
+    expect(names("Guitar")).toEqual([["Jamie Cook"]]);
+    // one bassist leaving in May 2006 and the next joining that May: one lane, meeting mid-May
+    expect(names("Bass")).toEqual([["Andy Nicholson", "Nick O'Malley"]]);
+    const [andy, nick] = rows.find((r) => r.label === "Bass")?.lanes[0] ?? [];
+    expect(andy.e).toBe(nick.b);
+    expect(andy.e).toBeCloseTo(2006 + 4 / 12 + 1 / 24, 10);
+  });
+
+  it("draws a touring player hatched after the band, and a drummer leaving on a day met by the next joining the day after", () => {
+    // Iron Maiden as MusicBrainz lists them: one drummer's membership ending on a day and the
+    // next a member from the day after, the keyboardist on tour a supporting musician
+    const maiden = [
+      stint("Clive Burr", "1979-12-26", "1982-12", ["drums (drum set)"]),
+      stint("Nicko McBrain", "1982-12-01", "2024-12-07", ["drums (drum set)", "percussion"]),
+      stint("Simon Dawson", "2024-12-08", null, ["drums (drum set)"]),
+      {
+        ...stint("Michael Kenney", "1988", null, ["keyboard"]),
+        additional: true,
+        supporting: true,
+      },
+    ];
+    const members = byMember(maiden, NOW);
+    expect(members.map((r) => [r.label, r.additional])).toEqual([
+      ["Clive Burr", false],
+      ["Nicko McBrain", false],
+      ["Simon Dawson", false],
+      ["Michael Kenney", true],
+    ]);
+    expect(members[3].lanes[0][0].tip).toBe("Michael Kenney · touring · keyboard · 1988–today");
+    const rows = byInstrument(maiden, NOW);
+    const drums = rows.find((r) => r.label === "Drums");
+    // three drummers in turn on one lane: a month's end met by a day in it, a day by the next
+    expect(drums?.lanes.map((ln) => ln.map((bar) => bar.name))).toEqual([
+      ["Clive Burr", "Nicko McBrain", "Simon Dawson"],
+    ]);
+    expect(rows.find((r) => r.label === "Keyboards")?.additional).toBe(true);
+  });
+
+  it("tells each group of instruments' own years in a tip where they differ", () => {
+    expect(
+      memberTip(
+        monkeys.filter((m) => m.name === "Alex Turner"),
+        NOW,
+      ),
+    ).toBe(
+      "Alex Turner · lead vocals, guitar 2002–today · percussion 2002–2006 · keyboard 2006–2009, 2017–today",
+    );
+  });
+});

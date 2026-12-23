@@ -8,6 +8,12 @@ describe("a picture that fails is asked for again", () => {
     expect(artRetriable("/art/0123456789abcdef01234567")).toBe(true);
   });
 
+  it("retries a picture a read handed a second screen, which can fail once and then work", () => {
+    const cover = `/api/picture?u=${encodeURIComponent("https://coverartarchive.org/release-group/x/front-250")}&size=thumb`;
+    expect(artRetriable(cover)).toBe(true);
+    expect(artRetryUrl(cover, 1)).toBe(`${cover}&tt_retry=1`);
+  });
+
   it("never retries a picture held in the page or the thumbnail cache", () => {
     expect(artRetriable("data:image/png;base64,AAAA")).toBe(false);
     expect(artRetriable("blob:http://localhost/1234")).toBe(false);

@@ -4,6 +4,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
 import type { ListItemAttrs } from "@/hooks/useListKeys";
+import { stationLines } from "@/lib/radio";
 
 /**
  * One internet-radio station, as a row.
@@ -46,16 +47,7 @@ export function StationRow({
   /** In a keyed list: the row's id and index. */
   item?: ListItemAttrs;
 }): React.JSX.Element {
-  const tags = station.tags
-    .split(",")
-    .map((t) => t.trim())
-    .filter(Boolean)
-    .slice(0, 3)
-    .join(" · ");
-  const subtitle = [tags, station.country].filter(Boolean).join(" — ");
-  const quality = [station.codec, station.bitrate > 0 ? `${station.bitrate}k` : null]
-    .filter(Boolean)
-    .join(" ");
+  const { subtitle, quality } = stationLines(station);
   return (
     <MediaRow
       item={item}
@@ -79,9 +71,11 @@ export function StationRow({
       }
       actions={
         <>
-          <RowHeart favorited={favorited} held={false} onHeart={onHeart} />
+          {/* the heart last, as in every list (0.18.0): the playing row's save shows before it,
+              so the hearts keep one column */}
           {playing && onSave && (
             <RowAction
+              // the Presets screen's bookmark with a plus, as every Save to preset wears it (0.18.0)
               icon={BookmarkPlus}
               label="Save station to preset"
               tip="Save station to preset"
@@ -92,6 +86,7 @@ export function StationRow({
               }}
             />
           )}
+          <RowHeart favorited={favorited} held={false} onHeart={onHeart} />
         </>
       }
     />

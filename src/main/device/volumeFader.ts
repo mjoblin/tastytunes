@@ -104,6 +104,8 @@ export class VolumeFader {
    * racing the action's cleanup; a timer shorter than the fade ramps from now.
    */
   armFadeOut(ms: number): void {
+    if (this.fadeStartTimeout) clearTimeout(this.fadeStartTimeout);
+    this.fadeStartTimeout = null;
     const fadeMs = Math.min(this.fadeMs(), Math.max(0, ms - 1000));
     if (fadeMs <= 0) return;
     this.fadeStartTimeout = setTimeout(
@@ -113,5 +115,11 @@ export class VolumeFader {
       },
       Math.max(0, ms - fadeMs - 1000),
     );
+  }
+
+  /** A fade-out still waiting to begin, set again for an action `ms` from now (the computer slept
+   *  meanwhile). One already running, or called off by a person, stays as it is. */
+  resetFadeOut(ms: number): void {
+    if (this.fadeStartTimeout && this.fadeRestore == null) this.armFadeOut(ms);
   }
 }

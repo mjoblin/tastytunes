@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
-import { Slider, useSliderDraft } from "@/components/controls/Slider";
 import { Switch } from "@/components/controls/Switch";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -24,8 +23,22 @@ export interface SectionProps {
 
 /** A settings card: its ring, its ground and its rows' spacing, the look's one home (0.16.0's tidy;
  *  ten copies of the class list before). */
-export function SettingsCard({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return <div className="rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-5">{children}</div>;
+export function SettingsCard({
+  children,
+  mark,
+}: {
+  children: React.ReactNode;
+  /** A data attribute naming the card, for the suite ("data-connections-keys"). */
+  mark?: `data-${string}`;
+}): React.JSX.Element {
+  return (
+    <div
+      {...(mark ? { [mark]: "" } : {})}
+      className="rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-5"
+    >
+      {children}
+    </div>
+  );
 }
 
 export const fmtBytes = (b: number): string =>
@@ -187,49 +200,6 @@ export function Toggle({
       </div>
       <Switch checked={checked} onChange={onChange} disabled={disabled} />
     </label>
-  );
-}
-
-export function SliderSetting({
-  label,
-  hint,
-  min,
-  max,
-  unit,
-  value,
-  onCommit,
-}: {
-  label: string;
-  hint: string;
-  min: number;
-  max: number;
-  unit: string;
-  value: number;
-  onCommit(next: number): void;
-}): React.JSX.Element {
-  const draft = useSliderDraft(value, { onCommit });
-  const shown = draft.shown;
-  const toValue = (ratio: number): number => Math.round(min + ratio * (max - min));
-
-  return (
-    <SettingRow label={label} hint={hint}>
-      <div className="flex items-center gap-3 w-52 shrink-0">
-        <div className="flex-1">
-          <Slider
-            value={(shown - min) / (max - min)}
-            ariaLabel={label}
-            thumb="always"
-            onScrub={(r) => draft.scrub(toValue(r))}
-            onCancel={draft.cancel}
-            onCommit={(r) => draft.commit(toValue(r))}
-          />
-        </div>
-        <span className="font-mono text-[11px] text-dim w-12 text-right tabular-nums">
-          {shown}
-          {unit}
-        </span>
-      </div>
-    </SettingRow>
   );
 }
 

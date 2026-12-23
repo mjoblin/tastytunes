@@ -56,6 +56,21 @@ export const isRadioMetadata = (
 ): boolean => md != null && (/radio/i.test(md.class ?? "") || md.station != null);
 
 /**
+ * The station name the device is playing right now, lowercased — or null when
+ * radio isn't what's audible. NAME-matched because play_state carries no
+ * stream URL; the same identity radio presets use. Shared by the Radio screen
+ * and unified search so the two light the same row for the same stream.
+ */
+export function playingStationName(playState: ZonePlayState | null): string | null {
+  const md = playState?.metadata;
+  return isRadioMetadata(md) && (playState?.state === "play" || playState?.state === "buffering")
+    ? (md?.station ?? md?.name) != null
+      ? nameKey(md?.station ?? md?.name)
+      : null
+    : null;
+}
+
+/**
  * THE CD (0.10.0, an Evo CD owner's readouts on GitHub issue #1, 2026-09-26). A streamer with
  * the Evo CD transport reports a disc as the source CD: play_state's metadata class
  * "md.track.cd", now_playing's display class "digital.cd". Stopped with a disc in, play_state's
@@ -82,12 +97,35 @@ export function cdToc(title: string | null | undefined): { tracks: number; secs:
   return { tracks: Number(m[1]), secs: hours * 3600 + Number(m[3]) * 60 + Number(m[4]) };
 }
 
+/**
+ * A WIRED INPUT: the TV's ARC, optical, coax, USB audio, the analog inputs. On the TV's input
+ * play_state's class is "md.input" (the input's name, type and signal, no title) and
+ * now_playing's the source's own (the sources list classes them digital.arc, digital.toslink,
+ * digital.coax, digital.usb, analogue.rca and so on), its lines the input's name over its
+ * description ("TV ARC" over "ARC"). Nothing reads those lines as a track: no notes, lyrics,
+ * heart or search for a song the input never names. The CD is a digital class too and names its
+ * tracks; Bluetooth is left to what it sends.
+ */
+export const isInputPlayback = (
+  md: Pick<ZonePlayStateMetadata, "class"> | null | undefined,
+  display: { class: string | null } | null | undefined,
+): boolean =>
+  md?.class === "md.input" ||
+  [md?.class, display?.class].some(
+    (c) => c != null && /^(?:digital|analogue)\.(?!cd$|bluetooth$)/.test(c),
+  );
+
 /** play_state's title as a track's name: null for a disc's table of contents, which names the
- *  disc, never a track, so nothing records, scrobbles or announces it as one. */
+ *  disc, never a track, and for a wired input's name, so nothing records, scrobbles or announces
+ *  either as one. */
 export const trackTitle = (
   md: Pick<ZonePlayStateMetadata, "class" | "title"> | null | undefined,
 ): string | null =>
-  md?.title != null && !(md.class === "md.track.cd" && cdToc(md.title)) ? md.title : null;
+  md?.title != null &&
+  !(md.class === "md.track.cd" && cdToc(md.title)) &&
+  !isInputPlayback(md, null)
+    ? md.title
+    : null;
 
 /** What a play is, by who drives it: radio; a play from the streamer's own queue (the Library and
  *  its USB drive; a queue_id is the tell); or a source another app or the streamer's own services
@@ -116,18 +154,61 @@ export function cdReleaseId(artUrl: string | null | undefined): string | null {
   return m ? m[1].toLowerCase() : null;
 }
 
+/** A name's words, lower-cased: its runs of letters and digits. */
+const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** What follows a song title's " - " when it names a version of the song, whole: "Remastered
+ *  2011", "2011 Remaster", "Radio Edit", "Single Version", "Live at Wembley", "Acoustic". Held to
+ *  the whole of it, since a station's own line runs to words like "mix" and "live" too ("Today's
+ *  Best Mix", "Live and Local"). */
+const VERSION_NOTE =
+  /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?|(?:radio|single|album|extended|original|club|clean|explicit|edited)\s+(?:edit|version|mix)|(?:\d{4}\s+)?(?:re)?mix|live(?:\s+(?:at|from|in|on)\b.*)?|acoustic(?:\s+version)?|mono|stereo|demo|instrumental|edit)$/i;
+
+/** A station's ad break as its title says it, the whole of the title: "Advertisement" (The Hits
+ *  sends it between songs, the last song's artist standing beside it or none), and its plain
+ *  variants. Never a song, whatever artist stands beside it. */
+const AD_BREAK = /^(?:advertisements?|adverts?|ad break|commercial break)$/i;
+
 /**
- * A radio "title" that's absent or merely echoes the station's own name back
- * carries no real track — normalize it to null (case/whitespace-insensitive,
- * matching how recents entries are recorded AND matched).
+ * A STATION'S OWN LINE, not a song (0.18.0-rc.4). A station that sends each song's artist apart
+ * fills the time between songs with a line of its own in the title, the last song's artist still
+ * standing beside it ("The Hits Hawkes Bay - All the Hits from the 90s 'til Now" on The Hits, the
+ * artist the song before's), and it read as that artist's song: shown under the artist, logged as
+ * a song heard, its cover looked up. Such a line opens with the station's name, word for word,
+ * before a " - " of its own, and what follows is no version's note. Only for a station sending
+ * an artist apart: one that packs "Artist - Song" into the title opens it with the artist, who may
+ * share the station's first words (Capital Cities on Capital). An ad break's title
+ * ("Advertisement", AD_BREAK) is the station's own line too, with or without an artist beside it.
+ */
+export function isStationLine(
+  title: string | null | undefined,
+  station: string | null | undefined,
+  artist: string | null | undefined,
+): boolean {
+  if (title && AD_BREAK.test(title.trim())) return true;
+  const name = wordsOf(station ?? "");
+  if (!title || name.length === 0 || !artist?.trim()) return false;
+  const i = title.indexOf(" - ");
+  if (i <= 0) return false;
+  const head = wordsOf(title.slice(0, i));
+  if (head.length < name.length || name.some((w, k) => head[k] !== w)) return false;
+  return !VERSION_NOTE.test(title.slice(i + 3).trim());
+}
+
+/**
+ * A radio "title" that's absent, merely echoes the station's own name back, or is the station's
+ * own line between songs (isStationLine) carries no real track — normalize it to null
+ * (case/whitespace-insensitive, matching how recents entries are recorded AND matched). A record
+ * of a radio song reads the same way (its title, station and artist).
  */
 export const radioTrackTitle = (
-  md: Pick<ZonePlayStateMetadata, "title" | "station">,
+  md: Pick<ZonePlayStateMetadata, "title" | "station" | "artist">,
 ): string | null => {
   const title = md.title ?? null;
   const station = md.station ?? null;
   if (title == null) return null;
   if (station != null && nameKey(title) === nameKey(station)) return null;
+  if (isStationLine(title, station, md.artist)) return null;
   return title;
 };
 

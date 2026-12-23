@@ -2,19 +2,34 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
+import { pipeline } from "node:stream";
+import { createGzip, gzip } from "node:zlib";
 import {
+  isAlbumAsk,
+  isFavoriteKey,
+  isStationId,
   isDisplayVerb,
   isPlaylistId,
   isSleepChoice,
   LINE_PICTURES_MAX,
   screenName,
+  VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayControlAnswer,
   type DisplayVerb,
   type DisplayVerbArgs,
 } from "@shared/displayControl";
-import { splitRadioTitle } from "@shared/elsewhere";
+import { isKeptArt, SONG_COVERS_KEPT } from "@shared/artUrl";
+import { stationSong } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
+import {
+  PAGE_READS_HELD,
+  PAGE_READS_LISTENING,
+  isIndexRead,
+  isPageRead,
+  pageReadArgsOk,
+  type PageRead,
+} from "@shared/pageReads";
 import type { ArtTier } from "../lookups/artThumbs";
 import {
   audioAnalysisKey,
@@ -39,8 +54,9 @@ import { hostAllowed } from "./hostCheck";
 /**
  * DISPLAY ON OTHER SCREENS (0.17.0): while its switch is on, the app serves its Display mode to any
  * browser on the local network, on its own port, for a tablet or another computer beside the
- * hi-fi. GET and the live channel, and ONE WRITE ROUTE (POST /api/control): a fixed list of verbs
- * (shared/displayControl), from a screen the app has allowed, nothing else reachable.
+ * hi-fi. GET and the live channel, ONE WRITE ROUTE (POST /api/control): a fixed list of verbs
+ * (shared/displayControl), from a screen the app has allowed, and ONE READ ROUTE (POST /api/read):
+ * the Liner Notes screen's questions, nothing else reachable. No GET changes anything.
  *
  * - A TOKEN in the address (the one Settings shows): the first visit presents it as ?t=, the
  *   server answers with a cookie and sends the browser to the bare address, so the token never
@@ -54,10 +70,18 @@ import { hostAllowed } from "./hostCheck";
  * - THE LIVE CHANNEL IS WHOLE ON ITS OWN: every connection opens with the reduced snapshot, so a
  *   reconnect after a wake or a restart never shows the old track, and a ping every few seconds
  *   lets the page tell a quiet app from a lost one. Before the snapshot it says which build of the
- *   page it serves (`event: build`), so a page left open across an update reloads into the new one
- *   rather than running the old for days, and before drawing anything the new one sent
- *   (display/live).
- * - Lyrics only for the track that is playing: the page can't make the app look anything up.
+ *   page it serves, in which run of the app (`event: build`), so a page left open across an update
+ *   reloads into the new one rather than running the old for days, and before drawing anything the
+ *   new one sent (display/live), and a page left open across a relaunch reloads too: what it was
+ *   handed (its pictures' addresses, its stations) lived in the last run's memory.
+ * - Lyrics only for the track that is playing.
+ * - THE LINER NOTES SCREEN'S READS (0.18.0) go by POST with the write route's checks, the read's
+ *   name and its arguments in a JSON body: a crafted link can't make the app look something up or
+ *   keep a match, and a read's arguments have no address's length to outgrow. Each is asked with
+ *   what its handler takes (shared/pageReads). They can make the app look things up (an artist,
+ *   an album, a station), so a screen's reads that may ask outside are capped: so many in a few
+ *   seconds, and so many waiting at once, past which they are answered busy, never queued behind
+ *   the owner's own. The listening record goes only where listeningFor says, its pushes too.
  * - THE SCENES' ANALYSIS, FINISHED (stage 2): the page asks which library file is playing (the
  *   window's own question, answered only for the playing track, with the file's ids left out)
  *   and then that file's stored analysis, by a key this server handed out; it never measures
@@ -75,11 +99,12 @@ import { hostAllowed } from "./hostCheck";
  *   at its first visit (the tt_screen cookie, beside the token's), and the app's approvals are
  *   kept by it (displayScreens). Each open screen hears where it stands over its own line of the
  *   live channel (`event: control`), so it draws only what it may do.
- * - THE WRITE ROUTE'S CHECKS, in order: the Host as everywhere; an Origin equal to the page's own
- *   (a missing or null one refused); a header a form can't send, with a JSON body (a cross-site
- *   page would need a preflight this server never answers); the token's cookie; the screen's id; a
- *   known verb; a small rate cap per screen (volume steps a stricter one). Then the app decides
- *   (deps.steer): the switch, the screen's approval, what the source can do.
+ * - THE WRITE ROUTE'S CHECKS, in order (the read route's the same, its header saying "read"): the
+ *   Host as everywhere; an Origin equal to the page's own (a missing or null one refused); a header
+ *   a form can't send, with a JSON body (a cross-site page would need a preflight this server never
+ *   answers); the token's cookie; the screen's id; a known verb; a small rate cap per screen
+ *   (volume steps a budget of their own, so a turn of the ring never takes Pause's place). Then the app decides (deps.steer): the switch, the screen's
+ *   approval, what the source can do.
  */
 
 export interface DisplayDeps {
@@ -90,14 +115,17 @@ export interface DisplayDeps {
   /** A picture's small copy at a tier of the window's thumbnail cache (lookups/artThumbs), for a
    *  list's row or card: made once and kept, a picture that can't be resized as it came. */
   thumb(url: string, tier: ArtTier): Promise<{ bytes: Buffer; type: string } | null>;
+  /** Why a picture didn't come, for the log's line (lookups/artFetch whyMissing); null unknown. */
+  pictureWhy?(url: string): string | null;
   /** The library file a query names, as the window's Info finds it (a show: no index rebuilt). */
   trackInfo(query: MediaInfoQuery): Promise<MediaInfoTarget | null>;
   /** A stored analysis by its content key. */
   analysis(contentKey: string): AudioAnalysis | null;
   /** A radio song's own cover, when the switches want one (lookups/radioCover). */
   radioCover(artist: string, song: string): Promise<string | null>;
-  /** The log's own copy of a cover whose address died, by the play's key (lookups/recentArt). */
-  recentCover(key: string): string | null;
+  /** A passing play's cover when the streamer won't hand it over, by the play's key: the app's
+   *  copy, its album's, or the archive's (lookups/passingCover). */
+  recentCover(key: string): Promise<string | null>;
   token(): Promise<string>;
   /** The built renderer (out/renderer): display.html and its assets. */
   pageDir: string;
@@ -106,6 +134,12 @@ export interface DisplayDeps {
   failed?(message: string): void;
   /** Where a screen stands and what it may see of the controls, by its id. */
   controlFor(screen: string | null): DisplayControl;
+  /** One of the Liner Notes screen's read-only questions (shared/pageReads), answered as the
+   *  window's ask is (app/guard pageRead). */
+  read(method: PageRead, args: readonly unknown[]): Promise<unknown>;
+  /** Whether a screen may have the listening record (its reads, its pushes): one the owner allowed,
+   *  his switches on. */
+  listeningFor(screen: string | null): boolean;
   /** A screen's verb, past the route's checks: what the app did with it. */
   steer(
     screen: string,
@@ -123,18 +157,75 @@ const SCREEN_COOKIE = "tt_screen";
 /** The one write route, and the header its requests carry (a form can't send one). */
 export const CONTROL_PATH = "/api/control";
 export const CONTROL_HEADER = "x-tastytunes";
-/** A verb's body is a few bytes; anything longer isn't one. */
-const MAX_CONTROL_BODY = 512;
-/** At most this many commands from one screen in a few seconds, volume steps fewer: a screen's
- *  runaway repeat stops here as well as on the page. */
+/** The one read route: its header the same, saying "read". */
+export const READ_PATH = "/api/read";
+/** A read's body: its name and its arguments, at most a library's list of names or keys. */
+const MAX_READ_BODY = 1 << 20;
+/** A screen's reads that may ask outside the app: at most this many in a few seconds, and this
+ *  many waiting at once (a browser asks six at a time; past these it is a loop or a script). */
+export const READ_RATE = { count: 120, ms: 10_000 } as const;
+export const READ_WAITING = 12;
+/** And this many waiting across every screen: a screen's id is whatever its cookie says, so a
+ *  script holding the address could name a new screen with each request and never meet the
+ *  screen's own count. A browser asks six at a time, so four screens at their busiest fit; past
+ *  that a lookup is answered busy, and its part stays empty until the screen next asks for it. */
+export const READ_WAITING_ALL = 24;
+/** A page's read whose handler failed is said in the app's log once in this long for each read
+ *  (each line a push to every window and a file append), its arguments already checked at the door. */
+const READ_FAIL_SAID_MS = 60_000;
+/** A verb's body is a few bytes, an album's ask (its server and index id) a few hundred, a
+ *  favorite's key (a station's address, an album's names and its copy) up to 2 KB; anything longer
+ *  isn't one. */
+const MAX_CONTROL_BODY = 4096;
+/** At most this many commands from one screen in a few seconds: a screen's runaway repeat stops
+ *  here as well as on the page. THE VOLUME HAS A BUDGET OF ITS OWN (0.18.0): counted against the
+ *  shared cap, a turn of the ring held all eight places and Pause was refused while it ran (too
+ *  loud, thirty steps down, fifteen seconds, and no Pause). A post carries up to VOLUME_COUNT_MAX
+ *  steps, at most every 150 ms from a turn (display/volumeAsk), so a turn rides in posts, not in
+ *  steps; up and down share the budget, and the limit holds every step up in main. */
 export const CONTROL_RATE = { count: 8, ms: 4_000 } as const;
-export const VOLUME_RATE = { count: 4, ms: 1_000 } as const;
+export const VOLUME_RATE = { count: 8, ms: 1_000 } as const;
 /** The picture ids kept: room for two whole control lines (a screen still fetching the pictures
  *  of the one before as the next arrives) and the playing cover, which its push names before the
  *  line does. Worked out from what a line can name, so the two can't drift apart. */
 export const MAX_ART_IDS = 2 * LINE_PICTURES_MAX + 1;
-/** The covers past the streamer's picture kept addressable: a page holds its last few songs'. */
-export const MAX_COVER_IDS = 24;
+/** The covers past the streamer's picture kept addressable: as many as a page remembers songs'
+ *  answers (shared/artUrl SONG_COVERS_KEPT), so no remembered address outlives its picture. */
+export const MAX_COVER_IDS = SONG_COVERS_KEPT;
+/** A page's picture slower than this is noted in the log (notePicture). */
+const PICTURE_SLOW_MS = 5_000;
+
+/** The log's line for a minute's pictures by what became of them (notePicture), each picture once:
+ *  "3 not there, 2 failed (1 refused, 1 out of time), 0 not handed out, 0 slower than 5 s". */
+export function pictureLine(notes: ReadonlyMap<string, ReadonlySet<string>>): string {
+  const n = (k: string): number => notes.get(k)?.size ?? 0;
+  const apart = new Set(["not there", "not handed out", "slow"]);
+  const failed = [...notes].filter(([k]) => !apart.has(k)).map(([k, ids]) => `${ids.size} ${k}`);
+  const failedN = [...notes].filter(([k]) => !apart.has(k)).reduce((a, [, ids]) => a + ids.size, 0);
+  return (
+    `a page's pictures in the last minute: ${n("not there")} not there, ${failedN} failed` +
+    (failed.length ? ` (${failed.join(", ")})` : "") +
+    `, ${n("not handed out")} not handed out, ${n("slow")} slower than ${PICTURE_SLOW_MS / 1000} s`
+  );
+}
+
+/** The addresses reads handed pages, kept to serve their pictures: a library's every cover (the
+ *  index's pools) and then some. */
+export const MAX_READ_IDS = 50_000;
+
+/** The pictures of an index's answer a page may ask for: every album's, then every artist's. */
+export function indexPictures(pools: unknown): string[] {
+  if (!Array.isArray(pools)) return [];
+  const art = (nodes: unknown): string[] =>
+    Array.isArray(nodes)
+      ? nodes.flatMap((n) => {
+          const u = (n as { artUrl?: unknown } | null)?.artUrl;
+          return typeof u === "string" ? [u] : [];
+        })
+      : [];
+  const ps = pools as Array<{ albums?: unknown; artists?: unknown }>;
+  return [...ps.flatMap((p) => art(p.albums)), ...ps.flatMap((p) => art(p.artists))];
+}
 
 /** A picture the app holds as a data URL (a radio song's cover, the log's copy): its bytes. */
 export function dataPicture(url: string): { bytes: Buffer; type: string } | null {
@@ -148,9 +239,12 @@ const MAX_TRACK_KEYS = 20;
 export const PING_MS = 5_000;
 /** Screens at once; more is someone else's loop, not a household. */
 const MAX_SCREENS = 16;
-/** The rate cap's memory, at most: two entries a screen (its commands, its volume steps), room
- *  for twice the screens at once, the least recently heard let go first. */
-export const MAX_RATE_KEYS = 4 * MAX_SCREENS;
+/** The kinds a screen's rate cap counts: its commands, its steps up, its steps down, its reads
+ *  that may ask outside. */
+const RATE_KINDS = 4;
+/** The rate cap's memory, at most: each kind's entry for twice the screens at once, the least
+ *  recently heard let go first. */
+export const MAX_RATE_KEYS = 2 * RATE_KINDS * MAX_SCREENS;
 /** A screen whose unread pushes pass this has stopped reading: it is let go. */
 const MAX_UNREAD_BYTES = 1 << 20;
 /** The last few pictures as they are (the cover, the scenes), kept so a page's reload or a second
@@ -163,6 +257,9 @@ const PAGE_CSP = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self' data:",
+  // the silent video that keeps a tablet's screen on is the page's own, inline (display/useKeepAwake:
+  // a browser's video wants a server that answers byte ranges, and the page's files are sent whole)
+  "media-src data:",
   "connect-src 'self'",
   "base-uri 'none'",
   "form-action 'none'",
@@ -170,6 +267,12 @@ const PAGE_CSP = [
 ].join("; ");
 /** The small copies a list asks for, by the thumbnail cache's tiers (lib/artSrc asks). */
 const isTier = (size: string | null): size is ArtTier => size === "thumb" || size === "card";
+/** AN ANSWER GOES COMPRESSED to a browser that takes it (0.18.0): JSON past this size, and the
+ *  page's text files. A library's index was 2.7 MB as it was written (some thirty at 60,000
+ *  tracks), and the page's script went whole each time. */
+const ZIP_MIN = 1_024;
+/** The page's files compressed: its text, never its pictures (already compressed). */
+const ZIPPED_TYPES = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg"]);
 /** A picture is only ever a picture: opened as a page, an SVG's script can't run. */
 const PICTURE_CSP = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 const TYPES: Record<string, string> = {
@@ -186,11 +289,11 @@ const TYPES: Record<string, string> = {
   ".woff": "font/woff",
   ".ico": "image/x-icon",
 };
-const NO_ADDRESS = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TastyTunes</title><body style="font:16px system-ui;background:#111;color:#ddd;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><p>Open the address shown in TastyTunes, in Settings › Integrations › Second screen.</p></body>`;
+const NO_ADDRESS = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TastyTunes</title><body style="font:16px system-ui;background:#111;color:#ddd;display:grid;place-items:center;height:100vh;margin:0;text-align:center"><p>Open the address shown in TastyTunes, in Settings › Second screen.</p></body>`;
 
 /** The pushes that can change what a screen may do: the switches (settings), the source and its
- *  controls, the volume, the queue, the connection, and for presets and the sleeping screen the
- *  presets, the playlists and a playlist's loading, the power, what is held, a recall's answer and
+ *  controls, the volume and the streamer's own limit on it (zone audio), the queue, the connection, and for presets and the sleeping screen the
+ *  presets, the playlists and a playlist's loading, the favorites, the power, what is held, a recall's answer and
  *  a wake, and the sleep timer. */
 const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "settings",
@@ -198,14 +301,17 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "playState",
   "nowPlaying",
   "zoneState",
+  "zoneAudio",
   "queue",
   "presets",
   "playlists",
+  "favorites",
   "playlistActivation",
   "systemPower",
   "held",
   "recalledPreset",
   "presetRecallDead",
+  "presetDeadCleared",
   "waking",
   "sleep",
 ]);
@@ -274,6 +380,18 @@ function bodyOf(req: IncomingMessage, max: number): Promise<unknown> {
   });
 }
 
+/** Text as an address in it is looked for: no spaces, no capitals. */
+const plainly = (s: string): string => s.replace(/\s+/g, "").toLowerCase();
+
+/** Every piece of text a read was asked with, however deep, one a line. */
+function saidIn(v: unknown, depth = 0): string {
+  if (typeof v === "string") return plainly(v);
+  if (depth > 12 || typeof v !== "object" || v === null) return "";
+  return Object.values(v)
+    .map((x) => saidIn(x, depth + 1))
+    .join("\n");
+}
+
 function urlOf(req: IncomingMessage): URL | null {
   try {
     return new URL(req.url ?? "/", "http://display.local");
@@ -304,17 +422,16 @@ export function asksForPlaying(
   );
 }
 
-/** The playing station's song as the page splits it (lib/radioCover's radioSongOf over
- *  lib/format's deriveNowPlaying: the station's line under its name), or null off the radio or
- *  for a title that doesn't split into both. */
+/** The playing station's song as the page reads it (lib/radioCover's radioSongOf over
+ *  lib/format's deriveNowPlaying), or null off the radio, between songs, or for a title that
+ *  doesn't split into both. */
 export function playingRadioSong(snap: Snapshot): { artist: string; song: string } | null {
   const md = snap.playState?.metadata;
   const d = snap.nowPlaying?.display;
   const radio = /radio/i.test(md?.class ?? d?.class ?? "") || md?.station != null;
-  const text = md?.title ?? d?.line2 ?? null;
-  if (!radio || !text) return null;
-  const { artist, song } = splitRadioTitle(text, null);
-  return artist && song ? { artist, song } : null;
+  // the song as the window reads it (shared/elsewhere stationSong): an artist sent apart joined,
+  // the station's own line none
+  return radio ? stationSong(md, d) : null;
 }
 
 /** The playing track's key in the log (playKey) as the page asks its saved cover by it, from
@@ -330,17 +447,32 @@ export function playingCoverKey(snap: Snapshot): string | null {
 
 export class DisplayServer {
   private http: Server | null = null;
-  /** Each open screen: the token it was let in under, its id, and the control line it last heard. */
+  /** Each open screen: the token it was let in under, its id, and the control line and the volume
+   *  it last heard. */
   private readonly clients = new Map<
     ServerResponse,
-    { token: string; screen: string | null; control: string | null }
+    { token: string; screen: string | null; control: string | null; volume: string | null }
   >();
   /** Each screen's last few commands, for the rate cap. */
   private readonly sent = new Map<string, number[]>();
+  /** Each screen's reads that may ask outside, still waiting for their answer, and all of them. */
+  private readonly waiting = new Map<string, number>();
+  private waitingAll = 0;
+  /** When each read's failure was last said in the log. */
+  private readonly failSaid = new Map<string, number>();
+  /** An answer kept as it was sent, for as long as it is the same object: the index, the one large
+   *  answer a page asks again, turned to text and compressed once while the library stands
+   *  (media/mediaIndex poolsKept hands out the same object until an index changes). ITS COMPRESSED
+   *  COPY ALONE once made: the text, the larger half, is made again for a browser that takes no
+   *  gzip; until then the text is kept. */
+  private readonly packed = new WeakMap<object, { text?: string; zipped?: Buffer }>();
   private readonly artIds = new Map<string, string>();
   /** The covers past the streamer's picture a page was handed (a radio song's own, the log's copy),
    *  by id: apart from the line's pictures, so a long list never pushes the playing cover out. */
   private readonly coverIds = new Map<string, string>();
+  /** THE ADDRESSES A READ HANDED A PAGE (0.18.0, step 6), by their id: the pictures a page may
+   *  then ask for (/api/picture), and no other address; the oldest let go past the cap. */
+  private readonly readIds = new Map<string, string>();
   private readonly trackKeys = new Set<string>();
   private readonly kept = new Map<string, { bytes: Buffer; type: string }>();
   private readonly fetching = new Map<string, Promise<{ bytes: Buffer; type: string } | null>>();
@@ -424,19 +556,35 @@ export class DisplayServer {
   push(msg: PushMessage): void {
     if (this.clients.size === 0) return;
     const out = displayPush(msg, this.art);
-    if (out) this.send(`data: ${JSON.stringify(out)}\n\n`);
+    if (out) {
+      const line = `data: ${JSON.stringify(out)}\n\n`;
+      // the listening record's pushes go only to the screens that may have it
+      if (out.kind === "playEvent" || out.kind === "playStats") {
+        for (const [c, client] of this.clients)
+          if (this.deps.listeningFor(client.screen) && !this.write(c, line)) this.clients.delete(c);
+      } else this.send(line);
+    }
     // what a screen may do follows the switches, the source and the queue
     if (CONTROL_KINDS.has(msg.kind)) this.pushControl();
   }
 
-  /** Each open screen hears where it stands, when that changed since it last heard. */
+  /** Each open screen hears where it stands, when that changed since it last heard; and its volume
+   *  on a line of its own, when that changed, so a step neither sends the queue again nor draws the
+   *  page again from its root. */
   pushControl(): void {
     for (const [c, client] of this.clients) {
-      const line = this.controlLine(client.screen);
-      if (line === client.control) continue;
-      client.control = line;
-      if (!this.write(c, `event: control\ndata: ${clockedLine(line, Date.now())}\n\n`))
-        this.clients.delete(c);
+      const { line, volume } = this.controlLines(client.screen);
+      if (line !== client.control) {
+        client.control = line;
+        if (!this.write(c, `event: control\ndata: ${clockedLine(line, Date.now())}\n\n`)) {
+          this.clients.delete(c);
+          continue;
+        }
+      }
+      if (volume !== client.volume) {
+        client.volume = volume;
+        if (!this.write(c, `event: volume\ndata: ${volume}\n\n`)) this.clients.delete(c);
+      }
     }
   }
 
@@ -457,10 +605,14 @@ export class DisplayServer {
     for (const c of this.clients.keys()) if (!this.write(c, line)) this.clients.delete(c);
   }
 
-  /** Where a screen stands, as sent: its queue's pictures by an id this server handed out. Written
-   *  with the app's clock (clockedLine), which this leaves out so a line is compared without it. */
-  private controlLine(screen: string | null): string {
-    return JSON.stringify(displayControlLine(this.deps.controlFor(screen), this.art));
+  /** Where a screen stands, as sent: its queue's pictures by an id this server handed out, written
+   *  with the app's clock (clockedLine), which this leaves out so a line is compared without it;
+   *  and THE VOLUME ON A LINE OF ITS OWN (0.18.0): a step changes the streamer's level, and inside
+   *  the line it sent the whole of it again (the queue up to its rows, the presets, the playlists)
+   *  and drew the page again from its root, at every step. The line carries none. */
+  private controlLines(screen: string | null): { line: string; volume: string } {
+    const { volume, ...rest } = displayControlLine(this.deps.controlFor(screen), this.art);
+    return { line: JSON.stringify({ ...rest, volume: null }), volume: JSON.stringify(volume) };
   }
 
   /** One screen's line, or false for a screen that stopped reading (it is let go). */
@@ -501,13 +653,19 @@ export class DisplayServer {
     res.end(body);
   }
 
+  /** The responses whose browser takes gzip (its Accept-Encoding). */
+  private readonly zips = new WeakSet<ServerResponse>();
+
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (/\bgzip\b/.test(String(req.headers["accept-encoding"] ?? ""))) this.zips.add(res);
     // nothing a request without the token sends reaches the log (each line is a push to every
-    // window and a file append): only a request let in can fail out loud
+    // window and a file append): only a request let in can fail out loud (a read says its own
+    // handler's failure, read below)
     let admitted = false;
     try {
-      // the one write route, with its own checks
+      // the one write route and the one read route, with their own checks
       if (req.method === "POST" && req.url === CONTROL_PATH) return await this.control(req, res);
+      if (req.method === "POST" && req.url === READ_PATH) return await this.read(req, res);
       if (req.method !== "GET" && req.method !== "HEAD") {
         this.base(res, 405, { allow: "GET, HEAD" });
         return void res.end();
@@ -555,6 +713,7 @@ export class DisplayServer {
       if (path === "/api/track") return await this.track(res, url);
       if (path === "/api/analysis") return this.storedAnalysis(res, url);
       if (path === "/api/cover") return await this.cover(res, url);
+      if (path === "/api/picture") return await this.readPicture(res, url);
       const art = /^\/art\/([0-9a-f]{24})$/.exec(path);
       if (art) return await this.picture(res, art[1], url.searchParams.get("size"));
       if (path.startsWith("/assets/"))
@@ -573,9 +732,33 @@ export class DisplayServer {
     }
   }
 
-  private json(res: ServerResponse, body: unknown, status = 200): void {
-    this.base(res, status, { "content-type": "application/json" });
-    res.end(JSON.stringify(body));
+  private json(res: ServerResponse, body: unknown, status = 200, keep = false): void {
+    const held = keep && typeof body === "object" && body !== null ? body : null;
+    const packed = held ? this.packed.get(held) : undefined;
+    const send = (zipped: Buffer): void => {
+      this.base(res, status, {
+        "content-type": "application/json",
+        "content-encoding": "gzip",
+        vary: "accept-encoding",
+      });
+      res.end(zipped);
+    };
+    if (packed?.zipped && this.zips.has(res)) return send(packed.zipped);
+    const text = packed?.text ?? JSON.stringify(body);
+    const plain = (): void => {
+      this.base(res, status, { "content-type": "application/json" });
+      res.end(text);
+    };
+    // the text kept until a compressed copy is made (never beside one)
+    if (held && !packed?.zipped) this.packed.set(held, { text });
+    if (!this.zips.has(res) || text.length < ZIP_MIN) return plain();
+    // compressed off the main thread (zlib's pool), and sent plain if that fails
+    gzip(text, (e, zipped) => {
+      if (!e && held) this.packed.set(held, { zipped });
+      if (res.destroyed) return;
+      if (e) return plain();
+      send(zipped);
+    });
   }
 
   /** The web app description a tablet's Home Screen reads: TastyTunes, standalone, black, its
@@ -601,21 +784,17 @@ export class DisplayServer {
 
   /** THE ONE WRITE ROUTE: a screen's verb, past every check (the header comment's list). */
   private async control(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    if (!hostAllowed(req.headers.host, "network")) return this.refuse(res, 400);
-    const origin = req.headers.origin;
-    if (!origin || origin !== `http://${req.headers.host}`) return this.refuse(res, 403);
-    if (req.headers[CONTROL_HEADER] !== "control") return this.refuse(res, 403);
-    if (!/^application\/json(;|$)/.test(req.headers["content-type"] ?? ""))
-      return this.refuse(res, 415);
-    if (!sameToken(cookieOf(req, COOKIE) ?? "", await this.deps.token()))
-      return this.refuse(res, 401);
-    const screen = screenOf(req);
-    if (!screen) return this.refuse(res, 403);
+    const screen = await this.admit(req, res, "control");
+    if (!screen) return;
     const body = (await bodyOf(req, MAX_CONTROL_BODY)) as {
       verb?: unknown;
       id?: unknown;
       secs?: unknown;
       minutes?: unknown;
+      album?: unknown;
+      favorite?: unknown;
+      station?: unknown;
+      count?: unknown;
       touch?: unknown;
     } | null;
     if (!body || !isDisplayVerb(body.verb)) return this.refuse(res, 400);
@@ -637,6 +816,35 @@ export class DisplayServer {
     // other verb takes one
     const minutes = verb === "sleep" && isSleepChoice(body.minutes) ? body.minutes : undefined;
     if (verb === "sleep" && minutes === undefined) return this.refuse(res, 400);
+    // an album is played by its server and index id (and the place of a track to start at), and
+    // no other verb takes one; main plays only an album its index knows
+    const album = verb === "playAlbum" && isAlbumAsk(body.album) ? body.album : undefined;
+    if (verb === "playAlbum" && album === undefined) {
+      // said in the log, unlike a malformed button's verb: an album ask carries what a page made
+      this.deps.log("an album to play from a screen refused: not a server, an id and a place");
+      return this.refuse(res, 400);
+    }
+    // a favorite is played by its own key, and no other verb takes one; main plays only a
+    // favorite it holds under it
+    const favorite =
+      verb === "playFavorite" && isFavoriteKey(body.favorite) ? body.favorite : undefined;
+    if (verb === "playFavorite" && favorite === undefined) return this.refuse(res, 400);
+    // a station is played by its id in the directory, and no other verb takes one; main plays only
+    // a station a directory answer handed a screen
+    const station = verb === "playStation" && isStationId(body.station) ? body.station : undefined;
+    if (verb === "playStation" && station === undefined) return this.refuse(res, 400);
+    // a volume step takes a count of steps (1 when not said), and no other verb takes one
+    const stepping = verb === "volumeUp" || verb === "volumeDown";
+    const count =
+      body.count === undefined
+        ? 1
+        : typeof body.count === "number" &&
+            Number.isSafeInteger(body.count) &&
+            body.count >= 1 &&
+            body.count <= VOLUME_COUNT_MAX
+          ? body.count
+          : undefined;
+    if (stepping && count === undefined) return this.refuse(res, 400);
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, {
@@ -644,18 +852,47 @@ export class DisplayServer {
       secs: verb === "seek" ? secs : undefined,
       playlist,
       minutes,
+      album: album && { server: album.server, id: album.id, from: album.from },
+      favorite,
+      station,
+      count: stepping ? count : undefined,
     });
     this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)
     this.pushControl();
   }
 
-  /** Within the rate cap: CONTROL_RATE for every verb, VOLUME_RATE for a volume step. */
+  /** A page's POST past the checks its two routes share (the header comment's list, to the
+   *  screen's id): the screen, or null once it is refused. */
+  private async admit(
+    req: IncomingMessage,
+    res: ServerResponse,
+    route: "control" | "read",
+  ): Promise<string | null> {
+    const no = (status: number): null => {
+      this.refuse(res, status);
+      return null;
+    };
+    if (!hostAllowed(req.headers.host, "network")) return no(400);
+    const origin = req.headers.origin;
+    if (!origin || origin !== `http://${req.headers.host}`) return no(403);
+    if (req.headers[CONTROL_HEADER] !== route) return no(403);
+    if (!/^application\/json(;|$)/.test(req.headers["content-type"] ?? "")) return no(415);
+    if (!sameToken(cookieOf(req, COOKIE) ?? "", await this.deps.token())) return no(401);
+    return screenOf(req) ?? no(403);
+  }
+
+  /** Within the rate cap: a volume post its own (VOLUME_RATE) and no other, every other verb
+   *  CONTROL_RATE. */
   private withinRate(screen: string, verb: DisplayVerb): boolean {
+    if (verb === "volumeUp" || verb === "volumeDown")
+      return this.within([`${screen}:volume`], [VOLUME_RATE]);
+    return this.within([screen], [CONTROL_RATE]);
+  }
+
+  /** Within each of the caps for its kind; heard against every one when within all. */
+  private within(kinds: string[], caps: ReadonlyArray<{ count: number; ms: number }>): boolean {
     const now = Date.now();
-    const volume = verb === "volumeUp" || verb === "volumeDown";
-    const kinds = volume ? [`${screen}`, `${screen}:volume`] : [`${screen}`];
-    const caps = volume ? [CONTROL_RATE, VOLUME_RATE] : [CONTROL_RATE];
     const recent = kinds.map((k, i) =>
       (this.sent.get(k) ?? []).filter((at) => now - at < caps[i].ms),
     );
@@ -665,7 +902,7 @@ export class DisplayServer {
       this.sent.delete(k);
       this.sent.set(k, [...recent[i], now]);
     });
-    // a volume step adds two: down to the bound however many a stream of made-up ids brings
+    // down to the bound however many a stream of made-up ids brings
     while (this.sent.size > MAX_RATE_KEYS) this.sent.delete(this.sent.keys().next().value!);
     return true;
   }
@@ -686,9 +923,10 @@ export class DisplayServer {
     const snap = displaySnapshot(this.deps.snapshot(), this.art);
     res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
     const screen = screenOf(req);
-    const control = this.controlLine(screen);
+    const { line: control, volume } = this.controlLines(screen);
     res.write(`event: control\ndata: ${clockedLine(control, Date.now())}\n\n`);
-    this.clients.set(res, { token, screen, control });
+    res.write(`event: volume\ndata: ${volume}\n\n`);
+    this.clients.set(res, { token, screen, control, volume });
     req.on("close", () => this.clients.delete(res));
   }
 
@@ -771,8 +1009,8 @@ export class DisplayServer {
   }
 
   /** A cover past the streamer's picture, for the playing track only, as a data URL or null: a
-   *  radio song's own (asked by its artist and song), or the log's copy of a cover whose address
-   *  died (asked by the play's key). */
+   *  radio song's own (asked by its artist and song), or a passing play's when the streamer won't
+   *  hand its own over (asked by the play's key: lookups/passingCover). */
   private async cover(res: ServerResponse, url: URL): Promise<void> {
     const p = url.searchParams;
     const snap = this.deps.snapshot();
@@ -780,7 +1018,7 @@ export class DisplayServer {
     if (key != null)
       return this.json(
         res,
-        key === playingCoverKey(snap) ? this.coverAddress(this.deps.recentCover(key)) : null,
+        key === playingCoverKey(snap) ? this.coverAddress(await this.deps.recentCover(key)) : null,
       );
     const playing = playingRadioSong(snap);
     if (!playing || p.get("artist") !== playing.artist || p.get("song") !== playing.song)
@@ -801,14 +1039,134 @@ export class DisplayServer {
     return `/art/${id}`;
   }
 
-  /** A picture by the id handed out: its small copy when a list asks for one, else as it is. */
+  /**
+   * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): one of the screen's read-only
+   * questions (PAGE_READS), by POST past the write route's checks, its name and its arguments in
+   * a JSON body ({ m, a }), each argument of the shape its handler takes; answered by the window's
+   * own handler, behind the same switches. The listening record only where listeningFor says; a
+   * read that may ask outside the app within the screen's cap (busy past it). Each web address in
+   * the answer is noted, so the page may then ask for that picture (/api/picture), and for nothing
+   * else; never an address the page itself sent, which an answer can repeat (an artist asked about
+   * by a "name" that is an address), or any screen could have the app fetch what it chose.
+   */
+  private async read(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const screen = await this.admit(req, res, "read");
+    if (!screen) return;
+    const body = (await bodyOf(req, MAX_READ_BODY)) as { m?: unknown; a?: unknown } | null;
+    if (!body || !isPageRead(body.m)) return this.refuse(res, 404);
+    const method = body.m;
+    const args = body.a ?? [];
+    if (!Array.isArray(args) || !pageReadArgsOk(method, args)) return this.refuse(res, 400);
+    if (PAGE_READS_LISTENING.has(method) && !this.deps.listeningFor(screen))
+      return this.json(res, { refused: "listening" }, 403);
+    const outside = !PAGE_READS_HELD.has(method);
+    if (outside) {
+      const waiting = this.waiting.get(screen) ?? 0;
+      if (
+        waiting >= READ_WAITING ||
+        this.waitingAll >= READ_WAITING_ALL ||
+        !this.within([`${screen}:read`], [READ_RATE])
+      )
+        return this.json(res, { refused: "busy" }, 429);
+      this.waiting.set(screen, waiting + 1);
+      this.waitingAll++;
+    }
+    let got: unknown;
+    try {
+      got = await this.deps.read(method, args);
+    } catch (e) {
+      // A HANDLER THAT FAILS IS SAID (0.18.0): handle logs only a GET let in, and a read is a POST,
+      // so a fault in a handler a page asked was a silent 500 the page took as "nothing"
+      this.readFailed(method, e);
+      throw e;
+    } finally {
+      if (outside) {
+        const left = (this.waiting.get(screen) ?? 1) - 1;
+        if (left > 0) this.waiting.set(screen, left);
+        else this.waiting.delete(screen);
+        this.waitingAll--;
+      }
+    }
+    // the index's pictures are its albums' and its artists', albums first (a track's own address,
+    // where a server gives each one, would push the albums' covers past the cap)
+    const index = isIndexRead(method);
+    if (index) this.noteAddresses(indexPictures(got));
+    else this.noteAddresses(got, saidIn(args));
+    this.json(res, got ?? null, 200, index);
+  }
+
+  /** A page's read whose handler failed, in the log: once a minute for each read. */
+  private readFailed(method: string, e: unknown): void {
+    const now = Date.now();
+    if (now - (this.failSaid.get(method) ?? -Infinity) < READ_FAIL_SAID_MS) return;
+    this.failSaid.set(method, now);
+    this.deps.log(`a page's ${method} read failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  /** Notes each web address an answer holds, walking it whole. */
+  private noteAddresses(v: unknown, asked = "", depth = 0): void {
+    if (depth > 12 || v == null) return;
+    if (typeof v === "string") {
+      // a web address, or a picture the app keeps (a chosen picture's copy, a logo's larger copy)
+      if (!/^https?:\/\//i.test(v) && !isKeptArt(v)) return;
+      if (asked.includes(plainly(v))) return;
+      const id = artIdOf(v);
+      this.readIds.delete(id);
+      this.readIds.set(id, v);
+      while (this.readIds.size > MAX_READ_IDS)
+        this.readIds.delete(this.readIds.keys().next().value!);
+      return;
+    }
+    if (Array.isArray(v)) for (const x of v) this.noteAddresses(x, asked, depth + 1);
+    else if (typeof v === "object")
+      for (const x of Object.values(v as Record<string, unknown>))
+        this.noteAddresses(x, asked, depth + 1);
+  }
+
+  /** A picture a read handed the page, by its address: its small copy at a list's tier, else as
+   *  it is; an address no read handed out is not served. */
+  private async readPicture(res: ServerResponse, url: URL): Promise<void> {
+    const address = url.searchParams.get("u") ?? "";
+    const id = artIdOf(address);
+    if (this.readIds.get(id) !== address) {
+      this.notePicture("not handed out", id);
+      return this.refuse(res, 404);
+    }
+    return this.picture(res, id, url.searchParams.get("size"));
+  }
+
+  /** WHAT BECAME OF A PAGE'S PICTURES, SAID IN THE LOG (0.18.0): in one line a minute at most, a
+   *  minute's pictures the archive doesn't have ("not there") apart from those that failed, by the
+   *  failure's kind (lookups/artFetch whyMissing: refused, out of time, unreachable, ...), those
+   *  asked for that no read had handed out, and those slower than PICTURE_SLOW_MS; each picture
+   *  counted once, however often the page asked it again. So a screen's empty covers say why. */
+  private pictureNotes = new Map<string, Set<string>>();
+  private pictureSay: ReturnType<typeof setTimeout> | null = null;
+  private notePicture(kind: string, id: string): void {
+    const ids = this.pictureNotes.get(kind) ?? new Set<string>();
+    ids.add(id);
+    this.pictureNotes.set(kind, ids);
+    if (this.pictureSay) return;
+    this.pictureSay = setTimeout(() => {
+      this.deps.log(pictureLine(this.pictureNotes));
+      this.pictureNotes = new Map();
+      this.pictureSay = null;
+    }, 60_000);
+    this.pictureSay.unref?.();
+  }
+
+  /** A picture by the id handed out: its small copy when a list asks for one, else as it is (a
+   *  picture the app keeps always as it is, isKeptArt: it has no web address to shrink from). */
   private async picture(res: ServerResponse, id: string, size: string | null): Promise<void> {
-    const url = this.artIds.get(id) ?? this.coverIds.get(id);
+    const url = this.artIds.get(id) ?? this.coverIds.get(id) ?? this.readIds.get(id);
+    const asked = Date.now();
     const got = !url
       ? null
-      : isTier(size)
+      : isTier(size) && !isKeptArt(url)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
+    if (url && !got) this.notePicture(this.deps.pictureWhy?.(url) ?? "failed", id);
+    else if (url && Date.now() - asked > PICTURE_SLOW_MS) this.notePicture("slow", id);
     if (!got) {
       this.base(res, 404);
       return void res.end();
@@ -861,8 +1219,13 @@ export class DisplayServer {
     }
   }
 
-  /** Which build of the page this server serves: its HTML's hash (the HTML names the hashed
-   *  assets, so any change to the page changes it), read once. */
+  /** This run of the app. What a page was handed lives in this run's memory (the pictures its
+   *  reads named, the stations it may play), so a page carried across a quit and a relaunch met
+   *  404s for its covers (each then looked up elsewhere) and refusals for its stations: the run
+   *  rides with the build, and a page whose app started again reloads as for a new build. */
+  private readonly run = randomBytes(6).toString("hex");
+  /** Which build of the page this server serves, in which run of the app: its HTML's hash (the
+   *  HTML names the hashed assets, so any change to the page changes it), read once, and the run. */
   private buildId: string | null = null;
   private build(): string {
     if (this.buildId == null) {
@@ -873,7 +1236,7 @@ export class DisplayServer {
         this.buildId = "";
       }
     }
-    return this.buildId;
+    return this.buildId ? `${this.buildId}.${this.run}` : "";
   }
 
   /** A file from the built page, never outside it. */
@@ -884,12 +1247,17 @@ export class DisplayServer {
       this.base(res, 404);
       return void res.end();
     }
+    const zipped = this.zips.has(res) && ZIPPED_TYPES.has(extname(full));
     this.base(res, 200, {
       "content-type": TYPES[extname(full)] ?? "application/octet-stream",
+      ...(zipped ? { "content-encoding": "gzip", vary: "accept-encoding" } : {}),
       ...headers,
     });
-    createReadStream(full)
-      .on("error", () => res.destroy())
-      .pipe(res);
+    // both ends closed however it finishes: a browser gone partway left the file open (pipe
+    // closes neither), forty dropped downloads forty open files
+    const read = createReadStream(full);
+    const over = (): void => {};
+    if (zipped) pipeline(read, createGzip(), res, over);
+    else pipeline(read, res, over);
   }
 }

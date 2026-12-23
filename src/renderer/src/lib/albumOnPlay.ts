@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import {
-  albumDrKey,
+  albumNameKey,
   audioAnalysisKey,
   usbServer,
   type MediaNode,
@@ -177,7 +177,7 @@ export function useAlbumAnalyzing(): (node: MediaNode) => { at: number; of: numb
   const pass = useStore((s) => s.albumPass);
   return useCallback(
     (node: MediaNode) => {
-      if (sweep && sweep.key === albumDrKey(node)) return { at: sweep.at, of: sweep.total };
+      if (sweep && sweep.key === albumNameKey(node)) return { at: sweep.at, of: sweep.total };
       if (pass && albumMatchesEntry(node, pass.entry)) return { at: pass.at, of: pass.of };
       return null;
     },

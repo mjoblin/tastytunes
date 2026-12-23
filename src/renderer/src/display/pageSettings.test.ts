@@ -6,8 +6,15 @@ import {
   drawsScenes,
   forgetOwn,
   forThisPage,
+  keepLibraryView,
+  keepSheetBar,
+  keepVolumeSide,
   keepOwn,
+  libraryView,
+  listeningAllowedHere,
   ownSettings,
+  sheetBarOn,
+  volumeSide,
 } from "./pageSettings";
 
 const app: AppSettings = { ...DEFAULT_SETTINGS, displayScene: "tide", displayCathodeFlicker: true };
@@ -27,7 +34,43 @@ afterEach(() => {
   drawsScenes(true);
 });
 
+describe("the Discography's kinds on a screen", () => {
+  it("are the app's until a chip is tapped here, then this screen's, outlasting the app's pushes", () => {
+    store();
+    expect(forThisPage(app).linerAlbumKinds).toEqual(["studio"]);
+    keepOwn({ linerAlbumKinds: ["studio", "live"] });
+    // the app's next push carries its own choice; the screen's stands over it
+    expect(forThisPage({ ...app, linerAlbumKinds: ["studio"] }).linerAlbumKinds).toEqual([
+      "studio",
+      "live",
+    ]);
+  });
+
+  it("keeps only real kinds, and isn't among the scenes' settings a screen lets go of", () => {
+    store();
+    keepOwn({
+      linerAlbumKinds: ["studio", "bootleg"] as unknown as AppSettings["linerAlbumKinds"],
+    });
+    expect(ownSettings().linerAlbumKinds).toBeUndefined();
+    keepOwn({ linerAlbumKinds: ["compilation"] });
+    forgetOwn(ALL_SCENES_KEYS);
+    expect(ownSettings().linerAlbumKinds).toEqual(["compilation"]);
+    expect(ALL_SCENES_KEYS).not.toContain("linerAlbumKinds");
+  });
+});
+
 describe("what a screen keeps for itself", () => {
+  it("keeps the controls bar off, through a reload and through another setting's change", () => {
+    store();
+    expect(sheetBarOn()).toBe(true);
+    keepSheetBar(false);
+    expect(sheetBarOn()).toBe(false);
+    keepVolumeSide("left");
+    expect(sheetBarOn()).toBe(false);
+    keepOwn({ displayScene: "type" });
+    expect(sheetBarOn()).toBe(false);
+  });
+
   it("shows the app's until the screen sets its own, and the app's again once let go", () => {
     store();
     expect(forThisPage(app).displayScene).toBe("tide");
@@ -65,6 +108,21 @@ describe("what a screen keeps for itself", () => {
     expect(ownSettings()).toEqual({});
   });
 
+  it("draws the listening record only where the app allowed this screen, and never past its switches", () => {
+    store();
+    // not allowed (the first word, before the control line): the record's surfaces are absent
+    expect(forThisPage(app).showListeningHistory).toBe(false);
+    expect(forThisPage(app).listeningRecord).toBe(false);
+    listeningAllowedHere(true);
+    try {
+      expect(forThisPage(app).showListeningHistory).toBe(true);
+      // the owner's switch off stays off
+      expect(forThisPage({ ...app, showListeningHistory: false }).showListeningHistory).toBe(false);
+    } finally {
+      listeningAllowedHere(false);
+    }
+  });
+
   it("draws the Sleeve where the browser can't draw a scene", () => {
     store();
     keepOwn({ displayScene: "type" });
@@ -81,5 +139,39 @@ describe("what a screen keeps for itself", () => {
     expect(forThisPage(app).displayScene).toBe("refrain");
     forgetOwn(["displayScene"]);
     expect(forThisPage(app).displayScene).toBe("tide");
+  });
+});
+
+describe("the Library on a screen", () => {
+  it("shows each view as cards until the screen picks rows, each view its own", () => {
+    store();
+    expect(libraryView()).toMatchObject({ albumsView: "cards", artistsView: "cards" });
+    keepLibraryView({ libraryAlbumsView: "rows" });
+    expect(libraryView()).toMatchObject({ albumsView: "rows", artistsView: "cards" });
+    // a value a view can't be is dropped, the view back to cards
+    keepLibraryView({ libraryArtistsView: "list" as never });
+    expect(libraryView().artistsView).toBe("cards");
+  });
+});
+
+describe("the volume fader's side on a screen", () => {
+  it("is the right until this screen picks, then its own pick, and never a side that isn't one", () => {
+    const m = store();
+    expect(volumeSide()).toBe("right");
+    keepVolumeSide("left");
+    expect(volumeSide()).toBe("left");
+    // a value the screen never wrote stands for nothing
+    const kept = [...m.entries()].find(([, v]) => v.includes('"volumeSide"'));
+    expect(kept).toBeDefined();
+    m.set(kept![0], kept![1].replace('"left"', '"middle"'));
+    expect(volumeSide()).toBe("right");
+  });
+
+  it("keeps the bottom, the volume in the row as before the fader, as a choice of its own", () => {
+    store();
+    keepVolumeSide("bottom");
+    expect(volumeSide()).toBe("bottom");
+    keepVolumeSide("right");
+    expect(volumeSide()).toBe("right");
   });
 });

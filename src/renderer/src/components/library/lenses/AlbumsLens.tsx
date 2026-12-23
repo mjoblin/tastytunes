@@ -1,22 +1,22 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { albumSecs } from "@/lib/mediaFacts";
 import { AudioLines, Heart, ListEnd, ListPlus, ListStart, Play } from "lucide-react";
 import {
-  albumDrKey,
+  keptForCopy,
   albumTracksOf,
-  albumVolume,
   type AppSettings,
   DEFAULT_SETTINGS,
   type MediaIndexPools,
   type MediaNode,
-  nameSortKey,
   sharedYear,
 } from "@shared/model";
 import { useWindowedList } from "@/hooks/useWindowedList";
+import { knownEnd, knownRecent } from "@shared/recentlyAdded";
+import { SORT_BREAK_H, SortBreak } from "./SortBreak";
+import { cardRows, stepInRows } from "./cardRows";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx, fmtAdded, matchesFilter, fmtCount } from "@/lib/format";
-import { compareRecentlyAdded } from "@shared/recentlyAdded";
 import { usePlayStats } from "@/lib/playStats";
 import { playedBucket, playedOptionsOf } from "@/lib/playStatsView";
 import { useStore } from "@/store";
@@ -41,6 +41,7 @@ import { useRowSelection } from "@/components/library/useRowSelection";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { useLensIndex } from "./useLensIndex";
 import { ViewOptions } from "./ViewOptions";
+import { albumTiles, sortAlbums } from "./albumOrder";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { menuAt } from "@/lib/menuAt";
@@ -147,6 +148,8 @@ export function AlbumsLens({
   const sort = !play.ready && RECORD_SORTS.has(sortSetting) ? "title" : sortSetting;
   const saveSettings = useStore((s) => s.saveSettings);
   const albumDr = useAlbumDr();
+  // an album's DR per copy: the index's albums carry theirs (shared/model/copies)
+  const drOf = useCallback((n: MediaNode) => keptForCopy(albumDr, n, pools), [albumDr, pools]);
   // an album being analyzed holds its DR's place (a sweep, or the pass while it plays)
   const analyzingOf = useAlbumAnalyzing();
 
@@ -161,10 +164,7 @@ export function AlbumsLens({
   // would actually distinguish (>=2 options).
   const genreOptions = index.albumGenres;
   const decadeOptions = index.albumDecades;
-  const drOptions = useMemo(
-    () => drOptionsOf(all.map((a) => albumDr[albumDrKey(a)]?.dr ?? null)),
-    [all, albumDr],
-  );
+  const drOptions = useMemo(() => drOptionsOf(all.map((a) => drOf(a)?.dr ?? null)), [all, drOf]);
   // an album's codecs = the union over its tracks in the pool (a mixed album
   // matches every codec it holds, the way Genre aggregates)
   const albumCodecs = index.albumCodecs;
@@ -212,87 +212,17 @@ export function AlbumsLens({
       list = list.filter(
         (a) => a.year != null && `${Math.floor(Number(a.year) / 10) * 10}s` === mem.decade,
       );
-    if (mem.dr) list = list.filter((a) => String(albumDr[albumDrKey(a)]?.dr ?? "") === mem.dr);
+    if (mem.dr) list = list.filter((a) => String(drOf(a)?.dr ?? "") === mem.dr);
     if (mem.played) list = list.filter((a) => playedBucket(playOf(a).lastAt) === mem.played);
     const fmt = mem.format;
     if (fmt) list = list.filter((a) => albumCodecs.get(nodeKey(a))?.has(fmt) ?? false);
     if (mem.filter)
       list = list.filter((a) => matchesFilter(mem.filter, [a.title, a.artist, a.year]));
-    const sorted = [...list].sort((a, b) => {
-      if (sort === "artist")
-        return (
-          nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
-          // within an artist, a shelf's order: earliest first, the undated after, then by title
-          (a.year ?? "￿").localeCompare(b.year ?? "￿") ||
-          a.title.localeCompare(b.title)
-        );
-      if (sort === "added") return compareRecentlyAdded(a, b);
-      if (sort === "year")
-        return (b.year ?? "").localeCompare(a.year ?? "") || a.title.localeCompare(b.title);
-      if (sort === "dr") {
-        // analyzed albums first, most dynamic leading; the rest alphabetical
-        const d = (n: MediaNode): number => albumDr[albumDrKey(n)]?.dr ?? -1;
-        return d(b) - d(a) || a.title.localeCompare(b.title);
-      }
-      if (sort === "loudness") {
-        // measured albums first, loudest leading; unmeasured alphabetical after
-        const l = (n: MediaNode): number => albumDr[albumDrKey(n)]?.lufs ?? -1000;
-        return l(b) - l(a) || a.title.localeCompare(b.title);
-      }
-      // the record's sorts: most recent / most played first, unplayed last
-      if (sort === "lastPlayed")
-        return (playOf(b).lastAt ?? 0) - (playOf(a).lastAt ?? 0) || a.title.localeCompare(b.title);
-      if (sort === "plays")
-        return playOf(b).plays - playOf(a).plays || a.title.localeCompare(b.title);
-      if (sort === "wholeListens")
-        return (
-          playOf(b).whole - playOf(a).whole ||
-          playOf(b).plays - playOf(a).plays ||
-          a.title.localeCompare(b.title)
-        );
-      return (
-        a.title.localeCompare(b.title) || (a.serverName ?? "").localeCompare(b.serverName ?? "")
-      );
-    });
-    return reversed ? sorted.reverse() : sorted;
-  }, [all, mem, sort, reversed, kind, compilationKeys, albumDr, albumCodecs, playOf]);
+    return sortAlbums(list, sort, reversed, { dr: drOf, play: playOf });
+  }, [all, mem, sort, reversed, kind, compilationKeys, drOf, albumCodecs, playOf]);
 
-  /**
-   * Box sets (2026-08-24): volume siblings — same parsed base + artist, ≥2
-   * members with trailing Disc/Vol/Part markers — collapse to ONE tile at
-   * the first member's position, ordered by volume. Two same-titled
-   * EDITIONS never match (no marker). The tile opens volume 1; the album
-   * header's set line walks the rest.
-   */
-  const tiles = useMemo(() => {
-    const groups = new Map<string, MediaNode[]>();
-    for (const n of shown) {
-      const v = albumVolume(n.title);
-      if (!v) continue;
-      const k = `${nameKey(v.base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}`;
-      const list = groups.get(k);
-      if (list) list.push(n);
-      else groups.set(k, [n]);
-    }
-    const seen = new Set<string>();
-    const out: Array<{ node: MediaNode; set?: { base: string; volumes: MediaNode[] } }> = [];
-    for (const n of shown) {
-      const v = albumVolume(n.title);
-      const k = v ? `${nameKey(v.base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}` : null;
-      const g = k ? groups.get(k) : undefined;
-      if (!v || !g || g.length < 2) {
-        out.push({ node: n });
-        continue;
-      }
-      if (seen.has(k as string)) continue;
-      seen.add(k as string);
-      const volumes = [...g].sort(
-        (a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0),
-      );
-      out.push({ node: volumes[0], set: { base: v.base, volumes } });
-    }
-    return out;
-  }, [shown]);
+  // box sets fold to one tile (albumOrder's albumTiles)
+  const tiles = useMemo(() => albumTiles(shown), [shown]);
 
   // ALBUM MULTI-SELECT (0.8.0): the tracks' grammar on the album tiles. Keyed by
   // nodeKey over the TILES (a box set is one tile, one pick, every volume of it
@@ -303,6 +233,11 @@ export function AlbumsLens({
   // the tiles' selection: the row grammar from useRowSelection (one home
   // since 2026-09-13) over the tiles shown, keyed by nodeKey
   const tileKeys = useMemo(() => tiles.map((t) => nodeKey(t.node)), [tiles]);
+  // RECENTLY ADDED'S KNOWN PART ENDS HERE (lenses/SortBreak): a heading before the rest, by title
+  const breakAt = useMemo(
+    () => (sort === "added" && !reversed ? knownEnd(tiles, (t) => knownRecent(t.node)) : null),
+    [sort, reversed, tiles],
+  );
 
   // THE GRID SCROLLS ITS OWN COLUMN under a toolbar that stays put (the filters at the top
   // were not pinned as the Tracks lens's are), the Tracks lens's frame:
@@ -328,22 +263,30 @@ export function AlbumsLens({
   // the cards' geometry, windowing and the spot a trip away left: useCardGrid (one home since
   // 0.13.0 round 12, the Artists lens's cards). Past WINDOW_TILES_ABOVE tiles it windows.
   const windowed = cards && tiles.length > WINDOW_TILES_ABOVE;
-  const { bodyRef, width, cols, win, gridColumns } = useCardGrid({
-    scrollRef: gridRef,
-    count: tiles.length,
-    cardSize,
-    cardGap,
-    fillRows,
-    windowed,
-    rowSelector: "[data-albums-row]",
-    restoreTop: revealing.current ? 0 : albumsMem.scroll,
-  });
+  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow } =
+    useCardGrid({
+      scrollRef: gridRef,
+      count: tiles.length,
+      breakAt,
+      cardSize,
+      cardGap,
+      fillRows,
+      windowed,
+      rowSelector: "[data-albums-row]",
+      restoreTop: revealing.current ? 0 : albumsMem.scroll,
+    });
   const linesWindowed = !cards && tiles.length > WINDOW_TILES_ABOVE;
+  // the rows view's lines: the one a break heads is taller, its heading above it
+  const lineKinds = useMemo(
+    () => (breakAt == null ? undefined : tiles.map((_, i) => (i === breakAt ? "headed" : "row"))),
+    [tiles, breakAt],
+  );
   const lines = useWindowedList({
     scrollRef: gridRef,
     count: linesWindowed ? tiles.length : 0,
     itemSelector: "[data-albums-line]",
-    estimate: 56,
+    kinds: lineKinds,
+    estimate: breakAt == null ? 56 : { row: 56, headed: 56 + SORT_BREAK_H },
     enabled: linesWindowed,
   });
   const {
@@ -353,9 +296,18 @@ export function AlbumsLens({
   } = useRowSelection({ keys: tileKeys });
   // FROM THE KEYBOARD (0.14.0): one Tab stop, the arrows through the rows or the
   // cards, Enter opens the album, "." its More menu; a windowed list renders the current one
+  // with Recently added's break the rows aren't all full: the arrows step by the grid's own rows
+  const rowsOfGrid = useMemo(
+    () => cardRows(tiles.length, cols, breakAt),
+    [tiles.length, cols, breakAt],
+  );
   const keys = useListKeys({
     count: tiles.length,
     columns: cards ? cols : undefined,
+    step:
+      cards && rowsOfGrid.headedRow != null
+        ? (key, at) => stepInRows(key, at, tiles.length, rowsOfGrid)
+        : undefined,
     onEnter: (i) => {
       const t = tiles[i];
       if (t) actions.openAlbum(t.node);
@@ -367,7 +319,7 @@ export function AlbumsLens({
     reveal: (i) => {
       const sc = gridRef.current;
       if (!sc) return;
-      if (windowed) sc.scrollTop = win.offsetOf(Math.floor(i / cols));
+      if (windowed) sc.scrollTop = win.offsetOf(rowOf(i));
       else if (linesWindowed) sc.scrollTop = lines.offsetOf(i);
     },
   });
@@ -384,7 +336,7 @@ export function AlbumsLens({
       return;
     }
     const topOf = (): number | null => {
-      if (cards && windowed) return win.offsetOf(Math.floor(at / cols));
+      if (cards && windowed) return win.offsetOf(rowOf(at));
       if (!cards && linesWindowed) return lines.offsetOf(at);
       const el = sc.querySelector<HTMLElement>(`[data-list-item="${at}"]`);
       return el
@@ -501,7 +453,7 @@ export function AlbumsLens({
         favorited={actions.nodeFavorited(rawNode)}
         badge={badge}
         badgeTip={set ? undefined : COPY_BADGE_TIP}
-        dr={albumDr[albumDrKey(node)]?.dr ?? null}
+        dr={drOf(node)?.dr ?? null}
         length={albumSecs(
           set ? set.volumes.flatMap((v) => index.tracksOf(v)) : index.tracksOf(rawNode),
         )}
@@ -651,22 +603,32 @@ export function AlbumsLens({
                 >
                   {win.padTop > 0 && <div style={{ height: win.padTop }} />}
                   {Array.from({ length: win.last - win.first + 1 }, (_, i) => win.first + i).map(
-                    (r) => (
-                      <div
-                        key={r}
-                        data-albums-row
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: gridColumns(cols),
-                          gap: cardGap,
-                          marginBottom: cardGap,
-                        }}
-                      >
-                        {tiles
-                          .slice(r * cols, (r + 1) * cols)
-                          .map((t, j) => renderTile(t, r * cols + j))}
-                      </div>
-                    ),
+                    (r) => {
+                      const grid: React.CSSProperties = {
+                        display: "grid",
+                        gridTemplateColumns: gridColumns(cols),
+                        gap: cardGap,
+                      };
+                      const cells = tiles
+                        .slice(rowStart(r), rowEnd(r))
+                        .map((t, j) => renderTile(t, rowStart(r) + j));
+                      // the row a break heads: its heading above its cards, one taller kind
+                      return r === headedRow ? (
+                        <div
+                          key={r}
+                          data-albums-row
+                          data-win-kind="headed"
+                          style={{ marginBottom: cardGap }}
+                        >
+                          <SortBreak of="albums" />
+                          <div style={grid}>{cells}</div>
+                        </div>
+                      ) : (
+                        <div key={r} data-albums-row style={{ ...grid, marginBottom: cardGap }}>
+                          {cells}
+                        </div>
+                      );
+                    },
                   )}
                   {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
                 </div>
@@ -692,14 +654,36 @@ export function AlbumsLens({
                     <>
                       {lines.padTop > 0 && <div style={{ height: lines.padTop }} />}
                       {tiles.slice(lines.first, lines.last + 1).map((t, i) => (
-                        <div key={nodeKey(t.node)} data-albums-line>
+                        <div
+                          key={nodeKey(t.node)}
+                          data-albums-line
+                          data-win-kind={lines.first + i === breakAt ? "headed" : undefined}
+                        >
+                          {lines.first + i === breakAt && (
+                            <SortBreak of="albums" className="px-3" />
+                          )}
                           {renderTile(t, lines.first + i)}
                         </div>
                       ))}
                       {lines.padBottom > 0 && <div style={{ height: lines.padBottom }} />}
                     </>
                   ) : (
-                    tiles.map((t, ti) => renderTile(t, ti))
+                    // the whole grid or every line: a heading where a break falls, across the
+                    // grid's columns (a card grid) or as a line of its own
+                    tiles.map((t, ti) =>
+                      ti === breakAt ? (
+                        <Fragment key={`break|${nodeKey(t.node)}`}>
+                          <SortBreak
+                            of="albums"
+                            className={cards ? undefined : "px-3"}
+                            style={cards ? { gridColumn: "1 / -1" } : undefined}
+                          />
+                          {renderTile(t, ti)}
+                        </Fragment>
+                      ) : (
+                        renderTile(t, ti)
+                      ),
+                    )
                   )}
                 </div>
               )}

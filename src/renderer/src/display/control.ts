@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type {
+  DisplayAlbumAsk,
   DisplayControl,
   DisplayControlAnswer,
   DisplayVerb,
@@ -53,6 +54,39 @@ function tell(next: DisplayControl): void {
   for (const l of heard) l();
 }
 
+/** THE VOLUME ON A LINE OF ITS OWN (0.18.0): the streamer's level, the limit and mute, heard apart
+ *  from where the screen stands (display/live's volume event; the control line carries none), so a
+ *  step draws again only what shows the volume, never the page from its root. */
+type Volume = DisplayControl["volume"];
+let volume: Volume = null;
+const volumeHeard = new Set<() => void>();
+const onVolume = (l: () => void): (() => void) => {
+  volumeHeard.add(l);
+  return () => volumeHeard.delete(l);
+};
+
+export function hearVolume(next: Volume): void {
+  volume = next;
+  for (const l of volumeHeard) l();
+}
+
+/** The volume, for what shows it. */
+export const useVolume = (): Volume =>
+  useSyncExternalStore(
+    onVolume,
+    () => volume,
+    () => volume,
+  );
+
+/** Whether there is a volume here at all, for what only places it: drawn again when it comes or
+ *  goes, never at a step. */
+export const useVolumeHere = (): boolean =>
+  useSyncExternalStore(
+    onVolume,
+    () => volume != null,
+    () => volume != null,
+  );
+
 export function useControl(): DisplayControl {
   return useSyncExternalStore(
     (l) => {
@@ -64,7 +98,8 @@ export function useControl(): DisplayControl {
 }
 
 /** Whether this browser has a touch screen: an iPad's Safari says it is a Mac otherwise. */
-const touch = (): boolean => typeof navigator !== "undefined" && navigator.maxTouchPoints > 1;
+export const touchScreen = (): boolean =>
+  typeof navigator !== "undefined" && navigator.maxTouchPoints > 1;
 
 /** How long a post waits for the app's answer: a tap made while the app is out of reach is given
  *  up, never left pending to land later on whatever is playing then. */
@@ -75,10 +110,18 @@ export const POST_MS = 4_000;
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
  *  playlist, which carries its own id (playPlaylist), and the sleep timer, its length (sleepIn). */
-export type ButtonVerb = Exclude<DisplayVerb, "seek" | "playPlaylist" | "sleep">;
+export type ButtonVerb = Exclude<
+  DisplayVerb,
+  "seek" | "playPlaylist" | "playAlbum" | "playFavorite" | "playStation" | "sleep"
+>;
 
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
   post({ verb, ...(id != null ? { id } : {}) });
+
+/** A turn's steps of the volume in one post (display/volumeAsk): `count` steps up or down, held to
+ *  the volume limit by main as every step is. */
+export const stepVolume = (up: boolean, count: number): Promise<DisplayControlAnswer | null> =>
+  post({ verb: up ? "volumeUp" : "volumeDown", count });
 
 /** A seek to a point in the playing track (step four), in seconds from its start: one for each
  *  lift of a finger, never a stream during a drag (components/media/Waveform's PageSeekBar). */
@@ -89,6 +132,19 @@ export const seekTo = (secs: number): Promise<DisplayControlAnswer | null> =>
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playPlaylist", id });
 
+/** An album of the library, from the Liner Notes Album tab: the window's Play, from its first track
+ *  or from the one at `from` (its place on the album, 1 the first). */
+export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playAlbum", album: ask });
+
+/** One of the app's favorites, by its key: the window's Favorites screen's own play. */
+export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playFavorite", favorite: key });
+
+/** A station of the directory, by its id there: the window's Radio's own play. */
+export const playStation = (id: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playStation", station: id });
+
 /** The app's sleep timer, for one of the window's lengths or to the end of the track: its action
  *  and its fade are the app's own settings. */
 export const sleepIn = (minutes: SleepChoice): Promise<DisplayControlAnswer | null> =>
@@ -98,18 +154,46 @@ export const sleepIn = (minutes: SleepChoice): Promise<DisplayControlAnswer | nu
 export const wasDone = (answer: DisplayControlAnswer | null): boolean =>
   answer != null && "done" in answer;
 
+/** How long a press waits before asking once more after a busy answer. */
+export const BUSY_RETRY_MS = 600;
+
+/** A PRESS'S ASK (0.18.0): asked once more after a busy answer (the screen's cap is a few seconds
+ *  wide), since a tap refused for it was lost with no sign. */
+export async function pressed(
+  send: () => Promise<DisplayControlAnswer | null>,
+): Promise<DisplayControlAnswer | null> {
+  const first = await send();
+  if (!first || !("refused" in first) || first.refused !== "busy") return first;
+  await new Promise((r) => setTimeout(r, BUSY_RETRY_MS));
+  return send();
+}
+
+/** What a press that wasn't done says, or null: busy after its second ask, or no answer at all. A
+ *  refusal for what the screen may do is its own line's (heard over the control line), and
+ *  "nothing to do" (a step up at the volume limit) needs no word. */
+export function pressWord(answer: DisplayControlAnswer | null): string | null {
+  if (answer == null) return "TastyTunes didn't answer.";
+  if ("refused" in answer && answer.refused === "busy")
+    return "TastyTunes is busy. Try again in a moment.";
+  return null;
+}
+
 async function post(what: {
   verb: DisplayVerb;
   id?: number | string;
   secs?: number;
   minutes?: SleepChoice;
+  album?: DisplayAlbumAsk;
+  favorite?: string;
+  station?: string;
+  count?: number;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", "x-tastytunes": "control" },
-      body: JSON.stringify({ ...what, touch: touch() }),
+      body: JSON.stringify({ ...what, touch: touchScreen() }),
       signal: AbortSignal.timeout(POST_MS),
     });
     const body = (await res.json().catch(() => null)) as DisplayControlAnswer | null;

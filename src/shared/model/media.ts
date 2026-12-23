@@ -74,6 +74,17 @@ export interface MediaIndexStatus {
   recentAt?: number | null;
 }
 
+/** Which copy of an album a container is (0.18.0): two copies of one album (a CD rip and a
+ *  hi-res download, a remaster) are two copies by their track count and format, and their
+ *  total length tells them apart within a slack. */
+export interface AlbumCopy {
+  /** artist|title|tracks|sample rate|bit depth, by nameKey: what a copy's facts are kept under. */
+  key: string;
+  tracks: number;
+  /** The tracks' lengths added up, in seconds; null when a length isn't known. */
+  secs: number | null;
+}
+
 export interface MediaNode {
   id: string;
   parentId: string | null;
@@ -92,6 +103,9 @@ export interface MediaNode {
   addedAt?: number;
   /** An album's place in its server's own Recently added list (0 first), when the list names it. */
   recentRank?: number;
+  /** Which copy of the album this is (0.18.0, shared/model/copies albumCopyOf): an album in an
+   *  index carries it, from its own tracks. */
+  copy?: AlbumCopy;
   upnpClass: string;
   isContainer: boolean;
   artUrl: string | null;
@@ -362,6 +376,39 @@ export function albumTracksOf(
         nameKey(t.album) === title && credited(t) && (!twins || sameArt(t.artUrl, album.artUrl)),
     ),
   );
+}
+
+/** Each album of a pool with its own tracks (albumTracksOf), in the pool's order: the tracks and
+ *  the albums grouped by title once, so each album looks only at its title's (an index's every
+ *  album at once, 0.18.0: its copy, and its DR from its tracks). */
+export function albumsWithOwnTracks(pool: {
+  albums: ReadonlyArray<MediaNode>;
+  tracks: ReadonlyArray<MediaNode>;
+}): Array<{ album: MediaNode; own: MediaNode[] }> {
+  const tracksByTitle = new Map<string, MediaNode[]>();
+  for (const t of pool.tracks) {
+    const k = nameKey(t.album);
+    const group = tracksByTitle.get(k);
+    if (group) group.push(t);
+    else tracksByTitle.set(k, [t]);
+  }
+  const albumsByTitle = new Map<string, MediaNode[]>();
+  for (const a of pool.albums) {
+    const k = nameKey(a.title);
+    const group = albumsByTitle.get(k);
+    if (group) group.push(a);
+    else albumsByTitle.set(k, [a]);
+  }
+  return pool.albums.map((album) => {
+    const title = nameKey(album.title);
+    return {
+      album,
+      own: albumTracksOf(album, {
+        albums: albumsByTitle.get(title) ?? [],
+        tracks: tracksByTitle.get(title) ?? [],
+      }),
+    };
+  });
 }
 
 /** An artist as the indexes group them: their name as first spelled, their real server picture,

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { MediaIndexPools } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
  * The ready indexes' pools, cached on their builtAt signature: re-entry is
@@ -55,7 +56,14 @@ export function useReadyIndexSig(): string {
   return useMemo(
     () =>
       statuses
-        .filter((x) => x.state === "ready")
+        // A SECOND SCREEN KEEPS ITS LIBRARY THROUGH A REBUILD: an index rebuilding still counts by
+        // the build it had, so the page keeps that build's pools rather than emptying the grid
+        // under the reader for as long as the rebuild takes (its plays find a moved id afresh in
+        // main). The window lets a rebuilding index go, as its pools do while ids may be moving.
+        .filter(
+          (x) =>
+            x.state === "ready" || (onDisplayPage() && x.state === "building" && x.builtAt != null),
+        )
         .map((x) => `${x.udn}:${x.builtAt}:${x.recentAt ?? ""}`)
         .sort()
         .join("|"),
@@ -67,11 +75,16 @@ export function useReadyIndexSig(): string {
  *  without (a heart's other copies, lib/favorites). */
 export const cachedPools = (): MediaIndexPools[] | null => poolsCache?.pools ?? null;
 
+/** A failed read of the pools is asked again after this long (a second screen's read fails while
+ *  its app restarts or the network blinks; an empty answer was once kept as the library). */
+const POOLS_RETRY_MS = 3_000;
+
 export function useIndexPools(enabled = true): MediaIndexPools[] | null {
   const sig = useReadyIndexSig();
   const [pools, setPools] = useState<MediaIndexPools[] | null>(() =>
     poolsCache?.sig === sig ? poolsCache.pools : null,
   );
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     if (poolsCache?.sig === sig) {
@@ -79,14 +92,18 @@ export function useIndexPools(enabled = true): MediaIndexPools[] | null {
       return;
     }
     let stale = false;
+    let again: ReturnType<typeof setTimeout> | null = null;
     poolsFor(sig)
       .then((fetched) => {
         if (!stale) setPools(fetched);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!stale) again = setTimeout(() => setAttempt((n) => n + 1), POOLS_RETRY_MS);
+      });
     return () => {
       stale = true;
+      if (again) clearTimeout(again);
     };
-  }, [enabled, sig]);
+  }, [enabled, sig, attempt]);
   return pools;
 }

@@ -132,11 +132,25 @@ export function compareRecentlyAdded(
   return at(b) - at(a) || rank(a) - rank(b) || a.title.localeCompare(b.title);
 }
 
+/** Whether the app knows an album arrived lately: it has its day, or a server's list ranks it. */
+export const knownRecent = (a: Pick<MediaNode, "addedAt" | "recentRank">): boolean =>
+  (a.addedAt ?? 0) > 0 || a.recentRank != null;
+
 /** The albums known to be recent, in the order: dated, then ranked by a server's list. */
 export function recentlyAdded<T extends Pick<MediaNode, "title" | "addedAt" | "recentRank">>(
   albums: readonly T[],
 ): T[] {
-  return albums
-    .filter((a) => (a.addedAt ?? 0) > 0 || a.recentRank != null)
-    .sort(compareRecentlyAdded);
+  return albums.filter(knownRecent).sort(compareRecentlyAdded);
+}
+
+/**
+ * WHERE THE ORDER'S KNOWN PART ENDS (0.18.0): in Recently added's order the albums the app knows
+ * arrived lately come first and the rest follow by title, and where it knows only a few (a server
+ * that dates nothing, its albums there before the app first saw it) the order read as a filter
+ * with everything else after it. The place the rest begin, for a heading there: null when nothing
+ * is known (the whole order is by title) or everything is (there is no rest).
+ */
+export function knownEnd<T>(items: readonly T[], known: (item: T) => boolean): number | null {
+  const at = items.findIndex((t) => !known(t));
+  return at > 0 ? at : null;
 }

@@ -7,6 +7,9 @@ import { SyncRow } from "@/components/display/ScenePicker";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { ALL_SCENES_KEYS, ownSettings, type OwnKey } from "./pageSettings";
 import { PANEL_BODY, PageTabs } from "./PageTabs";
+import { PANEL_FLOATING } from "@/lib/pageSheet";
+import { CloseButton } from "@/components/controls/CloseButton";
+import { CORNER_ROUND } from "./pagePress";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
  *  null where it doesn't (a phone, a browser app that keeps the page in its frame). */
@@ -110,9 +113,11 @@ export function ScenePanel({
   const showingTab: Tab = scenes ? tab : "settings";
   const row =
     "flex h-11 min-w-0 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] transition-colors motion-safe:active:scale-[0.97]";
-  const corner =
+  const corner = cx(
+    CORNER_ROUND,
     // below the status bar where the page draws under it (on the Home Screen, its bar translucent)
-    "absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 flex h-11 w-11 items-center justify-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur transition-opacity duration-300 motion-safe:active:scale-90";
+    "absolute top-[calc(env(safe-area-inset-top,0px)+1rem)] z-50 transition-opacity duration-300",
+  );
   const showing = shown || open ? "opacity-100" : "pointer-events-none opacity-0";
   return (
     <>
@@ -122,7 +127,8 @@ export function ScenePanel({
           data-page-fullscreen
           aria-label={full ? "Exit full screen" : "Full screen"}
           onClick={() => (full ? FS.exit() : FS.enter())}
-          className={cx(corner, "right-[4.25rem] text-dim", showing)}
+          // beside the panel's button, 8 points apart at whatever size the corners are
+          className={cx(corner, "right-[calc(1.5rem+var(--page-corner))] text-dim", showing)}
         >
           {full ? <Minimize size={20} /> : <Maximize size={20} />}
         </button>
@@ -147,30 +153,40 @@ export function ScenePanel({
               draws under it, so its rounded corners always show */}
           <div
             data-page-scenes
-            className="absolute top-[calc(env(safe-area-inset-top,0px)+4.25rem)] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col rounded-2xl bg-panel/90 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none"
-          >
-            {scenes && (
-              <div className="shrink-0 p-2 pb-0">
-                <PageTabs<Tab>
-                  tabs={[
-                    {
-                      id: "scene",
-                      label: "Scene",
-                      icon: <Sparkles size={15} />,
-                      attrs: { "data-page-scene-tab": "" },
-                    },
-                    {
-                      id: "settings",
-                      label: "Settings",
-                      icon: <SlidersHorizontal size={15} />,
-                      attrs: { "data-page-settings": "" },
-                    },
-                  ]}
-                  value={tab}
-                  onChange={setTab}
-                />
-              </div>
+            data-text-peek-host
+            className={cx(
+              "absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] right-4 z-50 flex max-h-[calc(100%_-_env(safe-area-inset-top,0px)_-_env(safe-area-inset-bottom,0px)_-_6rem)] w-[min(36rem,calc(100%_-_2rem))] flex-col select-none",
+              PANEL_FLOATING,
             )}
+          >
+            {/* its tabs (or, with no scenes here, its one name) and its close, as the list's are */}
+            <div className="flex shrink-0 items-center gap-2 p-2 pb-0">
+              {scenes ? (
+                <div className="min-w-0 flex-1">
+                  <PageTabs<Tab>
+                    tabs={[
+                      {
+                        id: "scene",
+                        label: "Scene",
+                        icon: <Sparkles size={15} />,
+                        attrs: { "data-page-scene-tab": "" },
+                      },
+                      {
+                        id: "settings",
+                        label: "Settings",
+                        icon: <SlidersHorizontal size={15} />,
+                        attrs: { "data-page-settings": "" },
+                      },
+                    ]}
+                    value={tab}
+                    onChange={setTab}
+                  />
+                </div>
+              ) : (
+                <span className="flex-1 pl-3 text-[15px] font-medium text-ink">Settings</span>
+              )}
+              <CloseButton label="Close the scenes" onClick={() => onOpen(false)} />
+            </div>
             {/* its body fades at each end as the lists' do (PageTabs' PANEL_BODY) */}
             <div className={PANEL_BODY}>
               {showingTab === "scene" && (
@@ -213,10 +229,30 @@ export function ScenePanel({
                 </>
               )}
               {showingTab === "settings" && (
-                <div data-page-scene-settings className="px-3 pt-1 pb-1">
-                  <SyncRow host="display" sleeveOnly={!scenes} touch lyrics />
+                <div
+                  data-page-scene-settings
+                  // every row padded alike, its sentence as far from the rule under it as the next
+                  // row's label is from the rule over it; trimmed only at the panel's two ends (the
+                  // first row's top, the last row's foot): trimmed as the last of its own group, a
+                  // row's sentence had sat on the rule
+                  className="px-3 pt-1 pb-1 [&>:first-child>[data-setting-line]:first-child]:pt-1 [&>:last-child>[data-setting-line]:last-child]:pb-1"
+                >
+                  {/* most used first: what is shown, then this screen's own rows (its controls
+                      and keeping it on), then the scenes' look, then the way back to the app's */}
+                  <SyncRow host="display" sleeveOnly={!scenes} touch lyrics part="shown" />
+                  {extra}
+                  <SyncRow host="display" sleeveOnly={!scenes} touch part="look" />
+                  {/* a strip between two rules (the rows' above, the screen's own controls'
+                      below), padded as a touch row is on both sides so the button sits evenly */}
                   {keptHere && (
-                    <div className="border-t border-edge pt-3.5 pb-1">
+                    <div className="border-t border-edge py-3.5">
+                      {/* what the button undoes: a setting changed on a screen is its own */}
+                      <p
+                        data-page-app-settings-line
+                        className="mb-2.5 text-[13px] leading-snug text-faint"
+                      >
+                        Settings changed here apply to this screen only.
+                      </p>
                       <HeaderChip
                         type="button"
                         data-page-app-settings
@@ -227,7 +263,6 @@ export function ScenePanel({
                       </HeaderChip>
                     </div>
                   )}
-                  {extra}
                 </div>
               )}
             </div>

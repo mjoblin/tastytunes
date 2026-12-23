@@ -1,6 +1,11 @@
-import { nativeImage } from "electron";
+import { join } from "node:path";
+import { app, nativeImage } from "electron";
 import { playAlbumKey, playKey, type RecentTrack } from "@shared/model";
-import { DiskCache } from "./diskCache";
+import { isDeviceArt } from "@shared/artUrl";
+import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
+import { framePlay, passingPlay } from "@shared/passingPlay";
+import { DiskCache, registerCache } from "./diskCache";
+import { EntryStore } from "./entryStore";
 import { fetchPicture } from "./artFetch";
 
 /**
@@ -17,29 +22,66 @@ import { fetchPicture } from "./artFetch";
  * Library art (the media server's) and radio art (Airable's logos) are
  * durable URLs and are never captured.
  */
-const cache = new DiskCache<string>("recentart", 600);
+/** The log's thumbnails kept: about 8 KB each, one file. */
+export const THUMBS_MAX = 600;
+const cache = new DiskCache<string>("recentart", THUMBS_MAX);
 const THUMB = 160;
 /** The same capture at hero size, for the Now Playing tile and display mode
  *  when the streamer's URL has died (2026-09-06: an AirPlay cover's URL
  *  answered 500 for the whole track after an app restart while the Evo's own
- *  display showed it). Few and larger: 48 × ~80 KB. */
-const covers = new DiskCache<string>("recentcover", 48);
+ *  display showed it). One for every play the log keeps a thumbnail for, about
+ *  60 KB each (36 MB in all), EACH IN ITS OWN FILE (lookups/entryStore): one
+ *  file of 48 had been rewritten whole on every capture, and a cover kept days
+ *  before was gone when its track played again and the streamer refused it
+ *  (0.18.0-rc.4). No size setting: Settings' cache row shows it and clears it,
+ *  like every lookup cache. The 48 kept in the old file move over on the first
+ *  read. */
+export const COVERS_MAX = THUMBS_MAX;
+const covers = new EntryStore<string, null>({
+  dir: () => join(app.getPath("userData"), "cache"),
+  name: "recentcover",
+  cap: COVERS_MAX,
+  summarize: () => null,
+  legacyFile: "recentcover.json",
+  isValue: (v): v is string => typeof v === "string" && v.startsWith("data:image/"),
+});
+registerCache(covers);
 const COVER = 640;
 const FETCH_MS = 8000;
 /** How long after a track is logged its cover is fetched: past the startup burst, well inside
  *  the time a restart can take the URL away (2026-09-15: three seconds plus the cache's write
  *  delay lost a cover to a restart five seconds after the track began). */
 export const CAPTURE_DELAY_MS = 1000;
-const inflight = new Set<string>();
+/** The asks again while a capture has not landed and its play is still the latest: the streamer can
+ *  refuse a passing cover for a whole track while its own display shows it, and may come good
+ *  partway through. Each a wait after the last ask ended; TASTYTUNES_RECAPTURE_MS (commas) for the
+ *  suite, which cannot wait minutes. */
+export const RECAPTURE_MS: readonly number[] = (
+  process.env["TASTYTUNES_RECAPTURE_MS"]?.split(",").map(Number) ?? [15_000, 30_000, 60_000]
+).filter((n) => Number.isFinite(n) && n > 0);
+const inflight = new Map<string, Promise<boolean>>();
 let onCaptured: ((key: string) => void) | null = null;
 
 export const recentArtKey = (e: Pick<RecentTrack, "title" | "artist" | "album">): string =>
   playKey(e.title, e.artist, e.album);
 
-/** Whose art dies with the session: a titled, non-radio play from any source
- *  but the library. */
-const transient = (e: RecentTrack): boolean =>
-  !e.isRadio && e.sourceId !== "MEDIA_PLAYER" && !!e.title && !!e.artUrl;
+const transient = (e: RecentTrack): boolean => passingPlay(e) && !!e.artUrl;
+
+/** The passing covers a frame names, to hold the moment they arrive (artFetch holdPicture):
+ *  play_state's and now_playing's, on the streamer's own art server, for a passing play; none for
+ *  the library, the radio, or a picture from anywhere else (a durable address). */
+export function passingCovers(
+  ps: ZonePlayState | null,
+  np: ZoneNowPlaying | null,
+  host: string | null,
+): string[] {
+  const md = ps?.metadata ?? null;
+  if (!passingPlay(framePlay(ps, np))) return [];
+  const urls = [md?.art_url, np?.display?.art_url].filter(
+    (u): u is string => !!u && isDeviceArt(u, host),
+  );
+  return [...new Set(urls)];
+}
 
 export function recentArtGet(key: string): string | null {
   return cache.get(key) ?? null;
@@ -62,18 +104,35 @@ export function recentCoverGet(key: string): string | null {
   return covers.get(key) ?? null;
 }
 
+/** A hero-size copy captured for another track of the album (playAlbumKey), the most recently
+ *  used found: a play the streamer would not hand its cover for shows its album's, as the log's
+ *  rows do. */
+export function recentAlbumCoverGet(album: string): string | null {
+  for (const k of covers.keys().reverse()) {
+    if (playAlbumKey(k) !== album) continue;
+    const v = covers.get(k);
+    if (v) return v;
+  }
+  return null;
+}
+
 export function setRecentArtNotifier(fn: (key: string) => void): void {
   onCaptured = fn;
 }
 
-/** Capture a log entry's art while its URL is alive (no-op for durable art,
- *  a known key, or a capture already in flight). Failures leave the icon. */
-export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => boolean): void {
-  if (!transient(e)) return;
+/** Capture a log entry's art while its URL is alive (no-op for durable art or a known key; a
+ *  capture already in flight is joined). Resolves whether the copy is kept: false leaves the
+ *  icon, and the caller may ask again while the play is current (RECAPTURE_MS). */
+export function captureRecentArt(
+  e: RecentTrack,
+  trusted: (hostname: string) => boolean,
+): Promise<boolean> {
+  if (!transient(e)) return Promise.resolve(false);
   const key = recentArtKey(e);
-  if ((cache.has(key) && covers.has(key)) || inflight.has(key)) return;
-  inflight.add(key);
-  void (async () => {
+  if (cache.has(key) && covers.has(key)) return Promise.resolve(true);
+  const running = inflight.get(key);
+  if (running) return running;
+  const capture = (async (): Promise<boolean> => {
     try {
       // through the one picture fetch (lookups/artFetch): every hop checked, capped as it
       // arrives, and in the requests console when it leaves the local network (0.16.0: a bare
@@ -87,11 +146,11 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
       // answers 400 (or 500) for any earlier one. Expected in the ordinary course of a session
       // (the first frame of a new AirPlay track names the previous cover), so not a warning; the
       // row keeps its icon and a later frame's URL gets its own capture.
-      if (!got) return;
+      if (!got) return false;
       const buf = got.bytes;
-      if (buf.length === 0) return;
+      if (buf.length === 0) return false;
       const img = nativeImage.createFromBuffer(buf);
-      if (img.isEmpty()) return; // a format nativeImage cannot read (SVG)
+      if (img.isEmpty()) return false; // a format nativeImage cannot read (SVG)
       const { width } = img.getSize();
       const shown = width > THUMB ? img.resize({ width: THUMB, quality: "good" }) : img;
       cache.set(key, `data:image/jpeg;base64,${shown.toJPEG(82).toString("base64")}`);
@@ -102,13 +161,17 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
       cache.flush();
       covers.flush();
       onCaptured?.(key);
+      return true;
     } catch (err) {
       // a dead or slow URL: the row keeps its icon
       console.warn(`[recentart] capture failed for ${e.artUrl}: ${String(err)}`);
+      return false;
     } finally {
       inflight.delete(key);
     }
   })();
+  inflight.set(key, capture);
+  return capture;
 }
 
 /** The log for the renderer: a transient entry whose picture was captured
@@ -116,7 +179,7 @@ export function captureRecentArt(e: RecentTrack, trusted: (hostname: string) => 
 export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
   let byAlbum: Map<string, string> | null = null;
   return list.map((e) => {
-    if (e.isRadio || e.sourceId === "MEDIA_PLAYER" || !e.title) return e;
+    if (!passingPlay(e)) return e;
     const key = recentArtKey(e);
     const album = playAlbumKey(key);
     // the play's own capture, else its album's (capturesByAlbum)

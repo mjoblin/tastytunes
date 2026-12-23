@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Cog,
   Command,
   Disc3,
@@ -9,7 +10,7 @@ import {
   ListMusic,
   ListOrdered,
   PictureInPicture2,
-  Radio,
+  Bookmark,
   RadioTower,
   Search,
 } from "lucide-react";
@@ -65,6 +66,9 @@ export interface ScreenDef {
  */
 export const NAV_SCREENS: ScreenDef[] = [
   { id: "now-playing", label: "Now Playing", icon: Disc3, key: "N" },
+  // Liner Notes (0.18.0): the sleeve opened flat, right under what it follows. O as in nOtes: L is
+  // a seek key, N Now Playing's
+  { id: "liner-notes", label: "Liner Notes", icon: BookOpen, key: "O" },
   { id: "queue", label: "Queue", icon: ListMusic, key: "Q" },
   // 'S' was held INERT for this screen since 2026-07-24, when Sources moved to
   // 'C' — key quality follows visit frequency, and search will be constant.
@@ -72,7 +76,10 @@ export const NAV_SCREENS: ScreenDef[] = [
   // browse when you do.
   { id: "search", label: "Search", icon: Search, key: "S" },
   { id: "library", label: "Library", icon: Library, key: "I" },
-  { id: "presets", label: "Presets", icon: Radio, key: "P" },
+  // Bookmark (0.18.0; the radio before, from when presets were mostly stations): a preset is a
+  // saved place to go back to, a station, an album or a playlist, and the Radio screen below it
+  // has the radio tower; saving to one is the bookmark with a plus
+  { id: "presets", label: "Presets", icon: Bookmark, key: "P" },
   // 'A' as in plAylists — S is the Search screen's, and P/L are long gone
   // (Presets, and L is a transport seek key). ListOrdered rather than
   // ListMusic: the queue owns that one, and a playlist IS a saved ordering.

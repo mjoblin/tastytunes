@@ -6,7 +6,7 @@ import {
   type SleepAction,
   type SleepTimer,
 } from "./model";
-import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
+import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from "./smoip";
 
 /**
  * CONTROLS ON THE OTHER SCREENS (0.17.0, Display on other screens): what a screen may ask of the
@@ -17,7 +17,9 @@ import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
  *   seek to a point in the playing track (step four, its seconds), a volume step up or down,
  *   playing a track already in the queue (the queue view, step two: view and select), and with
  *   their own switch the controls that start music (step three): a preset, one of the app's
- *   playlists (and stopping one on its way into the queue), Wake, picking up where it left off;
+ *   playlists (and stopping one on its way into the queue), an album of the library from the Liner
+ *   Notes Album tab (0.18.0: the window's Play, or from one of its tracks), Wake, picking up where
+ *   it left off;
  *   and under that switch, standby and the app's own sleep timer (one of the window's lengths or
  *   the end of the track, the action and the fade the app's own settings).
  *   Nothing else is reachable: no level, no queue, preset or playlist edits, no settings.
@@ -25,8 +27,11 @@ import type { QueueListItem, ZoneNowPlaying, ZonePlayState } from "./smoip";
  *   so it draws only what it may do.
  */
 
-/** What a screen may ask for. Play and pause are a TV remote's own keys; the buttons send toggle. */
+/** What a screen may ask for. Play and pause are a TV remote's own keys; the buttons send toggle.
+ *  "ask" only asks the app to allow the screen (the page's Ask to control playback), changing
+ *  nothing; any other verb from a screen not yet allowed asks too, and is not done. */
 export const DISPLAY_VERBS = [
+  "ask",
   "toggle",
   "play",
   "pause",
@@ -34,12 +39,19 @@ export const DISPLAY_VERBS = [
   "previous",
   "stop",
   "seek",
+  "shuffle",
+  "repeat",
   "volumeUp",
   "volumeDown",
+  "mute",
+  "unmute",
   "playQueue",
   "playPreset",
   "playPlaylist",
   "stopPlaylist",
+  "playAlbum",
+  "playFavorite",
+  "playStation",
   "wake",
   "resume",
   "standby",
@@ -51,15 +63,53 @@ export type DisplayVerb = (typeof DISPLAY_VERBS)[number];
 export const isDisplayVerb = (v: unknown): v is DisplayVerb =>
   typeof v === "string" && (DISPLAY_VERBS as readonly string[]).includes(v);
 
+/** The most volume steps one post may carry (volumeUp and volumeDown's `count`): a finger's turn
+ *  between two posts of the ring (display/volumeAsk), never a jump to a level. */
+export const VOLUME_COUNT_MAX = 10;
+
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length. */
+ *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
+ *  (playFavorite); `station`, a station's id in the directory (playStation); `count`, how many
+ *  steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not said). */
 export interface DisplayVerbArgs {
   id?: number;
+  count?: number;
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;
+  album?: DisplayAlbumAsk;
+  favorite?: string;
+  /** A station of the directory by its id there (playStation). */
+  station?: string;
 }
+
+/** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
+ *  holds it, and `from`, the track to start at by its place on the album (1 the first), else the
+ *  album from its start. Main plays only an album its index knows. */
+export interface DisplayAlbumAsk {
+  server: string;
+  id: string;
+  from?: number;
+}
+
+/** An album ask as a screen may send it: a server and an id of plain text of a sane length, and a
+ *  place a whole number from 1. */
+export const isAlbumAsk = (v: unknown): v is DisplayAlbumAsk => {
+  if (typeof v !== "object" || v == null) return false;
+  const a = v as Record<string, unknown>;
+  const text = (x: unknown, max: number): boolean =>
+    typeof x === "string" &&
+    x.length > 0 &&
+    x.length <= max &&
+    ![...x].some((c) => c.charCodeAt(0) < 32);
+  return (
+    text(a.server, 256) &&
+    text(a.id, 1024) &&
+    (a.from === undefined ||
+      (typeof a.from === "number" && Number.isSafeInteger(a.from) && a.from >= 1 && a.from <= 999))
+  );
+};
 
 /** A sleep timer's length as a screen may ask for it: one of the window's (SLEEP_DURATIONS), in
  *  minutes, or "track" for the end of the playing track. */
@@ -67,6 +117,20 @@ export type SleepChoice = number | "track";
 
 export const isSleepChoice = (v: unknown): v is SleepChoice =>
   v === "track" || (typeof v === "number" && SLEEP_DURATIONS.some((d) => d.minutes === v));
+
+/** A favorite's key as a screen may send it (shared/model favoriteKey: its kind and its content,
+ *  a station's address or an album's names, and its copy): plain text of a sane length. Main plays
+ *  only a favorite it holds under that key. */
+export const isFavoriteKey = (v: unknown): v is string =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= 2048 &&
+  ![...v].some((c) => c.charCodeAt(0) < 32);
+
+/** A station's id as a screen may send it: the directory's (a UUID), letters, digits and dashes.
+ *  Main plays only a station a directory answer handed a screen. */
+export const isStationId = (v: unknown): v is string =>
+  typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
 
 /** A playlist's id as a screen may send it: the app's own (a UUID), letters, digits and dashes. */
 export const isPlaylistId = (v: unknown): v is string =>
@@ -85,8 +149,15 @@ export type DisplayControlState = "off" | "ask" | "asking" | "declined" | "allow
 export interface DisplayControl {
   state: DisplayControlState;
   /** The streamer's volume, for a screen allowed to change it, where there is one to change (an
-   *  absolute level in Pre-Amp mode, steps alone on Control Bus); null otherwise. */
-  volume: { percent: number | null; step: number | null } | null;
+   *  absolute level in Pre-Amp mode, steps alone on Control Bus), and the app's volume limit (the
+   *  level it goes no louder than, null for none), and whether it is muted (0.18.0: mute and unmute
+   *  ride on the volume's switch); null otherwise. */
+  volume: {
+    percent: number | null;
+    step: number | null;
+    limit: number | null;
+    muted?: boolean;
+  } | null;
   /** The next track in the queue, by name, for a screen allowed to control; null otherwise or
    *  when the queue doesn't know it. */
   next: { title: string; artist: string | null } | null;
@@ -100,6 +171,20 @@ export interface DisplayControl {
   /** The app's playlists, under the same switch, while the streamer is on (loading one doesn't
    *  wake it); null otherwise. */
   playlists: DisplayPlaylistRow[] | null;
+  /** The queue's shuffle and repeat (0.18.0), for a screen allowed to control while the queue is
+   *  what plays: each as the streamer has it, and whether its source offers it; null otherwise. */
+  modes?: DisplayModes | null;
+  /** The station directory may be browsed and a station played (0.18.0, playStation): under the
+   *  same switch, while the app is connected and its Radio directory is on; absent or false
+   *  otherwise. */
+  radio?: boolean;
+  /** The app's favorites (0.18.0), under the same switch, while the app is connected (a play
+   *  wakes the streamer, as the window's does); null otherwise. Absent from a line before them. */
+  favorites?: DisplayFavoriteRow[] | null;
+  /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
+   *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
+   *  otherwise. */
+  albums?: boolean;
   /** With Presets, playlists and power on, while the streamer isn't playing for the page: "ready", the app is
    *  connected to a streamer in standby, so Wake works; "unreachable", the app isn't connected (in
    *  Cambridge's default Eco standby the streamer leaves the network), so the screen says so and
@@ -160,6 +245,31 @@ export interface DisplayPlaylistRow {
   loading: { done: number; total: number } | null;
 }
 
+/** The queue's shuffle and repeat as a screen sees them (0.18.0): a tap on either steps it the
+ *  window's way, from what the streamer has (shuffle on and off; repeat off, all, one). */
+export interface DisplayModes {
+  shuffle: boolean;
+  repeat: RepeatMode;
+  canShuffle: boolean;
+  canRepeat: boolean;
+}
+
+/** One of the app's favorites as a screen sees it (0.18.0): view and select, no heart taken away
+ *  or given. */
+export interface DisplayFavoriteRow {
+  /** Its key (favoriteKey): the only thing a screen sends back (playFavorite). */
+  key: string;
+  kind: "station" | "album" | "track";
+  /** A station's name, an album's or a track's title. */
+  title: string;
+  /** An album's artist; a track's artist and album; nothing for a station. */
+  detail: string | null;
+  /** A cover, or a station's icon, by the display server's id on the wire. */
+  art: string | null;
+  /** Playing now, by the window's Favorites rule. */
+  playing: boolean;
+}
+
 /** One track of the queue as a screen sees it. */
 export interface DisplayQueueRow {
   /** The streamer's queue id: the only thing a screen sends back (playQueue). */
@@ -187,11 +297,17 @@ export const QUEUE_AFTER = 200;
 export const PRESETS_MAX = 99;
 /** The playlists a screen is sent, at most (the app's own, in their order). */
 export const PLAYLISTS_SENT = 200;
-/** The most pictures one control line can name: the queue's rows, every preset, the playlists. The
+/** The favorites a screen is sent, at most (the newest hearted first, the app's own order). */
+export const FAVORITES_SENT = 300;
+/** The most pictures one control line can name: the queue's rows, every preset, the playlists,
+ *  the favorites. The
  *  display server keeps its picture ids by this (servers/displayServer MAX_ART_IDS): a cap of its
  *  own (200) once fell under a whole queue's 300 rows and dropped covers a screen still showed. */
 export const LINE_PICTURES_MAX =
-  Math.max(QUEUE_ALL, QUEUE_BEFORE + 1 + QUEUE_AFTER) + PRESETS_MAX + PLAYLISTS_SENT;
+  Math.max(QUEUE_ALL, QUEUE_BEFORE + 1 + QUEUE_AFTER) +
+  PRESETS_MAX +
+  PLAYLISTS_SENT +
+  FAVORITES_SENT;
 
 /** The queue a screen is sent: whole up to QUEUE_ALL, else the window around `playId` (from the
  *  start without one). */
@@ -290,8 +406,16 @@ export interface DisplayScreens {
 /**
  * A screen's short code: three digits from its id, the same each time. The page shows it while the
  * screen asks, and the app's prompt and Settings' list show it beside the name, so two screens of
- * one kind (two iPads in Safari) can be told apart. A check by eye, not a secret, and not unique.
+ * one kind (two iPads in Safari) can be told apart: so only where another screen the app knows
+ * shares the name (twinned). A check by eye, not a secret, and not unique.
  */
+/** Whether another of these screens shares this one's name (two iPads in Safari): the one case its
+ *  short code tells anything, so the one case it is shown. */
+export function twinned(id: string, screens: readonly DisplayScreen[]): boolean {
+  const name = screens.find((s) => s.id === id)?.name;
+  return name != null && screens.some((s) => s.id !== id && s.name === name);
+}
+
 export function screenCode(id: string): string {
   const n = Number.parseInt(id.slice(0, 8), 16);
   return String(Number.isFinite(n) ? n % 1000 : 0).padStart(3, "0");
