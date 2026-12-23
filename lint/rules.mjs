@@ -217,6 +217,18 @@ export const ONE_HOME = [
     },
   },
   {
+    // the app's one text field: its look written out at nine fields was nine places to change it
+    id: "field-one-look",
+    selector: "JSXOpeningElement[name.name='input'] Literal[value=/\\bfocus:ring-edge2\\b/]",
+    files: ["^src/renderer/"],
+    allow: [String.raw`/controls/Field\.tsx$`, String.raw`/screens/DeviceScreen\.tsx$`],
+    message: "A text field is controls/Field, its look in one place",
+    bad: {
+      file: `${R}components/library/LibraryMenus.tsx`,
+      code: "const f = <input className='bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2' />;",
+    },
+  },
+  {
     id: "sleep-durations",
     was: "S21",
     selector:

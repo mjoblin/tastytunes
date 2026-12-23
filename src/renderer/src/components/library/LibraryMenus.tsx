@@ -1,3 +1,4 @@
+import { Field } from "@/components/controls/Field";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MediaNode, MediaQueueAction } from "@shared/model";
 import { useStore } from "@/store";
@@ -234,7 +235,7 @@ export function PresetSavePanel({
       {/* inert while the question shows: one answer at a time, so neither the button nor Enter in
           the name field can save to the next free slot under a question about another */}
       <div data-preset-save-head inert={asking != null} className="space-y-2.5">
-        <input
+        <Field
           autoFocus={nameAutoFocus}
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -242,7 +243,7 @@ export function PresetSavePanel({
             if (e.key === "Enter") void commit(nextFree);
           }}
           placeholder="Name (optional)"
-          className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
+          className="w-full px-3 py-1.5 text-[13px]"
         />
         <button
           onClick={() => void commit(nextFree)}

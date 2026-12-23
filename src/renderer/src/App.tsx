@@ -13,6 +13,7 @@ import { useArtLoadable } from "@/hooks/useArtLoadable";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
+import { Field } from "@/components/controls/Field";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { forgetDevice, lastSeenLabel } from "@/lib/devices";
 import { connectTrouble, STILL_TRYING_HINT } from "@/lib/connectTrouble";
@@ -635,13 +636,13 @@ function ConnectGate(): React.JSX.Element {
                 if (ip.trim()) void tt.connect(ip.trim());
               }}
             >
-              <input
+              <Field
                 autoFocus
                 value={ip}
                 onChange={(e) => setIp(e.target.value)}
                 placeholder="Hostname or IP (e.g. 192.168.1.42)"
                 aria-label="Streamer hostname or IP address"
-                className="w-64 bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-2 text-[13px] placeholder:text-faint"
+                className="w-64 px-3 py-2 text-[13px]"
               />
               <button
                 type="submit"

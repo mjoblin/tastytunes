@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { tt } from "@/api";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 import { Switch } from "@/components/controls/Switch";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
@@ -125,7 +126,7 @@ export function NumberField({
   };
 
   return (
-    <input
+    <Field
       type="number"
       min={min}
       max={max}
@@ -137,10 +138,7 @@ export function NumberField({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         else if (e.key === "Escape") setDraft(null);
       }}
-      className={cx(
-        widthClass,
-        "bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] font-mono",
-      )}
+      className={cx(widthClass, "px-3 py-1.5 text-[13px] font-mono")}
     />
   );
 }

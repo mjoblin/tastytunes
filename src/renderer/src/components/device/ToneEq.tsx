@@ -5,6 +5,7 @@ import { useStore } from "@/store";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { ConfirmActions } from "@/components/chrome/Confirm";
 import { Switch } from "@/components/controls/Switch";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 import { keyedValue } from "@/lib/sliderKeys";
 import { raisePace } from "@/lib/volumePace";
@@ -493,7 +494,7 @@ function SaveEqPresetPopover({
       data-eq-save-popover
     >
       <div className="text-[13px] font-medium">Save current EQ as a preset</div>
-      <input
+      <Field
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -501,7 +502,7 @@ function SaveEqPresetPopover({
           if (e.key === "Enter" && canSave) void onSave(trimmed);
         }}
         placeholder="Preset name"
-        className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
+        className="w-full px-3 py-1.5 text-[13px]"
       />
       <ConfirmActions
         verb={replaces ? "Replace" : "Save"}

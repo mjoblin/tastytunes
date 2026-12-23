@@ -6,6 +6,7 @@ import { PopoverCard } from "@/components/chrome/Overlay";
 import { PresetFace } from "@/components/presets/PresetFace";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 import { Switch } from "@/components/controls/Switch";
 import { HeaderChip, PrimaryButton } from "@/components/chrome/Chrome";
@@ -160,14 +161,14 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                 and a controlled value would snap the field back between the
                 two keystrokes, so only the second of the two digits would
                 change. Complete values commit on change. */}
-            <input
+            <Field
               type="time"
               key={s.id}
               defaultValue={s.time}
               onChange={(e) => {
                 if (e.target.value) update(s.id, { time: e.target.value });
               }}
-              className="bg-bg rounded-lg ring-1 ring-edge px-2.5 py-1.5 text-[14px] font-mono outline-none focus:ring-edge2"
+              className="px-2.5 py-1.5 text-[14px] font-mono"
             />
             <Segmented<Schedule["action"]>
               value={s.action}
