@@ -11,6 +11,10 @@ export interface Service {
   where: "lan" | "internet" | "either";
   /** The hosts an internet service is reached at, as PRIVACY.md names them. */
   hosts?: readonly string[];
+  /** What an internet service is asked for: the rows of PRIVACY.md's table that name its hosts, by
+   *  their first column. A second use of a service is a second row, held both ways by
+   *  services.test (one host once had let a new use go unlisted). */
+  uses?: readonly string[];
   /** What it is sent, in the reader's words. */
   sent: string;
 }
@@ -29,50 +33,75 @@ export const SERVICES = {
   lrclib: {
     where: "internet",
     hosts: ["lrclib.net"],
+    uses: ["Lyrics"],
     sent: "the playing track's title, artist, album and duration",
   },
   musicbrainz: {
     where: "internet",
     hosts: ["musicbrainz.org"],
+    uses: ["Liner notes", "Album matching", "Artist photos", "Missing album art"],
     sent: "artist and album names, a CD's release, and the codes in your files' tags",
   },
   wikidata: {
     where: "internet",
     hosts: ["wikidata.org"],
+    uses: ["Liner notes", "Artist photos", "Related artists"],
     sent: "an artist's or album's MusicBrainz link, and an artist's Wikidata identifier when the Liner Notes screen asks who names them as an influence",
   },
-  wikipedia: { where: "internet", hosts: ["wikipedia.org"], sent: "an article's title" },
+  wikipedia: {
+    where: "internet",
+    hosts: ["wikipedia.org"],
+    uses: ["Liner notes", "Artist photos"],
+    sent: "an article's title",
+  },
   commons: {
     where: "internet",
     hosts: ["commons.wikimedia.org", "upload.wikimedia.org", "thumb.wikimedia.org"],
+    uses: [
+      "Artist photos",
+      "Related artists",
+      "Picture suggestions",
+      "Artist logos",
+      "Photo credits",
+    ],
     sent: "an artist's name, when you look for a picture of them, their logo's file name, when you open their page or the Artist tab, and their photo's file name, when the Gallery shows it",
   },
   fanart: {
     where: "internet",
     hosts: ["fanart.tv"],
+    uses: ["Artist logos", "fanart.tv photos, logos, backdrops and disc art"],
     sent: "an artist's MusicBrainz identifier, with your key, when you open their page, the Artist tab or the Liner Notes screen on one of their albums, or look for a picture of them",
   },
   discogs: {
     where: "internet",
     hosts: ["discogs.com"],
+    uses: ["Edition details"],
     sent: "an album's barcode or catalog number, with your token, when the Liner Notes screen opens on an album matched to its exact release",
   },
   caa: {
     where: "internet",
     hosts: ["coverartarchive.org", "archive.org"],
+    uses: ["Missing album art"],
     sent: "an album's MusicBrainz identifier",
   },
   "radio-browser": {
     where: "internet",
     hosts: ["radio-browser.info"],
+    uses: ["Radio directory"],
     sent: "your station searches",
   },
   listenbrainz: {
     where: "internet",
     hosts: ["listenbrainz.org"],
+    uses: ["Related artists", "Scrobbles"],
     sent: "your listens, with your token, and an artist's MusicBrainz identifier when the Liner Notes screen shows who their listeners also play",
   },
-  github: { where: "internet", hosts: ["github.com"], sent: "a request for the latest release" },
+  github: {
+    where: "internet",
+    hosts: ["github.com"],
+    uses: ["Update check"],
+    sent: "a request for the latest release",
+  },
 } as const satisfies Record<string, Service>;
 
 export type ServiceId = keyof typeof SERVICES;
