@@ -1,9 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Chip } from "@/components/chrome/Chrome";
-import { POPOVER_CARD } from "@/components/chrome/Overlay";
-import { PopoverChrome } from "@/hooks/usePopover";
-import { moveAmongItems, useMenuKeys } from "@/hooks/useMenuKeys";
+import { AnchoredItem, AnchoredList } from "@/components/controls/AnchoredList";
 import { cx, fmtCount } from "@/lib/format";
 
 /**
@@ -77,8 +75,6 @@ export function PickerPill({
 }): React.JSX.Element | null {
   const [open, setOpen] = useState(false);
   const labelRef = useRef<HTMLSpanElement | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
-  useMenuKeys(open, listRef);
   const [truncated, setTruncated] = useState(false);
   const active = value ? options.find((o) => o.value === value) : null;
   const shown = active ? active.label : neutral;
@@ -144,73 +140,47 @@ export function PickerPill({
         </Chip>
       )}
       {open && (
-        <>
-          <PopoverChrome onClose={() => setOpen(false)} />
-          <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
-          {/* tall enough for Radio's eleven genre rows whole (at 18rem its last three scrolled),
-              held to the window in a short one */}
-          <div
-            ref={listRef}
-            tabIndex={-1}
-            onKeyDown={moveAmongItems}
-            data-lens-picker-popover={id}
-            className={cx(
-              "absolute top-full mt-1.5 z-30 w-56 max-h-[min(24rem,60vh)] overflow-y-auto outline-none",
-              choice ? "right-0" : "left-0",
-              POPOVER_CARD,
-              "p-1.5 space-y-0.5",
-            )}
-          >
-            {!choice && (
-              <button
-                data-lens-chip={clearLabel}
-                aria-current={value === null || undefined}
-                onClick={() => {
-                  onChange(null);
-                  setOpen(false);
-                }}
-                className={cx(
-                  "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[13px] transition-colors",
-                  value === null
-                    ? "text-accent bg-accentdim"
-                    : "text-dim hover:text-ink hover:bg-veil",
-                )}
-              >
-                <span className="min-w-0 flex-1 truncate">{clearLabel}</span>
-                {clearCount != null && (
-                  <span className="font-mono text-[10.5px] text-faint tabular-nums">
-                    {fmtCount(clearCount)}
-                  </span>
-                )}
-              </button>
-            )}
-            {options.map((o) => (
-              <button
-                key={o.value}
-                data-lens-chip={o.label}
-                aria-current={value === o.value || undefined}
-                onClick={() => {
-                  onChange(choice ? o.value : value === o.value ? null : o.value);
-                  setOpen(false);
-                }}
-                className={cx(
-                  "w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[13px] transition-colors",
-                  value === o.value
-                    ? "text-accent bg-accentdim"
-                    : "text-dim hover:text-ink hover:bg-veil",
-                )}
-              >
-                <span className="min-w-0 flex-1 truncate">{o.label}</span>
-                {o.count != null && (
-                  <span className="font-mono text-[10.5px] text-faint tabular-nums">
-                    {fmtCount(o.count)}
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </>
+        <AnchoredList
+          side={choice ? "right" : "left"}
+          onClose={() => setOpen(false)}
+          attrs={{ "data-lens-picker-popover": id }}
+          // tall enough for Radio's eleven genre rows whole (at 18rem its last three scrolled),
+          // held to the window in a short one
+          className="max-h-[min(24rem,60vh)] overflow-y-auto"
+        >
+          {!choice && (
+            <AnchoredItem
+              current={value === null}
+              label={clearLabel}
+              end={count(clearCount)}
+              attrs={{ "data-lens-chip": clearLabel }}
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+            />
+          )}
+          {options.map((o) => (
+            <AnchoredItem
+              key={o.value}
+              current={value === o.value}
+              label={o.label}
+              end={count(o.count)}
+              attrs={{ "data-lens-chip": o.label }}
+              onClick={() => {
+                onChange(choice ? o.value : value === o.value ? null : o.value);
+                setOpen(false);
+              }}
+            />
+          ))}
+        </AnchoredList>
       )}
     </div>
   );
 }
+
+/** How many a row would show, at its end. */
+const count = (n: number | undefined): React.ReactNode =>
+  n != null && (
+    <span className="font-mono text-[10.5px] text-faint tabular-nums">{fmtCount(n)}</span>
+  );
