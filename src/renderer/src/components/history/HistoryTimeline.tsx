@@ -679,7 +679,7 @@ export function HistoryTimeline({
           onClick={() => setMem({ listensOnly: !mem.listensOnly })}
           data-history-listens-only={mem.listensOnly ? "on" : "off"}
           data-tip={`${LISTEN_DEFINITION} Hides the partial plays.`}
-          className="no-drag tip-bottom tip-wide tip-end motion-safe:active:scale-95"
+          className="tip-bottom tip-wide tip-end motion-safe:active:scale-95"
         >
           Listens only
         </Chip>

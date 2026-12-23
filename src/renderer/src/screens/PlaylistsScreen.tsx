@@ -573,7 +573,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                         : "Replace the queue with this playlist"
                     }
                     aria-label={mine ? "Stop loading playlist" : "Play playlist"}
-                    className="no-drag tip-bottom relative overflow-hidden flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
+                    className="tip-bottom relative overflow-hidden flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
                   >
                     {mine && (
                       <span
@@ -605,7 +605,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       onClick={() => setRenaming(selected.id)}
                       data-tip="Rename"
                       aria-label="Rename playlist"
-                      className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                      className="tip-bottom p-2 motion-safe:active:scale-90"
                     >
                       <Pencil size={16} />
                     </HeaderChip>
@@ -639,7 +639,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       }
                       data-tip="Delete playlist"
                       aria-label="Delete playlist"
-                      className="no-drag tip-bottom tip-end p-2 motion-safe:active:scale-90"
+                      className="tip-bottom tip-end p-2 motion-safe:active:scale-90"
                     >
                       <Trash2 size={16} />
                     </HeaderChip>

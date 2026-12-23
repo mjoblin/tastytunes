@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 
 /** A second screen's round button at a finger's size (44 px): the ringed disc the close is, and
  *  the buttons beside it in a panel's header (display/PageList), so they read as one set. */
@@ -16,8 +16,8 @@ export const PAGE_DISC =
  * NOT for destructive per-row "remove" x's (e.g. queue rows) — those keep
  * their own alert-colored idiom so a delete never looks like a dismiss.
  *
- * `className` carries positioning/tooltip extras (e.g. `no-drag`, the
- * `tip-*` classes, absolute placement); `tip` sets the tooltip text.
+ * `className` carries positioning/tooltip extras (the `tip-*`
+ * classes, absolute placement); `tip` sets the tooltip text.
  *
  * ON A SECOND SCREEN (0.18.0) it is touched, not clicked: a finger's size (44 px), a ringed disc
  * that reads over a picture or inside a panel alike, the one close every surface there uses (the
@@ -44,7 +44,7 @@ export function CloseButton({
   /** Data attributes for a surface's own close (a test's handle). */
   attrs?: Record<`data-${string}`, string>;
 }): React.JSX.Element {
-  if (onDisplayPage())
+  if (touchSized())
     return (
       <button
         type="button"

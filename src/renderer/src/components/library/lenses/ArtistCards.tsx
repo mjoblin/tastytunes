@@ -1,11 +1,10 @@
-import { Fragment, useEffect, useMemo, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import type { MediaNode } from "@shared/model";
 import { ContainerCard } from "@/components/library/LibraryCards";
 import { type LensActions } from "./lensShared";
 import { type LensArtist } from "./useLensIndex";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { SortBreak } from "./SortBreak";
-import { cardRows, stepInRows } from "./cardRows";
 import { letterAlong, litMark, railMarks } from "./railMarks";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { useHeight } from "@/hooks/useWidth";
@@ -198,7 +197,7 @@ export function ArtistCards({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const windowed = artists.length > WINDOW_CARDS_ABOVE;
   const revealAt = reveal ? artists.findIndex((a) => a.key === reveal) : -1;
-  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow } =
+  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow, step } =
     useCardGrid({
       scrollRef,
       count: artists.length,
@@ -233,17 +232,10 @@ export function ArtistCards({
   // FROM THE KEYBOARD (0.14.0): the cards' four arrows; Enter is a card's click
   // (the artist's page), "." its More menu
   // with Recently added's break the rows aren't all full: the arrows step by the grid's own rows
-  const rowsOfGrid = useMemo(
-    () => cardRows(artists.length, cols, breakAt),
-    [artists.length, cols, breakAt],
-  );
   const keys = useListKeys({
     count: artists.length,
     columns: cols,
-    step:
-      rowsOfGrid.headedRow != null
-        ? (key, at) => stepInRows(key, at, artists.length, rowsOfGrid)
-        : undefined,
+    step,
     onEnter: (i) => {
       const a = artists[i];
       if (a) onOpenArtistPage?.(a.name);

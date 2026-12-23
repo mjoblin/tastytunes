@@ -16,7 +16,7 @@ import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
@@ -116,6 +116,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       }),
     [tabs, tab, setLinerTab],
   );
+  const touch = touchSized();
   return (
     <div
       className="@container h-full flex flex-col"
@@ -127,12 +128,12 @@ export function LinerNotesScreen(): React.JSX.Element {
         className={cx(
           "drag-region flex flex-wrap items-center pb-4",
           // on a second screen spaced as every head on the page, in the window as its toolbars
-          onDisplayPage() ? SHEET_HEAD_GAP : GAP_BETWEEN,
+          touch ? SHEET_HEAD_GAP : GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
           // in the window the head as wide as the panel under it (820 px and its gutters), the find
           // ending where the panel does, as a second screen's head does
-          onDisplayPage()
+          touch
             ? cx(SHEET_HEAD_TOP, headerGutterOnPage)
             : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
         )}
@@ -163,10 +164,10 @@ export function LinerNotesScreen(): React.JSX.Element {
           data-liner-header-end
           className={cx(
             "ml-auto flex min-w-0 flex-1 items-center justify-end gap-2",
-            onDisplayPage() ? "basis-60" : "basis-48",
+            touch ? "basis-60" : "basis-48",
           )}
         >
-          <LinerFind className={cx("flex-1", onDisplayPage() ? "max-w-72" : "max-w-56")} />
+          <LinerFind className={cx("flex-1", touch ? "max-w-72" : "max-w-56")} />
           {subject && <FollowMark subject={subject} />}
         </div>
       </header>
@@ -217,13 +218,13 @@ function NothingToFollow(): React.JSX.Element {
  *  the filled mark dim, the last thing played shown. Its words a tip and its label. */
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const page = onDisplayPage();
+  const touch = touchSized();
   // the find's height and corners beside it: a finger's size and round on a second screen
   const mark = cx(
     "grid shrink-0 place-items-center ring-1 tip-bottom tip-end",
-    page ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
+    touch ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
   );
-  const size = page ? 19 : 15;
+  const size = touch ? 19 : 15;
   if (subject.held)
     return (
       <button
@@ -455,7 +456,7 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
 /** The screen's sides: the window's gutter, and on a second screen (wider than the window's
  *  column, read from further away) the same column centered, the header over it, rather than the
  *  text stretched to lines too long to read. */
-const gutter = (): string => (onDisplayPage() ? SHEET_COLUMN : "px-8");
+const gutter = (): string => (touchSized() ? SHEET_COLUMN : "px-8");
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
 const headerGutterOnPage = SHEET_HEAD_COLUMN;
 

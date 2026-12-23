@@ -6,7 +6,7 @@ import { analyzedKeys } from "@/lib/audioAnalysis";
 import { useStore } from "@/store";
 import { cx, fmtTime } from "@/lib/format";
 import { playTrackAt } from "@/lib/mediaActions";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -38,12 +38,12 @@ export function AlbumRidge({
   const [picked, setPicked] = useState<{ album: string; row: number } | null>(null);
   const maskId = useId().replace(/[^\w-]/g, "");
   // a finger's rows on a second screen, the window's own in the window
-  const page = onDisplayPage();
+  const touch = touchSized();
   // each line's drawing worked out once for the album (a hover redraws, these stay)
-  const shape = useMemo(() => (lines ? ridgeShape(lines, ridgeSize(page)) : null), [lines, page]);
+  const shape = useMemo(() => (lines ? ridgeShape(lines, ridgeSize(touch)) : null), [lines, touch]);
   if (!ridgeDrawn(copy, lines) || !shape) return null;
   const n = copy.tracks.length;
-  const { ROW, AMP, TOP, LABEL } = ridgeSize(page);
+  const { ROW, AMP, TOP, LABEL } = ridgeSize(touch);
   const H = TOP + n * ROW + AMP / 2;
   const { rise } = shape;
   const chosen = picked?.album === copy.album.id ? picked.row : null;
@@ -247,10 +247,10 @@ const W = 1000;
  *  the row above and no further, where at 40 on 17 it ran beside the names of the tracks two rows
  *  up), the space above the first line for its peaks, and the names' size: a finger's rows on a
  *  second screen. */
-function ridgeSize(page: boolean): { ROW: number; AMP: number; TOP: number; LABEL: number } {
-  const ROW = page ? 24 : 17;
+function ridgeSize(touch: boolean): { ROW: number; AMP: number; TOP: number; LABEL: number } {
+  const ROW = touch ? 24 : 17;
   const AMP = Math.round(ROW * 1.5);
-  return { ROW, AMP, TOP: AMP - ROW + 6, LABEL: page ? 13 : 11.5 };
+  return { ROW, AMP, TOP: AMP - ROW + 6, LABEL: touch ? 13 : 11.5 };
 }
 
 /** Each measured line's path and the area under it down to its row's foot (null for a track not

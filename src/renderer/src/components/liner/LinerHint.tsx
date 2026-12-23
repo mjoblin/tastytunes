@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { hideHint, type LinerHintId } from "@shared/linerHints";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { hidePageHint, pageHintsHidden } from "@/display/pageSettings";
 
 /** What each hint asks, around the way to Settings › Connections. */
@@ -39,6 +39,7 @@ export function LinerHint({
   after?: string;
 }): React.JSX.Element | null {
   const page = onDisplayPage();
+  const touch = touchSized();
   const hidden = useStore((s) => s.settings.linerHintsHidden);
   const saveSettings = useStore((s) => s.saveSettings);
   const jumpToSettingsTab = useStore((s) => s.jumpToSettingsTab);
@@ -56,7 +57,7 @@ export function LinerHint({
     <div
       className={cx(
         "flex items-start gap-2 border-t border-edge pt-3 text-faint",
-        page ? "text-[14px]" : "text-[12px]",
+        touch ? "text-[14px]" : "text-[12px]",
       )}
       data-liner-hint={id}
     >
@@ -82,10 +83,10 @@ export function LinerHint({
         data-tip="Hide this hint"
         className={cx(
           "tip-top shrink-0 rounded-md text-faint hover:text-ink hover:bg-veil2 transition-colors",
-          page ? "grid h-11 w-11 place-items-center -my-2.5 -mr-2" : "p-1 -my-1",
+          touch ? "grid h-11 w-11 place-items-center -my-2.5 -mr-2" : "p-1 -my-1",
         )}
       >
-        <X size={page ? 16 : 13} />
+        <X size={touch ? 16 : 13} />
       </button>
     </div>
   );

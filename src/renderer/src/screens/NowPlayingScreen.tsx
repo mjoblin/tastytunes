@@ -367,7 +367,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               data-np-heart={heartActive ? "on" : "off"}
               aria-pressed={heartActive}
               className={cx(
-                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
+                "pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
                 heartActive ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
               )}
             >
@@ -381,7 +381,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               aria-label="Current lyric line"
               aria-pressed={lyricsLine}
               className={cx(
-                "no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full motion-safe:active:scale-90 transition-all",
+                "pointer-events-auto tip-bottom tip-end p-2 rounded-full motion-safe:active:scale-90 transition-all",
                 switchLook(lyricsLine, "faint"),
               )}
             >
@@ -403,7 +403,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               data-tip="Open in Liner Notes"
               aria-label="Open in Liner Notes"
               data-np-liner
-              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+              className="pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
             >
               <BookOpen size={16} />
             </button>
@@ -413,7 +413,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               onClick={() => setLyricsOpen(true)}
               data-tip="Lyrics"
               aria-label="Lyrics"
-              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+              className="pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
             >
               <MicVocal size={16} />
             </button>
@@ -425,7 +425,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               onClick={() => setStreamOpen(true)}
               data-tip="Stream"
               aria-label="Stream"
-              className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+              className="pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
             >
               <Activity size={16} />
             </button>
@@ -437,7 +437,7 @@ export function NowPlayingScreen(): React.JSX.Element {
           onClick={() => setDisplayMode(true)}
           data-tip="Full-screen display mode (F)"
           aria-label="Full-screen display mode (F)"
-          className="no-drag pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+          className="pointer-events-auto tip-bottom tip-end p-2 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
         >
           <Maximize2 size={16} />
         </button>

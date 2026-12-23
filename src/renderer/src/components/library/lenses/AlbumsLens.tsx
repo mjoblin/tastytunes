@@ -12,7 +12,6 @@ import {
 } from "@shared/model";
 import { useWindowedList } from "@/hooks/useWindowedList";
 import { SORT_BREAK_H, SortBreak } from "./SortBreak";
-import { cardRows, stepInRows } from "./cardRows";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { cx, fmtAdded, matchesFilter, fmtCount } from "@/lib/format";
@@ -263,7 +262,7 @@ export function AlbumsLens({
   // the cards' geometry, windowing and the spot a trip away left: useCardGrid (one home since
   // 0.13.0 round 12, the Artists lens's cards). Past WINDOW_TILES_ABOVE tiles it windows.
   const windowed = cards && tiles.length > WINDOW_TILES_ABOVE;
-  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow } =
+  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow, step } =
     useCardGrid({
       scrollRef: gridRef,
       count: tiles.length,
@@ -297,18 +296,11 @@ export function AlbumsLens({
   // FROM THE KEYBOARD (0.14.0): one Tab stop, the arrows through the rows or the
   // cards, Enter opens the album, "." its More menu; a windowed list renders the current one
   // with a break the rows aren't all full: the arrows step by the grid's own rows
-  const rowsOfGrid = useMemo(
-    () => cardRows(tiles.length, cols, breakAt),
-    [tiles.length, cols, breakAt],
-  );
   const keys = useListKeys({
     count: tiles.length,
     picked: selA.size === 0 ? null : (i) => selA.has(tileKeys[i]),
     columns: cards ? cols : undefined,
-    step:
-      cards && rowsOfGrid.headedRow != null
-        ? (key, at) => stepInRows(key, at, tiles.length, rowsOfGrid)
-        : undefined,
+    step: cards ? step : undefined,
     onEnter: (i) => {
       const t = tiles[i];
       if (t) actions.openAlbum(t.node);

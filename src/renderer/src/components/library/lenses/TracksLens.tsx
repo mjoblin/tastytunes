@@ -500,7 +500,7 @@ export function TracksLens({
                 data-lens-play-these
                 disabled={theseState !== "live"}
                 onClick={() => actions.queueTracks(shown, "replace")}
-                className="no-drag tip-bottom flex items-center gap-1.5 h-8 px-3 text-[12.5px] rounded-r-none"
+                className="tip-bottom flex items-center gap-1.5 h-8 px-3 text-[12.5px] rounded-r-none"
               >
                 <Play size={13} fill="currentColor" /> Play these
                 {narrowed && shown.length > 0 ? ` ${fmtCount(shown.length)}` : ""}
@@ -510,7 +510,7 @@ export function TracksLens({
                 aria-label="More for these tracks"
                 disabled={theseState !== "live"}
                 onClick={(e) => setTheseMenu(menuAt(e))}
-                className="no-drag flex items-center h-8 px-2 rounded-l-none border-l border-bg/25 shadow-none"
+                className="flex items-center h-8 px-2 rounded-l-none border-l border-bg/25 shadow-none"
               >
                 <ChevronDown size={14} />
               </PrimaryButton>

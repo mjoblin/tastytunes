@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 import { Segmented } from "@/components/controls/Segmented";
 import { artSrc } from "@/lib/artSrc";
 import { useWidth } from "@/hooks/useWidth";
@@ -104,7 +104,7 @@ export function BandChart({
         {!solo && (
           <Segmented<"member" | "instrument">
             className="w-fit"
-            size={onDisplayPage() ? "mid" : "md"}
+            size={touchSized() ? "mid" : "md"}
             value={by}
             onChange={(k) => void saveSettings({ linerBandChartBy: k })}
             options={[

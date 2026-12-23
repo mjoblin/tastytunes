@@ -211,7 +211,7 @@ export function Nav(): React.JSX.Element {
           aria-label={
             update ? `v${update.version} available. Click for Updates.` : "About TastyTunes"
           }
-          className="no-drag relative inline-block align-top font-wordmark font-bold text-[21px] leading-none tracking-tight cursor-pointer"
+          className="relative inline-block align-top font-wordmark font-bold text-[21px] leading-none tracking-tight cursor-pointer"
         >
           {collapsed ? (
             <>
@@ -243,7 +243,7 @@ export function Nav(): React.JSX.Element {
             data-tip={`v${update.version} available. Click for Updates.`}
             aria-label={`v${update.version} available. Click for Updates.`}
             className={cx(
-              "no-drag inline-flex items-center rounded-full bg-golddim text-gold px-[5px] py-[1.5px] text-[8.5px] font-semibold leading-none tracking-wide motion-safe:hover:scale-105 hover:bg-gold/25 transition-[background-color,scale]",
+              "inline-flex items-center rounded-full bg-golddim text-gold px-[5px] py-[1.5px] text-[8.5px] font-semibold leading-none tracking-wide motion-safe:hover:scale-105 hover:bg-gold/25 transition-[background-color,scale]",
               // collapsed: tucked under the tt
               collapsed
                 ? "absolute top-[67px] left-1/2 -translate-x-1/2"
@@ -262,7 +262,7 @@ export function Nav(): React.JSX.Element {
             onClick={() => void tt.disconnect()}
             data-tip="You're in the demo. Click to exit."
             aria-label="Exit demo"
-            className="no-drag tip-bottom z-[70] ml-2 align-[3px] px-1.5 py-0.5 rounded-md ring-1 ring-gold/40 bg-golddim font-mono text-[9px] uppercase tracking-widest text-gold hover:brightness-110 motion-safe:active:scale-95 transition-all"
+            className="tip-bottom z-[70] ml-2 align-[3px] px-1.5 py-0.5 rounded-md ring-1 ring-gold/40 bg-golddim font-mono text-[9px] uppercase tracking-widest text-gold hover:brightness-110 motion-safe:active:scale-95 transition-all"
           >
             demo
           </button>

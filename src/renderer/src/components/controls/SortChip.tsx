@@ -38,7 +38,7 @@ export function SortChip<T extends string>({
         data-tip="Sort"
         aria-label="Sort"
         onClick={() => setOpen((o) => !o)}
-        className="no-drag tip-bottom p-2"
+        className="tip-bottom p-2"
       >
         <ArrowUpDown size={16} />
       </HeaderChip>

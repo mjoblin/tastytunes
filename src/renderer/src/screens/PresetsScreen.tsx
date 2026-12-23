@@ -340,7 +340,7 @@ export function PresetsScreen(): React.JSX.Element {
               data-tip="Scroll to the playing preset"
               aria-label="Scroll to the playing preset"
               onClick={() => scrollToPlaying(true)}
-              className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+              className="tip-bottom p-2 motion-safe:active:scale-90"
             >
               <Crosshair size={16} />
             </HeaderChip>
@@ -349,7 +349,7 @@ export function PresetsScreen(): React.JSX.Element {
               data-tip={followPresets ? "Auto-follow: on" : "Auto-follow: off"}
               aria-label={followPresets ? "Auto-follow: on" : "Auto-follow: off"}
               onClick={() => void setFollowPresets(!followPresets)}
-              className="no-drag tip-bottom p-2"
+              className="tip-bottom p-2"
             >
               <Footprints size={16} />
             </HeaderChip>

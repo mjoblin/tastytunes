@@ -6,7 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -32,7 +32,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
   const index = useLensIndex(pools ?? NO_POOLS);
   const found = useMemo(() => findInLibrary(index, typed), [index, typed]);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const page = onDisplayPage();
+  const touch = touchSized();
   // a press outside closes the list (the field keeps what was typed)
   useEffect(() => {
     if (!open) return;
@@ -74,7 +74,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       }}
     >
       <FilterInput
-        size={page ? "touch" : "md"}
+        size={touch ? "touch" : "md"}
         fill
         counted={false}
         placeholder="Find an artist or album"
@@ -96,7 +96,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
             "absolute top-full z-30 mt-2 max-h-[min(28rem,70vh)] overflow-y-auto rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
             // a screen's the field's own width (a phone's field wraps to the left, and a list
             // hung from its right edge ran off the screen); the window's under the field's right
-            page ? "inset-x-0" : "right-0 w-80",
+            touch ? "inset-x-0" : "right-0 w-80",
           )}
         >
           {!any ? (
@@ -110,7 +110,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
                 <ArtistResult
                   key={a.key}
                   artist={a}
-                  page={page}
+                  touch={touch}
                   onPick={() => pick({ artist: a.name })}
                 />
               ))}
@@ -119,7 +119,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
                 <AlbumResult
                   key={`${a.serverUdn ?? ""}|${a.id}`}
                   album={a}
-                  page={page}
+                  touch={touch}
                   onPick={() => pick({ album: a })}
                 />
               ))}
@@ -135,19 +135,19 @@ function Heading({ children }: { children: React.ReactNode }): React.JSX.Element
   return <div className="microlabel px-2.5 pb-1 pt-2 text-dim first:pt-1">{children}</div>;
 }
 
-const ROW = (page: boolean): string =>
+const ROW = (touch: boolean): string =>
   cx(
     "flex w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-veil2 [-webkit-tap-highlight-color:transparent]",
-    page ? "h-14" : "h-11",
+    touch ? "h-14" : "h-11",
   );
 
 function ArtistResult({
   artist,
-  page,
+  touch,
   onPick,
 }: {
   artist: LensArtist;
-  page: boolean;
+  touch: boolean;
   onPick(): void;
 }): React.JSX.Element {
   const picture = useArtistPicture(artist.name) ?? artist.artUrl;
@@ -157,7 +157,7 @@ function ArtistResult({
       role="option"
       aria-selected={false}
       onClick={onPick}
-      className={ROW(page)}
+      className={ROW(touch)}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-veil ring-1 ring-edge">
         <ArtImage
@@ -176,11 +176,11 @@ function ArtistResult({
 
 function AlbumResult({
   album,
-  page,
+  touch,
   onPick,
 }: {
   album: MediaNode;
-  page: boolean;
+  touch: boolean;
   onPick(): void;
 }): React.JSX.Element {
   return (
@@ -189,7 +189,7 @@ function AlbumResult({
       role="option"
       aria-selected={false}
       onClick={onPick}
-      className={ROW(page)}
+      className={ROW(touch)}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-md bg-veil ring-1 ring-edge">
         <ArtImage

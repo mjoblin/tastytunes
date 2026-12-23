@@ -77,7 +77,7 @@ export function SettingsScreen(): React.JSX.Element {
         <div className="flex-1" />
         <PrimaryButton
           onClick={() => setInfoOpen(true)}
-          className="no-drag flex items-center gap-2 px-3.5 py-2 text-[12.5px] motion-safe:hover:scale-[1.03]"
+          className="flex items-center gap-2 px-3.5 py-2 text-[12.5px] motion-safe:hover:scale-[1.03]"
         >
           <Heart size={15} strokeWidth={2} />
           Info &amp; Support

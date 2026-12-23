@@ -273,7 +273,7 @@ export function HistoryScreen(): React.JSX.Element {
               onClick={(e) => clearConfirm.ask(e, CLEAR_RECENTS)}
               data-tip="Clear the Recent list"
               aria-label="Clear the Recent list"
-              className="no-drag flex items-center gap-2 h-8 px-3 text-[12.5px]"
+              className="flex items-center gap-2 h-8 px-3 text-[12.5px]"
             >
               <Trash2 size={14} strokeWidth={1.8} />
               Clear

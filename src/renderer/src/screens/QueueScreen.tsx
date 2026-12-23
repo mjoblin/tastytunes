@@ -685,7 +685,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 aria-label="Save queue as a playlist"
                 onClick={() => void saveAsPlaylist()}
                 disabled={allItems.length === 0}
-                className="no-drag tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <ListOrdered size={16} />
               </HeaderChip>
@@ -693,7 +693,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip="Save queue as preset"
                 aria-label="Save queue as preset"
                 onClick={() => setSaveOpen(true)}
-                className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 motion-safe:active:scale-90"
               >
                 <BookmarkPlus size={16} />
               </HeaderChip>
@@ -711,7 +711,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                     onConfirm: () => void tt.command({ type: "queueClear" }),
                   })
                 }
-                className="no-drag tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <ListX size={16} />
               </HeaderChip>
@@ -725,7 +725,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip="Scroll to the current track"
                 aria-label="Scroll to the current track"
                 onClick={scrollToCurrent}
-                className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 motion-safe:active:scale-90"
               >
                 <Crosshair size={16} />
               </HeaderChip>
@@ -734,7 +734,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip={followQueue ? "Auto-follow: on" : "Auto-follow: off"}
                 aria-label={followQueue ? "Auto-follow: on" : "Auto-follow: off"}
                 onClick={() => void setFollowQueue(!followQueue)}
-                className="no-drag tip-bottom p-2"
+                className="tip-bottom p-2"
               >
                 <Footprints size={16} />
               </HeaderChip>

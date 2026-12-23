@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowedList, type WindowedList } from "@/hooks/useWindowedList";
 import { SORT_BREAK_H } from "./SortBreak";
-import { cardRows } from "./cardRows";
+import { cardRows, stepInRows } from "./cardRows";
 
 // The lenses' card grid, moved out of the Albums lens (0.13.0 round 12) when the Artists lens
 // took cards too: one home for how a lens's cards are laid out, windowed and brought back to
@@ -75,6 +75,9 @@ export function useCardGrid({
   rowOf(i: number): number;
   /** The row a break heads, its heading above its cards (data-win-kind "headed"), or null. */
   headedRow: number | null;
+  /** The arrow keys' step through the same rows (hooks/useListKeys), where a break leaves some of
+   *  them short; undefined without one, every row then full but the last. */
+  step: ((key: string, at: number) => number | null) | undefined;
 } {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -89,7 +92,12 @@ export function useCardGrid({
   const cols = lineHeight ? 1 : Math.max(1, Math.floor((width + cardGap) / (cardSize + cardGap)));
   const colWidth = fillRows ? (width - cardGap * (cols - 1)) / cols : cardSize;
   // A BREAK STARTS A FRESH ROW: the rows before it hold the known part, the rest count from it
-  const { rows, rowStart, rowEnd, rowOf, headedRow } = cardRows(count, cols, breakAt);
+  const grid = cardRows(count, cols, breakAt);
+  const { rows, rowStart, rowEnd, rowOf, headedRow } = grid;
+  const step =
+    headedRow == null
+      ? undefined
+      : (key: string, at: number): number | null => stepInRows(key, at, count, grid);
   const kinds = useMemo(
     () =>
       headedRow == null
@@ -135,5 +143,5 @@ export function useCardGrid({
       : fillRows
         ? `repeat(${n}, minmax(${cardSize}px, 1fr))`
         : `repeat(${n}, ${cardSize}px)`;
-  return { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow };
+  return { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow, step };
 }

@@ -378,7 +378,7 @@ export function HistoryElsewhere({
           }}
           data-elsewhere-owned-only={ownedOnly ? "on" : "off"}
           data-tip="Only the artists in your library, with an album or a credit on a track."
-          className="no-drag tip-bottom tip-wide motion-safe:active:scale-95"
+          className="tip-bottom tip-wide motion-safe:active:scale-95"
         >
           In your library{owned > 0 ? `${FACT_SEP}${fmtCount(owned)}` : ""}
         </Chip>

@@ -3,7 +3,7 @@ import { UserRound } from "lucide-react";
 import { TIES_SHOWN, type ArtistTie } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -66,7 +66,7 @@ export function ArtistTies({
   const all = ties.slice(0, TIES_SHOWN);
   const { shown, beyondRow } = tiesShown(all, perRow, open);
   const beyond = ties.length - all.length;
-  const page = onDisplayPage();
+  const touch = touchSized();
   return (
     <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
       <div className="flex flex-col gap-1">
@@ -126,7 +126,7 @@ export function ArtistTies({
           data-ties-more
           className={cx(
             "self-start text-faint hover:text-ink transition-colors",
-            page ? "py-2 text-[13px]" : "text-[11.5px]",
+            touch ? "py-2 text-[13px]" : "text-[11.5px]",
           )}
         >
           {open ? "Show less" : `Show ${beyondRow} more`}

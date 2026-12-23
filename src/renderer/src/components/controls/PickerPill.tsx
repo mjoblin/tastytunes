@@ -123,7 +123,7 @@ export function PickerPill({
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
           className={cx(
-            "no-drag flex items-center gap-0.5 text-[12px] transition-colors",
+            "flex items-center gap-0.5 text-[12px] transition-colors",
             active ? "text-accent" : open ? "text-ink" : "text-dim hover:text-ink",
             truncated && "tip-bottom",
           )}
@@ -137,7 +137,7 @@ export function PickerPill({
           data-lens-picker={id}
           data-tip={truncated ? shown : undefined}
           onClick={() => setOpen((o) => !o)}
-          className={cx("no-drag gap-1 motion-safe:active:scale-95", truncated && "tip-bottom")}
+          className={cx("gap-1 motion-safe:active:scale-95", truncated && "tip-bottom")}
         >
           {label}
           {chevron}

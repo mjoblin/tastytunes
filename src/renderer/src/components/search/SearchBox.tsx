@@ -38,7 +38,7 @@ export function SearchBox({
           placeholder="Search everything"
           aria-label="Search everything"
           data-search-input
-          className="no-drag w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none pl-9 pr-8 py-2 text-[13.5px] placeholder:text-faint"
+          className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none pl-9 pr-8 py-2 text-[13.5px] placeholder:text-faint"
         />
         {query && (
           <button
@@ -47,7 +47,7 @@ export function SearchBox({
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="no-drag absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-faint hover:text-ink transition-colors"
+            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-faint hover:text-ink transition-colors"
           >
             <X size={14} />
           </button>

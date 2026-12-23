@@ -1036,7 +1036,7 @@ export function LibraryScreen(): React.JSX.Element {
               data-tip={crossAvailable ? `${MOD}F` : "Building library indexes…"}
               onClick={() => crossAvailable && enterSearch()}
               className={cx(
-                "no-drag tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 rounded-lg text-[12.5px] font-medium transition-all",
+                "tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 rounded-lg text-[12.5px] font-medium transition-all",
                 crossAvailable
                   ? "bg-accent text-bg shadow-[0_0_14px_rgb(var(--accent-rgb)_/_0.3)] hover:brightness-110 motion-safe:active:scale-95"
                   : "bg-veil2 text-faint cursor-default",
@@ -1052,7 +1052,7 @@ export function LibraryScreen(): React.JSX.Element {
               data-library-search-button
               data-tip={`${MOD}F`}
               onClick={() => enterSearch()}
-              className="no-drag tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
+              className="tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
             >
               <Search size={14} strokeWidth={2.2} />
               Search all of {server?.name ?? "this library"}
