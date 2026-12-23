@@ -19,13 +19,12 @@
   <img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/now-playing.webp" alt="TastyTunes Now Playing: album art over an ambient backdrop, format badges, and the current lyric line">
 </p>
 
-TastyTunes shows whatever your streamer is playing (local media, Spotify, TIDAL, AirPlay, and
-more), with artwork, synced lyrics, internet radio, presets, queue, and transport
+TastyTunes shows what your streamer is playing (local media, Spotify, TIDAL, AirPlay, etc), with artwork, synced lyrics, internet radio, presets, queue, and transport
 controls. For local music, it pulls your media servers and the streamer's USB
-drive into one searchable library. An AI agent you already use can control it
-too (optional).
+drive into one searchable library.
+AI agent control is available over MCP (optional).
 
-It also includes:
+Also included:
 
 - **Liner notes** for the current track or any library artist/album: credits, booklets and editions, lineup changes, and related artists
 - **Playlists**, **favorites**, and **listening history**
@@ -87,14 +86,14 @@ chmod +x TastyTunes-x86_64.AppImage
 
 No analytics or telemetry. Some features look things up online, such as lyrics, liner notes and album art, and each can be turned off in
 Settings › Connections. [What leaves your machine](PRIVACY.md) lists every
-service, what it's sent, and when.
+service, what's sent, and when.
 
 ## Support
 
 TastyTunes is free. If it's been worth something to you, you can support the app at [tastytunes.app](https://tastytunes.app/#support).
-For help (bugs, questions, requests) use
-[GitHub issues](https://github.com/mjoblin/tastytunes/issues) or the TastyTunes
-[contact form](https://tastytunes.app/help/). To build TastyTunes yourself, see [Development](DEVELOPMENT.md).
+For help (bugs, questions, requests) use the TastyTunes
+[contact form](https://tastytunes.app/help/) or
+[GitHub issues](https://github.com/mjoblin/tastytunes/issues). To build TastyTunes yourself, see [Development](DEVELOPMENT.md).
 
 ## License
 
