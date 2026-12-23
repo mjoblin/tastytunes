@@ -11,7 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   UNHURRIED_BYTES_PER_SECOND,
   unhurried,
-  creditNames,
   albumFormat,
   albumTracksOf,
   albumVolume,
@@ -19,7 +18,6 @@ import {
   compareTrackOrder,
   discCountIn,
   discGroups,
-  editionless,
   emptyPlayStats,
   eventEnd,
   fmtBytes,
@@ -127,21 +125,6 @@ function play(
 }
 
 // ---------------------------------------------------------- who is on a track
-
-describe("creditNames: the names a credit packs", () => {
-  it("splits the ways a credit joins names, in order, whatever their case", () => {
-    expect(creditNames("Dusk Parade feat. June Vale")).toEqual(["Dusk Parade", "June Vale"]);
-    expect(creditNames("A ft B")).toEqual(["A", "B"]);
-    expect(creditNames("A FEAT. B")).toEqual(["A", "B"]);
-    expect(creditNames("A & B, C; D")).toEqual(["A", "B", "C", "D"]);
-    expect(creditNames("A with B and C")).toEqual(["A", "B", "C"]);
-    expect(creditNames("Keane")).toEqual(["Keane"]);
-  });
-
-  it("splits a duo's name too, which is why a lookup tries the whole credit first", () => {
-    expect(creditNames("Simon & Garfunkel")).toEqual(["Simon", "Garfunkel"]);
-  });
-});
 
 describe("trackArtists: the only way to ask who is on a track", () => {
   it("is the split performers when the server packed several", () => {
@@ -817,29 +800,6 @@ describe("nameSortKey", () => {
     expect(nameSortKey("A Tribe Called Quest")).toBe("A Tribe Called Quest");
     expect(nameSortKey("Theo")).toBe("Theo");
     expect(nameSortKey("The")).toBe("The");
-  });
-});
-
-describe("editionless: a title as a heard-elsewhere line meets the library", () => {
-  it("drops edition suffixes in brackets and after a dash, and lowercases", () => {
-    const cases: [string, string][] = [
-      ["Song (Remastered 2015)", "song"],
-      ["Song [Deluxe Edition]", "song"],
-      ["Song (Live at the Hall)", "song"],
-      ["Song (Mono Version)", "song"],
-      ["Song - Live", "song"],
-      ["Song - 2011 Remaster", "song"],
-      ["Song - Remastered 2009", "song"],
-      ["Song - Radio Edit", "song"],
-      ["  Two   Spaces  ", "two spaces"],
-    ];
-    for (const [title, key] of cases) expect(editionless(title), title).toBe(key);
-  });
-
-  it("keeps brackets that are not an edition, and edition words inside a title", () => {
-    expect(editionless("Song (feat. Guest)")).toBe("song (feat. guest)");
-    expect(editionless("Song (Take 2)")).toBe("song (take 2)");
-    expect(editionless("Live and Let Die")).toBe("live and let die");
   });
 });
 

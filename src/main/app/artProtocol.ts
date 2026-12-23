@@ -1,5 +1,5 @@
 import { protocol } from "electron";
-import { isDeviceArt } from "@shared/artUrl";
+import { isArtTier, isDeviceArt } from "@shared/artUrl";
 import { readKeptArt } from "../lookups/keptArt";
 import { artHostTrust } from "../lookups/artFetch";
 import { artThumb } from "../lookups/artThumbs";
@@ -28,8 +28,7 @@ export function serveArtProtocol(): void {
     }
     const [, tier, key] = url.pathname.split("/");
     const origin = url.searchParams.get("u");
-    if ((tier !== "thumb" && tier !== "card") || !key || !origin)
-      return new Response(null, { status: 400 });
+    if (!isArtTier(tier) || !key || !origin) return new Response(null, { status: 400 });
     // the streamer's own art server is fetched one picture at a time
     const conn = deviceManager.connectionNow;
     const streamer = conn.phase === "connected" ? conn.host : null;

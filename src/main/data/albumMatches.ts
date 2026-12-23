@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import { sameCopyLength, type AlbumCopy, type MatchHow } from "@shared/model";
+import { isMbid } from "@shared/mbid";
 import { jsonFileStore } from "./jsonStore";
 
 /**
@@ -72,7 +73,6 @@ const HOWS = new Set<MatchHow>([
   "chosen",
   "none",
 ]);
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -81,7 +81,7 @@ export function isAlbumMatch(v: unknown): v is AlbumMatch {
   if (!isRecord(v)) return false;
   const { release, how, at, chosen, secs, untagged, medium } = v;
   return (
-    (release === null || (typeof release === "string" && MBID.test(release))) &&
+    (release === null || isMbid(release)) &&
     typeof how === "string" &&
     HOWS.has(how as MatchHow) &&
     typeof at === "number" &&

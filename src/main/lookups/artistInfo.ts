@@ -6,14 +6,15 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames, type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
+import { creditNames } from "@shared/credits";
+import { type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import {
   MB,
   WIKI,
   getJson,
   mbFetch,
-  mbIdIn,
+  MIN_MATCH_SCORE,
   wikidataEntity,
   wikidataIdIn,
   wikipediaFromRels,
@@ -25,6 +26,7 @@ import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 import type { CreditArtist } from "@shared/model";
+import { mbIdIn } from "@shared/mbid";
 import { albumIsLeads } from "./albumInfo";
 import { creditParts } from "./leadCredit";
 
@@ -32,7 +34,6 @@ import { creditParts } from "./leadCredit";
 // ahead since 0.13.0 (artistPrefetch), so the cap is a large library's artists rather than a
 // user's 518 (0.11.0); an entry is small, a summary paragraph and three addresses
 const CACHE_MAX = 10_000;
-const MIN_MATCH_SCORE = 75;
 
 const cache = new DiskCache<ArtistInfo>("artist", CACHE_MAX);
 

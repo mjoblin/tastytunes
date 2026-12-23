@@ -1,8 +1,9 @@
 import { DiskCache } from "./diskCache";
 import { getSecret } from "../data/secrets";
 import { fetchArtistInfo } from "./artistInfo";
-import { getJson, mbIdIn } from "./mb";
+import { getJson } from "./mb";
 import { devOverride } from "../app/devOverride";
+import { mbIdIn } from "@shared/mbid";
 
 /**
  * FANART.TV'S ARTIST PHOTOS (0.13.0 round 11; Plex's picture editor's 1000 x 1000 artist photos

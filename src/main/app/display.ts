@@ -63,7 +63,8 @@ import { connectedHost, deviceManager, streamerHost } from "./runtime";
 import { poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
 import { browseChildrenOf } from "../media/upnpBrowser";
-import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
+import { freshObjectId } from "../media/currentIds";
+import { actOnFavorite } from "../servers/mcp/toolkit";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -441,7 +442,7 @@ function sayVolume(screen: string, name: string, delta: number): void {
 async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
   await deviceManager.ensureAwake();
   const fresh = await freshObjectId(streamerHost(), udn, id);
-  if ("error" in fresh) throw new Error(fresh.error);
+  if ("gone" in fresh) throw new Error(`${fresh.gone} was not found again on its server`);
   const listed = await browseChildrenOf(streamerHost(), udn, fresh.id);
   const tracks = orderTracks(
     (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),

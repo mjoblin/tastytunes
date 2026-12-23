@@ -3,7 +3,9 @@
 // the album that was playing).
 
 import type { MediaNode } from "./media";
-import { albumTracksOf, creditNames, trackArtists } from "./media";
+import { bothInLibrary, creditNames } from "../credits";
+import { editionless } from "../versionNotes";
+import { albumTracksOf, trackArtists } from "./media";
 import {
   type CopyFacts,
   type CopyRow,
@@ -237,21 +239,6 @@ export function albumTally(
   return { plays, lastAt, tracks: tracks.length };
 }
 
-/** A title as a heard-elsewhere line meets the library by: lowercased, its
- *  edition suffix gone ("(Remastered 2011)", "[Deluxe Edition]", "- Live"),
- *  since a streaming service and a file rarely agree on those. */
-export function editionless(title: string): string {
-  return title
-    .toLowerCase()
-    .replace(
-      /\s*[([][^)\]]*\b(?:remaster(?:ed)?|deluxe|edition|version|mono|stereo|live|bonus|expanded|anniversary)\b[^)\]]*[)\]]/g,
-      "",
-    )
-    .replace(/\s+-\s+(?:\d{4}\s+)?(?:remaster(?:ed)?|live|mono|stereo|radio edit)\b.*$/, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
 /** Library tracks keyed by editionless title: the index "is this in the library" asks. */
 export function titleIndexOf(
   pools: ReadonlyArray<{ tracks: ReadonlyArray<MediaNode> }>,
@@ -265,6 +252,20 @@ export function titleIndexOf(
       else index.set(k, [n]);
     }
   return index;
+}
+
+/** Every artist the index's tracks name, by key: read once for each index. */
+const indexArtists = new WeakMap<Map<string, MediaNode[]>, Set<string>>();
+function artistsIn(index: Map<string, MediaNode[]>): Set<string> {
+  let names = indexArtists.get(index);
+  if (!names) {
+    names = new Set();
+    for (const list of index.values())
+      for (const n of list)
+        for (const a of [...trackArtists(n), n.albumArtist]) if (a) names.add(nameKey(a));
+    indexArtists.set(index, names);
+  }
+  return names;
 }
 
 /**
@@ -281,7 +282,8 @@ export function inLibraryIndex(
   const candidates = index.get(editionless(title));
   if (!candidates || candidates.length === 0) return false;
   if (!artist) return true;
-  const names = new Set(creditNames(artist).map(nameKey));
+  const joins = bothInLibrary((name) => artistsIn(index).has(nameKey(name)));
+  const names = new Set(creditNames(artist, joins).map(nameKey));
   names.add(nameKey(artist));
   return candidates.some((n) =>
     [...trackArtists(n), n.albumArtist].some((a) => a != null && names.has(nameKey(a))),

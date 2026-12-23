@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Disc3 } from "lucide-react";
 import type { AlbumInfo, ArtistAlbum } from "@shared/model";
 import { albumCoreKey } from "@shared/songNotes";
+import { mbIdIn } from "@shared/mbid";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
@@ -401,8 +402,7 @@ export function thisOne(
 ): ArtistAlbum | null {
   const titled = title ? albums.filter((a) => albumCoreKey(a.title) === albumCoreKey(title)) : [];
   const dated = titled.filter((a) => year != null && String(a.year) === year.slice(0, 4));
-  const group =
-    held ?? /release-group\/([0-9a-f-]{36})/.exec(info?.musicbrainzUrl ?? "")?.[1] ?? null;
+  const group = held ?? mbIdIn(info?.musicbrainzUrl, "release-group");
   return (
     (group ? albums.find((a) => a.id === group) : undefined) ??
     (copy

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artKeyOf, isDeviceArt, thumbKey, wikiThumbAt } from "./artUrl";
+import { artKeyOf, artTierAt, isArtTier, isDeviceArt, thumbKey, wikiThumbAt } from "./artUrl";
 
 const THUMB =
   "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Arctic_Monkeys_2023.jpg/320px-Arctic_Monkeys_2023.jpg";
@@ -86,5 +86,29 @@ describe("isDeviceArt", () => {
     expect(isDeviceArt("http://localhost:8124/art/p1.svg", "127.0.0.1:8123")).toBe(false);
     expect(isDeviceArt("http://10.0.1.154/x.jpg", null)).toBe(false);
     expect(isDeviceArt("not a url", "192.168.1.45")).toBe(false);
+  });
+});
+
+describe("the small copy a picture is drawn from", () => {
+  it("is the smallest wide enough for two pixels to each, else the picture as it is", () => {
+    expect([40, 160, 161, 240, 241, 600].map(artTierAt)).toEqual([
+      "thumb",
+      "thumb",
+      "card",
+      "card",
+      null,
+      null,
+    ]);
+  });
+
+  it("is named in an address by its own word only", () => {
+    expect(["thumb", "card", "large", "", null, "toString"].map(isArtTier)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+    ]);
   });
 });

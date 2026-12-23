@@ -19,7 +19,8 @@ import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from 
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
-import { albumCoreKey, yearOf } from "@shared/songNotes";
+import { yearOf } from "@shared/dates";
+import { albumCoreKey } from "@shared/songNotes";
 import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
 import { onMatchKept } from "./albumMatch";
 import { albumSearchTitle } from "./albumInfo";
@@ -35,7 +36,6 @@ const asker =
     mbFetch(url, true, force);
 
 const CACHE_MAX = 1000;
-const MIN_MATCH_SCORE = 75;
 
 // version 2 (0.17.0): the saved answers from before were wrong where a music video topped the
 // search (saved as nothing found) and carry no song summary, so they are set aside once.
@@ -86,7 +86,7 @@ export function sameSongTitle(recording: string, playing: string): boolean {
 export function trackCandidates(hits: readonly MbRecording[], title: string): MbRecording[] {
   const sameTitle = (r: MbRecording): boolean => sameSongTitle(r.title, title);
   const titled = hits.filter((r) => !r.video && sameTitle(r));
-  return [...hitsWithoutVideos(hits, MIN_MATCH_SCORE, sameTitle), ...titled].filter(
+  return [...hitsWithoutVideos(hits, sameTitle), ...titled].filter(
     (r, i, all) => all.findIndex((o) => o.id === r.id) === i,
   );
 }

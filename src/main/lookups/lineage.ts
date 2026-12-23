@@ -1,4 +1,5 @@
 import type { LineageLine } from "@shared/model";
+import { isMbid } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { MB, mbFetch, type Fetched } from "./mb";
 
@@ -31,8 +32,6 @@ const ORDER: LineageLine["kind"][] = [
   "sampled-in",
   "mashed-up-in",
 ];
-
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 interface MbRecordingLink {
   type?: string;
@@ -91,7 +90,7 @@ export async function recordingLineage(
   id: string,
   ask: (url: string, urgent: boolean) => Promise<Fetched> = mbFetch,
 ): Promise<LineageLine[] | null> {
-  if (!MBID.test(id)) return null;
+  if (!isMbid(id)) return null;
   const kept = cache.get(id);
   if (kept !== undefined) return kept ?? [];
   const pending = asking.get(id);

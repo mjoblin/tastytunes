@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { artKeyOf, artUrlAt, artUrlResizable, isDeviceArt } from "@shared/artUrl";
+import { ART_TIERS, artKeyOf, artUrlAt, artUrlResizable, isDeviceArt } from "@shared/artUrl";
 import { nativeImage } from "electron";
 import { artHostTrust } from "../../lookups/artFetch";
-import { artThumb, fetchOrigin, JPEG_QUALITY, TIERS } from "../../lookups/artThumbs";
+import { artThumb, fetchOrigin, JPEG_QUALITY } from "../../lookups/artThumbs";
 import { embeddedArtFor } from "../../lookups/embeddedArt";
 import {
   type MediaNode,
@@ -57,7 +57,7 @@ import {
   kindOf,
   QUEUE_MODES,
   largeQueueAsk,
-  freshObjectId,
+  freshId,
   defineTool,
   localTime,
   DECADE_ARG,
@@ -1247,7 +1247,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         let from: "server" | "file" = "server";
         if (node.artUrl)
           got = artUrlResizable(node.artUrl)
-            ? await fetchOrigin(artUrlAt(node.artUrl, TIERS[tier]) ?? node.artUrl, trust).then(
+            ? await fetchOrigin(artUrlAt(node.artUrl, ART_TIERS[tier]) ?? node.artUrl, trust).then(
                 (r) => (r ? { bytes: r.raw, type: r.type } : null),
               )
             : // the same storage key as the cards (thumbKey), so both find one file
@@ -1274,8 +1274,8 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
             const img = nativeImage.createFromBuffer(raw);
             const shown = img.isEmpty()
               ? null
-              : img.getSize().width > TIERS[tier]
-                ? img.resize({ width: TIERS[tier], quality: "good" })
+              : img.getSize().width > ART_TIERS[tier]
+                ? img.resize({ width: ART_TIERS[tier], quality: "good" })
                 : img;
             got = shown
               ? { bytes: shown.toJPEG(JPEG_QUALITY), type: "image/jpeg" }
@@ -1299,7 +1299,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
                 album: node.isContainer ? node.title : (node.album ?? node.title),
                 artist: node.albumArtist ?? node.artist ?? null,
                 size: tier,
-                max_px: TIERS[tier],
+                max_px: ART_TIERS[tier],
                 bytes: got.bytes.length,
                 type: got.type,
                 from,
@@ -1496,7 +1496,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           for (const [i, ref] of a.tracks.entries()) {
             if (!("object_id" in ref)) refs.push(ref);
             else {
-              const fresh = await freshObjectId(host, ref.server_udn, ref.object_id);
+              const fresh = await freshId(host, ref.server_udn, ref.object_id);
               if ("error" in fresh) rotted.set(i, fresh.error);
               refs.push(
                 "error" in fresh ? ref : { server_udn: ref.server_udn, object_id: fresh.id },
@@ -1546,7 +1546,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
             "Give server_udn and object_id (from search_library or a listing), or tracks.",
           );
         // a Browse-built (USB) index is revalidated first: the id in hand may have rotted
-        const fresh = await freshObjectId(s.connection.host, a.server_udn, a.object_id);
+        const fresh = await freshId(s.connection.host, a.server_udn, a.object_id);
         if ("error" in fresh) return err(fresh.error);
 
         // AN ALBUM FROM ONE OF ITS TRACKS (0.16.0): the album's OWN browse supplies the ids, the

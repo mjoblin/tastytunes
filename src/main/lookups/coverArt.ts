@@ -16,6 +16,7 @@ import { EntryStore } from "./entryStore";
 import { archiveFetch, CAA } from "./servicePause";
 import { albumInfoKnown, albumKey } from "./albumInfo";
 import { missStands } from "./missLife";
+import { mbIdIn } from "@shared/mbid";
 
 /** A cover (a data URL, about 90 KB) or a settled none, dated. */
 type Kept = string | { none: number };
@@ -69,7 +70,7 @@ export async function fetchCoverArt(artist: string, album: string): Promise<stri
   const known = keptCover(artist, album);
   if (known !== undefined) return known;
   const info = await fetchAlbumInfo(artist, album, false);
-  const mbid = info?.musicbrainzUrl?.split("/").at(-1) ?? null;
+  const mbid = mbIdIn(info?.musicbrainzUrl, "release-group");
   if (mbid == null) {
     // fetchAlbumInfo caches its own definitive misses: mirror its verdict only
     // when it reached one, a search that failed is nobody's verdict

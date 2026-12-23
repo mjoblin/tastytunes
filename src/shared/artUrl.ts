@@ -116,3 +116,18 @@ export function thumbKey(key: string, origin: string, device: boolean): string {
  *  page's remembered answer is an /art/ address, and one the server had already let go was a song
  *  back after a few others drawn with no cover. One number, read by both. */
 export const SONG_COVERS_KEPT = 60;
+
+/** THE APP'S OWN SMALL COPIES OF A PICTURE (lookups/artThumbs), widest side in pixels, smallest
+ *  first: a row's or a medium site's, and a card's. Every asker and every server of one reads this
+ *  list, so a size added here is made, asked for and served. */
+export const ART_TIERS = { thumb: 320, card: 480 } as const;
+export type ArtTier = keyof typeof ART_TIERS;
+
+/** Whether an address's word names one of them. */
+export const isArtTier = (v: unknown): v is ArtTier =>
+  typeof v === "string" && Object.hasOwn(ART_TIERS, v);
+
+/** The copy to draw a picture from at `px` CSS pixels, on a screen of two pixels to each: the
+ *  smallest that is wide enough, or null for the picture as it is. */
+export const artTierAt = (px: number): ArtTier | null =>
+  (Object.keys(ART_TIERS) as ArtTier[]).find((t) => ART_TIERS[t] >= px * 2) ?? null;

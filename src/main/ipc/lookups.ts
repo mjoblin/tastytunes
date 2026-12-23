@@ -4,7 +4,6 @@ import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
-import { artistIdIn } from "../lookups/artistAlbums";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -81,6 +80,7 @@ import { nameKey } from "@shared/keys";
 import { syncDisplay } from "../app/display";
 import { broadcastArtistPicture, broadcastSettings } from "../app/broadcast";
 import { reopenHint, type LinerHintId } from "@shared/linerHints";
+import { isMbid, mbIdIn } from "@shared/mbid";
 
 /** Internet lookups, each behind its own switch: lyrics, ListenBrainz, artist, album, disc and track context, cover art, radio directories, embedded and fetched pictures, and the lookup caches. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 
@@ -94,11 +94,8 @@ async function offeredImages(name: string): Promise<string[]> {
   ];
 }
 
-/** A MusicBrainz id, as a release group is named. */
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 /** An artist's MusicBrainz id as an asker sends it, or null. */
-const idOf = (v: unknown): string | null => (typeof v === "string" && MBID.test(v) ? v : null);
+const idOf = (v: unknown): string | null => (isMbid(v) ? v : null);
 
 /** An artist by their MusicBrainz id where the asker has it (a name in credits or a lineup, never a
  *  namesake), else by the credit as written. */
@@ -382,7 +379,7 @@ export function registerLookupsIpc(): void {
   // AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes): its versions and tracks by its
   // MusicBrainz release group, asked when its page is opened; nothing with Liner notes off
   handle(IPC.albumOfGroup, (_e, group: unknown) =>
-    getSettings().artistInfo && typeof group === "string" && MBID.test(group)
+    getSettings().artistInfo && isMbid(group)
       ? told(chooser.ofGroup(group, getSettings().albumArtLookup))
       : null,
   );
@@ -424,7 +421,7 @@ export function registerLookupsIpc(): void {
   // the shown ones given a picture from Wikidata, one query for them all
   handle(IPC.similarArtists, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
-    const id = idOf(mbid) ?? artistIdIn((await artistFor(name, null))?.musicbrainzUrl);
+    const id = idOf(mbid) ?? mbIdIn((await artistFor(name, null))?.musicbrainzUrl, "artist");
     if (!id) return null;
     const similar = await similarArtistsOf(id);
     if (!similar) return null;

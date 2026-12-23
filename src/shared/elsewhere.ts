@@ -1,11 +1,11 @@
 import {
-  editionless,
   inLibraryIndex,
   titleIndexOf,
   trackArtists,
   type ListeningEvent,
   type MediaIndexPools,
 } from "./model";
+import { editionless } from "./versionNotes";
 import { nameKey } from "@shared/keys";
 import { isStationLine, radioTrackTitle } from "./smoip";
 

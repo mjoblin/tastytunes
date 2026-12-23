@@ -19,7 +19,7 @@ import {
   type DisplayVerb,
   type DisplayVerbArgs,
 } from "@shared/displayControl";
-import { isKeptArt, SONG_COVERS_KEPT } from "@shared/artUrl";
+import { isArtTier, isKeptArt, SONG_COVERS_KEPT, type ArtTier } from "@shared/artUrl";
 import { stationSong } from "@shared/elsewhere";
 import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
@@ -30,7 +30,6 @@ import {
   pageReadArgsOk,
   type PageRead,
 } from "@shared/pageReads";
-import type { ArtTier } from "../lookups/artThumbs";
 import {
   audioAnalysisKey,
   playKey,
@@ -273,7 +272,6 @@ const PAGE_CSP = [
   "frame-ancestors 'none'",
 ].join("; ");
 /** The small copies a list asks for, by the thumbnail cache's tiers (lib/artSrc asks). */
-const isTier = (size: string | null): size is ArtTier => size === "thumb" || size === "card";
 /** AN ANSWER GOES COMPRESSED to a browser that takes it (0.18.0): JSON past this size, and the
  *  page's text files. A library's index was 2.7 MB as it was written (some thirty at 60,000
  *  tracks), and the page's script went whole each time. */
@@ -1189,7 +1187,7 @@ export class DisplayServer {
     const asked = Date.now();
     const got = !url
       ? null
-      : isTier(size) && !isKeptArt(url)
+      : isArtTier(size) && !isKeptArt(url)
         ? await this.deps.thumb(url, size).catch(() => null)
         : await this.pictureOf(id, url);
     if (url && !got) this.notePicture(this.deps.pictureWhy?.(url) ?? "failed", id);

@@ -9,6 +9,7 @@ import {
   ascii,
 } from "./audioBlocks";
 import { nameKey } from "@shared/keys";
+import { isMbid } from "@shared/mbid";
 
 /**
  * A TRACK'S OWN TAGS (0.18.0, Liner Notes step 1): what a file says about itself, the strongest
@@ -46,12 +47,11 @@ const TAG_MAX = 1024 * 1024;
 /** The window read from the file's start, as the picture reader reads. */
 const WINDOW = 128 * 1024;
 
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const ISRC = /^[A-Z]{2}[A-Z0-9]{3}\d{7}$/;
 
 const id = (v: string | undefined): string | null => {
   const s = nameKey(v);
-  return MBID.test(s) ? s : null;
+  return isMbid(s) ? s : null;
 };
 const isrc = (v: string): string | null => {
   const s = v.trim().toUpperCase().replace(/-/g, "");

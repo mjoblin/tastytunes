@@ -14,7 +14,7 @@ import {
   queueGrew,
   guardSlot,
   scheduleOut,
-  freshObjectId,
+  freshId,
   defineTool,
   DEVICE_ARG,
 } from "./toolkit";
@@ -80,7 +80,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         const udn = offer.node.serverUdn;
         if (!udn) return err("The album's server is unknown.");
         // the album's id came from the index: a USB server's may have rotted since
-        const fresh = await freshObjectId(t.host, udn, offer.node.id);
+        const fresh = await freshId(t.host, udn, offer.node.id);
         if ("error" in fresh) return err(fresh.error);
         const listed = await browseChildrenOf(t.host, udn, fresh.id);
         const kids = typeof listed === "string" ? [] : listed;
@@ -219,7 +219,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         const s = ctx.connected();
         guardSlot(s, a.slot, a.overwrite === true);
         // an id from before a re-mint is found again by content first
-        const fresh = await freshObjectId(s.connection.host, a.server_udn, a.object_id);
+        const fresh = await freshId(s.connection.host, a.server_udn, a.object_id);
         if ("error" in fresh) return err(fresh.error);
         const pool = indexPools().find((p) => p.udn === a.server_udn);
         const node =

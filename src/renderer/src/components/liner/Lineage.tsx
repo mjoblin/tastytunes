@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { LineageLine, TrackInfo } from "@shared/model";
+import { mbIdIn } from "@shared/mbid";
 import { tt } from "@/api";
 import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { PersonLink } from "./PersonLink";
@@ -11,7 +12,7 @@ import { PersonLink } from "./PersonLink";
  * from how it performs its song (its notes). A recording with none shows nothing.
  */
 export function Lineage({ info }: { info: TrackInfo }): React.JSX.Element | null {
-  const id = /\/recording\/([0-9a-f-]{36})/.exec(info.musicbrainzUrl ?? "")?.[1] ?? null;
+  const id = mbIdIn(info.musicbrainzUrl, "recording");
   const lines = useLineage(id);
   const cover = info.performance?.includes("cover")
     ? info.writing.length

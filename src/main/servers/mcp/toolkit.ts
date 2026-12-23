@@ -11,7 +11,6 @@ import {
   type SleepTimer,
 } from "@shared/model";
 import {
-  creditNames,
   type Favorite,
   type FavoriteMedia,
   heartOf,
@@ -22,11 +21,13 @@ import {
 import { activeSourceId, audioCaps, type ZonePlayState } from "@shared/smoip";
 import type { DeviceManager } from "../../device/deviceManager";
 import { getSettings } from "../../data/persist";
-import { pools as indexPools, poolsKept, revalidate, searchServer } from "../../media/mediaIndex";
+import { freshObjectId } from "../../media/currentIds";
+import { pools as indexPools, searchServer } from "../../media/mediaIndex";
 import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
 import { indexFinder } from "../../media/resolveContent";
 import { localOnly } from "../../lookups/fetchGuard";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
+import { bothInLibrary, creditNames } from "@shared/credits";
 import { MCP_CLUSTERS, mcpClusterEnabled } from "@shared/mcpCatalog";
 
 // The MCP bridge's TOOLKIT (2026-09-13, the bridge split: 74 tool implementations
@@ -397,46 +398,22 @@ export function streamerKeep(
   return (e) => e.streamer === udn;
 }
 
-const nodeIn = (pool: MediaIndexPools, id: string): MediaNode | null =>
-  pool.albums.find((n) => n.id === id) ??
-  pool.tracks.find((n) => n.id === id) ??
-  pool.artists.find((n) => n.id === id) ??
-  null;
-
 /**
- * THE ID AN AGENT HOLDS MAY HAVE ROTTED (2026-09-14, the USB report: the
- * streamer's own USB server re-mints every object id across standby and a
- * replug). The app's playlist activation revalidates a Browse-built index
- * before trusting an id; the tools queued the id as it came, so a listing
- * from before the standby played nothing. Now: revalidate first (a
- * search-built or unindexed server answers at once), and when the index was
- * rebuilt, find the same thing again by content and answer its new id — or say
- * plainly that it was not found again.
+ * THE ID AN AGENT HOLDS MAY HAVE ROTTED (media/currentIds): asked about before it is queued, and
+ * one that has moved answered as it is now, or said plainly to be gone, with where fresh ids come
+ * from.
  */
-export async function freshObjectId(
+export async function freshId(
   host: string,
   udn: string,
   id: string,
 ): Promise<{ id: string } | { error: string }> {
-  // as the id's own index names it, one being rebuilt included: that rebuild is often why it moved
-  const before = poolsKept().find((p) => p.udn === udn);
-  const node = before ? nodeIn(before, id) : null;
-  if (!(await revalidate(host, udn, id))) return { id };
-  const after = indexPools().find((p) => p.udn === udn);
-  const again =
-    node && after
-      ? (node.isContainer ? [...after.albums, ...after.artists] : after.tracks).find(
-          (n) =>
-            nameKey(n.title) === nameKey(node.title) &&
-            nameKey(n.artist) === nameKey(node.artist) &&
-            (node.isContainer || nameKey(n.album) === nameKey(node.album)),
-        )
-      : null;
-  if (!again)
-    return {
-      error: `The server's object ids changed (the drive re-mounted) and '${node?.title ?? id}' was not found again — run search_library or list_albums for fresh ids.`,
-    };
-  return { id: again.id };
+  const now = await freshObjectId(host, udn, id);
+  return "id" in now
+    ? now
+    : {
+        error: `The server's object ids changed (the drive re-mounted) and '${now.gone}' was not found again — run search_library or list_albums for fresh ids.`,
+      };
 }
 
 /**
@@ -515,6 +492,23 @@ export interface TitleRef {
   artist?: string | null;
 }
 
+/** Whether the libraries have an artist of this name (their names read once for each build). */
+let artistNames: { from: readonly MediaIndexPools[]; keys: Set<string> } | null = null;
+function isLibraryArtist(name: string): boolean {
+  const from = indexPools();
+  if (artistNames?.from !== from)
+    artistNames = {
+      from,
+      keys: new Set(
+        from.flatMap((p) => [
+          ...p.artists.map((n) => nameKey(n.title)),
+          ...p.albums.map((n) => nameKey(n.artist)),
+        ]),
+      ),
+    };
+  return artistNames.keys.has(nameKey(name));
+}
+
 /**
  * Whether a reference's artist is among an item's credits: each of its words among them, or, for a
  * credit written as one string ("A feat. B", the record's and the firmware's way), one of the names
@@ -528,7 +522,9 @@ export function creditedBy(
 ): boolean {
   if (!artist?.trim() || credits.every((c) => !c)) return true;
   if (matchesQuery(artist, credits)) return true;
-  const names = creditNames(artist);
+  // two names where the library has both, or the item credits both ("A and B" for its "A & B")
+  const known = (name: string): boolean => isLibraryArtist(name) || matchesQuery(name, credits);
+  const names = creditNames(artist, bothInLibrary(known));
   return names.length > 1 && names.some((n) => matchesQuery(n, credits));
 }
 

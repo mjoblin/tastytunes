@@ -19,7 +19,8 @@ import {
   type ReleaseScan,
 } from "@shared/model";
 import { nameKey } from "@shared/keys";
-import { yearOf } from "@shared/songNotes";
+import { yearOf } from "@shared/dates";
+import { mbIdIn, mbidOf } from "@shared/mbid";
 import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumTitleKey, albumTitleQuery } from "./albumInfo";
@@ -117,15 +118,9 @@ export function orderChoices(choices: readonly ReleaseChoice[]): ReleaseChoice[]
   });
 }
 
-const MBID = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
-
 /** A release's id from a MusicBrainz release link, or the id itself; null for anything else. */
-export function releaseIdIn(text: string): string | null {
-  const t = text.trim();
-  const link = /musicbrainz\.org\/release\/([0-9a-f-]{36})/i.exec(t)?.[1];
-  const id = link ?? (/^[0-9a-f-]{36}$/i.test(t) ? t : null);
-  return id && MBID.test(id) ? id.toLowerCase() : null;
-}
+export const releaseIdIn = (text: string): string | null =>
+  /musicbrainz\.org\//i.test(text) ? mbIdIn(text.trim(), "release") : mbidOf(text);
 
 /** An album copy: the album and its own tracks, in running order, and the copy it is (its key
  *  and length, which its match is kept by). */

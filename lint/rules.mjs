@@ -127,7 +127,7 @@ export const ONE_HOME = [
   {
     id: "wikidata-one-reader",
     was: "S252",
-    selector: "MemberExpression[property.name='mainsnak']",
+    selector: "MemberExpression[property.name=/^(mainsnak|sitelinks)$/]",
     files: ["^src/"],
     allow: ["^src/main/lookups/wikidataFacts\\.ts$"],
     message:
@@ -135,6 +135,33 @@ export const ONE_HOME = [
     bad: {
       file: "src/main/lookups/commons.ts",
       code: "const v = e.claims.P373[0].mainsnak.datavalue.value;",
+    },
+  },
+  {
+    id: "mbid-one-shape",
+    selector:
+      "Literal[regex.pattern=/0-9a-f(?:-\\]\\{36|\\]\\{8\\}-)/], TemplateElement[value.raw=/0-9a-f(?:-\\]\\{36|\\]\\{8\\}-)/]",
+    files: ["^src/"],
+    allow: ["^src/shared/mbid\\.ts$", "^src/main/lookups/artFetch\\.ts$"],
+    message:
+      "A MusicBrainz id's shape is written once, in shared/mbid: isMbid, mbidOf, or mbIdIn for one in an address",
+    bad: {
+      file: "src/main/lookups/lineage.ts",
+      code: "const ok = /^[0-9a-f-]{36}$/.test(id);",
+    },
+  },
+  {
+    // MusicBrainz's gate shares each answer for a minute, so a lookup with a refresh that asks
+    // without saying so is handed the answer the refresh was pressed to get past
+    id: "refresh-reaches-musicbrainz",
+    selector:
+      ":function:has(> :matches(Identifier.params[name='force'], AssignmentPattern.params[left.name='force'])) CallExpression[callee.name='mbFetch'][arguments.length<3]",
+    files: ["^src/main/lookups/"],
+    message:
+      "A lookup with a refresh says so at every request: mbFetch's third argument is its force",
+    bad: {
+      file: "src/main/lookups/albumInfo.ts",
+      code: "function look(name, force = false) { const ask = (url) => mbFetch(url, true); return ask(name); }",
     },
   },
   {

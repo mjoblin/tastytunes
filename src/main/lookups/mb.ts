@@ -4,7 +4,7 @@
 // MB call from anywhere in the app goes through the single spacing gate here.
 import { loggedFetch, USER_AGENT } from "../netlog";
 import type { ServiceId } from "@shared/services";
-import { entityIn, type WdEntity } from "./wikidataFacts";
+import { enwikiTitleOf, entityIn, type WdEntity } from "./wikidataFacts";
 import { askPaused, pauseOfService } from "./servicePause";
 
 // Env overrides let test harnesses point each hop at a local server.
@@ -257,6 +257,9 @@ async function pumpMb(): Promise<void> {
   }
 }
 
+/** The score out of 100 a MusicBrainz search hit has to reach to be taken for what was asked. */
+export const MIN_MATCH_SCORE = 75;
+
 /**
  * A RECORDING SEARCH'S HITS, NO VIDEO SETTING THE SCALE (0.17.0). MusicBrainz scores each hit
  * against the best one, so when a music video of the song tops the search at 100, the recording
@@ -267,7 +270,6 @@ async function pumpMb(): Promise<void> {
  */
 export function hitsWithoutVideos<T extends { score?: number; video?: boolean | null }>(
   hits: readonly T[],
-  min: number,
   sameSong: (hit: T) => boolean,
 ): T[] {
   const kept = hits.filter((h) => !h.video);
@@ -276,23 +278,14 @@ export function hitsWithoutVideos<T extends { score?: number; video?: boolean | 
   const videoTopped = best > 0 && best < top;
   return kept.filter(
     (h) =>
-      (h.score ?? 0) >= min || (videoTopped && ((h.score ?? 0) * 100) / best >= min && sameSong(h)),
+      (h.score ?? 0) >= MIN_MATCH_SCORE ||
+      (videoTopped && ((h.score ?? 0) * 100) / best >= MIN_MATCH_SCORE && sameSong(h)),
   );
 }
 
 export interface MbRelation {
   type?: string;
   url?: { resource?: string };
-}
-
-/** The MusicBrainz id at the end of an artist's, a release group's or a recording's page address
- *  (the musicbrainzUrl a held answer keeps), or null. */
-export function mbIdIn(
-  url: string | null | undefined,
-  kind: "artist" | "release-group" | "recording",
-): string | null {
-  const id = url?.split(`/${kind}/`)[1]?.split(/[?#/]/)[0] ?? "";
-  return /^[0-9a-f-]{36}$/.test(id) ? id : null;
 }
 
 /** The Wikidata entry's id a set of MusicBrainz relations links, or null. */
@@ -341,7 +334,7 @@ export async function wikipediaFromRels(
   } else if (qid) {
     entity = await wikidataEntity(qid);
     if (entity === undefined) definitive = false;
-    else title = entity?.sitelinks?.["enwiki"]?.title ?? null;
+    else title = entity ? enwikiTitleOf(entity) : null;
     // null = no such entity: an answer, stays definitive
   }
   // no wikidata relation at all: an answer — no summary to link

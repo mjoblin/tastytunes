@@ -3,15 +3,11 @@ import type { ContentRef, MediaInfoQuery, MediaQueueAction } from "@shared/model
 import { deviceManager, streamerHost } from "../app/runtime";
 import { broadcastSettings } from "../app/broadcast";
 import { getSettings, updateSettings } from "../data/persist";
+import { withCurrentIds } from "../media/currentIds";
 import * as mediaIndex from "../media/mediaIndex";
 import { lookupMediaInfo } from "../media/mediaInfo";
 import { listRecentCandidates } from "../media/recentList";
-import {
-  browse as mediaBrowse,
-  ObjectGoneError,
-  presetSave,
-  refreshServers,
-} from "../media/upnpBrowser";
+import { browse as mediaBrowse, presetSave, refreshServers } from "../media/upnpBrowser";
 import { handle } from "../app/guard";
 
 /** The media browser: servers, the indexes, browse, search, queueing, presets from the library, content resolve and the info lookups. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
@@ -85,13 +81,13 @@ export function registerMediaIpc(): void {
       // queue write itself wakes it in any case: DeviceManager.queueAdd)
       await deviceManager.ensureAwake();
       const opts = { confirmLarge: confirmLarge === true };
-      return withCurrentIds(serverUdn, objectId, playFromId, (id, from) =>
+      return withCurrentIds(streamerHost, serverUdn, objectId, playFromId, (id, from) =>
         deviceManager.queueAdd(serverUdn, id, action, from, opts),
       );
     },
   );
   handle(IPC.mediaPresetSave, (_e, serverUdn: string, objectId: string, slot: number) =>
-    withCurrentIds(serverUdn, objectId, undefined, (id) =>
+    withCurrentIds(streamerHost, serverUdn, objectId, undefined, (id) =>
       presetSave(streamerHost(), serverUdn, id, slot),
     ),
   );
@@ -105,28 +101,4 @@ export function registerMediaIpc(): void {
       purpose === "act" ? "act" : "show",
     );
   });
-}
-
-/**
- * ONCE MORE UNDER THE CURRENT IDS (0.13.0-rc.6): a Library play or a preset save
- * whose id its server answered as gone (a re-minted library, upnpBrowser's ObjectGoneError) goes
- * again with the same album's and track's current ids, found by a rebuild of that server's index
- * (mediaIndex.currentIdFor); with none found the refusal stands, and the renderer says so.
- */
-async function withCurrentIds<T>(
-  serverUdn: string,
-  id: string,
-  from: string | undefined,
-  act: (id: string, from?: string) => Promise<T>,
-): Promise<T> {
-  try {
-    return await act(id, from);
-  } catch (e) {
-    if (!(e instanceof ObjectGoneError)) throw e;
-    const host = streamerHost();
-    const now = await mediaIndex.currentIdFor(host, serverUdn, id);
-    const nowFrom = from == null ? undefined : await mediaIndex.currentIdFor(host, serverUdn, from);
-    if (now == null || nowFrom === null) throw e;
-    return act(now, nowFrom);
-  }
 }

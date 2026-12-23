@@ -6,6 +6,7 @@
 // next ask retries. Which medium is the disc in the player is picked at read time, since a
 // two-disc release answers for both discs.
 import type { DiscTrack, DiscTracks } from "@shared/model";
+import { mbidOf } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { getJson, MB, mbFetch } from "./mb";
 
@@ -93,8 +94,8 @@ export async function fetchDiscTracks(
   secs: number | null,
   demo?: string,
 ): Promise<DiscTracks | null> {
-  const id = releaseId.toLowerCase();
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return null;
+  const id = mbidOf(releaseId);
+  if (!id) return null;
   let media = cache.get(id);
   if (media === undefined) {
     let ask = asking.get(id);
