@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
-import { albumTiles, letterOf, sortAlbums } from "./albumOrder";
+import { albumTiles, letterOf, sortAlbums, tilesBreak, type AlbumFacts } from "./albumOrder";
 
 const album = (title: string, artist: string, year?: string, extra: Partial<MediaNode> = {}) =>
   ({ id: `${artist}|${title}`, title, artist, year, isContainer: true, ...extra }) as MediaNode;
@@ -75,5 +75,50 @@ describe("a name's letter", () => {
     expect(letterOf("The Cure")).toBe("C");
     expect(letterOf("ABBA")).toBe("A");
     expect(letterOf("2 Many DJs")).toBe("#");
+  });
+});
+
+describe("where a sort's known part ends", () => {
+  const one = album("One", "Blur");
+  const two = album("Two", "Blur");
+  const three = album("Three", "Blur");
+  const facts: AlbumFacts = {
+    dr: (n) => (n === two ? { dr: 12, lufs: -9 } : n === three ? { dr: 8, lufs: null } : null),
+    play: (n) =>
+      n === one
+        ? { plays: 4, lastAt: 9, whole: 0 }
+        : n === two
+          ? { plays: 1, lastAt: 5, whole: 1 }
+          : { plays: 0, lastAt: null, whole: 0 },
+  };
+  const broken = (sort: Parameters<typeof tilesBreak>[1], reversed = false) => {
+    const tiles = albumTiles(sortAlbums([one, two, three], sort, reversed, facts));
+    const rest = tilesBreak(tiles, sort, reversed, facts);
+    return rest && [tiles.slice(rest.at).map((t) => t.node.title), rest.words];
+  };
+
+  it("heads the albums not analyzed, not played, or never heard whole", () => {
+    expect(broken("dr")).toEqual([["One"], "Not analyzed, by title"]);
+    expect(broken("loudness")).toEqual([["One", "Three"], "Not analyzed, by title"]);
+    expect(broken("plays")).toEqual([["Three"], "Not played, by title"]);
+    expect(broken("lastPlayed")).toEqual([["Three"], "Not played, by title"]);
+    expect(broken("wholeListens")).toEqual([
+      ["One", "Three"],
+      "Not heard all the way through, most played first",
+    ]);
+  });
+
+  it("heads nothing in a sort every album has its place in, nor in a reversed order", () => {
+    expect(broken("title")).toBeNull();
+    expect(broken("year")).toBeNull();
+    expect(broken("dr", true)).toBeNull();
+  });
+
+  it("knows a box set by any of its volumes", () => {
+    const vols = [album("Box (Disc 1)", "Can"), album("Box (Disc 2)", "Can")];
+    const boxed: AlbumFacts = { dr: (n) => (n === vols[1] ? { dr: 10 } : null) };
+    const tiles = albumTiles(sortAlbums([...vols, one], "dr", false, boxed));
+    expect(tiles.map((t) => t.node.title)).toEqual(["Box (Disc 1)", "One"]);
+    expect(tilesBreak(tiles, "dr", false, boxed)?.at).toBe(1);
   });
 });

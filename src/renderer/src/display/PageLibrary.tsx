@@ -21,7 +21,12 @@ import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
 import { orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
-import { letterOf, sortAlbums, type AlbumTile } from "@/components/library/lenses/albumOrder";
+import {
+  letterOf,
+  sortAlbums,
+  tilesBreak,
+  type AlbumTile,
+} from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { SortBreak } from "@/components/library/lenses/SortBreak";
 import { PagePicker } from "./PagePicker";
@@ -189,7 +194,7 @@ export function PageLibrary(): React.JSX.Element {
     () =>
       tab === "albums"
         ? view.albums === "added"
-          ? knownEnd(tiles, (t) => knownRecent(t.node))
+          ? (tilesBreak(tiles, "added", false)?.at ?? null)
           : null
         : view.artists === "added"
           ? knownEnd(artists, (a) => a.albums.some(knownRecent))

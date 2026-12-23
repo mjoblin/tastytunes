@@ -11,7 +11,6 @@ import {
   sharedYear,
 } from "@shared/model";
 import { useWindowedList } from "@/hooks/useWindowedList";
-import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import { SORT_BREAK_H, SortBreak } from "./SortBreak";
 import { cardRows, stepInRows } from "./cardRows";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
@@ -41,7 +40,7 @@ import { useRowSelection } from "@/components/library/useRowSelection";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { useLensIndex } from "./useLensIndex";
 import { ViewOptions } from "./ViewOptions";
-import { albumTiles, sortAlbums } from "./albumOrder";
+import { albumTiles, sortAlbums, tilesBreak } from "./albumOrder";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { menuAt } from "@/lib/menuAt";
@@ -233,11 +232,12 @@ export function AlbumsLens({
   // the tiles' selection: the row grammar from useRowSelection (one home
   // since 2026-09-13) over the tiles shown, keyed by nodeKey
   const tileKeys = useMemo(() => tiles.map((t) => nodeKey(t.node)), [tiles]);
-  // RECENTLY ADDED'S KNOWN PART ENDS HERE (lenses/SortBreak): a heading before the rest, by title
-  const breakAt = useMemo(
-    () => (sort === "added" && !reversed ? knownEnd(tiles, (t) => knownRecent(t.node)) : null),
-    [sort, reversed, tiles],
+  // WHERE THE SORT'S KNOWN PART ENDS (lenses/SortBreak): a heading before the rest, in its words
+  const rest = useMemo(
+    () => tilesBreak(tiles, sort, reversed, { dr: drOf, play: playOf }),
+    [sort, reversed, tiles, drOf, playOf],
   );
+  const breakAt = rest?.at ?? null;
 
   // THE GRID SCROLLS ITS OWN COLUMN under a toolbar that stays put (the filters at the top
   // were not pinned as the Tracks lens's are), the Tracks lens's frame:
@@ -296,7 +296,7 @@ export function AlbumsLens({
   } = useRowSelection({ keys: tileKeys });
   // FROM THE KEYBOARD (0.14.0): one Tab stop, the arrows through the rows or the
   // cards, Enter opens the album, "." its More menu; a windowed list renders the current one
-  // with Recently added's break the rows aren't all full: the arrows step by the grid's own rows
+  // with a break the rows aren't all full: the arrows step by the grid's own rows
   const rowsOfGrid = useMemo(
     () => cardRows(tiles.length, cols, breakAt),
     [tiles.length, cols, breakAt],
@@ -620,7 +620,7 @@ export function AlbumsLens({
                           data-win-kind="headed"
                           style={{ marginBottom: cardGap }}
                         >
-                          <SortBreak of="albums" />
+                          <SortBreak of="albums" words={rest?.words} />
                           <div style={grid}>{cells}</div>
                         </div>
                       ) : (
@@ -660,7 +660,7 @@ export function AlbumsLens({
                           data-win-kind={lines.first + i === breakAt ? "headed" : undefined}
                         >
                           {lines.first + i === breakAt && (
-                            <SortBreak of="albums" className="px-3" />
+                            <SortBreak of="albums" words={rest?.words} className="px-3" />
                           )}
                           {renderTile(t, lines.first + i)}
                         </div>
@@ -675,6 +675,7 @@ export function AlbumsLens({
                         <Fragment key={`break|${nodeKey(t.node)}`}>
                           <SortBreak
                             of="albums"
+                            words={rest?.words}
                             className={cards ? undefined : "px-3"}
                             style={cards ? { gridColumn: "1 / -1" } : undefined}
                           />

@@ -1,5 +1,5 @@
 import { albumVolume, type AppSettings, type MediaNode, nameSortKey } from "@shared/model";
-import { compareRecentlyAdded } from "@shared/recentlyAdded";
+import { compareRecentlyAdded, knownEnd, knownRecent } from "@shared/recentlyAdded";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -73,6 +73,51 @@ export function sortAlbums(
 ): MediaNode[] {
   const sorted = [...list].sort(albumComparator(sort, facts));
   return reversed ? sorted.reverse() : sorted;
+}
+
+/** Recently added's rest: the albums there before the app began noting arrivals. */
+export const EARLIER = "Earlier, by title";
+
+/** For a sort by something the app knows of only some albums (when they arrived, what was
+ *  measured, what was played): which it knows it of, and what the rest are called in the heading
+ *  they stand under (SortBreak); null for a sort every album has its place in. */
+function knownPart(
+  sort: AlbumSort,
+  facts: AlbumFacts,
+): { known(n: MediaNode): boolean; rest: string } | null {
+  switch (sort) {
+    case "added":
+      return { known: knownRecent, rest: EARLIER };
+    case "dr":
+      return { known: (n) => facts.dr?.(n)?.dr != null, rest: "Not analyzed, by title" };
+    case "loudness":
+      return { known: (n) => facts.dr?.(n)?.lufs != null, rest: "Not analyzed, by title" };
+    case "lastPlayed":
+    case "plays":
+      return { known: (n) => (facts.play?.(n)?.plays ?? 0) > 0, rest: "Not played, by title" };
+    case "wholeListens":
+      return {
+        known: (n) => (facts.play?.(n)?.whole ?? 0) > 0,
+        rest: "Not heard all the way through, most played first",
+      };
+    default:
+      return null;
+  }
+}
+
+/** Where a sort's known part ends among the tiles, and the rest's heading; null when there is none
+ *  (every album known, or none), or the order is reversed. A box set is known by any volume, as it
+ *  is placed by the first of them in the order. */
+export function tilesBreak(
+  tiles: readonly AlbumTile[],
+  sort: AlbumSort,
+  reversed: boolean,
+  facts: AlbumFacts = {},
+): { at: number; words: string } | null {
+  const part = reversed ? null : knownPart(sort, facts);
+  if (!part) return null;
+  const at = knownEnd(tiles, (t) => (t.set?.volumes ?? [t.node]).some(part.known));
+  return at == null ? null : { at, words: part.rest };
 }
 
 /** One tile of the grid: an album, or a box set's volumes under its first. */
