@@ -2,14 +2,16 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { playKey } from "@shared/model";
+import { type MediaIndexPools, playKey } from "@shared/model";
 import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
 
 const h = vi.hoisted(() => ({
   lookup: true,
   archive: vi.fn<(artist: string, album: string) => Promise<string | null>>(),
   settled: vi.fn<(artist: string, album: string) => boolean>(),
+  pools: [] as unknown[],
 }));
+vi.mock("../media/mediaIndex", () => ({ pools: () => h.pools }));
 vi.mock("./coverArt", () => ({ fetchCoverArt: h.archive, coverArtSettled: h.settled }));
 vi.mock("../data/persist", async (original) => ({
   ...(await original<typeof import("../data/persist")>()),
@@ -52,6 +54,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   h.lookup = true;
+  h.pools = [];
   h.archive.mockReset();
   h.archive.mockResolvedValue(ARCHIVE);
   h.settled.mockReset();
@@ -162,6 +165,46 @@ describe("passingCover: a passing play's cover when the streamer won't hand it o
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("finds a library album with no picture the cover the Library shows for it, by the album's own artist", async () => {
+    const album = (udn: string, artUrl: string | null): MediaIndexPools =>
+      ({
+        udn,
+        artists: [],
+        tracks: [],
+        albums: [
+          { id: "a1", title: "Harbor Sessions", artist: "Various Artists", artUrl, serverUdn: udn },
+        ],
+      }) as unknown as MediaIndexPools;
+    h.pools = [album("nas", null)];
+    const now = playing(
+      { title: "Low Water", artist: "Isola", album: "Harbor Sessions", art_url: null },
+      "MEDIA_PLAYER",
+    );
+    const key = playKey("Low Water", "Isola", "Harbor Sessions");
+    expect(await passingCover(key, () => now)).toBe(ARCHIVE);
+    expect(h.archive).toHaveBeenCalledExactlyOnceWith("Various Artists", "Harbor Sessions");
+    // another library with a picture of the album answers first, nothing asked outside
+    const cover = "http://192.168.1.9:9000/art/7.jpg";
+    h.pools = [album("nas", null), album("other", cover)];
+    expect(await passingCover(key, () => now)).toBe(cover);
+    // never the address that just failed, nor another on its server
+    const dead = playing(
+      { title: "Low Water", artist: "Isola", album: "Harbor Sessions", art_url: cover },
+      "MEDIA_PLAYER",
+    );
+    expect(await passingCover(key, () => dead)).toBe(ARCHIVE);
+    // and with the online lookups off, only what the libraries hold
+    h.lookup = false;
+    expect(await passingCover(key, () => dead)).toBeNull();
+    expect(await passingCover(key, () => now)).toBe(cover);
+  });
+
+  it("is nothing for the radio, whose song covers are found another way", async () => {
+    const station = playing({ title: "Low Water", class: "md.radio", station: "Mock FM" }, "IR");
+    expect(await passingCover(playKey("Low Water", null, null), () => station)).toBeNull();
+    expect(h.archive).not.toHaveBeenCalled();
   });
 
   it("is no passing play's for the library or the radio", () => {
