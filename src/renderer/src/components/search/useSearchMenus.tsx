@@ -10,7 +10,8 @@ import { PresetPicker } from "@/components/library/LibraryMenus";
 import { favoriteAct } from "@/lib/favorites";
 import { fromFavorite, fromNode, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
-import { openArtistInLibrary, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import {
   albumMenuItems,
   artistMenuItems,
@@ -77,7 +78,7 @@ export function useSearchMenus(
     const kind = nodeKind(node);
     const items =
       kind === "artist"
-        ? artistMenuItems(ref, { openArtistPage: () => openArtistInLibrary(node.title) })
+        ? artistMenuItems(ref, { openArtistPage: () => void openArtist(node.title) })
         : kind === "album"
           ? albumMenuItems(ref, {
               ...caps,

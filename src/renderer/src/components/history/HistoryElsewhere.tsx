@@ -18,7 +18,8 @@ import {
   type HeardArtist,
   type HeardTrack,
 } from "@shared/elsewhere";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openRefInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -316,7 +317,7 @@ export function HistoryElsewhere({
       title: a.name,
       ...menuAt(e),
       items: [
-        ...(a.inLibrary ? [{ label: "Go to artist", run: () => openArtistInLibrary(a.name) }] : []),
+        ...(a.inLibrary ? [{ label: "Go to artist", run: () => void openArtist(a.name) }] : []),
         { label: "Search the library", run: () => requestSearch(a.name, "library") },
         { label: "Look it up", run: () => lookUp(a.name, "artist") },
         { label: "Copy", run: () => copy(a.name) },
@@ -553,7 +554,7 @@ function ArtistRow({
                 icon={Library}
                 label="Go to artist"
                 tip="Go to artist"
-                onClick={() => openArtistInLibrary(a.name)}
+                onClick={() => void openArtist(a.name)}
               />
             )}
             <More onMenu={onMenu} open={menuFor === a.key} />

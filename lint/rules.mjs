@@ -645,6 +645,21 @@ export const ONE_HOME = [
     bad: { file: `${R}components/Nav.tsx`, code: 'const c = "light:bg-panel/60";' },
   },
   {
+    id: "artist-lead",
+    was: "none (0.19.0: an artist's name led to an empty Library page from the history, a row or Now Playing, Liner Notes alone checking the library first)",
+    // the store's own opener, called past lib/openArtist
+    selector:
+      "CallExpression[callee.type='MemberExpression'][callee.property.name='openArtistInLibrary']",
+    files: ["^src/renderer/"],
+    allow: ["lib/openArtist\\.ts$", "\\.test\\.ts$"],
+    message:
+      "An artist's name is followed through lib/openArtist, which leads to their Library page where the library has them and to their Liner Notes where it doesn't",
+    bad: {
+      file: "src/renderer/src/components/media/NameLine.tsx",
+      code: "useStore.getState().openArtistInLibrary(name);",
+    },
+  },
+  {
     id: "queue-add-wakes",
     was: "none (0.15.0, the hygiene pass: an agent's resume_playback queued without waking the streamer, a step every caller had to remember)",
     // the media browser's queue write, called bare

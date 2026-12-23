@@ -6,7 +6,8 @@ import { useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { openAlbumNode, openArtistInLibrary } from "@/lib/mediaActions";
+import { openAlbumNode } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { scrollToVisible } from "@/lib/scroll";
 import {
   type Command,
@@ -170,7 +171,7 @@ export function CommandPalette(): React.JSX.Element {
           group: "Library",
           hint: "Artist in the Library",
           icon: Library,
-          run: () => openArtistInLibrary(a.name),
+          run: () => void openArtist(a.name),
         },
         {
           id: `liner:artist:${a.key}`,

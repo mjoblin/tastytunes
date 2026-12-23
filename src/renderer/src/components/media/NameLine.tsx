@@ -1,4 +1,5 @@
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openRefInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -66,7 +67,7 @@ export function NameLink({
       onClick={(e) => {
         e.stopPropagation();
         if (onGo) onGo();
-        else if (kind === "artist") openArtistInLibrary(name);
+        else if (kind === "artist") void openArtist(name);
         else if (ref) void openRefInLibrary(ref);
       }}
       className={cx("tip-bottom transition-colors", className)}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { MediaIndexPools } from "@shared/model";
+import type { MediaIndexPools, MediaIndexStatus } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -53,23 +53,27 @@ function poolsFor(sig: string): Promise<MediaIndexPools[]> {
  *  been found (usePlayingFileRef). */
 export function useReadyIndexSig(): string {
   const statuses = useStore((s) => s.mediaIndex);
-  return useMemo(
-    () =>
-      statuses
-        // A SECOND SCREEN KEEPS ITS LIBRARY THROUGH A REBUILD: an index rebuilding still counts by
-        // the build it had, so the page keeps that build's pools rather than emptying the grid
-        // under the reader for as long as the rebuild takes (its plays find a moved id afresh in
-        // main). The window lets a rebuilding index go, as its pools do while ids may be moving.
-        .filter(
-          (x) =>
-            x.state === "ready" || (onDisplayPage() && x.state === "building" && x.builtAt != null),
-        )
-        .map((x) => `${x.udn}:${x.builtAt}:${x.recentAt ?? ""}`)
-        .sort()
-        .join("|"),
-    [statuses],
-  );
+  return useMemo(() => readySig(statuses), [statuses]);
 }
+
+const readySig = (statuses: readonly MediaIndexStatus[]): string =>
+  statuses
+    // A SECOND SCREEN KEEPS ITS LIBRARY THROUGH A REBUILD: an index rebuilding still counts by
+    // the build it had, so the page keeps that build's pools rather than emptying the grid
+    // under the reader for as long as the rebuild takes (its plays find a moved id afresh in
+    // main). The window lets a rebuilding index go, as its pools do while ids may be moving.
+    .filter(
+      (x) =>
+        x.state === "ready" || (onDisplayPage() && x.state === "building" && x.builtAt != null),
+    )
+    .map((x) => `${x.udn}:${x.builtAt}:${x.recentAt ?? ""}`)
+    .sort()
+    .join("|");
+
+/** The ready indexes' pools as they are now, for an act outside React that needs the answer to be
+ *  right (where an artist's name leads, lib/openArtist): the snapshot held when it is current. */
+export const poolsNow = (): Promise<MediaIndexPools[]> =>
+  poolsFor(readySig(useStore.getState().mediaIndex));
 
 /** The last pools snapshot this window read, if any: for a reader outside React that can do
  *  without (a heart's other copies, lib/favorites). */

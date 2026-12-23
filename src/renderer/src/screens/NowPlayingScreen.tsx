@@ -25,7 +25,8 @@ import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
 import { playingSongItems, playingSongOf, trackMenuItems } from "@/lib/mediaMenus";
-import { openArtistInLibrary, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
@@ -543,7 +544,7 @@ export function NowPlayingScreen(): React.JSX.Element {
           items={[
             ...trackMenuItems(entryRef, {
               openInLibrary: () => void openRefInLibrary(entryRef),
-              goToArtist: entryArtist ? () => openArtistInLibrary(entryArtist) : undefined,
+              goToArtist: entryArtist ? () => void openArtist(entryArtist) : undefined,
               // a preset of the playing track, as every other track menu offers (0.18.0)
               saveToPreset: () => setPresetAt(artMenu),
               addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,

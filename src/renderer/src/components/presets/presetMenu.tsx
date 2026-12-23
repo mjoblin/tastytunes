@@ -7,7 +7,8 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { RowMenu } from "@/components/media/RowMenu";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openRefInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { fromNode } from "@/lib/mediaRef";
 import { menuAt } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
@@ -137,7 +138,7 @@ export function usePresetMenu(
             label: "Go to artist",
             run: () =>
               withAlbum((a) => {
-                if (a.artist) openArtistInLibrary(a.artist);
+                if (a.artist) void openArtist(a.artist);
                 else showToast({ kind: "error", text: `“${name}” has no artist in your library.` });
               }),
           },

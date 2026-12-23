@@ -16,13 +16,8 @@ import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { fromNode, refToFavorite, refToPlaylistItem } from "@/lib/mediaRef";
-import {
-  openArtistInLibrary,
-  openRefInLibrary,
-  playAlbumNode,
-  queueRef,
-  saveRefToPreset,
-} from "@/lib/mediaActions";
+import { openRefInLibrary, playAlbumNode, queueRef, saveRefToPreset } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { albumMenuItems } from "@/lib/mediaMenus";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -461,9 +456,7 @@ function AlbumActions({
     playNext: () => void queueRef(ref, "PLAY_NEXT"),
     append: () => void queueRef(ref, "APPEND"),
     openInLibrary: () => void openRefInLibrary(ref),
-    extraNavVerbs: artist
-      ? [{ label: "Go to artist", run: () => openArtistInLibrary(artist) }]
-      : [],
+    extraNavVerbs: artist ? [{ label: "Go to artist", run: () => void openArtist(artist) }] : [],
     saveToPreset: () => setPresetAt(below(moreBtn.current)),
     addToPlaylist: () => setPlaylistAt(below(moreBtn.current)),
     heart: fav ? { active: hearted, toggle: () => void toggleFavorite(fav) } : undefined,

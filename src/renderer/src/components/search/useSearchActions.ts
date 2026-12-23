@@ -4,7 +4,7 @@ import type { Favorite, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { favoriteAct } from "@/lib/favorites";
-import { openArtistInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { playStation } from "@/lib/radio";
 import { nodeKind } from "./searchKit";
 
@@ -23,7 +23,7 @@ export function useSearchActions(): {
     // an ARTIST opens their page in the Library (2026-10-11): Search's results are the indexes',
     // and the page is built from them, the same on every server
     if (nodeKind(node) === "artist") {
-      openArtistInLibrary(node.title);
+      void openArtist(node.title);
       return;
     }
     if (node.isContainer) {
