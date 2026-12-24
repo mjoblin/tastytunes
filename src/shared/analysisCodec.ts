@@ -176,6 +176,13 @@ export interface Drops {
    *  classic gasp before a drop), measured at frame resolution. */
   cut: Float32Array;
 }
+/** THE UPTICKS (0.19.0): where a song's opening gives way and the music opens up, the guitars or
+ *  the band coming in. Found with the drops and told from them by when they come (lib/features,
+ *  INTRO_SECONDS); a scene answers one more lightly than a drop. */
+export interface Upticks {
+  at: Float32Array;
+  strength: Float32Array;
+}
 export interface Features {
   beats: Beats | null;
   sections: Sections | null;
@@ -188,6 +195,7 @@ export interface Features {
   /** Start, end pairs in seconds. */
   silences: Float32Array;
   drops: Drops;
+  upticks: Upticks;
 }
 
 // ---------------------------------------------------------------- disk shape
@@ -337,6 +345,11 @@ export function featuresToStored(f: Features): AnalysisFeatures {
       breath: b64(Uint8Array.from(f.drops.breath, (c) => Math.min(255, Math.round(c * 4)))),
       cut: b64(Uint8Array.from(f.drops.cut, (c) => Math.min(255, Math.round(c * 10)))),
     },
+    upticks: {
+      count: f.upticks.at.length,
+      at: b64(tenthsGaps(f.upticks.at)),
+      strength: b64(bytes01(f.upticks.strength)),
+    },
   };
 }
 
@@ -388,6 +401,11 @@ export function featuresFromStored(st: AnalysisFeatures): Features {
       chill: Float32Array.from(unb64(st.drops.chill ?? ""), (c) => c / 4),
       breath: Float32Array.from(unb64(st.drops.breath ?? ""), (c) => c / 4),
       cut: Float32Array.from(unb64(st.drops.cut ?? ""), (c) => c / 10),
+    },
+    // absent from features measured before 0.19.0: none known until the track is measured again
+    upticks: {
+      at: fromTenthsGaps(unb64(st.upticks?.at ?? "")),
+      strength: from01(unb64(st.upticks?.strength ?? "")),
     },
   };
 }

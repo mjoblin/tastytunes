@@ -14,6 +14,7 @@ import type {
   Sections,
   Stereo,
   Timbre,
+  Upticks,
 } from "@shared/analysisCodec";
 // the packed format and the decoded shapes live in shared/analysisCodec (main reads them too)
 export type {
@@ -25,6 +26,7 @@ export type {
   Sections,
   Stereo,
   Timbre,
+  Upticks,
 } from "@shared/analysisCodec";
 export { featuresFromStored, featuresToStored } from "@shared/analysisCodec";
 import { feed, type Sink, type Tape } from "./stream/tape";
@@ -39,8 +41,9 @@ import { ONSET_HOP_MS, type Onsets } from "./onsets";
  * and KEY (twelve pitch classes twice a second; the Krumhansl-Kessler profiles
  * correlated for the key, shared/model's keyOfChroma), CHORD CHANGES (chroma
  * novelty), the STEREO IMAGE (pan and width per strip frame), TIMBRE
- * (brightness and noisiness per strip frame), SILENCES, and DROPS (a sudden
- * return after three seconds of chill or one second of near silence).
+ * (brightness and noisiness per strip frame), SILENCES, DROPS (a sudden
+ * return after three seconds of chill or one second of near silence), and
+ * UPTICKS (the same return where it ends the song's opening).
  * Stored packed beside the analysis under one version: bump FEATURES_VERSION
  * (shared/model, since main reads it too) and every cached track measures again once, on its
  * next play.
@@ -91,9 +94,9 @@ export function featuresFrom(
   const stereo = sinks.stereo.stereo();
   const timbre = sinks.timbre.timbre();
   const silences = findSilences(strip);
-  const { drops, arrivals } = findArrivals(strip, onsets, beats);
+  const { drops, upticks, arrivals } = findArrivals(strip, onsets, beats);
   const sections = findSections(strip, chroma, seconds, arrivals);
-  return { beats, sections, chroma, key, changes, stereo, timbre, silences, drops };
+  return { beats, sections, chroma, key, changes, stereo, timbre, silences, drops, upticks };
 }
 
 // ---------------------------------------------------------------- beats
@@ -782,14 +785,19 @@ export function findDrops(
   return findArrivals(strip, onsets, beats, trace).drops;
 }
 
-/** The drops, and every ARRIVAL: the drops' instants with those of the returns that ended the
- *  song's opening, which are no drops but are where a section starts (findSections). */
+/** The UPTICKS of a strip: see Upticks (shared/analysisCodec). */
+export function findUpticks(strip: Strip, onsets: Onsets, beats: Beats | null): Upticks {
+  return findArrivals(strip, onsets, beats).upticks;
+}
+
+/** The drops, the UPTICKS (the returns that ended the song's opening, which are no drops), and
+ *  every ARRIVAL, the instants of both: where a section starts (findSections). */
 function findArrivals(
   strip: Strip,
   onsets: Onsets,
   beats: Beats | null,
   trace?: (t: DropTrace) => void,
-): { drops: Drops; arrivals: Float32Array } {
+): { drops: Drops; upticks: Upticks; arrivals: Float32Array } {
   const fps = strip.fps;
   const n = strip.loud.length;
   const loud = new Float32Array(n);
@@ -1153,6 +1161,7 @@ function findArrivals(
   // the opening's own returns are set aside last, so each still holds its six seconds: the band's
   // next hit, a moment after it comes in, is no more a drop than the first
   const drops = arrived.filter((c) => c.lullFrom >= INTRO_SECONDS);
+  const upticks = arrived.filter((c) => c.lullFrom < INTRO_SECONDS);
   if (trace)
     for (const c of arrived)
       trace(
@@ -1168,6 +1177,10 @@ function findArrivals(
       chill: Float32Array.from(drops, (c) => c.chill),
       breath: Float32Array.from(drops, (c) => c.breath),
       cut: Float32Array.from(drops, (c) => c.cut),
+    },
+    upticks: {
+      at: Float32Array.from(upticks, (c) => c.at),
+      strength: Float32Array.from(upticks, (c) => c.score),
     },
     arrivals: Float32Array.from(arrived, (c) => c.at),
   };
