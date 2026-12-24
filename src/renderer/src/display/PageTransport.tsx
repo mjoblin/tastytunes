@@ -4,6 +4,7 @@ import { transportAbilities, type TransportAbilities } from "@shared/transport";
 import { cx } from "@/lib/format";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { onScreenKey, spacePresses } from "@/lib/keyboardOwner";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { TtMark } from "@/components/chrome/TtMark";
 import { PageSeekBar } from "@/components/media/Waveform";
@@ -465,7 +466,7 @@ export function PageTransport({
                 {/* the word set apart from the track it names, 10px on */}
                 <span className="mr-2.5 text-faint">Next</span>
                 {control.next.title}
-                {control.next.artist && ` · ${control.next.artist}`}
+                {control.next.artist && `${FACT_SEP}${control.next.artist}`}
               </button>
             )}
             {control.state === "allowed" && can.canSeek && (
@@ -707,7 +708,11 @@ export function SleepControls({
           >
             <Play size={15} fill="currentColor" className="shrink-0" />
             <span className="truncate">
-              Pick up where you left off <span className="text-dim">· {resume.title}</span>
+              Pick up where you left off
+              <span className="text-dim">
+                {FACT_SEP}
+                {resume.title}
+              </span>
             </span>
           </button>
         )}

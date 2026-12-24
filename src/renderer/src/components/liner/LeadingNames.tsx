@@ -5,6 +5,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { PersonLink } from "./PersonLink";
@@ -89,8 +90,8 @@ export function useLeadingNames(
             className="text-left text-[13px] text-dim hover:text-ink transition-colors"
           >
             <span className="text-ink">{a.copy.title}</span>
-            {a.copy.artist ? ` · ${a.copy.artist}` : ""}
-            {a.roles.length ? ` · ${a.roles.join(", ").toLowerCase()}` : ""}
+            {a.copy.artist ? `${FACT_SEP}${a.copy.artist}` : ""}
+            {a.roles.length ? `${FACT_SEP}${a.roles.join(", ").toLowerCase()}` : ""}
           </button>
         ))}
       </div>

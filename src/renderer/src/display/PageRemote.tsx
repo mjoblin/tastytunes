@@ -5,6 +5,7 @@ import type { TransportAbilities } from "@shared/transport";
 import { ArtImage } from "@/components/media/ArtImage";
 import { artSrc } from "@/lib/artSrc";
 import { deriveNowPlaying } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
 import { Disc, MuteDisc, type Say } from "./pagePress";
@@ -112,7 +113,7 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
           <div className="truncate text-[12px] text-faint" data-page-remote-next>
             <span className="mr-2">Next</span>
             {next.title}
-            {next.artist && ` · ${next.artist}`}
+            {next.artist && `${FACT_SEP}${next.artist}`}
           </div>
         )}
       </div>

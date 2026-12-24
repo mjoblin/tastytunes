@@ -80,6 +80,20 @@ describe("the screens over the page", () => {
     },
   );
 
+  it("name what plays in the controls bar, the dot with the app's usual room on both sides", async () => {
+    const { useStore } = await import("@/store");
+    const { FACT_SEP } = await import("@/lib/mediaFacts");
+    const { PageSheetBar } = await import("./PageSheetBar");
+    const first = useStore.getInitialState();
+    const { playState } = first;
+    Object.assign(first, {
+      playState: { state: "play", metadata: { title: "Alone", artist: "The Mock Artists" } },
+    });
+    const html = renderToString(createElement(PageSheetBar));
+    Object.assign(first, { playState });
+    expect(html).toContain(`Alone</span>${FACT_SEP}The Mock Artists`);
+  });
+
   it("draw the phone remote top to bottom: its head, its tiles, the volume's dial and the transport", async () => {
     const { PageTransport } = await import("./PageTransport");
     const layers = {

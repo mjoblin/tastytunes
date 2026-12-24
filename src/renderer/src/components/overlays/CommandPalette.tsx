@@ -7,6 +7,7 @@ import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { openAlbumNode } from "@/lib/mediaActions";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { openArtist } from "@/lib/openArtist";
 import { scrollToVisible } from "@/lib/scroll";
 import {
@@ -183,7 +184,7 @@ export function CommandPalette(): React.JSX.Element {
         },
       ]),
       ...found.albums.flatMap((a) => {
-        const label = a.artist ? `${a.title} · ${a.artist}` : a.title;
+        const label = a.artist ? `${a.title}${FACT_SEP}${a.artist}` : a.title;
         const { serverUdn } = a;
         return [
           ...(serverUdn

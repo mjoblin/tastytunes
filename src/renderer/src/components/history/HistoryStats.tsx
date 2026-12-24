@@ -601,7 +601,6 @@ function TopList({
                   ) : null
                 }
                 subClass="text-dim"
-                sep={FACT_SEP}
               />
               <span className="shrink-0 text-[11px] text-faint tabular-nums">
                 {kind === "station"

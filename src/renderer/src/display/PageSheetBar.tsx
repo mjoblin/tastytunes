@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { cx } from "@/lib/format";
 import { deriveNowPlaying } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { useControl, useVolume } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
@@ -59,7 +60,7 @@ export function PageSheetBar(): React.JSX.Element | null {
           {title && (
             <>
               <span className="text-ink">{title}</span>
-              {subtitle && ` · ${subtitle}`}
+              {subtitle && `${FACT_SEP}${subtitle}`}
             </>
           )}
         </div>

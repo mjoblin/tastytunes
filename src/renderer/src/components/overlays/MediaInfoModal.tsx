@@ -485,7 +485,7 @@ function MediaInfoBody({
   const Icon = kind === "track" ? Music2 : kind === "artist" ? User : Disc3;
   const subtitle =
     kind === "track"
-      ? [node.artist, node.album].filter(Boolean).join(" · ")
+      ? [node.artist, node.album].filter(Boolean).join(FACT_SEP)
       : kind === "album"
         ? (node.artist ?? null)
         : null;
@@ -536,7 +536,7 @@ function MediaInfoBody({
             // which a truncating line would drop whole for "…"
             <div className="mt-0.5 flex min-w-0 text-[13px] text-dim" data-info-subtitle>
               {node.artist && <span className="max-w-[50%] shrink-0 truncate">{node.artist}</span>}
-              {node.artist && <span className="shrink-0 whitespace-pre"> · </span>}
+              {node.artist && <span className="shrink-0 whitespace-pre">{FACT_SEP}</span>}
               <AlbumLink name={node.album} onGo={albumUp} truncate />
             </div>
           ) : (
@@ -743,7 +743,12 @@ function AlbumTrackList({
                 <span className="text-right tabular-nums text-faint">{trackPosition(t) ?? ""}</span>
                 <span className="min-w-0 truncate text-ink">
                   {t.title}
-                  {other && <span className="text-faint"> · {t.artist}</span>}
+                  {other && (
+                    <span className="text-faint">
+                      {FACT_SEP}
+                      {t.artist}
+                    </span>
+                  )}
                 </span>
                 <span className="flex">
                   {dr != null && <DrBadge dr={dr} of="track" className="" />}
