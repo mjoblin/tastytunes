@@ -594,6 +594,8 @@ export interface AppSettings {
   /** The kinds of album the Liner Notes screen's artist albums show (0.18.0), the same for every
    *  artist: studio albums at first. */
   linerAlbumKinds: AlbumKind[];
+  /** Liner Notes' lyrics opened whole (0.19.0), or the few lines around the one being sung. */
+  linerLyricsOpen: boolean;
   /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
    *  players in turn. */
   linerBandChartBy: "member" | "instrument";
@@ -784,6 +786,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   diagnosticsTab: "smoip",
   diagnosticsHeight: 288,
   linerAlbumKinds: ["studio"],
+  linerLyricsOpen: false,
   linerBandChartBy: "member",
   deviceTab: "streamer",
   panelWidth: 400,

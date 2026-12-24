@@ -1,5 +1,5 @@
 import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
-import { PAGE_READS } from "@shared/pageReads";
+import { NOT_PLAYING, PAGE_READS } from "@shared/pageReads";
 import type {
   AppSettings,
   AudioAnalysis,
@@ -145,6 +145,8 @@ export function webBridge(): TastyTunesApi {
     },
     // the page's one live channel (display/live), which the page opens
     onPush: (cb: (msg: PushMessage) => void): (() => void) => listenPushes(cb),
+    // the playing track's by a route of its own; any other's, a track opened in Liner Notes, by a
+    // read, counted with the rest a screen asks
     fetchLyrics: async (q: LyricsQuery) => {
       const p = new URLSearchParams({
         artist: q.artist,
@@ -153,9 +155,10 @@ export function webBridge(): TastyTunesApi {
         duration: q.duration != null ? String(q.duration) : "",
       });
       const res = await fetch(`/api/lyrics?${p.toString()}`, { credentials: "same-origin" });
-      return res.ok
-        ? ((await res.json()) as Awaited<ReturnType<TastyTunesApi["fetchLyrics"]>>)
-        : null;
+      if (!res.ok) return null;
+      type Answer = Awaited<ReturnType<TastyTunesApi["fetchLyrics"]>>;
+      const said = (await res.json()) as Answer | typeof NOT_PLAYING;
+      return said === NOT_PLAYING ? ((await pageRead("fetchLyrics", [q])) as Answer) : said;
     },
     // THE SCENES' ANALYSIS (stage 2): the window's question for the playing file, answered by
     // the server for the playing track only, then its stored analysis by the key that came

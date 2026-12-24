@@ -29,7 +29,7 @@ import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun, thisOne } from "./AlbumRun";
-import { LyricsFollowing } from "./LyricsFollowing";
+import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
@@ -235,7 +235,7 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
-      {live && <LyricsFollowing />}
+      <TrackLyrics subject={subject} />
       {/* where the song came from and who did it since, under its own words */}
       {info && <Lineage info={info} subject={subject} />}
       {info && <CoveredBy info={info} subject={subject} />}

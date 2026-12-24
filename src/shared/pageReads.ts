@@ -132,6 +132,17 @@ const ROWS = {
     args: [text, maybe(isMbid)],
   },
   artistLogo: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  // the lyrics of a track that isn't playing, opened in Liner Notes (0.19.0); the playing one's have
+  // a route of their own, never counted (displayServer /api/lyrics)
+  fetchLyrics: {
+    cost: "counted",
+    listening: false,
+    refresh: 1,
+    args: [
+      record({ artist: text, title: text, album: maybe(text), duration: maybe(finite) }),
+      maybe(flag),
+    ],
+  },
   // never a lookup: a chosen picture, the server's own, a photo already known, or a cover
   artistPictures: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
@@ -187,6 +198,10 @@ const ROWS = {
 export type PageRead = keyof typeof ROWS;
 /** Every row as the readers below take it. */
 const ROW: Record<PageRead, Omit<ReadRow<unknown>, "args"> & { args: readonly Check[] }> = ROWS;
+
+/** What /api/lyrics says of a track that isn't the one playing: its lyrics are a read (fetchLyrics
+ *  above), asked by the page's bridge (display/webBridge). */
+export const NOT_PLAYING = "not-playing";
 
 /** The reads a page may ask. */
 export const PAGE_READS = Object.keys(ROWS) as PageRead[];

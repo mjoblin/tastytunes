@@ -169,7 +169,7 @@ export function LinerNotesScreen(): React.JSX.Element {
             touch ? "basis-60" : "basis-48",
           )}
         >
-          <LinerFind className={cx("flex-1", touch ? "max-w-72" : "max-w-56")} />
+          <LinerFind className={cx("flex-1", touch ? "max-w-80" : "max-w-60")} />
           {subject && <FollowMark subject={subject} />}
         </div>
       </header>
