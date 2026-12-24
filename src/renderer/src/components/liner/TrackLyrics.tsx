@@ -26,9 +26,9 @@ const TWO_COLUMNS_MIN = 720;
  * them whole in the page, where the page alone scrolls (a scrolling box inside it fought a finger)
  * and never by itself, the sung line still lit; the choice is kept for the next track.
  *
- * SET AS WORDS, NOT AS ONE MORE LIST (0.19.0): in their verses (./verses), in the song title's
- * typeface, in two columns where they are opened with room for them, and beside a playing track's a
- * thin gold line that has come as far as the song has.
+ * SET AS WORDS, NOT AS ONE MORE LIST (0.19.0): in their verses (./verses), in two columns where
+ * they are opened with room for them, and beside a playing track's a thin gold line that has come as
+ * far as the song has.
  */
 export function TrackLyrics({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
   const lyricsOn = useStore((s) => s.settings.lyrics);
@@ -242,7 +242,7 @@ function Line({
     // the sung line lit more than by its color: semibold, where the gold line has come to; what is
     // sung already a step quieter than what is still to come
     className: cx(
-      "block w-full text-left font-display no-optical leading-6 rounded-md px-2 py-[3.5px] transition-colors duration-300",
+      "block w-full text-left text-[13.5px] leading-5 rounded-md px-2 py-[3px] transition-colors duration-300",
       sung
         ? "text-gold font-semibold"
         : come === "past" || come === false || !text
@@ -250,7 +250,7 @@ function Line({
           : "text-dim",
       onSeek && !sung && "hover:text-ink hover:bg-veil",
     ),
-    style: { minHeight: LINE_PX, fontSize: "calc(17.5px * var(--font-display-scale, 1))" },
+    style: { minHeight: LINE_PX },
   };
   // no words is the music's own
   const words = text || "♪";
