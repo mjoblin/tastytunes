@@ -31,13 +31,15 @@ const cache = new DiskCache<{ rows: PersonBand[]; at: number }>("memberBands", 5
 /** One ask at a time per person. */
 const asking = new Map<string, Promise<PersonBand[] | null>>();
 
-/** The bands a person's answer says they are or were a member of, each once. */
+/** The bands a person's answer says they are or were a member of, each once, never one they were an
+ *  additional member of (Dave Grohl's Tenacious D), as a lineup sets those apart (artistInfo). */
 export function bandsIn(body: unknown): PersonBand[] {
   const links =
     isRecord(body) && Array.isArray(body.relations) ? (body.relations as unknown[]) : [];
   const out = new Map<string, PersonBand>();
   for (const l of links) {
     if (!isRecord(l) || l.type !== "member of band" || l.direction !== "forward") continue;
+    if (Array.isArray(l.attributes) && l.attributes.includes("additional")) continue;
     const mbid = isRecord(l.artist) ? mbidOf(l.artist.id) : null;
     const name = isRecord(l.artist) ? String(l.artist.name ?? "").trim() : "";
     if (mbid && name && !out.has(mbid)) out.set(mbid, { name, mbid });
