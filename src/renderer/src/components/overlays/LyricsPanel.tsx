@@ -5,7 +5,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { scrollToCentered } from "@/lib/scroll";
-import { useLyrics } from "@/hooks/useLyrics";
+import { NO_TIMING, useLyrics } from "@/hooks/useLyrics";
 import { usePanelWidth } from "@/hooks/usePanelWidth";
 import { PanelResizeHandle } from "@/components/controls/PanelResizeHandle";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -103,7 +103,7 @@ export function LyricsPanel({ className }: { className?: string }): React.JSX.El
           <>
             {/* say WHY there's no follow-along, or plain text reads as broken sync */}
             <div className="text-[11px] text-faint pt-2" data-no-timing-note>
-              No timing data for this track, so the lines won&apos;t follow along.
+              {NO_TIMING}
             </div>
             <div className="whitespace-pre-wrap text-[14px] leading-relaxed text-dim py-2">
               {result.plain}

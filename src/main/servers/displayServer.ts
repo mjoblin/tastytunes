@@ -22,6 +22,7 @@ import {
   isPageRead,
   pageReadArgsOk,
   type PageRead,
+  NOT_PLAYING,
 } from "@shared/pageReads";
 import {
   audioAnalysisKey,
@@ -68,7 +69,8 @@ import { hostAllowed } from "./hostCheck";
  *   reloads into the new one rather than running the old for days, and before drawing anything the
  *   new one sent (display/live), and a page left open across a relaunch reloads too: what it was
  *   handed (its pictures' addresses, its stations) lived in the last run's memory.
- * - Lyrics only for the track that is playing.
+ * - Lyrics by address only for the track that is playing; any other's, a track opened in Liner
+ *   Notes (0.19.0), are a read, as below.
  * - THE LINER NOTES SCREEN'S READS (0.18.0) go by POST with the write route's checks, the read's
  *   name and its arguments in a JSON body: a crafted link can't make the app look something up or
  *   keep a match, and a read's arguments have no address's length to outgrow. Each is asked with
@@ -78,7 +80,7 @@ import { hostAllowed } from "./hostCheck";
  *   the owner's own. The listening record goes only where listeningFor says, its pushes too.
  * - THE SCENES' ANALYSIS, FINISHED (stage 2): the page asks which library file is playing (the
  *   window's own question, answered only for the playing track, with the file's ids left out)
- *   and then that file's stored analysis, by a key this server handed out; it never measures
+ *   and then that file's stored analysis, by the key it is named with; it never measures
  *   anything, so a track the app hasn't analyzed shows the Sleeve's face, as in the window. When
  *   the window stores the analysis of a track a page asked about (it measures a track as it
  *   plays), every open page hears it (`event: measured`, with the key) and asks again.
@@ -800,7 +802,9 @@ export class DisplayServer {
     req.on("close", () => this.clients.delete(res));
   }
 
-  /** The playing track's lyrics, asked as the page derives the track; any other track, none. */
+  /** The playing track's lyrics, asked as the page derives the track, never counted against the
+   *  screen's reads; for any other the page is told so, and asks by a read (webBridge), so a
+   *  crafted link still can't make the app look a song up. */
   private async lyrics(res: ServerResponse, url: URL): Promise<void> {
     if (!this.deps.lyricsAllowed()) return this.json(res, null);
     const p = url.searchParams;
@@ -811,13 +815,14 @@ export class DisplayServer {
       album: p.get("album") || null,
       duration: p.get("duration") && Number.isFinite(duration) && duration > 0 ? duration : null,
     };
-    if (!asksForPlaying(query, this.deps.snapshot())) return this.json(res, null);
+    if (!asksForPlaying(query, this.deps.snapshot())) return this.json(res, NOT_PLAYING);
     this.json(res, await this.deps.lyrics(query));
   }
 
   /** The playing library file, as the window's mediaNodeInfo answers it, but only for the track
    *  that is playing and with only what the scenes read: its tags, its length, its class. Its ids
-   *  stand in as one opaque id, and its analysis key is noted so /api/analysis may answer it. */
+   *  stand in as one opaque id, and its analysis key is noted, so the page hears once it is measured
+   *  (analysisStored). */
   private async track(res: ServerResponse, url: URL): Promise<void> {
     const p = url.searchParams;
     const duration = Number(p.get("duration"));
@@ -872,10 +877,11 @@ export class DisplayServer {
     this.send(`event: measured\ndata: ${JSON.stringify(key)}\n\n`);
   }
 
-  /** A stored analysis, only by a key handed out with the playing file. */
+  /** A track's stored analysis by its key: the playing file's, or a library track's opened in Liner
+   *  Notes (0.19.0), whose measures any screen is told already (audioStatsMany). Nothing is measured
+   *  for it. */
   private storedAnalysis(res: ServerResponse, url: URL): void {
-    const key = url.searchParams.get("key") ?? "";
-    this.json(res, this.trackKeys.has(key) ? this.deps.analysis(key) : null);
+    this.json(res, this.deps.analysis(url.searchParams.get("key") ?? ""));
   }
 
   /** A cover past the streamer's picture, for the playing track only, as a data URL or null: a

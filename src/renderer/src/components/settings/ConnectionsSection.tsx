@@ -55,7 +55,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
         </p>
         <Toggle
           label="Lyrics"
-          hint="Displays lyrics on Now Playing, and the current lyric line wherever it's switched on in Settings › Appearance. Sends the playing track's title, artist, album and length to lrclib.net."
+          hint="Displays lyrics on Now Playing and in Liner Notes, and the current lyric line wherever it's switched on in Settings › Appearance. Sends the title, artist, album and length of each track that plays, or that you open in Liner Notes, to lrclib.net."
           checked={settings.lyrics}
           onChange={(lyrics) => void save({ lyrics })}
         />

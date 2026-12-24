@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ART_MAX_BYTES, READ_BUSY_WAITS_MS, pageArt, pageRead } from "./webBridge";
+import { NOT_PLAYING } from "@shared/pageReads";
+import { ART_MAX_BYTES, READ_BUSY_WAITS_MS, pageArt, pageRead, webBridge } from "./webBridge";
 
 const ID = "/art/0123456789abcdef01234567";
 
@@ -87,5 +88,33 @@ describe("a Liner Notes read the app answers busy", () => {
     const asked = answering([403]);
     await expect(pageRead("listening", [], wait)).rejects.toThrow("listening: 403");
     expect(asked).toHaveLength(1);
+  });
+});
+
+describe("a second screen's lyrics", () => {
+  const words = { plain: "words", synced: null, instrumental: false };
+  const q = { artist: "Band", title: "Song", album: null, duration: 200 };
+  const answering = (byRoute: unknown) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string, init?: { body?: string }) => {
+      asked.push(init?.body ?? url.split("?")[0]);
+      return Promise.resolve(Response.json(url === "/api/read" ? words : byRoute));
+    });
+    return asked;
+  };
+
+  it("are the playing track's by its own route, none counted against the screen", async () => {
+    const asked = answering(words);
+    expect(await webBridge().fetchLyrics(q)).toEqual(words);
+    expect(asked).toEqual(["/api/lyrics"]);
+  });
+
+  it("are a read for a track that isn't playing, and none found is no such track", async () => {
+    const asked = answering(NOT_PLAYING);
+    expect(await webBridge().fetchLyrics(q)).toEqual(words);
+    expect(asked).toEqual(["/api/lyrics", JSON.stringify({ m: "fetchLyrics", a: [q] })]);
+    const none = answering(null);
+    expect(await webBridge().fetchLyrics(q)).toBeNull();
+    expect(none).toEqual(["/api/lyrics"]);
   });
 });

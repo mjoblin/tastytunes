@@ -3,10 +3,10 @@ import { UserRound } from "lucide-react";
 import { TIES_SHOWN, type ArtistTie } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { touchSized } from "@/lib/onDisplayPage";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
+import { MoreLine } from "./MoreLine";
 import { cardsPerRow, tiesShown } from "./tiesRow";
 
 /** A related artist as a card shows them: the line says how they're related, where it can. */
@@ -66,7 +66,6 @@ export function ArtistTies({
   const all = ties.slice(0, TIES_SHOWN);
   const { shown, beyondRow } = tiesShown(all, perRow, open);
   const beyond = ties.length - all.length;
-  const touch = touchSized();
   return (
     <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
       <div className="flex flex-col gap-1">
@@ -119,18 +118,12 @@ export function ArtistTies({
         ))}
       </div>
       {beyondRow > 0 && (
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
+        <MoreLine
+          open={open}
+          onToggle={() => setOpen((o) => !o)}
+          more={`Show ${beyondRow} more`}
           data-ties-more
-          className={cx(
-            "self-start text-faint hover:text-ink transition-colors",
-            touch ? "py-2 text-[13px]" : "text-[11.5px]",
-          )}
-        >
-          {open ? "Show less" : `Show ${beyondRow} more`}
-        </button>
+        />
       )}
       {open && beyond > 0 && <div className="text-[11.5px] text-faint">{`And ${beyond} more`}</div>}
     </section>

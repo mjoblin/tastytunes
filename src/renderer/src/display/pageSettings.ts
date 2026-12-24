@@ -38,12 +38,14 @@ const SCENES = {
   displayDrops: (v: unknown) => v === "off" || v === "loose" || v === "normal" || v === "strict",
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
-/** Every setting a screen may keep: the scenes', and the kinds of album Liner Notes' Discography
- *  shows (ArtistRun's chips), which otherwise went back to the app's at its next settings push. */
+/** Every setting a screen may keep: the scenes', the kinds of album Liner Notes' Discography shows
+ *  (ArtistRun's chips) and its lyrics opened whole (TrackLyrics), which otherwise went back to the
+ *  app's at its next settings push. */
 const OWN = {
   ...SCENES,
   linerAlbumKinds: (v: unknown) =>
     Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
+  linerLyricsOpen: isBool,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 

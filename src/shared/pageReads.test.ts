@@ -83,6 +83,7 @@ describe("a page read's arguments", () => {
         "discogsPressing",
         "fetchAlbumInfo",
         "fetchArtistInfo",
+        "fetchLyrics",
         "fetchTrackInfo",
         "keysSaved",
         "libraryArtByKeys",
@@ -131,9 +132,10 @@ describe("a page read's arguments", () => {
         ["fetchTrackInfo", 1],
         ["fetchAlbumInfo", 2],
         ["fetchArtistInfo", 1],
+        ["fetchLyrics", 1],
       ]),
     );
-    expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(3);
+    expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(4);
     expect(PAGE_READS.filter(isIndexRead)).toEqual(["mediaIndexPools"]);
     expect(isPageRead("albumRecord")).toBe(true);
     expect(isPageRead("savePreset")).toBe(false);

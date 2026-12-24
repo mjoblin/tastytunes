@@ -8,6 +8,7 @@ import { releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
 import { Asking } from "./Arriving";
+import { MoreLine } from "./MoreLine";
 
 /**
  * EVERY VERSION OF THE ALBUM (0.18.0, the Album tab, from the architecture calls): its pressings and
@@ -94,15 +95,13 @@ export function VersionsList({
       </ul>
       {/* the whole list, and back to the first few: a list opened can be closed again */}
       {rest.length > OTHERS && (
-        <button
-          type="button"
-          onClick={() => setAll((a) => !a)}
-          aria-expanded={all}
-          className="self-start text-[11.5px] text-faint hover:text-ink"
+        <MoreLine
+          open={all}
+          onToggle={() => setAll((a) => !a)}
+          more={`Show all ${versions.length}`}
+          less="Show fewer"
           data-liner-versions-all={all || undefined}
-        >
-          {all ? "Show fewer" : `Show all ${versions.length}`}
-        </button>
+        />
       )}
     </section>
   );
