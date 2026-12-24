@@ -34,7 +34,7 @@ const inBand = (n: number, direction = "forward", type = "member of band") => ({
 const sameOrder = (l: BandOfMembers[]) => Promise.resolve(l);
 
 describe("the bands around an artist", () => {
-  it("are a real person's bands, each once, never one they only played for on tour", () => {
+  it("are a real person's bands, each once, never one they only played for or guested in", () => {
     const body = JSON.parse(
       readFileSync(
         join(__dirname, "__fixtures__", "musicbrainz-artist-dave-grohl-bands.json"),
@@ -45,6 +45,8 @@ describe("the bands around an artist", () => {
     expect(names).toEqual(expect.arrayContaining(["Nirvana", "Foo Fighters", "Scream", "Probot"]));
     expect(names.filter((n) => n === "Queens of the Stone Age")).toHaveLength(1);
     expect(names).not.toContain("Witchypoo");
+    // entered as an additional member, as a lineup would set apart
+    expect(names).not.toContain("Tenacious D");
   });
 
   it("asks about the current members first, each once, never a touring player or one with no id", () => {
