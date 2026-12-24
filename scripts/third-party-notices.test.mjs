@@ -27,6 +27,12 @@ describe('the third-party notices', () => {
     expect(packageDirOf('/app/src/renderer/src/main.tsx')).toBeNull()
   })
 
+  it("finds a font's package by its path on Windows", () => {
+    expect(packageDirOf('D:\\app\\node_modules\\@fontsource\\serif\\files\\serif.woff2')).toBe(
+      'D:/app/node_modules/@fontsource/serif'
+    )
+  })
+
   it('follows dependencies to theirs, the nearest copy of each', () => {
     const root = tree({
       '.': { json: { name: 'app', dependencies: { a: '1', b: '1' }, devDependencies: { d: '1' } } },
@@ -35,7 +41,8 @@ describe('the third-party notices', () => {
       'node_modules/b': { json: { name: 'b', version: '1.0.0', dependencies: { a: '1' } } },
       'node_modules/d': { json: { name: 'd', version: '1.0.0' } }
     })
-    expect(dependencyDirs(root).map((d) => d.slice(root.length)).sort()).toEqual([
+    const under = dependencyDirs(root).map((d) => d.slice(root.length).replaceAll('\\', '/'))
+    expect(under.sort()).toEqual([
       '/node_modules/a',
       '/node_modules/a/node_modules/b',
       '/node_modules/b'

@@ -11,9 +11,11 @@ import { dirname, join } from 'node:path'
 
 const LICENSE_FILE = /^(licen[sc]e|copying|notice|ofl)([.-].*)?$/i
 
-/** The package folder a module's file is in, or null for a file of the app's own. */
+/** The package folder a module's file is in, or null for a file of the app's own. Vite names a
+ *  module with forward slashes everywhere, but a font or picture comes by its own path, which has
+ *  backslashes on Windows. */
 export function packageDirOf(id) {
-  const file = id.replace(/^\0/, '').split('?')[0]
+  const file = id.replace(/^\0/, '').split('?')[0].replaceAll('\\', '/')
   const at = file.lastIndexOf('/node_modules/')
   if (at < 0) return null
   const [first, second] = file.slice(at + '/node_modules/'.length).split('/')
