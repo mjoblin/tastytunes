@@ -17,6 +17,7 @@ import {
   freshId,
   defineTool,
   DEVICE_ARG,
+  PRESET_ARG,
 } from "./toolkit";
 
 // The MCP bridge's edit tools (the writes with a contract: queue edits, preset saves, schedules),
@@ -125,29 +126,29 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     // ---- preset saving (opt-in cluster; explicit-overwrite contract)
     save_queue_as_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         name: z.string().min(1).describe("Name for the saved queue."),
         overwrite: z.boolean().optional().describe("Must be true to replace an occupied slot."),
       },
       handler: async (a) => {
         const s = ctx.connected();
         if ((s.queue?.total ?? 0) === 0) return err("The queue is empty.");
-        guardSlot(s, a.slot, a.overwrite === true);
+        guardSlot(s, a.preset_id, a.overwrite === true);
         await dm.command({
           type: "queueSavePreset",
-          slot: a.slot,
+          slot: a.preset_id,
           name: a.name,
         });
-        return ok(`Saved the queue to preset ${String(a.slot)} as "${String(a.name)}".`);
+        return ok(`Saved the queue to preset ${String(a.preset_id)} as "${String(a.name)}".`);
       },
     }),
     repair_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("The preset slot that will not play."),
+        preset_id: PRESET_ARG,
       },
       handler: async (a) => {
         const s = ctx.connected();
-        const slot = a.slot;
+        const slot = a.preset_id;
         const preset = (s.presets?.presets ?? []).find((p) => p.id === slot);
         if (!preset) return err(`Preset slot ${slot} is empty.`);
         if (!preset.art_url)
@@ -170,7 +171,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
           return err("The matched album has no server — index may be mid-build.");
         await presetSave(s.connection.host, match.serverUdn, match.id, slot);
         return ok({
-          slot,
+          preset_id: slot,
           repaired_to: match.title,
           artist: match.artist ?? null,
           server: match.serverName ?? null,
@@ -179,7 +180,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     save_playing_to_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         name: z
           .string()
           .optional()
@@ -191,13 +192,13 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         if (s.playState?.state !== "play" && s.playState?.state !== "pause") {
           return err("Nothing is playing to save.");
         }
-        guardSlot(s, a.slot, a.overwrite === true);
-        await dm.command({ type: "zoneSavePreset", slot: a.slot });
+        guardSlot(s, a.preset_id, a.overwrite === true);
+        await dm.command({ type: "zoneSavePreset", slot: a.preset_id });
         if (typeof a.name === "string" && a.name.length > 0) {
-          await dm.command({ type: "presetRename", slot: a.slot, name: a.name });
+          await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
         }
         return ok(
-          `Saved the current playback to preset ${String(a.slot)}${a.name ? ` as "${String(a.name)}"` : ""}.`,
+          `Saved the current playback to preset ${String(a.preset_id)}${a.name ? ` as "${String(a.name)}"` : ""}.`,
         );
       },
     }),
@@ -206,7 +207,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     // name, and the artist recorded beside it for the Presets filter.
     save_media_to_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         server_udn: z.string().describe("From a listing (list_albums, search_library)."),
         object_id: z.string().describe("The album, track or other item's id."),
         name: z
@@ -217,7 +218,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const s = ctx.connected();
-        guardSlot(s, a.slot, a.overwrite === true);
+        guardSlot(s, a.preset_id, a.overwrite === true);
         // an id from before a re-mint is found again by content first
         const fresh = await freshId(s.connection.host, a.server_udn, a.object_id);
         if ("error" in fresh) return err(fresh.error);
@@ -225,18 +226,18 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         const node =
           pool?.albums.find((n) => n.id === fresh.id) ??
           pool?.tracks.find((n) => n.id === fresh.id);
-        await presetSave(s.connection.host, a.server_udn, fresh.id, a.slot);
+        await presetSave(s.connection.host, a.server_udn, fresh.id, a.preset_id);
         if (typeof a.name === "string" && a.name.length > 0)
-          await dm.command({ type: "presetRename", slot: a.slot, name: a.name });
+          await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
         if (node?.artist)
           ctx.saveSettings({
             presetArtists: {
               ...getSettings().presetArtists,
-              [presetVolumeKey(s.systemInfo?.udn, a.slot)]: node.artist,
+              [presetVolumeKey(s.systemInfo?.udn, a.preset_id)]: node.artist,
             },
           });
         return ok(
-          `Saved ${node ? `"${a.name || node.title}"` : "it"} to preset ${String(a.slot)}, without playing it.`,
+          `Saved ${node ? `"${a.name || node.title}"` : "it"} to preset ${String(a.preset_id)}, without playing it.`,
         );
       },
     }),

@@ -376,9 +376,17 @@ export const appState = (
   };
 };
 
-/** The history tools' optional streamer: a name from the device book or a live
- *  device, or a udn; "before-0.8.0" for the lines written before the field. */
-export const STREAMER_ARG = z
+/** A preset, by the one name every tool gives it (mcp/earlierNames has the ones it had). */
+export const PRESET_ARG = z
+  .number()
+  .int()
+  .min(1)
+  .max(99)
+  .describe("The preset's number, 1–99 (its id in list_presets).");
+
+/** The history tools' optional streamer, whose plays alone they count: a name from the device
+ *  book or a live device, or a udn; "before-0.8.0" for the lines written before the field. */
+export const PLAYED_ON_ARG = z
   .string()
   .optional()
   .describe(
