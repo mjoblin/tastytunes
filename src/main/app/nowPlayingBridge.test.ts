@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StreamerCommand } from "@shared/ipc";
 import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
 import { HELLO_MS, NowPlayingBridge, type StreamerView } from "./nowPlayingBridge";
+import { spawnHelper } from "./nowPlayingLink";
 import { HOLD_MS, PENDING_MS } from "./nowPlayingRules";
 
 const FAKE = join(__dirname, "__fixtures__", "fakeNowPlayingHelper.mjs");
@@ -76,7 +77,7 @@ function rig(opts: {
   if (opts.die) args.push("--die", opts.die);
   if (opts.exit != null) args.push("--exit", String(opts.exit));
   const made: NowPlayingBridge = new NowPlayingBridge({
-    command: { file: process.execPath, args },
+    helper: spawnHelper(process.execPath, args),
     view: () => view,
     claimExternal: () => opts.external ?? false,
     claimDemo: opts.claimDemo,

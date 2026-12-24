@@ -389,8 +389,8 @@ export interface MediaKeysState {
   on: boolean;
   bound: boolean;
   needsPermission: boolean;
-  /** The Mac's own Now Playing carries the keys (main/app/nowPlaying): no shortcuts, no
-   *  permission, Control Center and a headset's buttons as well. */
+  /** The system's own Now Playing carries the keys (main/app/nowPlaying): no permission, and its
+   *  own buttons as well (the Mac's Control Center, Windows' and a Linux desktop's media controls). */
   system: boolean;
 }
 
