@@ -746,12 +746,14 @@ function assembleSections(
 }
 
 /** HOW LONG A SONG HAS TO HAVE BEEN GOING BEFORE IT CAN FALL AWAY (0.19.0): a lull that began
- *  sooner than this is the opening's own, and the band coming in after it is the song starting,
- *  not a drop. Asking for eight seconds of music before the lull let intros through: a loud
- *  opening flourish, a few quiet bars, then the first verse read as music, a breakdown and a
- *  slam. Across a library, returns whose lull began 8 to 12 seconds in came three times as thick
- *  as anywhere later in a song. */
-export const INTRO_SECONDS = 16;
+ *  sooner than this is the opening's own, and what comes in after it (the band, the guitars) is
+ *  the song starting, not a drop. Asking for eight seconds of music before the lull let intros
+ *  through: a loud opening flourish, a few quiet bars, then the first verse read as music, a
+ *  breakdown and a slam. Their shape doesn't tell them apart (a full band, eight seconds of near
+ *  silence and the band again is how an opening goes as well as a breakdown); when they come
+ *  does. Across a library, returns whose lull began 8 to 12 seconds in came three times as thick
+ *  as later in a song, and thinned to the usual rate by 24. */
+export const INTRO_SECONDS = 30;
 
 /** A DROP, as a listener means it: THREE OR MORE SECONDS OF
  *  NOTABLE REDUCTION (chill: the beat gone or the level well down) OR ONE OR MORE SECONDS OF
