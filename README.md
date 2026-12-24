@@ -30,7 +30,7 @@ Also included:
 - **Playlists**, **favorites**, and **listening history**
 - **Waveforms** and **dynamic range** readouts (local media only)
 - **Fullscreen display** with cover art or visualizer scenes
-- **Second screen** support for phones, tablets, or other computers
+- **Second screen** support for phones, tablets, or other computers (opens like an app from an iPad's Home Screen)
 - **Mini player** and a **menu bar / system tray** controller
 - **Tone and EQ** controls (based on streamer model)
 - **Sleep timers** and schedules
