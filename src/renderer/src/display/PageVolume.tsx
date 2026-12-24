@@ -16,11 +16,17 @@ import type { ButtonVerb } from "./control";
 type Volume = NonNullable<DisplayControl["volume"]>;
 
 /** The capsule at a round button's size beside the transport (56px), or the controls bar's (44px:
- *  a phone's row, the foot of the screens over the page). */
+ *  a phone's row, the foot of the screens over the page, larger there where it has the width, as
+ *  its discs are: styles.css --bar-disc). */
 type CapsuleSize = "side" | "bar";
 const CAPSULE: Record<CapsuleSize, { tall: string; step: string; level: string; icon: number }> = {
   side: { tall: "h-14", step: "h-14 w-14", level: "h-14 w-14", icon: 22 },
-  bar: { tall: "h-11", step: "h-11 w-11", level: "h-11 w-10", icon: 18 },
+  bar: {
+    tall: "h-[var(--bar-disc,44px)]",
+    step: "h-[var(--bar-disc,44px)] w-[var(--bar-disc,44px)]",
+    level: "h-[var(--bar-disc,44px)] w-[var(--bar-level,40px)]",
+    icon: 18,
+  },
 };
 
 /** The arc for a level as a second screen is told it: its percent where the streamer reports one,

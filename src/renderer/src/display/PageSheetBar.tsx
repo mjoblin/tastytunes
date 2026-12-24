@@ -36,8 +36,10 @@ export function PageSheetBar(): React.JSX.Element | null {
       <div
         data-page-sheet-bar
         // on the screen's own wash, as the screen above it is (the art showing through), its rule
-        // the line between them
-        className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-2.5 select-none"
+        // the line between them. THE HOME BAR'S ROOM IS THE BAR'S OWN (0.19.0): shared over and
+        // under it (less the 4px each disc's target adds), where all of it stood under the bar and
+        // its content sat high; the column over it keeps none while the bar shows (PageLiner)
+        className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
       >
         {line && (
           <div
@@ -54,7 +56,7 @@ export function PageSheetBar(): React.JSX.Element | null {
         <div className="flex min-w-0">
           <PageBarNow />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-[var(--bar-gap,8px)]">
           <Disc verb="previous" label="Previous" size="bar" disabled={!can.canPrev}>
             <SkipBack size={18} fill="currentColor" />
           </Disc>
@@ -80,7 +82,10 @@ export function PageSheetBar(): React.JSX.Element | null {
             <SkipForward size={18} fill="currentColor" />
           </Disc>
         </div>
-        <div className="flex items-center justify-end gap-2" data-page-sheet-bar-volume>
+        <div
+          className="flex items-center justify-end gap-[var(--bar-gap,8px)]"
+          data-page-sheet-bar-volume
+        >
           {vol && (
             <>
               <MuteDisc muted={vol.muted === true} size="bar" />

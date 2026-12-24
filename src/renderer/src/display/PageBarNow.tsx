@@ -31,7 +31,7 @@ export function PageBarNow(): React.JSX.Element | null {
       aria-label={`Open ${title} in Liner Notes`}
       disabled={input || there}
       onClick={() => openLinerNotes(null, tab)}
-      className="flex max-w-full min-w-0 touch-manipulation items-center gap-3 text-left leading-snug [-webkit-tap-highlight-color:transparent] transition-transform motion-safe:enabled:active:scale-[0.97]"
+      className="flex max-w-full min-w-0 touch-manipulation items-center gap-[var(--bar-now-gap,12px)] text-left leading-snug [-webkit-tap-highlight-color:transparent] transition-transform motion-safe:enabled:active:scale-[0.97]"
     >
       <MediaArt
         src={art}
@@ -40,8 +40,12 @@ export function PageBarNow(): React.JSX.Element | null {
         size="touch"
       />
       <span className="min-w-0">
-        <span className="block truncate text-[14px] text-ink">{title}</span>
-        {artist && <span className="block truncate text-[13px] text-dim">{artist}</span>}
+        <span className="block truncate text-[length:var(--bar-title,14px)] text-ink">{title}</span>
+        {artist && (
+          <span className="block truncate text-[length:var(--bar-artist,13px)] text-dim">
+            {artist}
+          </span>
+        )}
       </span>
     </button>
   );
