@@ -869,6 +869,7 @@ export const ONE_HOME = [
       // the words being sung
       "playback/(LyricLine|DisplayMode)\\.tsx$",
       "overlays/LyricsPanel\\.tsx$",
+      "liner/TrackLyrics\\.tsx$",
       // drawings: the Library's doors, the waveform, the listening stats, the scenes' palette
       "library/(DoorArt|LibraryRoot)\\.tsx$",
       "media/(Waveform\\.tsx|waveformDraw\\.ts)$",
