@@ -8,6 +8,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { openAlbumNode } from "@/lib/mediaActions";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { fromNode } from "@/lib/mediaRef";
 import { openArtist } from "@/lib/openArtist";
 import { scrollToVisible } from "@/lib/scroll";
 import {
@@ -209,6 +210,15 @@ export function CommandPalette(): React.JSX.Element {
           },
         ];
       }),
+      // a track has a page of its own in Liner Notes alone; its album tells two of a name apart
+      ...found.tracks.map((t) => ({
+        id: `liner:track:${t.serverUdn ?? ""}|${t.id}`,
+        label: [t.title, t.artist, t.album].filter(Boolean).join(FACT_SEP),
+        group: "Liner Notes",
+        hint: "Track in Liner Notes",
+        icon: BookOpen,
+        run: () => openLinerNotes({ track: fromNode(t) }),
+      })),
     ];
     return [...commandMatches, ...named];
   }, [commandMatches, finding, index, query, openLinerNotes]);
