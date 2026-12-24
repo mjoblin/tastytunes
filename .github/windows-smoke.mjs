@@ -10,6 +10,7 @@
 //
 //   TT_EXE=<installed TastyTunes.exe> node .github/windows-smoke.mjs
 import { _electron } from 'playwright-core'
+import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -113,6 +114,25 @@ try {
       (await window.tastytunes.getSnapshot()).logs.filter((l) => l.scope === 'nowplaying').map((l) => l.text))
     const errors = np.filter((t) => t.startsWith('the helper says: error'))
     ok('the Now Playing helper reports no error', errors.length === 0, errors.join(' | '))
+  }
+
+  // LINUX'S MEDIA CONTROLS (0.19.0): the installed app shows itself to the desktop as a player on
+  // the session's bus, asked here as a desktop would with playerctl (the leg gives the smoke a bus
+  // of its own): the demo's track by name, and its play button reaching the streamer
+  if (process.platform === 'linux') {
+    const ctl = (...args) =>
+      spawnSync('playerctl', ['-p', 'tastytunes', ...args], { encoding: 'utf8' })
+    let title = ''
+    for (let i = 0; i < 40; i++) {
+      title = ctl('metadata', 'title').stdout?.trim() ?? ''
+      if (title) break
+      await sleep(500)
+    }
+    ok("the desktop's media controls show the demo track", title.includes('Demo Track'), title || 'no player found')
+    ok('they say it is paused', ctl('status').stdout?.trim() === 'Paused', ctl('status').stdout)
+    ctl('play-pause')
+    await page.locator('[aria-label="Pause (space)"]').waitFor({ timeout: 15000 })
+    ok("their play button plays the streamer", true)
   }
 
   // The boot also proves the packaged resources: the tray is ON by default,

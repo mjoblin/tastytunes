@@ -71,7 +71,39 @@ beforeEach(() => {
 });
 afterEach(() => {
   onSystem(realPlatform);
+  vi.unstubAllEnvs();
   vi.clearAllMocks();
+});
+
+describe("the media keys on Linux", () => {
+  it("stay bound beside the desktop's media controls under X11, which gives a key to one holder", () => {
+    onSystem("linux");
+    vi.stubEnv("XDG_SESSION_TYPE", "x11");
+    sys.helper = true;
+    syncMediaKeys();
+    expect(sys.held.size).toBe(4);
+    sys.up = true;
+    syncMediaKeys();
+    expect(sys.held.size).toBe(4);
+    expect(sys.twice).toBe(0);
+    expect(mediaKeysState()).toMatchObject({ bound: true, system: true, needsPermission: false });
+  });
+
+  it("are let go to them under Wayland, and are working though a desktop holds the keys itself", () => {
+    onSystem("linux");
+    vi.stubEnv("XDG_SESSION_TYPE", "wayland");
+    sys.helper = true;
+    syncMediaKeys();
+    sys.up = true;
+    syncMediaKeys();
+    expect(sys.held.size).toBe(0);
+    // GNOME under X11: the shortcuts can't bind, the desktop's controls carry the keys
+    vi.stubEnv("XDG_SESSION_TYPE", "x11");
+    sys.takes = false;
+    syncMediaKeys();
+    expect(sys.held.size).toBe(0);
+    expect(mediaKeysState().bound).toBe(true);
+  });
 });
 
 describe("the media keys on a Mac", () => {

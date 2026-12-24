@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import type { LoginItemState, MediaKeysState } from "@shared/ipc";
 import { type MotionMode } from "@shared/model";
 import { tt } from "@/api";
-import { IS_MAC } from "@/lib/screens";
+import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 import { useStore } from "@/store";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
@@ -163,7 +163,9 @@ function MediaKeys({
   const hint = state?.system
     ? IS_MAC
       ? "Control the streamer with the media keys, Control Center, or your headphones."
-      : "Control the streamer with the media keys, Windows' media controls, or your headphones."
+      : IS_WINDOWS
+        ? "Control the streamer with the media keys, Windows' media controls, or your headphones."
+        : "Control the streamer with the media keys or your desktop's media controls."
     : !checked
       ? "Play/pause, next, and previous keys control the streamer even when TastyTunes is in the background."
       : state?.needsPermission
@@ -179,7 +181,7 @@ function MediaKeys({
         checked={checked}
         onChange={(mediaKeys) => void save({ mediaKeys })}
       />
-      {/* the Mac's Now Playing claims TastyTunes' own plays; another app's (AirPlay, Spotify
+      {/* the system's Now Playing claims TastyTunes' own plays; another app's (AirPlay, Spotify
           from a phone) only with this on (main/app/nowPlayingRules) */}
       {checked && state?.system && (
         <div className="pl-4 ml-1 border-l-2 border-edge/50">
