@@ -26,6 +26,8 @@ export class Orbit implements Scene {
     const cx = w / 2;
     const cy = h * 0.47;
     const speed = f.reduced ? 0.3 : 1;
+    // an uptick opens the whole system a little, comet and all, round a wider glow
+    const open = f.reduced ? 1 : 1 + 0.08 * f.lift;
 
     ctx.fillStyle = rgb(P.bg);
     ctx.fillRect(0, 0, w, h);
@@ -34,8 +36,9 @@ export class Orbit implements Scene {
     for (let p = 0; p < 12; p++)
       if (f.chroma[p] > 0.6 && (root < 0 || f.chroma[p] > f.chroma[root])) root = p;
     const coreColor = root >= 0 ? mix(P.accent[0], hsl(root / 12, 0.65, 0.55), 0.5) : P.accent[0];
-    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, m * 0.16 * (0.6 + f.loud));
-    core.addColorStop(0, rgba(coreColor, 0.35 + 0.3 * f.loud));
+    const coreR = m * 0.16 * (0.6 + f.loud + 1.1 * f.lift);
+    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR);
+    core.addColorStop(0, rgba(coreColor, 0.35 + 0.3 * f.loud + 0.15 * f.lift));
     core.addColorStop(1, rgba(coreColor, 0));
     ctx.fillStyle = core;
     ctx.fillRect(0, 0, w, h);
@@ -57,7 +60,7 @@ export class Orbit implements Scene {
     if (f.beat?.onBeat) this.cometPulse = Math.max(this.cometPulse, f.beat.onBar ? 1 : 0.55);
     const radii: number[] = [];
     for (let i = 0; i < 6; i++) {
-      const R = m * (0.075 + 0.046 * i);
+      const R = m * (0.075 + 0.046 * i) * open;
       const e = 0.6 * f.bands[i] + 0.4 * f.slowBands[i];
       const r = R * (1 + 0.11 * e + 0.07 * this.punch[i >> 1]);
       radii.push(r);
@@ -70,14 +73,17 @@ export class Orbit implements Scene {
       ctx.ellipse(0, 0, r, r * (0.99 - 0.012 * i), 0, 0, TAU);
       ctx.setLineDash([m * (0.018 + 0.01 * i), m * 0.011]);
       ctx.lineDashOffset = -this.rot[i] * r * 2;
-      ctx.strokeStyle = rgba(color, Math.min(1, 0.12 + 0.65 * e + 0.25 * this.punch[i >> 1]));
+      ctx.strokeStyle = rgba(
+        color,
+        Math.min(1, 0.12 + 0.65 * e + 0.25 * this.punch[i >> 1] + 0.2 * f.lift),
+      );
       ctx.lineWidth = 0.8 + 3.2 * e;
       ctx.stroke();
       ctx.restore();
     }
 
     // the comet on its own clean circle
-    const outer = m * (0.075 + 0.046 * 5) * 1.1;
+    const outer = m * (0.075 + 0.046 * 5) * 1.1 * open;
     const ang = f.duration ? -Math.PI / 2 + TAU * (f.position / f.duration) : f.now / 12000;
     const tail = f.mini ? 14 : 30;
     for (let k = tail; k >= 0; k--) {

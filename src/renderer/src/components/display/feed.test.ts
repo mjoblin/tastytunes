@@ -96,7 +96,7 @@ describe("the uptick a frame carries", () => {
     return Array.from({ length: 56 }, (_, i) => {
       if (i) vi.advanceTimersByTime(100);
       const f = feed.frame(1000 + i * 100, 100, 100, false);
-      return { at: f.position, uptick: f.uptick };
+      return { at: f.position, uptick: f.uptick, lift: f.lift };
     });
   };
 
@@ -111,7 +111,21 @@ describe("the uptick a frame carries", () => {
     expect(all.at(-1)!.uptick).toBeNull();
   });
 
+  it("lifts softly: from nothing, up within a second, then down all the way", () => {
+    const all = frames("strict");
+    expect(all.filter((f) => f.at < 18).every((f) => f.lift === 0)).toBe(true);
+    // eased, never a jump: no frame moves it by more than a third
+    const steps = all.slice(1).map((f, i) => Math.abs(f.lift - all[i].lift));
+    expect(Math.max(...steps)).toBeLessThan(0.34);
+    const top = all.reduce((a, b) => (b.lift > a.lift ? b : a));
+    expect(top.lift).toBeGreaterThan(0.75);
+    expect(top.at).toBeLessThan(19);
+    const after = all.filter((f) => f.at > top.at).map((f) => f.lift);
+    expect(after).toEqual([...after].sort((a, b) => b - a));
+    expect(after.at(-1)).toBeLessThan(0.2);
+  });
+
   it("is quiet with the drops off", () => {
-    expect(frames("off").some((f) => f.uptick)).toBe(false);
+    expect(frames("off").some((f) => f.uptick || f.lift > 0)).toBe(false);
   });
 });

@@ -3,13 +3,14 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { ShaderPass } from "three/examples/jsm/postprocessing/ShaderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import type {
-  SceneFrame,
-  SceneKey,
-  SceneRecord,
-  SceneSettingDef,
-  SceneSettings,
-  ThreeScene,
+import {
+  UPTICK_MEANS,
+  type SceneFrame,
+  type SceneKey,
+  type SceneRecord,
+  type SceneSettingDef,
+  type SceneSettings,
+  type ThreeScene,
 } from "../types";
 import { easeTowards } from "../../clock";
 import {
@@ -93,7 +94,7 @@ export const CONDUIT_KEY: SceneKey = {
     },
     {
       shows: "The view widening as the light swells",
-      means: "The music opening up after a quieter start, such as the guitars coming in.",
+      means: UPTICK_MEANS,
     },
     { shows: "The wall's warmth", means: "How intense the music is." },
     { shows: "A ring of light down the tunnel", means: "A kick drum." },
@@ -457,8 +458,6 @@ export class Conduit implements ThreeScene {
   private flash = 0;
   /** The drop's bloom blowout, 1 at the instant, eased away. */
   private blow = 0;
-  /** How far an uptick has opened the pipe, eased up and more slowly down. */
-  private lift = 0;
   private chorus = 0;
   /** The drop's camera lean, eased so the release settles rather than snaps. */
   private lean = 0;
@@ -868,9 +867,7 @@ void main() {
     this.lean = easeTowards(this.lean, leanAim, f.dt, leanAim < this.lean ? 1.6 : 0.12);
     // an uptick: the music opens up and so does the pipe. The view widens, the light at the end
     // swells and warms the wall, and one ring goes down; no dark before it, no shudder, no flash
-    const liftAim = f.uptick?.release ?? 0;
-    this.lift = easeTowards(this.lift, liftAim, f.dt, liftAim > this.lift ? 0.25 : 0.8);
-    this.camera.fov = 62 - 7 * this.lean + live * 8 * this.lift;
+    this.camera.fov = 62 - 7 * this.lean + live * 8 * f.lift;
     this.camera.updateProjectionMatrix();
     if (f.drop?.onDrop) {
       this.flash = 1;
@@ -903,7 +900,7 @@ void main() {
       u.uBeatPhase0.value = 0;
       u.uDownbeat.value = -1;
     }
-    u.uFlash.value = Math.max(this.flash, 0.12 * this.lift);
+    u.uFlash.value = Math.max(this.flash, 0.12 * f.lift);
     u.uHeights.value = tex.texture;
     u.uHead.value = f.position;
     u.uSeconds.value = seconds;
@@ -921,7 +918,7 @@ void main() {
     u.uTintAmt.value = P.tint ? (P.light ? 0.25 : 0.3) : 0;
     this.haze = easeTowards(
       this.haze,
-      (0.5 + 0.3 * f.slowLoud + 0.2 * this.sunFlick + 0.25 * this.lift) *
+      (0.5 + 0.3 * f.slowLoud + 0.2 * this.sunFlick + 0.25 * f.lift) *
         (1 - 0.4 * f.quiet) *
         (P.light ? 0.5 : 1),
       f.dt,
@@ -945,7 +942,7 @@ void main() {
     const sunSize =
       RADIUS *
       (2.3 + 1.2 * f.slowLoud + 0.35 * this.sunFlick) *
-      (1 + 0.25 * this.chorus + 0.6 * this.lean + 0.6 * this.lift);
+      (1 + 0.25 * this.chorus + 0.6 * this.lean + 0.6 * f.lift);
     this.sun.scale.set(sunSize, sunSize, 1);
     this.sun.position.set(0, -CAMERA_DROP * 0.2, this.aheadUnits * 0.96);
     // the haze layers: deeper is smaller and brighter, all drifting a little
@@ -975,7 +972,7 @@ void main() {
       // THE BLOWOUT: at the drop the bloom itself blows open, the light and the wall's flash
       // flooding the frame, and eases back over a second and a half (never under reduced motion)
       // an uptick opens it a tenth as far, rising with the lift
-      const blow = Math.max(this.blow, f.reduced ? 0 : 0.1 * this.lift);
+      const blow = Math.max(this.blow, f.reduced ? 0 : 0.1 * f.lift);
       this.bloom.pass.strength = 0.6 + 2.4 * blow;
       this.bloom.pass.radius = 0.3 + 0.5 * blow;
       this.bloom.pass.threshold = 0.2 * (1 - 0.75 * blow);

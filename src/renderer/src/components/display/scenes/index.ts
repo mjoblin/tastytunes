@@ -19,13 +19,14 @@ import {
 } from "lucide-react";
 import type { DisplayScene, SceneSettingValue } from "@shared/model";
 import { orderScenes, sceneText } from "@shared/scenes";
-import type {
-  AnyScene,
-  SceneId,
-  SceneKey,
-  SceneNeeds,
-  SceneSettingDef,
-  SceneSettings,
+import {
+  UPTICK_MEANS,
+  type AnyScene,
+  type SceneId,
+  type SceneKey,
+  type SceneNeeds,
+  type SceneSettingDef,
+  type SceneSettings,
 } from "./types";
 import { Tide } from "./tide";
 import { Terrain } from "./terrain";
@@ -106,6 +107,7 @@ export const SCENES: SceneDef[] = [
             "The high frequencies. A hi-hat glints in the reflection and a drop brightens the moon.",
         },
         { shows: "Lit crests", means: "A snare." },
+        { shows: "The sky warming as the moon brightens", means: UPTICK_MEANS },
       ],
       honesty: ["The waves represent the bass, not the waveform."],
     },
@@ -122,6 +124,7 @@ export const SCENES: SceneDef[] = [
           shows: "The glow behind the ridge",
           means: "Track position and how loud the music is. Flashes on a kick drum.",
         },
+        { shows: "The glow spreading wide", means: UPTICK_MEANS },
         { shows: "Left of the glow", means: "The last half minute." },
         { shows: "Right of the glow", means: "The next minute." },
         { shows: "Signposts", means: "The lyrics." },
@@ -161,6 +164,7 @@ export const SCENES: SceneDef[] = [
           shows: "The color at the center",
           means: "The key the music is in, each key a color on a wheel.",
         },
+        { shows: "Every ring widening as the center glows", means: UPTICK_MEANS },
       ],
     },
   },
@@ -174,6 +178,7 @@ export const SCENES: SceneDef[] = [
       reads: [
         { shows: "The lyrics", means: "The line being sung, or the title when there are none." },
         { shows: "The swell", means: "The bass. Pulses represent kick drums and drops." },
+        { shows: "The glow warming behind the lyrics", means: UPTICK_MEANS },
         { shows: "The hairline", means: "Progress through the lyric." },
       ],
     },

@@ -111,8 +111,8 @@ export class Terrain implements Scene {
     sky.addColorStop(
       1,
       rgba(
-        mix(P.accent[0], P.gold, W.warm * 0.7),
-        (0.12 + 0.26 * f.slowLoud) * (0.6 + 0.8 * W.glow),
+        mix(P.accent[0], P.gold, Math.max(W.warm * 0.7, 0.5 * f.lift)),
+        (0.12 + 0.26 * f.slowLoud) * (0.6 + 0.8 * W.glow) + 0.18 * f.lift,
       ),
     );
     ctx.fillStyle = rgb(P.bg);
@@ -147,18 +147,22 @@ export class Terrain implements Scene {
 
     // THE LIGHT BEHIND THE RIDGE, at now. The source sits just below the far crest, so the sky
     // glows from behind the land and the ridges stand against it. Its reach is the loudness
-    // (height stays loudness); a kick flashes it and a drop flares it
+    // (height stays loudness); a kick flashes it, a drop flares it and an uptick spreads it wide
     this.glowPulse = easeTowards(this.glowPulse, 0, f.dt, 0.15);
     for (const hit of f.hits)
       if (hit.type === "kick") this.glowPulse = Math.max(this.glowPulse, hit.strength);
     if (f.drop?.onDrop) this.glowPulse = Math.max(this.glowPulse, 1.4);
-    const pulse = Math.min(1, this.glowPulse);
+    const pulse = Math.min(1, Math.max(this.glowPulse, 0.6 * f.lift));
     const farCrest = h * LAYERS[0].base - heightAt(f.position, LAYERS[0].win) * h * LAYERS[0].amp;
     // the source sits a little under the crest, so its light is subtler: the ridge hides most
     // of the core and the sky takes the rest
     const srcY = farCrest + h * 0.035;
     // through mist the light spreads further and thinner
-    const reach = h * (0.24 + 0.3 * f.slowLoud) * (1 + 0.25 * this.glowPulse) * (1 + 0.5 * W.haze);
+    const reach =
+      h *
+      (0.24 + 0.3 * f.slowLoud) *
+      (1 + 0.25 * this.glowPulse + 0.9 * f.lift) *
+      (1 + 0.5 * W.haze);
     const glowA = (P.light ? 0.55 : 1) * (0.5 + 0.3 * f.loud + 0.3 * pulse) * (1 - 0.3 * W.haze);
     const hot = P.light ? mix(P.gold, [255, 255, 255], 0.3) : mix(P.gold, P.ink, 0.5);
     ctx.save();
@@ -172,7 +176,8 @@ export class Terrain implements Scene {
     ctx.fillRect(-reach, -reach, reach * 2, reach * 2);
     ctx.restore();
     // the hot core at the crest, where the source is nearest the horizon
-    const coreR = h * (0.08 + 0.04 * f.loud) * (1 + 0.3 * this.glowPulse) * (1 + 0.6 * W.haze);
+    const coreR =
+      h * (0.08 + 0.04 * f.loud) * (1 + 0.3 * this.glowPulse + 0.6 * f.lift) * (1 + 0.6 * W.haze);
     const core = ctx.createRadialGradient(nowX, srcY, 0, nowX, srcY, coreR);
     core.addColorStop(0, rgba(hot, glowA * 0.9));
     core.addColorStop(0.5, rgba(P.gold, glowA * 0.45));

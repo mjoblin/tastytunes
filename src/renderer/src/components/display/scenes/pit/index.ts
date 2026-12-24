@@ -1,4 +1,12 @@
-import type { Rgb, Scene, SceneFrame, SceneKey, SceneSettingDef, SceneSettings } from "../types";
+import {
+  UPTICK_MEANS,
+  type Rgb,
+  type Scene,
+  type SceneFrame,
+  type SceneKey,
+  type SceneSettingDef,
+  type SceneSettings,
+} from "../types";
 import { PresenceTracker } from "../../presence";
 import { typePx, sceneFont } from "../../type";
 import { clamp, fitText, mix, rgb, rgba } from "../lib";
@@ -31,6 +39,7 @@ export const PIT_KEY: SceneKey = {
     { shows: "A ring on the floor", means: "Each beat, wider on the first beat of a bar." },
     { shows: "The floor's glow", means: "The bass." },
     { shows: "A rain of marbles", means: "A drop." },
+    { shows: "The floor's glow rising", means: UPTICK_MEANS },
   ],
   honesty: [
     "A ball is a drum hit found in the audio (a hard-plucked bass can count as a kick), not a note, and where it rolls means nothing.",
@@ -206,12 +215,18 @@ export class Pit implements Scene {
       }
       ctx.textAlign = "start";
     }
-    // the floor glows with the bass; the beat rings run out along it
-    const floorGlow = ctx.createLinearGradient(0, groundY - h * 0.14, 0, groundY);
-    floorGlow.addColorStop(0, rgba(P.accent[0], 0));
-    floorGlow.addColorStop(1, rgba(P.accent[0], 0.04 + 0.18 * f.slowBands[0]));
+    // the floor glows with the bass, and climbs the wall in gold at an uptick; the beat rings run
+    // out along it
+    const glowH = h * (0.14 + 0.3 * f.lift);
+    const glowHue = mix(P.accent[0], P.gold, 0.7 * f.lift);
+    const floorGlow = ctx.createLinearGradient(0, groundY - glowH, 0, groundY);
+    const glowA = 0.04 + 0.18 * f.slowBands[0] + 0.26 * f.lift;
+    floorGlow.addColorStop(0, rgba(glowHue, 0));
+    // raised, it thins out toward its top, which would show as an edge across the wall
+    floorGlow.addColorStop(0.5, rgba(glowHue, glowA * (0.5 - 0.25 * f.lift)));
+    floorGlow.addColorStop(1, rgba(glowHue, glowA));
     ctx.fillStyle = floorGlow;
-    ctx.fillRect(0, groundY - h * 0.14, w, h * 0.14);
+    ctx.fillRect(0, groundY - glowH, w, glowH);
     for (let i = this.beatRings.length - 1; i >= 0; i--) {
       const ring = this.beatRings[i];
       const age = (f.now - ring.born) / 650;

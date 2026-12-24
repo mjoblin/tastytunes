@@ -53,8 +53,10 @@ const SLOW_TAU = 1.4;
 // gently corrected rate (never backwards) and snaps only on a seek or a new track
 const SNAP_SECS = 2.5;
 const CLOCK_CORRECTION = 0.12;
-/** How long an uptick is told of after it has come. */
+/** How long an uptick is told of after it has come, and how its lift eases up and down. */
 const UPTICK_SECONDS = 4;
+const LIFT_RISE = 0.25;
+const LIFT_FALL = 0.8;
 
 interface Norm {
   lo: Float32Array; // STRIP_BANDS + 1 (loud last)
@@ -145,6 +147,8 @@ export class SceneFeed {
   private brightness = 0.5;
   private noisiness = 0.5;
   private quiet = 0;
+  /** The uptick's lift (SceneFrame), eased. */
+  private lift = 0;
   private dropPos: number | null = null;
   private sectionList: SceneFrame["sections"] = [];
   /** The display's sync nudge in seconds (settings.displaySyncMs), added to the shown clock. */
@@ -234,6 +238,7 @@ export class SceneFeed {
     | "sections"
     | "drop"
     | "uptick"
+    | "lift"
     | "chroma"
     | "key"
     | "onChord"
@@ -369,12 +374,15 @@ export class SceneFeed {
       this.chordPos = null;
       this.quiet = easeTowards(this.quiet, 0, dt, 0.4);
     }
+    const liftAim = uptick?.release ?? 0;
+    this.lift = easeTowards(this.lift, liftAim, dt, liftAim > this.lift ? LIFT_RISE : LIFT_FALL);
     return {
       beat,
       section,
       sections: live ? this.sectionList : [],
       drop,
       uptick,
+      lift: this.lift,
       chroma: this.chroma,
       key: F?.key ?? null,
       onChord,

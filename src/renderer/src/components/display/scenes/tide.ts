@@ -85,7 +85,9 @@ export class Tide implements Scene {
     // the waves' pace and the tide's height follow the slow readings: the
     // amplitude may breathe with the beat, the motion itself never jerks
     this.phase += f.dt * (0.55 + 0.9 * slowBass) * speed;
-    const baseY = h * 0.66 - h * 0.06 * f.slowLoud;
+    // an uptick lifts the water a little and lights the night: the sky, the moon and the crests
+    const rise = f.reduced ? 0 : f.lift;
+    const baseY = h * 0.66 - h * (0.06 * f.slowLoud + 0.035 * rise);
     // a kick heaves the swell with a rise time: set directly, the whole waterline jumped on
     // every kick (the Sea popped the same way)
     this.surgeAim = easeTowards(this.surgeAim, 0, f.dt, 0.3);
@@ -100,12 +102,17 @@ export class Tide implements Scene {
     ctx.fillStyle = rgb(P.bg);
     ctx.fillRect(0, 0, w, h);
 
-    // the sky: a glow on the horizon in the art's first color
-    const sky = ctx.createLinearGradient(0, baseY - h * 0.4, 0, baseY);
-    sky.addColorStop(0, rgba(P.accent[0], 0));
-    sky.addColorStop(1, rgba(P.accent[0], 0.07 + 0.16 * f.loud));
+    // the sky: a glow on the horizon in the art's first color, taller and warmer in an uptick
+    const skyH = h * (0.4 + 0.2 * f.lift);
+    const dawn = mix(P.accent[0], P.gold, 0.6 * f.lift);
+    const sky = ctx.createLinearGradient(0, baseY - skyH, 0, baseY);
+    sky.addColorStop(0, rgba(dawn, 0));
+    const skyA = 0.07 + 0.16 * f.loud + 0.2 * f.lift;
+    // raised, it thins out toward its top, which would show as an edge across the night
+    sky.addColorStop(0.5, rgba(dawn, skyA * (0.5 - 0.25 * f.lift)));
+    sky.addColorStop(1, rgba(dawn, skyA));
     ctx.fillStyle = sky;
-    ctx.fillRect(0, baseY - h * 0.4, w, h * 0.4);
+    ctx.fillRect(0, baseY - skyH, w, skyH);
 
     // NIGHT. Stars on the faceplate only, thinning toward the horizon; a moon low and a little
     // right (the future's side) with a soft edge and a halo that flares on a drop; on paper the
@@ -140,7 +147,7 @@ export class Tide implements Scene {
     ctx.arc(moonX, moonY, discR, 0, Math.PI * 2);
     ctx.fill();
     // the halo, added: exp(−7·angle), sampled at a few angles out to 0.6 rad
-    const strength = (0.35 + 0.65 * this.halo) * (P.light ? 0.2 : 0.45);
+    const strength = (0.35 + 0.65 * Math.max(this.halo, 0.6 * f.lift)) * (P.light ? 0.2 : 0.45);
     const haloR = 0.6 * focal;
     const halo = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, haloR);
     for (const a of [0, 0.02, 0.05, 0.1, 0.15, 0.22, 0.3, 0.4, 0.6])
@@ -228,7 +235,10 @@ export class Tide implements Scene {
       if (x === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
-    ctx.strokeStyle = rgba(P.gold, Math.min(1, 0.25 + 0.55 * f.loud + 0.4 * this.crest));
+    ctx.strokeStyle = rgba(
+      P.gold,
+      Math.min(1, 0.25 + 0.55 * f.loud + 0.4 * Math.max(this.crest, 0.7 * f.lift)),
+    );
     ctx.lineWidth = 1 + 1.6 * f.loud + 0.8 * this.crest;
     ctx.stroke();
 

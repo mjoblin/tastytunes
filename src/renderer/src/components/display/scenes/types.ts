@@ -217,6 +217,10 @@ export interface SceneFrame {
   sections: readonly { start: number; end: number; kind: "chorus" | "other"; energy: number }[];
   drop: SceneDrop | null;
   uptick: SceneUptick | null;
+  /** THE UPTICK'S LIFT, 0..1: up in about half a second as it comes, down over the four or so that
+   *  follow, 0 when none is near. What a scene answers one with: more light and a little more room,
+   *  whatever it has of those, and nothing a drop does (no burst, no flash, no shake). */
+  lift: number;
   /** Twelve pitch classes (C..B) at now, 0..1, eased; all zero when unknown. */
   chroma: Float32Array;
   /** The track's key, when measured. */
@@ -302,6 +306,10 @@ export interface SceneKey {
   reads: readonly { shows: string; means: string }[];
   honesty?: readonly string[];
 }
+
+/** What an uptick means, in every key that says how its scene shows one. */
+export const UPTICK_MEANS =
+  "The music opening up after a quieter start, such as the guitars coming in.";
 
 export interface Scene {
   kind?: "2d";
