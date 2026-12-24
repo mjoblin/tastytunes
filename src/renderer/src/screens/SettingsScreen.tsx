@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { Heart } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Heart, Info } from "lucide-react";
+import { tt } from "@/api";
 import { version } from "../../../../package.json";
 import { useStore } from "@/store";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
@@ -38,6 +39,32 @@ const PANELS: Record<SettingsTab, (props: SectionProps) => React.JSX.Element> = 
   updates: UpdatesSection,
 };
 
+/** Whether Settings › Connections has something to say from the rail: none of its three keys has
+ *  been added, and the tab hasn't been opened since the mark was new. Opening it, by any way in,
+ *  puts the mark away for good, since the keys are optional and it isn't a warning. */
+function useKeysMark(tab: SettingsTab): boolean {
+  const seen = useStore((s) => s.settings.connectionsSeen);
+  const save = useStore((s) => s.saveSettings);
+  const [none, setNone] = useState(false);
+  useEffect(() => {
+    if (seen) return;
+    let live = true;
+    void tt
+      .secretsStatus()
+      .then((s) => {
+        if (live) setNone(!s.fanartKey.saved && !s.discogsToken.saved && !s.lbToken.saved);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [seen]);
+  useEffect(() => {
+    if (tab === "connections" && !seen) void save({ connectionsSeen: true });
+  }, [tab, seen, save]);
+  return none && !seen && tab !== "connections";
+}
+
 export function SettingsScreen(): React.JSX.Element {
   const settings = useStore((s) => s.settings);
   const setInfoOpen = useStore((s) => s.setInfoOpen);
@@ -58,6 +85,7 @@ export function SettingsScreen(): React.JSX.Element {
   const Panel = PANELS[tab];
 
   const update = useStore((s) => s.update);
+  const keysMark = useKeysMark(tab);
   // One-shot deep link (the nav update dot lands on Updates); consume + clear.
   const settingsJump = useStore((s) => s.settingsJump);
   const clearSettingsJump = useStore((s) => s.clearSettingsJump);
@@ -98,7 +126,21 @@ export function SettingsScreen(): React.JSX.Element {
               )}
             >
               <Icon size={15} strokeWidth={1.8} className="shrink-0" />
-              <span className="flex-1 text-left">{label}</span>
+              <span className="flex flex-1 items-center gap-1.5 text-left">
+                {label}
+                {/* the info mark of the card it leads to (ConnectionsSection), in its accent */}
+                {id === "connections" && keysMark && (
+                  <span
+                    role="img"
+                    aria-label="No keys added yet"
+                    data-tip="No keys added yet"
+                    data-keys-mark
+                    className="text-accent"
+                  >
+                    <Info size={12} strokeWidth={2} />
+                  </span>
+                )}
+              </span>
               {id === "updates" && update && (
                 <span
                   aria-label="Update available"

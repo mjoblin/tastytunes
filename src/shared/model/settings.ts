@@ -195,6 +195,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** Settings › Connections has been opened, so its tab no longer carries the mark that says no key
+   *  has been added there (0.19.0). Internal one-shot state: there is no row for it. */
+  connectionsSeen: boolean;
   /** The Liner Notes hints put away with their × (shared/linerHints), each back once what it asks
    *  for is switched on and off again. */
   linerHintsHidden: LinerHintId[];
@@ -664,6 +667,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  connectionsSeen: false,
   linerHintsHidden: [],
   tipNext: 0,
   resumeDismissedAt: null,
