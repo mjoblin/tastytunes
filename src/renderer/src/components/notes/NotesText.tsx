@@ -119,7 +119,9 @@ export function trackLinks(
 export const hasLinks = (l: NotesLinks): boolean =>
   !!(l.wikipedia || l.musicbrainz || l.video || l.search);
 
-const CHIP = "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
+/** A link chip's shape, worn by whatever stands in a row of them. */
+export const NOTES_CHIP =
+  "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
 
 /** The links out as chips: the pages first, then YouTube (its link-out mark for the video, a
  *  magnifier for a search, each tip saying which); children (an artist's own links, the release
@@ -135,12 +137,12 @@ export function NotesLinkChips({
   return (
     <>
       {wikipedia && (
-        <HeaderChip onClick={() => void tt.openExternal(wikipedia)} className={CHIP}>
+        <HeaderChip onClick={() => void tt.openExternal(wikipedia)} className={NOTES_CHIP}>
           wikipedia <ExternalLink size={10} />
         </HeaderChip>
       )}
       {musicbrainz && (
-        <HeaderChip onClick={() => void tt.openExternal(musicbrainz)} className={CHIP}>
+        <HeaderChip onClick={() => void tt.openExternal(musicbrainz)} className={NOTES_CHIP}>
           musicbrainz <ExternalLink size={10} />
         </HeaderChip>
       )}
@@ -148,7 +150,7 @@ export function NotesLinkChips({
       {video && (
         <HeaderChip
           onClick={() => void tt.openExternal(video)}
-          className={cx("tip-top", CHIP)}
+          className={cx("tip-top", NOTES_CHIP)}
           aria-label="Watch the video on YouTube"
           data-tip="Watch the video on YouTube"
           data-track-video
@@ -159,7 +161,7 @@ export function NotesLinkChips({
       {search && (
         <HeaderChip
           onClick={() => void tt.openExternal(search)}
-          className={cx("tip-top", CHIP)}
+          className={cx("tip-top", NOTES_CHIP)}
           aria-label="Search YouTube for this song"
           data-tip="Search YouTube for this song"
           data-track-youtube-search
