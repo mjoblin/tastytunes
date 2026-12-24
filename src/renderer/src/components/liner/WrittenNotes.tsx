@@ -17,6 +17,7 @@ import {
   AlbumNotesText,
   ArtistNotesText,
   hasLinks,
+  NOTES_CHIP,
   NotesLinkChips,
   PartialNote,
   UnansweredNote,
@@ -111,9 +112,14 @@ function RefreshDetails({
       aria-label="Refresh details"
       data-tip="Refresh details"
       data-liner-refresh
-      className="tip-top grid place-items-center self-stretch px-2 motion-safe:active:scale-90 disabled:opacity-60"
+      className={cx("tip-top disabled:opacity-60", NOTES_CHIP)}
     >
-      <RotateCw size={11} className={cx(busy && "motion-safe:animate-spin")} />
+      {/* a line of the chips' text beside the arrow (an empty one), so it is a chip's height on a
+          row of its own too, where stretching to the row left it half that */}
+      <span className="flex items-center">
+        {"\u200b"}
+        <RotateCw size={11} className={cx(busy && "motion-safe:animate-spin")} />
+      </span>
     </HeaderChip>
   );
 }
