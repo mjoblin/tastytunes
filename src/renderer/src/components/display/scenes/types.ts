@@ -91,6 +91,16 @@ export interface SceneDrop {
   onDrop: boolean;
 }
 
+/** The uptick just passed (the music opening up as a song's opening gives way, the guitars or the
+ *  band coming in): its release, 1 at the moment and gone four seconds later. Nothing builds before
+ *  one, so a scene is told of it only once it has come. Null when none is near. */
+export interface SceneUptick {
+  release: number;
+  strength: number;
+  /** True on the frame that crossed it. */
+  onUptick: boolean;
+}
+
 /** The player's own readouts, for the scenes that draw the deck rather than the music
  *  (Hi-Fi, Turntable): what the streamer reports, never a guess, so these scenes
  *  draw for every source, a station and a cast included. */
@@ -206,6 +216,7 @@ export interface SceneFrame {
    *  The same array identity while the track is the same. */
   sections: readonly { start: number; end: number; kind: "chorus" | "other"; energy: number }[];
   drop: SceneDrop | null;
+  uptick: SceneUptick | null;
   /** Twelve pitch classes (C..B) at now, 0..1, eased; all zero when unknown. */
   chroma: Float32Array;
   /** The track's key, when measured. */

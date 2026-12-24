@@ -12,6 +12,7 @@ import {
   dropClears,
   featureSinks,
   findDrops,
+  findUpticks,
   INTRO_SECONDS,
   trackBeats,
   type Beats,
@@ -297,6 +298,14 @@ describe("findDrops: the band coming in after an intro", () => {
   it("is no drop when the song had been going twelve seconds, nor is its next hit", () => {
     expect(findDrops(strip(12), noOnsets, null).at).toHaveLength(0);
     expect(fates(12)).toEqual({ first: "intro", after: ["displaced"] });
+  });
+
+  it("is an uptick then, where the band comes in, and none once the song is under way", () => {
+    const u = findUpticks(strip(12), noOnsets, null);
+    expect(u.at).toHaveLength(1);
+    expect(u.at[0]).toBeCloseTo(12 + 4.5, 1);
+    expect(u.strength[0]).toBeGreaterThan(0.3);
+    expect(findUpticks(strip(INTRO_SECONDS + 1), noOnsets, null).at).toHaveLength(0);
   });
 
   it("is a drop when the same lull comes once the song is under way", () => {

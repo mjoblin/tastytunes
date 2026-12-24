@@ -111,6 +111,7 @@ function analyzed(): AudioAnalysis {
         breath: Float32Array.from([0.5]),
         cut: Float32Array.from([0.1]),
       },
+      upticks: { at: Float32Array.from([18]), strength: Float32Array.from([0.6]) },
     }),
   };
 }
