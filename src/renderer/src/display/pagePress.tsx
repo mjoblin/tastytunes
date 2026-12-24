@@ -20,13 +20,14 @@ export const HOLD_BUTTON =
   "group grid touch-none place-items-center p-1 [-webkit-tap-highlight-color:transparent]";
 
 /** A disc's size: 72px in the centre and 56px beside it on the display; 52px and 44px along the
- *  foot of the screens over it (display/sheetBar), a finger's still. */
+ *  foot of the screens over it (display/sheetBar), a finger's still, and a step larger where that
+ *  bar has the width (styles.css --bar-disc; a phone's rows never set it). */
 export type DiscSize = "main" | "side" | "barMain" | "bar";
 const DISC_SIZE: Record<DiscSize, string> = {
   main: "h-[72px] w-[72px]",
   side: "h-14 w-14",
-  barMain: "h-[52px] w-[52px]",
-  bar: "h-11 w-11",
+  barMain: "h-[var(--bar-main,52px)] w-[var(--bar-main,52px)]",
+  bar: "h-[var(--bar-disc,44px)] w-[var(--bar-disc,44px)]",
 };
 
 /** A disc's face, lit while what it opens is open. */

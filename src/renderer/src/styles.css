@@ -1597,6 +1597,31 @@ html [data-text-peek-host]:has([data-text-peek]) {
     --page-corner-icon: 22px;
   }
 }
+/* THE CONTROLS BAR ALONG THE FOOT, A STEP LARGER WHERE IT HAS THE WIDTH (0.19.0, display/PageSheetBar):
+   an iPad on its side, the largest upright, a computer's window. Narrower, the names at its start
+   need the room (170 points of it on the smallest iPad upright), so it keeps its 44 and 52. The
+   speaker's sign is drawn at 22 already, so it alone doesn't grow. */
+@media (min-width: 1000px) {
+  .display-page [data-page-sheet-bar] {
+    --bar-disc: 52px;
+    --bar-main: 64px;
+    --bar-level: 50px;
+    --bar-gap: 12px;
+    --bar-now-gap: 15px;
+    --bar-title: 15.5px;
+    --bar-artist: 14px;
+  }
+  .display-page [data-page-sheet-bar] [data-page-verb]:not([data-page-mute]) svg {
+    scale: 1.2;
+  }
+  .display-page [data-page-sheet-bar] [data-volume-arc] {
+    scale: 1.15;
+  }
+  .display-page [data-page-sheet-bar-now] [data-media-art] {
+    height: 60px;
+    width: 60px;
+  }
+}
 /* Liner Notes' panel itself, lifted off the wash a second screen shows it on */
 .display-page .page-lift-panel {
   box-shadow:
