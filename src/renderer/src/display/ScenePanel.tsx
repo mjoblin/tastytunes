@@ -10,6 +10,7 @@ import { PANEL_BODY, PageTabs } from "./PageTabs";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { CORNER_ROUND } from "./pagePress";
+import { standalone } from "./homeScreen";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
  *  null where it doesn't (a phone, a browser app that keeps the page in its frame). */
@@ -35,12 +36,6 @@ function fullScreen(): Fs | null {
     };
   return null;
 }
-/** Opened from a tablet's Home Screen, the page is an app of its own, with no browser to leave:
- *  full screen has nothing to add there. */
-const standalone = (): boolean =>
-  typeof window !== "undefined" &&
-  (window.matchMedia?.("(display-mode: standalone)").matches === true ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true);
 const FS = typeof document !== "undefined" && !standalone() ? fullScreen() : null;
 
 type Tab = "scene" | "settings";

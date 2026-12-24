@@ -1,0 +1,43 @@
+import { useState } from "react";
+import { X } from "lucide-react";
+import { cx } from "@/lib/format";
+import { canJoinHomeScreen } from "./homeScreen";
+import { hideHomeScreenHint, homeScreenHintHidden } from "./pageSettings";
+
+/**
+ * A SECOND SCREEN CAN OPEN LIKE AN APP, said on the iPad or iPhone itself (0.19.0): the one place
+ * its owner is sure to look, since the way is in the browser and the page's Settings nobody opens.
+ * It comes and goes with the page's buttons, so the picture stays clean, until its × puts it away
+ * on this screen for good; opened from the Home Screen, the page never says it. Under the corner
+ * buttons, where nothing else is drawn.
+ */
+export function HomeScreenHint({ shown }: { shown: boolean }): React.JSX.Element | null {
+  const [offered, setOffered] = useState(() => canJoinHomeScreen() && !homeScreenHintHidden());
+  if (!offered) return null;
+  return (
+    <div
+      data-page-home-hint
+      className={cx(
+        "absolute left-1/2 top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] z-40 flex w-max max-w-[min(27rem,calc(100%_-_2rem))] -translate-x-1/2 items-center gap-1 rounded-2xl bg-panel/90 py-1 pl-4 pr-1 text-[14px] leading-snug text-dim ring-1 ring-edge backdrop-blur transition-opacity duration-300",
+        shown ? "opacity-100" : "pointer-events-none opacity-0",
+      )}
+    >
+      <p className="min-w-0 flex-1 py-1.5">
+        For a full-screen app with no browser bars, add this page to the Home Screen from the
+        browser&apos;s Share menu.
+      </p>
+      <button
+        type="button"
+        aria-label="Hide this hint"
+        tabIndex={shown ? undefined : -1}
+        onClick={() => {
+          hideHomeScreenHint();
+          setOffered(false);
+        }}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-faint transition-colors hover:text-ink motion-safe:active:scale-90"
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
