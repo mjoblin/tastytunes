@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { tt } from "@/api";
+import { useStore } from "@/store";
 import { SettingRow, Toggle, type SectionProps } from "@/components/settings/SettingsKit";
 import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
 
@@ -16,7 +17,7 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   noun: "token",
   what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can add what you play to it.",
   getStep:
-    "Sign in to ListenBrainz (a MetaBrainz account is free) and copy your user token from its settings.",
+    "Sign in with a free MetaBrainz account, or sign up for one there, then copy your user token. If your account is new, verify your email too, or nothing you play will be logged.",
   getLabel: "Open listenbrainz.org",
   getUrl: "https://listenbrainz.org/settings/",
   placeholder: "user token",
@@ -70,6 +71,16 @@ export function useLbToken(): LbToken {
     { valid: boolean; userName: string | null } | null | "checking" | "idle"
   >("idle");
 
+  // ListenBrainz takes the token and refuses each listen (scrobbler's emailNeeded): read as the row
+  // shows, then told as it changes
+  const emailNeeded = useStore((s) => s.lbEmailNeeded);
+  useEffect(() => {
+    void tt
+      .lbEmailNeeded()
+      .then((lbEmailNeeded) => useStore.setState({ lbEmailNeeded }))
+      .catch(() => undefined);
+  }, []);
+
   const validate = async (): Promise<void> => {
     setTokenStatus("checking");
     setTokenStatus(await tt.lbValidate());
@@ -87,7 +98,9 @@ export function useLbToken(): LbToken {
       : tokenStatus === null
         ? "Can't reach listenbrainz.org. It will be retried when scrobbling."
         : tokenStatus.valid
-          ? `Token valid, scrobbling as ${tokenStatus.userName ?? "you"}.`
+          ? emailNeeded
+            ? "ListenBrainz isn't logging what you play because your account's email isn't verified. Verify it at metabrainz.org."
+            : `Token valid, scrobbling as ${tokenStatus.userName ?? "you"}.`
           : "Token rejected by ListenBrainz.";
   const kept =
     stored && !stored.encrypted

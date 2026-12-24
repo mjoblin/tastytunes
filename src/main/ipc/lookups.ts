@@ -80,7 +80,11 @@ import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
 import { syncDisplay } from "../app/display";
-import { broadcastArtistPicture, broadcastSettings } from "../app/broadcast";
+import {
+  broadcastArtistPicture,
+  broadcastLbEmailNeeded,
+  broadcastSettings,
+} from "../app/broadcast";
 import { reopenHint, type LinerHintId } from "@shared/linerHints";
 import { isMbid, mbIdIn } from "@shared/mbid";
 
@@ -217,6 +221,8 @@ export function registerLookupsIpc(): void {
     getSettings().lyrics ? fetchLyrics(q, !!force) : null,
   );
   handle(IPC.lbValidate, () => scrobbler.validateToken());
+  handle(IPC.lbEmailNeeded, () => scrobbler.emailNeeded());
+  scrobbler.onEmailNeeded(broadcastLbEmailNeeded);
   // THE SECRETS STORE (0.13.0 round 10): a window learns only whether a token is saved and how it
   // ends; the MCP token itself goes to a window only for a Copy the person pressed
   handle(IPC.secretsStatus, async () => ({
@@ -279,12 +285,15 @@ export function registerLookupsIpc(): void {
   handle(IPC.setLbToken, async (_e, token: unknown) => {
     if (token === null) {
       await setSecret("lbToken", null);
+      scrobbler.forgetEmailNeeded();
       return { verdict: "removed", userName: null };
     }
     if (typeof token !== "string" || !token.trim()) return { verdict: "refused", userName: null };
     const got = await scrobbler.validateToken(token.trim());
     if (got && !got.valid) return { verdict: "refused", userName: null };
     await setSecret("lbToken", token.trim());
+    // another account's, perhaps: its first listen says
+    scrobbler.forgetEmailNeeded();
     return got
       ? { verdict: "works", userName: got.userName }
       : { verdict: "unreachable", userName: null };
