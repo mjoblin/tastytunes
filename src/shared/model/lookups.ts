@@ -459,6 +459,13 @@ export interface ArtistTie {
   image?: string | null;
 }
 
+/** The bands around an artist (0.19.0, Liner Notes' Artist tab): the others a band's members are or
+ *  were in, each with who links it, or a person's own (no one named on them). */
+export interface MemberBands {
+  kind: "group" | "person";
+  bands: Array<ArtistTie & { members: string[] }>;
+}
+
 /** The most related artists a section shows, opened (a giant is named as an influence by hundreds);
  *  main dresses these with an id and a picture. Closed, a section shows the one row that fits. */
 export const TIES_SHOWN = 48;

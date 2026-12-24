@@ -40,6 +40,8 @@ import { WorkedWith } from "./WorkedWith";
 import { SimilarArtists } from "./SimilarArtists";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
+import { CoveredBy } from "./CoveredBy";
+import { MemberBands } from "./MemberBands";
 import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
@@ -225,6 +227,7 @@ export function ThisTrack({
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
       {info && <Lineage info={info} subject={subject} />}
+      {info && <CoveredBy info={info} subject={subject} />}
       {live && <LyricsFollowing />}
     </Part>
   );
@@ -513,6 +516,7 @@ export function TheArtist({
         artistId={mbid}
         here={here}
       />
+      <MemberBands name={name} subject={subject} kind={info.musicbrainzFacts?.kind ?? null} />
       <Influences name={name} subject={subject} />
       {libraryTheirs && <WorkedWith name={name} />}
       <SimilarArtists name={name} subject={subject} />

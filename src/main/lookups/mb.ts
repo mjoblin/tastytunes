@@ -24,11 +24,21 @@ export type Fetched =
  *  hold their services' requests until the Retry-After (lookups/servicePause), the refused one
  *  asked again after a short pause; a request asked during a long pause answers as a failure,
  *  which no lookup keeps. */
-export async function getJson(service: ServiceId, url: string): Promise<Fetched> {
+export async function getJson(
+  service: ServiceId,
+  url: string,
+  /** Sent as JSON, for a question too long for an address (a list of artists): a POST. */
+  body?: unknown,
+): Promise<Fetched> {
   try {
     const res = await askPaused(pauseOfService(service), () =>
       loggedFetch(service, url, {
-        headers: { "user-agent": USER_AGENT, accept: "application/json" },
+        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+        headers: {
+          "user-agent": USER_AGENT,
+          accept: "application/json",
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
         signal: AbortSignal.timeout(10_000),
       }),
     );

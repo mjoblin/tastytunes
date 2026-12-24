@@ -94,7 +94,7 @@ export const SERVICES = {
     where: "internet",
     hosts: ["listenbrainz.org"],
     uses: ["Related artists", "Scrobbles"],
-    sent: "your listens, with your token, and an artist's MusicBrainz identifier when the Liner Notes screen shows who their listeners also play",
+    sent: "your listens, with your token, and artists' MusicBrainz identifiers when the Liner Notes screen shows related artists",
   },
   github: {
     where: "internet",
