@@ -456,6 +456,9 @@ interface TTState {
   /** Display on other screens' server (main/app/display): read when its card shows, then
    *  pushed as it starts, stops or fails; null until read. */
   displayStatus: DisplayStatus | null;
+  /** ListenBrainz refuses this account's listens until its email is verified (main/lookups/
+   *  scrobbler): read when Settings › Connections shows, then pushed. */
+  lbEmailNeeded: boolean;
   /** The screens that asked to control playback, and the one being asked about (main/app/display):
    *  read when the prompt mounts, then pushed; null until read. */
   displayScreens: DisplayScreens | null;
@@ -809,6 +812,7 @@ export const useStore = create<TTState>((set, get) => ({
   lastStation: null,
   mcpStatus: { running: false, url: null, error: null },
   displayStatus: null,
+  lbEmailNeeded: false,
   displayScreens: null,
   missedSchedule: null,
   mediaIndex: [],
@@ -1303,6 +1307,8 @@ export const useStore = create<TTState>((set, get) => ({
           return { mcpStatus: msg.status };
         case "displayStatus":
           return { displayStatus: msg.status };
+        case "lbEmailNeeded":
+          return { lbEmailNeeded: msg.needed };
         case "displayScreens":
           return { displayScreens: msg.screens };
         case "scheduleMissed":

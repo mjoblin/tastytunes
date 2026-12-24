@@ -239,6 +239,8 @@ export type PushMessage =
    *  (main/app/windows), which applies it once. */
   | { kind: "menu"; command: MenuCommand; delivery?: number }
   | { kind: "updateState"; state: UpdateState }
+  /** ListenBrainz began or stopped refusing listens for an email not verified; windows only. */
+  | { kind: "lbEmailNeeded"; needed: boolean }
   /** Something the windows should say (a save that failed, data/savedFiles saveFailed). */
   | { kind: "notice"; text: string }
   /** Sent when a request starts (pending) and again when it settles — upsert by id. */
@@ -473,6 +475,9 @@ export interface TastyTunesApi {
   fetchLyrics(query: LyricsQuery, force?: boolean): Promise<LyricsResult | null | "unreachable">;
   /** Check the saved ListenBrainz token (null = network failure, not a verdict). */
   lbValidate(): Promise<{ valid: boolean; userName: string | null } | null>;
+  /** Whether ListenBrainz last refused a listen because the account's email isn't verified, though
+   *  its token checks out (main/lookups/scrobbler); pushed as it changes. */
+  lbEmailNeeded(): Promise<boolean>;
   /** The secrets store (0.13.0 round 10, main/data/secrets): what Settings may know of the tokens,
    *  whether each is saved and its last four characters, and whether this system encrypts them. */
   secretsStatus(): Promise<{
@@ -905,6 +910,7 @@ export const IPC = {
   embeddedArt: "tt:embeddedArt",
   fetchLyrics: "tt:fetchLyrics",
   lbValidate: "tt:lbValidate",
+  lbEmailNeeded: "tt:lbEmailNeeded",
   secretsStatus: "tt:secretsStatus",
   keysSaved: "tt:keysSaved",
   setLbToken: "tt:setLbToken",

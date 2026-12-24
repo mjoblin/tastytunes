@@ -59,6 +59,24 @@ function trackMetadata(meta: TrackMeta): Record<string, unknown> {
   };
 }
 
+/** ListenBrainz's last answer to a listen was no for want of a verified email: a new account's token
+ *  checks out (validate-token) while every listen is refused, which nothing else would say. */
+let emailNeeded = false;
+let hearEmailNeeded: (needed: boolean) => void = () => undefined;
+function setEmailNeeded(needed: boolean): void {
+  if (needed === emailNeeded) return;
+  emailNeeded = needed;
+  hearEmailNeeded(needed);
+}
+
+/** Its own words for it, in a 401: "... your MetaBrainz account does not have a verified email
+ *  address." A 401 for the token says something else. */
+async function refusedForEmail(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
+  const said = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof said?.error === "string" && /verified email/i.test(said.error);
+}
+
 async function post(body: unknown): Promise<boolean> {
   const token = (await getSecret("lbToken")) ?? "";
   // a token this system could not decrypt sends nothing (and reads as unsaved from now on)
@@ -73,6 +91,8 @@ async function post(body: unknown): Promise<boolean> {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
+    if (res.ok) setEmailNeeded(false);
+    else if (await refusedForEmail(res)) setEmailNeeded(true);
     return res.ok;
   } catch {
     return false;
@@ -197,6 +217,14 @@ export const scrobbler = {
     this.pause();
     current = null;
   },
+
+  /** Whether listens are being refused until the account's email is verified. */
+  emailNeeded: (): boolean => emailNeeded,
+  onEmailNeeded(hear: (needed: boolean) => void): void {
+    hearEmailNeeded = hear;
+  },
+  /** The token changed or went: what was said was of the last one. */
+  forgetEmailNeeded: (): void => setEmailNeeded(false),
 
   /** GET /1/validate-token for the settings UI: the saved token, or one about to be saved
    *  (0.13.0, checked before it is kept). null = network failure. */

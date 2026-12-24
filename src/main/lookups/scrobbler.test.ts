@@ -10,11 +10,17 @@ interface Sent {
 let sent: Sent[] = [];
 let up = true;
 let on = true;
+/** ListenBrainz's answer to a listen it refuses, null when it takes them. */
+let refuses: string | null = null;
 vi.mock("../netlog", () => ({
   loggedFetch: (_service: string, _url: string, init: RequestInit) => {
     if (!up) return Promise.reject(new TypeError("fetch failed"));
     sent.push(JSON.parse(init.body as string) as Sent);
-    return Promise.resolve(new Response("{}", { status: 200 }));
+    return Promise.resolve(
+      refuses
+        ? new Response(JSON.stringify({ code: 401, error: refuses }), { status: 401 })
+        : new Response("{}", { status: 200 }),
+    );
   },
 }));
 vi.mock("../data/persist", () => ({ getSettings: () => ({ lbEnabled: on }) }));
@@ -48,6 +54,7 @@ beforeEach(async () => {
   sent = [];
   up = true;
   on = true;
+  refuses = null;
   vi.useFakeTimers({ now: Date.UTC(2026, 0, 1, 20) });
   vi.resetModules();
   ({ scrobbler } = await import("./scrobbler"));
@@ -117,5 +124,46 @@ describe("what ListenBrainz is told", () => {
     scrobbler.onPlayState(playing("Another"));
     await pass(105);
     expect(listens()).toEqual(["single Heard", "import Missed", "single Another"]);
+  });
+});
+
+describe("an account whose email isn't verified", () => {
+  const UNVERIFIED =
+    "The listens were rejected because your MetaBrainz account does not have a verified email address. Please check your inbox for a verification email.";
+
+  it("is said from the first refusal until a listen is taken, those refused then sent", async () => {
+    const said: boolean[] = [];
+    scrobbler.onEmailNeeded((needed) => said.push(needed));
+    refuses = UNVERIFIED;
+    scrobbler.onPlayState(playing("Song"));
+    await pass(1);
+    expect(scrobbler.emailNeeded()).toBe(true);
+    await pass(110);
+    expect(said).toEqual([true]);
+    refuses = null;
+    sent = [];
+    scrobbler.onPlayState(playing("Another"));
+    await pass(110);
+    expect(said).toEqual([true, false]);
+    expect(scrobbler.emailNeeded()).toBe(false);
+    expect(listens()).toEqual(["single Another", "import Song"]);
+  });
+
+  it("is never said of another refusal, or of ListenBrainz being out of reach", async () => {
+    refuses = "Invalid authorization token.";
+    scrobbler.onPlayState(playing("Song"));
+    await pass(1);
+    up = false;
+    scrobbler.onPlayState(playing("Another"));
+    await pass(1);
+    expect(scrobbler.emailNeeded()).toBe(false);
+  });
+
+  it("is forgotten with the token it was said of", async () => {
+    refuses = UNVERIFIED;
+    scrobbler.onPlayState(playing("Song"));
+    await pass(1);
+    scrobbler.forgetEmailNeeded();
+    expect(scrobbler.emailNeeded()).toBe(false);
   });
 });
