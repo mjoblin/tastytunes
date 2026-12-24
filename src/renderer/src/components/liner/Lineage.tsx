@@ -7,7 +7,7 @@ import { useSettledAsk } from "./useSettledAsk";
 import { listed } from "./listed";
 
 /**
- * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's credits: where the
+ * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's lyrics: where the
  * recording comes from and where it went, from its links to other recordings (main
  * lookups/lineage: one request by its id when someone looks, kept), and whether it is a cover,
  * from how it performs its song (its notes). A recording with none shows nothing.
@@ -31,7 +31,7 @@ export function Lineage({
     : null;
   if (!cover && !lines?.length) return null;
   return (
-    <section className="flex flex-col gap-1 pt-1" data-liner-lineage>
+    <section className="flex flex-col gap-1 pt-4" data-liner-lineage>
       <div className="microlabel text-dim pb-1">Remixes, samples and covers</div>
       {cover && <div className="text-[13px] text-dim">{cover}</div>}
       {lines?.map((l) => (
