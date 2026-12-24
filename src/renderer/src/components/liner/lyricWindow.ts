@@ -1,7 +1,7 @@
 /** A line of lyrics on the Track tab, and the space before a verse, in pixels
  *  (components/liner/TrackLyrics). */
-export const LINE_PX = 31;
-export const VERSE_GAP = 20;
+export const LINE_PX = 26;
+export const VERSE_GAP = 17;
 /** The following lyrics' window in lines, and how many of them stand over the sung one. */
 export const SHOWN = 6;
 const SUNG_AT = 2;
