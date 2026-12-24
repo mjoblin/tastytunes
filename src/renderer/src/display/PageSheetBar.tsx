@@ -1,12 +1,11 @@
 import { useCallback } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
 import { cx } from "@/lib/format";
-import { deriveNowPlaying } from "@/lib/format";
-import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { useControl, useVolume } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
 import { Disc, HINT_PILL, MuteDisc, PASSING_LINE_MS, PressSay, useLine } from "./pagePress";
+import { PageBarNow } from "./PageBarNow";
 import { VolumeCapsule } from "./PageVolume";
 import { useAbilities } from "./PageTransport";
 import { musicGoing } from "./rest";
@@ -14,7 +13,7 @@ import { barShows, useBarRoom } from "./sheetBar";
 
 /**
  * The bar along the foot of Liner Notes, the Library and Radio on a second screen (display/sheetBar):
- * what plays at the start, previous, play or pause and next in the middle, and the volume with
+ * what plays at the start (PageBarNow, the way to its album), previous, play or pause and next in the middle, and the volume with
  * mute at the end, each the display's own disc at a bar's size and on the same rules (a disc the
  * source can't use now dimmed in its place, Stop in pause's place for a station, the volume only
  * where the streamer has one to change and its switch is on). A press the app didn't do is said over
@@ -27,10 +26,6 @@ export function PageSheetBar(): React.JSX.Element | null {
   const room = useBarRoom();
   const can = useAbilities();
   const playing = useStore((s) => musicGoing(s.playState?.state));
-  // what plays, a string at a time: a selector handing back a new object each read loops the
-  // store's subscription (zustand 5 compares by identity) until React gives up, and the sheet with it
-  const title = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).title);
-  const subtitle = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).subtitle);
   // the volume on its own line (display/control): the bar drawn again at a step, the page not
   const vol = useVolume();
   const [line, say] = useLine();
@@ -56,13 +51,8 @@ export function PageSheetBar(): React.JSX.Element | null {
             {line}
           </div>
         )}
-        <div className="min-w-0 truncate text-[14px] text-dim" data-page-sheet-bar-now>
-          {title && (
-            <>
-              <span className="text-ink">{title}</span>
-              {subtitle && `${FACT_SEP}${subtitle}`}
-            </>
-          )}
+        <div className="flex min-w-0">
+          <PageBarNow />
         </div>
         <div className="flex items-center gap-2">
           <Disc verb="previous" label="Previous" size="bar" disabled={!can.canPrev}>
