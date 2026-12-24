@@ -1,0 +1,658 @@
+{
+  "gender": "Male",
+  "gender-id": "36d3d30a-839d-3eda-8cb3-29be4384e4a9",
+  "area": {
+    "type-id": null,
+    "sort-name": "Alexandria",
+    "type": null,
+    "id": "505da2f1-075d-4bcc-9f87-5908795ffe1f",
+    "disambiguation": "",
+    "name": "Alexandria"
+  },
+  "type": "Person",
+  "begin-area": {
+    "sort-name": "Warren",
+    "id": "f916137e-63dd-4ab6-a946-ed41417af055",
+    "type": null,
+    "type-id": null,
+    "disambiguation": "",
+    "name": "Warren"
+  },
+  "relations": [
+    {
+      "attribute-credits": {},
+      "direction": "forward",
+      "attribute-ids": {
+        "drums (drum set)": "12092505-6ee1-46af-a15a-b5b468b6b155"
+      },
+      "attributes": [
+        "drums (drum set)"
+      ],
+      "attribute-values": {},
+      "end": "1991",
+      "begin": "1991",
+      "type-id": "ed6a7891-ce70-4e08-9839-1f2f62270497",
+      "source-credit": "",
+      "target-type": "artist",
+      "target-credit": "",
+      "type": "instrumental supporting musician",
+      "artist": {
+        "country": "US",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "e0986fab-7906-4bba-8971-ff0527acb38e",
+        "disambiguation": "experimental rock band",
+        "name": "Witchypoo",
+        "sort-name": "Witchypoo",
+        "type": "Group"
+      },
+      "ended": true
+    },
+    {
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "type": "member of band",
+      "artist": {
+        "sort-name": "Dain Bramage",
+        "type": "Group",
+        "disambiguation": "",
+        "name": "Dain Bramage",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "61de09bc-78ad-45cf-a551-aa1f916a2790",
+        "country": "US"
+      },
+      "ended": true,
+      "begin": "1985",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "attributes": [],
+      "attribute-values": {},
+      "end": "1987",
+      "direction": "forward",
+      "attribute-ids": {}
+    },
+    {
+      "attribute-credits": {},
+      "direction": "forward",
+      "attribute-ids": {
+        "percussion": "8e9abdf1-0afc-4544-b201-c6fa768d01f4",
+        "membranophone": "3bccb7eb-cbca-42cd-b0ac-a5e959df7221"
+      },
+      "attributes": [
+        "membranophone",
+        "percussion"
+      ],
+      "attribute-values": {},
+      "end": "1990",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": "1986",
+      "source-credit": "",
+      "target-type": "artist",
+      "target-credit": "",
+      "type": "member of band",
+      "ended": true,
+      "artist": {
+        "name": "Scream",
+        "disambiguation": "USA punk band",
+        "type": "Group",
+        "sort-name": "Scream",
+        "country": "US",
+        "id": "b9f52132-28af-4cea-9558-165cd125f9b7",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+      }
+    },
+    {
+      "attribute-credits": {},
+      "direction": "forward",
+      "attribute-ids": {
+        "background vocals": "75052401-7340-4e5b-a71d-ea024a128849"
+      },
+      "attribute-values": {},
+      "attributes": [
+        "background vocals"
+      ],
+      "end": "1994-04-05",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": "1990-09-24",
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "ended": true,
+      "artist": {
+        "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "US",
+        "sort-name": "Nirvana",
+        "type": "Group",
+        "disambiguation": "1980s–1990s US grunge band",
+        "name": "Nirvana"
+      },
+      "type": "member of band"
+    },
+    {
+      "attribute-credits": {},
+      "direction": "forward",
+      "attribute-ids": {
+        "drums (drum set)": "12092505-6ee1-46af-a15a-b5b468b6b155"
+      },
+      "attributes": [
+        "drums (drum set)"
+      ],
+      "attribute-values": {},
+      "end": "1994-04-05",
+      "begin": "1990-09-24",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "source-credit": "",
+      "target-type": "artist",
+      "target-credit": "",
+      "type": "member of band",
+      "ended": true,
+      "artist": {
+        "disambiguation": "1980s–1990s US grunge band",
+        "name": "Nirvana",
+        "sort-name": "Nirvana",
+        "type": "Group",
+        "country": "US",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "5b11f4ce-a62d-471e-81fc-a69a8278c7da"
+      }
+    },
+    {
+      "attribute-values": {},
+      "attributes": [
+        "electric guitar",
+        "lead vocals",
+        "original"
+      ],
+      "end": null,
+      "attribute-credits": {},
+      "direction": "forward",
+      "attribute-ids": {
+        "electric guitar": "7ee8ebf5-3aed-4fc8-8004-49f4a8c45a87",
+        "lead vocals": "8e2a3255-87c2-4809-a174-98cb3704f1a5",
+        "original": "4fd3b255-a7d7-4424-9a63-40fa543b601c"
+      },
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "ended": false,
+      "artist": {
+        "country": "US",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "67f66c07-6e61-4026-ade5-7e782fad3a5d",
+        "name": "Foo Fighters",
+        "disambiguation": "",
+        "type": "Group",
+        "sort-name": "Foo Fighters"
+      },
+      "type": "member of band",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": "1994-10"
+    },
+    {
+      "end": "2002",
+      "attributes": [
+        "background vocals",
+        "drums (drum set)",
+        "percussion"
+      ],
+      "attribute-values": {},
+      "attribute-ids": {
+        "percussion": "8e9abdf1-0afc-4544-b201-c6fa768d01f4",
+        "background vocals": "75052401-7340-4e5b-a71d-ea024a128849",
+        "drums (drum set)": "12092505-6ee1-46af-a15a-b5b468b6b155"
+      },
+      "direction": "forward",
+      "attribute-credits": {},
+      "type": "member of band",
+      "artist": {
+        "sort-name": "Queens of the Stone Age",
+        "type": "Group",
+        "disambiguation": "",
+        "name": "Queens of the Stone Age",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
+        "country": "US"
+      },
+      "ended": true,
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "begin": "2001",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821"
+    },
+    {
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": "2009",
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": "",
+      "ended": false,
+      "artist": {
+        "id": "4bc09c51-5d42-4c93-9ba6-8cc21a0edb8d",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "US",
+        "type": "Group",
+        "sort-name": "Them Crooked Vultures",
+        "name": "Them Crooked Vultures",
+        "disambiguation": ""
+      },
+      "type": "member of band",
+      "direction": "forward",
+      "attribute-ids": {},
+      "attribute-values": {},
+      "attributes": [],
+      "end": null
+    },
+    {
+      "end": "2013",
+      "attributes": [
+        "background vocals",
+        "drums (drum set)",
+        "percussion"
+      ],
+      "attribute-values": {},
+      "attribute-ids": {
+        "background vocals": "75052401-7340-4e5b-a71d-ea024a128849",
+        "drums (drum set)": "12092505-6ee1-46af-a15a-b5b468b6b155",
+        "percussion": "8e9abdf1-0afc-4544-b201-c6fa768d01f4"
+      },
+      "direction": "forward",
+      "attribute-credits": {},
+      "type": "member of band",
+      "ended": true,
+      "artist": {
+        "country": "US",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "7dc8f5bd-9d0b-4087-9f73-dc164950bbd8",
+        "disambiguation": "",
+        "name": "Queens of the Stone Age",
+        "sort-name": "Queens of the Stone Age",
+        "type": "Group"
+      },
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": "2012"
+    },
+    {
+      "direction": "forward",
+      "attribute-ids": {},
+      "attributes": [],
+      "attribute-values": {},
+      "end": null,
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "type": "member of band",
+      "ended": false,
+      "artist": {
+        "country": null,
+        "id": "4c21807a-a8a1-4e71-a7ad-633120487ad8",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "name": "Melvana",
+        "disambiguation": "",
+        "type": "Group",
+        "sort-name": "Melvana"
+      }
+    },
+    {
+      "attribute-ids": {
+        "additional": "0a5341f8-3b1d-4f99-a0c6-26b7f4e42c7f"
+      },
+      "direction": "forward",
+      "end": null,
+      "attribute-values": {},
+      "attributes": [
+        "additional"
+      ],
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null,
+      "artist": {
+        "sort-name": "Tenacious D",
+        "type": "Group",
+        "disambiguation": "American comedy rock duo",
+        "name": "Tenacious D",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "148ddea2-6839-4354-8e2c-5dfadf136b7f",
+        "country": "US"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": ""
+    },
+    {
+      "attributes": [],
+      "attribute-values": {},
+      "end": null,
+      "direction": "forward",
+      "attribute-ids": {},
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "type": "member of band",
+      "artist": {
+        "id": "9fc6c5d5-295d-433b-a960-ef7a4469d4de",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "US",
+        "sort-name": "Backbeat Band, The",
+        "type": "Group",
+        "disambiguation": "",
+        "name": "The Backbeat Band"
+      },
+      "ended": false,
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821"
+    },
+    {
+      "artist": {
+        "disambiguation": "heavy metal",
+        "name": "Probot",
+        "sort-name": "Probot",
+        "type": "Group",
+        "country": "US",
+        "id": "e61baf26-04fe-4f07-8f2a-c1ecbf7ca4c1",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null,
+      "end": null,
+      "attribute-values": {},
+      "attributes": [],
+      "attribute-ids": {},
+      "direction": "forward"
+    },
+    {
+      "artist": {
+        "type": "Group",
+        "sort-name": "Harlingtox A.D.",
+        "name": "Harlingtox A.D.",
+        "disambiguation": "",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "b6aebd2e-6a59-43a6-8252-514ba90cebf3",
+        "country": "US"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": "",
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "end": null,
+      "attribute-values": {},
+      "attributes": [],
+      "attribute-ids": {},
+      "direction": "forward"
+    },
+    {
+      "attribute-ids": {},
+      "direction": "forward",
+      "end": null,
+      "attributes": [],
+      "attribute-values": {},
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null,
+      "type": "member of band",
+      "ended": false,
+      "artist": {
+        "type": "Group",
+        "sort-name": "Dee Gees",
+        "name": "Dee Gees",
+        "disambiguation": "Foo Fighters side-project",
+        "id": "d4bac396-867c-431d-8cec-ef508eee0204",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "US"
+      },
+      "source-credit": "",
+      "target-type": "artist",
+      "target-credit": ""
+    },
+    {
+      "attribute-values": {},
+      "attributes": [],
+      "end": null,
+      "direction": "forward",
+      "attribute-ids": {},
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "ended": false,
+      "artist": {
+        "sort-name": "Sound City Players",
+        "type": "Group",
+        "disambiguation": "",
+        "name": "Sound City Players",
+        "id": "b9a9487b-abf6-4a95-a8fd-238cc093e99b",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": "US"
+      },
+      "type": "member of band",
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821"
+    },
+    {
+      "end": null,
+      "attribute-values": {},
+      "attributes": [],
+      "attribute-ids": {},
+      "direction": "forward",
+      "artist": {
+        "name": "Dream Widow",
+        "disambiguation": "",
+        "type": "Group",
+        "sort-name": "Dream Widow",
+        "country": "US",
+        "id": "abe48328-8b0b-43bf-ada9-0603644b2142",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": "",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null
+    },
+    {
+      "attributes": [],
+      "attribute-values": {},
+      "end": null,
+      "direction": "forward",
+      "attribute-ids": {},
+      "source-credit": "",
+      "target-credit": "",
+      "target-type": "artist",
+      "type": "member of band",
+      "artist": {
+        "country": null,
+        "id": "b2da3820-3d19-4817-b370-0c89042ce870",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "disambiguation": "",
+        "name": "Live Lounge Allstars",
+        "sort-name": "Live Lounge Allstars",
+        "type": "Group"
+      },
+      "ended": false,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null
+    },
+    {
+      "type": "member of band",
+      "ended": false,
+      "artist": {
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "73af3107-e5a4-43bd-9914-951ec15fcfdb",
+        "country": "US",
+        "sort-name": "Crisis of Conformity",
+        "type": "Group",
+        "disambiguation": "",
+        "name": "Crisis of Conformity"
+      },
+      "source-credit": "",
+      "target-type": "artist",
+      "target-credit": "",
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "end": null,
+      "attributes": [],
+      "attribute-values": {},
+      "attribute-ids": {},
+      "direction": "forward"
+    },
+    {
+      "end": null,
+      "attribute-values": {},
+      "attributes": [
+        "additional",
+        "electric guitar"
+      ],
+      "attribute-ids": {
+        "additional": "0a5341f8-3b1d-4f99-a0c6-26b7f4e42c7f",
+        "electric guitar": "7ee8ebf5-3aed-4fc8-8004-49f4a8c45a87"
+      },
+      "attribute-credits": {},
+      "direction": "forward",
+      "artist": {
+        "country": "US",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "dcff5ed6-17c3-4dee-8e47-0b0f9ca19d36",
+        "disambiguation": "70s dirt rock cover band; founded by Taylor Hawkins",
+        "name": "Chevy Metal",
+        "sort-name": "Chevy Metal",
+        "type": "Group"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null
+    },
+    {
+      "end": null,
+      "attribute-values": {},
+      "attributes": [],
+      "attribute-ids": {},
+      "direction": "forward",
+      "artist": {
+        "disambiguation": "Grohl, Bekante, Ian",
+        "name": "G.B.I",
+        "sort-name": "G.B.I",
+        "type": "Group",
+        "country": null,
+        "id": "86b6338e-55c7-45e5-ad91-61d30073ecab",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b"
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": "",
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821"
+    },
+    {
+      "attribute-ids": {},
+      "direction": "forward",
+      "end": null,
+      "attribute-values": {},
+      "attributes": [],
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null,
+      "artist": {
+        "id": "8fb21048-1442-42b2-84ab-fae18f48a253",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "country": null,
+        "type": "Group",
+        "sort-name": "Kids for Cash",
+        "name": "Kids for Cash",
+        "disambiguation": ""
+      },
+      "ended": false,
+      "type": "member of band",
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": ""
+    },
+    {
+      "direction": "forward",
+      "attribute-ids": {},
+      "attribute-values": {},
+      "attributes": [],
+      "end": null,
+      "begin": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "target-type": "artist",
+      "target-credit": "",
+      "source-credit": "",
+      "artist": {
+        "type": "Group",
+        "sort-name": "Churn",
+        "name": "Churn",
+        "disambiguation": "90s pop/rock band",
+        "type-id": "e431f5f6-b5d2-343d-8b36-72607fffb74b",
+        "id": "63d26065-2133-4385-b87e-167c9bd593d4",
+        "country": "US"
+      },
+      "ended": false,
+      "type": "member of band"
+    },
+    {
+      "direction": "forward",
+      "attribute-ids": {
+        "principal": "d3362ce5-ea76-4cb4-854b-9540fc716078"
+      },
+      "attribute-values": {},
+      "attributes": [
+        "principal"
+      ],
+      "end": null,
+      "type-id": "5be4c609-9afa-4ea0-910b-12ffb71e3821",
+      "begin": null,
+      "target-credit": "",
+      "target-type": "artist",
+      "source-credit": "",
+      "artist": {
+        "country": "US",
+        "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+        "id": "2486bb60-2ccd-4792-bdd4-4c760d610616",
+        "disambiguation": "Dave Grohl project",
+        "name": "Late!",
+        "sort-name": "Late!",
+        "type": "Person"
+      },
+      "ended": false,
+      "type": "member of band"
+    }
+  ],
+  "sort-name": "Grohl, Dave",
+  "ipis": [
+    "00234720196",
+    "00234720294"
+  ],
+  "country": "US",
+  "isnis": [
+    "0000000122784916"
+  ],
+  "type-id": "b6e035f4-3ce9-331c-97df-83397230b0df",
+  "name": "Dave Grohl",
+  "disambiguation": "",
+  "end-area": null,
+  "id": "4d5f891d-9bce-45ae-ad86-912dd27252fa",
+  "life-span": {
+    "end": null,
+    "ended": false,
+    "begin": "1969-01-14"
+  }
+}

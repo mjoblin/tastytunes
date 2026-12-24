@@ -10,10 +10,8 @@ import { isListen } from "@shared/model";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
 import { loggedFetch } from "../netlog";
-import { devOverride } from "../app/devOverride";
+import { LB } from "./listenbrainz";
 
-// TASTYTUNES_LB_URL lets test harnesses point submissions at a local server.
-const BASE = devOverride("TASTYTUNES_LB_URL") ?? "https://api.listenbrainz.org";
 const PENDING_MAX = 100;
 
 interface TrackMeta {
@@ -66,7 +64,7 @@ async function post(body: unknown): Promise<boolean> {
   // a token this system could not decrypt sends nothing (and reads as unsaved from now on)
   if (!token) return false;
   try {
-    const res = await loggedFetch("listenbrainz", `${BASE}/1/submit-listens`, {
+    const res = await loggedFetch("listenbrainz", `${LB}/1/submit-listens`, {
       method: "POST",
       headers: {
         authorization: `Token ${token}`,
@@ -208,7 +206,7 @@ export const scrobbler = {
     const token = candidate ?? (await getSecret("lbToken")) ?? "";
     if (!token) return { valid: false, userName: null };
     try {
-      const res = await loggedFetch("listenbrainz", `${BASE}/1/validate-token`, {
+      const res = await loggedFetch("listenbrainz", `${LB}/1/validate-token`, {
         headers: { authorization: `Token ${token}` },
         signal: AbortSignal.timeout(10_000),
       });

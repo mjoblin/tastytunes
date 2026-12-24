@@ -95,6 +95,7 @@ import type {
   WorkedWith,
   PersonAlbum,
   LineageLine,
+  MemberBands,
   PictureCredit,
   AlbumReleasePick,
   AlbumNotesRef,
@@ -609,6 +610,13 @@ export interface TastyTunesApi {
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
+  /** The other bands a band's members are or were in, or a person's own (MusicBrainz, a request a
+   *  member), the library's first, the shown ones with a picture; null with Liner notes off or no
+   *  answer. */
+  memberBands(name: string, mbid?: string | null): Promise<MemberBands | null>;
+  /** Who covered the song a recording performs (by the recording's MusicBrainz id), the library's
+   *  first, the shown ones with a picture; null when it couldn't be asked, or Liner notes is off. */
+  songCovers(recording: string): Promise<ArtistTie[] | null>;
   /** Who a shared credit's artist is on the playing album (Liner Notes' Artist tab): the artist and
    *  the others it names, or null for a credit of one artist, one not settled, or Liner notes off. */
   creditArtist(credit: string, album: string | null): Promise<CreditArtist | null>;
@@ -934,6 +942,8 @@ export const IPC = {
   artistAlbums: "tt:artistAlbums",
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
+  memberBands: "tt:memberBands",
+  songCovers: "tt:songCovers",
   creditArtist: "tt:creditArtist",
   libraryArtistIs: "tt:libraryArtistIs",
   albumsOfPeople: "tt:albumsOfPeople",

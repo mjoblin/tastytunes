@@ -68,6 +68,8 @@ import { copyOfRef, matchedGroupOfRef, releaseChooser } from "../lookups/release
 import { albumSingles, artistAlbums, libraryArtistIs, singlesQuery } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
+import { songCovers } from "../lookups/covers";
+import { memberBands } from "../lookups/memberBands";
 import { pictureCredit } from "../lookups/pictureCredit";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
@@ -425,9 +427,18 @@ export function registerLookupsIpc(): void {
     if (!id) return null;
     const similar = await similarArtistsOf(id);
     if (!similar) return null;
-    const ordered = relatedTies(similar, libraryNames());
-    const pictures = await picturesByMbid(ordered.slice(0, TIES_SHOWN).map((t) => t.mbid));
-    return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
+    return pictured(similar);
+  });
+  // THE BANDS AROUND THEM (0.19.0, lookups/memberBands): the others a band's members are or were
+  // in, or a person's own, by the memberships MusicBrainz lists
+  handle(IPC.memberBands, async (_e, name: unknown, mbid?: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const info = await artistFor(name, idOf(mbid));
+    const id = idOf(mbid) ?? mbIdIn(info?.musicbrainzUrl, "artist");
+    const facts = info?.musicbrainzFacts;
+    if (!id || !facts?.kind) return null;
+    const bands = await memberBands(id, facts);
+    return bands && { kind: facts.kind, bands: await pictured(bands) };
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
   // the albums' kept genres (lookups/groupGenres), asking nothing as it is read
@@ -495,6 +506,12 @@ export function registerLookupsIpc(): void {
   handle(IPC.trackLineage, (_e, recording: unknown) =>
     typeof recording === "string" && getSettings().artistInfo ? recordingLineage(recording) : null,
   );
+  // WHO COVERED A SONG (0.19.0, lookups/covers): by the recording showing, its song's others
+  handle(IPC.songCovers, async (_e, recording: unknown) => {
+    if (typeof recording !== "string" || !getSettings().artistInfo) return null;
+    const covers = await songCovers(recording);
+    return covers && pictured(covers);
+  });
   // A PICTURE'S CREDIT (0.18.0, Liner Notes step 5, lookups/pictureCredit): for a photo the
   // Gallery shows large
   handle(IPC.pictureCredit, (_e, url: unknown) =>
@@ -665,6 +682,16 @@ function relatedTies<T extends { name: string; mbid?: string | null }>(
     return { ...t, inLibrary: !known || known === t.mbid };
   });
   return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
+}
+
+/** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
+ *  ones a section opens to given a picture (one query of Wikidata for them all). */
+async function pictured<T extends { name: string; mbid: string }>(
+  list: readonly T[],
+): Promise<Array<T & { inLibrary: boolean; image?: string | null }>> {
+  const ordered = relatedTies(list, libraryNames());
+  const pictures = await picturesByMbid(ordered.slice(0, TIES_SHOWN).map((t) => t.mbid));
+  return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
 }
 
 /** The MusicBrainz link of the artist a credit names, from their notes: null for one it doesn't

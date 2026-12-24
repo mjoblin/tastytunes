@@ -4,6 +4,7 @@ import { tt } from "@/api";
 import type { LinerSubject } from "./useLinerSubject";
 import { PersonLink } from "./PersonLink";
 import { useSettledAsk } from "./useSettledAsk";
+import { listed } from "./listed";
 
 /**
  * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's credits: where the
@@ -25,7 +26,7 @@ export function Lineage({
   );
   const cover = info.performance?.includes("cover")
     ? info.writing.length
-      ? `A cover of a song written by ${names(info.writing.map((w) => w.name))}`
+      ? `A cover of a song written by ${listed(info.writing.map((w) => w.name))}`
       : "A cover"
     : null;
   if (!cover && !lines?.length) return null;
@@ -62,11 +63,3 @@ const LEAD: Record<LineageLine["kind"], string> = {
   "mashes-up": "Mashes up",
   "mashed-up-in": "Mashed up in",
 };
-
-/** "A", "A and B", "A, B and C": distinct names in order. */
-function names(all: readonly string[]): string {
-  const list = [...new Set(all)];
-  return list.length <= 1
-    ? (list[0] ?? "")
-    : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
-}
