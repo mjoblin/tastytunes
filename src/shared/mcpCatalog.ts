@@ -208,7 +208,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "recall_preset",
         title: "Recall preset",
         hints: { idempotent: true },
-        description: "Recall a preset by its id (see list_presets for names).",
+        description: "Recall a preset by its number (see list_presets for names).",
       },
     ],
   },

@@ -57,6 +57,7 @@ import { sceneTools } from "./mcp/sceneTools";
 import { exportTools } from "./mcp/exportTools";
 import { mediaType, nameKey } from "@shared/keys";
 import { acceptBothForSdk } from "./mcp/accept";
+import { withTodaysNames } from "./mcp/earlierNames";
 import { hostAllowed } from "./hostCheck";
 import { lanAddress } from "./lanAddress";
 
@@ -72,7 +73,7 @@ const INSTRUCTIONS = [
   "Dynamic range, loudness, tempo and key exist only for analyzed tracks, and answers that use them say how many were measured.",
   "Don't replace the queue unless the user asks.",
   "A tool that takes device acts on that streamer, by its name from list_devices, without moving the TastyTunes window; a tool that doesn't acts on the window's streamer, and connect_device is the one tool that moves the window.",
-  "The history tools take local days (YYYY-MM-DD) or a named period.",
+  "The history tools take local days (YYYY-MM-DD) or a named period, and in them device narrows the answer to what that streamer played.",
   "Some editing tools are off until the user turns them on in Settings › Integrations, and an agent that was already connected may need to reconnect to TastyTunes before they appear.",
 ].join(" ");
 
@@ -362,7 +363,7 @@ export class McpBridge {
         void mcpServer.close();
       });
       await mcpServer.connect(transport);
-      await transport.handleRequest(req, res, body);
+      await transport.handleRequest(req, res, withTodaysNames(body));
     } catch (e) {
       this.dm.setMcpStatus(null, `request failed: ${(e as Error).message}`, "warn");
       if (!res.headersSent) {
