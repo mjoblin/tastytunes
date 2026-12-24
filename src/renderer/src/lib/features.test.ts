@@ -12,6 +12,7 @@ import {
   dropClears,
   featureSinks,
   findDrops,
+  INTRO_SECONDS,
   trackBeats,
   type Beats,
   type DropTrace,
@@ -266,6 +267,44 @@ describe("findDrops and dropClears: a sweep into the lull", () => {
     const flat = steps(false);
     expect(flat.map((t) => t.step)).toEqual(["no tier"]);
     expect(flat[0]).toMatchObject({ chillWindows: 3, sweepWalked: 5, sweep: 0 });
+  });
+});
+
+describe("findDrops: the band coming in after an intro", () => {
+  // a loud opening of so many seconds, four and a half seconds with the beat gone and the level
+  // well down, then the band, with a gap a second in and its next hit after it
+  const strip = (opening: number): Strip => {
+    const frames: [loud: number, bass: number][] = [];
+    const push = (loud: number, bass: number) => frames.push([loud, bass]);
+    for (let i = 0; i < opening * 10; i++) push(0.8, i % 5 === 0 ? 0.92 : 0.45);
+    for (let i = 0; i < 45; i++) push(0.55, 0.3);
+    for (let i = 0; i < 100; i++)
+      if (i === 10 || i === 11) push(0.5, 0.3);
+      else push(0.86, i % 5 === 0 || i === 12 ? 0.95 : 0.5);
+    return stripOf(frames);
+  };
+  /** What became of the first return that cleared a tier, and of the ones after it. */
+  const fates = (opening: number) => {
+    const out: DropTrace[] = [];
+    findDrops(strip(opening), noOnsets, null, (t) => {
+      if (["kept", "intro", "displaced"].includes(t.step)) out.push(t);
+    });
+    const [first, ...after] = out.sort((a, b) => a.r - b.r).map((t) => t.step);
+    expect(after.length).toBeGreaterThan(0);
+    return { first, after: [...new Set(after)] };
+  };
+
+  it("is no drop when the song had been going twelve seconds, nor is its next hit", () => {
+    expect(findDrops(strip(12), noOnsets, null).at).toHaveLength(0);
+    expect(fates(12)).toEqual({ first: "intro", after: ["displaced"] });
+  });
+
+  it("is a drop when the same lull comes once the song is under way", () => {
+    const d = findDrops(strip(INTRO_SECONDS + 1), noOnsets, null);
+    expect(d.at).toHaveLength(1);
+    expect(d.at[0]).toBeCloseTo(INTRO_SECONDS + 1 + 4.5, 1);
+    expect(dropClears(d, 0, "strict")).toBe(true);
+    expect(fates(INTRO_SECONDS + 1)).toEqual({ first: "kept", after: ["displaced"] });
   });
 });
 
