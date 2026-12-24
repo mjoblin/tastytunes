@@ -570,7 +570,7 @@ function AlbumCard({
   const line =
     added && node.addedAt
       ? fmtAdded(node.addedAt)
-      : [node.artist, node.year].filter(Boolean).join(" · ");
+      : [node.artist, node.year].filter(Boolean).join(FACT_SEP);
   return (
     <button
       type="button"

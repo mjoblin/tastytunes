@@ -3,6 +3,7 @@ import { Disc3, Folder, Heart, MoreHorizontal, Play, UserRound } from "lucide-re
 import { performerLine, trackPosition, type MediaNode } from "@shared/model";
 import { cx } from "@/lib/format";
 import { isAlbumClass, isArtistClass, isMutedArt } from "@/lib/media";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
@@ -141,7 +142,7 @@ export function ContainerCard({
   const artist = isArtistClass(node.upnpClass);
   const menuable = album || artist || folderMenu;
   const muted = isMutedArt(node);
-  const subtitle = line ?? [node.artist, node.year].filter(Boolean).join(" · ");
+  const subtitle = line ?? [node.artist, node.year].filter(Boolean).join(FACT_SEP);
   // an artist takes main's picture (a real server one, a known photo, an album cover)
   const artistPic = useArtistPicture(artist ? node.title : null);
   const inList = useInListKeys();

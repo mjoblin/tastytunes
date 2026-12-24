@@ -114,7 +114,8 @@ export function FilterInput({
         // title scrolled): a word or two, not long strings, the count's slot beside it sized
         // separately, so a toolbar still fits most before it wraps
         className={cx(
-          "bg-transparent outline-none text-ink placeholder:text-faint",
+          // a hint longer than its box ends in "…", never through a letter
+          "bg-transparent outline-none text-ink text-ellipsis placeholder:text-faint",
           // 16 px on a touch screen: below it, an iPad's Safari zooms the page to the field
           // the words a size down while it's empty: they only need to be read, and at 16 px they
           // stood out over the screen's own (0.18.0)
