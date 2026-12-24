@@ -1,7 +1,7 @@
 import type { Scene, SceneFrame, SceneSettings } from "./types";
 import { easeTowards } from "../clock";
 import { typePx } from "../type";
-import { clamp, easeOutCubic, fitText, hashStr, rgb, rgba, setFont } from "./lib";
+import { clamp, easeOutCubic, fitText, hashStr, mix, rgb, rgba, setFont } from "./lib";
 
 /**
  * TYPE. The line alone, large, in the display face. Words arrive one after
@@ -69,8 +69,10 @@ export class Type implements Scene {
     ctx.fillStyle = rgb(P.bg);
     ctx.fillRect(0, 0, w, h);
     const glow = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.55);
-    glow.addColorStop(0, rgba(P.accent[0], 0.05 + 0.14 * f.loud));
-    glow.addColorStop(1, rgba(P.accent[0], 0));
+    // an uptick warms and brightens the glow behind the words, and swells them a little
+    const warm = mix(P.accent[0], P.gold, 0.6 * f.lift);
+    glow.addColorStop(0, rgba(warm, 0.05 + 0.14 * f.loud + 0.2 * f.lift));
+    glow.addColorStop(1, rgba(warm, 0));
     ctx.fillStyle = glow;
     ctx.fillRect(0, 0, w, h);
 
@@ -113,7 +115,12 @@ export class Type implements Scene {
           // the Motion switch (in-mode) holds the words still: no swell with the bass, no
           // punch on a kick, no tremble in the air; they still arrive and the hairline still runs
           const still = this.settings.motion === false;
-          const pulse = still ? 1 : 1 + 0.035 * bass * (0.4 + 0.6 * seed) + 0.03 * this.punch;
+          const pulse = still
+            ? 1
+            : 1 +
+              0.035 * bass * (0.4 + 0.6 * seed) +
+              0.03 * this.punch +
+              (f.reduced ? 0 : 0.03 * f.lift);
           const tremble =
             still || f.reduced ? 0 : highs * 2.2 * (h / 800) * Math.sin(f.now / 900 + seed * 40);
           ctx.save();

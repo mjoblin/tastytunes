@@ -1,5 +1,12 @@
 import * as THREE from "three";
-import type { SceneFrame, SceneKey, SceneSettingDef, SceneSettings, ThreeScene } from "../types";
+import {
+  UPTICK_MEANS,
+  type SceneFrame,
+  type SceneKey,
+  type SceneSettingDef,
+  type SceneSettings,
+  type ThreeScene,
+} from "../types";
 import { easeTowards } from "../../clock";
 import { PresenceTracker } from "../../presence";
 import { deepDispose, toColor } from "../../three";
@@ -47,6 +54,7 @@ export const SEA_KEY: SceneKey = {
     },
     { shows: "The chop", means: "How noisy the sound is." },
     { shows: "Glints in the moon reflection", means: "Hi-hats. A snare lights the wave crests." },
+    { shows: "The sea rising as the moon brightens", means: UPTICK_MEANS },
     { shows: "The water's warmth", means: "A chorus." },
   ],
   honesty: [
@@ -366,7 +374,8 @@ export class Sea implements ThreeScene {
     this.halo = easeTowards(this.halo, 0, f.dt, HALO_TAU);
     this.warm = easeTowards(this.warm, f.section?.kind === "chorus" ? 1 : 0, f.dt, WARM_TAU);
     // a kick heaves the sea a little, on top of the slow swell (was half its strength, instantly)
-    const swell = this.swell + 0.15 * this.surge;
+    // and an uptick lifts it slowly, with more light from the moon and along the horizon
+    const swell = this.swell + 0.15 * this.surge + (f.reduced ? 0 : 0.3 * f.lift);
 
     // the eye on the deck: it heaves with the SLOW swell and rolls a little (never with the
     // kicks, which read as the camera jolting), never under reduced motion
@@ -384,7 +393,11 @@ export class Sea implements ThreeScene {
     // the colors: the water wears the art's second color (Tide's rule), the horizon the first
     const water = P.light ? mix(P.accent[1], P.bg, 0.45) : P.accent[1];
     const deep = mix(water, P.bg, P.light ? 0.6 : 0.78);
-    const horizon = mix(P.bg, P.accent[0], (P.light ? 0.1 : 0.12) + 0.2 * f.slowLoud);
+    const horizon = mix(
+      P.bg,
+      mix(P.accent[0], P.gold, 0.4 * f.lift),
+      (P.light ? 0.1 : 0.12) + 0.2 * f.slowLoud + 0.14 * f.lift,
+    );
     const moonCol = P.light ? P.gold : mix(P.gold, [255, 255, 255], 0.55);
     const u = m.uniforms;
     u.uTime.value = this.phase;
@@ -401,7 +414,7 @@ export class Sea implements ThreeScene {
     u.uSharp.value = 260 - 140 * this.glint;
     u.uWarm.value = this.warm;
     u.uCrest.value = this.crest;
-    u.uMoonLight.value = (P.light ? 0.55 : 1) * (1 - 0.6 * f.quiet);
+    u.uMoonLight.value = (P.light ? 0.55 : 1) * (1 - 0.6 * f.quiet) * (1 + 0.5 * f.lift);
     const s = sky.uniforms;
     (s.uInvPV.value as THREE.Matrix4).copy(this.invPV);
     (s.uEye.value as THREE.Vector3).copy(this.eye);
@@ -409,7 +422,7 @@ export class Sea implements ThreeScene {
     (s.uInk.value as THREE.Color).copy(toColor(P.ink));
     (s.uHorizon.value as THREE.Color).copy(toColor(horizon));
     (s.uMoonCol.value as THREE.Color).copy(toColor(moonCol));
-    s.uHalo.value = clamp(this.halo + 0.3 * f.slowLoud);
+    s.uHalo.value = clamp(Math.max(this.halo, 0.6 * f.lift) + 0.3 * f.slowLoud);
     s.uLight.value = P.light ? 1 : 0;
     s.uTime.value = this.phase;
     s.uStars.value = P.light ? 0 : 0.5 + 0.5 * f.quiet;
