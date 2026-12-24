@@ -74,6 +74,8 @@ export interface MediaMenuCaps {
   infoList?: { refs: readonly MediaRef[]; index: number };
   /** The menu on Liner Notes itself: no Open in Liner Notes, the screen it's on. */
   inLinerNotes?: boolean;
+  /** Override the derived Open in Liner Notes (the playing track's follows the music). */
+  linerNotes?(): void;
 }
 
 /**
@@ -169,9 +171,11 @@ export function playingSongItems(song: { artist: string; title: string }): Media
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
 
 /**
- * "Open in Liner Notes" (0.18.0), DERIVED like the heart, so every album and artist menu offers
+ * "Open in Liner Notes" (0.18.0), DERIVED like the heart, so every album, artist and track menu offers
  * it: the screen held on a library album (by its server and id, as its page holds it) or on an
- * artist. An album with no library copy to name (no server or id) has none.
+ * artist, or on a track by its names, its library copy found from them (a play from the radio or
+ * a streaming service has its notes too). An album with no library copy to name (no server or id)
+ * has none, nor a track with no artist to ask about.
  */
 function linerItem(ref: MediaRef): MediaMenuItem[] {
   const hold: LinerHold | null =
@@ -179,17 +183,21 @@ function linerItem(ref: MediaRef): MediaMenuItem[] {
       ? ref.title.trim()
         ? { artist: ref.title }
         : null
-      : ref.kind === "album" && ref.serverUdn && ref.objectId
-        ? {
-            album: albumNodeOf({
-              serverUdn: ref.serverUdn,
-              id: ref.objectId,
-              title: ref.title,
-              artist: ref.artist,
-              artUrl: ref.artUrl,
-            }),
-          }
-        : null;
+      : ref.kind === "track"
+        ? ref.title.trim() && ref.artist?.trim()
+          ? { track: ref }
+          : null
+        : ref.kind === "album" && ref.serverUdn && ref.objectId
+          ? {
+              album: albumNodeOf({
+                serverUdn: ref.serverUdn,
+                id: ref.objectId,
+                title: ref.title,
+                artist: ref.artist,
+                artUrl: ref.artUrl,
+              }),
+            }
+          : null;
   return hold
     ? [{ label: "Open in Liner Notes", run: () => useStore.getState().openLinerNotes(hold) }]
     : [];
@@ -208,6 +216,7 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...cap("Go to album", caps.goToAlbum),
     ...cap("Go to artist", caps.goToArtist),
     ...cap("Open in Library", caps.openInLibrary),
+    ...(caps.linerNotes ? cap("Open in Liner Notes", caps.linerNotes) : linerItem(ref)),
     ...pivotItem(ref),
     ...youtubeItem(ref),
     ...cap("Save to preset…", caps.saveToPreset),

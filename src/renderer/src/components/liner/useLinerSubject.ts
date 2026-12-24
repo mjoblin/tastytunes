@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState } from "react";
 import { nameKey } from "@shared/keys";
 import {
   albumOnCopy,
+  heartFacts,
   isCompilation,
+  type MediaIndexPools,
   playingCopyOf,
   playingIsAlbum,
   type TrackOnCopy,
 } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { sameCopy } from "@/lib/albumIdentity";
+import { trackNames } from "@/lib/linerHold";
 import { deriveNowPlaying } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import {
@@ -27,9 +30,9 @@ import {
  * facts, so of two copies it is the one playing), so the
  * leaves can show the copy's own tracks, measures and plays.
  *
- * HELD (step 3): opened from an album's or an artist's page, the screen holds there (the store's
- * linerHold) until its chip, or any plain way to the screen, follows the music again; an album held
- * that turns out to be the one playing is simply followed.
+ * HELD (step 3): opened from an album's or an artist's page, or from a track's menu (0.19.0), the
+ * screen holds there (the store's linerHold) until its chip, or any plain way to the screen, follows
+ * the music again; an album or a track held that turns out to be the one playing is simply followed.
  */
 export interface LinerSubject {
   title: string;
@@ -44,8 +47,9 @@ export interface LinerSubject {
   /** The names its notes are asked by, by the panel's own rule (components/notes), so the screen
    *  and the panel read one saved answer. */
   notes: NotesNames;
-  /** What the screen holds on, from that page; null for a track playing or last played. */
-  held: "album" | "artist" | null;
+  /** What the screen holds on, from that page or a track's menu; null for a track playing or last
+   *  played. */
+  held: "album" | "artist" | "track" | null;
   /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
    *  artist to write about (shared/model isCompilation). */
   compilation?: boolean;
@@ -213,13 +217,14 @@ export function useLinerSubject(
     const at = lastCopy.tracks.findIndex((t) => nameKey(t.title) === nameKey(subject.title));
     return at >= 0 ? { ...lastCopy, at } : null;
   }, [foundCopy, lastCopy, subject]);
-  const heldCopy = useMemo(
-    () => (hold && "album" in hold && pools ? albumOnCopy(hold.album, pools) : null),
-    [hold, pools],
-  );
-  // the album held is the one playing: follow it (so the next album is followed too)
+  const heldCopy = useMemo(() => (hold && pools ? copyOfHold(hold, pools) : null), [hold, pools]);
+  // the album or the track held is the one playing: follow it (so the next one is followed too)
   const heldPlaying =
-    heldCopy != null && subject?.playing === true && sameCopy(playingCopy, heldCopy);
+    subject?.playing === true &&
+    hold != null &&
+    ("track" in hold
+      ? !subject.isRadio && trackNames(subject) === trackNames(hold.track)
+      : heldCopy != null && sameCopy(playingCopy, heldCopy));
   useEffect(() => {
     if (heldPlaying) releaseLinerHold();
   }, [heldPlaying, releaseLinerHold]);
@@ -228,9 +233,36 @@ export function useLinerSubject(
   return { subject, copy: playingCopy };
 }
 
-/** The subject a page's way in holds on: an album (its page's node), or an artist by name. */
+/** The library's copy of what the screen holds on: an album by its page's node, a track on the copy
+ *  its own facts name (playingCopyOf, the rule a playing track is found by); an artist has none. */
+function copyOfHold(hold: LinerHold, pools: MediaIndexPools[]): TrackOnCopy | null {
+  if ("album" in hold) return albumOnCopy(hold.album, pools);
+  if (!("track" in hold) || !hold.track.artist) return null;
+  const { artist, title, album, durationSecs } = hold.track;
+  return playingCopyOf(
+    { artist, title, album, duration: durationSecs, facts: heartFacts(hold.track) },
+    pools,
+  );
+}
+
+/** The subject a way in holds on: an album (its page's node), a track (its menu's), or an artist by
+ *  name. */
 function heldSubject(hold: LinerHold): LinerSubject {
   const none = { isRadio: false, duration: null, playing: false };
+  if ("track" in hold) {
+    const { title, album, artUrl, durationSecs } = hold.track;
+    const artist = hold.track.artist?.trim() || null;
+    return {
+      ...none,
+      title,
+      artist,
+      album,
+      artUrl,
+      duration: durationSecs,
+      notes: { artist, album, title, duration: durationSecs, facts: heartFacts(hold.track) },
+      held: "track",
+    };
+  }
   if ("album" in hold) {
     const a = hold.album;
     const artist = a.artist?.trim() || null;

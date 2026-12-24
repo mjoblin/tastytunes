@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaNode } from "@shared/model";
 import { sameHold } from "./linerHold";
+import type { MediaRef } from "./mediaRef";
 
 vi.stubGlobal("window", globalThis);
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
@@ -18,6 +19,17 @@ describe("two holds of Liner Notes", () => {
     expect(sameHold(album("a"), album("b"))).toBe(false);
     expect(sameHold(album("a"), null)).toBe(false);
     expect(sameHold({ artist: "Isola" }, { artist: "Isola", mbid: "1" })).toBe(false);
+  });
+
+  it("are one track by its names, whichever row it was opened from", () => {
+    const track = (title: string, over = {}) => ({
+      track: { title, artist: "Isola", album: "Slow", serverUdn: null, ...over } as MediaRef,
+    });
+    expect(sameHold(track("One"), track("one", { serverUdn: "u" }))).toBe(true);
+    expect(sameHold(track("One"), track("Two"))).toBe(false);
+    expect(sameHold(track("One"), track("One", { album: "Live" }))).toBe(false);
+    expect(sameHold(track("One"), { artist: "Isola" })).toBe(false);
+    expect(sameHold(album("a"), track("One"))).toBe(false);
   });
 });
 

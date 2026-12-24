@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
 import type { NavEntry } from "@/store";
+import type { MediaRef } from "@/lib/mediaRef";
 import { backLabel, peekWords } from "./sheetBack";
 
 const album = (id: string, title: string) => ({ id, title }) as MediaNode;
@@ -21,6 +22,8 @@ describe("the way back, named", () => {
       backLabel(liner({ tab: "album", hold: { album: album("a", "Disintegration") } }), here),
     ).toBe("Disintegration");
     expect(backLabel(liner({ tab: "track", hold: null }), here)).toBe("Now playing");
+    const track = { title: "Low Water", artist: "Saltmarsh", album: null } as MediaRef;
+    expect(backLabel(liner({ tab: "track", hold: { track } }), here)).toBe("Low Water");
     expect(backLabel(liner({ tab: "gallery", hold: { artist: "The Cure" } }), here)).toBe(
       "Gallery",
     );
