@@ -540,17 +540,15 @@ export function NowPlayingScreen(): React.JSX.Element {
           title={meta.title ?? "Track"}
           at={artMenu}
           onClose={() => setArtMenu(null)}
-          items={[
-            ...trackMenuItems(entryRef, {
-              openInLibrary: () => void openRefInLibrary(entryRef),
-              goToArtist: entryArtist ? () => void openArtist(entryArtist) : undefined,
-              // a preset of the playing track, as every other track menu offers (0.18.0)
-              saveToPreset: () => setPresetAt(artMenu),
-              addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
-            }),
-            // the playing track's notes, as the header's book opens them
-            { label: "Open in Liner Notes", run: () => openLinerNotes(null) },
-          ]}
+          items={trackMenuItems(entryRef, {
+            openInLibrary: () => void openRefInLibrary(entryRef),
+            goToArtist: entryArtist ? () => void openArtist(entryArtist) : undefined,
+            // the playing track's notes, following the music as the header's book opens them
+            linerNotes: () => openLinerNotes(null),
+            // a preset of the playing track, as every other track menu offers (0.18.0)
+            saveToPreset: () => setPresetAt(artMenu),
+            addToPlaylist: playlistAvailable ? () => setPlaylistAt(artMenu) : undefined,
+          })}
         />
       )}
       {artMenu && otherSong && (

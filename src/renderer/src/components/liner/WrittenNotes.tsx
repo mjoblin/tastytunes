@@ -24,7 +24,7 @@ import {
   TrackLead,
   trackLinks,
 } from "@/components/notes/NotesText";
-import { TrackMeasures } from "./TrackMeasures";
+import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun, thisOne } from "./AlbumRun";
@@ -194,6 +194,8 @@ export function ThisTrack({
     : {};
   const leading = useLeadingNames(info, subject.album);
   const live = subject.playing && !subject.isRadio;
+  // a track opened from its menu while something else plays, on the library's copy of it
+  const held = subject.held === "track" ? (copy?.tracks[copy.at] ?? null) : null;
   return (
     <Part data-liner-track arrives>
       <TrackHead
@@ -216,6 +218,7 @@ export function ThisTrack({
       )}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
+      {held && <HeldMeasures track={held} />}
       {info && (
         <TrackCredits
           info={info}

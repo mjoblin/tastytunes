@@ -14,6 +14,7 @@ import { ContentsTabs } from "@/components/liner/ContentsTabs";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
+import { trackNames } from "@/lib/linerHold";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
@@ -43,8 +44,9 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
  * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
- * never reshapes; one with nothing to show is dimmed, its tip saying why: a held album has Album,
- * Artist and Gallery, a held artist Artist and Gallery, a station Track and Gallery alone.
+ * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
+ * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
+ * Gallery alone.
  */
 
 const TAB_LABEL: Record<LinerTab, string> = {
@@ -67,7 +69,7 @@ function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
     (subject.held === "album" || copy || subject.album)
   )
     tabs.push("album");
-  if (!subject.held) tabs.push("track");
+  if (!subject.held || subject.held === "track") tabs.push("track");
   // a held artist always has their tab, even one named oddly enough to fail the test above
   if (subject.held === "artist" && !tabs.includes("artist")) tabs.unshift("artist");
   // the Gallery in the window alone (0.18.0): a second screen shows it as its own scene, across the
@@ -91,7 +93,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
     return subject.held === "artist"
       ? "Only for an album. Open one from the Discography on the Artist tab."
       : "No album is named.";
-  return "Only for the playing track. The follow button at the top right goes back to it.";
+  return "Only for a track. The follow button at the top right goes back to the one playing.";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
@@ -460,10 +462,11 @@ const gutter = (): string => (touchSized() ? SHEET_COLUMN : "px-8");
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
 const headerGutterOnPage = SHEET_HEAD_COLUMN;
 
-/** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist held, or
- *  the music followed. */
+/** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist or the track
+ *  held, or the music followed. */
 function holdKey(hold: LinerHold | null): string {
   if (!hold) return "following";
+  if ("track" in hold) return `track:${trackNames(hold.track)}`;
   return "album" in hold
     ? `album:${hold.album.serverUdn ?? ""}|${hold.album.id}`
     : `artist:${hold.mbid ?? nameKey(hold.artist)}`;

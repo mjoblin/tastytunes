@@ -68,7 +68,8 @@ export function releaseRefOf(
 ): AlbumReleaseRef | null {
   const udn = copy?.album.serverUdn;
   if (copy && udn) return { album: { serverUdn: udn, id: copy.album.id } };
-  if (!subject?.artist || !subject.title || subject.held) return null;
+  // a held album or artist names no track; a held track is asked by its names as a playing one is
+  if (!subject?.artist || !subject.title || (subject.held && subject.held !== "track")) return null;
   return {
     playing: {
       artist: subject.artist,

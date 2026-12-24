@@ -1,6 +1,7 @@
 import type { SearchScope } from "@/lib/searchGroups";
 import { create } from "zustand";
 import { sameHold } from "@/lib/linerHold";
+import type { MediaRef } from "@/lib/mediaRef";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
@@ -63,22 +64,24 @@ import {
 import { isRadioMetadata } from "@shared/smoip";
 import { tt } from "./api";
 
-/** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
 /** What Liner Notes holds on: an album (its page's node; `group`, its MusicBrainz release group, for
  *  one the library doesn't have, its node a stand-in, and `artistMbid` its artist's id where their
  *  shelf was asked by it), or an artist by name (`mbid`, their MusicBrainz id, for one named in
- *  credits or a lineup: that person, never a namesake). */
+ *  credits or a lineup: that person, never a namesake), or a track as its menu knows it, from
+ *  wherever it was opened. */
 export type LinerHold =
-  { album: MediaNode; group?: string; artistMbid?: string } | { artist: string; mbid?: string };
+  | { album: MediaNode; group?: string; artistMbid?: string }
+  | { artist: string; mbid?: string }
+  | { track: MediaRef };
 
 /** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
  *  playing, and the Gallery. */
 export type LinerTab = "artist" | "album" | "track" | "gallery";
 
-/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, or the
- *  music it follows). */
+/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, a track's,
+ *  or the music it follows). */
 export const linerTabOf = (hold: LinerHold | null): LinerTab =>
-  hold == null ? "track" : "album" in hold ? "album" : "artist";
+  hold == null || "track" in hold ? "track" : "album" in hold ? "album" : "artist";
 
 export type Screen =
   | "now-playing"
