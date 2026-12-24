@@ -64,6 +64,7 @@ import { useTouchShown } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
 import { AwakeCue, AwakeSetting } from "./PageAwake";
+import { HomeScreenHint } from "./HomeScreenHint";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
@@ -427,6 +428,8 @@ function Page(): React.JSX.Element {
             onRadio={() => layers.openSheet("radio")}
             list={cornerList}
           />
+          {/* with the buttons, while nothing is open over the page */}
+          <HomeScreenHint shown={shown && layer == null && !linerOpen} />
           {linerOpen && (
             <PageLiner
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner

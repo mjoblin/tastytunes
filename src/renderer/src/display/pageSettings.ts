@@ -85,12 +85,15 @@ const HERE = {
   libraryArtistsView: isView,
   // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
   linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
+  // and the line saying the page can join the Home Screen, put away (display/HomeScreenHint)
+  homeScreenHintHidden: isBool,
   // a key kept without its check here was dropped as it was read back, so the type asks for each
 } as const satisfies Record<keyof Here, (v: unknown) => boolean>;
 export type ListView = "rows" | "cards";
 type Here = {
   lockControls?: boolean;
   linerHintsHidden?: LinerHintId[];
+  homeScreenHintHidden?: boolean;
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
@@ -340,4 +343,14 @@ export function pageHintsHidden(): LinerHintId[] {
 /** Put one away on this screen. */
 export function hidePageHint(id: LinerHintId): void {
   keepHere({ linerHintsHidden: hideHint(here().linerHintsHidden, id) });
+}
+
+/** Whether this screen put away the line about the Home Screen (display/HomeScreenHint). */
+export function homeScreenHintHidden(): boolean {
+  return here().homeScreenHintHidden === true;
+}
+
+/** Put it away on this screen. */
+export function hideHomeScreenHint(): void {
+  keepHere({ homeScreenHintHidden: true });
 }
