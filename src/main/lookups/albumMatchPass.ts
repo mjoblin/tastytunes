@@ -20,6 +20,7 @@ import {
   releasesHaveRoom,
 } from "./releaseAnswers";
 import { genrePassDeps, runGenrePass } from "./groupGenres";
+import { followRetags } from "./choiceFollows";
 
 /**
  * EVERY ALBUM MATCHED, QUIETLY (0.18.0, Liner Notes step 1): a pass over the ready
@@ -242,10 +243,22 @@ export function startAlbumMatchPass(host: () => string | null, say: (text: strin
   setTimeout(() => void pass(), DELAY_MS).unref?.();
 }
 
-/** The indexes changed (main/index.ts hears every status): a pass a minute after they settle,
- *  for the albums a rebuild brought and those that went unanswered. */
+/** The indexes as choices last followed their albums over them. */
+let followed: readonly MediaIndexPools[] | null = null;
+
+/** The indexes changed (main/index.ts hears every status): the releases a person chose follow
+ *  their albums' new names at once, before anything matches those again (lookups/choiceFollows; only
+ *  with no index being built), and a pass a minute after they settle, for the albums a rebuild
+ *  brought and those that went unanswered. */
 export function albumMatchPassAfterIndex(): void {
   passIn(SETTLE_MS);
+  if (mediaIndex.status().some((s) => s.state !== "ready")) return;
+  const pools = mediaIndex.pools();
+  if (pools === followed) return;
+  followed = pools;
+  const moved = followRetags(pools);
+  if (moved > 0)
+    report(`album matches: ${moved} chosen by hand kept for albums whose tags changed`);
 }
 
 /** Another pass in `ms`, in place of one already waiting. */

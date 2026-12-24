@@ -21,7 +21,8 @@ import {
 import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/dates";
 import { mbIdIn, mbidOf } from "@shared/mbid";
-import { clearMatch, heldByLater, matchOf, setMatch } from "../data/albumMatches";
+import { clearMatch, heldByLater, matchOf, setMatch, type AlbumMatch } from "../data/albumMatches";
+import { lengthsOf } from "./choiceFollows";
 import { pools as indexPools } from "../media/mediaIndex";
 import { albumTitleKey, albumTitleQuery } from "./albumInfo";
 import {
@@ -327,6 +328,13 @@ export async function choicesFor(
   };
 }
 
+/** What a match says of a person choosing it: when, and the track lengths it is found again by if
+ *  the album's tags change (lookups/choiceFollows). */
+function chosenNow(c: CopyOnRef): Pick<AlbumMatch, "at" | "chosen" | "lengths"> {
+  const lengths = lengthsOf(c.tracks);
+  return { at: Date.now(), chosen: true, ...(lengths ? { lengths } : {}) };
+}
+
 /**
  * A person's pick for a copy: a release (kept as a choice, its answer asked for and kept), none
  * of them (kept as a choice of none: the album's tracks are then looked up by their names), or
@@ -352,9 +360,9 @@ export async function pickFor(
     if (answer === null) return { ok: false, why: "MusicBrainz has no release at that link." };
     if (answer === undefined) return { ok: false, why: "MusicBrainz didn't answer." };
     keepRelease(answer);
-    setMatch(c.copy, { release: answer.id, how: "chosen", at: Date.now(), chosen: true });
+    setMatch(c.copy, { release: answer.id, how: "chosen", ...chosenNow(c) });
   } else if ("none" in pick) {
-    setMatch(c.copy, { release: null, how: "none", at: Date.now(), chosen: true });
+    setMatch(c.copy, { release: null, how: "none", ...chosenNow(c) });
   } else {
     // the match it had, a choice included, stands until a new one is made: MusicBrainz not
     // answering puts it back rather than leaving the copy with nothing
