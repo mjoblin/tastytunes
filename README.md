@@ -26,8 +26,9 @@ AI agent control is available over MCP (optional).
 
 Also included:
 
-- **Liner notes** for the current track or any library artist/album: credits, booklets and editions, lineup changes, and related artists
+- **Liner notes** for the current track or any library artist/album/track: credits, booklets and editions, lineup changes, and related artists
 - **Playlists**, **favorites**, and **listening history**
+- **New releases**: recent and upcoming albums
 - **Waveforms** and **dynamic range** readouts (local media only)
 - **Fullscreen display** with cover art or visualizer scenes
 - **Second screen** support for phones, tablets, or other computers (opens like an app from an iPad's Home Screen)
