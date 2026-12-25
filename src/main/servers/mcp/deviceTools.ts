@@ -12,6 +12,7 @@ import {
   defineTool,
   rowIds,
   acted,
+  itemReached,
   trackMoved,
   streamerHostOf,
   DEVICE_ARG,
@@ -255,7 +256,7 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
           t,
           () => t.command({ type: "playQueueId", queueId: a.id }),
           `Playing queue item ${String(a.id)}.`,
-          (_b, n) => n.queue?.play_id === a.id || n.playState?.queue_id === a.id,
+          itemReached(a.id),
         );
       },
     }),

@@ -1072,6 +1072,13 @@ export const trackMoved = (before: Snapshot, now: Snapshot): boolean => {
   return trackChanged(before, now) && !betweenTracks(now);
 };
 
+/** The queue item asked for is the one playing, and the streamer is past the change to it (it says
+ *  the item's place first, under the title before). The item already playing is there at once. */
+export const itemReached =
+  (id: number) =>
+  (before: Snapshot, now: Snapshot): boolean =>
+    trackMoved(before, now) || (now.playState?.queue_id === id && !betweenTracks(now));
+
 /** Agent-facing schedule shape: 'wake' instead of the internal 'on'. */
 export function scheduleOut(s: Schedule): Record<string, unknown> {
   return {
