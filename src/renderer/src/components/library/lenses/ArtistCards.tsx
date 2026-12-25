@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import type { MediaNode } from "@shared/model";
 import { ContainerCard } from "@/components/library/LibraryCards";
 import { type LensActions } from "./lensShared";
 import { type LensArtist } from "./useLensIndex";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
-import { SortBreak } from "./SortBreak";
+import { CardGrid } from "./CardGrid";
 import { letterAlong, litMark, railMarks } from "./railMarks";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { useHeight } from "@/hooks/useWidth";
@@ -195,36 +195,31 @@ export function ArtistCards({
   onRevealed(): void;
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const windowed = artists.length > WINDOW_CARDS_ABOVE;
   const revealAt = reveal ? artists.findIndex((a) => a.key === reveal) : -1;
-  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow, step } =
-    useCardGrid({
-      scrollRef,
-      count: artists.length,
-      breakAt,
-      cardSize,
-      cardGap,
-      fillRows,
-      windowed,
-      rowSelector: "[data-artist-cards-row]",
-      restoreTop: revealAt >= 0 ? 0 : scrollTop,
-    });
+  const grid = useCardGrid({
+    scrollRef,
+    count: artists.length,
+    breakAt,
+    cardSize,
+    cardGap,
+    fillRows,
+    windowed: artists.length > WINDOW_CARDS_ABOVE,
+    restoreTop: revealAt >= 0 ? 0 : scrollTop,
+  });
+  const { bodyRef, width, cols, step } = grid;
   // the asked-for card lands a little below the grid's top once the grid can place it (its
   // columns measured), and the ask is consumed when applied; the geometry is read at that
   // moment (through `at`), never a reason to land again
   const placed = width > 0;
-  const at = useRef({ windowed, win, rowOf, onRevealed });
-  at.current = { windowed, win, rowOf, onRevealed };
+  const at = useRef({ topOf: grid.topOf, onRevealed });
+  at.current = { topOf: grid.topOf, onRevealed };
   useEffect(() => {
     if (revealAt < 0 || !placed) return;
     const raf = requestAnimationFrame(() => {
       const sc = scrollRef.current;
       if (!sc) return;
       const g = at.current;
-      const top = g.windowed
-        ? g.win.offsetOf(g.rowOf(revealAt))
-        : (sc.querySelectorAll<HTMLElement>("[data-library-card]")[revealAt]?.offsetTop ?? 0);
-      sc.scrollTo({ top: Math.max(0, top - REVEAL_PAD) });
+      sc.scrollTo({ top: Math.max(0, (g.topOf(revealAt) ?? 0) - REVEAL_PAD) });
       g.onRevealed();
     });
     return () => cancelAnimationFrame(raf);
@@ -244,9 +239,7 @@ export function ArtistCards({
       const a = artists[i];
       if (a) actions.openMenu(lensArtistNode(a), keyedEvent(el));
     },
-    reveal: (i) => {
-      if (windowed && scrollRef.current) scrollRef.current.scrollTop = win.offsetOf(rowOf(i));
-    },
+    reveal: grid.bring,
   });
   const card = (a: LensArtist, i: number): React.JSX.Element => (
     <ContainerCard
@@ -264,14 +257,7 @@ export function ArtistCards({
   /** A letter's first artist at the grid's top: its row's place, measured or estimated. */
   const jump = (letter: string): void => {
     const at = letterStarts?.get(letter);
-    const sc = scrollRef.current;
-    if (at == null || !sc) return;
-    if (windowed) {
-      sc.scrollTo({ top: win.offsetOf(rowOf(at)) });
-      return;
-    }
-    const el = sc.querySelectorAll<HTMLElement>("[data-library-card]")[at];
-    if (el) sc.scrollTo({ top: Math.max(0, el.offsetTop - 8) });
+    if (at != null) grid.jumpTo(at);
   };
   return (
     <div className="relative min-h-0 flex-1">
@@ -296,62 +282,13 @@ export function ArtistCards({
           <div ref={bodyRef}>
             {artists.length === 0 ? (
               <div className="text-[15px] text-faint pt-4 px-1">Nothing matches that filter.</div>
-            ) : windowed && width === 0 ? null : windowed ? (
-              // the Albums lens's windowed rows: 8 px above the first, room for a hovered card's
-              // growth and ring under the scroller's top edge
-              <div style={{ paddingTop: 8, overflowAnchor: "none" }}>
-                {win.padTop > 0 && <div style={{ height: win.padTop }} />}
-                {Array.from({ length: win.last - win.first + 1 }, (_, i) => win.first + i).map(
-                  (r) => {
-                    const grid: React.CSSProperties = {
-                      display: "grid",
-                      gridTemplateColumns: gridColumns(cols),
-                      gap: cardGap,
-                    };
-                    const cells = artists
-                      .slice(rowStart(r), rowEnd(r))
-                      .map((a, j) => card(a, rowStart(r) + j));
-                    // the row a break heads: its heading above its cards, one taller kind
-                    return r === headedRow ? (
-                      <div
-                        key={r}
-                        data-artist-cards-row
-                        data-win-kind="headed"
-                        style={{ marginBottom: cardGap }}
-                      >
-                        <SortBreak of="artists" />
-                        <div style={grid}>{cells}</div>
-                      </div>
-                    ) : (
-                      <div key={r} data-artist-cards-row style={{ ...grid, marginBottom: cardGap }}>
-                        {cells}
-                      </div>
-                    );
-                  },
-                )}
-                {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
-              </div>
             ) : (
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: gridColumns("auto-fill"),
-                  gap: cardGap,
-                  paddingTop: 8,
-                }}
-              >
-                {/* a heading where a break falls, across the grid's columns */}
-                {artists.map((a, i) =>
-                  i === breakAt ? (
-                    <Fragment key={`break|${a.key}`}>
-                      <SortBreak of="artists" style={{ gridColumn: "1 / -1" }} />
-                      {card(a, i)}
-                    </Fragment>
-                  ) : (
-                    card(a, i)
-                  ),
-                )}
-              </div>
+              <CardGrid
+                layout={grid}
+                heading={{ of: "artists" }}
+                roomAbove={8}
+                item={(i) => card(artists[i], i)}
+              />
             )}
           </div>
         </ListKeysContext.Provider>

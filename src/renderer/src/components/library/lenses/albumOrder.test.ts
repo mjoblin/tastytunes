@@ -4,7 +4,14 @@
  */
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
-import { albumTiles, letterOf, sortAlbums, tilesBreak, type AlbumFacts } from "./albumOrder";
+import {
+  albumTiles,
+  letterOf,
+  letterStartsOf,
+  sortAlbums,
+  tilesBreak,
+  type AlbumFacts,
+} from "./albumOrder";
 
 const album = (title: string, artist: string, year?: string, extra: Partial<MediaNode> = {}) =>
   ({ id: `${artist}|${title}`, title, artist, year, isContainer: true, ...extra }) as MediaNode;
@@ -120,5 +127,18 @@ describe("where a sort's known part ends", () => {
     const tiles = albumTiles(sortAlbums([...vols, one], "dr", false, boxed));
     expect(tiles.map((t) => t.node.title)).toEqual(["Box (Disc 1)", "One"]);
     expect(tilesBreak(tiles, "dr", false, boxed)?.at).toBe(1);
+  });
+});
+
+describe("the A-Z rail's letters", () => {
+  it("start each at its first name, a leading The passed over, numbers and signs under #", () => {
+    const names = ["2 Many DJs", "ABBA", "Air", "The Cure", "Daft Punk"];
+    expect([...letterStartsOf(names)]).toEqual([
+      ["#", 0],
+      ["A", 1],
+      ["C", 3],
+      ["D", 4],
+    ]);
+    expect(letterStartsOf([]).size).toBe(0);
   });
 });

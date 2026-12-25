@@ -673,12 +673,14 @@ export const ONE_HOME = [
   {
     id: "lens-card-grid",
     was: "none (0.13.0 round 12: the Artists lens took cards, and the Albums lens's grid moved into useCardGrid rather than gaining a copy)",
-    // a lens's card grid measures its width, counts its columns and windows its rows in one place
-    selector: "NewExpression[callee.name='ResizeObserver']",
-    files: [`^${R}components/library/lenses/`],
-    allow: ["lenses/useCardGrid\\.ts$"],
+    // a lens's card grid measures its width, counts its columns and windows its rows in one place,
+    // and is drawn in one (a second screen's Library with them)
+    selector:
+      ":matches(NewExpression[callee.name='ResizeObserver'], Property[key.name='gridTemplateColumns'])",
+    files: [`^${R}components/library/lenses/`, `^${R}display/PageLibrary\\.tsx$`],
+    allow: ["lenses/(useCardGrid\\.ts|CardGrid\\.tsx)$"],
     message:
-      "A lens's card grid is laid out by useCardGrid (lenses/useCardGrid): its width, columns, windowing and spot have one home",
+      "A lens's card grid is laid out by useCardGrid and drawn by CardGrid (lenses/): its width, columns, windowing, spot and rows have one home",
     bad: {
       file: `${R}components/library/lenses/ArtistCards.tsx`,
       code: "const ro = new ResizeObserver(() => {});",
@@ -911,7 +913,7 @@ export const ONE_HOME = [
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
       // and the playing album's card on a second screen's Library
-      "display/PageLibrary\\.tsx$",
+      "display/PageCard\\.tsx$",
       "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",
@@ -1068,7 +1070,7 @@ export const ONE_HOME = [
     // the second screen's Library lifts its covers and pictures by the one home it shares with
     // Liner Notes' pictures (styles.css, page-lift-card), never a shadow of its own
     selector: strings(String.raw`/(^|\s)shadow-\[/`),
-    files: [`^${R}display/PageLibrary\\.tsx$`],
+    files: [`^${R}display/Page(Library|Card|Releases)\\.tsx$`],
     message:
       "The second screen's Library lifts its pictures by page-lift-card (styles.css), the shadow Liner Notes' pictures share, never a shadow of its own",
     bad: {
