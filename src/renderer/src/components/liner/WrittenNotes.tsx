@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
-import type { AlbumNotesRef, TrackOnCopy } from "@shared/model";
+import type { AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -61,6 +61,7 @@ import { useLibraryTheirs } from "./libraryTheirs";
  */
 
 const NO_TRACKS: never[] = [];
+const NO_LINEUP: readonly BandMember[] = [];
 
 /** A section of the leaf, a rule above all but the leaf's first. No heading: a tab says whose it
  *  is, and its first lines name it. */
@@ -526,7 +527,12 @@ export function TheArtist({
         artistId={mbid}
         here={here}
       />
-      <MemberBands name={name} subject={subject} kind={info.musicbrainzFacts?.kind ?? null} />
+      <MemberBands
+        name={name}
+        subject={subject}
+        kind={info.musicbrainzFacts?.kind ?? null}
+        lineup={info.musicbrainzFacts?.lineup ?? NO_LINEUP}
+      />
       <Influences name={name} subject={subject} />
       {libraryTheirs && <WorkedWith name={name} />}
       <SimilarArtists name={name} subject={subject} />

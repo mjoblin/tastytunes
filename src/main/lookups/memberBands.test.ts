@@ -66,7 +66,7 @@ describe("the bands around an artist", () => {
     expect(asked).not.toContain(id(4));
   });
 
-  it("names every member who links a band, never the band itself, and leaves out one who didn't answer", async () => {
+  it("names every member who links a band, never the band itself, and says when one wasn't answered for", async () => {
     const answers: Record<string, Fetched> = {
       [id(1)]: { kind: "ok", body: { relations: [inBand(50), inBand(60), inBand(70)] } },
       [id(2)]: { kind: "ok", body: { relations: [inBand(50), inBand(60)] } },
@@ -75,12 +75,25 @@ describe("the bands around an artist", () => {
     const ask = (url: string): Promise<Fetched> =>
       Promise.resolve(answers[/artist\/([0-9a-f-]+)/.exec(url)![1]]);
     const facts = { kind: "group" as const, lineup: [member(1), member(2), member(6)] };
-    expect(await memberBands(id(50), facts, ask, sameOrder)).toEqual([
+    const bands = [
       { name: "Band 60", mbid: id(60), members: ["Member 1", "Member 2"] },
       { name: "Band 70", mbid: id(70), members: ["Member 1"] },
-    ]);
-    const silent = { kind: "group" as const, lineup: [member(6)] };
-    expect(await memberBands(id(50), silent, ask, sameOrder)).toBeNull();
+    ];
+    expect(await memberBands(id(50), facts, ask, sameOrder)).toEqual({ bands, incomplete: true });
+    // asked again: only the one missing, and then it is whole
+    const asked: string[] = [];
+    const again = (url: string): Promise<Fetched> => {
+      asked.push(/artist\/([0-9a-f-]+)/.exec(url)![1]);
+      return Promise.resolve({ kind: "ok", body: { relations: [inBand(50), inBand(90)] } });
+    };
+    expect(await memberBands(id(50), facts, again, sameOrder)).toEqual({
+      bands: [...bands, { name: "Band 90", mbid: id(90), members: ["Member 6"] }],
+      incomplete: false,
+    });
+    expect(asked).toEqual([id(6)]);
+    const silent = { kind: "group" as const, lineup: [member(7)] };
+    const busy = (): Promise<Fetched> => Promise.resolve({ kind: "error", status: 503 });
+    expect(await memberBands(id(50), silent, busy, sameOrder)).toBeUndefined();
   });
 
   it("are a person's own by their id, no one named on them, and nothing for an artist who is neither", async () => {
@@ -90,12 +103,16 @@ describe("the bands around an artist", () => {
       return Promise.resolve({ kind: "ok", body: { relations: [inBand(80)] } });
     };
     const person = { kind: "person" as const, lineup: [] };
-    expect(await memberBands(id(9), person, ask, sameOrder)).toEqual([
-      { name: "Band 80", mbid: id(80), members: [] },
-    ]);
+    expect(await memberBands(id(9), person, ask, sameOrder)).toEqual({
+      bands: [{ name: "Band 80", mbid: id(80), members: [] }],
+      incomplete: false,
+    });
     await memberBands(id(9), person, ask, sameOrder);
     expect(asked).toBe(1);
-    expect(await memberBands(id(10), { kind: null, lineup: [] }, ask, sameOrder)).toEqual([]);
+    expect(await memberBands(id(10), { kind: null, lineup: [] }, ask, sameOrder)).toEqual({
+      bands: [],
+      incomplete: false,
+    });
     expect(asked).toBe(1);
   });
 });

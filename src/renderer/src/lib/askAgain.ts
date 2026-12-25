@@ -9,7 +9,8 @@ import { answeredOrHad } from "@/lib/rememberedAnswers";
  * as on its way at every visit and went, unexplained, until a visit found MusicBrainz free. The
  * view is told it went unanswered, and it is asked again while the view stays, at the notes' waits
  * (lib/notesRetry), as is an ask that failed on its way (a second screen's lookups busy), which
- * says nothing of MusicBrainz.
+ * says nothing of MusicBrainz. An answer that came in part (main marks it incomplete, as it does
+ * the notes) is shown and asked again the same way.
  */
 export interface Asked<T> {
   key: string;
@@ -18,6 +19,9 @@ export interface Asked<T> {
   /** MusicBrainz never answered and nothing was had: "again" while another ask is coming, "spent"
    *  once they are done, the next visit asking again. */
   unanswered: "again" | "spent" | null;
+  /** The answer shown is missing what MusicBrainz didn't answer for: "again" while another ask is
+   *  coming, "spent" once they are done. */
+  partial: "again" | "spent" | null;
 }
 
 /** What MusicBrainz never answered for, until it does: a view back on it says so at once, rather
@@ -77,6 +81,10 @@ export async function askOnce<T>(
 export const saidUnanswered = (unanswered: boolean, coming: boolean): "again" | "spent" | null =>
   !unanswered ? null : coming ? "again" : "spent";
 
+/** Whether an answer came in part. */
+const inPart = (v: unknown): boolean =>
+  typeof v === "object" && v != null && (v as { incomplete?: unknown }).incomplete === true;
+
 /** Asks until it is answered or the waits are spent, showing each answer; returns what stops it. */
 export function askWhileShown<T>(
   kind: string,
@@ -89,11 +97,13 @@ export function askWhileShown<T>(
   const round = (asked: number): void => {
     void askOnce(kind, key, ask).then(({ value, answered, unanswered }) => {
       if (!live) return;
-      const next = answered ? null : notesRetryIn(null, asked);
+      const part = inPart(value);
+      const next = notesRetryIn(answered ? { incomplete: part } : null, asked);
       show({
         key,
         value,
         unanswered: saidUnanswered(unanswered && value == null, next != null),
+        partial: saidUnanswered(part, next != null),
       });
       if (next != null) timer = setTimeout(() => round(asked + 1), next);
     });

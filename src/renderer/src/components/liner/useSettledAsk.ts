@@ -6,10 +6,11 @@ import { askWhileShown, wentUnanswered, type Asked } from "@/lib/askAgain";
 import { recall } from "@/lib/rememberedAnswers";
 
 /** What the screen shows of an ask: its value as useSettledAsk gives it, and whether MusicBrainz
- *  never answered it (lib/askAgain). */
+ *  never answered it, or answered only in part (lib/askAgain). */
 export interface SettledAnswer<T> {
   value: T | null | undefined;
   unanswered: Asked<T>["unanswered"];
+  partial: Asked<T>["partial"];
 }
 
 /**
@@ -53,12 +54,12 @@ function useAnswer<T>(
     if (!key || !ready) return;
     return askWhileShown<T>(kind, key, () => latest.current(), setGot);
   }, [kind, key, ready, again]);
-  if (!key) return { value: null, unanswered: null };
+  if (!key) return { value: null, unanswered: null, partial: null };
   if (got?.key === key) return got;
   const had = recall<T>(kind, key);
   return had === undefined && wentUnanswered(kind, key)
-    ? { value: null, unanswered: "again" }
-    : { value: had, unanswered: null };
+    ? { value: null, unanswered: "again", partial: null }
+    : { value: had, unanswered: null, partial: null };
 }
 
 /** The answer alone, for a part that shows nothing without one. */
