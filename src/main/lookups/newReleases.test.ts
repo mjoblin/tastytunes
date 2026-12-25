@@ -52,6 +52,19 @@ const lists = {
 };
 const sitewide = [{ artist_mbid: id(1003) }, { artist_mbid: id(1001) }];
 
+/** One older month's list: an album by Ivy Lane on its tenth, one by Paper Harbor on its last day. */
+const monthOf = (url: string): string => /release_date=(\d{4}-\d{2})/.exec(url)![1];
+const older = (url: string) => {
+  const month = monthOf(url);
+  const n = Number(month.replace("-", ""));
+  return [
+    row(n, "Ivy Lane", `${month}-10`, { release_name: `Ivy ${month}` }),
+    row(n + 1_000_000, "Paper Harbor", /release_date=([\d-]+)/.exec(url)![1], {
+      release_name: `Paper ${month}`,
+    }),
+  ];
+};
+
 let asked: string[] = [];
 const answer = (body: unknown): Fetched => ({ kind: "ok", body });
 const service = (url: string): Promise<Fetched> => {
@@ -59,7 +72,9 @@ const service = (url: string): Promise<Fetched> => {
   return Promise.resolve(
     url.includes("/stats/")
       ? answer({ payload: { artists: sitewide } })
-      : answer({ payload: { releases: url.includes("past=true") ? lists.past : lists.future } }),
+      : url.includes("release_date=")
+        ? answer({ payload: { releases: older(url) } })
+        : answer({ payload: { releases: url.includes("past=true") ? lists.past : lists.future } }),
   );
 };
 const down = (url: string): Promise<Fetched> => {
@@ -208,6 +223,59 @@ describe("new releases", () => {
     const long = await newReleases("most", deps({ ask: down, now: NOW + 20 * DAY }));
     expect(titles(long!.out)).toEqual(["Record 10", "Record 2"]);
     expect(titles(long!.coming)).toEqual(["Record 9"]);
+  });
+
+  it("reach back as far as asked, by whole months asked once each, the last 30 days' own list the newest", async () => {
+    const { newReleases, monthsOf, spanStart } = await load();
+    expect(monthsOf("month", NOW)).toEqual([]);
+    expect(monthsOf("quarter", NOW)).toEqual(["2026-11", "2026-10", "2026-09"]);
+    expect(monthsOf("year", NOW)).toHaveLength(12);
+    expect(monthsOf("year", NOW).at(-1)).toBe("2025-12");
+    // the last 30 days begin with a month: the one before is the first older one
+    expect(monthsOf("quarter", new Date(2026, 11, 31, 12).getTime())[0]).toBe("2026-11");
+    // three months before the end of May is the end of February
+    expect(spanStart("quarter", new Date(2026, 4, 31, 12).getTime())).toBe("2026-02-28");
+
+    const quarter = await newReleases("most", deps({ span: "quarter" }));
+    // September's album came out on the 10th, before the three months began; the 30 days' list has
+    // one from November 20 and the month's own list the one from the 10th
+    expect(titles(quarter!.out)).toEqual([
+      "Record 1",
+      "Record 2",
+      "Record 4",
+      "Record 8",
+      "Ivy 2026-11",
+      "Ivy 2026-10",
+    ]);
+    expect(titles(quarter!.coming)).toEqual(["Record 10", "Record 9"]);
+    const months = () => asked.filter((u) => u.includes("release_date=")).map(monthOf);
+    expect(months().sort()).toEqual(["2026-09", "2026-10", "2026-11"]);
+    expect(asked.find((u) => u.includes("2026-11"))).toContain("release_date=2026-11-30&days=29&");
+    // a year asks for the months it lacks, and the whole of it is kept for the next look
+    const year = await newReleases("all", deps({ span: "year" }));
+    expect(titles(year!.out)).toContain("Paper 2025-12");
+    expect(titles(year!.out)).not.toContain("Ivy 2025-12");
+    expect(months()).toHaveLength(12);
+    expect(new Set(months()).size).toBe(12);
+    await newReleases("popular", deps({ span: "year", ask: down }));
+    expect(months()).toHaveLength(12);
+    // the last 30 days are what they were
+    expect(titles((await newReleases("most", deps()))!.out)).toHaveLength(3);
+  });
+
+  it("say nothing answered with a month missing, keep the months that came, and pick whose by the last 30 days", async () => {
+    const { newReleases } = await load();
+    const patchy = (url: string) => (url.includes("2026-10") ? down(url) : service(url));
+    expect(await newReleases("most", deps({ span: "quarter", ask: patchy }))).toBeUndefined();
+    asked = [];
+    expect((await newReleases("most", deps({ span: "quarter" })))!.out).toHaveLength(6);
+    expect(asked.map(monthOf)).toEqual(["2026-10"]);
+    // a few older ones by the artist played most don't turn a newcomer's popular ones into theirs
+    const newcomer = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10)) });
+    expect((await newReleases(null, newcomer))?.by).toBe("popular");
+    expect((await newReleases(null, { ...newcomer, span: "quarter" as const }))?.by).toBe(
+      "popular",
+    );
   });
 
   it("say nothing answered, and keep neither that nor an empty list", async () => {

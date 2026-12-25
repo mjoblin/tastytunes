@@ -14,7 +14,8 @@ import {
 /**
  * NEW RELEASES ON THE LIBRARY'S FRONT PAGE (0.19.0), under Recently added: what has arrived here,
  * then what is new out there. One row, out and coming together with the most played artist's first,
- * each card saying which; See all opens the view, with its choice of whose. It needs no library, so
+ * each card saying which; See all opens the view, with its choices of whose and how far back (the row
+ * is always the last 30 days', being what is new now). It needs no library, so
  * it stands under the empty Library's own words too. Not there with its switch off, or with no
  * answer.
  */
@@ -31,7 +32,7 @@ export function NewReleasesShelf({
     offered,
   );
   const playsRead = usePlaysRead();
-  const { value } = useNewReleases(by);
+  const { value } = useNewReleases(by, "month");
   if (value === null) return null;
   const releases = value ? byPlace(value) : [];
   return (

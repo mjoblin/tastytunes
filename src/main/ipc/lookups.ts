@@ -24,6 +24,7 @@ import type {
 import {
   NOTES_UNANSWERED,
   RELEASES_BY,
+  RELEASES_SPANS,
   TIES_SHOWN,
   type NewReleases,
   type NotesUnanswered,
@@ -449,10 +450,10 @@ export function registerLookupsIpc(): void {
   });
   // NEW RELEASES (0.19.0, lookups/newReleases): the Library's, each choice of artists; and the
   // popular ones by a name of their own, the one a second screen not yet allowed may ask
-  handle(IPC.newReleases, (_e, by: unknown) =>
-    askReleases(RELEASES_BY.find((b) => b === by) ?? null),
+  handle(IPC.newReleases, (_e, by: unknown, span?: unknown) =>
+    askReleases(RELEASES_BY.find((b) => b === by) ?? null, span),
   );
-  handle(IPC.popularReleases, () => askReleases("popular"));
+  handle(IPC.popularReleases, (_e, span?: unknown) => askReleases("popular", span));
   // THE BANDS AROUND THEM (0.19.0, lookups/memberBands): the others a band's members are or were
   // in, or a person's own, by the memberships MusicBrainz lists
   handle(IPC.memberBands, async (_e, name: unknown, mbid?: unknown) => {
@@ -686,7 +687,10 @@ function reopenLinerHint(id: LinerHintId): void {
 
 /** The new releases by the artists asked for, null with their switch off. The plays are read only
  *  while the listening record is kept and shown, as every surface that reads it. */
-function askReleases(by: ReleasesBy | null): Promise<NewReleases | NotesUnanswered | null> | null {
+function askReleases(
+  by: ReleasesBy | null,
+  span: unknown,
+): Promise<NewReleases | NotesUnanswered | null> | null {
   const s = getSettings();
   if (!s.newReleases) return null;
   return told(
@@ -696,6 +700,7 @@ function askReleases(by: ReleasesBy | null): Promise<NewReleases | NotesUnanswer
       pools: () => mediaIndex.pools(),
       knownId: knownArtistId,
       covers: s.albumArtLookup,
+      span: RELEASES_SPANS.find((x) => x === span),
     }),
   );
 }

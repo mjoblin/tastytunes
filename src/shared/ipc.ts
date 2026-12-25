@@ -90,6 +90,7 @@ import type {
   ArtistAlbum,
   NewReleases,
   ReleasesBy,
+  ReleasesSpan,
   ArtistInfluences,
   ArtistTie,
   CreditArtist,
@@ -613,12 +614,15 @@ export interface TastyTunesApi {
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
   /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
    *  artists played most, by every artist played or in the library, or by the most popular ones;
-   *  null leaves it to main, which picks the ones that suit. Null with New releases off,
-   *  NotesUnanswered when ListenBrainz didn't answer. */
-  newReleases(by: ReleasesBy | null): Promise<NewReleases | NotesUnanswered | null>;
+   *  null leaves it to main, which picks the ones that suit. The ones out reach back `span`, 30
+   *  days unsaid. Null with New releases off, NotesUnanswered when ListenBrainz didn't answer. */
+  newReleases(
+    by: ReleasesBy | null,
+    span?: ReleasesSpan | null,
+  ): Promise<NewReleases | NotesUnanswered | null>;
   /** The popular artists' alone, which say nothing of who is asking: what a second screen the owner
    *  hasn't allowed is shown. */
-  popularReleases(): Promise<NewReleases | NotesUnanswered | null>;
+  popularReleases(span?: ReleasesSpan | null): Promise<NewReleases | NotesUnanswered | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;

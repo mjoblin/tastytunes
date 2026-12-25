@@ -551,7 +551,10 @@ export interface ArtistAlbum {
  *  the library, or the ones ListenBrainz's listeners play most. */
 export const RELEASES_BY = ["most", "all", "popular"] as const;
 export type ReleasesBy = (typeof RELEASES_BY)[number];
-/** The plays that make an artist one of the most played. */
+/** How far back the ones already out reach: 30 days, three months, six or a year. */
+export const RELEASES_SPANS = ["month", "quarter", "half", "year"] as const;
+export type ReleasesSpan = (typeof RELEASES_SPANS)[number];
+/** The plays, ever, that make an artist one of the most played. */
 export const MOST_PLAYED_FROM = 10;
 
 /** An album or an EP just out, or on its way (main/lookups/newReleases). */
@@ -580,7 +583,7 @@ export interface NewRelease {
 export interface NewReleases {
   /** Whose they are: as asked, or the one picked for an ask that left it open. */
   by: ReleasesBy;
-  /** Out in the last 30 days, the most played (or most popular) artist's first. */
+  /** Out in the time asked for, the most played (or most popular) artist's first. */
   out: NewRelease[];
   /** On their way, the soonest first. */
   coming: NewRelease[];

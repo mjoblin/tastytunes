@@ -2,8 +2,10 @@ import {
   ALBUM_KINDS,
   DISPLAY_TEXT_SIZES,
   RELEASES_BY,
+  RELEASES_SPANS,
   type AppSettings,
   type ReleasesBy,
+  type ReleasesSpan,
 } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
@@ -87,6 +89,7 @@ const HERE = {
   libraryTab: (v: unknown) => LIBRARY_TABS.some((t) => t === v),
   // whose new releases it shows (0.19.0)
   libraryReleasesBy: (v: unknown) => RELEASES_BY.some((b) => b === v),
+  libraryReleasesSpan: (v: unknown) => RELEASES_SPANS.some((s) => s === v),
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
   // and each view as rows or cards
@@ -114,6 +117,7 @@ type Here = {
   sheetBar?: boolean;
   libraryTab?: LibraryTab;
   libraryReleasesBy?: ReleasesBy;
+  libraryReleasesSpan?: ReleasesSpan;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
   libraryAlbumsView?: ListView;
@@ -274,6 +278,7 @@ export function libraryView(): {
   tab: LibraryTab;
   /** Whose new releases; null until chosen here. */
   releasesBy: ReleasesBy | null;
+  releasesSpan: ReleasesSpan;
   albums: LibraryAlbumSort;
   artists: LibraryArtistSort;
   albumsView: ListView;
@@ -283,6 +288,7 @@ export function libraryView(): {
   return {
     tab: h.libraryTab ?? "albums",
     releasesBy: h.libraryReleasesBy ?? null,
+    releasesSpan: h.libraryReleasesSpan ?? "month",
     albums: h.libraryAlbumsSort ?? "artist",
     artists: h.libraryArtistsSort ?? "name",
     albumsView: h.libraryAlbumsView ?? "cards",
@@ -296,6 +302,7 @@ export function keepLibraryView(
       Here,
       | "libraryTab"
       | "libraryReleasesBy"
+      | "libraryReleasesSpan"
       | "libraryAlbumsSort"
       | "libraryArtistsSort"
       | "libraryAlbumsView"
