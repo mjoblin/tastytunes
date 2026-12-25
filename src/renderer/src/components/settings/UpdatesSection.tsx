@@ -78,6 +78,8 @@ export function UpdatesSection({ settings, save }: SectionProps): React.JSX.Elem
               "Checking…"
             ) : manual?.status === "none" ? (
               `You're on the latest release, v${version}.`
+            ) : manual?.status === "system-too-old" ? (
+              `v${manual.version} is out, but it needs a newer version of macOS. You're on v${version}.`
             ) : manual?.status === "error" ? (
               <span className="text-alert break-all">Couldn&apos;t check: {manual.error}</span>
             ) : settings.updateCheck ? (

@@ -70,7 +70,11 @@ export interface UpdateState {
  * result exists so the UI can say "nothing new" or show the failure.
  */
 export type UpdateCheckResult =
-  { status: "update"; version: string } | { status: "none" } | { status: "error"; error: string };
+  | { status: "update"; version: string }
+  /** A newer version is out that this system is too old to run (the feed's minimumSystemVersion). */
+  | { status: "system-too-old"; version: string }
+  | { status: "none" }
+  | { status: "error"; error: string };
 
 /**
  * Streamer FIRMWARE status, camelCased from the read-only /system/update push

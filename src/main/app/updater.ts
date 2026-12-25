@@ -230,9 +230,11 @@ export async function checkUpdatesOnDemand(): Promise<UpdateCheckResult> {
     // pushed UpdateState; this return only feeds the button's feedback line.
     // Only an update electron-updater would offer counts (0.14.0): a feed's newer version
     // this machine is below the minimum of (minimumSystemVersion, macOS 13 since Electron 44)
-    // is not one, though the feed names it.
-    return r?.isUpdateAvailable && v && isNewer(v, appVersion)
-      ? { status: "update", version: v }
+    // is not one, though the feed names it, and the answer says so rather than "the latest".
+    if (!v || !isNewer(v, appVersion)) return { status: "none" };
+    if (r?.isUpdateAvailable) return { status: "update", version: v };
+    return r?.updateInfo?.minimumSystemVersion
+      ? { status: "system-too-old", version: v }
       : { status: "none" };
   } catch (e) {
     return { status: "error", error: e instanceof Error ? e.message : String(e) };

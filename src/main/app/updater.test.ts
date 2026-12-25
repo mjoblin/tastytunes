@@ -58,3 +58,36 @@ describe("the updater's errors, on a stable build", () => {
     expect(currentUpdateState().phase).toBe("error");
   });
 });
+
+describe("a check asked for by hand", () => {
+  const answer = async (r: unknown): Promise<unknown> => {
+    const { checkUpdatesOnDemand } = await import("./updater");
+    updater.autoUpdater.checkForUpdates.mockResolvedValueOnce(r);
+    return checkUpdatesOnDemand();
+  };
+
+  it("offers a newer version this system can run", async () => {
+    expect(await answer({ isUpdateAvailable: true, updateInfo: { version: "1.0.1" } })).toEqual({
+      status: "update",
+      version: "1.0.1",
+    });
+  });
+
+  it("says a newer version is out that this system is too old for", async () => {
+    expect(
+      await answer({
+        isUpdateAvailable: false,
+        updateInfo: { version: "1.1.0", minimumSystemVersion: "22.0.0" },
+      }),
+    ).toEqual({ status: "system-too-old", version: "1.1.0" });
+  });
+
+  it("says there is nothing newer when the feed holds this version", async () => {
+    expect(
+      await answer({
+        isUpdateAvailable: false,
+        updateInfo: { version: "1.0.0", minimumSystemVersion: "22.0.0" },
+      }),
+    ).toEqual({ status: "none" });
+  });
+});
