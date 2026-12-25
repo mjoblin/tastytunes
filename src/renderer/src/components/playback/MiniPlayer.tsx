@@ -9,7 +9,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { isCbusMode, isPreAmpMode } from "@shared/smoip";
+import { blindSourceName, isCbusMode, isPreAmpMode } from "@shared/smoip";
 import { tt } from "@/api";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { useStore } from "@/store";
@@ -76,6 +76,8 @@ export function MiniPlayer(): React.JSX.Element {
   const { shownPosition, slider } = useSeekScrub(position, duration, t.seek);
   const { connected, active } = t;
   const meta = deriveNowPlaying(playState, nowPlaying);
+  // an input, or AirPlay with no track reported, is named by its source, as Now Playing names it
+  const blind = blindSourceName(playState, zoneState, nowPlaying);
   // Wash and tile both render the last DECODED cover (see useDecodedArt).
   // the cover past a dead streamer address too (lib/bestArt), asking no files: a small picture
   const { art: miniArt } = useDecodedArt(useBestArt(meta.artUrl, playingQuery(meta), false));
@@ -170,7 +172,7 @@ export function MiniPlayer(): React.JSX.Element {
                   hovered && "pr-12",
                 )}
               >
-                {active ? (meta.title ?? " ") : "Nothing playing"}
+                {active ? (meta.title ?? blind ?? " ") : "Nothing playing"}
               </div>
               <div className="font-display no-optical tracking-tight text-[12px] text-dim truncate leading-tight mt-0.5 min-h-[14px]">
                 {(active && meta.subtitle) || (connected ? " " : "not connected")}

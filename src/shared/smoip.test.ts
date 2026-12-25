@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  blindSourceId,
+  blindSourceName,
   cdReleaseId,
   cdToc,
   isInputPlayback,
@@ -13,6 +15,25 @@ import {
 const TOC = "Tracks: 10 Length: 37:39";
 const ART =
   "http://coverartarchive.org/release/d53751bc-0595-4a60-8425-d9a19478fb55/33406720128.jpg";
+
+describe("a source playing blind", () => {
+  const playing = (id: string | null, name: string | null = null) => ({ source: { id, name } });
+  it("is an input or AirPlay at play, and never the queue or a streamer at rest", () => {
+    const tv = playing("ARC", "TV");
+    expect(blindSourceId({ state: "play" }, null, tv)).toBe("ARC");
+    expect(blindSourceId({ state: "buffering" }, { source: "AIRPLAY" }, tv)).toBe("AIRPLAY");
+    for (const state of ["pause", "stop", "not_ready", null])
+      expect(blindSourceId({ state }, null, tv)).toBeNull();
+    expect(blindSourceId({ state: "play" }, null, playing("MEDIA_PLAYER"))).toBeNull();
+    expect(blindSourceId(null, null, tv)).toBeNull();
+  });
+
+  it("is named by its source, or said to be playing where it has no name", () => {
+    expect(blindSourceName({ state: "play" }, null, playing("ARC", "TV"))).toBe("TV");
+    expect(blindSourceName({ state: "play" }, null, playing("ARC"))).toBe("Playing");
+    expect(blindSourceName({ state: "stop" }, null, playing("ARC", "TV"))).toBeNull();
+  });
+});
 
 describe("cdToc: a disc's table of contents", () => {
   it("parses the streamer's title for a stopped disc, an hour's disc too", () => {

@@ -417,6 +417,33 @@ export const activeSourceId = (
 ): string | null => zoneState?.source ?? nowPlaying?.source?.id ?? null;
 
 /**
+ * A SOURCE PLAYING BLIND: the streamer plays an input (the TV's, a turntable's) or an AirPlay session
+ * whose track it doesn't report, so there is no title to show and "Nothing playing" would be wrong.
+ * Its source's id, for a surface to name it by; null while a title is known, while nothing plays, and
+ * for the queue, whose title is only a moment away.
+ */
+export function blindSourceId(
+  playState: { state?: string | null } | null,
+  zoneState: { source: string | null } | null,
+  nowPlaying: { source: { id: string | null } | null } | null,
+): string | null {
+  const state = playState?.state;
+  if (state !== "play" && state !== "buffering" && state !== "connecting") return null;
+  const id = activeSourceId(zoneState, nowPlaying);
+  return id === "MEDIA_PLAYER" ? null : id;
+}
+
+/** What a surface with one line for the title says of a source playing blind: its name. */
+export const blindSourceName = (
+  playState: Parameters<typeof blindSourceId>[0],
+  zoneState: Parameters<typeof blindSourceId>[1],
+  nowPlaying: { source: { id: string | null; name?: string | null } | null } | null,
+): string | null =>
+  blindSourceId(playState, zoneState, nowPlaying) != null
+    ? (nowPlaying?.source?.name ?? "Playing")
+    : null;
+
+/**
  * Pre-amp mode: the streamer holds an absolute volume it can set. Requires
  * pre_amp_mode AND pre_amp_state === "on" — matching punytunes
  * (`isPreAmpModeEnabled`); a mode-enabled-but-not-"on" pre-amp can't take an

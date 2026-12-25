@@ -18,7 +18,7 @@ import {
   SkipForward,
   Unplug,
 } from "lucide-react";
-import { isCbusMode, isPreAmpMode } from "@shared/smoip";
+import { blindSourceName, isCbusMode, isPreAmpMode } from "@shared/smoip";
 import type { ScreenLayout } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -187,6 +187,8 @@ export function TrayPanel(): React.JSX.Element {
   // — nothing here needs to tell it. This local flag is only for the cue.
 
   const meta = deriveNowPlaying(playState, nowPlaying);
+  // an input, or AirPlay with no track reported, is named by its source, as Now Playing names it
+  const blind = blindSourceName(playState, zoneState, nowPlaying);
   // the three lines keep the app's order everywhere: title, then artist (the
   // song, on radio), then album. The song on top was tried for radio, and the
   // station read better there: the station is what the panel is
@@ -332,7 +334,7 @@ export function TrayPanel(): React.JSX.Element {
                   column's far edge (flex-1 had parked it there). */}
                     <div className="flex items-center gap-1.5 min-h-[17px]">
                       <ScrollOnce
-                        text={active ? (lines.title ?? " ") : "Nothing playing"}
+                        text={active ? (lines.title ?? blind ?? " ") : "Nothing playing"}
                         className="font-display no-optical font-bold tracking-tight text-[14px] text-ink leading-tight"
                         tipClass="tip-bottom"
                       />

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useEffectEvent } from "react";
 import { Captions, Disc3, RadioTower, X, AudioLines, Sparkles } from "lucide-react";
 import type { DisplayScene } from "@shared/model";
+import { blindSourceName } from "@shared/smoip";
 import { useStore } from "@/store";
 import { CrossfadeArt } from "@/components/media/CrossfadeArt";
 import { usePlayhead } from "@/hooks/usePlayhead";
@@ -71,6 +72,7 @@ export function DisplayMode({
   const playState = useStore((s) => s.playState);
   const saveSettings = useStore((s) => s.saveSettings);
   const nowPlaying = useStore((s) => s.nowPlaying);
+  const zoneState = useStore((s) => s.zoneState);
   const setDisplayMode = useStore((s) => s.setDisplayMode);
   const jumpToSettingsTab = useStore((s) => s.jumpToSettingsTab);
   const settings = useStore((s) => s.settings);
@@ -152,10 +154,13 @@ export function DisplayMode({
   // never drive the settle (the bitrate badge ticks on its own — a ticking
   // signature re-arms the timer forever and the group stays invisible). The source rides with
   // them, named only while something is playing (an idle streamer's source is "Idle").
-  const liveTextSig = `${meta.title ?? ""}␟${meta.subtitle ?? ""}`;
   const sourceName = nowPlaying?.source?.name ?? null;
+  // an input, or AirPlay with no track reported, is named by its source, as Now Playing's face is
+  const blindName =
+    meta.title || meta.subtitle ? null : blindSourceName(playState, zoneState, nowPlaying);
+  const liveTextSig = `${meta.title ?? blindName ?? ""}␟${meta.subtitle ?? ""}`;
   const { shown: shownText, visible: textVisible } = useSettledSnapshot(liveTextSig, () => ({
-    title: meta.title,
+    title: meta.title ?? blindName,
     subtitle: meta.subtitle,
     badges: meta.badges,
     source: meta.title ? sourceName : null,

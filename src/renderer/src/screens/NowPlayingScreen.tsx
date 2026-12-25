@@ -16,10 +16,11 @@ import {
   BookOpen,
 } from "lucide-react";
 import { useStore } from "@/store";
+import { blindSourceId } from "@shared/smoip";
 import { screenIcon } from "@/lib/screens";
 import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
-import { activeSourceId, cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
+import { cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
 import { playingQueueEntry } from "@/lib/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
@@ -453,10 +454,8 @@ export function NowPlayingScreen(): React.JSX.Element {
     // says the streamer is not reporting the track (and no more: a pause and resume from
     // the source app did not bring the details back on 2026-09-16; a power cycle of the
     // unit did). A stopped or paused blank is still nothing playing.
-    const sourceId = activeSourceId(zoneState, nowPlaying);
-    const busy = state === "play" || state === "buffering" || state === "connecting";
-    const blind = busy && sourceId != null && sourceId !== "MEDIA_PLAYER";
-    if (blind) {
+    const sourceId = blindSourceId(playState, zoneState, nowPlaying);
+    if (sourceId) {
       return (
         <div className="h-full flex flex-col">
           {header}
