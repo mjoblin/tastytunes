@@ -31,6 +31,23 @@ vi.mock("./servicePause", async (original) => ({
     return Promise.resolve(null);
   },
 }));
+vi.mock("../media/mediaIndex", async (original) => ({
+  ...(await original<typeof import("../media/mediaIndex")>()),
+  pools: () => [
+    {
+      udn: "udn-2",
+      albums: ["Alac", "Flac"].map((title) => ({ id: title, title, artist: "File Band" })),
+      tracks: ["Alac", "Flac"].map((album) => ({
+        id: `track-${album}`,
+        title: "One",
+        artist: "File Band",
+        album,
+        parentId: album,
+        format: { codec: album.toUpperCase() },
+      })),
+    },
+  ],
+}));
 vi.mock("../media/upnpBrowser", () => ({
   audioResUrl: () => {
     h.fileReads++;
@@ -70,6 +87,8 @@ beforeAll(() => {
   legacy("embeddedart", [
     ["obj|udn-1|track-1", PICTURE],
     ["obj|udn-1|track-2", null],
+    ["alb|udn-2|file band|alac", { none: 1 }],
+    ["alb|udn-2|file band|flac", { none: 1 }],
   ]);
 });
 
@@ -121,7 +140,18 @@ describe("the pictures from the audio files, a file each", () => {
       await embeddedArtFor("127.0.0.1", { serverUdn: "udn-1", objectId: "track-2" }),
     ).toBeNull();
     expect(h.fileReads).toBe(0);
-    expect(readdirSync(join(cacheDir(), "embeddedart"))).toHaveLength(2);
+    expect(readdirSync(join(cacheDir(), "embeddedart"))).toHaveLength(4);
     expect(EMBEDDED_ART_MAX).toBeGreaterThan(80);
+  });
+
+  it("read an M4A album kept as having none once more, now that its files are read, and no other's", async () => {
+    const ask = (album: string): Promise<unknown> =>
+      embeddedArtFor("127.0.0.1", { serverUdn: "udn-2", objectId: `track-${album}` });
+    expect(await ask("Flac")).toBeNull();
+    expect(h.fileReads).toBe(0);
+    expect(await ask("Alac")).toBeNull();
+    expect(h.fileReads).toBe(1);
+    expect(await ask("Alac")).toBeNull();
+    expect(h.fileReads).toBe(1);
   });
 });

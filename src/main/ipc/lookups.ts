@@ -85,6 +85,7 @@ import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
+import { relatedTies } from "../lookups/relatedTies";
 import { setNotesReport } from "../lookups/lookupReport";
 import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
@@ -712,26 +713,6 @@ function askReleases(
 /** The names of the artists in the libraries (the related artists' marks). */
 function libraryNames(): Set<string> {
   return new Set(mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))));
-}
-
-/**
- * THE RELATED ARTISTS' PLACE IN THE LIBRARY (0.18.0), one home for both lookups: a related artist
- * is the library's when the names agree and, where both ids are known (theirs, and the one the app
- * already knows for the library's name, asking nothing), the ids agree too, so a namesake is never
- * marked as the library's. The library's first. The tab holds the library's by name (their
- * Library page and chosen picture follow) and only the rest by id.
- */
-function relatedTies<T extends { name: string; mbid?: string | null }>(
-  list: readonly T[],
-  library: ReadonlySet<string>,
-): Array<T & { inLibrary: boolean; namesake: boolean }> {
-  const marked = list.map((t) => {
-    if (!library.has(nameKey(t.name))) return { ...t, inLibrary: false, namesake: false };
-    const known = t.mbid ? knownArtistId(t.name) : null;
-    const inLibrary = !known || known === t.mbid;
-    return { ...t, inLibrary, namesake: !inLibrary };
-  });
-  return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
 }
 
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
