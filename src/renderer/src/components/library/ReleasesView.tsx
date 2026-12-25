@@ -186,7 +186,7 @@ function Group({
       {releases && count > 0 && (
         <ReleaseCards releases={releases} rows={rows} group={id} label={title} fill={fill} />
       )}
-      {!releases && !again && <ReleaseCardsAsked />}
+      {!releases && !again && <ReleaseCardsAsked fill={fill} />}
       {again && (
         <div className="mt-3 px-1">
           <Chip data-new-releases-retry onClick={again}>
