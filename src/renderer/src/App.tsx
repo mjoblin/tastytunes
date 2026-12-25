@@ -109,7 +109,7 @@ export default function App(): React.JSX.Element {
   // is what every surface shows, and the wash went out from behind it.
   const artLoadable = useArtLoadable(ambientArtUrl ?? null);
   useAccentChoice(settings.accent);
-  useArtAccent(settings.accent === "art" ? artActive : null, theme);
+  useArtAccent(settings.accent === "art" && connected && !inStandby, artActive, theme);
   useMotionPreference(settings.motion);
   // Queue playback knows the next track's art before it's needed — warm it so
   // the swap is instant on album/playlist runs.
