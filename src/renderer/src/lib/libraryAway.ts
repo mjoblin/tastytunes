@@ -48,3 +48,9 @@ export function awayWayOut(names: readonly string[]): string {
 export function awayNothingQueued(names: readonly string[]): string {
   return `${subject(names)}. Nothing was queued.`;
 }
+
+/** A favorite or a saved track that no server on the network has, its own library being away: why it
+ *  couldn't be found, rather than that it's nowhere. */
+export function awayNotFound(title: string, library: string): string {
+  return `Couldn't play “${title}”. ${subject([library])}.`;
+}

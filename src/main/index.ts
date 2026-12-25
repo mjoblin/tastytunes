@@ -27,6 +27,7 @@ import {
   createWindow,
   focusMain,
   getMainWindow,
+  mainWindowInView,
   markQuitting,
   markWindowStep,
   menuDeps,
@@ -97,9 +98,7 @@ if (!gotLock) {
           // the menu bar or tray menu offers it too
           if (hasTray()) refreshTrayMenu();
           // and someone running from the menu bar or tray, the window out of view, hears it once
-          const main = getMainWindow();
-          const inView = !!main && !main.isDestroyed() && main.isVisible() && !main.isMinimized();
-          if (state.version && shouldAnnounce(state, getSettings(), inView)) {
+          if (state.version && shouldAnnounce(state, getSettings(), mainWindowInView())) {
             const version = state.version;
             if (announceUpdate(version, () => sendMenuCommand({ id: "updates" }))) {
               updateSettings({ updateNotified: version });

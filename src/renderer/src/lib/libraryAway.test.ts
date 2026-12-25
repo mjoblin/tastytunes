@@ -4,6 +4,7 @@ import {
   INDEX_KEPT,
   awayEmptyState,
   awayLine,
+  awayNotFound,
   awayNothingQueued,
   awayWayOut,
 } from "./libraryAway";
@@ -39,5 +40,11 @@ describe("the words for a library that is away", () => {
   it("points a library gone for good at where its index is removed", () => {
     expect(awayWayOut(["NAS"])).toBe("If it's gone for good, remove its index in ");
     expect(awayWayOut(["NAS", "Den"])).toBe("If one is gone for good, remove its index in ");
+  });
+
+  it("says why a saved track couldn't be played, by the library it is on", () => {
+    expect(awayNotFound("Teardrop", "NAS")).toBe(
+      "Couldn't play “Teardrop”. NAS is not on the network right now.",
+    );
   });
 });

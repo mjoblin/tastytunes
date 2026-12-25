@@ -31,6 +31,13 @@ export function getMainWindow(): BrowserWindow | null {
   return mainWindow;
 }
 
+/** Whether the main window is up where someone could see it (not closed to the menu bar or tray, nor
+ *  minimized): what it would show is said by the system otherwise (app/updateNotice, app/askNotice). */
+export function mainWindowInView(): boolean {
+  const w = mainWindow;
+  return !!w && !w.isDestroyed() && w.isVisible() && !w.isMinimized();
+}
+
 /** A quit is under way (before-quit). */
 export function markQuitting(): void {
   isQuitting = true;

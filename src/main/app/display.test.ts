@@ -47,6 +47,7 @@ vi.mock("./runtime", () => ({
     },
   },
 }));
+vi.mock("./askNotice", () => ({ announceAsk: () => false }));
 vi.mock("./broadcast", () => ({
   alsoHearPushes: () => {},
   alsoHearSettings: () => {},

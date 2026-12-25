@@ -4,6 +4,7 @@ import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
 import { queueRowFor } from "@/lib/queueJump";
 import { refToContentRef, type MediaRef } from "@/lib/mediaRef";
+import { awayNotFound } from "@/lib/libraryAway";
 
 // Shared verbs over MediaRef — the same fast-path-then-content-resolve
 // discipline everywhere: stored serverUdn/objectId are HINTS that rot, content
@@ -144,6 +145,14 @@ export function playRefNow(ref: MediaRef): Promise<boolean> {
   return play;
 }
 
+/** What to say of a ref no server had: its own library away is the reason, where it is. */
+function notFound(ref: MediaRef): string {
+  const own = useStore.getState().mediaIndex.find((x) => x.gone && x.udn === ref.serverUdn);
+  return own
+    ? awayNotFound(ref.title, own.serverName)
+    : `Couldn't find “${ref.title}” on any server`;
+}
+
 async function playRefNowOnce(ref: MediaRef): Promise<boolean> {
   const showToast = useStore.getState().showToast;
   const { serverUdn: hintUdn, objectId: hintId } = ref;
@@ -155,7 +164,7 @@ async function playRefNowOnce(ref: MediaRef): Promise<boolean> {
   }
   const found = await tt.contentResolve(refToContentRef(ref)).catch(() => null);
   if (!found) {
-    showToast({ kind: "error", text: `Couldn't find “${ref.title}” on any server` });
+    showToast({ kind: "error", text: notFound(ref) });
     return false;
   }
   const outcome = await queueWrite(() =>
@@ -180,7 +189,7 @@ export async function queueRef(
   }
   const found = await tt.contentResolve(refToContentRef(ref)).catch(() => null);
   if (!found) {
-    showToast({ kind: "error", text: `Couldn't find “${ref.title}” on any server` });
+    showToast({ kind: "error", text: notFound(ref) });
     return false;
   }
   const outcome = await queueWrite(() => tt.mediaQueueAdd(found.serverUdn, found.objectId, action));

@@ -67,6 +67,7 @@ import { poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
 import { actOnFavorite } from "../media/favoriteAct";
+import { announceAsk } from "./askNotice";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -452,7 +453,10 @@ function steer(
   if (state === "ask") {
     // logged only when it asked: a stream of made-up screens past the cap would fill the log
     const asked = screenBook.ask(screen, name, s.displayControl);
-    if (asked === "asking") log(`${name} asks to control playback`);
+    if (asked === "asking") {
+      log(`${name} asks to control playback`);
+      announceAsk(name);
+    }
     return { refused: asked };
   }
   if (state !== "allowed") return { refused: state };

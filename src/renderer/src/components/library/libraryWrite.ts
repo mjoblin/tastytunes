@@ -23,6 +23,8 @@ export async function libraryWrite(
     return "away";
   }
   const outcome = await queueWrite(write);
-  if (outcome === "failed") say(QUEUE_FAILED);
+  // asked again once it failed: a library that dropped off while the write waited on it is the
+  // reason, not the streamer
+  if (outcome === "failed") say(awayNotice(udns) ?? QUEUE_FAILED);
   return outcome;
 }
