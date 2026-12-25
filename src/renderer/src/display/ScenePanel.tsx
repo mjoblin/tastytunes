@@ -60,6 +60,7 @@ export function ScenePanel({
   onPick,
   onAppSettings,
   scenes,
+  remote,
   shown,
   open,
   onOpen,
@@ -75,6 +76,8 @@ export function ScenePanel({
   /** Whether this browser draws the scenes: without them, the button opens Settings alone (the
    *  Show row; the rest shape scenes), and full screen stays. */
   scenes: boolean;
+  /** The phone's remote layout, which draws its own words over the cover's wash. */
+  remote: boolean;
   /** Whether the page's buttons show (display/touch). */
   shown: boolean;
   open: boolean;
@@ -240,7 +243,14 @@ export function ScenePanel({
                 >
                   {/* most used first: what is shown, then this screen's own rows (its controls
                       and keeping it on), then the scenes' look, then the way back to the app's */}
-                  <SyncRow host="display" sleeveOnly={!scenes} touch lyrics part="shown" />
+                  <SyncRow
+                    host="display"
+                    sleeveOnly={!scenes}
+                    touch
+                    lyrics={!remote}
+                    sleeve={!remote}
+                    part="shown"
+                  />
                   {extra}
                   <SyncRow host="display" sleeveOnly={!scenes} touch part="look" />
                   {/* a strip between two rules (the rows' above, the screen's own controls'

@@ -6,6 +6,7 @@ import {
   type DisplayScreens,
 } from "@shared/displayControl";
 import type { DisplayStatus } from "@shared/ipc";
+import { isCbusMode, isPreAmpMode } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -227,6 +228,8 @@ function NewAddress({
 /** The controls' switch, the volume's under it, and the screens that asked. */
 function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
   const screens = useStore((s) => s.displayScreens?.screens ?? []);
+  // no level is reported on Control Bus, so a raise goes as a step with nothing to hold it to
+  const stepsOnly = useStore((s) => isCbusMode(s.zoneState) && !isPreAmpMode(s.zoneState));
   useEffect(() => {
     void tt.getDisplayScreens().then(setDisplayScreens);
   }, []);
@@ -247,9 +250,11 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
             checked={settings.displayControlVolume}
             onChange={(displayControlVolume) => void save({ displayControlVolume })}
           />
-          {settings.displayControlVolume && settings.volumeLimitPercent == null && (
+          {settings.displayControlVolume && (stepsOnly || settings.volumeLimitPercent == null) && (
             <div data-display-volume-limit className="text-[11.5px] text-faint max-w-sm">
-              No volume limit is set. You can set one in Settings › Behavior.
+              {stepsOnly
+                ? "With Control Bus on, your streamer doesn't report its volume, so the volume limit can't apply."
+                : "No volume limit is set. You can set one in Settings › Behavior."}
             </div>
           )}
           <Toggle

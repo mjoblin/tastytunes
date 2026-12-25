@@ -408,9 +408,14 @@ export function SyncRow({
   sleeveOnly = false,
   touch = false,
   lyrics = false,
+  sleeve = true,
   part,
 }: {
   host: PickerHost;
+  /** Whether the Sleeve's words are drawn where these settings act: the Gallery tab and the phone's
+   *  remote layout draw their own words, so the words' size and the facts under the title (the
+   *  source, the format) are left out there, where they changed nothing. */
+  sleeve?: boolean;
   /** A page's two parts, its own rows between them (display/ScenePanel): what is shown (the lyric
    *  line, the text, the progress strip, the corners), and the scenes' look (the glass, the drops,
    *  the sync). The window's picker draws every row in one run. */
@@ -571,22 +576,26 @@ export function SyncRow({
             Progress
           </label>
         )}
-        <label data-display-show-source className={labelled}>
-          <Switch
-            size={sw}
-            checked={source}
-            onChange={(v) => void saveSettings({ displaySource: v })}
-          />
-          Source
-        </label>
-        <label data-display-show-format className={labelled}>
-          <Switch
-            size={sw}
-            checked={format}
-            onChange={(v) => void saveSettings({ displayFormat: v })}
-          />
-          Format
-        </label>
+        {sleeve && (
+          <>
+            <label data-display-show-source className={labelled}>
+              <Switch
+                size={sw}
+                checked={source}
+                onChange={(v) => void saveSettings({ displaySource: v })}
+              />
+              Source
+            </label>
+            <label data-display-show-format className={labelled}>
+              <Switch
+                size={sw}
+                checked={format}
+                onChange={(v) => void saveSettings({ displayFormat: v })}
+              />
+              Format
+            </label>
+          </>
+        )}
       </SettingLine>
     ),
     lyrics: host === "display" && lyrics && lyricsFound && (
@@ -608,7 +617,7 @@ export function SyncRow({
     text:
       /* the Sleeve's words larger or smaller, four A's growing as they do: a few sizes a finger
           lands on, each one a layout seen on every screen (DisplayMode's SLEEVE'S WORDS) */
-      host === "display" && (
+      host === "display" && sleeve && (
         <SettingLine
           label="Text"
           hint="The size of the track name, artist and lyrics."

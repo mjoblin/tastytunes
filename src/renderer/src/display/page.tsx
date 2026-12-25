@@ -406,6 +406,7 @@ function Page(): React.JSX.Element {
             onPick={pickScene}
             onAppSettings={backToApp}
             scenes={SCENES_HERE}
+            remote={remote}
             shown={shown}
             open={panelOpen}
             // closed (its X, or a tap beside it), back to the plain display, the buttons put away
@@ -434,7 +435,7 @@ function Page(): React.JSX.Element {
             list={cornerList}
           />
           {/* with the buttons, while nothing is open over the page */}
-          <HomeScreenHint shown={shown && layer == null && !linerOpen} />
+          <HomeScreenHint shown={shown && layer == null && !linerOpen} low={!transport} />
           {linerOpen && (
             <PageLiner
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner

@@ -66,7 +66,7 @@ export function GalleryTab(): React.JSX.Element {
           data-gallery-look
         >
           <div className="microlabel text-dim">The look, shared with full-screen display mode</div>
-          <SyncRow host="display" />
+          <SyncRow host="display" sleeve={false} />
         </PopoverCard>
       )}
       <div className="flex items-center justify-center gap-2">
