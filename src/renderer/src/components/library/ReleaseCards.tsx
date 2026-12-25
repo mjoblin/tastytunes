@@ -98,8 +98,8 @@ const cardColumns = (size: number, fill: boolean): string =>
   fill ? `repeat(auto-fill, minmax(${size}px, 1fr))` : `repeat(auto-fill, ${size}px)`;
 
 /** The row they will fill while they are asked for the first time, so nothing under it moves when
- *  they come: a card's own shell and lines, empty. */
-export function ReleaseCardsAsked(): React.JSX.Element {
+ *  they come: a card's own shell and lines, empty, as wide as theirs. */
+export function ReleaseCardsAsked({ fill = false }: { fill?: boolean }): React.JSX.Element {
   const cardSize = useStore((s) => s.settings.presetCardSize);
   const gap = useStore((s) => s.settings.presetGap);
   const [attach, columns] = useColumns(cardSize, gap);
@@ -109,7 +109,7 @@ export function ReleaseCardsAsked(): React.JSX.Element {
       aria-hidden
       data-new-releases-asked
       className="grid motion-safe:animate-pulse"
-      style={{ gap, gridTemplateColumns: cardColumns(cardSize, false), paddingTop: 8 }}
+      style={{ gap, gridTemplateColumns: cardColumns(cardSize, fill), paddingTop: 8 }}
     >
       {Array.from({ length: columns }, (_, i) => (
         <div key={i} className="rounded-2xl p-2 pb-2.5 bg-raised/50 ring-1 ring-edge">
