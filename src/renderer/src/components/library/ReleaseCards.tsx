@@ -5,7 +5,7 @@ import { ContainerCard } from "@/components/library/LibraryCards";
 import { missingAlbumNode } from "@/components/liner/missingHold";
 import { useColumns } from "@/hooks/useColumns";
 import { gridColumnsOf, ListKeysContext, useListKeys } from "@/hooks/useListKeys";
-import { releaseHold, releaseNote } from "@/lib/newReleases";
+import { releaseHold, releaseNote, type ReleasesList } from "@/lib/newReleases";
 
 /** A release as the Library's album card draws one: its title, its artist, and no year (its line
  *  says the day). */
@@ -40,8 +40,8 @@ export function ReleaseCards({
   releases: readonly NewRelease[];
   /** The rows shown: as many cards as fill them. */
   rows: number;
-  /** The heading they sit under, which says out or coming; null where the cards must. */
-  group: "out" | "coming" | null;
+  /** The list they are, which says out or coming; null where the cards must. */
+  group: ReleasesList | null;
   label: string;
   /** The reader's Fill rows; off, each card keeps its own width (the front page's shelves). */
   fill?: boolean;

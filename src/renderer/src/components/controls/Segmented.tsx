@@ -1,4 +1,4 @@
-import { cx } from "@/lib/format";
+import { cx, fmtCount } from "@/lib/format";
 
 export interface SegmentedOption<T> {
   value: T;
@@ -101,7 +101,7 @@ export function Segmented<T extends string | number | boolean>({
                 value === opt.value ? "bg-accent/15 text-accent" : "bg-veil text-faint",
               )}
             >
-              {opt.count ?? ""}
+              {opt.count == null ? "" : fmtCount(opt.count)}
             </span>
           )}
         </button>

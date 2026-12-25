@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { NewRelease } from "@shared/model";
+import type { NewRelease, NewReleases } from "@shared/model";
 
 vi.mock("@/api", () => ({ tt: {} }));
 vi.mock("@/store", () => ({ useStore: () => null }));
@@ -7,6 +7,8 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import {
   choiceIn,
   choicesOf,
+  listOptions,
+  listShown,
   outNowAsked,
   outNowLine,
   releaseHold,
@@ -80,6 +82,55 @@ describe("a new release's card", () => {
       album: { title: "Record", artist: "Ivy Lane", year: "2027" },
       group: "g",
       artistMbid: "a",
+    });
+  });
+});
+
+describe("the two lists, one shown at a time", () => {
+  const answer = (out: number, coming: number): NewReleases => ({
+    by: "most",
+    out: Array.from({ length: out }, (_, i) => release({ id: `o${i}`, out: true })),
+    coming: Array.from({ length: coming }, (_, i) => release({ id: `c${i}` })),
+  });
+  const counts = (a: Parameters<typeof listOptions>[0]): unknown[] =>
+    listOptions(a).map((o) => [o.label, o.count]);
+
+  it("says how many each holds, and none for one still asked for", () => {
+    expect(counts({ value: answer(3, 0), near: null })).toEqual([
+      ["Out now", 3],
+      ["Coming up", 0],
+    ]);
+    // another span asked for: what is coming is the same, so its count stands
+    expect(counts({ value: undefined, near: answer(3, 2) })).toEqual([
+      ["Out now", null],
+      ["Coming up", 2],
+    ]);
+    expect(counts({ value: undefined, near: null })).toEqual([
+      ["Out now", null],
+      ["Coming up", null],
+    ]);
+  });
+
+  it("waits or fails for what is out alone while another span is asked for", () => {
+    const asking = { value: undefined, near: answer(3, 2), unanswered: false };
+    expect(listShown("out", asking, "year", true)).toEqual({
+      releases: null,
+      line: outNowAsked("year"),
+      failed: false,
+    });
+    expect(listShown("coming", asking, "year", true).releases).toHaveLength(2);
+    const failed = { ...asking, value: null, unanswered: true };
+    expect(listShown("out", failed, "year", true)).toMatchObject({ releases: null, failed: true });
+    expect(listShown("coming", failed, "year", true).failed).toBe(false);
+  });
+
+  it("says there are none, or that they are being found", () => {
+    const none = { value: answer(1, 0), near: null, unanswered: false };
+    expect(listShown("coming", none, "month", true).line).toBe("None announced yet.");
+    const first = { value: undefined, near: null, unanswered: false };
+    expect(listShown("coming", first, "year", true)).toMatchObject({
+      releases: null,
+      line: outNowAsked("month"),
     });
   });
 });
