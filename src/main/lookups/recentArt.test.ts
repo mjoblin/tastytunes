@@ -39,14 +39,14 @@ beforeAll(() => {
 });
 
 describe("decorateRecents: a track's cover is its album's", () => {
-  it("shows a play the capture missed its album's captured cover, while another album's play and a library play keep their own", () => {
+  it("shows a play the capture missed its album's captured cover, one with no copy none (the streamer's address is whatever plays now), and a library play its own", () => {
     const [missed, other, library] = decorateRecents([
       play("Second Song", "Mock Record", "AIRPLAY"),
       play("Other Song", "Other Record", "AIRPLAY"),
       play("Second Song", "Mock Record", "MEDIA_PLAYER"),
     ]);
     expect(missed.artUrl?.slice(0, 22)).toBe("data:image/jpeg;base64");
-    expect(other.artUrl?.startsWith("http://127.0.0.1:9/")).toBe(true);
+    expect(other.artUrl).toBeNull();
     expect(library.artUrl?.startsWith("http://127.0.0.1:9/")).toBe(true);
   });
 });

@@ -13,6 +13,7 @@
 // This is deliberately a PER-TRACK fetch — the album tab keeps skipping
 // recording-level credits because fetching them for a whole album is a
 // request burst against the same budget; one playing track is not.
+import { readoutDisc } from "@shared/model";
 import type { MediaNode, TrackCredit, TrackInfo, TrackInfoQuery } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
@@ -272,29 +273,27 @@ const leadKey = (query: TrackInfoQuery, lead: string): string | null => {
   return key == null ? null : `lead:${key}`;
 };
 
-/** Forgets the held answers for these tracks (their album's release was chosen or matched
- *  again, lookups/releaseChoices): each is read again when someone looks. */
-export function forgetTrackInfo(queries: readonly TrackInfoQuery[]): void {
-  for (const q of queries) {
-    const key = trackKey(q);
-    if (key != null) cache.delete(key);
-    const lead = joinedLead(q.artist.trim());
-    const byLeadKey = lead != null ? leadKey(q, lead) : null;
-    if (byLeadKey != null) cache.delete(byLeadKey);
-  }
-}
-
-/** Forgets the held answers for an album copy's tracks, by every name a look could ask with (the
- *  track's artist, its album artist, the album's): its release changed, or it was matched to one
- *  after its tracks were looked up by name, so each is read from the release next. */
+/** Forgets the held answers for an album copy's tracks: its release changed, or it was matched to
+ *  one after its tracks were looked up by name, so each is read from the release next. By every
+ *  spelling a look could have asked with and still been read from this copy (shared/model
+ *  copiesOfTrack: names alike by nameKey, a disc's marker on the album's), so an answer kept under
+ *  the streamer's own spelling goes with the files'. */
 export function forgetAlbumTracks(album: MediaNode, tracks: readonly MediaNode[]): void {
-  forgetTrackInfo(
-    tracks.flatMap((t) =>
-      [...new Set([t.artist, t.albumArtist, album.artist])].flatMap((artist) =>
-        artist ? [{ artist, title: t.title, album: t.album ?? album.title, duration: null }] : [],
-      ),
-    ),
+  const named = (names: ReadonlyArray<string | null | undefined>): string[] =>
+    names.filter((n): n is string => !!n?.trim());
+  const albums = named([album.title, ...tracks.map((t) => t.album)]);
+  const artists = named([album.artist, ...tracks.flatMap((t) => [t.artist, t.albumArtist])]);
+  const isAlbum = new Set(albums.map((n) => nameKey(albumSearchTitle(n))));
+  const isArtist = new Set(
+    named([...artists, ...artists.map((n) => joinedLead(n.trim()))]).map(nameKey),
   );
+  const isTitle = new Set(tracks.map((t) => nameKey(t.title)));
+  for (const key of cache.keys()) {
+    const [artist, on, ...title] = key.replace(/^lead:/, "").split("|");
+    if (!isTitle.has(nameKey(title.join("|"))) || !isArtist.has(nameKey(artist))) continue;
+    if (isAlbum.has(nameKey(on)) || isAlbum.has(nameKey(readoutDisc(on)?.base ?? on)))
+      cache.delete(key);
+  }
 }
 // every match made, by the pass or a look, lets the album's name-read answers go
 onMatchKept(forgetAlbumTracks);

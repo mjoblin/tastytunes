@@ -124,7 +124,7 @@ export function YourListening({
  * THE TRACK'S OWN LISTENING (0.18.0): the Track tab's foot, as Your listening ends the Album and
  * Artist tabs for theirs (it had sat under the Album tab's tracks): how often you've played the
  * track, how many to the end and when last, and a line from its first play to now with a mark at
- * each, from the listening record as History reads it (its last three years). Nothing with the
+ * each, from the whole listening record, as the count reads it. Nothing with the
  * record or its reading surfaces off, for a track the library doesn't hold, or with no plays.
  */
 export function TrackListening({
@@ -146,8 +146,8 @@ export function TrackListening({
   useEffect(() => {
     if (!enabled || !stat) return;
     if (years == null) void loadYears();
-    else for (const y of years.slice(-3)) void loadYear(y);
-  }, [enabled, stat, years, loadYears, loadYear]);
+    else for (const y of years) if (!loaded[y]) void loadYear(y);
+  }, [enabled, stat, years, loaded, loadYears, loadYear]);
   const key = track
     ? playKey(track.title, track.artist ?? subject.artist, track.album ?? subject.album)
     : null;

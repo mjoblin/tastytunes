@@ -112,6 +112,11 @@ export class DiskCache<T> implements RegisteredCache {
     return entry && entry.v === null ? entry.m : undefined;
   }
 
+  /** Every key kept, the definitive misses' too, no LRU bump. */
+  keys(): string[] {
+    return [...this.load().keys()];
+  }
+
   /** Drop one entry, so its next look asks again (a refresh asking for everything). */
   delete(key: string): void {
     if (this.load().delete(key)) this.scheduleWrite();
