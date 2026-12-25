@@ -645,37 +645,57 @@ export async function browse(
   objectId: string | null,
   titlePath: string[],
 ): Promise<MediaNode[]> {
-  const entry = await entryFor(host, serverUdn);
   const id = objectId ?? "0";
+  let nodes = await listContainer(host, serverUdn, id);
+  if (nodes === "missing" && objectId != null) {
+    // Stale id (streamer-USB ids rot across standby): the breadcrumb titles
+    // walked again from the root. Only for an id the server REFUSED: a server
+    // that is not answering gets no re-walk.
+    const again = await containerAt(host, serverUdn, titlePath);
+    nodes = again == null ? "missing" : await listContainer(host, serverUdn, again);
+    if (typeof nodes !== "string") nodeCache.set(`${serverUdn}|${id}`, nodes);
+  }
+  if (typeof nodes === "string") throw new Error("browse failed");
+  return nodes;
+}
+
+/** One container's own listing, kept for the session, or why there is none. An id its server
+ *  refuses is stale, so everything kept of that server goes with it. */
+export async function listContainer(
+  host: string,
+  serverUdn: string,
+  id: string,
+): Promise<MediaNode[] | Miss> {
+  const entry = await entryFor(host, serverUdn);
   const key = `${serverUdn}|${id}`;
   const cached = nodeCache.get(key);
   if (cached) return cached;
-
-  let nodes = await browseChildren(entry, id);
-  if (nodes === "missing" && objectId != null) {
-    // Stale id (streamer-USB ids rot across standby) — drop this server's
-    // cache and re-walk the breadcrumb titles from the root. Only for an id
-    // the server REFUSED: a server that is not answering gets no re-walk.
+  const nodes = await browseChildren(entry, id);
+  if (nodes === "missing")
     for (const k of [...nodeCache.keys()]) if (k.startsWith(`${serverUdn}|`)) nodeCache.delete(k);
-    nodes = await rewalk(entry, titlePath);
-  }
-  if (typeof nodes === "string") throw new Error("browse failed");
+  if (typeof nodes === "string") return nodes;
   // an album opened live reads its discs as the index does (the pool rule discs-from-file-names)
   const settled = discsFromFileNames(nodes).tracks;
   nodeCache.set(key, settled);
   return settled;
 }
 
-async function rewalk(entry: ServerEntry, titlePath: string[]): Promise<MediaNode[] | Miss> {
+/** The container the titles from the root lead to now, by its id; null when they lead nowhere. */
+export async function containerAt(
+  host: string,
+  serverUdn: string,
+  titlePath: readonly string[],
+): Promise<string | null> {
+  const entry = await entryFor(host, serverUdn);
   let id = "0";
   for (const title of titlePath) {
     const kids = await browseChildren(entry, id);
-    if (typeof kids === "string") return kids;
-    const next = kids.find((k) => k.isContainer && k.title === title);
-    if (!next) return "missing";
+    const next =
+      typeof kids === "string" ? null : kids.find((k) => k.isContainer && k.title === title);
+    if (!next) return null;
     id = next.id;
   }
-  return browseChildren(entry, id);
+  return id;
 }
 
 // ----------------------------------------------------------------- Search

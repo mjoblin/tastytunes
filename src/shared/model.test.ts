@@ -36,7 +36,9 @@ import {
   LOUD_HIST_MIN,
   LOUD_HIST_STEP,
   nameSortKey,
+  albumStart,
   orderTracks,
+  queuedFavorite,
   performerLine,
   PLAY_STATS_RECENT,
   playAlbumKey,
@@ -1022,5 +1024,46 @@ describe("the unhurried pace, one rule for both of the analysis's reads", () => 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("albumStart: the track an album's play starts from", () => {
+  const t = (id: string, title: string, trackNumber: number, discNumber?: number) => ({
+    id,
+    title,
+    trackNumber,
+    discNumber,
+  });
+  const set = [t("a", "Intro", 1, 1), t("b", "Song", 2, 1), t("c", "Intro", 1, 2)];
+
+  it("is a place on the album, or nothing past its end", () => {
+    expect(albumStart(set, { place: 3 })?.id).toBe("c");
+    expect(albumStart(set, { place: 4 })).toBeNull();
+  });
+
+  it("is a track by its id, else by its title, its disc and place telling two of one title apart", () => {
+    expect(albumStart(set, { track: t("b", "renamed since", 9) })?.id).toBe("b");
+    expect(albumStart(set, { track: t("elsewhere", "intro", 1, 2) })?.id).toBe("c");
+    expect(albumStart(set, { track: t("elsewhere", "Song", 7) })?.id).toBe("b");
+    expect(albumStart(set, { track: t("elsewhere", "Not on it", 1) })).toBeNull();
+  });
+});
+
+describe("queuedFavorite: a track favorite already in the queue", () => {
+  const row = (id: number, title: string, album: string | null) => ({
+    id,
+    metadata: { title, artist: "Someone", album },
+  });
+  const queue = [row(1, "Song", "One"), row(2, "Other", "One"), row(3, "Song", null)];
+  const fav = { title: "Song", artist: "Someone", album: "One" };
+
+  it("is the next of its copies from the playing row on, else the first", () => {
+    expect(queuedFavorite(fav, queue, 2)?.id).toBe(3);
+    expect(queuedFavorite(fav, queue, 1)?.id).toBe(1);
+    expect(queuedFavorite(fav, queue.slice(0, 2), 2)?.id).toBe(1);
+  });
+
+  it("is nothing where another album's song has its title", () => {
+    expect(queuedFavorite({ ...fav, album: "Two" }, queue.slice(0, 2), 1)).toBeNull();
   });
 });

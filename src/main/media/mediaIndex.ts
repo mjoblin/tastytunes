@@ -132,6 +132,8 @@ const rebuildHints = new Map<string, "search" | "browse">();
 // Every server the streamer has listed this session — so Settings can show
 // un-indexed ones too (a USB stick deserves its Build button).
 const known = new Map<string, MediaServerInfo>();
+/** A server as the streamer last listed it this session, or null. */
+export const serverKnown = (udn: string): MediaServerInfo | null => known.get(udn) ?? null;
 /** The servers in the streamer's last whole list (ensureFresh): an index whose server isn't is
  *  gone, and can be removed (null until the first list, so nothing reads as gone at launch). */
 let listed: Set<string> | null = null;

@@ -3,9 +3,15 @@
 // read again, so an id from a listing, a favorite or the window's index can name nothing by the
 // time it is used. freshObjectId asks before the id is used; withCurrentIds goes once more when the
 // server answered that it is gone.
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import { usbServer, type MediaIndexPools, type MediaNode } from "@shared/model";
 import { nameKey } from "@shared/keys";
-import { currentIdFor, pools as indexPools, poolsKept, revalidate } from "./mediaIndex";
+import {
+  currentIdFor,
+  pools as indexPools,
+  poolsKept,
+  revalidate,
+  serverKnown,
+} from "./mediaIndex";
 import { ObjectGoneError } from "./upnpBrowser";
 
 /** The node of an id in a server's index, or null. */
@@ -43,26 +49,38 @@ export async function freshObjectId(
 }
 
 /**
- * ONCE MORE UNDER THE CURRENT IDS: a play or a preset save whose id its server answered as gone
- * (upnpBrowser's ObjectGoneError) goes again with the same album's and track's current ids, found by
- * a rebuild of that server's index (mediaIndex.currentIdFor); with none found the refusal stands,
- * and the caller says so.
+ * THE ID A PLAY STARTS FROM (0.19.0). The streamer's own drive names its things by where they sit,
+ * so once the drive has changed an id can name another album: its index is asked first. Any other
+ * server's id is used as it is and looked for again only when it is refused: asked first, a play
+ * would wait out a whole index whenever the library had been read again.
+ */
+export async function idForPlay(
+  host: string,
+  udn: string,
+  id: string,
+): Promise<{ id: string } | { gone: string }> {
+  const server = serverKnown(udn);
+  return server && usbServer(server) ? freshObjectId(host, udn, id) : { id };
+}
+
+/**
+ * ONCE MORE UNDER THE CURRENT ID: a play or a preset save whose id its server answered as gone
+ * (upnpBrowser's ObjectGoneError) goes again with the same thing's current id, found by a rebuild
+ * of that server's index (mediaIndex.currentIdFor); with none found the refusal stands, and the
+ * caller says so.
  */
 export async function withCurrentIds<T>(
   host: () => string,
   serverUdn: string,
   id: string,
-  from: string | undefined,
-  act: (id: string, from?: string) => Promise<T>,
+  act: (id: string) => Promise<T>,
 ): Promise<T> {
   try {
-    return await act(id, from);
+    return await act(id);
   } catch (e) {
     if (!(e instanceof ObjectGoneError)) throw e;
-    const at = host();
-    const now = await currentIdFor(at, serverUdn, id);
-    const nowFrom = from == null ? undefined : await currentIdFor(at, serverUdn, from);
-    if (now == null || nowFrom === null) throw e;
-    return act(now, nowFrom);
+    const now = await currentIdFor(host(), serverUdn, id);
+    if (now == null) throw e;
+    return act(now);
   }
 }

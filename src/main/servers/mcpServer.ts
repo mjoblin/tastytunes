@@ -12,13 +12,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-  type AppSettings,
-  type McpSettings,
-  type Schedule,
-  albumTracksOf,
-  trackPosition,
-} from "@shared/model";
+import { type AppSettings, type McpSettings, type Schedule, albumTracksOf } from "@shared/model";
 import { playlistFullSentence, resumeRun, resumeTarget } from "@shared/model";
 import { playStatsFromRecord } from "../data/playStats";
 import {
@@ -440,9 +434,7 @@ export class McpBridge {
       ) ?? albums.find((n) => nameKey(n.title) === nameKey(run.album));
     if (!node) return { reason: `"${run.album}" is not in any library index.` };
     const pool = groups.find((p) => p.udn === node.serverUdn);
-    const tracks = (pool ? albumTracksOf(node, pool) : []).sort(
-      (x, y) => (trackPosition(x) ?? 0) - (trackPosition(y) ?? 0),
-    );
+    const tracks = pool ? albumTracksOf(node, pool) : []; // in album order, disc by disc
     const target = resumeTarget(run, tracks);
     if (!target) return { reason: `"${run.album}" was played to the end.` };
     return { run, node, target, position: tracks.indexOf(target) + 1, total: tracks.length };

@@ -17,7 +17,7 @@ import {
   HIRES_RATE_ABOVE,
   describeProfileNote,
   nameSortKey,
-  orderTracks,
+  albumStart,
   usbServer,
 } from "@shared/model";
 import {
@@ -41,7 +41,8 @@ import {
 import { audioAnalysisGet, albumDrMap, audioStatsMany } from "../../lookups/audioAnalysis";
 import { playStatsFromRecord } from "../../data/playStats";
 import { getSettings } from "../../data/persist";
-import { browseChildrenOf, LargeQueueError, refreshServers } from "../../media/upnpBrowser";
+import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
+import { playAlbum } from "../../media/albumPlay";
 import {
   searchServer as librarySearch,
   status as indexStatus,
@@ -1556,30 +1557,27 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
             return err(
               "from_track plays the album from that track and replaces the queue: leave mode out.",
             );
-          await t.ensureAwake();
-          const listed = await browseChildrenOf(host, a.server_udn, fresh.id);
-          const tracks = orderTracks(
-            (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),
-          );
-          if (tracks.length === 0)
-            return err("That item has no tracks to start from: from_track needs an album.");
-          const target = tracks[a.from_track - 1];
-          if (!target)
-            return err(
-              `The album has ${tracks.length} tracks: from_track is 1 to ${tracks.length}.`,
-            );
+          const place = a.from_track;
+          let played;
           try {
-            await t.queueAdd(a.server_udn, fresh.id, "PLAY_FROM_HERE", target.id, {
+            played = await playAlbum(t, a.server_udn, fresh.id, {
+              pick: (tracks) => albumStart(tracks, { place }),
               confirmLarge: a.confirm_large === true,
             });
           } catch (e) {
             if (e instanceof LargeQueueError) return err(largeQueueAsk(e.tracks, "play_media"));
             return err(`Couldn't queue the album. (${(e as Error).message})`);
           }
+          if (!played.ok)
+            return err(
+              played.tracks === 0
+                ? "That item has no tracks to start from: from_track needs an album."
+                : `The album has ${played.tracks} tracks: from_track is 1 to ${played.tracks}.`,
+            );
           return settle(
             t,
             s,
-            `Playing from track ${a.from_track}, "${target.title}".${replacedNote(before)}`,
+            `Playing from track ${place}, "${played.from?.title}".${replacedNote(before)}`,
             trackMoved,
           );
         }

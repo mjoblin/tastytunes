@@ -188,34 +188,19 @@ export async function queueRef(
   return outcome === "ok";
 }
 
-/** Play an index album from its first track, for surfaces outside the Library
- *  (History's Rediscover shelves): the album's own browse supplies the
- *  container and the track id (the album view's contract), a failure toasts,
- *  a declined large-queue ask stays quiet. */
+/** An index album played from its first track, for surfaces outside the Library (History's
+ *  Rediscover shelves, Liner Notes): main's one album play. A failure is said, a declined
+ *  large-queue ask stays quiet. */
 export async function playAlbumNode(album: MediaNode): Promise<boolean> {
-  return playAlbumFrom(album, null);
-}
-
-/** An index album played from one of its tracks (the Liner Notes screen's track list): the album
- *  browsed for its own ids (an index's track may carry another fetch's), the track found there by
- *  its id, else its place and title; from the first with no track named. */
-export async function playAlbumFrom(album: MediaNode, track: MediaNode | null): Promise<boolean> {
   const udn = album.serverUdn;
   if (!udn) return false;
+  let found = true;
   const outcome = await queueWrite(async () => {
-    const kids = (await tt.mediaBrowse(udn, album.id, [album.title])).filter((k) => !k.isContainer);
-    const from =
-      (track &&
-        (kids.find((k) => k.id === track.id) ??
-          kids.find((k) => k.title === track.title && k.trackNumber === track.trackNumber) ??
-          kids.find((k) => k.title === track.title))) ||
-      kids[0];
-    if (from) await tt.mediaQueueAdd(udn, album.id, "PLAY_FROM_HERE", from.id);
-    else await tt.mediaQueueAdd(udn, album.id, "REPLACE");
+    found = (await tt.mediaAlbumPlay(udn, album.id, { titlePath: album.titlePath })).ok;
   });
-  if (outcome === "failed")
+  if (outcome === "failed" || !found)
     useStore.getState().showToast({ kind: "error", text: `Couldn't play “${album.title}”` });
-  return outcome === "ok";
+  return outcome === "ok" && found;
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRowSelection } from "@/components/library/useRowSelection";
-import type { MediaNode, MediaQueueAction } from "@shared/model";
+import type { MediaItemAction, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useNavDrag } from "@/hooks/useNavDrag";
@@ -93,7 +93,7 @@ export function useLibrarySelection(d: {
       beforeIds = new Set(
         ((await tt.getSnapshot()).queue?.items ?? []).flatMap((i) => (i.id != null ? [i.id] : [])),
       );
-      const add = (n: MediaNode, action: MediaQueueAction): Promise<void> =>
+      const add = (n: MediaNode, action: MediaItemAction): Promise<void> =>
         tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, action);
       if (mode === "now") {
         await add(chosen[0], "PLAY_NOW");
