@@ -13,6 +13,7 @@ import {
   type MediaServerInfo,
   usbServer,
 } from "@shared/model";
+import { matchesQuery } from "@shared/keys";
 import { LARGE_QUEUE_TOKEN, OBJECT_GONE_TOKEN } from "@shared/ipc";
 import { asArray, didlToNodes, parser, text } from "./didl";
 import { discsFromFileNames } from "./reconcile";
@@ -779,6 +780,23 @@ async function searchPageRaw(
 }
 
 /**
+ * A SERVER THAT IGNORES WHAT IT IS ASKED (Jellyfin answers every Search with its whole library, Emby
+ * with its top folder): told by an answer holding something of another kind than the one asked for.
+ * What it was asked is then done here: the kind asked for where it is among them, and the words.
+ */
+function heeded<R extends { items: MediaNode[]; total: number } | null>(
+  r: R,
+  cls: string,
+  query: string,
+): R {
+  const asked = (n: MediaNode): boolean => n.upnpClass.startsWith(cls);
+  if (!r || r.items.every(asked)) return r;
+  const kind = r.items.some(asked) ? r.items.filter(asked) : r.items;
+  const items = kind.filter((n) => matchesQuery(query, [n.title, n.artist, n.album]));
+  return { ...r, items, total: items.length };
+}
+
+/**
  * Whole-library search. Probed grammar reality (Asset): criteria MUST be
  * scoped with `upnp:class derivedfrom …` to return anything, OR works
  * WITHIN a scope but not across scoped groups — so run one search per
@@ -826,7 +844,11 @@ export async function search(
 
   const results = [];
   for (const s of scopes) {
-    const r = await searchScope(entry, `upnp:class derivedfrom "${s.cls}" and ${s.fields}`);
+    const r = heeded(
+      await searchScope(entry, `upnp:class derivedfrom "${s.cls}" and ${s.fields}`),
+      s.cls,
+      query,
+    );
     // Asset generalizes classes in Search results to the scoped base class
     // (an album browses as …album.musicAlbum but searches as bare
     // object.container.album) — normalize to the specific leaf so the

@@ -35,6 +35,30 @@ describe("search: the live search on a server that answers 150 at a time", () =>
   });
 });
 
+describe("search: a server that answers every search with its whole library", () => {
+  it("gives what the words find, each kind once, as a server that heeds them does", async () => {
+    const [blind, heeding] = [
+      await startFakeStreamer({ searchBlind: true, artists: 4 }),
+      await startFakeStreamer({ artists: 4 }),
+    ];
+    try {
+      await refreshServers(heeding.host);
+      const want = await search(heeding.host, "mock-udn-1", "formula");
+      await refreshServers(blind.host);
+      const everything = await search(blind.host, "mock-udn-1", "");
+      const got = await search(blind.host, "mock-udn-1", "formula");
+      const ids = (r: typeof got): string[] => r.items.map((n) => n.id).sort();
+      expect(want.items.length).toBeGreaterThan(0);
+      expect(ids(got)).toEqual(ids(want));
+      expect(got.total).toBe(got.items.length);
+      expect(got.items.length).toBeLessThan(everything.items.length);
+    } finally {
+      await blind.stop();
+      await heeding.stop();
+    }
+  });
+});
+
 describe("serversListed: the server listing in flight, however long it takes", () => {
   it("waits with no cap of its own, and settles when the listing does", async () => {
     const server = await startFakeStreamer({ holdUpnp: true, artists: 4 });

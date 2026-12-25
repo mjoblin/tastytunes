@@ -48,6 +48,8 @@ export interface FakeStreamerOptions {
   assetIds?: boolean;
   /** A server that can't count: Search answers the page asked for with a total of 0. */
   uncounted?: boolean;
+  /** Search answers with the whole library, whatever kind and words it is asked for (Jellyfin). */
+  searchBlind?: boolean;
 }
 
 export interface FakeStreamer {
@@ -525,7 +527,14 @@ export async function startFakeStreamer(opts: FakeStreamerOptions = {}): Promise
       const start = Number(/<StartingIndex>(\d+)<\/StartingIndex>/.exec(body)?.[1] ?? 0);
       if (body.includes("<u:Search")) {
         searchCalls++;
-        const { parts } = search(body);
+        const { parts } = opts.searchBlind
+          ? {
+              parts: ["container.album", "container.person", "item.audioItem"].flatMap(
+                (kind) =>
+                  search(`derivedfrom &quot;object.${kind}&quot; contains &quot;&quot;`).parts,
+              ),
+            }
+          : search(body);
         const asked = Number(/<RequestedCount>(\d+)<\/RequestedCount>/.exec(body)?.[1] ?? 0);
         if (failFrom != null && start >= failFrom) return xml(500, "search failed");
         const page = opts.searchPaged

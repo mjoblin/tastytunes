@@ -90,6 +90,7 @@ import { errorMessage } from "@shared/guards";
 import { queueAdd } from "../media/upnpBrowser";
 import { demoHost, stopDemoStreamer } from "../servers/demoStreamer";
 import type { MediaQueueAction } from "@shared/model";
+import { streamerHost } from "@shared/streamerHost";
 import {
   type SlotMaps,
   dropSlotFacts,
@@ -271,7 +272,8 @@ export class DeviceManager {
     apply: (percent) => this.fire({ type: "setVolumePercent", percent }),
   });
 
-  connect(host: string, opts?: { remember?: boolean; demo?: boolean }): void {
+  connect(address: string, opts?: { remember?: boolean; demo?: boolean }): void {
+    const host = streamerHost(address);
     this.recallWatch.cancel();
     this.presetLevel.cancel();
     // Leaving the demo for a real device shuts the demo server down (0.15.0: here, so no caller
