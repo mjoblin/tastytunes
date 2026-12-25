@@ -75,8 +75,14 @@ export function ArtistTies({
   const all = ties.slice(0, TIES_SHOWN);
   const { shown, beyondRow } = tiesShown(all, perRow, open);
   const beyond = ties.length - all.length;
+  // names beside the faces and no line under them: the section ends on the faces' own edge, where
+  // the next heading stood too close (under names or a line, the words' own space parts the two)
+  const endsOnFaces = beside && beyondRow === 0 && !note;
   return (
-    <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
+    <section
+      className={cx("liner-arrives flex flex-col gap-2.5 pt-2", endsOnFaces && "not-last:pb-4")}
+      {...attrs}
+    >
       <div className="flex flex-col gap-1">
         <div className="microlabel text-dim">{label}</div>
         {hint && <div className="text-[11.5px] leading-snug text-faint">{hint}</div>}
