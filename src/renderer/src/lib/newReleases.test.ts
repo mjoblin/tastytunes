@@ -39,7 +39,7 @@ describe("whose new releases", () => {
   });
 
   it("names the choice for what it has to go by", () => {
-    expect(releasesLabel("all", true)).toBe("All you've played");
+    expect(releasesLabel("all", true)).toBe("All artists you've played");
     expect(releasesLabel("all", false)).toBe("In your library");
     expect(outNowLine("most", true)).toContain("artists you've played 10 or more times");
     expect(outNowLine("popular", true)).toContain("most popular first");

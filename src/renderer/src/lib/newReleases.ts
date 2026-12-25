@@ -40,7 +40,7 @@ export const releasesLabel = (by: ReleasesBy, playsRead: boolean): string =>
     : by === "popular"
       ? "Popular"
       : playsRead
-        ? "All you've played"
+        ? "All artists you've played"
         : "In your library";
 
 /** Whose they are, as the line over them ends. */
@@ -102,7 +102,7 @@ export function useNewReleases(by: ReleasesBy | null, wanted = true): ReleasesAn
   const on = useStore((s) => s.settings.newReleases);
   const playsRead = usePlaysRead();
   const popularOnly = onDisplayPage() && !playsRead;
-  // the plays read or not is part of the ask: "All you've played" without them is the library's
+  // the plays read or not is part of the ask: "All artists you've played" without them is the library's
   const key = !on || !wanted ? null : popularOnly ? "popular" : `${by ?? "any"}|${playsRead}`;
   const [asked, setAsked] = useState(0);
   const [got, setGot] = useState<{ key: string; failed: boolean } | null>(null);
