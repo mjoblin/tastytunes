@@ -1,4 +1,7 @@
 import { useEffect } from "react";
+import { useStore } from "@/store";
+import { playingQuery, useBestArt } from "@/lib/bestArt";
+import { deriveNowPlaying } from "@/lib/format";
 import { Lru } from "@/lib/lru";
 import { artAccent } from "@/lib/artAccent";
 import { coverPixels } from "@/lib/coverPixels";
@@ -7,10 +10,25 @@ import { fetchArtSoon } from "@/lib/fetchArtSoon";
 // Per-album accent: the color of the current art (lib/artAccent) retints the app's
 // accent by overriding --accent-rgb on :root. Art is fetched through the main
 // process (data URL) so the canvas isn't CORS-tainted.
+//
+// The art is the cover the app shows (lib/bestArt), past a dead streamer address too, asking no
+// files as the other small pictures do; on the radio it is the station's logo, so the color stays
+// the station's from song to song.
 
 const cache = new Lru<string, string | null>(80); // theme|artUrl -> "r g b" | null
 
-export function useArtAccent(artUrl: string | null, theme: "dark" | "light" = "dark"): void {
+export function useArtAccent(
+  on: boolean,
+  playingArt: string | null,
+  theme: "dark" | "light" = "dark",
+): void {
+  const playState = useStore((s) => s.playState);
+  const nowPlaying = useStore((s) => s.nowPlaying);
+  const artUrl = useBestArt(
+    on ? playingArt : null,
+    on ? playingQuery(deriveNowPlaying(playState, nowPlaying)) : null,
+    false,
+  );
   useEffect(() => {
     const root = document.documentElement;
     const apply = (rgb: string | null): void => {
@@ -42,7 +60,8 @@ export function useArtAccent(artUrl: string | null, theme: "dark" | "light" = "d
       } catch {
         rgb = null;
       }
-      cache.set(key, rgb);
+      // (a picture in hand, main's kept copy, is worked out again rather than kept as its own key)
+      if (!artUrl.startsWith("data:")) cache.set(key, rgb);
       if (!cancelled) apply(rgb);
     })();
 

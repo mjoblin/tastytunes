@@ -347,7 +347,7 @@ function Page(): React.JSX.Element {
   // the owner's accent, From album art included, as the window wears it (its progress line)
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
   useAccentChoice(settings.accent);
-  useArtAccent(settings.accent === "art" && heard ? (artUrl ?? null) : null, theme);
+  useArtAccent(settings.accent === "art" && heard, artUrl ?? null, theme);
   // a scene for this screen, and its own scene settings: kept in this browser, the app never told
   const appScene = useAppScene();
   const [own, setOwn] = useState<DisplayScene | null>(() => ownSettings().displayScene ?? null);
