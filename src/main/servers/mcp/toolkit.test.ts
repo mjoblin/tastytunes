@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import type { ZonePlayState } from "@shared/smoip";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   bareTitle,
@@ -13,9 +14,12 @@ import {
   localToday,
   nearestTitles,
   ok,
+  settle,
   strictInput,
   streamerHostOf,
   titleMatcher,
+  trackMoved,
+  type Target,
   type Titled,
 } from "./toolkit";
 
@@ -272,5 +276,81 @@ describe("the streamer an agent names, on this network only", () => {
     expect(streamerHostOf("10.0.0.21", twins)).toEqual({ host: "10.0.0.21" });
     // the device book and the network sweep both list the same streamer
     expect(streamerHostOf("Living Room", [...devices, ...devices])).toEqual({ host: "10.0.0.20" });
+  });
+});
+
+// A change of track as the streamer says it: the new queue place under the old title, then the new
+// title without its artist, then playing. An answer given at the first named the song before.
+describe("an answer that waits for the track to change", () => {
+  type Said = { state: ZonePlayState["state"]; index?: number | null } & Partial<
+    Record<"title" | "artist" | "station", string | null>
+  >;
+  const said = ({ state, index = null, ...metadata }: Said): ReturnType<Target["snapshot"]> =>
+    ({
+      playState: { state, queue_index: index, metadata },
+    }) as unknown as ReturnType<Target["snapshot"]>;
+  const old: Said = { state: "play", index: 2, title: "Old Song", artist: "Someone" };
+  const next: Said = { state: "play", index: 3, title: "New Song", artist: "Someone Else" };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** What an agent is told, and after how long, by a streamer that says each of these at its time. */
+  const answered = async (
+    steps: [number, Said][],
+  ): Promise<{ now: Record<string, unknown>; ms: number }> => {
+    const t0 = Date.now();
+    const snapshot = (): ReturnType<Target["snapshot"]> =>
+      said(steps.filter(([at]) => Date.now() - t0 >= at).at(-1)?.[1] ?? old);
+    let ms = 0;
+    const answer = settle(
+      { window: true, name: "Evo", snapshot } as unknown as Target,
+      said(old),
+      "Playing.",
+      trackMoved,
+    ).then((r) => {
+      ms = Date.now() - t0;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    const [content] = (await answer).content;
+    const { now } = JSON.parse(content?.type === "text" ? content.text : "{}") as {
+      now: Record<string, unknown>;
+    };
+    return { now, ms };
+  };
+
+  it("names the new song, never the one before under the new queue place, nor the new one half said", async () => {
+    const { now, ms } = await answered([
+      [100, { ...old, state: "buffering", index: 3 }],
+      [300, { state: "buffering", index: 3, title: "New Song", artist: null }],
+      [900, next],
+    ]);
+    expect(now).toMatchObject({ state: "play", title: "New Song", artist: "Someone Else" });
+    expect(ms).toBeLessThan(1100);
+  });
+
+  it("holds on for a slow start that is under way, and no longer than three seconds", async () => {
+    const slow = await answered([
+      [100, { ...old, state: "buffering", index: 3 }],
+      [2200, next],
+    ]);
+    expect(slow.now).toMatchObject({ title: "New Song" });
+    const never = await answered([[100, { ...old, state: "buffering", index: 3 }]]);
+    expect(never.now).toMatchObject({ state: "buffering" });
+    expect(never.ms).toBeLessThan(3200);
+  });
+
+  it("answers a station as soon as it is named, and a track that never moves after a second and a half", async () => {
+    const tuning = await answered([[200, { state: "connecting", station: "Harbour FM" }]]);
+    expect(tuning.now).toMatchObject({ state: "connecting", station: "Harbour FM" });
+    expect(tuning.ms).toBeLessThan(400);
+    const still = await answered([]);
+    expect(still.now).toMatchObject({ title: "Old Song" });
+    expect(still.ms).toBeLessThan(1700);
   });
 });

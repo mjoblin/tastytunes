@@ -1007,9 +1007,10 @@ export function nowState(s: Snapshot): Record<string, unknown> {
 
 /**
  * RESULTS AFTER ACTIONS (0.16.0): an action's sentence and the state it leaves, once the streamer
- * says the change happened (`settled`, up to a second and a half; past that, the state as it then
- * is), so an agent need not ask get_status next ("turn it down a little" and say the new level was
- * two calls). Before, every action answered with a sentence alone.
+ * says the change happened (`settled`, up to a second and a half, or three while a change of track
+ * is under way; past that, the state as it then is), so an agent need not ask get_status next
+ * ("turn it down a little" and say the new level was two calls). Before, every action answered
+ * with a sentence alone.
  */
 export async function acted(
   t: Target,
@@ -1030,9 +1031,12 @@ export async function settle(
   settled: (before: Snapshot, now: Snapshot) => boolean,
   extra: Record<string, unknown> = {},
 ): Promise<ToolResult> {
-  const until = Date.now() + 1500;
+  const asked = Date.now();
   let now: Snapshot = t.snapshot();
-  while (!settled(before, now) && Date.now() < until) {
+  while (
+    !settled(before, now) &&
+    Date.now() - asked < (trackChanged(before, now) && betweenTracks(now) ? 3000 : 1500)
+  ) {
     await new Promise((r) => setTimeout(r, 100));
     now = t.snapshot();
   }
@@ -1047,11 +1051,26 @@ export async function settle(
 export const queueGrew = (before: Snapshot, now: Snapshot): boolean =>
   (now.queue?.total ?? 0) !== (before.queue?.total ?? 0);
 
-/** The playing track changed: another title, another queue place, or another station. */
-export const trackMoved = (before: Snapshot, now: Snapshot): boolean =>
+/** Another title, another queue place or another station, said in full or not. */
+const trackChanged = (before: Snapshot, now: Snapshot): boolean =>
   now.playState?.metadata?.title !== before.playState?.metadata?.title ||
   now.playState?.queue_index !== before.playState?.queue_index ||
   now.playState?.metadata?.station !== before.playState?.metadata?.station;
+
+const betweenTracks = (s: Snapshot): boolean =>
+  s.playState?.state === "buffering" || s.playState?.state === "connecting";
+
+/**
+ * The playing track changed, and the streamer has said to what. It says a change of track in steps
+ * over up to about a second, buffering through them: the new queue place under the old title, the
+ * new title without its artist, then playing. An answer at the first named the song before. A
+ * station is named as it connects, which can take many seconds more, so its name is enough.
+ */
+export const trackMoved = (before: Snapshot, now: Snapshot): boolean => {
+  const station = now.playState?.metadata?.station ?? null;
+  if (station != null && station !== before.playState?.metadata?.station) return true;
+  return trackChanged(before, now) && !betweenTracks(now);
+};
 
 /** Agent-facing schedule shape: 'wake' instead of the internal 'on'. */
 export function scheduleOut(s: Schedule): Record<string, unknown> {
