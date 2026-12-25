@@ -101,11 +101,13 @@ export default function App(): React.JSX.Element {
   useDisplayFont(settings.displayFont);
   const meta = deriveNowPlaying(playState, nowPlaying);
   const artActive = connected && !inStandby ? meta.artUrl : null;
-  // A dead art URL must not leave the ambient wash/vignette up with no art.
-  const artLoadable = useArtLoadable(artActive);
   // the wash's picture: the hero's best art, the last decoded (hooks/useWashArt, one home with a
   // second screen's Liner Notes)
   const ambientArtUrl = useWashArt(artActive);
+  // A dead art URL must not leave the wash/vignette up with no art. Asked of the picture the wash
+  // draws, not the streamer's address: an AirPlay address can die while the copy kept of its cover
+  // is what every surface shows, and the wash went out from behind it.
+  const artLoadable = useArtLoadable(ambientArtUrl ?? null);
   useAccentChoice(settings.accent);
   useArtAccent(settings.accent === "art" ? artActive : null, theme);
   useMotionPreference(settings.motion);
