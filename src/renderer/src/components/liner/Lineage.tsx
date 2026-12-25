@@ -4,7 +4,7 @@ import { tt } from "@/api";
 import type { LinerSubject } from "./useLinerSubject";
 import { PersonLink } from "./PersonLink";
 import { useSettledAsk } from "./useSettledAsk";
-import { listed } from "./listed";
+import { listed } from "@shared/listed";
 
 /**
  * REMIXES, SAMPLES AND COVERS (0.18.0, Liner Notes step 4), under the track's lyrics: where the
@@ -26,7 +26,7 @@ export function Lineage({
   );
   const cover = info.performance?.includes("cover")
     ? info.writing.length
-      ? `A cover of a song written by ${listed(info.writing.map((w) => w.name))}`
+      ? `A cover of a song written by ${listed([...new Set(info.writing.map((w) => w.name))])}`
       : "A cover"
     : null;
   if (!cover && !lines?.length) return null;

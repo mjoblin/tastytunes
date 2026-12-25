@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { AlbumRecord, AlbumVersions as Versions, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
@@ -72,7 +73,7 @@ export function VersionsList({
               data-liner-version-copy
             >
               {v.current ? "This edition" : "Yours"}
-              {dr != null && dr.dr > 0 ? ` · DR${dr.dr}` : ""}
+              {dr != null && dr.dr > 0 ? `${MONO_SEP}DR${dr.dr}` : ""}
             </span>
           );
         })}

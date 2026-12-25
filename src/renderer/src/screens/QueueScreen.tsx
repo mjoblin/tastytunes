@@ -96,7 +96,7 @@ import { DiscQueue } from "@/components/queue/DiscQueue";
 import { Segmented } from "@/components/controls/Segmented";
 import { useDisc } from "@/hooks/useDisc";
 import { useQueueSelection, type SelectionLate } from "@/components/queue/useQueueSelection";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { CARD_HELD, CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
@@ -1164,7 +1164,7 @@ function QueueAlbumGroups({
                     fmtDuration(g.items.reduce((s, i) => s + (i.metadata?.duration ?? 0), 0)),
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(FACT_SEP)}
                 </div>
               </div>
               <div className="flex items-center gap-0.5">
@@ -1807,7 +1807,9 @@ function QueueCard({
             {[artist, md?.album].filter(Boolean).join(FACT_SEP)}
           </div>
           <div className="microlabel mt-1">
-            {String((item.position ?? 0) + 1).padStart(2, "0")} · {fmtTime(md?.duration)}
+            {String((item.position ?? 0) + 1).padStart(2, "0")}
+            {MONO_SEP}
+            {fmtTime(md?.duration)}
           </div>
         </div>
         <button

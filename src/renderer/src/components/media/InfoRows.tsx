@@ -124,7 +124,10 @@ export function streamRows(stream: StreamInfo): Row[] {
     ["Presettable", stream.presettable == null ? null : stream.presettable ? "yes" : "no"],
     ["Controls", stream.controls.length > 0 ? stream.controls.join(", ") : null],
     ["Radio id", mono(stream.radioId)],
-    ["Playback", [stream.playbackSource, stream.playbackClass].filter(Boolean).join(" · ") || null],
+    [
+      "Playback",
+      [stream.playbackSource, stream.playbackClass].filter(Boolean).join(FACT_SEP) || null,
+    ],
   ];
 }
 
@@ -208,7 +211,7 @@ export function sourceRows(
             : null,
       ]
         .filter(Boolean)
-        .join(" · ")
+        .join(FACT_SEP)
     : null;
   return [
     ["Server", serverName ?? node.serverName ?? null],

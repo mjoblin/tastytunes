@@ -15,6 +15,7 @@ import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { QrCode } from "@/components/settings/QrCode";
 import { maskedAddress } from "@/lib/displayAddress";
 import { fmtRelative } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 import {
   CopyRow,
@@ -292,7 +293,8 @@ function ScreenRow({
             screen shares its name */}
         <div className="text-[11.5px] text-faint">
           {screen.allowed ? "Allowed" : "Not allowed"}
-          {code && ` · Code ${screenCode(screen.id)}`} · First asked {fmtRelative(screen.firstSeen)}
+          {code && `${FACT_SEP}Code ${screenCode(screen.id)}`}
+          {`${FACT_SEP}First asked ${fmtRelative(screen.firstSeen)}`}
         </div>
       </div>
       {!screen.allowed && (

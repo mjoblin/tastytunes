@@ -77,7 +77,7 @@ import {
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { artSrc } from "@/lib/artSrc";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
@@ -482,9 +482,11 @@ export function PlaylistsScreen(): React.JSX.Element {
                         <span className="truncate">{p.name}</span>
                       </div>
                       <div className="microlabel mt-0.5 truncate">
-                        {queuedId === p.id && <span className="text-gold">in the queue · </span>}
+                        {queuedId === p.id && (
+                          <span className="text-gold">in the queue{MONO_SEP}</span>
+                        )}
                         {p.items.length} {p.items.length === 1 ? "track" : "tracks"}
-                        {totalSecs(p) > 0 && ` · ${fmtDuration(totalSecs(p))}`}
+                        {totalSecs(p) > 0 && `${MONO_SEP}${fmtDuration(totalSecs(p))}`}
                       </div>
                       <div className="microlabel truncate">
                         {p.lastPlayedAt

@@ -9,6 +9,7 @@ import {
   DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, fmtTime, matchesFilter } from "@/lib/format";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { useWidth } from "@/hooks/useWidth";
 import { useStore } from "@/store";
 import { scrollToVisible } from "@/lib/scroll";
@@ -924,7 +925,7 @@ export function ArtistsLens({
                     albumFmt.label,
                   ]
                     .filter(Boolean)
-                    .join(" · ")
+                    .join(MONO_SEP)
                 : looseTracks
                   ? String(looseTracks.length)
                   : undefined,

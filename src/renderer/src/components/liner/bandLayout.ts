@@ -1,4 +1,4 @@
-import type { BandMember } from "@shared/model";
+import { FACT_SEP, type BandMember } from "@shared/model";
 
 /*
  * THE BAND CHART'S LAYOUT (0.18.0, Liner Notes): where each member sits on the years, the row and
@@ -327,5 +327,5 @@ export function memberTip(stints: readonly BandMember[], now: number, name?: str
     all.length === 1
       ? [all[0][1].join(", ") || null, all[0][0]]
       : all.map(([span, roles]) => [roles.join(", "), span].filter(Boolean).join(" "));
-  return [...head, ...said].filter(Boolean).join(" · ");
+  return [...head, ...said].filter(Boolean).join(FACT_SEP);
 }

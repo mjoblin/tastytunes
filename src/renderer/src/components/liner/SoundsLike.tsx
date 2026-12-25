@@ -5,6 +5,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { copyId } from "@/lib/albumIdentity";
 import { artSrc } from "@/lib/artSrc";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { albumNodeOf } from "@/lib/mediaRef";
 import { ArtImage } from "@/components/media/ArtImage";
 import type { LinerSubject } from "./useLinerSubject";
@@ -109,7 +110,7 @@ function Balance({ self, other }: { self: AlbumSound; other: AlbumSound }): Reac
 const figures = (s: AlbumSound): string =>
   [s.dr > 0 ? `DR${s.dr}` : null, s.lufs != null ? `${s.lufs.toFixed(1)} LUFS` : null]
     .filter(Boolean)
-    .join(" · ");
+    .join(MONO_SEP);
 
 /** The least time between two asks of Sounds like for new measurements. */
 const SOUNDS_LIKE_CALM_MS = 60_000;

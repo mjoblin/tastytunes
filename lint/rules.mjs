@@ -495,6 +495,38 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "fact-dot",
+    was: "none (0.19.0: lines in the text face wrote their own dot, plain spaces around it)",
+    selector: strings("/ · /"),
+    files: [`^${R}`, "^src/main/app/"],
+    // the scenes with a readout of their own draw two spaces a side; the shortcut's line is a
+    // list of names in one sentence
+    allow: [
+      "components/display/scenes/panel\\.ts$",
+      "components/display/scenes/terminal\\.ts$",
+      "components/overlays/ShortcutsOverlay\\.tsx$",
+    ],
+    message:
+      "The dot between facts is FACT_SEP, or MONO_SEP in the monospace face (lib/mediaFacts, defined in shared/model)",
+    bad: {
+      file: `${R}components/liner/BandChart.tsx`,
+      code: "const line = [a, b].filter(Boolean).join(' · ');",
+    },
+  },
+  {
+    id: "and-list",
+    was: "none (0.19.0: nine lines joined names with commas and an and by hand)",
+    selector:
+      "TemplateLiteral > CallExpression[callee.property.name='join'][callee.object.callee.property.name='slice'][arguments.0.value=', ']",
+    files: ["^src/"],
+    allow: ["^src/shared/listed\\.ts$"],
+    message: 'Names as a list in words ("A, B and C") are listed, one home (shared/listed)',
+    bad: {
+      file: `${R}lib/releaseFacts.ts`,
+      code: "const line = `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;",
+    },
+  },
+  {
     id: "queue-source",
     was: "none (0.11.0 sweep: eight surfaces derived it by hand from zoneState and nowPlaying)",
     selector:

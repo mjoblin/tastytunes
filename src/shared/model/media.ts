@@ -1,3 +1,4 @@
+import { listed } from "@shared/listed";
 import { nameKey } from "@shared/keys";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
@@ -227,6 +228,9 @@ export function isHiRes(f: {
  *  collapse in HTML. Shared so the main process's menu reads the same. Not for formatLabel below:
  *  albumFormatChips splits its " · " back into chips. */
 export const FACT_SEP = "\u2002·\u2002";
+/** The same in the monospace face (the microlabels, format lines and readouts), whose own space is
+ *  as wide already; formatLabel's too, which albumFormatChips splits. */
+export const MONO_SEP = " · ";
 
 /** "FLAC · 16/44.1" for lossless (bits/kHz), "MP3 · 320 kbps" for lossy; degrades to what is known. */
 export function formatLabel(f: MediaFormat | undefined | null): string | null {
@@ -235,9 +239,9 @@ export function formatLabel(f: MediaFormat | undefined | null): string | null {
   if (LOSSLESS.has(f.codec)) {
     const detail =
       f.bits && khz ? `${f.bits}/${khz}` : khz ? `${khz} kHz` : f.bits ? `${f.bits}-bit` : null;
-    return detail ? `${f.codec} · ${detail}` : f.codec;
+    return detail ? `${f.codec}${MONO_SEP}${detail}` : f.codec;
   }
-  return f.kbps ? `${f.codec} · ${f.kbps} kbps` : f.codec;
+  return f.kbps ? `${f.codec}${MONO_SEP}${f.kbps} kbps` : f.codec;
 }
 
 /**
@@ -287,9 +291,7 @@ export function performerLine(
     const guests = names.filter((x) => x !== lead);
     if (guests.length > 0) return `${lead} feat. ${guests.join(", ")}`;
   }
-  return names.length === 2
-    ? `${names[0]} & ${names[1]}`
-    : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  return listed(names, { and: "&" });
 }
 
 const VARIOUS = /^(various(\s+artists?)?|va|v\.a\.|verschiedene(\s+interpreten)?|divers)$/i;

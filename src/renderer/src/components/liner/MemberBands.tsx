@@ -5,7 +5,7 @@ import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
 import { ArtistTies } from "./ArtistTies";
-import { listed } from "./listed";
+import { listed } from "@shared/listed";
 
 /**
  * THE BANDS AROUND THEM (0.19.0, the Artist tab), under who played and when: the other bands a
@@ -37,7 +37,9 @@ export function MemberBands({
   return (
     <ArtistTies
       label={label}
-      ties={found.bands.map((b) => (b.members.length ? { ...b, line: listed(b.members) } : b))}
+      ties={found.bands.map((b) =>
+        b.members.length ? { ...b, line: listed([...new Set(b.members)]) } : b,
+      )}
       attrs={{ "data-liner-member-bands": found.bands.length }}
       cardAttr="data-liner-member-band"
     />

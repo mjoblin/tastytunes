@@ -1,3 +1,5 @@
+import { listed } from "@shared/listed";
+
 /** Tracks by their places as words: "track 7", "tracks 1 to 4 and 7"; a set's by disc, each disc's
  *  numbers its own (as the credit grid and the track rows number them): "tracks 1 to 4 on disc 2". */
 export function tracksWords(on: readonly number[], discs?: readonly number[]): string {
@@ -9,7 +11,7 @@ export function tracksWords(on: readonly number[], discs?: readonly number[]): s
     if (mine.length) parts.push(`${runWords(mine)} on disc ${d + 1}`);
     start += count;
   });
-  return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}` : parts[0];
+  return listed(parts);
 }
 
 function runWords(on: readonly number[]): string {
@@ -26,6 +28,5 @@ function runWords(on: readonly number[]): string {
     );
     i = j;
   }
-  const words = runs.length > 1 ? `${runs.slice(0, -1).join(", ")} and ${runs.at(-1)}` : runs[0];
-  return `${on.length === 1 ? "track" : "tracks"} ${words}`;
+  return `${on.length === 1 ? "track" : "tracks"} ${listed(runs)}`;
 }

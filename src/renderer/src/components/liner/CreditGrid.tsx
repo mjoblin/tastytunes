@@ -2,6 +2,7 @@ import { Fragment, useState } from "react";
 import type { AlbumCreditGrid, AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
@@ -101,7 +102,7 @@ export function CreditGrid({
                             {cell ? (
                               <span
                                 // the cell's width to point at or tap, the dot small inside it
-                                data-tip={`${cell.roles.join(", ")} · ${t.title}`}
+                                data-tip={`${cell.roles.join(", ")}${FACT_SEP}${t.title}`}
                                 className="tip-top inline-grid h-[18px] w-[22px] place-items-center align-middle"
                                 data-liner-credit-on={i}
                               >

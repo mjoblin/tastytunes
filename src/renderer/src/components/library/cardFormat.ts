@@ -1,4 +1,11 @@
-import { albumFormat, formatLabel, type MediaFormat, type MediaNode } from "@shared/model";
+import {
+  albumFormat,
+  formatLabel,
+  MONO_SEP,
+  type MediaFormat,
+  type MediaNode,
+} from "@shared/model";
+import { listed } from "@shared/listed";
 import { fileQuality, type SignalQuality } from "@/lib/format";
 
 /** formatLabel's dot with THIN spaces (the gap either side of the dot in "FLAC · 24/96" read
@@ -46,15 +53,11 @@ export function cardFormat(tracks: ReadonlyArray<Pick<MediaNode, "format">>): Ca
   if (label === "mixed formats") {
     const counts = new Map<string, number>();
     for (const f of formats) {
-      const l = formatLabel(f)?.replace(" · ", " ");
+      const l = formatLabel(f)?.replace(MONO_SEP, " ");
       if (l) counts.set(l, (counts.get(l) ?? 0) + 1);
     }
     const named = [...counts.entries()].sort((x, y) => y[1] - x[1]).map(([l]) => l);
-    const list =
-      named.length > 1
-        ? `${named.slice(0, -1).join(", ")} and ${named[named.length - 1]}`
-        : named[0];
-    return { quality: null, label, tip: `Mixed formats: ${list}` };
+    return { quality: null, label, tip: `Mixed formats: ${listed(named)}` };
   }
   const f = formats.find((x) => formatLabel(x) === label);
   if (!f) return { quality: null, label: null, tip: null };
@@ -62,7 +65,7 @@ export function cardFormat(tracks: ReadonlyArray<Pick<MediaNode, "format">>): Ca
   const ch = channelsOf(f);
   return {
     quality,
-    label: [label.replace(" · ", TIGHT_SEP), ch].filter(Boolean).join(TIGHT_SEP),
+    label: [label.replace(MONO_SEP, TIGHT_SEP), ch].filter(Boolean).join(TIGHT_SEP),
     tip: `${wordsOf(f)}${quality === "hires" ? ", hi-res" : ""}`,
   };
 }
