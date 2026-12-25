@@ -547,6 +547,45 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** Whose new releases the Library shows (0.19.0): the artists played most, every artist played or in
+ *  the library, or the ones ListenBrainz's listeners play most. */
+export const RELEASES_BY = ["most", "all", "popular"] as const;
+export type ReleasesBy = (typeof RELEASES_BY)[number];
+/** The plays that make an artist one of the most played. */
+export const MOST_PLAYED_FROM = 10;
+
+/** An album or an EP just out, or on its way (main/lookups/newReleases). */
+export interface NewRelease {
+  /** The release group's id. */
+  id: string;
+  title: string;
+  /** Its artist credit, as MusicBrainz has it. */
+  artist: string;
+  /** The artist's MusicBrainz id, where the credit is one artist's. */
+  artistId: string | null;
+  /** The day it comes out ("2026-12-25"). */
+  date: string;
+  /** Out by today, on this computer's calendar. */
+  out: boolean;
+  ep: boolean;
+  /** The library copy's cover, else (Missing album art on) the Cover Art Archive's; null for none. */
+  cover: string | null;
+  /** The library's copy, when it has one. */
+  copy: ArtistAlbum["copy"];
+  /** Its place by its artist, the most played (or most popular) first, the ones out and the ones
+   *  coming counted together. */
+  place: number;
+}
+
+export interface NewReleases {
+  /** Whose they are: as asked, or the one picked for an ask that left it open. */
+  by: ReleasesBy;
+  /** Out in the last 30 days, the most played (or most popular) artist's first. */
+  out: NewRelease[];
+  /** On their way, the soonest first. */
+  coming: NewRelease[];
+}
+
 /** Who made a picture and under which license (0.18.0, Liner Notes step 5), as its file's page on
  *  Wikimedia Commons says; either may be missing. */
 export interface PictureCredit {

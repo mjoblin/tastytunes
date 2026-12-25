@@ -1,4 +1,10 @@
-import { ALBUM_KINDS, DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
+import {
+  ALBUM_KINDS,
+  DISPLAY_TEXT_SIZES,
+  RELEASES_BY,
+  type AppSettings,
+  type ReleasesBy,
+} from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
 import { isTouchScreen } from "@/lib/touchScreen";
@@ -51,7 +57,8 @@ export type OwnKey = keyof typeof OWN;
 
 /** The Library's views on a screen (display/PageLibrary), and the orders each offers there: the
  *  window's own, less those a screen has no facts for (the analysis's and the listening record's). */
-export type LibraryTab = "artists" | "albums";
+export const LIBRARY_TABS = ["artists", "albums", "releases"] as const;
+export type LibraryTab = (typeof LIBRARY_TABS)[number];
 export const LIBRARY_ALBUM_SORTS = ["artist", "title", "added", "year"] as const;
 export const LIBRARY_ARTIST_SORTS = ["name", "added"] as const;
 export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
@@ -77,7 +84,9 @@ const HERE = {
   // off here
   sheetBar: isBool,
   // and its Library's view and orders (display/PageLibrary)
-  libraryTab: (v: unknown) => v === "artists" || v === "albums",
+  libraryTab: (v: unknown) => LIBRARY_TABS.some((t) => t === v),
+  // whose new releases it shows (0.19.0)
+  libraryReleasesBy: (v: unknown) => RELEASES_BY.some((b) => b === v),
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
   // and each view as rows or cards
@@ -104,6 +113,7 @@ type Here = {
   /** The controls along the foot of the screens over the page (display/sheetBar). */
   sheetBar?: boolean;
   libraryTab?: LibraryTab;
+  libraryReleasesBy?: ReleasesBy;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
   libraryAlbumsView?: ListView;
@@ -262,6 +272,8 @@ export function keepSheetBar(on: boolean): void {
  *  last chosen here, else Albums by artist and Artists by name, both as cards. */
 export function libraryView(): {
   tab: LibraryTab;
+  /** Whose new releases; null until chosen here. */
+  releasesBy: ReleasesBy | null;
   albums: LibraryAlbumSort;
   artists: LibraryArtistSort;
   albumsView: ListView;
@@ -270,6 +282,7 @@ export function libraryView(): {
   const h = here();
   return {
     tab: h.libraryTab ?? "albums",
+    releasesBy: h.libraryReleasesBy ?? null,
     albums: h.libraryAlbumsSort ?? "artist",
     artists: h.libraryArtistsSort ?? "name",
     albumsView: h.libraryAlbumsView ?? "cards",
@@ -282,6 +295,7 @@ export function keepLibraryView(
     Pick<
       Here,
       | "libraryTab"
+      | "libraryReleasesBy"
       | "libraryAlbumsSort"
       | "libraryArtistsSort"
       | "libraryAlbumsView"

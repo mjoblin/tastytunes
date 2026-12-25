@@ -10,6 +10,7 @@ import { useIndexDoors } from "@/components/library/useIndexDoors";
 import { useDoorArt } from "@/components/library/useDoorArt";
 import { AlbumsArt, ArtistsArt, TracksArt } from "@/components/library/DoorArt";
 import { RecentlyAddedShelf } from "@/components/library/RecentlyAddedShelf";
+import { NewReleasesShelf } from "@/components/library/NewReleasesShelf";
 import { CARD_HOVER, CARD_TRANSITION } from "@/lib/cardHover";
 import { useListKeys } from "@/hooks/useListKeys";
 import { KeyedList } from "@/components/controls/KeyedList";
@@ -226,6 +227,7 @@ export function LibraryRoot({
           }}
         />
       )}
+      <NewReleasesShelf seeAll={() => openLens("releases")} />
       {(["servers", "usb"] as const).map((kind) => {
         const group = shownServers.filter((s) => (kind === "usb") === s.isStreamer);
         if (group.length === 0) return null;

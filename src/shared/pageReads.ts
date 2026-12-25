@@ -1,5 +1,6 @@
 import type { InvokeMethod, TastyTunesApi } from "./ipc";
 import { isMbid } from "./mbid";
+import { RELEASES_BY } from "./model";
 
 /**
  * A SECOND SCREEN'S READS, ONE TABLE (0.18.0): the Liner Notes screen's and the Gallery's questions
@@ -71,6 +72,7 @@ const albumRef: Check = (v) =>
   record({ album: record({ serverUdn: text, id: text }) })(v) || record({ playing: trackQuery })(v);
 /** Which album its notes are asked of: a copy, or a missing album's release group. */
 const notesRef: Check = (v) => record({ group: isMbid })(v) || albumRef(v);
+const releasesBy: Check = (v) => RELEASES_BY.some((b) => b === v);
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
 /** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
@@ -179,6 +181,14 @@ const ROWS = {
   listeningYear: { cost: "held", listening: true, refresh: null, args: [year] },
   listeningYears: { cost: "held", listening: true, refresh: null, args: [] },
   mediaIndexPools: { cost: "held", listening: false, refresh: null, args: [], index: true },
+  // the new releases by the artists played are the listening record's; the popular ones anyone's
+  newReleases: {
+    cost: "counted",
+    listening: true,
+    refresh: null,
+    args: [maybe(releasesBy)],
+  },
+  popularReleases: { cost: "counted", listening: false, refresh: null, args: [] },
   pictureCredit: { cost: "counted", listening: false, refresh: null, args: [text] },
   playStats: { cost: "held", listening: true, refresh: null, args: [] },
   // the station directory, for a second screen's Radio, behind the window's own switch

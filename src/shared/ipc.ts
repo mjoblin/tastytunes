@@ -88,6 +88,8 @@ import type {
   AlbumVersions,
   AlbumOfGroup,
   ArtistAlbum,
+  NewReleases,
+  ReleasesBy,
   ArtistInfluences,
   ArtistTie,
   CreditArtist,
@@ -609,6 +611,14 @@ export interface TastyTunesApi {
   /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
    *  NotesUnanswered when MusicBrainz didn't answer. */
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
+  /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
+   *  artists played most, by every artist played or in the library, or by the most popular ones;
+   *  null leaves it to main, which picks the ones that suit. Null with New releases off,
+   *  NotesUnanswered when ListenBrainz didn't answer. */
+  newReleases(by: ReleasesBy | null): Promise<NewReleases | NotesUnanswered | null>;
+  /** The popular artists' alone, which say nothing of who is asking: what a second screen the owner
+   *  hasn't allowed is shown. */
+  popularReleases(): Promise<NewReleases | NotesUnanswered | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
@@ -946,6 +956,8 @@ export const IPC = {
   soundsLike: "tt:soundsLike",
   albumOfGroup: "tt:albumOfGroup",
   artistAlbums: "tt:artistAlbums",
+  newReleases: "tt:newReleases",
+  popularReleases: "tt:popularReleases",
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
   memberBands: "tt:memberBands",

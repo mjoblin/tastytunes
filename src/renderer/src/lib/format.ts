@@ -77,6 +77,13 @@ export function fmtDayBucket(at: number, now: number = Date.now()): string {
   return new Date(at).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 }
 
+/** A calendar day ("2026-12-25"), as the month and the day; it is that day wherever it is read, so
+ *  no time zone moves it. */
+export function fmtCalendarDay(date: string): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "long", day: "numeric" });
+}
+
 /** When an album arrived, for a card's note (0.13.0, Recently added): "Added today", "Added
  *  yesterday", a weekday inside the week, then the date, in the day buckets' words. */
 export function fmtAdded(at: number, now: number = Date.now()): string {

@@ -108,7 +108,7 @@ export interface LibrarySpot {
   query: string;
   searchNow: { query: string; items: MediaNode[]; total: number } | null;
   crossNow: { query: string; groups: MediaSearchAllGroup[] } | null;
-  lens: "albums" | "artists" | "tracks" | null;
+  lens: "albums" | "artists" | "tracks" | "releases" | null;
   /** The artist page open over the Artists lens (2026-10-11), by name. */
   artist?: string | null;
 }
