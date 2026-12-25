@@ -6,7 +6,7 @@ import {
   type MediaNode,
   type MediaServerProfile,
 } from "@shared/model";
-import { drTone } from "@/components/media/Waveform";
+import { drTone } from "@/lib/drTone";
 import type { StreamInfo } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
@@ -173,7 +173,7 @@ export function trackFormatRows(
     [
       "Dynamic range",
       dr != null && dr > 0 ? (
-        <span style={{ color: drTone(dr).tone }} data-info-dr>
+        <span style={{ color: drTone(dr).ink }} data-info-dr>
           {`DR${dr}${FACT_SEP}${drTone(dr).word}`}
         </span>
       ) : null,
