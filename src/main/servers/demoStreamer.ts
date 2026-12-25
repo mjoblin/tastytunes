@@ -973,6 +973,9 @@ function buildDemo(host: string): {
     })();
   }
 
+  /** A skip on its way: the queue entry it is headed for, and the controls to give back. */
+  let skip: { to: number; controls: unknown; timer: NodeJS.Timeout } | null = null;
+
   // Move the playing track by ±1 and push updated state, so Next/Prev (and
   // "end of track" sleep timers) work in the demo. Queue mode only.
   // Advance by POSITION, as the device walks the list (a moved entry is
@@ -982,38 +985,70 @@ function buildDemo(host: string): {
   function advanceTrack(delta: number, push: (path: string) => void): void {
     const ps = DATA["/zone/play_state"];
     const items = (DATA["/queue/list"] as { items?: QueueItem[] }).items ?? [];
-    const cur = (ps.queue_id as number | null) ?? PLAYING_QUEUE_ID;
+    const cur = skip?.to ?? (ps.queue_id as number | null) ?? PLAYING_QUEUE_ID;
     const curIdx = items.findIndex((it) => it.id === cur);
     const nextItem = curIdx >= 0 ? items[curIdx + (delta > 0 ? 1 : -1)] : undefined;
     if (!nextItem) return;
     const md = nextItem.metadata as { title?: string; art_url?: string; duration?: number };
-    DATA["/zone/play_state"] = {
-      ...ps,
-      position: 0,
-      queue_index: nextItem.position,
-      queue_id: nextItem.id,
-      metadata: { ...(ps.metadata as Dict), ...nextItem.metadata, playback_source: "punnet" },
-    };
-    DATA["/zone/play_state/position"] = { position: 0 };
     const np = DATA["/zone/now_playing"];
-    DATA["/zone/now_playing"] = {
-      ...np,
-      display: {
-        ...(np.display as Dict),
-        line1: md.title,
-        art_url: md.art_url,
-        progress: { position: 0, duration: md.duration },
-      },
-      queue: { ...(np.queue as Dict), position: nextItem.position },
+    const land = (state: unknown, controls: unknown): void => {
+      DATA["/zone/play_state"] = {
+        ...ps,
+        state,
+        position: 0,
+        queue_index: nextItem.position,
+        queue_id: nextItem.id,
+        metadata: { ...(ps.metadata as Dict), ...nextItem.metadata, playback_source: "punnet" },
+      };
+      DATA["/zone/play_state/position"] = { position: 0 };
+      DATA["/zone/now_playing"] = {
+        ...np,
+        controls,
+        display: {
+          ...(np.display as Dict),
+          line1: md.title,
+          art_url: md.art_url,
+          progress: { position: 0, duration: md.duration },
+        },
+        queue: { ...(np.queue as Dict), position: nextItem.position },
+      };
+      DATA["/queue/list"] = {
+        ...DATA["/queue/list"],
+        play_postition: nextItem.position,
+        play_id: nextItem.id,
+      };
+      push("/zone/play_state");
+      push("/zone/play_state/position");
+      push("/zone/now_playing");
     };
-    DATA["/queue/list"] = {
-      ...DATA["/queue/list"],
-      play_postition: nextItem.position,
-      play_id: nextItem.id,
-    };
+    if (ps.state !== "play" && !skip) return land(ps.state, np.controls);
+    // A SKIP WHILE PLAYING passes through about 450 ms of buffering, as the streamer's does: the old
+    // title first, then the new, the pause, play and seek controls away until it plays. One more
+    // skip on the way goes on from where the last was headed.
+    if (skip) clearTimeout(skip.timer);
+    const controls = skip ? skip.controls : np.controls;
+    const trimmed = (Array.isArray(controls) ? (controls as string[]) : []).filter(
+      (k) => k !== "pause" && k !== "play_pause" && k !== "seek",
+    );
+    DATA["/zone/play_state"] = { ...ps, state: "buffering" };
+    DATA["/zone/now_playing"] = { ...np, controls: trimmed };
     push("/zone/play_state");
-    push("/zone/play_state/position");
     push("/zone/now_playing");
+    const then = (ms: number, run: () => void): void => {
+      skip = { to: nextItem.id, controls, timer: setTimeout(run, ms) };
+    };
+    then(150, () => {
+      const now = DATA["/zone/play_state"];
+      skip = null;
+      if (now.queue_id !== ps.queue_id) return; // another play since, which wins
+      if (now.state !== "buffering") return land(now.state, controls); // a pause on the way
+      land("buffering", trimmed);
+      then(300, () => {
+        const at = DATA["/zone/play_state"];
+        skip = null;
+        if (at.state === "buffering" && at.queue_id === nextItem.id) land("play", controls);
+      });
+    });
   }
 
   function attachWs(wss: WebSocketServer): void {

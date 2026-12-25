@@ -97,6 +97,41 @@ interface NowPlaying {
   queue?: { position?: number | null };
 }
 
+describe("startDemoStreamer: a skip while playing", () => {
+  it("buffers on the old title, then the new, then plays it, and a second skip on the way counts", async () => {
+    const host = await startDemoStreamer();
+    const frames: PlayState[] = [];
+    const ws = new WebSocket(`ws://${host}/smoip`);
+    await new Promise((resolve) => ws.once("open", resolve));
+    ws.on("message", (raw) => {
+      const f = JSON.parse(String(raw)) as { path?: string; params?: { data?: unknown } };
+      if (f.path === "/zone/play_state") frames.push(f.params?.data as PlayState);
+    });
+    const send = (path: string, params: object): void => ws.send(JSON.stringify({ path, params }));
+    const settled = (n: number): Promise<PlayState | undefined> =>
+      until(
+        () => frames.at(-1),
+        (p) => p?.state === "play" && frames.length >= n,
+      );
+    send("/zone/play_state", { update: 1 });
+    const was = await settled(1);
+    frames.length = 0;
+    send("/zone/play_control", { skip_track: 1 });
+    const next = await settled(3);
+    expect(frames.map((p) => p.state)).toEqual(["buffering", "buffering", "play"]);
+    expect(frames[0].metadata?.title).toBe(was?.metadata?.title);
+    expect(frames[1].metadata?.title).toBe(next?.metadata?.title);
+    expect(next?.metadata?.title).not.toBe(was?.metadata?.title);
+    frames.length = 0;
+    send("/zone/play_control", { skip_track: -1 });
+    send("/zone/play_control", { skip_track: 1 });
+    const back = await settled(3);
+    expect(back?.metadata?.title).toBe(next?.metadata?.title);
+    ws.close();
+    stopDemoStreamer();
+  });
+});
+
 describe("startDemoStreamer: the disc", () => {
   let host: string;
   let socket: { ws: WebSocket; seen: Map<string, unknown> };
