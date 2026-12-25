@@ -724,11 +724,12 @@ function libraryNames(): Set<string> {
 function relatedTies<T extends { name: string; mbid?: string | null }>(
   list: readonly T[],
   library: ReadonlySet<string>,
-): Array<T & { inLibrary: boolean }> {
+): Array<T & { inLibrary: boolean; namesake: boolean }> {
   const marked = list.map((t) => {
-    if (!library.has(nameKey(t.name))) return { ...t, inLibrary: false };
+    if (!library.has(nameKey(t.name))) return { ...t, inLibrary: false, namesake: false };
     const known = t.mbid ? knownArtistId(t.name) : null;
-    return { ...t, inLibrary: !known || known === t.mbid };
+    const inLibrary = !known || known === t.mbid;
+    return { ...t, inLibrary, namesake: !inLibrary };
   });
   return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
 }

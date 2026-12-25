@@ -455,6 +455,8 @@ export interface CreditArtist {
 export interface ArtistTie {
   name: string;
   inLibrary: boolean;
+  /** Another act by the name of one the library has (main's relatedTies). */
+  namesake?: boolean;
   mbid?: string | null;
   image?: string | null;
 }
@@ -519,14 +521,17 @@ export interface DiscogsPressing {
   readAt: number;
 }
 
-/** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
- *  its release group, and the library's copy of it when the library has one. */
 /** What kind of album MusicBrainz files a release group as, by its secondary types: a studio album
  *  has none; a live compilation is live; anything else MusicBrainz names (a soundtrack, a remix
  *  album, a mixtape) is other. */
 export const ALBUM_KINDS = ["studio", "live", "compilation", "demo", "other"] as const;
 export type AlbumKind = (typeof ALBUM_KINDS)[number];
 
+/** The longest discography read, in albums: an artist with more has none shown, and a line says so. */
+export const DISCOGRAPHY_MAX = 300;
+
+/** One of an artist's albums as MusicBrainz lists their discography (0.18.0, Liner Notes step 4):
+ *  its release group, and the library's copy of it when the library has one. */
 export interface ArtistAlbum {
   /** The release group's id. */
   id: string;

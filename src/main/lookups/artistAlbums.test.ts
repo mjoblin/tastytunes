@@ -284,8 +284,16 @@ describe("artistAlbums", () => {
         });
       },
     };
-    expect(await artistAlbums("Most Prolific", deps)).toBeNull();
+    // none to show, told from an artist with none (null), now and from what is kept
+    expect(await artistAlbums("Most Prolific", deps)).toEqual([]);
+    expect(await artistAlbums("Most Prolific", deps)).toEqual([]);
     expect(asked).toBe(1);
+    const none = {
+      ...deps,
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(78)}`),
+      ask: (): Promise<Fetched> => Promise.resolve(listing()),
+    };
+    expect(await artistAlbums("Nothing Out", none)).toBeNull();
   });
 
   it("is nothing for an artist MusicBrainz doesn't know", async () => {

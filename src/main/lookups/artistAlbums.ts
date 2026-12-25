@@ -2,7 +2,7 @@ import { nameKey } from "@shared/keys";
 import { yearOf } from "@shared/dates";
 import { mbIdIn } from "@shared/mbid";
 import { albumCoreKey } from "@shared/songNotes";
-import { isCompilation } from "@shared/model";
+import { DISCOGRAPHY_MAX, isCompilation } from "@shared/model";
 import type {
   AlbumCopy,
   AlbumKind,
@@ -57,6 +57,8 @@ export function albumKind(secondary: readonly string[] | null | undefined): Albu
 interface Kept {
   rows: GroupRow[];
   at: number;
+  /** MusicBrainz lists more than are read (PAGES), so no rows are held. */
+  tooMany?: true;
 }
 
 /** How long a listing stands before it is asked again: an artist releases, and an album bought
@@ -64,7 +66,10 @@ interface Kept {
 const LISTING_STANDS_MS = 30 * 24 * 60 * 60 * 1000;
 /** Pages of a listing read at most, a hundred each: past them, nothing is said of what's missing
  *  (a count over part of a listing would be wrong). */
-const PAGES = 3;
+const PAGES = DISCOGRAPHY_MAX / 100;
+/** The answer for an artist with more than that, told from one with none by being this very list. */
+const TOO_MANY: GroupRow[] = [];
+const rowsKept = (kept: Kept): GroupRow[] => (kept.tooMany ? TOO_MANY : kept.rows);
 
 // 3 (0.18.0): each row keeps its kind and MusicBrainz's note, so a listing kept before is asked
 // again once
@@ -124,14 +129,14 @@ async function rowsOf(
   const listing = kind === "album" ? artistAlbumsUrl : artistSinglesUrl;
   const kept = cache.get(key);
   if (kept === null) return null;
-  if (kept && Date.now() - kept.at < LISTING_STANDS_MS) return kept.rows;
+  if (kept && Date.now() - kept.at < LISTING_STANDS_MS) return rowsKept(kept);
   const pending = asking.get(key);
   if (pending) return pending;
   const p = (async (): Promise<GroupRow[] | null | undefined> => {
     const bodies: unknown[] = [];
     for (let page = 0; page < PAGES; page++) {
       const got = await ask(listing(id, page * 100), true);
-      if (got.kind === "error") return kept?.rows;
+      if (got.kind === "error") return kept && rowsKept(kept);
       if (got.kind !== "ok") {
         cache.set(key, null);
         return null;
@@ -151,8 +156,8 @@ async function rowsOf(
       }
     }
     // more than PAGES pages: what's missing can't be said truly
-    cache.set(key, { rows: [], at: Date.now() });
-    return [];
+    cache.set(key, { rows: [], at: Date.now(), tooMany: true });
+    return TOO_MANY;
   })().finally(() => asking.delete(key));
   asking.set(key, p);
   return p;
@@ -291,7 +296,8 @@ export async function libraryArtistIs(
 }
 
 /** The artist's albums in order with the library's copy of each; null when MusicBrainz knows no
- *  albums of theirs, undefined when it didn't answer (shared/model NotesUnanswered). */
+ *  albums of theirs, none at all ([]) when it lists more than DISCOGRAPHY_MAX, which the screen
+ *  says, undefined when it didn't answer (shared/model NotesUnanswered). */
 export async function artistAlbums(
   name: string,
   deps: ArtistAlbumsDeps,
@@ -302,6 +308,7 @@ export async function artistAlbums(
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch);
   if (rows === undefined) return undefined;
+  if (rows === TOO_MANY) return [];
   if (!rows?.length) return null;
   const { byGroup, byTitle } = libraryCopies(name, deps.pools(), deps.groupOf ?? matchedGroupOf);
   // a namesake's unmatched albums are no copies of theirs, whatever their titles (libraryNameOf)

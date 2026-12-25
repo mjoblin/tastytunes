@@ -21,8 +21,8 @@ import { logoVerdict } from "./logoVerdict";
  * (P154, a file on Wikimedia Commons, at the thumbnail address the Commons API gives for it at a
  * standard width, a PNG even for the many that are SVGs). Asked
  * only when someone looks (the artist's page or the Artist tab, never the background pass), and
- * at most one picture from each source. A picture without real transparency is not shown
- * (logoVerdict); the one shown is cut to its own box and kept small, as a PNG, with a larger copy
+ * at most three pictures from fanart.tv, for one that draws, and one from Wikidata. A picture
+ * without real transparency is not shown (logoVerdict); the one shown is cut to its own box and kept small, as a PNG, with a larger copy
  * for the Gallery's artist moment (0.18.0) kept as a file of its own and handed out by its address
  * (LOGO_ART), so the cache and every answer to the artist's page stay the small mark's size. A
  * logo kept before the larger copy is asked again once, and keeps its mark whatever that finds.
@@ -104,18 +104,24 @@ async function commonsThumb(file: string): Promise<string | null | false> {
   return url && /^https?:\/\//.test(url) ? url : null;
 }
 
-/** The sources, in order: fanart.tv's best logo, then Wikidata's. Each is asked only when the one
+/** How many of fanart.tv's logos are tried for one that draws: its best can be a file with no real
+ *  transparency, or none the app reads, with a good one beside it. */
+const FANART_TRIES = 3;
+
+/** The sources, in order: fanart.tv's best logos, then Wikidata's. Each is asked only when the one
  *  before it gave nothing to draw. */
 function sources(info: ArtistInfo): Source[] {
   const mbid = mbidOf(info.musicbrainzUrl);
   const file = info.wikidataFacts?.logo;
+  // asked once for all its tries, an answer that didn't come included
+  let asked: ReturnType<typeof fetchFanartLogos> | undefined;
   return [
-    async () => {
+    ...Array.from({ length: FANART_TRIES }, (_, i): Source => async () => {
       if (!mbid) return null;
-      const logos = await fetchFanartLogos(mbid);
+      const logos = await (asked ??= fetchFanartLogos(mbid));
       if (logos === null) return false;
-      return logos[0] ? { url: logos[0], source: "fanart.tv" } : null;
-    },
+      return logos[i] ? { url: logos[i], source: "fanart.tv" } : null;
+    }),
     async () => {
       if (!file) return null;
       const url = await commonsThumb(file);

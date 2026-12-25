@@ -1,6 +1,6 @@
 import { Fragment, useMemo } from "react";
 import { Disc3 } from "lucide-react";
-import type { AlbumKind, ArtistAlbum } from "@shared/model";
+import { DISCOGRAPHY_MAX, type AlbumKind, type ArtistAlbum } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
@@ -62,7 +62,16 @@ export function ArtistRun({
         <UnansweredNote again={unanswered === "again"} what="The discography" />
       </section>
     );
-  if (!albums?.length) return null;
+  if (!albums) return null;
+  if (albums.length === 0)
+    return (
+      <section className="flex flex-col gap-3 pt-2" data-liner-run-too-many>
+        <div className="microlabel text-dim">Discography</div>
+        <p className="text-[12.5px] leading-snug text-faint">
+          MusicBrainz lists more than {DISCOGRAPHY_MAX} albums, too many to show here.
+        </p>
+      </section>
+    );
   // the shelf: the kinds chosen, and every album the library has whatever its kind
   const list = albums.filter((a) => shown.includes(a.kind) || a.copy != null);
   // the count: of the kinds chosen

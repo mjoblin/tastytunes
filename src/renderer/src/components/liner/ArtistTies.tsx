@@ -112,7 +112,12 @@ export function ArtistTies({
               beside ? "w-[244px] flex-row gap-3" : "w-[76px] flex-col gap-1.5",
             )}
           >
-            <TieFace name={t.name} image={t.image ?? null} inLibrary={t.inLibrary} />
+            <TieFace
+              name={t.name}
+              image={t.image ?? null}
+              inLibrary={t.inLibrary}
+              namesake={t.namesake === true}
+            />
             <span className={cx("flex min-w-0 flex-col gap-1", beside ? "flex-1 pt-1" : "w-full")}>
               <span
                 className={cx(
@@ -160,12 +165,16 @@ function TieFace({
   name,
   image,
   inLibrary,
+  namesake,
 }: {
   name: string;
   image: string | null;
   inLibrary: boolean;
+  /** Another act by the name of one in the library, whose photo the app keeps by that name: never
+   *  worn here. */
+  namesake: boolean;
 }): React.JSX.Element {
-  const own = useArtistPicture(name);
+  const own = useArtistPicture(namesake ? null : name);
   return (
     <span
       className={cx(

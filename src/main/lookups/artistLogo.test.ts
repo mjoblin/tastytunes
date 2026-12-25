@@ -6,7 +6,12 @@ import type { ArtistInfo, ArtistLogo } from "@shared/model";
 
 const dir = mkdtempSync(join(tmpdir(), "tt-logo-"));
 const kept = new Map<string, ArtistLogo | null>();
-const fanart = vi.hoisted(() => ({ answer: null as string[] | null }));
+const fanart = vi.hoisted(() => ({
+  answer: null as string[] | null,
+  asks: 0,
+  pictures: false,
+  fetched: [] as string[],
+}));
 
 vi.mock("electron", () => ({
   app: { getPath: () => dir },
@@ -29,12 +34,20 @@ vi.mock("./diskCache", () => ({
 vi.mock("./fanart", () => ({
   fanartKeySaved: () => Promise.resolve(false),
   // null: fanart.tv didn't answer
-  fetchFanartLogos: () => Promise.resolve(fanart.answer),
+  fetchFanartLogos: () => {
+    fanart.asks++;
+    return Promise.resolve(fanart.answer);
+  },
   mbidOf: (u: string | null | undefined) => (u ? "mbid-1" : null),
 }));
 vi.mock("./commons", () => ({ COMMONS: "https://commons.example" }));
 vi.mock("./mb", () => ({ getJson: () => Promise.resolve({ kind: "error" }) }));
-vi.mock("./artThumbs", () => ({ fetchOriginInTurn: () => Promise.resolve(null) }));
+vi.mock("./artThumbs", () => ({
+  fetchOriginInTurn: (url: string) => {
+    fanart.fetched.push(url);
+    return Promise.resolve(fanart.pictures ? { raw: Buffer.from(url) } : null);
+  },
+}));
 
 const MARK = { src: "data:image/png;base64,AA", width: 40, height: 20, source: "fanart.tv" };
 const withMbid = { musicbrainzUrl: "https://musicbrainz.org/artist/mbid-1" } as ArtistInfo;
@@ -42,6 +55,29 @@ const withMbid = { musicbrainzUrl: "https://musicbrainz.org/artist/mbid-1" } as 
 beforeEach(() => {
   kept.clear();
   fanart.answer = null;
+  fanart.asks = 0;
+  fanart.pictures = false;
+  fanart.fetched = [];
+});
+
+describe("fanart.tv's logos, tried for one that draws", () => {
+  it("goes on to the next when the best can't be drawn, three at most, from one answer", async () => {
+    const { fetchArtistLogo } = await import("./artistLogo");
+    fanart.answer = ["https://f/1.png", "https://f/2.png", "https://f/3.png", "https://f/4.png"];
+    fanart.pictures = true;
+    expect(await fetchArtistLogo("Band", withMbid, () => true)).toBeNull();
+    expect(fanart.fetched).toEqual(fanart.answer.slice(0, 3));
+    expect(fanart.asks).toBe(1);
+    // every one of them answered, so none is settled and kept
+    expect(kept.get("band|-")).toBeNull();
+  });
+
+  it("asks once when fanart.tv doesn't answer, and settles nothing", async () => {
+    const { fetchArtistLogo } = await import("./artistLogo");
+    expect(await fetchArtistLogo("Band", withMbid, () => true)).toBeNull();
+    expect(fanart.asks).toBe(1);
+    expect(kept.has("band|-")).toBe(false);
+  });
 });
 
 describe("an artist's logo kept before its larger copy", () => {
