@@ -1,9 +1,20 @@
 import { IPC } from "@shared/ipc";
-import type { ContentRef, MediaInfoQuery, MediaQueueAction } from "@shared/model";
-import { deviceManager, streamerHost } from "../app/runtime";
+import {
+  albumStart,
+  favoriteKey,
+  type AlbumStart,
+  type ContentRef,
+  type FavoriteAct,
+  type FavoriteMedia,
+  type MediaInfoQuery,
+  type MediaItemAction,
+} from "@shared/model";
+import { deviceManager, streamerHost, streamerPlayer } from "../app/runtime";
 import { broadcastSettings } from "../app/broadcast";
 import { getSettings, updateSettings } from "../data/persist";
+import { playAlbum } from "../media/albumPlay";
 import { withCurrentIds } from "../media/currentIds";
+import { actOnFavorite } from "../media/favoriteAct";
 import * as mediaIndex from "../media/mediaIndex";
 import { lookupMediaInfo } from "../media/mediaInfo";
 import { listRecentCandidates } from "../media/recentList";
@@ -73,21 +84,43 @@ export function registerMediaIpc(): void {
       _e,
       serverUdn: string,
       objectId: string,
-      action: MediaQueueAction,
-      playFromId?: string,
+      action: MediaItemAction,
       confirmLarge?: boolean,
     ) => {
       // awake before the ids are checked too, which can browse the streamer's own drive (the
       // queue write itself wakes it in any case: DeviceManager.queueAdd)
       await deviceManager.ensureAwake();
       const opts = { confirmLarge: confirmLarge === true };
-      return withCurrentIds(streamerHost, serverUdn, objectId, playFromId, (id, from) =>
-        deviceManager.queueAdd(serverUdn, id, action, from, opts),
+      return withCurrentIds(streamerHost, serverUdn, objectId, (id) =>
+        deviceManager.queueAdd(serverUdn, id, action, undefined, opts),
       );
     },
   );
+  handle(
+    IPC.mediaAlbumPlay,
+    (
+      _e,
+      serverUdn: string,
+      objectId: string,
+      opts?: { from?: AlbumStart; titlePath?: string[] },
+      confirmLarge?: boolean,
+    ) => {
+      const from = opts?.from;
+      return playAlbum(streamerPlayer(), serverUdn, objectId, {
+        pick: from && ((tracks) => albumStart(tracks, from)),
+        titlePath: opts?.titlePath,
+        confirmLarge: confirmLarge === true,
+      });
+    },
+  );
+  handle(IPC.favoriteAct, (_e, fav: FavoriteMedia, act: FavoriteAct, confirmLarge?: boolean) =>
+    actOnFavorite(streamerPlayer(), fav, act, {
+      confirmLarge: confirmLarge === true,
+      heal: (patch) => void deviceManager.collections.favoriteUpdate(favoriteKey(fav), patch),
+    }),
+  );
   handle(IPC.mediaPresetSave, (_e, serverUdn: string, objectId: string, slot: number) =>
-    withCurrentIds(streamerHost, serverUdn, objectId, undefined, (id) =>
+    withCurrentIds(streamerHost, serverUdn, objectId, (id) =>
       presetSave(streamerHost(), serverUdn, id, slot),
     ),
   );

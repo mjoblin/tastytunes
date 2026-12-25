@@ -49,6 +49,11 @@ import type {
   DiscoveredDevice,
   DiscTracks,
   Favorite,
+  FavoriteAct,
+  FavoriteActed,
+  FavoriteMedia,
+  AlbumPlayed,
+  AlbumStart,
   FirmwareStatus,
   FrameEntry,
   LogEntry,
@@ -58,7 +63,7 @@ import type {
   MediaIndexPools,
   MediaIndexStatus,
   MediaNode,
-  MediaQueueAction,
+  MediaItemAction,
   MediaSearchAllGroup,
   MediaServerInfo,
   MissedSchedule,
@@ -762,8 +767,9 @@ export interface TastyTunesApi {
   favoriteAdd(fav: Favorite): Promise<Favorite[]>;
   /** Remove a favorite by its favoriteKey; resolves to the new list. */
   favoriteRemove(key: string): Promise<Favorite[]>;
-  /** Patch a favorite in place (objectId healing after a search resolve). */
-  favoriteUpdate(key: string, patch: Partial<Favorite>): Promise<Favorite[]>;
+  /** A media favorite found, by its id or by its content, and acted on (main/media/favoriteAct);
+   *  its heart holds the id it was found under. A large album rejects as mediaQueueAdd does. */
+  favoriteAct(fav: FavoriteMedia, act: FavoriteAct, confirmLarge?: boolean): Promise<FavoriteActed>;
   /** Stored playlists. Writes return the whole list, like the favorites verbs —
    *  except create, which returns the CREATED playlist: its stored name may
    *  have been uniquified, so reporting the outcome (toast text, an MCP reply
@@ -808,10 +814,19 @@ export interface TastyTunesApi {
   mediaQueueAdd(
     serverUdn: string,
     objectId: string,
-    action: MediaQueueAction,
-    playFromId?: string,
+    action: MediaItemAction,
     confirmLarge?: boolean,
   ): Promise<void>;
+  /** The queue replaced with an album, playing from its first track or the one named
+   *  (main/media/albumPlay): the one way a window plays an album. `titlePath` is the titles that
+   *  lead to it from the server's root, for one no index holds. A large album rejects as
+   *  mediaQueueAdd does. */
+  mediaAlbumPlay(
+    serverUdn: string,
+    objectId: string,
+    opts?: { from?: AlbumStart; titlePath?: string[] },
+    confirmLarge?: boolean,
+  ): Promise<AlbumPlayed>;
   /** Save a browsed item to a preset slot (1-99). */
   mediaPresetSave(serverUdn: string, objectId: string, slot: number): Promise<void>;
   /** What a preset slot last played on the connected streamer, by the listening record: the
@@ -999,7 +1014,7 @@ export const IPC = {
   recentsRestore: "tt:recentsRestore",
   favoriteAdd: "tt:favoriteAdd",
   favoriteRemove: "tt:favoriteRemove",
-  favoriteUpdate: "tt:favoriteUpdate",
+  favoriteAct: "tt:favoriteAct",
   playlistCreate: "tt:playlistCreate",
   playlistRename: "tt:playlistRename",
   playlistDelete: "tt:playlistDelete",
@@ -1029,6 +1044,7 @@ export const IPC = {
   mediaSearchAll: "tt:mediaSearchAll",
   mediaIndexPools: "tt:mediaIndexPools",
   mediaQueueAdd: "tt:mediaQueueAdd",
+  mediaAlbumPlay: "tt:mediaAlbumPlay",
   mediaPresetSave: "tt:mediaPresetSave",
   presetLastAlbum: "tt:presetLastAlbum",
   contentResolve: "tt:contentResolve",

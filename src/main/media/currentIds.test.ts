@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import type { MediaIndexPools, MediaNode, MediaServerInfo } from "@shared/model";
 
 // An id in hand, before and after its server gave everything new ones.
 const node = (id: string, title: string, over: Partial<MediaNode> = {}): MediaNode =>
@@ -10,21 +10,24 @@ const pool = (albums: MediaNode[], tracks: MediaNode[] = []): MediaIndexPools =>
 let kept: MediaIndexPools[] = [];
 let now: MediaIndexPools[] = [];
 let rebuilt = false;
+let server: Pick<MediaServerInfo, "isStreamer" | "searchable"> | null = null;
 const currentIdFor = vi.fn<(host: string, udn: string, id: string) => Promise<string | null>>();
 vi.mock("./mediaIndex", () => ({
   pools: () => now,
   poolsKept: () => kept,
   revalidate: () => Promise.resolve(rebuilt),
+  serverKnown: () => server,
   currentIdFor: (host: string, udn: string, id: string) => currentIdFor(host, udn, id),
 }));
 class ObjectGoneError extends Error {}
 vi.mock("./upnpBrowser", () => ({ ObjectGoneError }));
-const { freshObjectId, withCurrentIds } = await import("./currentIds");
+const { freshObjectId, idForPlay, withCurrentIds } = await import("./currentIds");
 
 beforeEach(() => {
   kept = [pool([node("a1", "One"), node("a2", "Two")])];
   now = [pool([node("b2", "two "), node("b1", "One")])];
   rebuilt = true;
+  server = null;
   currentIdFor.mockReset();
 });
 
@@ -50,28 +53,41 @@ describe("an id asked about before it is used", () => {
   });
 });
 
+describe("the id a play starts from", () => {
+  it("is asked about first on the streamer's own drive, where an old id can name another album", async () => {
+    server = { isStreamer: true, searchable: false };
+    expect(await idForPlay("h", "drive", "a2")).toEqual({ id: "b2" });
+    now = [pool([])];
+    expect(await idForPlay("h", "drive", "a2")).toEqual({ gone: "Two" });
+  });
+
+  it("is used as it is anywhere else, so a play never waits out an index", async () => {
+    server = { isStreamer: false, searchable: true };
+    expect(await idForPlay("h", "nas", "a2")).toEqual({ id: "a2" });
+    server = null;
+    expect(await idForPlay("h", "nas", "a2")).toEqual({ id: "a2" });
+  });
+});
+
 describe("a play whose id its server says is gone", () => {
-  const act = vi.fn<(id: string, from?: string) => Promise<string>>();
+  const act = vi.fn<(id: string) => Promise<string>>();
   beforeEach(() => {
     act.mockReset();
-    act.mockImplementation((id, from) =>
-      id.startsWith("a")
-        ? Promise.reject(new ObjectGoneError(id))
-        : Promise.resolve(`${id} ${from}`),
+    act.mockImplementation((id) =>
+      id.startsWith("a") ? Promise.reject(new ObjectGoneError(id)) : Promise.resolve(id),
     );
   });
-  const go = (from?: string): Promise<string> =>
-    withCurrentIds(() => "h", "drive", "a1", from, act);
+  const go = (): Promise<string> => withCurrentIds(() => "h", "drive", "a1", act);
 
   it("goes once more under the current ids", async () => {
     currentIdFor.mockImplementation((_h, _u, id) => Promise.resolve(id.replace("a", "b")));
-    expect(await go("a7")).toBe("b1 b7");
+    expect(await go()).toBe("b1");
     expect(act).toHaveBeenCalledTimes(2);
   });
 
-  it("stays refused when either isn't found, and any other failure is never tried again", async () => {
-    currentIdFor.mockImplementation((_h, _u, id) => Promise.resolve(id === "a1" ? "b1" : null));
-    await expect(go("a7")).rejects.toBeInstanceOf(ObjectGoneError);
+  it("stays refused when it isn't found, and any other failure is never tried again", async () => {
+    currentIdFor.mockResolvedValue(null);
+    await expect(go()).rejects.toBeInstanceOf(ObjectGoneError);
     act.mockRejectedValue(new Error("timed out"));
     act.mockClear();
     await expect(go()).rejects.toThrow("timed out");

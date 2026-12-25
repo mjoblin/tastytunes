@@ -31,15 +31,17 @@ const h = vi.hoisted(() => ({
 
 vi.mock("./runtime", () => ({
   connectedHost: () => (h.connection.phase === "connected" ? h.connection.host : null),
-  streamerHost: () => h.connection.host,
-  deviceManager: {
-    log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
-    streamerNow: {},
+  streamerPlayer: () => ({
+    host: h.connection.host,
     ensureAwake: () => Promise.resolve(),
     queueAdd: (...args: unknown[]) => {
       h.queued.push(args);
       return Promise.resolve();
     },
+  }),
+  deviceManager: {
+    log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
+    streamerNow: {},
     get connectionNow() {
       return h.connection;
     },
@@ -92,10 +94,11 @@ vi.mock("../media/mediaIndex", () => ({
   pools: () => h.ready,
   poolsKept: () => h.kept,
   revalidate: () => Promise.resolve(false),
+  serverKnown: () => null,
 }));
 vi.mock("../media/upnpBrowser", async (importActual) => ({
   ...(await importActual<typeof import("../media/upnpBrowser")>()),
-  browseChildrenOf: () => Promise.resolve([{ id: "t1", title: "One", isContainer: false }]),
+  listContainer: () => Promise.resolve([{ id: "t1", title: "One", isContainer: false }]),
 }));
 
 const screensPath = (): string => join(app.getPath("userData"), "display-screens.json");

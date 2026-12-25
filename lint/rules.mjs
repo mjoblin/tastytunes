@@ -183,7 +183,7 @@ export const ONE_HOME = [
     // in one place
     id: "library-guarded-write",
     selector:
-      "CallExpression[callee.property.name='mediaQueueAdd']:not(CallExpression[callee.name='libraryWrite'] *)",
+      "CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/]:not(CallExpression[callee.name='libraryWrite'] *)",
     files: [String.raw`^src/renderer/src/components/library/`],
     message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
     bad: {
@@ -324,9 +324,27 @@ export const ONE_HOME = [
     },
   },
   {
+    // an album plays from its first track or a track of its own in one place, and a favorite is
+    // found by its content in one place: every surface asks those
+    id: "album-play-home",
+    selector:
+      ":matches(Literal[value='PLAY_FROM_HERE'], ImportSpecifier[imported.name='favoriteMatchesNode'])",
+    files: ["^src/main/"],
+    allow: [
+      "/media/(albumPlay|favoriteAct|upnpBrowser)\\.ts$",
+      "/servers/demoStreamer\\.ts$",
+      "\\.test\\.ts$",
+    ],
+    message: "Play an album through media/albumPlay, and find a favorite through media/favoriteAct",
+    bad: {
+      file: "src/main/app/display.ts",
+      code: "void deviceManager.queueAdd(udn, id, 'PLAY_FROM_HERE', first.id);",
+    },
+  },
+  {
     id: "tt-wrapper",
     was: "S77",
-    selector: `:matches(MemberExpression[property.name='mediaQueueAdd'][object.name='raw'], MemberExpression[property.name='mediaQueueAdd'][object.property.name='tastytunes'], Property[key.name='id'] > MemberExpression[property.name='parentId'], CallExpression[callee.property.name='mediaQueueAdd'] MemberExpression[property.name='parentId'])`,
+    selector: `:matches(MemberExpression[property.name=/^(mediaQueueAdd|mediaAlbumPlay|favoriteAct)$/]:matches([object.name='raw'], [object.property.name='tastytunes']), Property[key.name='id'] > MemberExpression[property.name='parentId'], CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/] MemberExpression[property.name='parentId'])`,
     files: [`^${R}`],
     allow: ["/api\\.ts$"],
     message: "Queue writes go through the tt wrapper, and never queue a parentId",

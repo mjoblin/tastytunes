@@ -1,0 +1,136 @@
+// A MEDIA FAVORITE, FOUND AND ACTED ON, IN ONE HOME (0.19.0: the window's Favorites and Search, a
+// second screen's Favorites and the agents' play_favorite; the window had its own).
+import {
+  copiesOf,
+  favoriteMatchesNode,
+  heartFacts,
+  nodeFacts,
+  type Favorite,
+  type FavoriteAct,
+  type FavoriteActed,
+  type FavoriteMedia,
+  type MediaServerInfo,
+} from "@shared/model";
+import { playAlbum, type AlbumPlayer } from "./albumPlay";
+import { idForPlay, withCurrentIds } from "./currentIds";
+import { searchServer } from "./mediaIndex";
+import {
+  LargeQueueError,
+  listContainer,
+  ObjectGoneError,
+  presetSave,
+  probeObject,
+  refreshServers,
+} from "./upnpBrowser";
+
+/** Where a favorite was found: under its own id on its own server, or by a search. */
+export type FavoriteFound = FavoriteActed & { by?: "id" | "search" };
+
+/**
+ * Its own server's stored id first (ids rot, so a failure is expected and falls through; a large
+ * queue's question never does). Then each server that can be searched, its own first, by content:
+ * the heart's own copy where a server holds two (0.13.0). Found on its own server under another id,
+ * the heart is told through `heal`, so the next play takes the short way; found on another server
+ * while its own is away, that copy plays and the heart stays on its own.
+ */
+export async function actOnFavorite(
+  on: AlbumPlayer,
+  fav: FavoriteMedia,
+  act: FavoriteAct,
+  opts: { confirmLarge?: boolean; heal?: (patch: Partial<Favorite>) => void } = {},
+): Promise<FavoriteFound> {
+  const servers = await refreshServers(on.host).catch((): MediaServerInfo[] => []);
+  if (servers.length === 0) return { result: "no-server" };
+  const run = (udn: string, id: string): Promise<string> =>
+    doAct(on, fav, act, udn, id, opts.confirmLarge === true);
+  const own = servers.find((s) => s.udn === fav.serverUdn);
+  if (own && fav.objectId) {
+    try {
+      const held = await idForPlay(on.host, own.udn, fav.objectId);
+      if ("id" in held) {
+        const objectId = await run(own.udn, held.id);
+        const moved = objectId !== fav.objectId;
+        if (moved) opts.heal?.({ objectId });
+        return {
+          result: moved ? "healed" : "ok",
+          by: "id",
+          serverUdn: own.udn,
+          serverName: own.name,
+          objectId,
+        };
+      }
+    } catch (e) {
+      if (e instanceof LargeQueueError) throw e;
+    }
+  }
+  const searched = servers.filter((s) => s.searchable);
+  for (const server of [
+    ...searched.filter((s) => s === own),
+    ...searched.filter((s) => s !== own),
+  ]) {
+    try {
+      const { items } = await searchServer(on.host, server.udn, fav.title);
+      const matches = items.filter((n) => favoriteMatchesNode(fav, n));
+      if (matches.length === 0) continue;
+      const found = copiesOf(heartFacts(fav), matches, nodeFacts)[0];
+      const objectId = await run(server.udn, found.id);
+      const at = { serverUdn: server.udn, serverName: server.name, objectId };
+      if (fav.serverUdn != null && fav.serverUdn !== server.udn)
+        return { result: "ok", by: "search", ...at };
+      opts.heal?.({
+        ...at,
+        artUrl: fav.artUrl ?? found.artUrl,
+        // a heart made where no length was known would otherwise show none forever
+        durationSecs: fav.durationSecs ?? found.durationSecs,
+        titlePath: null, // the way there led to the old id
+      });
+      return { result: "healed", by: "search", ...at };
+    } catch (e) {
+      if (e instanceof LargeQueueError) throw e;
+      // this server's search or its copy failed: the next one
+    }
+  }
+  return { result: "missing" };
+}
+
+/** The act on the favorite under this id, answering the id it landed on; throws when it didn't. */
+async function doAct(
+  on: AlbumPlayer,
+  fav: FavoriteMedia,
+  act: FavoriteAct,
+  udn: string,
+  id: string,
+  confirmLarge: boolean,
+): Promise<string> {
+  if (act.kind === "find") {
+    const there =
+      fav.kind === "album"
+        ? await listContainer(on.host, udn, id)
+        : await probeObject(on.host, udn, id);
+    if (there === "missing") throw new ObjectGoneError(id);
+    if (there === "unreachable") throw new Error("the media server did not answer");
+    return id;
+  }
+  if (act.kind === "play" && fav.kind === "album") {
+    const played = await playAlbum(on, udn, id, {
+      titlePath: fav.titlePath ?? undefined,
+      confirmLarge,
+    });
+    if (!played.ok) throw new ObjectGoneError(id);
+    return played.id;
+  }
+  return withCurrentIds(
+    () => on.host,
+    udn,
+    id,
+    async (at) => {
+      if (act.kind === "preset") await presetSave(on.host, udn, at, act.slot);
+      else {
+        await on.ensureAwake();
+        const action = act.kind === "play" ? "PLAY_NOW" : act.action;
+        await on.queueAdd(udn, at, action, undefined, { confirmLarge });
+      }
+      return at;
+    },
+  );
+}

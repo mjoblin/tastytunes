@@ -1030,6 +1030,44 @@ export interface MediaIndexPools {
 /** Queue-write verbs of /smoip/queue/add (semantics per vibin's reverse-engineering). */
 export type MediaQueueAction = "REPLACE" | "APPEND" | "PLAY_NEXT" | "PLAY_NOW" | "PLAY_FROM_HERE";
 
+/** What a surface may ask of the queue for one item. An album played from its start or from a
+ *  track is not among them: that is the one path of its own (main/media/albumPlay). */
+export type MediaItemAction = Exclude<MediaQueueAction, "PLAY_FROM_HERE">;
+
+/** Where on an album its play starts: a place on it as it is listed (1 the first), or one of its
+ *  tracks. */
+export type AlbumStart =
+  { place: number } | { track: Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber"> };
+
+/** What came of an album's play: started, with the id it was found under and the track it started
+ *  from (none for a container with no tracks of its own); or not, the album gone from its server
+ *  or the track not on it. */
+export type AlbumPlayed =
+  | { ok: true; id: string; from: { title: string; place: number } | null }
+  | { ok: false; why: "gone" | "no-track"; tracks: number };
+
+/**
+ * The track of an album's own listing a start names, or null. A track is found by its id, else by
+ * its title: an index's track can carry an id of another path to it. Two of one title on an album
+ * are real (a reprise, an intro on each disc), so its disc and place tell them apart.
+ */
+export function albumStart<
+  T extends Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber">,
+>(tracks: readonly T[], from: AlbumStart): T | null {
+  if ("place" in from) return tracks[from.place - 1] ?? null;
+  const { track } = from;
+  const byId = tracks.find((t) => t.id === track.id);
+  if (byId) return byId;
+  const same = tracks.filter((t) => nameKey(t.title) === nameKey(track.title));
+  const placed = same.filter((t) => trackPosition(t) === trackPosition(track));
+  return (
+    placed.find((t) => (t.discNumber ?? 1) === (track.discNumber ?? 1)) ??
+    placed[0] ??
+    same[0] ??
+    null
+  );
+}
+
 /**
  * A container verb over this many tracks asks first, from every surface (the
  * guard lives in main's queueAdd). Filed after Play from here on a search

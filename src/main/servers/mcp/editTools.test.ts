@@ -8,8 +8,9 @@ import type { ResumeOffer, Target, ToolContext } from "./toolkit";
 const through = vi.hoisted(() => ({ browsed: [] as string[], revalidated: [] as string[] }));
 const tracks = vi.hoisted(() => [] as MediaNode[]);
 vi.mock("../../data/persist", () => ({ getSettings: () => DEFAULT_SETTINGS }));
-vi.mock("../../media/upnpBrowser", () => ({
-  browseChildrenOf: (host: string) => {
+vi.mock("../../media/upnpBrowser", async (importActual) => ({
+  ...(await importActual<typeof import("../../media/upnpBrowser")>()),
+  listContainer: (host: string) => {
     through.browsed.push(host);
     return Promise.resolve(tracks);
   },
@@ -22,6 +23,7 @@ vi.mock("../../media/mediaIndex", () => ({
     through.revalidated.push(host);
     return Promise.resolve(false);
   },
+  serverKnown: () => null,
 }));
 vi.mock("../../media/resolveContent", () => ({ indexFinder: () => () => null }));
 
@@ -111,6 +113,8 @@ describe("resume_album on another streamer", () => {
     expect(other.ensureAwake).toHaveBeenCalled();
     expect(through.revalidated).toEqual(["10.0.0.9"]);
     expect(through.browsed).toEqual(["10.0.0.9"]);
-    expect(other.queueAdd).toHaveBeenCalledWith("uuid:nas", "album-1", "PLAY_FROM_HERE", "t3");
+    expect(other.queueAdd).toHaveBeenCalledWith("uuid:nas", "album-1", "PLAY_FROM_HERE", "t3", {
+      confirmLarge: false,
+    });
   });
 });

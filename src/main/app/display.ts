@@ -23,9 +23,10 @@ import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
   FACT_SEP,
   favoriteIsPlaying,
+  albumStart,
   favoriteKey,
-  orderTracks,
   playlistTotalSecs,
+  queuedFavorite,
   type AppSettings,
   type Favorite,
   type RadioStation,
@@ -61,12 +62,11 @@ import {
 } from "./broadcast";
 import { readKeptArt } from "../lookups/keptArt";
 import { volumeCeiling } from "@shared/volumeCeiling";
-import { connectedHost, deviceManager, streamerHost } from "./runtime";
+import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
 import { poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
-import { browseChildrenOf } from "../media/upnpBrowser";
-import { freshObjectId } from "../media/currentIds";
-import { actOnFavorite } from "../servers/mcp/toolkit";
+import { playAlbum } from "../media/albumPlay";
+import { actOnFavorite } from "../media/favoriteAct";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -250,7 +250,7 @@ function favoritesHere(): DisplayControl["favorites"] {
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there
  *  (the next of its copies from the playing row on) and else played now. A media favorite is found
- *  by the agents' one rule (actOnFavorite: its own copy, else by content), the heart itself never
+ *  by the one rule (media/favoriteAct: its own copy, else by content), the heart itself never
  *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
 async function playFavoriteHere(fav: Favorite): Promise<void> {
   if (fav.kind === "station") {
@@ -263,29 +263,19 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     return;
   }
   if (fav.kind === "track") {
-    const items = deviceManager.streamerNow.queue?.items ?? [];
-    const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
-      a == null || b == null || a === b;
-    const matches = items.filter(
-      (i) =>
-        i.metadata?.title === fav.title &&
-        eq(fav.artist, i.metadata?.artist) &&
-        eq(fav.album, i.metadata?.album),
+    const there = queuedFavorite(
+      fav,
+      deviceManager.streamerNow.queue?.items ?? [],
+      playingQueueId(),
     );
-    if (matches.length > 0) {
-      const at = items.findIndex((i) => i.id === playingQueueId());
-      const target = matches.find((m) => items.indexOf(m) >= at) ?? matches[0];
-      deviceManager.fire({ type: "playQueueId", queueId: target.id as number });
+    if (there?.id != null) {
+      deviceManager.fire({ type: "playQueueId", queueId: there.id });
       return;
     }
   }
-  await deviceManager.ensureAwake();
-  const got = await actOnFavorite(streamerHost(), fav, (udn, id) =>
-    fav.kind === "album"
-      ? playAlbumHere(udn, id, undefined)
-      : deviceManager.queueAdd(udn, id, "PLAY_NOW", undefined, { confirmLarge: false }),
-  );
-  if (!got) throw new Error("not found on any media server");
+  const got = await actOnFavorite(streamerPlayer(), fav, { kind: "play" });
+  if (got.result === "missing" || got.result === "no-server")
+    throw new Error("not found on any media server");
 }
 
 /** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
@@ -436,25 +426,18 @@ function sayVolume(screen: string, name: string, delta: number): void {
 }
 
 /**
- * AN ALBUM PLAYED FOR A SCREEN (0.18.0, the Liner Notes Album tab): as the agents' play_media plays
- * one, its own browse giving the ids (one rotted by a re-mounted drive found again first), from the
- * track at `from` on it or from its first; the streamer woken first, as the window's queue write
- * does; a large album's ask taken as no (a screen has nothing to confirm it with).
+ * An album of the library played from a screen, as the window plays one (media/albumPlay): from the
+ * track at `from` on it or from its first; a large album's ask taken as no (a screen has nothing to
+ * confirm it with).
  */
 async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
-  await deviceManager.ensureAwake();
-  const fresh = await freshObjectId(streamerHost(), udn, id);
-  if ("gone" in fresh) throw new Error(`${fresh.gone} was not found again on its server`);
-  const listed = await browseChildrenOf(streamerHost(), udn, fresh.id);
-  const tracks = orderTracks(
-    (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),
-  );
-  const target = tracks[(from ?? 1) - 1] ?? tracks[0];
-  if (target)
-    await deviceManager.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id, {
-      confirmLarge: false,
-    });
-  else await deviceManager.queueAdd(udn, fresh.id, "REPLACE", undefined, { confirmLarge: false });
+  const played = await playAlbum(streamerPlayer(), udn, id, {
+    pick:
+      from == null
+        ? undefined
+        : (tracks) => albumStart(tracks, { place: from }) ?? tracks[0] ?? null,
+  });
+  if (!played.ok) throw new Error("the album was not found again on its server");
 }
 
 /** A screen's verb, past the route's checks. */

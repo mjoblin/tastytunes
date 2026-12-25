@@ -11,7 +11,7 @@ import {
   nodeFacts,
   playKey,
   type MediaNode,
-  type MediaQueueAction,
+  type MediaItemAction,
   type MediaServerInfo,
   audioAnalysisKey,
 } from "@shared/model";
@@ -23,7 +23,8 @@ import {
   type FavoriteMedia,
   type FavoriteStation,
   type MediaIndexPools,
-  type PlaylistItem,
+  queuedFavorite,
+  type FavoriteAct,
 } from "@shared/model";
 import { type QueueListItem } from "@shared/smoip";
 import { tt } from "@/api";
@@ -34,7 +35,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { ContainerCard } from "@/components/library/LibraryCards";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
-import { fromFavorite, fromNode, refToPlaylistItem } from "@/lib/mediaRef";
+import { fromFavorite } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { recordPresetSaved, openRefInLibrary } from "@/lib/mediaActions";
 import { NameLine } from "@/components/media/NameLine";
@@ -45,7 +46,12 @@ import { Segmented } from "@/components/controls/Segmented";
 import { RowMenu } from "@/components/media/RowMenu";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cx, matchesFilter } from "@/lib/format";
-import { favoriteAct, favoriteHasRoute, type FavoriteActResult } from "@/lib/favorites";
+import {
+  favoriteAct,
+  favoriteHasRoute,
+  favoritePlaylistItems,
+  type FavoriteOutcome,
+} from "@/lib/favorites";
 import { flashTarget } from "@/lib/scroll";
 import { playingStationName, stationMenuItems } from "@/lib/radio";
 import { useStationTuning } from "@/hooks/useStationTuning";
@@ -217,10 +223,10 @@ export function FavoritesScreen(): React.JSX.Element {
     favoriteIsPlaying(f, playState, queueSourceActive);
   const trackPlaying = albumPlaying;
 
-  const reportAct = (f: FavoriteMedia, res: FavoriteActResult): void => {
-    if (res === "missing")
+  const reportAct = (f: FavoriteMedia, { result }: FavoriteOutcome): void => {
+    if (result === "missing")
       showToast({ kind: "error", text: `Couldn't find “${f.title}” in the library.` });
-    if (res === "no-server")
+    if (result === "no-server")
       showToast({ kind: "error", text: "No media servers are available right now." });
   };
 
@@ -228,14 +234,15 @@ export function FavoritesScreen(): React.JSX.Element {
   const act = async (
     f: FavoriteMedia,
     el: HTMLElement | null,
-    run: (serverUdn: string, objectId: string) => Promise<void>,
-  ): Promise<void> => {
+    what: FavoriteAct,
+  ): Promise<FavoriteOutcome> => {
     const key = favoriteKey(f);
     setBusyKey(key);
     try {
-      const res = await favoriteAct(f, run);
+      const res = await favoriteAct(f, what);
       reportAct(f, res);
-      if ((res === "ok" || res === "healed") && el) flashTarget(el);
+      if ((res.result === "ok" || res.result === "healed") && el) flashTarget(el);
+      return res;
     } finally {
       setBusyKey((cur) => (cur === key ? null : cur));
     }
@@ -243,36 +250,21 @@ export function FavoritesScreen(): React.JSX.Element {
 
   /** Album "Play": replace the queue and start at the first track. */
   const playAlbum = (f: FavoriteMedia, el: HTMLElement | null): void =>
-    void act(f, el, async (udn, id) => {
-      const children = await tt.mediaBrowse(udn, id, f.titlePath ?? [f.title]);
-      const first = children.find((c) => !c.isContainer);
-      if (first) await tt.mediaQueueAdd(udn, id, "PLAY_FROM_HERE", first.id);
-      else await tt.mediaQueueAdd(udn, id, "REPLACE");
-    });
+    void act(f, el, { kind: "play" });
 
-  const queueAction = (f: FavoriteMedia, action: MediaQueueAction, el: HTMLElement | null): void =>
-    void act(f, el, (udn, id) => tt.mediaQueueAdd(udn, id, action));
+  const queueAction = (f: FavoriteMedia, action: MediaItemAction, el: HTMLElement | null): void =>
+    void act(f, el, { kind: "queue", action });
 
-  /** Queue entries content-matching a track favorite (shared by the play
-   *  path and the play button's queue-aware tooltip). */
-  const favQueueMatches = (f: FavoriteMedia): QueueListItem[] =>
-    (queue?.items ?? []).filter((i) => {
-      const m = i.metadata;
-      return (
-        m?.title === f.title &&
-        (f.artist == null || m?.artist == null || m.artist === f.artist) &&
-        (f.album == null || m?.album == null || m.album === f.album)
-      );
-    });
+  /** A track favorite's entry in the queue, if it has one (shared with a second screen's): what
+   *  the play path jumps to and the play button's tooltip names. */
+  const queuedAs = (f: FavoriteMedia): QueueListItem | null =>
+    queuedFavorite(f, queue?.items ?? [], effectivePlayId);
 
   /** Bare track click, queue-aware like the Library: jump if already queued. */
   const playTrack = (f: FavoriteMedia, el: HTMLElement | null): void => {
-    const items = queue?.items ?? [];
-    const matches = favQueueMatches(f);
-    if (matches.length > 0) {
-      const curIdx = items.findIndex((i) => i.id === effectivePlayId);
-      const target = matches.find((mi) => items.indexOf(mi) >= curIdx) ?? matches[0];
-      void tt.command({ type: "playQueueId", queueId: target.id as number });
+    const there = queuedAs(f);
+    if (there?.id != null) {
+      void tt.command({ type: "playQueueId", queueId: there.id });
       if (el) flashTarget(el);
       return;
     }
@@ -281,11 +273,11 @@ export function FavoritesScreen(): React.JSX.Element {
 
   /** Album card click: open it in the Library (validated + healed route). */
   const enterAlbum = (f: FavoriteMedia): void =>
-    void act(f, null, async (udn, id) => {
-      await tt.mediaBrowse(udn, id, f.titlePath ?? [f.title]);
+    void act(f, null, { kind: "find" }).then((at) => {
+      if (!("objectId" in at)) return;
       openInLibrary({
-        serverUdn: udn,
-        objectId: id,
+        serverUdn: at.serverUdn,
+        objectId: at.objectId,
         titlePath: f.titlePath ?? [f.title],
         title: f.title,
       });
@@ -326,19 +318,6 @@ export function FavoritesScreen(): React.JSX.Element {
     null,
   );
 
-  /** A favorite's items for the playlist panel: tracks map straight over; an
-   *  album expands to its tracks through the same favoriteAct resolution
-   *  (heals rotted ids) playing it uses. */
-  const resolvePlaylistItems = async (f: FavoriteMedia): Promise<PlaylistItem[]> => {
-    if (f.kind === "track") return [refToPlaylistItem(fromFavorite(f))];
-    const items: PlaylistItem[] = [];
-    await favoriteAct(f, async (udn, id) => {
-      const children = await tt.mediaBrowse(udn, id, f.titlePath ?? [f.title]);
-      for (const c of children) if (!c.isContainer) items.push(refToPlaylistItem(fromNode(c, udn)));
-    });
-    return items;
-  };
-
   /** Save through favoriteAct (album-capable, heals) then the shared preset
    *  bookkeeping. Throws on failure so the panel stays open. */
   const savePresetFor = async (
@@ -346,8 +325,8 @@ export function FavoritesScreen(): React.JSX.Element {
     slot: number,
     name: string | null,
   ): Promise<void> => {
-    const res = await favoriteAct(f, (udn, id) => tt.mediaPresetSave(udn, id, slot));
-    if (res === "missing" || res === "no-server") {
+    const { result } = await favoriteAct(f, { kind: "preset", slot });
+    if (result === "missing" || result === "no-server") {
       showToast({ kind: "error", text: `Couldn't find “${f.title}” to save` });
       throw new Error("preset save failed");
     }
@@ -610,7 +589,7 @@ export function FavoritesScreen(): React.JSX.Element {
                                   icon={Play}
                                   label="Play"
                                   tip={
-                                    favQueueMatches(f).length > 0
+                                    queuedAs(f) != null
                                       ? "Play, already in the queue"
                                       : "Play now, slotted in after the current track"
                                   }
@@ -702,7 +681,7 @@ export function FavoritesScreen(): React.JSX.Element {
           label={playlistFor.fav.title}
           at={{ x: playlistFor.x, y: playlistFor.y }}
           onClose={() => setPlaylistFor(null)}
-          resolve={() => resolvePlaylistItems(playlistFor.fav)}
+          resolve={() => favoritePlaylistItems(playlistFor.fav)}
         />
       )}
       {presetFor && (

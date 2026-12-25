@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { type Schedule, presetVolumeKey, trackPosition } from "@shared/model";
+import { type Schedule, presetVolumeKey } from "@shared/model";
 import { resumeTarget } from "@shared/model";
 import { getSettings } from "../../data/persist";
 import { randomUUID } from "node:crypto";
-import { browseChildrenOf, presetSave } from "../../media/upnpBrowser";
+import { LargeQueueError, presetSave } from "../../media/upnpBrowser";
+import { playAlbum } from "../../media/albumPlay";
 import { pools as indexPools } from "../../media/mediaIndex";
 import {
   type ToolContext,
@@ -70,31 +71,32 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         // the window's streamer, or another the device argument names: the album is browsed and
         // queued through the one it resumes on
         const t = await ctx.target(a.device);
-        // awake before the album is browsed, which can be on the streamer's own drive (the queue
-        // write wakes it in any case: DeviceManager.queueAdd)
-        await t.ensureAwake();
         const offer = await ctx.resumeOffer();
         if ("reason" in offer) return err(offer.reason);
-        // the album's OWN browse listing supplies the container and track ids —
-        // a pooled track's id and parentId belong to the index's search scope
-        // (Play from here on that container once queued 2,528 tracks)
         const udn = offer.node.serverUdn;
         if (!udn) return err("The album's server is unknown.");
         // the album's id came from the index: a USB server's may have rotted since
         const fresh = await freshId(t.host, udn, offer.node.id);
         if ("error" in fresh) return err(fresh.error);
-        const listed = await browseChildrenOf(t.host, udn, fresh.id);
-        const kids = typeof listed === "string" ? [] : listed;
-        const tracks = kids
-          .filter((k) => !k.isContainer)
-          .sort((x, y) => (trackPosition(x) ?? 0) - (trackPosition(y) ?? 0));
-        if (tracks.length === 0 || tracks.length > 100)
-          return err("The album could not be browsed as an album-sized container.");
-        const target = resumeTarget(offer.run, tracks);
-        if (!target) return err("The run reached the album's end; nothing to resume.");
-        await t.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id);
+        let played;
+        try {
+          played = await playAlbum(t, udn, fresh.id, {
+            pick: (tracks) => resumeTarget(offer.run, tracks),
+          });
+        } catch (e) {
+          if (!(e instanceof LargeQueueError)) throw e;
+          return err(
+            `"${offer.node.title}" lists ${e.tracks} tracks, too many to resume as an album.`,
+          );
+        }
+        if (!played.ok)
+          return err(
+            played.tracks === 0
+              ? "The album could not be read on its server."
+              : "The run reached the album's end; nothing to resume.",
+          );
         return ok(
-          `Resuming "${offer.node.title}" from track ${tracks.indexOf(target) + 1}, "${target.title}".`,
+          `Resuming "${offer.node.title}" from track ${played.from?.place}, "${played.from?.title}".`,
         );
       },
     }),

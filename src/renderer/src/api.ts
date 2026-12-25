@@ -81,18 +81,38 @@ export const tt: TastyTunesApi = {
   // container over LARGE_QUEUE_TRACKS until confirmed (upnpBrowser's guard);
   // the ask lives here so no surface can queue a library-sized container
   // without it. Declining rejects with QueueDeclined.
-  mediaQueueAdd: async (serverUdn, objectId, action, playFromId, confirmLarge) => {
-    try {
-      return await raw.mediaQueueAdd(serverUdn, objectId, action, playFromId, confirmLarge);
-    } catch (err) {
-      const tracks = confirmLarge ? null : largeQueueCount(err);
-      if (tracks == null) throw err;
-      // lazy for the same reason as the store above: the dialog's module
-      // reaches modules that import tt
-      const { askLargeQueue } = await import("./components/overlays/LargeQueueConfirm");
-      const replaces = action === "REPLACE" || action === "PLAY_FROM_HERE";
-      if (!(await askLargeQueue(tracks, replaces))) throw new QueueDeclined();
-      return raw.mediaQueueAdd(serverUdn, objectId, action, playFromId, true);
-    }
-  },
+  mediaQueueAdd: (serverUdn, objectId, action, confirmLarge) =>
+    askingWhenLarge(action === "REPLACE", confirmLarge, (yes) =>
+      raw.mediaQueueAdd(serverUdn, objectId, action, yes),
+    ),
+  mediaAlbumPlay: (serverUdn, objectId, opts, confirmLarge) =>
+    askingWhenLarge(true, confirmLarge, (yes) =>
+      raw.mediaAlbumPlay(serverUdn, objectId, opts, yes),
+    ),
+  favoriteAct: (fav, act, confirmLarge) =>
+    askingWhenLarge(
+      act.kind === "play" || (act.kind === "queue" && act.action === "REPLACE"),
+      confirmLarge,
+      (yes) => raw.favoriteAct(fav, act, yes),
+    ),
 };
+
+/** A write that may queue a container: main's refusal of a large one read, the person asked, and
+ *  the write sent again with their yes. */
+async function askingWhenLarge<T>(
+  replaces: boolean,
+  confirmLarge: boolean | undefined,
+  write: (confirmed?: boolean) => Promise<T>,
+): Promise<T> {
+  try {
+    return await write(confirmLarge);
+  } catch (err) {
+    const tracks = confirmLarge ? null : largeQueueCount(err);
+    if (tracks == null) throw err;
+    // lazy for the same reason as the store above: the dialog's module
+    // reaches modules that import tt
+    const { askLargeQueue } = await import("./components/overlays/LargeQueueConfirm");
+    if (!(await askLargeQueue(tracks, replaces))) throw new QueueDeclined();
+    return write(true);
+  }
+}

@@ -7,7 +7,7 @@ import { tt } from "@/api";
 import { RowMenu } from "@/components/media/RowMenu";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
-import { favoriteAct } from "@/lib/favorites";
+import { favoriteAct, favoritePlaylistItems } from "@/lib/favorites";
 import { fromFavorite, fromNode, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
@@ -102,7 +102,7 @@ export function useSearchMenus(
     const ref = fromFavorite(media);
     const at = menuAt(e);
     const favQueue = (action: "PLAY_NEXT" | "APPEND" | "REPLACE") => () =>
-      void favoriteAct(media, (udn, id) => tt.mediaQueueAdd(udn, id, action));
+      void favoriteAct(media, { kind: "queue", action });
     const caps = {
       playNext: favQueue("PLAY_NEXT"),
       append: favQueue("APPEND"),
@@ -112,16 +112,7 @@ export function useSearchMenus(
         setPlaylistFor({
           label: media.title,
           ...at,
-          resolve: async () => {
-            if (media.kind === "track") return [refToPlaylistItem(ref)];
-            const items: PlaylistItem[] = [];
-            await favoriteAct(media, async (udn, id) => {
-              const children = await tt.mediaBrowse(udn, id, media.titlePath ?? [media.title]);
-              for (const c of children)
-                if (!c.isContainer) items.push(refToPlaylistItem(fromNode(c, udn)));
-            });
-            return items;
-          },
+          resolve: () => favoritePlaylistItems(media),
         }),
     };
     setRowMenu({
