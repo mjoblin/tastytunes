@@ -6,7 +6,7 @@ import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
 import { newReleases } from "../lookups/newReleases";
 import { listeningRecord } from "../data/listeningRecord";
-import { BrowserWindow, session } from "electron";
+import { BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
   AlbumReleasePick,
@@ -34,9 +34,7 @@ import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
 import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
-import { artHostTrust, fetchArtDataUrl } from "../lookups/artFetch";
-import { localOnly } from "../lookups/fetchGuard";
-import { serversListed } from "../media/upnpBrowser";
+import { artHostTrust, artTrustFor, fetchArtDataUrl } from "../lookups/artFetch";
 import {
   choiceKeys,
   isArtistChoice,
@@ -597,11 +595,7 @@ export function registerLookupsIpc(): void {
   handle(IPC.lookupCacheStats, () => lookupCacheStats());
   handle(IPC.clearLookupCaches, () => clearLookupCaches());
   handle(IPC.artThumbsStats, () => artThumbsStats());
-  handle(IPC.clearArtThumbs, async () => {
-    // the windows' own cache of web pictures goes with it (app/boot HTTP_CACHE_BYTES)
-    await session.defaultSession.clearCache().catch(() => {});
-    return clearArtThumbs();
-  });
+  handle(IPC.clearArtThumbs, () => clearArtThumbs());
   handle(IPC.radioSearch, (_e, query: string) => radioSearch(query));
   handle(IPC.radioTop, () => radioTop());
   handle(IPC.radioByTags, (_e, tags: string[]) => radioByTags(tags));
@@ -612,12 +606,10 @@ export function registerLookupsIpc(): void {
       const got = await readKeptArt(url);
       return got ? { dataUrl: `data:${got.type};base64,${got.bytes.toString("base64")}` } : null;
     }
-    // a private address only for the streamer or a media server the app knows (lookups/artFetch);
-    // one not known yet waits for the server listing in flight, however long it takes
-    // (serversListed: the wash's first fetch came before the listing, 0.13.0-rc.5)
+    // a private address only for the streamer or a media server the app knows, waiting for the
+    // server listing in flight (lookups/artFetch artTrustFor)
     try {
-      if (unknownLocal(url, artHostTrust(connectedHost()))) await serversListed();
-      return await fetchArtDataUrl(url, artHostTrust(connectedHost()));
+      return await fetchArtDataUrl(url, await artTrustFor(url, connectedHost));
     } catch {
       return null;
     }
@@ -638,17 +630,6 @@ function chosen(
 
 const chosenPicture = (name: string, pools: MediaIndexPools[], photos: boolean): string | null =>
   chosen(name, pools, photos)?.url ?? null;
-
-/** A picture on a local address the app does not trust yet: its server may be in a listing
- *  still on its way (serversListed). */
-function unknownLocal(raw: string, trusted: (hostname: string) => boolean): boolean {
-  try {
-    const host = new URL(raw).hostname.replace(/^\[|\]$/g, "");
-    return !trusted(host) && localOnly(host);
-  } catch {
-    return false;
-  }
-}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);

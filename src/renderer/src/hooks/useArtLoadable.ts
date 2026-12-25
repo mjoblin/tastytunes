@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { drawSrc } from "@/lib/artSrc";
 import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
 
 /**
@@ -15,19 +16,20 @@ export function useArtLoadable(url: string | null): boolean {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!url) return;
+    const src = drawSrc(url);
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const probe = (attempt: number): void => {
       const img = new Image();
       img.onerror = () => {
         if (cancelled) return;
-        if (attempt < ART_RETRY_MS.length && artRetriable(url)) {
+        if (attempt < ART_RETRY_MS.length && artRetriable(src)) {
           timer = setTimeout(() => probe(attempt + 1), ART_RETRY_MS[attempt]);
           return;
         }
         setFailedUrl(url);
       };
-      img.src = artRetryUrl(url, attempt);
+      img.src = artRetryUrl(src, attempt);
     };
     probe(0);
     return () => {

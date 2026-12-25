@@ -43,6 +43,10 @@ export const PICKED_ART = "tt-art://picked/";
  *  so the logo's answer carries an address, not the picture): this, then the file's name. */
 export const LOGO_ART = "tt-art://logo/";
 
+/** Where a picture is drawn from at its own size: this, then "?u=" and its address, fetched by main
+ *  (main/lookups/wholeArt). */
+export const WHOLE_ART = "tt-art://whole/";
+
 /** A picture the app keeps on disk (a chosen picture's copy, a logo's larger copy), by its own
  *  address: read from its folder (main/lookups/keptArt) and served as it is, by the window's
  *  scheme and a second screen's server alike, never fetched from the web. */

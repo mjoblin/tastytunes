@@ -1,4 +1,4 @@
-import { knownServerHost } from "../media/upnpBrowser";
+import { knownServerHost, serversListed } from "../media/upnpBrowser";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { allowed, localOnly, streamerCommand } from "./fetchGuard";
 import { askPaused, pauseOfUrl } from "./servicePause";
@@ -32,6 +32,18 @@ export function artHostTrust(streamer: string | null): (hostname: string) => boo
     own = null;
   }
   return (hostname) => (own != null && hostname === own) || knownServerHost(hostname);
+}
+
+/** The hosts the picture at `raw` may come from (artHostTrust), asked once the app can say: a host on
+ *  the local network it doesn't know yet waits for the streamer's server listing in flight, however
+ *  long that takes, as a cover drawn in the app's first seconds is on a server not yet listed. */
+export async function artTrustFor(
+  raw: string,
+  streamer: () => string | null,
+): Promise<(hostname: string) => boolean> {
+  const host = URL.canParse(raw) ? new URL(raw).hostname.replace(/^\[|\]$/g, "") : null;
+  if (host != null && localOnly(host) && !artHostTrust(streamer())(host)) await serversListed();
+  return artHostTrust(streamer());
 }
 
 const MAX_REDIRECTS = 3;
@@ -102,7 +114,32 @@ export interface PictureLimits {
   patient?: boolean;
 }
 
-type Picture = { bytes: Buffer; type: string };
+type Picture = {
+  bytes: Buffer;
+  type: string;
+  /** How long the picture may be shown without asking for it again, by its server's own word
+   *  (keepMs); none from the local network. */
+  keepMs?: number;
+};
+
+/** The longest a picture is kept on its server's word, whatever it says. */
+const KEEP_MAX_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** How long an answer may be reused without asking again, as a browser reads its headers: never when
+ *  it says so, else for its max-age, else until it expires, else a tenth of its age when last
+ *  changed. */
+export function keepMs(headers: Headers, now = Date.now()): number {
+  const bounded = (ms: number): number =>
+    Number.isFinite(ms) ? Math.min(KEEP_MAX_MS, Math.max(0, ms)) : 0;
+  const control = (headers.get("cache-control") ?? "").toLowerCase();
+  if (/no-store|no-cache/.test(control)) return 0;
+  const age = /(?:^|[\s,])max-age="?(\d+)/.exec(control);
+  if (age) return bounded(Number(age[1]) * 1000);
+  const expires = headers.get("expires");
+  if (expires != null) return bounded(Date.parse(expires) - now);
+  const changed = headers.get("last-modified");
+  return changed != null ? bounded((now - Date.parse(changed)) / 10) : 0;
+}
 
 /** A release's scan at its reading size, by its address (lookups/releaseArt's `url`): not its 250 px
  *  thumbnail, nor a cover by its release group. */
@@ -275,8 +312,11 @@ async function fetchHops(
   limits: PictureLimits,
   outside: boolean,
   miss: (kind: PictureMiss) => null,
-): Promise<{ bytes: Buffer; type: string } | null> {
+): Promise<Picture | null> {
   let url = start;
+  // a redirect that isn't a lasting one can lead elsewhere the next time, so what it led to isn't
+  // kept under the first address (the archive's always leads to the same picture)
+  let lasting = true;
   const signal = AbortSignal.timeout(limits.timeoutMs);
   const deadline = Date.now() + limits.timeoutMs;
   // the app's own User-Agent, as every lookup sends: Wikimedia refuses a generic one, and a
@@ -309,6 +349,7 @@ async function fetchHops(
       const next = res.headers.get("location");
       if (!next) return miss("other");
       url = new URL(next, url);
+      if (res.status !== 301 && res.status !== 308 && pauseOfUrl(start) !== "caa") lasting = false;
       continue;
     }
     if (!res.ok || !res.body) {
@@ -342,7 +383,7 @@ async function fetchHops(
     const declared = mediaType(res.headers.get("content-type"));
     const type = declared.startsWith("image/") ? declared : pictureType(bytes);
     if (!type) return miss("not a picture");
-    return { bytes, type };
+    return { bytes, type, keepMs: outside && lasting ? keepMs(res.headers) : 0 };
   }
   return miss("other");
 }

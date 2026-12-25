@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useStore } from "@/store";
+import { drawSrc } from "@/lib/artSrc";
 
 /**
  * Warms the NEXT queued track's artwork while the current one plays, so the
@@ -29,7 +30,7 @@ export function usePrefetchNextArt(): void {
     // Detached probe — the browser cache is what the <img>/background-image
     // hits later, so this is the whole mechanism.
     const probe = new Image();
-    probe.src = url;
+    probe.src = drawSrc(url);
     return () => {
       probe.src = "";
     };

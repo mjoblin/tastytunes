@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { drawSrc } from "@/lib/artSrc";
 
 /**
  * Holds the last DECODED art URL, advancing only once the next one has decoded
@@ -40,7 +41,7 @@ export function useDecodedArt(
     const probe = new Image();
     probe.onload = settle;
     probe.onerror = settle;
-    probe.src = url;
+    probe.src = drawSrc(url);
     if (probe.complete) settle(); // already in the browser cache
     const cap = setTimeout(settle, capMs);
     return () => {

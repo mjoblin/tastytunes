@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artSrc } from "./artSrc";
+import { artSrc, drawSrc } from "./artSrc";
 
 const own = "/art/0123456789abcdef01234567";
 
@@ -19,7 +19,21 @@ describe("the picture a draw asks for", () => {
     const u = encodeURIComponent(url);
     expect(artSrc(url, 52)).toBe(`tt-art://thumb/thumb/${u}?u=${u}`);
     expect(artSrc(url, 240, "k")).toBe(`tt-art://thumb/card/k?u=${u}`);
-    expect(artSrc(url, 241)).toBe(url);
+    // drawn larger: as it is, through main all the same
+    expect(artSrc(url, 241)).toBe(`tt-art://whole/?u=${u}`);
+  });
+
+  it("asks main for every address on a network, one that a server sizes itself too", () => {
+    const sized = "http://192.168.1.5:26125/aa/12/cover.jpg";
+    expect(artSrc(sized, 240)).toBe(`tt-art://whole/?u=${encodeURIComponent(`${sized}?size=480`)}`);
+    expect(drawSrc("HTTPS://example.com/a b.jpg")).toBe(
+      "tt-art://whole/?u=HTTPS%3A%2F%2Fexample.com%2Fa%20b.jpg",
+    );
+    // once, however many hands it passes through
+    expect(drawSrc(drawSrc(sized))).toBe(drawSrc(sized));
+    for (const own of ["data:image/png;base64,AA", "blob:x", "tt-art://picked/a.jpg", "/art/1"])
+      expect(drawSrc(own)).toBe(own);
+    expect(drawSrc(null)).toBeNull();
   });
 
   it("passes what is already local, and nothing for no picture", () => {

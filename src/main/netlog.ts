@@ -87,9 +87,8 @@ export async function loggedFetch(
 }
 
 /**
- * A request made elsewhere, put in the log as it ends: a picture a window loaded itself (Chromium's,
- * seen by the session, app/permissions logWindowPictures) and the update check (electron-updater's,
- * app/updater). The requests console lists every request to the internet (0.16.0 missed both).
+ * A request made elsewhere, put in the log as it ends: the update check (electron-updater's,
+ * app/updater). The requests console lists every request to the internet (0.16.0 missed it).
  */
 export function noteRequest(
   service: ServiceId,

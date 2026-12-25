@@ -3,7 +3,7 @@ import { playKey, type EmbeddedArt, type EmbeddedArtQuery } from "@shared/model"
 import { framePlay, passingPlay } from "@shared/passingPlay";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { artSrc } from "@/lib/artSrc";
+import { artSrc, drawSrc } from "@/lib/artSrc";
 import { Lru } from "@/lib/lru";
 
 /** The album a lookup names, for telling the next track of one album from another album's. */
@@ -50,7 +50,7 @@ function naturalWidth(url: string): Promise<number | null> {
     const img = new Image();
     img.onload = () => resolve(img.naturalWidth || null);
     img.onerror = () => resolve(null);
-    img.src = url;
+    img.src = drawSrc(url);
   });
 }
 

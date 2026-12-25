@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/format";
 import { useArtFallback } from "@/lib/artFallback";
+import { drawSrc } from "@/lib/artSrc";
 import { keepArt, shownBefore } from "@/lib/artKeep";
 import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -128,7 +129,7 @@ export const PORTRAIT_POSITION = "50% 20%";
 export const isPortrait = (w: number, h: number): boolean => w > 0 && h > w * 1.02;
 
 export function ArtImage({
-  src,
+  src: given,
   fallback,
   fallbackArt,
   className = "h-full w-full object-cover",
@@ -168,6 +169,7 @@ export function ArtImage({
    *  another way to the picture can take it (MediaArt's library fallback). */
   onGiveUp?: () => void;
 }): React.JSX.Element {
+  const src = drawSrc(given);
   const [loaded, setLoaded] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   /** The src that landed after the wait: only that one eases in; a quick one is simply there. */
@@ -226,7 +228,7 @@ export function ArtImage({
   const waiting = src != null && retry.src === src && retry.waiting;
   const missing = !src || failedSrc === src;
   const caa = useArtFallback(fallbackArt, missing && fallbackArt != null, src);
-  const base = missing ? caa : src;
+  const base = missing ? drawSrc(caa) : src;
   const drawn =
     !!base && failedSrc !== base && failedFallback !== base && !(waiting && base === src);
   useEffect(() => {

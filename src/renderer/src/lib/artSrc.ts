@@ -1,8 +1,24 @@
-import { artTierAt, artUrlAt, artUrlResizable, isKeptArt } from "@shared/artUrl";
+import { artTierAt, artUrlAt, artUrlResizable, isKeptArt, WHOLE_ART } from "@shared/artUrl";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /** The cache key, shared with main (the MCP bridge's get_album_art) since 2026-09-14. */
 export { artKeyOf } from "@shared/artUrl";
+
+/**
+ * A PICTURE AS IT IS, THROUGH THE APP (0.20.0). A window never loads a picture from the network
+ * itself: the page's policy allows none (index.html's img-src), so an address on it is asked of main
+ * (tt-art://whole, lookups/wholeArt), which checks it as it checks every picture's. Every address a
+ * window draws, measures or preloads passes through here or through artSrc below; one already the
+ * app's own, or in the page's hands, is left as it is, and so is a second screen's, whose pictures
+ * come from its display server.
+ */
+export function drawSrc(url: string): string;
+export function drawSrc(url: string | null | undefined): string | null;
+export function drawSrc(url: string | null | undefined): string | null {
+  if (!url) return null;
+  if (onDisplayPage() || !/^https?:/i.test(url)) return url;
+  return `${WHOLE_ART}?u=${encodeURIComponent(url)}`;
+}
 
 /**
  * The src to draw art from, at the size it is drawn (2026-09-14). A server that
@@ -10,7 +26,7 @@ export { artKeyOf } from "@shared/artUrl";
  * Every other server's picture draws through the app's own thumbnail cache
  * (main/lookups/artThumbs, the tt-art: protocol): a 320 px thumb up to 160 px
  * CSS, a 480 px card up to 240; anything drawn larger, the Now Playing hero,
- * keeps the original. `key` is the picture's content identity when the caller
+ * is the original (drawSrc). `key` is the picture's content identity when the caller
  * has the node (artKeyOf), so the streamer's rotating art ids find the same
  * thumbnail; without one the URL is the key. A picture the display server hands
  * out by id (/art/<id>, on the page another screen opens) is asked of that server
@@ -27,10 +43,10 @@ export function artSrc(url: string | null | undefined, px: number, key?: string)
     const size = artTierAt(px);
     return `/api/picture?u=${encodeURIComponent(url)}${size ? `&size=${size}` : ""}`;
   }
-  if (artUrlResizable(url)) return artUrlAt(url, px);
+  if (artUrlResizable(url)) return drawSrc(artUrlAt(url, px));
   if (/^(data|blob|tt-art):/.test(url)) return url;
   const tier = artTierAt(px);
-  if (!tier) return url;
+  if (!tier) return drawSrc(url);
   if (url.startsWith("/art/")) return `${url}?size=${tier}`;
   return `tt-art://thumb/${tier}/${encodeURIComponent(key ?? url)}?u=${encodeURIComponent(url)}`;
 }

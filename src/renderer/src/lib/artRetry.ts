@@ -1,7 +1,10 @@
+import { WHOLE_ART } from "@shared/artUrl";
+
 /**
  * A PICTURE THAT FAILS IS ASKED FOR AGAIN before the failure is believed (components/media/ArtImage,
  * hooks/useArtLoadable): twice, a beat apart, with a query the browser hasn't seen so it asks the
- * server rather than hand back the failure. A server's picture (http, https) is retried, and so is
+ * server rather than hand back the failure. A server's picture (its address, or as the app draws it:
+ * artSrc's drawSrc) is retried, and so is
  * the display server's own (/art/<id>, on the page another screen opens), which keeps no failure,
  * so a second ask can work; a data URL, a blob or the thumbnail cache's never is. SO IS A PICTURE A
  * READ HANDED THE PAGE (/api/picture, Liner Notes' covers): its first ask can fail where a second
@@ -17,7 +20,10 @@ export const ART_RETRY_MS = [1500, 4000, 20000] as const;
 
 /** Whether a failed picture is worth asking for again. */
 export const artRetriable = (url: string): boolean =>
-  /^https?:/i.test(url) || url.startsWith("/art/") || url.startsWith("/api/picture?");
+  /^https?:/i.test(url) ||
+  url.startsWith(WHOLE_ART) ||
+  url.startsWith("/art/") ||
+  url.startsWith("/api/picture?");
 
 /** The address of the `n`th retry (0 is the first ask, as it is). */
 export const artRetryUrl = (url: string, n: number): string =>

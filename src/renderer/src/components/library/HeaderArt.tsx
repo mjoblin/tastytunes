@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArtImage, isPortrait, PORTRAIT_POSITION } from "@/components/media/ArtImage";
+import { drawSrc } from "@/lib/artSrc";
 import { cx } from "@/lib/format";
 import { CornerResizeHandle } from "@/components/controls/CornerResizeHandle";
 import type { useHeaderArtSize } from "@/hooks/useHeaderArtSize";
@@ -123,7 +124,7 @@ function LargerLayer({
     img.onload = () => {
       if (live) setShown({ src, tall: isPortrait(img.naturalWidth, img.naturalHeight) });
     };
-    img.src = src;
+    img.src = drawSrc(src);
     return () => {
       live = false;
       img.onload = null;
@@ -132,7 +133,7 @@ function LargerLayer({
   if (!shown) return null;
   return (
     <img
-      src={shown.src}
+      src={drawSrc(shown.src)}
       alt=""
       draggable={false}
       style={portraitTop && shown.tall ? { objectPosition: PORTRAIT_POSITION } : undefined}

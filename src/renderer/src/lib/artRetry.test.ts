@@ -6,6 +6,7 @@ describe("a picture that fails is asked for again", () => {
     expect(artRetriable("http://192.0.2.10:8080/art/12.jpg")).toBe(true);
     expect(artRetriable("HTTPS://example.com/cover.png")).toBe(true);
     expect(artRetriable("/art/0123456789abcdef01234567")).toBe(true);
+    expect(artRetriable("tt-art://whole/?u=http%3A%2F%2F192.0.2.10%2Fart%2F12.jpg")).toBe(true);
   });
 
   it("retries a picture a read handed a second screen, which can fail once and then work", () => {

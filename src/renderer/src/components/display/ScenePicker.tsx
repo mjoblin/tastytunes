@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { BookOpen, Disc3, Layers, SlidersHorizontal } from "lucide-react";
 import { DISPLAY_TEXT_SIZES, type DisplayScene, type DisplayTextSize } from "@shared/model";
 import { cx } from "@/lib/format";
+import { drawSrc } from "@/lib/artSrc";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { Segmented } from "@/components/controls/Segmented";
@@ -192,7 +193,7 @@ export function ScenePicker({
                     </div>
                   )
                 ) : art ? (
-                  <img src={art} alt="" className="h-full w-full object-cover" />
+                  <img src={drawSrc(art)} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-faint">
                     <Disc3 size={28} strokeWidth={1.2} />
