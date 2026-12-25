@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Disc3 } from "lucide-react";
 import { RELEASES_SPANS, type NewRelease, type ReleasesSpan } from "@shared/model";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { ShowMoreChip, STEP_ROWS } from "@/components/controls/ShowMoreChip";
-import { ArtImage } from "@/components/media/ArtImage";
 import { useColumns } from "@/hooks/useColumns";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { artSrc } from "@/lib/artSrc";
@@ -24,7 +22,7 @@ import {
   type ReleasesAnswer,
   type ReleasesList,
 } from "@/lib/newReleases";
-import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
+import { CARD_GAP, CARD_PX, PageCard } from "./PageCard";
 import { PagePicker } from "./PagePicker";
 import { PageQuiet } from "./PageQuiet";
 import { usePhone } from "./upright";
@@ -188,32 +186,13 @@ function ReleaseCard({
 }): React.JSX.Element {
   const openLinerNotes = useStore((s) => s.openLinerNotes);
   return (
-    <button
-      type="button"
-      data-page-release-card
-      onClick={() => openLinerNotes(releaseHold(release))}
-      className={cx(CARD_BUTTON, "text-left")}
-    >
-      <div
-        className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil ring-1 ring-edge2",
-          CARD_SHADOW,
-        )}
-      >
-        <ArtImage
-          src={artSrc(release.cover, 240)}
-          lazy
-          shimmer
-          fallback={<Disc3 size={34} strokeWidth={1.2} className="text-dim" />}
-        />
-      </div>
-      <div className="min-w-0 px-0.5">
-        <div className="truncate text-[14px] leading-snug text-ink">{release.title}</div>
-        <div className="truncate text-[12.5px] leading-snug text-dim">{release.artist}</div>
-        <div className="truncate text-[11.5px] leading-snug text-faint tabular-nums">
-          {releaseNote(release, group)}
-        </div>
-      </div>
-    </button>
+    <PageCard
+      attrs={{ "data-page-release-card": "" }}
+      src={artSrc(release.cover, 240)}
+      title={release.title}
+      line={release.artist}
+      foot={<span className="tabular-nums">{releaseNote(release, group)}</span>}
+      onOpen={() => openLinerNotes(releaseHold(release))}
+    />
   );
 }

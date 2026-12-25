@@ -7,6 +7,7 @@ import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
 import { type LensActions, nodeKey } from "./lensShared";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
+import { CardGrid } from "./CardGrid";
 
 // The Tracks lens as cards (0.13.0-rc.4: track cards follow the Library's one Rows or Cards
 // choice, and a card's click plays). The cards (TrackCard) sit in the lenses' one grid
@@ -52,17 +53,16 @@ export function TrackCards({
   roomBelow: boolean;
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const windowed = tracks.length > WINDOW_CARDS_ABOVE;
-  const { bodyRef, width, cols, win, gridColumns } = useCardGrid({
+  const grid = useCardGrid({
     scrollRef,
     count: tracks.length,
     cardSize,
     cardGap,
     fillRows,
-    windowed,
-    rowSelector: "[data-track-cards-row]",
+    windowed: tracks.length > WINDOW_CARDS_ABOVE,
     restoreTop: scrollTop,
   });
+  const { bodyRef, cols } = grid;
   // FROM THE KEYBOARD (0.14.0): the cards' four arrows; Enter is a card's click
   // (it plays), "." its More menu
   const keys = useListKeys({
@@ -77,10 +77,7 @@ export function TrackCards({
       const t = tracks[i];
       if (t) onMenu(t, keyedEvent(el));
     },
-    reveal: (i) => {
-      if (windowed && scrollRef.current)
-        scrollRef.current.scrollTop = win.offsetOf(Math.floor(i / cols));
-    },
+    reveal: grid.bring,
   });
   const card = (t: MediaNode, i: number): React.JSX.Element => (
     <TrackCard
@@ -117,39 +114,7 @@ export function TrackCards({
     >
       <ListKeysContext.Provider value={true}>
         <div ref={bodyRef}>
-          {windowed && width === 0 ? null : windowed ? (
-            <div style={{ paddingTop: 8, overflowAnchor: "none" }}>
-              {win.padTop > 0 && <div style={{ height: win.padTop }} />}
-              {Array.from({ length: win.last - win.first + 1 }, (_, i) => win.first + i).map(
-                (r) => (
-                  <div
-                    key={r}
-                    data-track-cards-row
-                    style={{
-                      display: "grid",
-                      gridTemplateColumns: gridColumns(cols),
-                      gap: cardGap,
-                      marginBottom: cardGap,
-                    }}
-                  >
-                    {tracks.slice(r * cols, (r + 1) * cols).map((t, j) => card(t, r * cols + j))}
-                  </div>
-                ),
-              )}
-              {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: gridColumns("auto-fill"),
-                gap: cardGap,
-                paddingTop: 8,
-              }}
-            >
-              {tracks.map(card)}
-            </div>
-          )}
+          <CardGrid layout={grid} roomAbove={8} item={(i) => card(tracks[i], i)} />
         </div>
       </ListKeysContext.Provider>
     </div>

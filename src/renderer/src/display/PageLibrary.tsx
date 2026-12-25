@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, Disc3, LayoutGrid, List, UserRound } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpDown, LayoutGrid, List } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
@@ -12,7 +12,6 @@ import { useIndexPools } from "@/hooks/useIndexPools";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { ArtImage } from "@/components/media/ArtImage";
 import { MediaRow } from "@/components/media/MediaRow";
 import { DurationCell } from "@/components/media/DurationCell";
 import { DrBadge } from "@/components/media/Waveform";
@@ -22,13 +21,13 @@ import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLe
 import { orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
 import {
-  letterOf,
+  letterStartsOf,
   sortAlbums,
   tilesBreak,
   type AlbumTile,
 } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
-import { SortBreak } from "@/components/library/lenses/SortBreak";
+import { CardGrid } from "@/components/library/lenses/CardGrid";
 import {
   choiceIn,
   openOnOutNow,
@@ -37,7 +36,7 @@ import {
   useReleaseChoices,
 } from "@/lib/newReleases";
 import { PagePicker } from "./PagePicker";
-import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
+import { CARD_GAP, CARD_PX, PageCard } from "./PageCard";
 import { PageQuiet } from "./PageQuiet";
 import { PageReleases } from "./PageReleases";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
@@ -195,13 +194,7 @@ export function PageLibrary(): React.JSX.Element {
         : view.artists === "name"
           ? artists.map((a) => a.name)
           : null;
-    if (!byName) return null;
-    const m = new Map<string, number>();
-    byName.forEach((n, i) => {
-      const l = letterOf(n);
-      if (!m.has(l)) m.set(l, i);
-    });
-    return m;
+    return byName && letterStartsOf(byName);
   }, [tab, tiles, artists, view.albums, view.artists]);
 
   const count = tab === "albums" ? tiles.length : artists.length;
@@ -398,11 +391,9 @@ export function PageLibrary(): React.JSX.Element {
   );
 }
 
-/** A card or a row, for the grid's measures of where the top is. */
-const ITEM = "[data-page-library-card], [data-page-library-line]";
-
-/** The cards (or the rows) in their scroller, windowed past the lenses' threshold (useCardGrid,
- *  the window's own), the spot kept as it scrolls, and the letters at its right edge. */
+/** The cards (or the rows) in their scroller, windowed past the lenses' threshold and drawn as
+ *  the window's are (useCardGrid, CardGrid), the spot kept as it scrolls, and the letters at its
+ *  right edge. */
 function Grid({
   tab,
   top,
@@ -425,7 +416,6 @@ function Grid({
   render(i: number, wide: boolean): React.JSX.Element;
 }): React.JSX.Element {
   const scrollRef = useRef<HTMLDivElement | null>(null);
-  const windowed = count > WINDOW_CARDS_ABOVE;
   const shownTop = useRef(top);
   useEffect(() => {
     if (shownTop.current === top) return;
@@ -441,47 +431,24 @@ function Grid({
     const t = setTimeout(() => setLanded(true), RESTORE_WAIT_MS);
     return () => clearTimeout(t);
   }, [landed]);
-  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow } =
-    useCardGrid({
-      scrollRef,
-      count,
-      breakAt,
-      cardSize: CARD_PX,
-      cardGap: lines ? LINE_GAP : CARD_GAP,
-      fillRows: true,
-      windowed,
-      rowSelector: "[data-page-library-row]",
-      restoreTop: mem.scroll[tab],
-      lineHeight: lines ? LINE_PX : undefined,
-    });
-  const gap = lines ? LINE_GAP : CARD_GAP;
+  const grid = useCardGrid({
+    scrollRef,
+    count,
+    breakAt,
+    cardSize: CARD_PX,
+    cardGap: lines ? LINE_GAP : CARD_GAP,
+    fillRows: true,
+    windowed: count > WINDOW_CARDS_ABOVE,
+    restoreTop: mem.scroll[tab],
+    lineHeight: lines ? LINE_PX : undefined,
+  });
+  const { bodyRef, width } = grid;
   const wide = lines && width >= WIDE_LINE_PX;
-  const item = (i: number): React.JSX.Element => render(i, wide);
-  // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls: the first card still in view
-  // at the scroller's top, by the windowed rows' measured places, else by the cards' own
+  // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls
   const [current, setCurrent] = useState<string | null>(null);
   const placeLetter = (): void => {
-    const sc = scrollRef.current;
-    if (!sc || !letterStarts) return;
-    let top = 0;
-    if (windowed) {
-      const rows = rowOf(count - 1) + 1;
-      let lo = 0;
-      let hi = rows - 1;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        if (win.offsetOf(mid) <= sc.scrollTop + 4) lo = mid;
-        else hi = mid - 1;
-      }
-      top = rowStart(lo);
-    } else {
-      const cards = sc.querySelectorAll<HTMLElement>(ITEM);
-      while (
-        top < cards.length - 1 &&
-        cards[top].offsetTop + cards[top].offsetHeight <= sc.scrollTop + 4
-      )
-        top++;
-    }
+    if (!letterStarts) return;
+    const top = grid.cardAtTop();
     let letter: string | null = null;
     for (const [l, at] of letterStarts) if (at <= top) letter = l;
     setCurrent(letter);
@@ -492,16 +459,8 @@ function Grid({
   });
   const jump = (letter: string): void => {
     const at = letterStarts?.get(letter);
-    const sc = scrollRef.current;
-    if (at == null || !sc) return;
-    if (windowed) sc.scrollTo({ top: win.offsetOf(rowOf(at)) });
-    else {
-      const el = sc.querySelectorAll<HTMLElement>(ITEM)[at];
-      if (el) sc.scrollTo({ top: Math.max(0, el.offsetTop - 8) });
-    }
+    if (at != null) grid.jumpTo(at);
   };
-  const indexes = (from: number, to: number): number[] =>
-    Array.from({ length: Math.max(0, Math.min(to, count) - from) }, (_, i) => from + i);
   return (
     <div className="relative min-h-0 flex-1">
       <div
@@ -519,55 +478,7 @@ function Grid({
         )}
       >
         <div ref={bodyRef}>
-          {windowed && width === 0 ? null : windowed ? (
-            <div style={{ overflowAnchor: "none" }}>
-              {win.padTop > 0 && <div style={{ height: win.padTop }} />}
-              {indexes(win.first, win.last + 1).map((r) => {
-                const grid: React.CSSProperties = {
-                  display: "grid",
-                  gridTemplateColumns: gridColumns(cols),
-                  gap,
-                };
-                const cells = indexes(rowStart(r), rowEnd(r)).map(item);
-                // the row a break heads: its heading above its cards, one taller kind
-                return r === headedRow ? (
-                  <div
-                    key={r}
-                    data-page-library-row
-                    data-win-kind="headed"
-                    style={{ marginBottom: gap }}
-                  >
-                    <SortBreak of={tab} />
-                    <div style={grid}>{cells}</div>
-                  </div>
-                ) : (
-                  <div key={r} data-page-library-row style={{ ...grid, marginBottom: gap }}>
-                    {cells}
-                  </div>
-                );
-              })}
-              {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
-            </div>
-          ) : (
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: gridColumns("auto-fill"),
-                gap,
-              }}
-            >
-              {indexes(0, count).map((i) =>
-                i === breakAt ? (
-                  <Fragment key={`break|${i}`}>
-                    <SortBreak of={tab} style={{ gridColumn: "1 / -1" }} />
-                    {item(i)}
-                  </Fragment>
-                ) : (
-                  item(i)
-                ),
-              )}
-            </div>
-          )}
+          <CardGrid layout={grid} heading={{ of: tab }} item={(i) => render(i, wide)} />
         </div>
       </div>
       {letterStarts && (
@@ -605,81 +516,35 @@ function AlbumCard({
       ? fmtAdded(node.addedAt)
       : [node.artist, node.year].filter(Boolean).join(FACT_SEP);
   return (
-    <button
-      type="button"
-      data-page-library-card
-      onClick={onOpen}
-      className={cx(CARD_BUTTON, "text-left")}
-    >
-      <div
-        className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-xl bg-veil",
-          CARD_SHADOW,
-          // the playing album's ring the window's playing card and row wear (styles.css
-          // .tile-playing): 1.5px at 0.55
-          playing ? "ring-[1.5px] ring-gold/55" : "ring-1 ring-edge2",
-        )}
-      >
-        <ArtImage
-          src={artSrc(node.artUrl, 240, artKeyOf(node))}
-          // a copy's cover gone (the streamer's drive renumbers its pictures across a standby): the
-          // same album's from another library, else the archive's, as the window's cards
-          fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.title }}
-          lazy
-          shimmer
-          fallback={<Disc3 size={34} strokeWidth={1.2} className="text-dim" />}
-        />
-      </div>
-      <div className="min-w-0 px-0.5">
-        <div
-          className={cx("truncate text-[14px] leading-snug", playing ? "text-gold" : "text-ink")}
-        >
-          {set ? set.base : node.title}
-        </div>
-        {line && <div className="truncate text-[12.5px] leading-snug text-dim">{line}</div>}
-        {badge && (
-          <div data-page-library-copy className="truncate text-[11.5px] leading-snug text-faint">
-            {badge}
-          </div>
-        )}
-      </div>
-    </button>
+    <PageCard
+      attrs={{ "data-page-library-card": "" }}
+      src={artSrc(node.artUrl, 240, artKeyOf(node))}
+      // a copy's cover gone (the streamer's drive renumbers its pictures across a standby): the
+      // same album's from another library, else the archive's, as the window's cards
+      fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.title }}
+      playing={playing}
+      title={set ? set.base : node.title}
+      line={line}
+      foot={badge}
+      footAttrs={{ "data-page-library-copy": "" }}
+      onOpen={onOpen}
+    />
   );
 }
 
 /** An artist's card: their picture as the window picks it (lib/artistPictures), round, their
- *  name and how many albums centered under it (a cover's words sit at its left edge; a circle has
- *  none). */
+ *  name and how many albums under it. */
 function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }): React.JSX.Element {
   const picture = useArtistPicture(artist.name) ?? artist.artUrl;
   return (
-    <button
-      type="button"
-      data-page-library-card
-      onClick={onOpen}
-      className={cx(CARD_BUTTON, "items-center text-center")}
-    >
-      <div
-        className={cx(
-          "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-full bg-veil ring-1 ring-edge2",
-          CARD_SHADOW,
-        )}
-      >
-        <ArtImage
-          src={artSrc(picture, 240)}
-          lazy
-          shimmer
-          portraitTop
-          fallback={<UserRound size={34} strokeWidth={1.2} className="text-dim" />}
-        />
-      </div>
-      <div className="w-full min-w-0">
-        <div className="truncate text-[14px] leading-snug text-ink">{artist.name}</div>
-        <div className="truncate font-mono text-[11.5px] leading-snug text-faint">
-          {artistLine(artist)}
-        </div>
-      </div>
-    </button>
+    <PageCard
+      attrs={{ "data-page-library-card": "" }}
+      src={artSrc(picture, 240)}
+      round
+      title={artist.name}
+      foot={artistLine(artist)}
+      onOpen={onOpen}
+    />
   );
 }
 

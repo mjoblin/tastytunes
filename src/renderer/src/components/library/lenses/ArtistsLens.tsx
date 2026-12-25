@@ -24,7 +24,7 @@ import { ArtistArt } from "@/components/media/ArtistArt";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { Chip, GAP_BETWEEN, GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { SortChip } from "@/components/controls/SortChip";
-import { letterOf } from "./albumOrder";
+import { letterStartsOf } from "./albumOrder";
 import { ViewOptions } from "./ViewOptions";
 import { usePlayStats } from "@/lib/playStats";
 import { CARD_BADGE_LINE, CardBadge, TrackRow } from "@/components/library/LibraryCards";
@@ -426,15 +426,10 @@ export function ArtistsLens({
   useEffect(() => revealAsked(), [shownArtists]);
   // each letter's first artist, by index (a windowed column may not hold the row); in name
   // order only, the rail's letters meaning nothing in another
-  const letterStarts = useMemo(() => {
-    if (sort !== "name") return null;
-    const m = new Map<string, number>();
-    shownArtists.forEach((a, i) => {
-      const l = letterOf(a.name);
-      if (!m.has(l)) m.set(l, i);
-    });
-    return m;
-  }, [shownArtists, sort]);
+  const letterStarts = useMemo(
+    () => (sort === "name" ? letterStartsOf(shownArtists.map((a) => a.name)) : null),
+    [shownArtists, sort],
+  );
   const jumpToLetter = (letter: string): void => {
     const at = letterStarts?.get(letter);
     if (at != null) scrollColTo(at, 0);

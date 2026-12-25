@@ -41,6 +41,7 @@ import { useLensIndex } from "./useLensIndex";
 import { ViewOptions } from "./ViewOptions";
 import { albumTiles, sortAlbums, tilesBreak } from "./albumOrder";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
+import { CardGrid } from "./CardGrid";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { menuAt } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
@@ -261,19 +262,17 @@ export function AlbumsLens({
   if (albumsMem.reveal != null && !revealing.current) albumsMem.reveal = null;
   // the cards' geometry, windowing and the spot a trip away left: useCardGrid (one home since
   // 0.13.0 round 12, the Artists lens's cards). Past WINDOW_TILES_ABOVE tiles it windows.
-  const windowed = cards && tiles.length > WINDOW_TILES_ABOVE;
-  const { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow, step } =
-    useCardGrid({
-      scrollRef: gridRef,
-      count: tiles.length,
-      breakAt,
-      cardSize,
-      cardGap,
-      fillRows,
-      windowed,
-      rowSelector: "[data-albums-row]",
-      restoreTop: revealing.current ? 0 : albumsMem.scroll,
-    });
+  const grid = useCardGrid({
+    scrollRef: gridRef,
+    count: tiles.length,
+    breakAt,
+    cardSize,
+    cardGap,
+    fillRows,
+    windowed: cards && tiles.length > WINDOW_TILES_ABOVE,
+    restoreTop: revealing.current ? 0 : albumsMem.scroll,
+  });
+  const { bodyRef, width, cols, step } = grid;
   const linesWindowed = !cards && tiles.length > WINDOW_TILES_ABOVE;
   // the rows view's lines: the one a break heads is taller, its heading above it
   const lineKinds = useMemo(
@@ -310,10 +309,8 @@ export function AlbumsLens({
       if (t) actions.openMenu(t.node, keyedEvent(el));
     },
     reveal: (i) => {
-      const sc = gridRef.current;
-      if (!sc) return;
-      if (windowed) sc.scrollTop = win.offsetOf(rowOf(i));
-      else if (linesWindowed) sc.scrollTop = lines.offsetOf(i);
+      if (cards) grid.bring(i);
+      else if (linesWindowed && gridRef.current) gridRef.current.scrollTop = lines.offsetOf(i);
     },
   });
   // THE REVEAL: once the grid has its width, the album's row is scrolled REVEAL_PAD below the
@@ -329,8 +326,8 @@ export function AlbumsLens({
       return;
     }
     const topOf = (): number | null => {
-      if (cards && windowed) return win.offsetOf(rowOf(at));
-      if (!cards && linesWindowed) return lines.offsetOf(at);
+      if (cards) return grid.topOf(at);
+      if (linesWindowed) return lines.offsetOf(at);
       const el = sc.querySelector<HTMLElement>(`[data-list-item="${at}"]`);
       return el
         ? el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop
@@ -586,63 +583,18 @@ export function AlbumsLens({
                 <div className="text-[15px] text-faint pt-4 px-1">
                   Nothing matches those filters.
                 </div>
-              ) : windowed && width === 0 ? null : windowed ? (
-                <div
-                  data-albums-windowed
-                  className={cx(selA.size > 0 && "pb-24")}
-                  // overflow-anchor off (the Queue's rule): Chromium's scroll anchoring moved the
-                  // restored spot as the spacers' estimated heights became measured ones
-                  style={{ paddingTop: 8, overflowAnchor: "none" }}
-                >
-                  {win.padTop > 0 && <div style={{ height: win.padTop }} />}
-                  {Array.from({ length: win.last - win.first + 1 }, (_, i) => win.first + i).map(
-                    (r) => {
-                      const grid: React.CSSProperties = {
-                        display: "grid",
-                        gridTemplateColumns: gridColumns(cols),
-                        gap: cardGap,
-                      };
-                      const cells = tiles
-                        .slice(rowStart(r), rowEnd(r))
-                        .map((t, j) => renderTile(t, rowStart(r) + j));
-                      // the row a break heads: its heading above its cards, one taller kind
-                      return r === headedRow ? (
-                        <div
-                          key={r}
-                          data-albums-row
-                          data-win-kind="headed"
-                          style={{ marginBottom: cardGap }}
-                        >
-                          <SortBreak of="albums" words={rest?.words} />
-                          <div style={grid}>{cells}</div>
-                        </div>
-                      ) : (
-                        <div key={r} data-albums-row style={{ ...grid, marginBottom: cardGap }}>
-                          {cells}
-                        </div>
-                      );
-                    },
-                  )}
-                  {win.padBottom > 0 && <div style={{ height: win.padBottom }} />}
+              ) : cards ? (
+                // selection mode adds scroll-room under the floating bar (the S45 rule)
+                <div className={cx(selA.size > 0 && "pb-24")}>
+                  <CardGrid
+                    layout={grid}
+                    heading={{ of: "albums", words: rest?.words }}
+                    roomAbove={8}
+                    item={(i) => renderTile(tiles[i], i)}
+                  />
                 </div>
               ) : (
-                <div
-                  className={cx(
-                    !cards && "divide-y divide-edge/50 -mx-3",
-                    // selection mode adds scroll-room under the floating bar (the S45 rule)
-                    selA.size > 0 && "pb-24",
-                  )}
-                  style={
-                    cards
-                      ? {
-                          display: "grid",
-                          gridTemplateColumns: gridColumns("auto-fill"),
-                          gap: cardGap,
-                          paddingTop: 8,
-                        }
-                      : undefined
-                  }
-                >
+                <div className={cx("divide-y divide-edge/50 -mx-3", selA.size > 0 && "pb-24")}>
                   {linesWindowed ? (
                     <>
                       {lines.padTop > 0 && <div style={{ height: lines.padTop }} />}
@@ -661,17 +613,11 @@ export function AlbumsLens({
                       {lines.padBottom > 0 && <div style={{ height: lines.padBottom }} />}
                     </>
                   ) : (
-                    // the whole grid or every line: a heading where a break falls, across the
-                    // grid's columns (a card grid) or as a line of its own
+                    // every line, a heading where a break falls
                     tiles.map((t, ti) =>
                       ti === breakAt ? (
                         <Fragment key={`break|${nodeKey(t.node)}`}>
-                          <SortBreak
-                            of="albums"
-                            words={rest?.words}
-                            className={cards ? undefined : "px-3"}
-                            style={cards ? { gridColumn: "1 / -1" } : undefined}
-                          />
+                          <SortBreak of="albums" words={rest?.words} className="px-3" />
                           {renderTile(t, ti)}
                         </Fragment>
                       ) : (
