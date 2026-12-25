@@ -34,7 +34,7 @@ export const SERVICES = {
     where: "internet",
     hosts: ["lrclib.net"],
     uses: ["Lyrics"],
-    sent: "the playing track's title, artist, album and duration",
+    sent: "a track's title, artist, album and duration, when it plays or you open it in Liner Notes",
   },
   musicbrainz: {
     where: "internet",
@@ -81,7 +81,7 @@ export const SERVICES = {
   caa: {
     where: "internet",
     hosts: ["coverartarchive.org", "archive.org"],
-    uses: ["Missing album art"],
+    uses: ["Missing album art", "New releases"],
     sent: "an album's MusicBrainz identifier",
   },
   "radio-browser": {
@@ -93,8 +93,8 @@ export const SERVICES = {
   listenbrainz: {
     where: "internet",
     hosts: ["listenbrainz.org"],
-    uses: ["Related artists", "Scrobbles"],
-    sent: "your listens, with your token, and artists' MusicBrainz identifiers when the Liner Notes screen shows related artists",
+    uses: ["Related artists", "New releases", "Scrobbles"],
+    sent: "your listens, with your token, artists' MusicBrainz identifiers, when the Liner Notes screen shows related artists or who covered a song, and the dates of the new releases to list",
   },
   github: {
     where: "internet",
