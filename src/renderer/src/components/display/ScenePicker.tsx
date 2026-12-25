@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { BookOpen, Disc3, Layers, SlidersHorizontal } from "lucide-react";
 import { DISPLAY_TEXT_SIZES, type DisplayScene, type DisplayTextSize } from "@shared/model";
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { Segmented } from "@/components/controls/Segmented";
 import { Slider } from "@/components/controls/Slider";
@@ -218,7 +219,7 @@ export function ScenePicker({
       >
         <div className="min-w-0 flex-1 truncate">
           <span className="text-ink">{lineDef.label}</span>
-          <span className="text-faint">{" · "}</span>
+          <span className="text-faint">{FACT_SEP}</span>
           <span className="text-dim">{lineDef.blurb}</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -808,7 +809,7 @@ function SceneReading({ def, shuffle }: { def: SceneDef; shuffle: boolean }): Re
               <div key={r.shows}>
                 <span className="whitespace-nowrap">
                   <span className="text-ink">{r.shows}</span>
-                  <span className="text-faint">{" · "}</span>
+                  <span className="text-faint">{FACT_SEP}</span>
                 </span>
                 <span className="text-dim">{r.means}</span>
               </div>

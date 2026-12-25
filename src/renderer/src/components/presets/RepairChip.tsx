@@ -8,6 +8,7 @@ import { type PresetItem } from "@shared/smoip";
 import { tt } from "@/api";
 import { useInListKeys } from "@/hooks/useListKeys";
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { PopoverChrome } from "@/hooks/usePopover";
 import { POPOVER_CARD } from "@/components/chrome/Overlay";
 import { cardChip } from "@/components/chrome/Chrome";
@@ -188,7 +189,7 @@ export function RepairChip({
                         >
                           <span className="block text-[12px] truncate">{a.title}</span>
                           <span className="block text-[11px] truncate">
-                            {[a.artist, a.serverName].filter(Boolean).join(" · ")}
+                            {[a.artist, a.serverName].filter(Boolean).join(FACT_SEP)}
                           </span>
                         </button>
                       ))}
@@ -199,7 +200,7 @@ export function RepairChip({
                         {match.title}
                       </span>
                       <span className="block text-[11px] text-dim truncate">
-                        {[match.artist, match.serverName].filter(Boolean).join(" · ")}
+                        {[match.artist, match.serverName].filter(Boolean).join(FACT_SEP)}
                       </span>
                     </>
                   )}

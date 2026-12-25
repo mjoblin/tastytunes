@@ -123,7 +123,7 @@ function fmtDb(v: number): string {
  *  opener over a louder album); the tip names which, the album's with why it can differ. */
 export type DrOf = "track" | "album";
 const drTip = (of: DrOf, word: string, lufs: number | null = null): string =>
-  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`;
+  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? `${FACT_SEP}loudness ${fmtLufs(lufs)}` : ""}`;
 
 export function DrBadge({
   dr,

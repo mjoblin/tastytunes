@@ -714,7 +714,7 @@ function LargeView({
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1 truncate text-[12px] text-faint tabular-nums">
           {size}
-          {size && tile.page && " · "}
+          {size && tile.page && FACT_SEP}
           {tile.page && (
             <button
               type="button"

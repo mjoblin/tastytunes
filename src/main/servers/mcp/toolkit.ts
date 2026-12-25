@@ -1,4 +1,5 @@
 import { z, type ZodRawShape } from "zod";
+import { listed } from "@shared/listed";
 import { type MenuCommand, type Snapshot, type StreamerCommand } from "@shared/ipc";
 import {
   type AppSettings,
@@ -1137,7 +1138,7 @@ export function streamerHostOf(
   for (const d of devices) if (nameKey(d.friendlyName) === key) byName.set(d.udn, d.host);
   if (byName.size > 1)
     return {
-      error: `More than one streamer is called '${arg}' (at ${[...byName.values()].join(" and ")}). Pass the host instead.`,
+      error: `More than one streamer is called '${arg}' (at ${listed([...byName.values()])}). Pass the host instead.`,
     };
   const [named] = byName.values();
   if (named) return { host: named };

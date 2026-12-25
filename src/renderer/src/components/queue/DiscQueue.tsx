@@ -8,6 +8,7 @@ import { MediaArt } from "@/components/media/MediaArt";
 import { Eqbars } from "@/components/media/Eqbars";
 import { DurationCell } from "@/components/media/DurationCell";
 import { cx, fmtDuration } from "@/lib/format";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { scrollToVisible } from "@/lib/scroll";
 
 /** "10 tracks · 38 min": a collection's runtime reads in words (the register). */
@@ -17,7 +18,7 @@ export const discFacts = (disc: Pick<Disc, "rows" | "secs">): string =>
     disc.secs != null && fmtDuration(disc.secs),
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(MONO_SEP);
 
 /**
  * The Queue screen while the CD is the source (0.10.0, GitHub issue #1): the disc's tracks,

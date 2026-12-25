@@ -21,6 +21,7 @@ import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
+  FACT_SEP,
   favoriteIsPlaying,
   favoriteKey,
   orderTracks,
@@ -240,7 +241,7 @@ function favoritesHere(): DisplayControl["favorites"] {
         ? null
         : f.kind === "album"
           ? f.artist
-          : [f.artist, f.album].filter(Boolean).join(" · ") || null,
+          : [f.artist, f.album].filter(Boolean).join(FACT_SEP) || null,
     art: f.kind === "station" ? f.favicon : f.artUrl,
     playing: favoriteIsPlaying(f, v.playState ?? null, audible),
   }));

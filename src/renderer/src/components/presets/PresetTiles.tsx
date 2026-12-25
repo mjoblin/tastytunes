@@ -11,6 +11,7 @@ import { CARD_GLYPH_STROKE, MEDIA_ART_FALLBACK } from "@/components/media/MediaA
 import { OrderHandle } from "@/components/controls/OrderHandle";
 import { useInListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
 import { cx } from "@/lib/format";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { ArtImage } from "@/components/media/ArtImage";
 import { cardChip } from "@/components/chrome/Chrome";
 import { artSrc } from "@/lib/artSrc";
@@ -407,7 +408,7 @@ export function PresetCard({
         )}
         <div className="microlabel mt-1">
           {String(preset.id).padStart(2, "0")}
-          {presetKind(preset) ? ` · ${presetKind(preset)}` : ""}
+          {presetKind(preset) ? `${MONO_SEP}${presetKind(preset)}` : ""}
         </div>
       </div>
       {pv.popover}

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FACT_SEP } from "@shared/model";
 import { linkLine, ownerOf } from "./connectionLine";
 
 const row = (people: Array<{ name: string; role: string | null }>, artist = "Morrissey") => ({
@@ -6,6 +7,9 @@ const row = (people: Array<{ name: string; role: string | null }>, artist = "Mor
   people,
   albums: [],
 });
+
+/** A line of facts as it is written, the plain dots here standing for the separator. */
+const facts = (line: string): string => line.replaceAll(" · ", FACT_SEP);
 
 describe("a Connections card's line", () => {
   it("names a person on both artists' records with their role", () => {
@@ -42,7 +46,7 @@ describe("a Connections card's line", () => {
         ),
         "Blur",
       ),
-    ).toBe("On Blur's albums · Through Stephen Street, producer");
+    ).toBe(facts("On Blur's albums · Through Stephen Street, producer"));
   });
 
   it("never names the card's own artist as the link to them", () => {
@@ -58,7 +62,7 @@ describe("a Connections card's line", () => {
         ),
         "Blur",
       ),
-    ).toBe("On Blur's albums · Through Stephen Street, producer");
+    ).toBe(facts("On Blur's albums · Through Stephen Street, producer"));
     expect(linkLine(row([{ name: "Graham Coxon", role: "Guitar" }], "Graham Coxon"), "Blur")).toBe(
       "",
     );

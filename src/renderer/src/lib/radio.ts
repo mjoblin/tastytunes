@@ -1,4 +1,4 @@
-import type { RadioStation } from "@shared/model";
+import { FACT_SEP, type RadioStation } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 
@@ -114,7 +114,7 @@ export function stationLines(station: RadioStation): { subtitle: string; quality
     .map((t) => t.trim())
     .filter(Boolean)
     .slice(0, 3)
-    .join(" · ");
+    .join(FACT_SEP);
   return {
     subtitle: [tags, station.country].filter(Boolean).join(" — "),
     quality: [station.codec, station.bitrate > 0 ? `${station.bitrate}k` : null]

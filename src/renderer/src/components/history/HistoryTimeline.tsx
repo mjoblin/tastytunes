@@ -10,6 +10,7 @@ import {
   LISTEN_DEFINITION,
   playKey,
 } from "@shared/model";
+import { listed } from "@shared/listed";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
 import { narrowToStreamer } from "@/lib/historyStreamers";
@@ -144,12 +145,7 @@ function sessionSummary(s: ListeningSession): string {
   if (plays.length > 0) {
     parts.push(`${plays.length} ${plays.length === 1 ? "track" : "tracks"}`);
     const albums = [...new Set(plays.map((p) => p.album).filter((a): a is string => !!a))];
-    if (albums.length > 0)
-      parts.push(
-        albums.length <= 2
-          ? albums.join(", ")
-          : `${albums.slice(0, 2).join(", ")} and ${albums.length - 2} more`,
-      );
+    if (albums.length > 0) parts.push(listed(albums, { max: 2 }));
     const sources = [...new Set(plays.map((p) => p.source).filter((x): x is string => !!x))];
     if (sources.length === 1) parts.push(sources[0]);
   }

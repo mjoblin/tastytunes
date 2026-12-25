@@ -38,6 +38,7 @@ import { DrBadge, DrChip, InfoWaveform } from "@/components/media/Waveform";
 import { useKnownAnalysis, warmAnalysis } from "@/components/media/waveformAnalysis";
 import {
   FACT_SEP,
+  MONO_SEP,
   albumFactsLine,
   albumFormatChips,
   albumFromTracks,
@@ -523,7 +524,7 @@ function MediaInfoBody({
         <div className="min-w-0 flex-1 pt-0.5">
           <div className="microlabel">
             {stream
-              ? `now playing · ${kind === "track" && /audioBroadcast/.test(node.upnpClass) ? "radio" : kind}`
+              ? `now playing${MONO_SEP}${kind === "track" && /audioBroadcast/.test(node.upnpClass) ? "radio" : kind}`
               : kind === "track"
                 ? trackLabel(node, placeCount)
                 : kind}

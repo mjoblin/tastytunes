@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BandMember } from "@shared/model";
+import { FACT_SEP, type BandMember } from "@shared/model";
 import { byInstrument, byMember, memberTip, rolesOf } from "./bandLayout";
 
 const NOW = 2026.9;
@@ -45,6 +45,9 @@ const monkeys = [
   stint("Alex Turner", "2017", null, ["keyboard"]),
   stint("Jamie Cook", "2017", null, ["keyboard", "lap steel guitar"]),
 ];
+
+/** A line of facts as it is written, the plain dots here standing for the separator. */
+const facts = (line: string): string => line.replaceAll(" · ", FACT_SEP);
 
 describe("the band chart's rows", () => {
   it("gives a person credited under several names a row a name, each meeting the next", () => {
@@ -153,9 +156,9 @@ describe("the band chart's rows", () => {
 
   it("names a persona's person in its bar's tip", () => {
     expect(memberTip([singer[1]], NOW, "Papa Emeritus II")).toBe(
-      "Papa Emeritus II (Tobias Forge) · lead vocals · 2012–2015",
+      facts("Papa Emeritus II (Tobias Forge) · lead vocals · 2012–2015"),
     );
-    expect(memberTip([singer[5]], NOW)).toBe("Tobias Forge · lead vocals · 2020–today");
+    expect(memberTip([singer[5]], NOW)).toBe(facts("Tobias Forge · lead vocals · 2020–today"));
   });
 
   it("draws a person as one bar in each stretch's main instrument, the others stripes only where they played them", () => {
@@ -221,7 +224,9 @@ describe("the band chart's rows", () => {
       ["Simon Dawson", false],
       ["Michael Kenney", true],
     ]);
-    expect(members[3].lanes[0][0].tip).toBe("Michael Kenney · touring · keyboard · 1988–today");
+    expect(members[3].lanes[0][0].tip).toBe(
+      facts("Michael Kenney · touring · keyboard · 1988–today"),
+    );
     const rows = byInstrument(maiden, NOW);
     const drums = rows.find((r) => r.label === "Drums");
     // three drummers in turn on one lane: a month's end met by a day in it, a day by the next
@@ -238,7 +243,9 @@ describe("the band chart's rows", () => {
         NOW,
       ),
     ).toBe(
-      "Alex Turner · lead vocals, guitar 2002–today · percussion 2002–2006 · keyboard 2006–2009, 2017–today",
+      facts(
+        "Alex Turner · lead vocals, guitar 2002–today · percussion 2002–2006 · keyboard 2006–2009, 2017–today",
+      ),
     );
   });
 });

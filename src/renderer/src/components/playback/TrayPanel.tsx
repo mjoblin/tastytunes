@@ -61,7 +61,7 @@ import {
   type TrayTab,
 } from "@/components/playback/TrayPanelTabs";
 import { cx, deriveNowPlaying, fmtTime } from "@/lib/format";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { CurrentLyric } from "@/components/playback/CurrentLyric";
 
 const TABS: readonly TrayTab[] = ["queue", "presets", "playlists", "recent"];
@@ -247,7 +247,7 @@ export function TrayPanel(): React.JSX.Element {
   // Format detail is the badges the app already derives (codec / rate / depth).
   // Compressed to a single string: the panel has one line for this, and the
   // full chain is a click away on the lamp.
-  const formatText = active ? meta.badges.slice(0, 3).join(" · ") : "";
+  const formatText = active ? meta.badges.slice(0, 3).join(MONO_SEP) : "";
 
   return (
     // the panel belongs to the music, as the playback bar does: everything in it is gold

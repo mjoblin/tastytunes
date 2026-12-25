@@ -592,7 +592,7 @@ export function FavoritesScreen(): React.JSX.Element {
                             />
                             {copyChip(f) ? `${FACT_SEP}${copyChip(f)}` : ""}
                             {!routed && f.serverName
-                              ? `${(performerOf(f) ?? f.artist ?? f.album) ? " · " : ""}${f.serverName} is offline`
+                              ? `${(performerOf(f) ?? f.artist ?? f.album) ? FACT_SEP : ""}${f.serverName} is offline`
                               : ""}
                           </>
                         }

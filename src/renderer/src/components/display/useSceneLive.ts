@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { isRadioMetadata } from "@shared/smoip";
+import { listed } from "@shared/listed";
 import { useStore } from "@/store";
 import { usePlayingAnalysis } from "@/components/media/waveformAnalysis";
 import { nowPlayingInfoTarget } from "@/lib/mediaInfo";
@@ -100,12 +101,7 @@ export function useAnalyzable(enabled: boolean): boolean {
  *  Hi-Fi and Turntable draw for anything, so the notice names them. */
 /** The scenes that draw for anything loaded, named in the picker's order ("Gallery, Hi-Fi and
  *  Turntable"): from the registry, so a new one is named without a word changed here. */
-const ALWAYS_RENDER = ((names: string[]): string =>
-  names.length <= 1
-    ? (names[0] ?? "")
-    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`)(
-  SCENES_ORDERED.filter((s) => s.needs === "any").map((s) => s.label),
-);
+const ALWAYS_RENDER = listed(SCENES_ORDERED.filter((s) => s.needs === "any").map((s) => s.label));
 
 export function sceneIdleNotice(idle: SceneIdle): { head: string; body: string } {
   switch (idle) {

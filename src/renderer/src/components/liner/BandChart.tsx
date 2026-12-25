@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { touchSized } from "@/lib/onDisplayPage";
 import { Segmented } from "@/components/controls/Segmented";
 import { artSrc } from "@/lib/artSrc";
@@ -415,7 +416,7 @@ function AlbumPeek({
       <span className="flex flex-col gap-0.5">
         <span className="text-[12.5px] font-semibold leading-snug text-ink">{named}</span>
         <span className="text-[11px] text-dim">
-          {[album.year, kind].filter((p) => p != null).join(" · ")}
+          {[album.year, kind].filter((p) => p != null).join(FACT_SEP)}
         </span>
         <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
           {own ? "In your library" : "Not found in your library"}

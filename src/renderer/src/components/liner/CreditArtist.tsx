@@ -1,7 +1,7 @@
 import type { CreditArtist } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { andList } from "@/lib/libraryAway";
+import { listed } from "@shared/listed";
 import { useSettledAsk } from "./useSettledAsk";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -48,12 +48,12 @@ export function AlongsideLine({ names }: { names: string[] }): React.JSX.Element
       {name}
     </button>
   ));
-  // the names laid out as andList writes them: "A", "A and B", "A, B and C"
+  // the names laid out as listed writes them: "A", "A and B", "A, B and C"
   const joined = links.flatMap((link, i) =>
     i === 0 ? [link] : [i === links.length - 1 ? " and " : ", ", link],
   );
   return (
-    <p className="mt-1 text-[14px] text-faint" data-liner-alongside={andList(names)}>
+    <p className="mt-1 text-[14px] text-faint" data-liner-alongside={listed(names)}>
       On this track with {joined}
     </p>
   );

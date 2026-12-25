@@ -18,9 +18,10 @@ import { fmtTime } from "@/lib/format";
  * modal can never drift.
  */
 
-/** The facts line's separator, defined in shared/model (the main process's menu uses it too). */
-import { FACT_SEP } from "@shared/model";
-export { FACT_SEP };
+/** The facts line's separator and the monospace one, defined in shared/model (the main process's
+ *  menu uses it too). */
+import { FACT_SEP, MONO_SEP } from "@shared/model";
+export { FACT_SEP, MONO_SEP };
 
 /** "2023 · 10 tracks · 26:53 · 200 MB" — collection facts only; the format
  *  rides beside it as chips (albumFormatChips). */
@@ -78,12 +79,12 @@ export function trackFactsLine(node: Pick<MediaNode, "durationSecs">): string {
  *  six chips beside Open in Library wrapped to two rows). */
 export function trackFormatChips(f: MediaFormat | undefined | null): string[] {
   const label = formatLabel(f);
-  return label ? label.split(" · ").filter(Boolean) : [];
+  return label ? label.split(MONO_SEP).filter(Boolean) : [];
 }
 
 /** An album's format tokens: "FLAC · 16/44.1" split into chips, or the one
  *  honest "mixed formats" chip when the tracks disagree. */
 export function albumFormatChips(tracks: ReadonlyArray<Pick<MediaNode, "format">>): string[] {
   const label = albumFormat(tracks).label;
-  return label ? label.split(" · ").filter(Boolean) : [];
+  return label ? label.split(MONO_SEP).filter(Boolean) : [];
 }

@@ -8,6 +8,7 @@ import {
   type ReleaseScan,
   type TrackOnCopy,
 } from "@shared/model";
+import { listed } from "@shared/listed";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { VerbPill, verbPillButton } from "@/components/chrome/VerbPill";
@@ -559,8 +560,7 @@ function EtchedLine({
     : record?.state.firstYear != null
       ? String(record.state.firstYear)
       : albumYear;
-  const source =
-    known && release?.formats.length ? [...new Set(release.formats)].join(" and ") : null;
+  const source = known && release?.formats.length ? listed([...new Set(release.formats)]) : null;
   const parts = [
     release?.label ?? null,
     known ? (release?.catalog ?? null) : null,

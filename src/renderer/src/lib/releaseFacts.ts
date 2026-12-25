@@ -1,4 +1,5 @@
 import type { ReleaseChoice, ReleaseListing } from "@shared/model";
+import { listed } from "@shared/listed";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { fmtCount } from "@/lib/format";
 
@@ -32,8 +33,7 @@ export function formatsOf(formats: readonly string[]): string | null {
   const counts = new Map<string, number>();
   for (const f of formats) counts.set(f, (counts.get(f) ?? 0) + 1);
   const parts = [...counts].map(([f, n]) => (n > 1 ? `${n}×${f}` : f));
-  if (parts.length === 0) return null;
-  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return listed(parts) || null;
 }
 
 /** A track count with its unit: "1 track", "18 tracks". */
