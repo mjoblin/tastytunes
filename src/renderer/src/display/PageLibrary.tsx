@@ -241,7 +241,9 @@ export function PageLibrary(): React.JSX.Element {
       >
         <ScreenTitle>Library</ScreenTitle>
         <Segmented<LibraryTab>
-          className="w-fit"
+          // on the smallest iPad upright, as wide as their words: three tabs of the widest one's
+          // width left the longest choice beside them no room, and picking it moved the page down
+          className="w-fit min-[600px]:max-[800px]:flex"
           even
           size="touch"
           value={tab}
