@@ -41,7 +41,11 @@ import { listeningRecord } from "./data/listeningRecord";
 import { registerIpc } from "./ipc";
 import { removeRetiredFiles } from "./lookups/retiredFiles";
 import { artistPrefetchAfterIndex, startArtistPrefetch } from "./lookups/artistPrefetch";
-import { albumMatchPassAfterIndex, startAlbumMatchPass } from "./lookups/albumMatchPass";
+import {
+  albumMatchPassAfterIndex,
+  albumMatchPassResume,
+  startAlbumMatchPass,
+} from "./lookups/albumMatchPass";
 import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
@@ -157,6 +161,7 @@ if (!gotLock) {
         // connects (servers/mcpServer, app/display)
         if (msg.kind === "connection" && msg.state.phase === "connected") {
           mcpBridge.streamerConnected();
+          albumMatchPassResume("streamer");
           void displayStreamerConnected();
         }
         // INDEX AT CONNECT: the media indexes used to

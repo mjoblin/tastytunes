@@ -261,6 +261,15 @@ export function albumMatchPassAfterIndex(): void {
     report(`album matches: ${moved} chosen by hand kept for albums whose tags changed`);
 }
 
+/** What ended the last pass early that only a change from outside puts right. */
+let waitingFor: "lookups" | "streamer" | null = null;
+
+/** The lookups turned on, or a streamer connected: a pass that ended for the want of it starts
+ *  again a minute later, where it waited for the indexes to change or the next launch. */
+export function albumMatchPassResume(now: "lookups" | "streamer"): void {
+  if (waitingFor === now) passIn(SETTLE_MS);
+}
+
 /** Another pass in `ms`, in place of one already waiting. */
 function passIn(ms: number): void {
   if (!started) return;
@@ -300,6 +309,7 @@ async function pass(): Promise<void> {
   running = true;
   try {
     const r = await runMatchPass(deps);
+    waitingFor = r.ended === "off" ? "lookups" : r.ended === "no streamer" ? "streamer" : null;
     if (r.ended === "unanswered" && !settle) passIn(AGAIN_MS);
     if (r.matched || r.none || r.unfinished || r.read || r.unanswered)
       report(

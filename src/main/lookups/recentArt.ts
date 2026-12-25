@@ -177,8 +177,10 @@ export function captureRecentArt(
   return capture;
 }
 
-/** The log for the renderer: a transient entry whose picture was captured
- *  carries the durable copy in place of the streamer's URL. */
+/** The log for the renderer: a transient entry carries the copy kept of its picture in place of the
+ *  streamer's URL, and none until there is one. The URL is never drawn: the streamer hands out
+ *  whatever is playing at it, so a row could show the album before its own, or the next, and the
+ *  thumbnail made of it stood for both. */
 export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
   let byAlbum: Map<string, string> | null = null;
   return list.map((e) => {
@@ -188,6 +190,6 @@ export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
     // the play's own capture, else its album's (capturesByAlbum)
     const d =
       cache.get(key) ?? (album != null ? (byAlbum ??= capturesByAlbum()).get(album) : undefined);
-    return d ? { ...e, artUrl: d } : e;
+    return { ...e, artUrl: d ?? null };
   });
 }
