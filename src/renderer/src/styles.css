@@ -1777,7 +1777,7 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-page-radio] > :not(header) {
     padding-inline: 12px;
   }
-  .display-page :is([data-page-library-grid], [data-page-library-updating]) {
+  .display-page :is([data-page-library-grid], [data-page-library-updating], [data-page-releases]) {
     padding-left: 12px;
   }
   /* the three screens' heads alike: the title on a row of its own, level with the close, so the

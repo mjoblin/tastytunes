@@ -4,6 +4,8 @@ import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
+import { newReleases } from "../lookups/newReleases";
+import { listeningRecord } from "../data/listeningRecord";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -19,7 +21,14 @@ import type {
   TrackInfoQuery,
   WdRef,
 } from "@shared/model";
-import { NOTES_UNANSWERED, TIES_SHOWN, type NotesUnanswered } from "@shared/model";
+import {
+  NOTES_UNANSWERED,
+  RELEASES_BY,
+  TIES_SHOWN,
+  type NewReleases,
+  type NotesUnanswered,
+  type ReleasesBy,
+} from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
@@ -438,6 +447,12 @@ export function registerLookupsIpc(): void {
     if (!similar) return null;
     return pictured(similar);
   });
+  // NEW RELEASES (0.19.0, lookups/newReleases): the Library's, each choice of artists; and the
+  // popular ones by a name of their own, the one a second screen not yet allowed may ask
+  handle(IPC.newReleases, (_e, by: unknown) =>
+    askReleases(RELEASES_BY.find((b) => b === by) ?? null),
+  );
+  handle(IPC.popularReleases, () => askReleases("popular"));
   // THE BANDS AROUND THEM (0.19.0, lookups/memberBands): the others a band's members are or were
   // in, or a person's own, by the memberships MusicBrainz lists
   handle(IPC.memberBands, async (_e, name: unknown, mbid?: unknown) => {
@@ -667,6 +682,22 @@ function reopenLinerHint(id: LinerHintId): void {
   const hidden = getSettings().linerHintsHidden;
   if (!hidden?.includes(id)) return;
   broadcastSettings(updateSettings({ linerHintsHidden: reopenHint(hidden, id) }));
+}
+
+/** The new releases by the artists asked for, null with their switch off. The plays are read only
+ *  while the listening record is kept and shown, as every surface that reads it. */
+function askReleases(by: ReleasesBy | null): Promise<NewReleases | NotesUnanswered | null> | null {
+  const s = getSettings();
+  if (!s.newReleases) return null;
+  return told(
+    newReleases(by, {
+      events: async () =>
+        s.listeningRecord && s.showListeningHistory ? (await listeningRecord.readAll()).events : [],
+      pools: () => mediaIndex.pools(),
+      knownId: knownArtistId,
+      covers: s.albumArtLookup,
+    }),
+  );
 }
 
 /** The names of the artists in the libraries (the related artists' marks). */

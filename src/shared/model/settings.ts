@@ -4,7 +4,7 @@
 import type { LinerHintId } from "../linerHints";
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
-import type { AlbumKind } from "./lookups";
+import type { AlbumKind, ReleasesBy } from "./lookups";
 
 // ---------------------------------------------------------------------- settings
 
@@ -499,6 +499,11 @@ export interface AppSettings {
    *  album, the Cover Art Archive supplies the image). Its own switch,
    *  independent of the context panel. */
   albumArtLookup: boolean;
+  /** The Library's New releases (0.19.0, lookups/newReleases): the lists of everything new, from
+   *  ListenBrainz, compared here with what is played. */
+  newReleases: boolean;
+  /** Whose they are, as last chosen; null until a choice, main picking the ones that suit. */
+  newReleasesBy: ReleasesBy | null;
   /** Radio's big pictures show the playing song's own cover, the station having announced it
    *  as "Artist - Song", in place of the station's logo; the small ones keep the logo, and a
    *  song with no strict match keeps it everywhere (lookups/radioCover). Asked only with
@@ -759,6 +764,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lbEnabled: false,
   artistInfo: true,
   albumArtLookup: true,
+  newReleases: true,
+  newReleasesBy: null,
   radioCovers: true,
   radioDirectory: true,
   schedules: [],

@@ -69,9 +69,16 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="Missing album art"
-          hint="Fills in album art your media server doesn't have, and shows an album's booklet and the covers of an artist's other albums on the Liner Notes screen. For internet radio, it also finds the song's cover, and for AirPlay and other apps, a cover that doesn't come through. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
+          hint="Fills in album art your media server doesn't have, and shows an album's booklet and the covers of an artist's other albums on the Liner Notes screen, and the covers of new releases. For internet radio, it also finds the song's cover, and for AirPlay and other apps, a cover that doesn't come through. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
           checked={settings.albumArtLookup}
           onChange={(albumArtLookup) => void save({ albumArtLookup })}
+        />
+
+        <Toggle
+          label="New releases"
+          hint="Displays new and upcoming albums in the Library, by the artists you play or the most popular ones. Gets the lists from ListenBrainz and compares them on your computer, so what you play isn't sent."
+          checked={settings.newReleases}
+          onChange={(newReleases) => void save({ newReleases })}
         />
 
         <Toggle

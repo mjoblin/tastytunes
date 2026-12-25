@@ -10,12 +10,14 @@ import { nameKey } from "@shared/keys";
 
 /** The three lenses over the union of ready indexes, and their crumb/door
  *  labels — one home for the label (the crumb and the album leaf's way-back
- *  crumb both read it). */
-export type Lens = "albums" | "artists" | "tracks";
+ *  crumb both read it). New releases (0.19.0) is a view beside them, a crumb of its own under
+ *  Library, though it reads no index. */
+export type Lens = "albums" | "artists" | "tracks" | "releases";
 export const LENS_LABEL: Record<Lens, string> = {
   albums: "Albums",
   artists: "Artists",
   tracks: "Tracks",
+  releases: "New releases",
 };
 
 // Synthetic crumb planted when a LENS result is opened: the trail reads

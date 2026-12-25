@@ -239,7 +239,7 @@ export function copiesByTitle(
   return held;
 }
 
-const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
+export const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
   a.serverUdn
     ? {
         serverUdn: a.serverUdn,

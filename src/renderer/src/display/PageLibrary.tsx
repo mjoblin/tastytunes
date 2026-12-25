@@ -29,7 +29,17 @@ import {
 } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { SortBreak } from "@/components/library/lenses/SortBreak";
+import {
+  choiceIn,
+  releasesLabel,
+  useNewReleases,
+  usePlaysRead,
+  useReleaseChoices,
+} from "@/lib/newReleases";
 import { PagePicker } from "./PagePicker";
+import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
+import { PageQuiet } from "./PageQuiet";
+import { PageReleases } from "./PageReleases";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import {
   keepLibraryView,
@@ -52,7 +62,9 @@ import {
  * folded by the window's own rules (lenses/albumOrder, useLensIndex). Each view keeps its spot,
  * so a swipe back from an album returns to the grid where it was left, and shows as cards or as
  * rows, the page's own row with what the window's rows say of an album (its year and length, and
- * its DR where the row has room), each view's choice kept by the screen.
+ * its DR where the row has room), each view's choice kept by the screen. Its third view, New
+ * releases (0.19.0, display/PageReleases), reads no index: what is out and coming, whose chosen in
+ * place of an order.
  */
 
 const NO_POOLS: MediaIndexPools[] = [];
@@ -68,9 +80,6 @@ const ARTIST_SORT_LABEL: Record<LibraryArtistSort, string> = {
   added: "Recently added",
 };
 
-/** A card's least width and the gap between: six across an iPad on its side, two on a phone. */
-const CARD_PX = 150;
-const CARD_GAP = 20;
 /** A row's height (MediaRow's touch size: its 52px picture and the padding round it) and the gap
  *  between rows, as the page's list has them. */
 const LINE_PX = 64;
@@ -84,7 +93,7 @@ const RESTORE_WAIT_MS = 600;
 /** What the panel keeps while the page lives: the words typed, and where each view was. */
 const mem: { filter: string; scroll: Record<LibraryTab, number> } = {
   filter: "",
-  scroll: { artists: 0, albums: 0 },
+  scroll: { artists: 0, albums: 0, releases: 0 },
 };
 
 export function PageLibrary(): React.JSX.Element {
@@ -97,7 +106,7 @@ export function PageLibrary(): React.JSX.Element {
   const setFilter = (v: string): void => {
     mem.filter = v;
     // a new search starts at the top of what it finds
-    mem.scroll = { artists: 0, albums: 0 };
+    mem.scroll = { artists: 0, albums: 0, releases: 0 };
     setFilterState(v);
   };
   const choose = (patch: Partial<typeof view>): void => {
@@ -110,6 +119,7 @@ export function PageLibrary(): React.JSX.Element {
       mem.scroll.artists = 0;
     keepLibraryView({
       libraryTab: next.tab,
+      libraryReleasesBy: next.releasesBy ?? undefined,
       libraryAlbumsSort: next.albums,
       libraryArtistsSort: next.artists,
       libraryAlbumsView: next.albumsView,
@@ -117,7 +127,13 @@ export function PageLibrary(): React.JSX.Element {
     });
     setView(next);
   };
-  const tab = view.tab;
+  // New releases only while its switch is on (Settings › Connections): kept chosen, for when it is
+  const releasesOn = useStore((s) => s.settings.newReleases);
+  const tab = view.tab === "releases" && !releasesOn ? "albums" : view.tab;
+  const offered = useReleaseChoices();
+  const playsRead = usePlaysRead();
+  const releases = useNewReleases(choiceIn(view.releasesBy, offered), tab === "releases");
+  const releasesBy = choiceIn(view.releasesBy, offered) ?? releases.value?.by ?? offered[0];
   const layout: ListView = tab === "albums" ? view.albumsView : view.artistsView;
   const flip = (): void => {
     const next: ListView = layout === "cards" ? "rows" : "cards";
@@ -233,52 +249,73 @@ export function PageLibrary(): React.JSX.Element {
           options={[
             { value: "artists", label: "Artists" },
             { value: "albums", label: "Albums" },
+            ...(releasesOn ? [{ value: "releases" as const, label: "New releases" }] : []),
           ]}
         />
-        <div className="flex min-w-0 flex-1 basis-72 items-center justify-end gap-2">
-          <div className="min-w-0 flex-1 max-w-80" data-page-library-search>
-            <FilterInput
-              size="touch"
-              fill
-              placeholder="Search the library"
-              value={filter}
-              onChange={setFilter}
-              shown={count}
-              total={tab === "albums" ? index.albums.length : index.artists.length}
+        {tab === "releases" ? (
+          // whose they are, where a search and an order would be; a screen shown the popular ones
+          // alone has no choice to make
+          offered.length > 1 && (
+            <div className="ml-auto">
+              <PagePicker
+                options={offered.map((b) => ({ value: b, label: releasesLabel(b, playsRead) }))}
+                value={releasesBy}
+                label={releasesLabel(releasesBy, playsRead)}
+                listLabel="Whose new releases"
+                align="right"
+                chevron
+                attrs={{ "data-page-releases-by": releasesBy }}
+                listAttrs={{ "data-page-releases-choices": "" }}
+                onChange={(by) => choose({ releasesBy: by })}
+              />
+            </div>
+          )
+        ) : (
+          <div className="flex min-w-0 flex-1 basis-72 items-center justify-end gap-2">
+            <div className="min-w-0 flex-1 max-w-80" data-page-library-search>
+              <FilterInput
+                size="touch"
+                fill
+                placeholder="Search the library"
+                value={filter}
+                onChange={setFilter}
+                shown={count}
+                total={tab === "albums" ? index.albums.length : index.artists.length}
+              />
+            </div>
+            {/* rows or cards, the button showing the other (the list's own, display/PageList) */}
+            <button
+              type="button"
+              data-page-library-view={layout}
+              aria-label={layout === "cards" ? "View as rows" : "View as cards"}
+              onClick={flip}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+            >
+              {layout === "cards" ? <List size={18} /> : <LayoutGrid size={18} />}
+            </button>
+            {/* the order, a pill that opens the window's orders (display/PagePicker) */}
+            <PagePicker
+              options={sorts}
+              value={sortValue}
+              label={sorts.find((s) => s.value === sortValue)?.label ?? ""}
+              listLabel="Order"
+              icon={<ArrowUpDown size={16} />}
+              align="right"
+              labelOnPhone={false}
+              attrs={{ "data-page-library-sort": "" }}
+              listAttrs={{ "data-page-library-sorts": "" }}
+              onChange={(v) =>
+                tab === "albums"
+                  ? choose({ albums: v as LibraryAlbumSort })
+                  : choose({ artists: v as LibraryArtistSort })
+              }
             />
           </div>
-          {/* rows or cards, the button showing the other (the list's own, display/PageList) */}
-          <button
-            type="button"
-            data-page-library-view={layout}
-            aria-label={layout === "cards" ? "View as rows" : "View as cards"}
-            onClick={flip}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
-          >
-            {layout === "cards" ? <List size={18} /> : <LayoutGrid size={18} />}
-          </button>
-          {/* the order, a pill that opens the window's orders (display/PagePicker) */}
-          <PagePicker
-            options={sorts}
-            value={sortValue}
-            label={sorts.find((s) => s.value === sortValue)?.label ?? ""}
-            listLabel="Order"
-            icon={<ArrowUpDown size={16} />}
-            align="right"
-            labelOnPhone={false}
-            attrs={{ "data-page-library-sort": "" }}
-            listAttrs={{ "data-page-library-sorts": "" }}
-            onChange={(v) =>
-              tab === "albums"
-                ? choose({ albums: v as LibraryAlbumSort })
-                : choose({ artists: v as LibraryArtistSort })
-            }
-          />
-        </div>
+        )}
       </header>
       {/* over the albums it has; a first build, with none yet, is the reading line below, never
           "updating" over the line for no library */}
-      {updating && pools != null && index.albums.length > 0 && (
+      {updating && tab !== "releases" && pools != null && index.albums.length > 0 && (
         <div
           data-page-library-updating
           className="microlabel pl-[var(--sheet-side)] pr-8 pb-2 text-dim max-sm:pr-4"
@@ -286,12 +323,14 @@ export function PageLibrary(): React.JSX.Element {
           Updating your library
         </div>
       )}
-      {pools == null || (updating && index.albums.length === 0) ? (
-        <Quiet>Reading your library</Quiet>
+      {tab === "releases" ? (
+        <PageReleases {...releases} />
+      ) : pools == null || (updating && index.albums.length === 0) ? (
+        <PageQuiet>Reading your library</PageQuiet>
       ) : index.albums.length === 0 ? (
-        <Quiet>Your albums show here once TastyTunes has read a library.</Quiet>
+        <PageQuiet>Your albums show here once TastyTunes has read a library.</PageQuiet>
       ) : count === 0 ? (
-        <Quiet>Nothing matches “{filter}”.</Quiet>
+        <PageQuiet>Nothing matches “{filter}”.</PageQuiet>
       ) : (
         <Grid
           // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
@@ -348,17 +387,6 @@ export function PageLibrary(): React.JSX.Element {
   );
 }
 
-function Quiet({ children }: { children: React.ReactNode }): React.JSX.Element {
-  return (
-    <div
-      data-page-library-quiet
-      className="flex flex-1 items-start justify-center px-8 pt-16 text-center text-[15px] text-dim"
-    >
-      {children}
-    </div>
-  );
-}
-
 /** A card or a row, for the grid's measures of where the top is. */
 const ITEM = "[data-page-library-card], [data-page-library-line]";
 
@@ -373,7 +401,7 @@ function Grid({
   breakAt,
   render,
 }: {
-  tab: LibraryTab;
+  tab: Exclude<LibraryTab, "releases">;
   /** Rows, one to a line, rather than cards. */
   lines: boolean;
   /** Where Recently added's known part ends: a heading before the rest (lenses/SortBreak). */
@@ -543,12 +571,6 @@ function Grid({
     </div>
   );
 }
-
-const CARD_BUTTON =
-  "group flex min-w-0 flex-col gap-2 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] transition-transform duration-150";
-/** An album's or an artist's picture lifted off the page, one shadow for both and for Liner Notes'
- *  pictures of the same size (styles.css, page-lift-card). */
-const CARD_SHADOW = "page-lift-card";
 
 /** An album's card: its cover, its title, and its artist and year (when it arrived, in Recently
  *  added's order), the title in gold while it plays. */

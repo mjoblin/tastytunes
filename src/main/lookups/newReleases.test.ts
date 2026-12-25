@@ -1,0 +1,220 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ListeningEvent, MediaIndexPools, MediaNode } from "@shared/model";
+import type { Fetched } from "./mb";
+
+const dir = mkdtempSync(join(tmpdir(), "tt-releases-"));
+vi.mock("electron", () => ({
+  app: { getPath: () => dir, getVersion: () => "0", isPackaged: true },
+}));
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+const id = (n: number): string => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
+const VARIOUS = "89ad4ac3-39f7-470e-963a-56509c546377";
+// noon, so no time zone the tests run in moves the day
+const NOW = new Date(2026, 11, 24, 12).getTime();
+const DAY = 24 * 60 * 60 * 1000;
+
+/** A row as ListenBrainz sends it. */
+const row = (n: number, artist: string, date: string, more: Record<string, unknown> = {}) => ({
+  artist_credit_name: artist,
+  artist_mbids: [id(1000 + n)],
+  caa_id: 100 + n,
+  caa_release_mbid: id(2000 + n),
+  listen_count: 0,
+  release_date: date,
+  release_group_mbid: id(n),
+  release_group_primary_type: "Album",
+  release_mbid: id(2000 + n),
+  release_name: `Record ${n}`,
+  release_tags: [],
+  ...more,
+});
+const lists = {
+  past: [
+    row(1, "The Neon Collective", "2026-12-04"),
+    row(2, "Ivy Lane", "2026-12-18", { release_group_primary_type: "EP" }),
+    row(3, "Paper Harbor", "2026-12-20"),
+    row(4, "Ivy Lane", "2026-12-01", { caa_id: null, caa_release_mbid: null }),
+    // what a list of everything holds and the view leaves out
+    row(5, "Ivy Lane", "2026-12-10", { release_group_primary_type: "Single" }),
+    row(6, "Ivy Lane", "2026-12-11", { release_group_secondary_type: "Live" }),
+    row(7, "Various Artists", "2026-12-12", { artist_mbids: [VARIOUS] }),
+    // out more than 30 days ago, by an answer kept a while
+    row(8, "Ivy Lane", "2026-11-20"),
+  ],
+  future: [
+    row(9, "The Neon Collective", "2027-01-15"),
+    row(10, "Ivy Lane & Paper Harbor", "2027-01-08", { artist_mbids: [id(1002), id(1003)] }),
+  ],
+};
+const sitewide = [{ artist_mbid: id(1003) }, { artist_mbid: id(1001) }];
+
+let asked: string[] = [];
+const answer = (body: unknown): Fetched => ({ kind: "ok", body });
+const service = (url: string): Promise<Fetched> => {
+  asked.push(url);
+  return Promise.resolve(
+    url.includes("/stats/")
+      ? answer({ payload: { artists: sitewide } })
+      : answer({ payload: { releases: url.includes("past=true") ? lists.past : lists.future } }),
+  );
+};
+const down = (url: string): Promise<Fetched> => {
+  asked.push(url);
+  return Promise.resolve({ kind: "error" });
+};
+
+const plays = (artist: string, n: number, kind = "play"): ListeningEvent[] =>
+  Array.from({ length: n }, (_, i) => ({ kind, artist, at: i }) as unknown as ListeningEvent);
+const heard = [
+  ...plays("Ivy Lane", 12),
+  ...plays("the neon collective", 30),
+  ...plays("Paper Harbor", 2),
+];
+const album = (title: string, artist: string, year: string): MediaNode =>
+  ({
+    id: title,
+    title,
+    artist,
+    year,
+    artUrl: `http://nas/${title}.jpg`,
+    serverUdn: "uuid:nas",
+  }) as MediaNode;
+const pool = (albums: MediaNode[], artists: string[] = []): MediaIndexPools =>
+  ({
+    udn: "uuid:nas",
+    albums,
+    artists: artists.map((title) => ({ title })),
+    tracks: [],
+  }) as unknown as MediaIndexPools;
+
+async function load() {
+  vi.resetModules();
+  asked = [];
+  return import("./newReleases");
+}
+const deps = (over: Record<string, unknown> = {}) => ({
+  events: () => Promise.resolve(heard),
+  pools: () => [],
+  knownId: () => null,
+  covers: true,
+  ask: service,
+  now: NOW,
+  ...over,
+});
+const titles = (rs: ReadonlyArray<{ title: string }>): string[] => rs.map((r) => r.title);
+
+describe("new releases", () => {
+  beforeEach(() => {
+    rmSync(join(dir, "cache"), { recursive: true, force: true });
+    vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
+  });
+
+  it("are the albums and EPs by artists played ten times, the most played first, the ones coming by their day", async () => {
+    const { newReleases } = await load();
+    const got = await newReleases("most", deps());
+    expect(got?.by).toBe("most");
+    // the artist played 30 times, then the one played 12, their newest first
+    expect(titles(got!.out)).toEqual(["Record 1", "Record 2", "Record 4"]);
+    expect(got!.out.map((r) => r.ep)).toEqual([false, true, false]);
+    // two artists' album is both of theirs, and says no one id; soonest first
+    expect(titles(got!.coming)).toEqual(["Record 10", "Record 9"]);
+    expect(got!.coming.map((r) => r.artistId)).toEqual([null, id(1009)]);
+    // counted together by their artist, for a row of both
+    const together = [...got!.out, ...got!.coming].sort((a, b) => a.place - b.place);
+    expect(titles(together)).toEqual(["Record 1", "Record 9", "Record 2", "Record 4", "Record 10"]);
+  });
+
+  it("widen to everyone played, by any way but the radio, and to the library's artists", async () => {
+    const { newReleases } = await load();
+    const all = await newReleases("all", deps());
+    expect(titles(all!.out)).toEqual(["Record 1", "Record 2", "Record 4", "Record 3"]);
+    const cast = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "external")) });
+    expect(titles((await newReleases("most", cast))!.out)).toEqual(["Record 3"]);
+    const radio = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "radio-track")) });
+    expect((await newReleases("most", radio))!.out).toEqual([]);
+    const shelf = deps({
+      events: () => Promise.resolve([]),
+      pools: () => [pool([], ["Paper Harbor", "Various Artists"])],
+    });
+    expect(titles((await newReleases("all", shelf))!.out)).toEqual(["Record 3"]);
+  });
+
+  it("leave a namesake out where the app knows which artist the name is", async () => {
+    const { newReleases } = await load();
+    const knownId = (name: string) => (name === "Paper Harbor" ? id(9999) : null);
+    expect(titles((await newReleases("all", deps({ knownId })))!.out)).not.toContain("Record 3");
+  });
+
+  it("are the popular artists' by their place, and ask for those only then", async () => {
+    const { newReleases } = await load();
+    await newReleases("most", deps());
+    expect(asked.some((u) => u.includes("/stats/"))).toBe(false);
+    const got = await newReleases(
+      "popular",
+      deps({ events: () => Promise.reject(new Error("read")) }),
+    );
+    expect(titles(got!.out)).toEqual(["Record 3", "Record 1"]);
+  });
+
+  it("pick for an ask that leaves it open: the most played with a few to show, else the popular", async () => {
+    const { newReleases } = await load();
+    expect((await newReleases(null, deps()))?.by).toBe("most");
+    const newcomer = deps({ events: () => Promise.resolve(plays("Paper Harbor", 3)) });
+    expect((await newReleases(null, newcomer))?.by).toBe("popular");
+    // the plays not to be read: the library's artists where they have a few
+    const shelf = deps({
+      events: () => Promise.resolve([]),
+      pools: () => [pool([], ["Ivy Lane", "The Neon Collective"])],
+    });
+    expect((await newReleases(null, shelf))?.by).toBe("all");
+  });
+
+  it("show the library's copy and its cover, a same-named older album no copy of it", async () => {
+    const { newReleases } = await load();
+    const own = pool([
+      album("Record 1", "The Neon Collective", "2026"),
+      album("Record 2", "Ivy Lane", "1998"),
+    ]);
+    const got = await newReleases("most", deps({ pools: () => [own] }));
+    expect(got!.out[0]).toMatchObject({
+      copy: { id: "Record 1" },
+      cover: "http://nas/Record 1.jpg",
+    });
+    expect(got!.out[1]).toMatchObject({
+      copy: null,
+      cover: `https://coverartarchive.org/release/${id(2002)}/102-250.jpg`,
+    });
+    // none in the archive, and none asked with Missing album art off
+    expect(got!.out[2].cover).toBeNull();
+    expect((await newReleases("most", deps({ covers: false })))!.out[1].cover).toBeNull();
+  });
+
+  it("ask once a day, a kept answer shown while it is asked again, and standing when it isn't answered", async () => {
+    const { newReleases } = await load();
+    await Promise.all([newReleases("most", deps()), newReleases("all", deps())]);
+    expect(asked).toHaveLength(2);
+    // nothing about the listener is in what is asked
+    expect(asked.join(" ")).not.toMatch(/ivy|neon|paper/i);
+    vi.setSystemTime(NOW + 2 * DAY);
+    const later = await newReleases("most", deps({ ask: down, now: NOW + 2 * DAY }));
+    expect(asked).toHaveLength(4);
+    expect(titles(later!.out)).toContain("Record 1");
+    // and one kept so long that it is waited for still stands, each album moving across on its day
+    vi.setSystemTime(NOW + 20 * DAY);
+    const long = await newReleases("most", deps({ ask: down, now: NOW + 20 * DAY }));
+    expect(titles(long!.out)).toEqual(["Record 10", "Record 2"]);
+    expect(titles(long!.coming)).toEqual(["Record 9"]);
+  });
+
+  it("say nothing answered, and keep neither that nor an empty list", async () => {
+    const { newReleases } = await load();
+    expect(await newReleases(null, deps({ ask: down }))).toBeUndefined();
+    const empty = () => Promise.resolve(answer({ payload: { releases: [] } }));
+    expect(await newReleases("most", deps({ ask: empty }))).toBeUndefined();
+    expect((await newReleases("most", deps()))!.out).toHaveLength(3);
+  });
+});

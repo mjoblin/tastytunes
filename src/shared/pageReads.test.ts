@@ -47,6 +47,9 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("albumRecord", [])).toBe(false);
     expect(pageReadArgsOk("mediaIndexPools", ["more"])).toBe(false);
     expect(pageReadArgsOk("listeningYear", ["2026"])).toBe(false);
+    expect(pageReadArgsOk("newReleases", ["popular"])).toBe(true);
+    expect(pageReadArgsOk("newReleases", [null])).toBe(true);
+    expect(pageReadArgsOk("newReleases", ["mine"])).toBe(false);
   });
 
   it("bounds a station search to a handful of tags and a name to a line", () => {
@@ -90,8 +93,10 @@ describe("a page read's arguments", () => {
         "listeningYear",
         "listeningYears",
         "mediaIndexPools",
+        "newReleases",
         "pictureCredit",
         "playStats",
+        "popularReleases",
         "radioByTags",
         "radioSearch",
         "radioTop",
@@ -122,6 +127,8 @@ describe("a page read's arguments", () => {
     expect([...PAGE_READS_LISTENING].sort()).toEqual([
       "listeningYear",
       "listeningYears",
+      // whose new releases they are says who is played; the popular ones' read says nothing
+      "newReleases",
       "playStats",
     ]);
     expect([...PAGE_READS_STATIONS].sort()).toEqual(["radioByTags", "radioSearch", "radioTop"]);

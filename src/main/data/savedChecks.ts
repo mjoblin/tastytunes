@@ -260,6 +260,7 @@ const NULLABLE: Partial<Record<keyof AppSettings, Kind>> = {
   updateSnooze: "object",
   updateNotified: "string",
   agentExportFolder: "string",
+  newReleasesBy: "string",
 };
 
 /** The kind a setting's type holds, by its values (a literal union collapses to its one kind). */
