@@ -9,6 +9,8 @@ import {
   type ReleasesSpan,
 } from "@shared/model";
 import { tt } from "@/api";
+import type { SegmentedOption } from "@/components/controls/Segmented";
+import { COLLAPSED_ROWS, STEP_ROWS } from "@/components/controls/ShowMoreChip";
 import { missingAlbumHold } from "@/components/liner/missingHold";
 import { fmtCalendarDay } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -76,21 +78,80 @@ export const outNowAsked = (span: ReleasesSpan): string =>
   span === "month"
     ? "Finding new releases."
     : `Finding releases from the ${spanWords(span)}. This can take a minute the first time.`;
-export const OUT_NOW_FAILED = "ListenBrainz didn't answer.";
-export const COMING_LINE = "Soonest first.";
-export const COMING_NONE = "None announced yet.";
+const OUT_NOW_FAILED = "ListenBrainz didn't answer.";
+const COMING_LINE = "Soonest first.";
+const COMING_NONE = "None announced yet.";
 /** What the front page's row says with none of either. */
 export const noneLine = (by: ReleasesBy, playsRead: boolean): string =>
   `New albums and EPs ${whose(by, playsRead)} show up here.`;
 
-/** A card's own line: the day under a heading that says out or coming, else both said; an EP named
+/** The view's two lists, one shown at a time. */
+export type ReleasesList = "out" | "coming";
+export const LIST_LABEL: Record<ReleasesList, string> = { out: "Out now", coming: "Coming up" };
+
+/** The list shown: Out now each time the view is opened (openOnOutNow, by what opens it), and the one
+ *  left for a step to an album, or to another screen, and back. */
+let listLeft: ReleasesList = "out";
+export const openOnOutNow = (): void => {
+  listLeft = "out";
+};
+export function useReleasesList(): [ReleasesList, (list: ReleasesList) => void] {
+  const [list, setList] = useState(listLeft);
+  return [
+    list,
+    (next) => {
+      listLeft = next;
+      setList(next);
+    },
+  ];
+}
+
+/** The switch between them, each with how many it holds: both names always in sight, so what is
+ *  coming is found without scrolling past what is out. A count still asked for says none. */
+export const listOptions = ({
+  value,
+  near,
+}: Pick<ReleasesAnswer, "value" | "near">): SegmentedOption<ReleasesList>[] =>
+  (["out", "coming"] as const).map((list) => ({
+    value: list,
+    label: LIST_LABEL[list],
+    count: (list === "out" ? value : (value ?? near))?.[list].length ?? null,
+    attrs: { "data-releases-list": list },
+  }));
+
+/** What a list says over its cards, and its cards: null while they are asked for, or when they
+ *  weren't answered (`failed`, asked again from there). Another span waits for Out now alone. */
+export function listShown(
+  list: ReleasesList,
+  { value, near, unanswered }: Pick<ReleasesAnswer, "value" | "near" | "unanswered">,
+  span: ReleasesSpan,
+  playsRead: boolean,
+): { releases: readonly NewRelease[] | null; line: string; failed: boolean } {
+  if (list === "coming") {
+    const coming = (value ?? near)?.coming ?? null;
+    const line = !coming ? outNowAsked("month") : coming.length > 0 ? COMING_LINE : COMING_NONE;
+    return { releases: coming, line, failed: false };
+  }
+  if (value)
+    return {
+      releases: value.out,
+      line: outNowLine(value.by, playsRead, span, value.out.length > 0),
+      failed: false,
+    };
+  return {
+    releases: null,
+    line: unanswered ? OUT_NOW_FAILED : outNowAsked(span),
+    failed: unanswered,
+  };
+}
+
+/** The rows a list opens on: with the view to itself, more than a section of a page shows. */
+export const FIRST_ROWS = COLLAPSED_ROWS + STEP_ROWS;
+
+/** A card's own line: the day under a list that says out or coming, else both said; an EP named
  *  as one; the library's own copy said in place of the day. One out in an earlier year says which:
  *  a year back holds both ends of a December. */
-export function releaseNote(
-  r: NewRelease,
-  group: "out" | "coming" | null,
-  now = Date.now(),
-): string {
+export function releaseNote(r: NewRelease, group: ReleasesList | null, now = Date.now()): string {
   if (r.copy) return "In your library";
   const earlier = r.out && Number(r.date.slice(0, 4)) < new Date(now).getFullYear();
   const day = fmtCalendarDay(r.date, earlier);

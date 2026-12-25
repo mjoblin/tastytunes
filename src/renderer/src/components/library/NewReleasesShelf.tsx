@@ -6,6 +6,7 @@ import {
   byPlace,
   choiceIn,
   noneLine,
+  openOnOutNow,
   useNewReleases,
   usePlaysRead,
   useReleaseChoices,
@@ -42,7 +43,14 @@ export function NewReleasesShelf({
         {releases.length > 0 && (
           <span className="text-[11px] text-faint tabular-nums">{fmtCount(releases.length)}</span>
         )}
-        <Chip data-new-releases-all onClick={seeAll} className="ml-auto">
+        <Chip
+          data-new-releases-all
+          onClick={() => {
+            openOnOutNow();
+            seeAll();
+          }}
+          className="ml-auto"
+        >
           See all
         </Chip>
       </div>

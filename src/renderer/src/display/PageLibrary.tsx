@@ -29,7 +29,13 @@ import {
 } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { SortBreak } from "@/components/library/lenses/SortBreak";
-import { choiceIn, RELEASES_LABEL, useNewReleases, useReleaseChoices } from "@/lib/newReleases";
+import {
+  choiceIn,
+  openOnOutNow,
+  RELEASES_LABEL,
+  useNewReleases,
+  useReleaseChoices,
+} from "@/lib/newReleases";
 import { PagePicker } from "./PagePicker";
 import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
 import { PageQuiet } from "./PageQuiet";
@@ -242,7 +248,11 @@ export function PageLibrary(): React.JSX.Element {
           even
           size="touch"
           value={tab}
-          onChange={(t) => choose({ tab: t })}
+          onChange={(t) => {
+            // New releases opens on what is out, as the window's does
+            if (t !== tab) openOnOutNow();
+            choose({ tab: t });
+          }}
           options={[
             { value: "artists", label: "Artists" },
             { value: "albums", label: "Albums" },
