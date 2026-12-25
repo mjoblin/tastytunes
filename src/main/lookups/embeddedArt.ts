@@ -10,6 +10,9 @@ import {
   id3TagSize,
   isFlac,
   isId3,
+  isMp4,
+  mp4Cover,
+  mp4Index,
   readRange as readBlocks,
 } from "./audioBlocks";
 import { audioResUrl } from "../media/upnpBrowser";
@@ -24,13 +27,13 @@ import { pictureType } from "@shared/pictureType";
  * Album art from the audio file itself (0.8.0). Some media servers shrink
  * covers (minidlna caps at 160×160); the file usually carries the full
  * picture in its tags. Read a small ranged window of the file, find the
- * picture block (FLAC METADATA_BLOCK_PICTURE, ID3v2 APIC), fetch exactly the
+ * picture block (FLAC METADATA_BLOCK_PICTURE, ID3v2 APIC, an MP4's `covr`), fetch exactly the
  * picture's bytes, and hand back a display-sized JPEG plus the ORIGINAL
  * dimensions so a surface can judge it against the server's art. A cover is
  * an ALBUM's: when the track's own file carries none (a WAV in a FLAC album,
  * one untagged rip), the album's other tracks are tried in running order.
  * Cached per album on disk, negatives included: an untagged album is asked
- * once. MP4/ALAC covers (the `covr` atom) are not read yet.
+ * once.
  */
 /** Albums kept, A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 80 in one file of 13 MB, rewritten
  *  whole on every album, about 250 KB a picture, each read again from the server (the streamer's
@@ -38,8 +41,11 @@ import { pictureType } from "@shared/pictureType";
  *  cache row counts it and clears it. The old file's pictures and nones move over on the first
  *  read. */
 export const EMBEDDED_ART_MAX = 300;
-/** A picture, or a settled none (the album's files carry none), dated. */
-type Kept = EmbeddedArt | { none: number };
+/** A picture, or a settled none (the album's files carry none), dated; `mp4` once MP4 files are read,
+ *  so an M4A album's none from before is asked again, once. */
+type Kept = EmbeddedArt | { none: number; mp4?: true };
+/** The codecs an M4A file holds, as its server describes them. */
+const IN_MP4 = new Set(["ALAC", "AAC"]);
 const cache = new EntryStore<Kept, null>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "embeddedart",
@@ -153,6 +159,15 @@ async function pictureBytesAt(url: string): Promise<Uint8Array | null> {
       pic = tag ? id3Picture(tag) : null;
       if (pic && tag) return tag.subarray(pic.start, pic.start + pic.length);
     } else pic = id3Picture(head);
+  } else if (isMp4(head)) {
+    const at = await mp4Index(head, (start, end) => readRange(url, start, end));
+    if (!at || at.end - at.start > PICTURE_MAX) return null;
+    const index =
+      at.end <= head.length
+        ? head.subarray(at.start, at.end)
+        : await readRange(url, at.start, at.end - 1);
+    const cover = index && mp4Cover(index);
+    return cover ? index.subarray(cover.start, cover.start + cover.length) : null;
   }
   if (!pic || pic.length <= 0 || pic.length > PICTURE_MAX) return null;
   return pic.start + pic.length <= head.length
@@ -207,7 +222,9 @@ export async function embeddedArtFor(
     ? `alb|${target.serverUdn}|${nameKey(first.albumArtist ?? first.artist)}|${nameKey(first.album)}`
     : `obj|${target.serverUdn}|${target.objectId}`;
   const kept = cache.get(key);
-  if (kept) return "none" in kept ? null : kept;
+  if (kept && !("none" in kept)) return kept;
+  const mp4 = siblings.some((t) => t.format != null && IN_MP4.has(t.format.codec));
+  if (kept && (kept.mp4 || !mp4)) return null;
   try {
     for (const objectId of candidatesFor(target.objectId, siblings)) {
       const url = await audioResUrl(host, target.serverUdn, objectId);
@@ -218,7 +235,7 @@ export async function embeddedArtFor(
         return art;
       }
     }
-    cache.set(key, { none: Date.now() });
+    cache.set(key, { none: Date.now(), mp4: true });
     return null;
   } catch {
     return null;

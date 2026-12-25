@@ -6,8 +6,9 @@ import type { ServiceId } from "@shared/services";
  * carries besides its sound, shared by the picture in its tags (lookups/embeddedArt) and its text
  * tags (lookups/fileTags). A file is read by ranged requests, a window from its start and then
  * exactly the bytes a block needs, never the whole file: FLAC's metadata blocks (a PICTURE, the
- * VORBIS_COMMENT) and an ID3v2 tag's frames (APIC, the text frames, TXXX, UFID). MP4 files and
- * ID3v2.2's three-letter frames are not read.
+ * VORBIS_COMMENT), an ID3v2 tag's frames (APIC, the text frames, TXXX, UFID), and an MP4 file's
+ * cover (M4A: Apple Lossless and AAC). An MP4's text tags and ID3v2.2's three-letter frames are not
+ * read.
  */
 
 /** A ranged read that survives servers ignoring Range (a 200 with the whole file): the body is
@@ -136,4 +137,78 @@ export function id3Frames(tag: Uint8Array): { frames: Id3Frame[]; cut: string | 
 export function id3TagSize(head: Uint8Array): number | null {
   if (!isId3(head)) return null;
   return 10 + syncsafe(head, 6) + ((head[5] & 0x10) !== 0 ? 10 : 0);
+}
+
+export const isMp4 = (head: Uint8Array): boolean =>
+  head.length >= 12 && ascii(head, 4, 4) === "ftyp";
+
+/** An MP4 box's name, where its body begins and where it ends, from its header at `at`; an `end` of
+ *  null runs to the file's end. Null for what is no box. */
+function mp4Box(
+  u8: Uint8Array,
+  at: number,
+): { type: string; body: number; end: number | null } | null {
+  if (at < 0 || at + 8 > u8.length) return null;
+  const type = ascii(u8, at + 4, 4);
+  const size = be32(u8, at);
+  if (size === 0) return { type, body: at + 8, end: null };
+  if (size !== 1) return size < 8 ? null : { type, body: at + 8, end: at + size };
+  // a size past 32 bits follows the name (a long file's sound)
+  if (at + 16 > u8.length) return null;
+  const long = be32(u8, at + 8) * 2 ** 32 + be32(u8, at + 12);
+  return long < 16 ? null : { type, body: at + 16, end: at + long };
+}
+
+/** The body of the first `type` box between two places in `u8`. */
+function mp4Child(
+  u8: Uint8Array,
+  type: string,
+  from: number,
+  to: number,
+): { body: number; end: number } | null {
+  let at = from;
+  for (let guard = 0; guard < 512 && at + 8 <= to; guard++) {
+    const box = mp4Box(u8, at);
+    if (!box) return null;
+    const end = Math.min(box.end ?? to, to);
+    if (box.type === type) return { body: box.body, end };
+    at = end;
+  }
+  return null;
+}
+
+/**
+ * WHERE AN MP4 FILE'S INDEX IS (its `moov` box, which holds the tags): beside its head in one made for
+ * streaming, after all of the sound in one that isn't, so the top boxes are walked by their headers,
+ * sixteen bytes at a time, and the sound is never read. Null when there is none, or a read failed.
+ */
+export async function mp4Index(
+  head: Uint8Array,
+  read: (start: number, end: number) => Promise<Uint8Array | null>,
+): Promise<{ start: number; end: number } | null> {
+  let at = 0;
+  for (let guard = 0; guard < 16; guard++) {
+    const held = at + 16 <= head.length;
+    const header = held ? head.subarray(at, at + 16) : await read(at, at + 15);
+    const box = header && mp4Box(header, 0);
+    if (!box || box.end == null) return null;
+    if (box.type === "moov") return { start: at, end: at + box.end };
+    at += box.end;
+  }
+  return null;
+}
+
+/** The first cover in an MP4's index (`moov` › `udta` › `meta` › `ilst` › `covr` › `data`), by its
+ *  place in `index`. */
+export function mp4Cover(index: Uint8Array): { start: number; length: number } | null {
+  let at: { body: number; end: number } | null = { body: 0, end: index.length };
+  for (const type of ["moov", "udta", "meta", "ilst", "covr", "data"]) {
+    if (!at) return null;
+    // `meta` holds a version before its boxes
+    at = mp4Child(index, type, at.body, at.end);
+    if (type === "meta" && at) at = { ...at, body: at.body + 4 };
+  }
+  // the kind of data and a locale come before the picture
+  if (!at || at.end - at.body <= 8) return null;
+  return { start: at.body + 8, length: at.end - at.body - 8 };
 }
