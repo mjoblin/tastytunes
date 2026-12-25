@@ -147,6 +147,6 @@ try {
   await app.close().catch(() => {})
 }
 
-const leg = process.platform === 'linux' ? 'LINUX' : 'WINDOWS'
+const leg = { linux: 'LINUX', darwin: 'MAC' }[process.platform] ?? 'WINDOWS'
 console.log(failed === 0 ? `${leg} SMOKE: PASS` : `${leg} SMOKE: ${failed} FAILURE(S)`)
 process.exit(failed === 0 ? 0 : 1)

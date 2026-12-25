@@ -1,0 +1,46 @@
+name: Mac smoke
+
+# The Mac app on GitHub's Intel runner, packaged universal as it ships and driven through Playwright
+# as the Windows and Linux smokes drive theirs: it boots, connects to the built-in demo and
+# round-trips transport. Apple Silicon is what the app is built and used on, so the Intel half of
+# the universal build is the one nothing else starts. Unsigned: signing is the release's own check.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-15-intel
+    name: smoke (Intel)
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Build the Now Playing helper
+        run: node scripts/build-nowplaying.mjs
+
+      - name: Package the app
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --universal --publish never
+
+      - name: It boots and plays the demo
+        run: |
+          npm i --no-save playwright-core
+          TT_EXE="$PWD/dist/mac-universal/TastyTunes.app/Contents/MacOS/TastyTunes" node .github/windows-smoke.mjs

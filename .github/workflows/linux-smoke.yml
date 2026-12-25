@@ -1,11 +1,12 @@
 name: Linux smoke
 
-# The AppImage on GitHub's Ubuntu 24.04 runner, as the README tells an owner to run it: without
-# libfuse2 it stops and says it needs FUSE, and with libfuse2t64 installed and --no-sandbox (24.04
-# restricts the sandbox Electron uses) it boots, connects to the built-in demo and round-trips
-# transport, driven through Playwright as the Windows smoke drives the installed build, and shows
-# itself to a desktop's media controls (playerctl on a session bus of the smoke's own). No streamer
-# and no LAN on the runner, hence the demo.
+# The AppImage on GitHub's Ubuntu 24.04 runners, x64 and ARM (a Raspberry Pi's, whose AppImage
+# starts through another runtime), as the README tells an owner to run it: without libfuse2 it stops
+# and says it needs FUSE, and with libfuse2t64 installed and --no-sandbox (24.04 restricts the
+# sandbox Electron uses) it boots, connects to the built-in demo and round-trips transport, driven
+# through Playwright as the Windows smoke drives the installed build, and shows itself to a
+# desktop's media controls (playerctl on a session bus of the smoke's own). No streamer and no LAN
+# on the runner, hence the demo.
 
 on:
   workflow_dispatch:
@@ -17,7 +18,18 @@ permissions:
 
 jobs:
   smoke:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x64
+            file: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+            file: arm64
+    runs-on: ${{ matrix.runner }}
+    name: smoke (${{ matrix.arch }})
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
@@ -34,14 +46,14 @@ jobs:
       - run: npm run build
 
       - name: Package the AppImage
-        run: npx electron-builder --linux AppImage --x64 --publish never
+        run: npx electron-builder --linux AppImage --${{ matrix.arch }} --publish never
 
       - name: Without libfuse2 it says it needs FUSE
         shell: bash
         run: |
           sudo apt-get remove -y -q libfuse2t64 libfuse2 >/dev/null 2>&1 || true
           set +e
-          timeout 30 ./dist/TastyTunes-x86_64.AppImage --no-sandbox > fuse.txt 2>&1
+          timeout 30 ./dist/TastyTunes-${{ matrix.file }}.AppImage --no-sandbox > fuse.txt 2>&1
           rc=$?
           set -e
           cat fuse.txt
@@ -55,4 +67,4 @@ jobs:
         run: |
           sudo apt-get update -q && sudo apt-get install -y -q libfuse2t64 xvfb dbus playerctl
           npm i --no-save playwright-core
-          TT_EXE="$PWD/dist/TastyTunes-x86_64.AppImage" TT_ARGS=--no-sandbox dbus-run-session -- xvfb-run -a node .github/windows-smoke.mjs
+          TT_EXE="$PWD/dist/TastyTunes-${{ matrix.file }}.AppImage" TT_ARGS=--no-sandbox dbus-run-session -- xvfb-run -a node .github/windows-smoke.mjs
