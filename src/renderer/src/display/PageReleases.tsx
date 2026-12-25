@@ -27,6 +27,7 @@ import {
 import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
 import { PagePicker } from "./PagePicker";
 import { PageQuiet } from "./PageQuiet";
+import { usePhone } from "./upright";
 
 /** How many rows each list shows while the page lives, so a swipe back from an album finds them
  *  as they were. */
@@ -50,6 +51,7 @@ export function PageReleases({
   const { value, near, unanswered, again } = answer;
   const playsRead = usePlaysRead();
   const [list, setList] = useReleasesList();
+  const phone = usePhone();
   const shown = value ?? near;
   const by = shown?.by ?? "asked";
   const page = `${by}:${list === "out" ? span : list}`;
@@ -67,57 +69,67 @@ export function PageReleases({
     );
   if (!shown) return <PageQuiet>{outNowAsked(span)}</PageQuiet>;
   const { releases, line, failed } = listShown(list, answer, span, playsRead);
+  const lists = (
+    <Segmented<ReleasesList>
+      className={cx(phone && "max-[520px]:w-full max-[520px]:*:flex-1")}
+      size="touch"
+      value={list}
+      onChange={setList}
+      options={listOptions(answer)}
+    />
+  );
+  const howFar = list === "out" && (
+    <PagePicker
+      options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
+      value={span}
+      label={SPAN_LABEL[span]}
+      listLabel="How far back"
+      align="right"
+      chevron
+      attrs={{ "data-page-releases-span": span }}
+      listAttrs={{ "data-page-releases-spans": "" }}
+      onChange={onSpan}
+    />
+  );
   return (
     <div data-page-releases={by} className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-[var(--sheet-side)] pr-8 max-sm:pr-4">
-        <Segmented<ReleasesList>
-          size="touch"
-          value={list}
-          onChange={setList}
-          options={listOptions(answer)}
-        />
-        {list === "out" && (
-          <PagePicker
-            options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
-            value={span}
-            label={SPAN_LABEL[span]}
-            listLabel="How far back"
-            align="right"
-            chevron
-            attrs={{ "data-page-releases-span": span }}
-            listAttrs={{ "data-page-releases-spans": "" }}
-            onChange={onSpan}
-          />
-        )}
-      </div>
+      {!phone && (
+        <div className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-[var(--sheet-side)] pr-8">
+          {lists}
+          {howFar}
+        </div>
+      )}
       <div
         key={page}
         ref={spot}
+        data-page-releases-scroll
         className="fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] pr-8 max-sm:pr-4 [--fade-top-solid:8px] [--fade-bottom:16px]"
       >
-        <List
-          list={list}
-          mem={page}
-          line={line}
-          releases={releases ?? []}
-          again={failed ? again : undefined}
-        />
+        {phone ? (
+          // the switch the row's width, then the line with how far back beside it; on its side, one row
+          <div className="flex flex-wrap items-center gap-3">
+            {lists}
+            <div className="min-w-0 flex-1 text-[13px] text-faint">{line}</div>
+            {howFar}
+          </div>
+        ) : (
+          <div className="max-w-2xl text-[13px] text-faint">{line}</div>
+        )}
+        <List list={list} mem={page} releases={releases ?? []} again={failed ? again : undefined} />
       </div>
     </div>
   );
 }
 
-/** The list shown: its line, its first rows and the rest a few at a time. */
+/** The list shown: its first rows and the rest a few at a time. */
 function List({
   list,
   mem,
-  line,
   releases,
   again,
 }: {
   list: ReleasesList;
   mem: string;
-  line: string;
   releases: readonly NewRelease[];
   /** They weren't answered: asks again. */
   again?: () => void;
@@ -131,7 +143,6 @@ function List({
   const remaining = Math.max(0, releases.length - columns * rows);
   return (
     <section ref={attach} data-page-releases-list={list} aria-label={LIST_LABEL[list]}>
-      <div className="max-w-2xl text-[13px] text-faint">{line}</div>
       {again && (
         <div className="pt-4">
           <Chip type="button" size="touch" data-page-releases-retry onClick={again}>

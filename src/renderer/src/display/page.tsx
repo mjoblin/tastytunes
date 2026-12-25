@@ -39,6 +39,7 @@ import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
+import { openOnOutNow } from "@/lib/newReleases";
 import { useUpright } from "./upright";
 import {
   drawsScenes,
@@ -423,7 +424,11 @@ function Page(): React.JSX.Element {
           <PageLinerButtons
             shown={shown && !panelOpen}
             onLiner={() => layers.openSheet("liner-notes")}
-            onLibrary={() => layers.openSheet("library")}
+            onLibrary={() => {
+              // its New releases, where it was left on them, on what is out
+              openOnOutNow();
+              layers.openSheet("library");
+            }}
             radio={radioHere}
             onRadio={() => layers.openSheet("radio")}
             list={cornerList}
