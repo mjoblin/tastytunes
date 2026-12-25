@@ -8,20 +8,24 @@ vi.mock("./fetchGuard", async (importActual) => ({
   localOnly: (host: string) => host.startsWith("192.168."),
 }));
 vi.mock("../netlog", () => ({
+  USER_AGENT: "TastyTunes/test",
   loggedFetch: (_scope: string, url: string, init: RequestInit) => fetch(url, init),
 }));
 
 let fetchPicture: typeof import("./artFetch").fetchPicture;
 let asked: string[] = [];
 let status = 404;
+let named: Array<string | null> = [];
 const limits = { maxBytes: 1_000_000, timeoutMs: 5_000, logged: false };
 const trusted = (): boolean => false;
 
 beforeEach(async () => {
   asked = [];
   status = 404;
-  vi.stubGlobal("fetch", (url: string | URL) => {
+  named = [];
+  vi.stubGlobal("fetch", (url: string | URL, init?: RequestInit) => {
     asked.push(String(url));
+    named.push(new Headers(init?.headers).get("user-agent"));
     return Promise.resolve(new Response(status === 200 ? "x" : null, { status }));
   });
   vi.resetModules();
@@ -30,6 +34,14 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("a picture's request", () => {
+  it("names the app, to the internet and on the local network", async () => {
+    await fetchPicture("https://upload.wikimedia.org/a.jpg", trusted, limits);
+    await fetchPicture("http://192.168.1.20:8050/art/12.jpg", trusted, limits);
+    expect(named).toEqual(["TastyTunes/test", "TastyTunes/test"]);
+  });
 });
 
 describe("a picture that isn't there", () => {
@@ -252,9 +264,48 @@ describe("a held cover", () => {
     answers = [500, 500, 200];
     holdPicture(cover, streamer);
     const waiting = fetchPicture(cover, streamer, limits);
-    await vi.advanceTimersByTimeAsync(700 + 2_000);
+    await vi.advanceTimersByTimeAsync(700 + 1_500);
     expect((await waiting)?.bytes.toString()).toBe("cover");
     expect(sent).toBe(3);
+  });
+
+  it("keeps a screen waiting three seconds of a refusal, not all its asks, and the app's copy to the end", async () => {
+    // refused for a dozen seconds, then good
+    answers = [500, 500, 500, 500, 500, 200];
+    holdPicture(cover, streamer);
+    let shown: unknown = "waiting";
+    let copy: unknown = "waiting";
+    void fetchPicture(cover, streamer, limits).then((g) => (shown = g));
+    void fetchPicture(cover, streamer, { ...limits, timeoutMs: 30_000, patient: true }).then(
+      (g) => (copy = g?.bytes.toString()),
+    );
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(shown).toBe("waiting");
+    await vi.advanceTimersByTimeAsync(200);
+    expect(shown).toBeNull();
+    // asked meanwhile, a screen is told at once
+    expect(await fetchPicture(cover, streamer, limits)).toBeNull();
+    expect(copy).toBe("waiting");
+    await vi.advanceTimersByTimeAsync(12_000);
+    expect(copy).toBe("cover");
+    expect((await fetchPicture(cover, streamer, limits))?.bytes.toString()).toBe("cover");
+  });
+
+  it("waits for a slow first answer as for any picture", async () => {
+    vi.stubGlobal(
+      "fetch",
+      () =>
+        new Promise((r) =>
+          setTimeout(
+            () => r(new Response("cover", { headers: { "content-type": "image/jpeg" } })),
+            4_500,
+          ),
+        ),
+    );
+    holdPicture(cover, streamer);
+    const waiting = fetchPicture(cover, streamer, { ...limits, timeoutMs: 8_000 });
+    await vi.advanceTimersByTimeAsync(4_600);
+    expect((await waiting)?.bytes.toString()).toBe("cover");
   });
 
   it("answers the cover being left from its hold while the track changes", async () => {

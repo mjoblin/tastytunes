@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
 import type { WorkedWith as WorkedWithRow } from "@shared/model";
 import { tt } from "@/api";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { ArtistTies } from "./ArtistTies";
 import { linkLine } from "./connectionLine";
+import { useHeldAsk } from "./useSettledAsk";
 
 /**
  * CONNECTIONS (0.18.0, Liner Notes step 4; "Worked with" till its cards' line read as a member of
@@ -14,7 +13,7 @@ import { linkLine } from "./connectionLine";
  * card (ArtistTies) that holds the screen on that artist.
  */
 export function WorkedWith({ name }: { name: string }): React.JSX.Element | null {
-  const rows = useWorkedWith(name);
+  const rows = useHeldAsk<WorkedWithRow[]>("worked-with", name, () => tt.artistWorkedWith(name));
   if (!rows?.length) return null;
   // each an artist card (ArtistTies), the line beside the face saying who links them
   return (
@@ -26,20 +25,4 @@ export function WorkedWith({ name }: { name: string }): React.JSX.Element | null
       cardAttr="data-liner-worked-with-artist"
     />
   );
-}
-
-/** The artists main finds, asked once a name. */
-function useWorkedWith(name: string): WorkedWithRow[] | null {
-  const [got, setGot] = useState<{ name: string; rows: WorkedWithRow[] | null } | null>(null);
-  useEffect(() => {
-    let live = true;
-    void answeredOrHad("worked-with", name, tt.artistWorkedWith(name)).then((rows) => {
-      if (live) setGot({ name, rows });
-    });
-    return () => {
-      live = false;
-    };
-  }, [name]);
-  // had before (lib/rememberedAnswers): drawn at once while asked again
-  return got?.name === name ? got.rows : (recall<WorkedWithRow[]>("worked-with", name) ?? null);
 }

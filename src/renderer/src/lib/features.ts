@@ -1,4 +1,10 @@
-import { FEATURES_VERSION, TEMPO_CONFIDENCE_FLOOR, keyOfChroma } from "@shared/model";
+import {
+  FEATURES_VERSION,
+  TEMPO_CONFIDENCE_FLOOR,
+  beatGaps,
+  evenBpm,
+  keyOfChroma,
+} from "@shared/model";
 import { Fft, type Strip } from "./featureStrip";
 import type {
   Beats,
@@ -8,6 +14,7 @@ import type {
   Sections,
   Stereo,
   Timbre,
+  Upticks,
 } from "@shared/analysisCodec";
 // the packed format and the decoded shapes live in shared/analysisCodec (main reads them too)
 export type {
@@ -19,6 +26,7 @@ export type {
   Sections,
   Stereo,
   Timbre,
+  Upticks,
 } from "@shared/analysisCodec";
 export { featuresFromStored, featuresToStored } from "@shared/analysisCodec";
 import { feed, type Sink, type Tape } from "./stream/tape";
@@ -33,8 +41,9 @@ import { ONSET_HOP_MS, type Onsets } from "./onsets";
  * and KEY (twelve pitch classes twice a second; the Krumhansl-Kessler profiles
  * correlated for the key, shared/model's keyOfChroma), CHORD CHANGES (chroma
  * novelty), the STEREO IMAGE (pan and width per strip frame), TIMBRE
- * (brightness and noisiness per strip frame), SILENCES, and DROPS (a sudden
- * return after three seconds of chill or one second of near silence).
+ * (brightness and noisiness per strip frame), SILENCES, DROPS (a sudden
+ * return after three seconds of chill or one second of near silence), and
+ * UPTICKS (the same return where it ends the song's opening).
  * Stored packed beside the analysis under one version: bump FEATURES_VERSION
  * (shared/model, since main reads it too) and every cached track measures again once, on its
  * next play.
@@ -85,9 +94,9 @@ export function featuresFrom(
   const stereo = sinks.stereo.stereo();
   const timbre = sinks.timbre.timbre();
   const silences = findSilences(strip);
-  const drops = findDrops(strip, onsets, beats);
-  const sections = findSections(strip, chroma, seconds, drops);
-  return { beats, sections, chroma, key, changes, stereo, timbre, silences, drops };
+  const { drops, upticks, arrivals } = findArrivals(strip, onsets, beats);
+  const sections = findSections(strip, chroma, seconds, arrivals);
+  return { beats, sections, chroma, key, changes, stereo, timbre, silences, drops, upticks };
 }
 
 // ---------------------------------------------------------------- beats
@@ -208,7 +217,7 @@ export function trackBeats(flux: Float32Array, onsets: Onsets): Beats | null {
   for (let p = 0; p < 4; p++) if (phaseStrength[p] > phaseStrength[top]) top = p;
   const others = (phaseStrength.reduce((a, b) => a + b, 0) - phaseStrength[top]) / 3;
   if (phaseStrength[top] > 0 && phaseStrength[top] >= 1.25 * others) downbeat = top;
-  return { bpm: tempo, confidence, downbeat, times };
+  return { bpm: evenBpm(tempo, beatGaps(times)), confidence, downbeat, times };
 }
 
 // the octave check's measures (see trackBeats), calibrated on a 106-track library
@@ -287,7 +296,9 @@ export class ChromaSink implements Sink {
   constructor(sampleRate: number, channels: number, frames: number) {
     this.hop = Math.round(sampleRate / CHROMA_FPS);
     this.count = Math.max(1, Math.floor(frames / this.hop));
-    const n = (this.n = sampleRate > 60_000 ? 16384 : 8192);
+    // the window long enough at every rate to tell the low notes apart (55 Hz and up): at 176.4 and
+    // 192 kHz the shorter one read two or three of the lowest semitones as one
+    const n = (this.n = sampleRate > 120_000 ? 32768 : sampleRate > 60_000 ? 16384 : 8192);
     this.fft = new Fft(n);
     this.window = new Float32Array(n);
     for (let i = 0; i < n; i++) this.window[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (n - 1));
@@ -540,12 +551,12 @@ function findSections(
   strip: Strip,
   chroma: Chroma,
   seconds: number,
-  drops: Drops,
+  arrivals: Float32Array,
 ): Sections | null {
   const secs = Math.floor(seconds);
   if (secs < 30) return null;
   const { feats, energy, novelty, K, DIMS } = sectionNovelty(strip, chroma, seconds);
-  return assembleSections(secs, feats, energy, novelty, K, DIMS, drops);
+  return assembleSections(secs, feats, energy, novelty, K, DIMS, arrivals);
 }
 
 /** One-second features (six bands, the loudness, twelve chroma), standardized and unit
@@ -621,7 +632,7 @@ function assembleSections(
   novelty: Float32Array,
   K: number,
   DIMS: number,
-  drops: Drops,
+  arrivals: Float32Array,
 ): Sections {
   let max = 0;
   for (let t = 0; t < secs; t++) if (novelty[t] > max) max = novelty[t];
@@ -644,9 +655,9 @@ function assembleSections(
   const bounds: number[] = [];
   for (const pk of peaks) if (bounds.every((b) => Math.abs(b - pk.t) >= 10)) bounds.push(pk.t);
   bounds.sort((a, b) => a - b);
-  // a drop is a boundary whatever the novelty said
-  for (let i = 0; i < drops.at.length; i++) {
-    const t = Math.round(drops.at[i]);
+  // a drop is a boundary whatever the novelty said, and so is the band coming in after an intro
+  for (const at of arrivals) {
+    const t = Math.round(at);
     if (t < 4 || t > secs - 4) continue;
     const near = bounds.findIndex((b) => Math.abs(b - t) < 8);
     if (near >= 0) bounds[near] = t;
@@ -712,7 +723,7 @@ function assembleSections(
     (b, i) =>
       group[i] !== group[i + 1] ||
       novelty[b] >= 0.7 * max ||
-      drops.at.some((d) => Math.abs(d - b) < 2),
+      arrivals.some((d) => Math.abs(d - b) < 2),
   );
   const outBounds: number[] = [];
   const outKinds: number[] = [];
@@ -737,11 +748,22 @@ function assembleSections(
   };
 }
 
+/** HOW LONG A SONG HAS TO HAVE BEEN GOING BEFORE IT CAN FALL AWAY (0.19.0): a lull that began
+ *  sooner than this is the opening's own, and what comes in after it (the band, the guitars) is
+ *  the song starting, not a drop. Asking for eight seconds of music before the lull let intros
+ *  through: a loud opening flourish, a few quiet bars, then the first verse read as music, a
+ *  breakdown and a slam. Their shape doesn't tell them apart (a full band, eight seconds of near
+ *  silence and the band again is how an opening goes as well as a breakdown); when they come
+ *  does. Across a library, returns whose lull began 8 to 12 seconds in came three times as thick
+ *  as later in a song, and thinned to the usual rate by 24. */
+export const INTRO_SECONDS = 30;
+
 /** A DROP, as a listener means it: THREE OR MORE SECONDS OF
  *  NOTABLE REDUCTION (chill: the beat gone or the level well down) OR ONE OR MORE SECONDS OF
  *  DEFINITE REDUCTION (a breath: near silence) OR A BRIEF TOTAL CUT after a second and a
  *  half of reduced beat, each followed by a SUDDEN return, with the music present before
- *  the lull (a quiet intro then the beat is not a drop). Everything is read at FRAME
+ *  the lull (a quiet intro then the beat is not a drop) and the song well under way by then
+ *  (INTRO_SECONDS). Everything is read at FRAME
  *  resolution (a tenth of a second) around the return, in half-second windows behind it:
  *  a return that lands mid-block was lost when the block's mean was judged instead
  *  (Reconnect, 3:21.1, the cut and the slam in one block). A window is chill when its
@@ -760,6 +782,22 @@ export function findDrops(
    *  or is not a drop); nothing is read for it unless given. */
   trace?: (t: DropTrace) => void,
 ): Drops {
+  return findArrivals(strip, onsets, beats, trace).drops;
+}
+
+/** The UPTICKS of a strip: see Upticks (shared/analysisCodec). */
+export function findUpticks(strip: Strip, onsets: Onsets, beats: Beats | null): Upticks {
+  return findArrivals(strip, onsets, beats).upticks;
+}
+
+/** The drops, the UPTICKS (the returns that ended the song's opening, which are no drops), and
+ *  every ARRIVAL, the instants of both: where a section starts (findSections). */
+function findArrivals(
+  strip: Strip,
+  onsets: Onsets,
+  beats: Beats | null,
+  trace?: (t: DropTrace) => void,
+): { drops: Drops; upticks: Upticks; arrivals: Float32Array } {
   const fps = strip.fps;
   const n = strip.loud.length;
   const loud = new Float32Array(n);
@@ -802,6 +840,8 @@ export function findDrops(
     cut: number;
     /** It clears a tier without a sweep (below): never displaced by one that needs it. */
     plain: boolean;
+    /** Where its lull began, in seconds: inside the opening (INTRO_SECONDS), it is no drop. */
+    lullFrom: number;
   }[] = [];
   for (let r = fps * 2; r + fps * 4.5 <= n; r++) {
     const afterLoud = meanLoud(r, r + fps * 1.5);
@@ -1005,6 +1045,7 @@ export function findDrops(
       breath,
       cut,
       plain,
+      lullFrom: lullStart / fps,
     });
   }
   // within six seconds the EARLIEST return is the drop: later candidates are re-entries inside
@@ -1116,15 +1157,32 @@ export function findDrops(
     for (let f = Math.max(0, a); f < Math.min(n, z); f++) mn = Math.min(mn, bass[f]);
     return mn;
   };
-  const at = Float32Array.from(kept, (c) => instant(c));
-  if (trace) kept.forEach((c, i) => trace({ r: c.r, step: "kept", at: at[i] }));
+  const arrived = kept.map((c) => ({ ...c, at: instant(c) }));
+  // the opening's own returns are set aside last, so each still holds its six seconds: the band's
+  // next hit, a moment after it comes in, is no more a drop than the first
+  const drops = arrived.filter((c) => c.lullFrom >= INTRO_SECONDS);
+  const upticks = arrived.filter((c) => c.lullFrom < INTRO_SECONDS);
+  if (trace)
+    for (const c of arrived)
+      trace(
+        drops.includes(c)
+          ? { r: c.r, step: "kept", at: c.at }
+          : { r: c.r, step: "intro", at: c.at, lullFrom: c.lullFrom },
+      );
   return {
-    buildFrom: Float32Array.from(kept, (c) => c.buildFrom),
-    at,
-    strength: Float32Array.from(kept, (c) => c.score),
-    chill: Float32Array.from(kept, (c) => c.chill),
-    breath: Float32Array.from(kept, (c) => c.breath),
-    cut: Float32Array.from(kept, (c) => c.cut),
+    drops: {
+      buildFrom: Float32Array.from(drops, (c) => c.buildFrom),
+      at: Float32Array.from(drops, (c) => c.at),
+      strength: Float32Array.from(drops, (c) => c.score),
+      chill: Float32Array.from(drops, (c) => c.chill),
+      breath: Float32Array.from(drops, (c) => c.breath),
+      cut: Float32Array.from(drops, (c) => c.cut),
+    },
+    upticks: {
+      at: Float32Array.from(upticks, (c) => c.at),
+      strength: Float32Array.from(upticks, (c) => c.score),
+    },
+    arrivals: Float32Array.from(arrived, (c) => c.at),
   };
 }
 
@@ -1144,6 +1202,7 @@ export interface DropTrace {
     | "no tier"
     | "candidate"
     | "kept"
+    | "intro"
     | "displaced"
     | "capped";
   afterLoud?: number;
@@ -1159,8 +1218,10 @@ export interface DropTrace {
   breath?: number;
   cut?: number;
   plain?: boolean;
-  /** Kept: the drop's instant, in seconds. */
+  /** Kept, or set aside as the intro's: the instant, in seconds. */
   at?: number;
+  /** Set aside as the intro's: where its lull began, in seconds. */
+  lullFrom?: number;
   /** Displaced: the kept return's frame within six seconds. */
   by?: number;
 }

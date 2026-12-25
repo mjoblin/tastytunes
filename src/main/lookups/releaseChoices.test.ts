@@ -169,6 +169,22 @@ describe("the releases a copy could be", () => {
     expect(rc.copyOfRef({ album: { serverUdn: "uuid:server", id: "gone" } }, pools)).toBeNull();
   });
 
+  it("finds an album come to through a server's folders, its id another there, by its names", () => {
+    const by = (over: { title: string; artist?: string | null; year?: string }, of = pools) =>
+      rc.copyOfRef({ album: { serverUdn: "uuid:server", id: "folder-id", ...over } }, of)?.album.id;
+    expect(by({ title: "Blur: The Best Of", artist: "Blur" })).toBe("al");
+    // a server whose folders give an album no artist
+    expect(by({ title: "blur: the best of", artist: null })).toBe("al");
+    expect(by({ title: "Blur: The Best Of", artist: "Oasis" })).toBeUndefined();
+    // two albums of one name: the year tells them apart, and without it neither is guessed at
+    const twice = pools.map((p) => ({
+      ...p,
+      albums: [...p.albums, { ...p.albums[0], id: "al-2", year: "2016" }],
+    }));
+    expect(by({ title: "Blur: The Best Of", artist: "Blur" }, twice)).toBeUndefined();
+    expect(by({ title: "Blur: The Best Of", artist: "Blur", year: "2016" }, twice)).toBe("al-2");
+  });
+
   it("lists the matched group's pressings and the search's of this title, the copy's count first", async () => {
     matched();
     const { choices: got, whole } = (await rc.choicesFor(copy(), deps()))!;

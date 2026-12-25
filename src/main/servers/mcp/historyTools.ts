@@ -18,7 +18,7 @@ import {
   type ToolImpl,
   ok,
   err,
-  STREAMER_ARG,
+  PLAYED_ON_ARG,
   streamerKeep,
   defineTool,
   localTime,
@@ -123,7 +123,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
   return {
     list_history: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         from: z.string().optional().describe("Earliest local date, YYYY-MM-DD."),
         to: z.string().optional().describe("Latest local date, YYYY-MM-DD, inclusive."),
         period: PERIOD_ARG,
@@ -144,7 +144,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       // Local files only — works with the streamer off, so no connected() gate.
       handler: async (a) => {
         const { events: everyLine, unreadable, later } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const range = dayRange(a);
         if ("error" in range) return err(range.error);
@@ -176,7 +176,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_top: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         by: z
           .enum(["artists", "albums", "tracks", "stations", "presets", "playlists"])
           .describe(
@@ -189,7 +189,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const { events: everyLine } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const range = dayRange(a);
         if ("error" in range) return err(range.error);
@@ -273,7 +273,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_summary: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         from: z.string().optional().describe("Earliest local date, YYYY-MM-DD."),
         to: z.string().optional().describe("Latest local date, YYYY-MM-DD, inclusive."),
         period: PERIOD_ARG,
@@ -295,7 +295,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       // statsFor the screen draws from (shared/historyStats), so the figures agree.
       handler: async (a) => {
         const { events: everyLine } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const range = dayRange(a);
         if ("error" in range) return err(range.error);
@@ -371,7 +371,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_elsewhere: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         in_library: z
           .enum(["all", "yes", "no"])
           .optional()
@@ -384,7 +384,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       // own rule for an artist page.
       handler: async (a) => {
         const { events: everyLine } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const heard = heardElsewhere(events, indexPools());
         const want = (a.in_library as string | undefined) ?? "all";
@@ -422,7 +422,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_shelves: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         limit: z.number().int().min(1).max(100).optional().describe("Per shelf, default 12."),
       },
       // History's Rediscover view as a tool: the four shelves from the one
@@ -430,7 +430,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       handler: async (a) => {
         const groups = indexPools();
         if (groups.length === 0) return err(ctx.kickIndex());
-        const stats = await playStatsFromRecord(streamerKeep(a.streamer, dm.snapshot().devices));
+        const stats = await playStatsFromRecord(streamerKeep(a.device, dm.snapshot().devices));
         const shelves = shelvesFor(groups, stats, Date.now());
         const limit = a.limit ?? 12;
         const row = (s: (typeof shelves.quiet)[number]): unknown => ({
@@ -466,7 +466,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_on_this_day: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         month: z.number().int().min(1).max(12).optional().describe("Default: today's month."),
         day: z.number().int().min(1).max(31).optional().describe("Default: today's day."),
         limit: z.number().int().min(1).max(200).optional().describe("Default 50."),
@@ -478,7 +478,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
         const month = a.month ?? now.getMonth() + 1;
         const day = a.day ?? now.getDate();
         const { events: everyLine } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const hits = events
           .filter((e) => {
@@ -498,7 +498,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     history_first_listen: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         title: z
           .string()
           .describe(
@@ -511,7 +511,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const { events: everyLine } = await listeningRecord.readAll();
-        const keep = streamerKeep(a.streamer, dm.snapshot().devices);
+        const keep = streamerKeep(a.device, dm.snapshot().devices);
         const events = keep ? everyLine.filter(keep) : everyLine;
         const every = events.filter((e): e is ListeningPlayEvent => e.kind === "play");
         // the agent's title match (toolkit's titleMatcher), as a track reference is matched
@@ -538,7 +538,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
     // ---- the record's reading surfaces as tools (0.8.0)
     history_stats: defineTool({
       inputSchema: {
-        streamer: STREAMER_ARG,
+        device: PLAYED_ON_ARG,
         server_udn: z
           .string()
           .optional()
@@ -554,7 +554,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
         album: z.string().optional().describe("With no title: the whole album's tally."),
       },
       handler: async (a) => {
-        const stats = await playStatsFromRecord(streamerKeep(a.streamer, dm.snapshot().devices));
+        const stats = await playStatsFromRecord(streamerKeep(a.device, dm.snapshot().devices));
         // by its ids (0.16.0): a track's or an album's names as the index has them
         let named = { title: a.title, artist: a.artist, album: a.album };
         if (a.server_udn != null || a.object_id != null) {

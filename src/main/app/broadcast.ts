@@ -33,6 +33,12 @@ export function broadcastDisplayStatus(status: DisplayStatus): void {
     w.webContents.send(IPC.push, { kind: "displayStatus", status });
 }
 
+/** Settings › Connections says why nothing is being logged at ListenBrainz (lookups/scrobbler). */
+export function broadcastLbEmailNeeded(needed: boolean): void {
+  for (const w of BrowserWindow.getAllWindows())
+    w.webContents.send(IPC.push, { kind: "lbEmailNeeded", needed });
+}
+
 /** The screens that asked to control playback, and the one being asked about: Settings' list and
  *  the window's prompt follow it. */
 export function broadcastDisplayScreens(screens: DisplayScreens): void {

@@ -8,7 +8,7 @@ import { artSrc } from "@/lib/artSrc";
 import { ArtImage } from "@/components/media/ArtImage";
 import { Chip } from "@/components/chrome/Chrome";
 import { UnansweredNote } from "@/components/notes/NotesText";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking } from "./Arriving";
@@ -90,7 +90,7 @@ export function ArtistRun({
                 key={k}
                 type="button"
                 state={on ? "active" : "idle"}
-                size={onDisplayPage() ? "mid" : "md"}
+                size={touchSized() ? "mid" : "md"}
                 aria-pressed={on}
                 onClick={() => toggle(k)}
                 className="gap-1.5 motion-safe:active:scale-95"

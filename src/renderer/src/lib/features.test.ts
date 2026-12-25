@@ -1,14 +1,24 @@
 /**
  * The beat grid (trackBeats) on synthetic kick tracks at known tempos.
  *
- * The tracker reads the onset envelope at 100 frames a second, so a tempo is
- * a whole number of 10 ms frames per beat: 120 bpm (50 frames) and 150 bpm
- * (40) are exact, and 90 bpm (66.7 frames) can only read 89.6 or 90.9. The
- * tolerances below are that grid, stated where it applies. Then the octave
- * check on onset patterns, and the drop detector (findDrops) on feature strips.
+ * The tracker reads the onset envelope at 100 frames a second, so each beat sits
+ * on a 10 ms frame and the period it searches by is a whole number of them; the
+ * tempo itself is read from the beats' spacing (shared/model evenBpm), so 90 bpm
+ * (66.7 frames) reads 90. Then the octave check on onset patterns, the drop
+ * detector (findDrops) on feature strips, and the key's notes at a high rate.
  */
 import { describe, expect, it } from "vitest";
-import { dropClears, findDrops, trackBeats, type Beats, type DropTrace } from "./features";
+import {
+  dropClears,
+  featureSinks,
+  findDrops,
+  findUpticks,
+  INTRO_SECONDS,
+  trackBeats,
+  type Beats,
+  type DropTrace,
+} from "./features";
+import { feed } from "./stream/tape";
 import type { Strip } from "./featureStrip";
 import { analyzeOnsets, ONSET_HOP_MS, type Onsets } from "./onsets";
 import { drumTrack } from "./__fixtures__/synthAudio";
@@ -34,19 +44,20 @@ const offGrid = (times: Float32Array, t0: number, period: number): number[] =>
 describe("trackBeats: the tempo", () => {
   it("reads a steady 120 bpm kick exactly, with full confidence", () => {
     const beats = beatsOf(drumTrack(120, 30, FS).samples);
-    expect(beats.bpm).toBe(120);
+    expect(beats.bpm).toBeCloseTo(120, 3);
     expect(beats.confidence).toBeGreaterThan(0.9);
   });
 
-  it("reads 100 bpm exactly and 90 bpm to the nearest frame of beat period", () => {
-    expect(beatsOf(drumTrack(100, 30, FS).samples).bpm).toBe(100);
-    // 66.7 frames a beat: the lag is 66 or 67 frames, 90.9 or 89.6 bpm
-    expect(Math.abs(beatsOf(drumTrack(90, 30, FS).samples).bpm - 90)).toBeLessThan(1.5);
+  it("reads a tempo between the finder's steps from its beats", () => {
+    // 90 is 66.7 hundredths a beat, 116 is 51.7 and 123 is 48.8: the finder's own steps read 116
+    // as 115.4 or 117.6
+    for (const bpm of [90, 100, 116, 123])
+      expect(Math.abs(beatsOf(drumTrack(bpm, 30, FS).samples).bpm - bpm)).toBeLessThan(0.15);
   });
 
   it("reads the same at 48 and 96 kHz", () => {
     for (const fs of [48_000, 96_000])
-      expect(beatsOf(drumTrack(120, 30, fs).samples, fs).bpm).toBe(120);
+      expect(beatsOf(drumTrack(120, 30, fs).samples, fs).bpm).toBeCloseTo(120, 3);
   });
 
   it("gives no grid for a track under eight seconds, or with no onsets", () => {
@@ -82,7 +93,7 @@ describe("trackBeats: THE OCTAVE CHECK", () => {
   it("reads a bare fast pulse, with nothing between the beats, at half", () => {
     const track = drumTrack(150, 30, FS);
     const beats = beatsOf(track.samples);
-    expect(beats.bpm).toBe(75);
+    expect(beats.bpm).toBeCloseTo(75, 3);
     // every other kick, and still on them
     expect(Math.max(...offGrid(beats.times, track.kicks[0], 0.4))).toBeLessThanOrEqual(FRAME);
     const gaps = Array.from(beats.times.subarray(1), (t, i) => t - beats.times[i]);
@@ -90,11 +101,11 @@ describe("trackBeats: THE OCTAVE CHECK", () => {
   });
 
   it("keeps a fast pulse whose gaps are filled (hats on the off-beats)", () => {
-    expect(beatsOf(drumTrack(150, 30, FS, { hats: true }).samples).bpm).toBe(150);
+    expect(beatsOf(drumTrack(150, 30, FS, { hats: true }).samples).bpm).toBeCloseTo(150, 3);
   });
 
   it("never touches a tempo at or under 130 bpm", () => {
-    expect(beatsOf(drumTrack(125, 30, FS).samples).bpm).toBe(125);
+    expect(beatsOf(drumTrack(125, 30, FS).samples).bpm).toBeCloseTo(125, 3);
   });
 });
 
@@ -257,5 +268,72 @@ describe("findDrops and dropClears: a sweep into the lull", () => {
     const flat = steps(false);
     expect(flat.map((t) => t.step)).toEqual(["no tier"]);
     expect(flat[0]).toMatchObject({ chillWindows: 3, sweepWalked: 5, sweep: 0 });
+  });
+});
+
+describe("findDrops: the band coming in after an intro", () => {
+  // a loud opening of so many seconds, four and a half seconds with the beat gone and the level
+  // well down, then the band, with a gap a second in and its next hit after it
+  const strip = (opening: number): Strip => {
+    const frames: [loud: number, bass: number][] = [];
+    const push = (loud: number, bass: number) => frames.push([loud, bass]);
+    for (let i = 0; i < opening * 10; i++) push(0.8, i % 5 === 0 ? 0.92 : 0.45);
+    for (let i = 0; i < 45; i++) push(0.55, 0.3);
+    for (let i = 0; i < 100; i++)
+      if (i === 10 || i === 11) push(0.5, 0.3);
+      else push(0.86, i % 5 === 0 || i === 12 ? 0.95 : 0.5);
+    return stripOf(frames);
+  };
+  /** What became of the first return that cleared a tier, and of the ones after it. */
+  const fates = (opening: number) => {
+    const out: DropTrace[] = [];
+    findDrops(strip(opening), noOnsets, null, (t) => {
+      if (["kept", "intro", "displaced"].includes(t.step)) out.push(t);
+    });
+    const [first, ...after] = out.sort((a, b) => a.r - b.r).map((t) => t.step);
+    expect(after.length).toBeGreaterThan(0);
+    return { first, after: [...new Set(after)] };
+  };
+
+  it("is no drop when the song had been going twelve seconds, nor is its next hit", () => {
+    expect(findDrops(strip(12), noOnsets, null).at).toHaveLength(0);
+    expect(fates(12)).toEqual({ first: "intro", after: ["displaced"] });
+  });
+
+  it("is an uptick then, where the band comes in, and none once the song is under way", () => {
+    const u = findUpticks(strip(12), noOnsets, null);
+    expect(u.at).toHaveLength(1);
+    expect(u.at[0]).toBeCloseTo(12 + 4.5, 1);
+    expect(u.strength[0]).toBeGreaterThan(0.3);
+    expect(findUpticks(strip(INTRO_SECONDS + 1), noOnsets, null).at).toHaveLength(0);
+  });
+
+  it("is a drop when the same lull comes once the song is under way", () => {
+    const d = findDrops(strip(INTRO_SECONDS + 1), noOnsets, null);
+    expect(d.at).toHaveLength(1);
+    expect(d.at[0]).toBeCloseTo(INTRO_SECONDS + 1 + 4.5, 1);
+    expect(dropClears(d, 0, "strict")).toBe(true);
+    expect(fates(INTRO_SECONDS + 1)).toEqual({ first: "kept", after: ["displaced"] });
+  });
+});
+
+describe("the key at a high sample rate", () => {
+  it("tells low notes from their neighbors at 192 kHz as at 48", () => {
+    // A minor from A3 (220 Hz): a semitone there is thirteen hertz
+    const notes = [220, 261.63, 329.63];
+    const keyAt = (fs: number) => {
+      const chan = Float32Array.from({ length: fs * 6 }, (_, i) =>
+        notes.reduce((s, hz) => s + Math.sin((2 * Math.PI * hz * i) / fs) / notes.length, 0),
+      );
+      const sinks = featureSinks(fs, 1, chan.length, 10);
+      feed([sinks.chroma], [chan]);
+      const { data } = sinks.chroma.chroma();
+      const row = Array.from(data.subarray(60, 72));
+      // the three notes of the chord stand over the nine that aren't in it
+      const others = row.filter((_, p) => ![9, 0, 4].includes(p));
+      return Math.min(row[9], row[0], row[4]) / Math.max(...others);
+    };
+    expect(keyAt(48_000)).toBeGreaterThan(4);
+    expect(keyAt(192_000)).toBeGreaterThan(4);
   });
 });

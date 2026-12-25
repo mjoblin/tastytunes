@@ -132,6 +132,8 @@ const rebuildHints = new Map<string, "search" | "browse">();
 // Every server the streamer has listed this session — so Settings can show
 // un-indexed ones too (a USB stick deserves its Build button).
 const known = new Map<string, MediaServerInfo>();
+/** A server as the streamer last listed it this session, or null. */
+export const serverKnown = (udn: string): MediaServerInfo | null => known.get(udn) ?? null;
 /** The servers in the streamer's last whole list (ensureFresh): an index whose server isn't is
  *  gone, and can be removed (null until the first list, so nothing reads as gone at launch). */
 let listed: Set<string> | null = null;
@@ -522,6 +524,10 @@ async function crawl(
   server: MediaServerInfo,
   strategy: "search" | "browse",
 ): Promise<StoredIndex | null> {
+  // the counter as it stood BEFORE the read: an album added while the library is being read may be
+  // missed, and a counter taken after it already counted that album, so nothing looked again until
+  // the index was a week old. Taken first, the next look finds it moved and reads again.
+  const updateId = await getSystemUpdateID(host, server.udn);
   let c: Crawled | null =
     strategy === "search" ? await crawlSearch(host, server) : await crawlBrowse(host, server);
   if (!c && strategy === "search") {
@@ -561,13 +567,13 @@ async function crawl(
     (less(r.tracks, had.tracks) || less(r.albums, had.albums) || less(r.artists, had.artists))
   )
     throw new CrawlInterrupted();
-  const updateId = await getSystemUpdateID(host, server.udn);
   const recent = await readRecentList(host, server);
   return {
     udn: server.udn,
     serverName: server.name,
     strategy: r.profile.strategy,
-    updateId,
+    // one the server didn't answer at first is asked once more: no counter at all is no look back
+    updateId: updateId ?? (await getSystemUpdateID(host, server.udn)),
     builtAt: Date.now(),
     albums: r.albums,
     artists: r.artists,

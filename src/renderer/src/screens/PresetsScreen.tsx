@@ -38,7 +38,7 @@ import {
   GAP_WITHIN,
   pageEdges,
 } from "@/components/chrome/Chrome";
-import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
+import { useTapWait } from "@/hooks/useTapWait";
 import { PresetCard, PresetRow } from "@/components/presets/PresetTiles";
 
 export function PresetsScreen(): React.JSX.Element {
@@ -143,18 +143,10 @@ export function PresetsScreen(): React.JSX.Element {
   // queue load) with no state change until it lands — mirror the Radio
   // screen's "tuning in" treatment on the recalled tile until the playing
   // lamp takes over, the command fails, or a dead recall times out.
-  const [tuningId, setTuningId] = useState<number | null>(null);
-  // A recall issued while the streamer sleeps doesn't reach the device for ~3s
-  // (ensureAwake: ON → readiness → 2.5s settle), and `waking` ends BEFORE the
-  // recall lands — a gap the wake's re-announced pre-standby play_state slots
-  // straight into, lighting the PREVIOUSLY-played preset just long enough for
-  // follow to start gliding at it. So a recall made from standby claims the
-  // lamp: until it lands (or the tuning window lapses), it is the only preset
-  // allowed to light. NB tuningId itself can't bound this — it is never
-  // cleared on success, only hidden once the tile is playing, and it lingers
-  // for the full 15s.
-  const [wakeRecallId, setWakeRecallId] = useState<number | null>(null);
-  const tuningTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The wait is every tap's (hooks/useTapWait), ended early only by a recall main says came to
+  // nothing: landing doesn't end it, the tile just stops showing it once it plays, because the wake
+  // claim below lasts as long.
+  //
   // A preset whose stored object id the media server no longer resolves is
   // ACCEPTED by the firmware and then silently ignored — no error, no state
   // change (live-probed 2026-07-27). Nothing distinguishes that from "slow"
@@ -163,34 +155,26 @@ export function PresetsScreen(): React.JSX.Element {
   // streamer is awake, still inside the tuning window, TUNING_WINDOW_MS)
   const deadPresets = useStore((s) => s.deadPresets);
   const clearDeadPreset = useStore((s) => s.clearDeadPreset);
+  const { tapped: tuningId, tap } = useTapWait<number>((id) => deadPresets.includes(id));
+  // A recall issued while the streamer sleeps doesn't reach the device for ~3s
+  // (ensureAwake: ON → readiness → 2.5s settle), and `waking` ends BEFORE the
+  // recall lands — a gap the wake's re-announced pre-standby play_state slots
+  // straight into, lighting the PREVIOUSLY-played preset just long enough for
+  // follow to start gliding at it. So a recall made from standby claims the
+  // lamp: while its wait lasts, it is the only preset allowed to light.
+  const [wakeRecallId, setWakeRecallId] = useState<number | null>(null);
   const recall = (presetId: number): void => {
-    setTuningId(presetId);
     setWakeRecallId(asleep ? presetId : null);
     clearDeadPreset(presetId);
-    if (tuningTimer.current) clearTimeout(tuningTimer.current);
-    tuningTimer.current = setTimeout(() => {
-      setTuningId(null);
-      setWakeRecallId(null);
-    }, TUNING_WINDOW_MS);
     // Recalling what is ALREADY playing legitimately changes nothing, so main
     // is told it is lit, and never watches that recall
-    void tt
-      .command({ type: "recallPreset", presetId, alreadyPlaying: playingIds.has(presetId) })
-      .catch(() => {
-        setTuningId(null);
-        setWakeRecallId(null);
-      });
+    void tap(presetId, () =>
+      tt.command({ type: "recallPreset", presetId, alreadyPlaying: playingIds.has(presetId) }).then(
+        () => true,
+        () => false,
+      ),
+    );
   };
-  useEffect(
-    () => () => {
-      if (tuningTimer.current) clearTimeout(tuningTimer.current);
-    },
-    [],
-  );
-  // a recall main says came to nothing stops its tuning lamp
-  useEffect(() => {
-    if (tuningId != null && deadPresets.includes(tuningId)) setTuningId(null);
-  }, [deadPresets, tuningId]);
   // The claim can't rest on what this screen knew at CLICK time: for the first
   // seconds after connecting, systemPower is still null here while the main
   // process already knows the streamer is asleep — so the click reads awake,
@@ -202,7 +186,7 @@ export function PresetsScreen(): React.JSX.Element {
   }, [waking, tuningId]);
   // The lit-preset derivation lives in useLitPresets — the tray panel needs
   // the same answer, and a rule this hard-won must not exist in two places.
-  const playingIds = useLitPresets(allItems, wakeRecallId);
+  const playingIds = useLitPresets(allItems, tuningId != null ? wakeRecallId : null);
   const isPresetPlaying = (p: PresetItem): boolean => p.id != null && playingIds.has(p.id);
   const isPresetDead = (p: PresetItem): boolean => p.id != null && deadPresets.includes(p.id);
   const noteRepair = (id: number): void => {
@@ -340,7 +324,7 @@ export function PresetsScreen(): React.JSX.Element {
               data-tip="Scroll to the playing preset"
               aria-label="Scroll to the playing preset"
               onClick={() => scrollToPlaying(true)}
-              className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+              className="tip-bottom p-2 motion-safe:active:scale-90"
             >
               <Crosshair size={16} />
             </HeaderChip>
@@ -349,7 +333,7 @@ export function PresetsScreen(): React.JSX.Element {
               data-tip={followPresets ? "Auto-follow: on" : "Auto-follow: off"}
               aria-label={followPresets ? "Auto-follow: on" : "Auto-follow: off"}
               onClick={() => void setFollowPresets(!followPresets)}
-              className="no-drag tip-bottom p-2"
+              className="tip-bottom p-2"
             >
               <Footprints size={16} />
             </HeaderChip>

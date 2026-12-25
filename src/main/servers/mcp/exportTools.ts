@@ -5,7 +5,6 @@ import {
   keptForCopy,
   albumTracksOf,
   audioAnalysisKey,
-  creditNames,
   playKey,
   usbServer,
   type ListeningPlayEvent,
@@ -232,26 +231,15 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         trackNeedsLook,
       );
     },
-    albumNotes: (artist, album, fill) => {
-      const lead = creditNames(artist)[0] ?? artist;
-      return lookup(
+    // a shared credit's lead name is the lookup's own second look (albumInfo byLead)
+    albumNotes: (artist, album, fill) =>
+      lookup(
         getSettings().artistInfo,
         fill,
-        // the whole credit's, then (a settled miss) its lead name's, as the ask below goes
-        () => {
-          const whole = cachedAlbumInfo(artist, album);
-          return whole !== null || lead === artist ? whole : cachedAlbumInfo(lead, album);
-        },
-        // its lead name's only after a settled miss, never past a search that went unanswered
-        async () => {
-          const whole = await fetchAlbumInfo(artist, album, false, true);
-          return whole !== null || lead === artist
-            ? whole
-            : fetchAlbumInfo(lead, album, false, true);
-        },
+        () => cachedAlbumInfo(artist, album),
+        () => fetchAlbumInfo(artist, album, false, true),
         albumNeedsLook,
-      );
-    },
+      ),
     artistNotes: (artist, fill) =>
       lookup(
         getSettings().artistInfo,

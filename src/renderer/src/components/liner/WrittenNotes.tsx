@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
-import type { AlbumNotesRef, TrackOnCopy } from "@shared/model";
+import type { AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -17,6 +17,7 @@ import {
   AlbumNotesText,
   ArtistNotesText,
   hasLinks,
+  NOTES_CHIP,
   NotesLinkChips,
   PartialNote,
   UnansweredNote,
@@ -24,11 +25,11 @@ import {
   TrackLead,
   trackLinks,
 } from "@/components/notes/NotesText";
-import { TrackMeasures } from "./TrackMeasures";
+import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun, thisOne } from "./AlbumRun";
-import { LyricsFollowing } from "./LyricsFollowing";
+import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
@@ -40,6 +41,8 @@ import { WorkedWith } from "./WorkedWith";
 import { SimilarArtists } from "./SimilarArtists";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
+import { CoveredBy } from "./CoveredBy";
+import { MemberBands } from "./MemberBands";
 import { useLinerCover } from "./useLinerCover";
 import type { LinerSubject } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
@@ -58,6 +61,7 @@ import { useLibraryTheirs } from "./libraryTheirs";
  */
 
 const NO_TRACKS: never[] = [];
+const NO_LINEUP: readonly BandMember[] = [];
 
 /** A section of the leaf, a rule above all but the leaf's first. No heading: a tab says whose it
  *  is, and its first lines name it. */
@@ -109,9 +113,14 @@ function RefreshDetails({
       aria-label="Refresh details"
       data-tip="Refresh details"
       data-liner-refresh
-      className="tip-top grid place-items-center self-stretch px-2 motion-safe:active:scale-90 disabled:opacity-60"
+      className={cx("tip-top disabled:opacity-60", NOTES_CHIP)}
     >
-      <RotateCw size={11} className={cx(busy && "motion-safe:animate-spin")} />
+      {/* a line of the chips' text beside the arrow (an empty one), so it is a chip's height on a
+          row of its own too, where stretching to the row left it half that */}
+      <span className="flex items-center">
+        {"\u200b"}
+        <RotateCw size={11} className={cx(busy && "motion-safe:animate-spin")} />
+      </span>
     </HeaderChip>
   );
 }
@@ -192,6 +201,8 @@ export function ThisTrack({
     : {};
   const leading = useLeadingNames(info, subject.album);
   const live = subject.playing && !subject.isRadio;
+  // a track opened from its menu while something else plays, on the library's copy of it
+  const held = subject.held === "track" ? (copy?.tracks[copy.at] ?? null) : null;
   return (
     <Part data-liner-track arrives>
       <TrackHead
@@ -214,6 +225,7 @@ export function ThisTrack({
       )}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
+      {held && <HeldMeasures track={held} />}
       {info && (
         <TrackCredits
           info={info}
@@ -224,8 +236,10 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
-      {info && <Lineage info={info} />}
-      {live && <LyricsFollowing />}
+      <TrackLyrics subject={subject} />
+      {/* where the song came from and who did it since, under its own words */}
+      {info && <Lineage info={info} subject={subject} />}
+      {info && <CoveredBy info={info} subject={subject} />}
     </Part>
   );
 }
@@ -512,6 +526,12 @@ export function TheArtist({
         artist={shownName}
         artistId={mbid}
         here={here}
+      />
+      <MemberBands
+        name={name}
+        subject={subject}
+        kind={info.musicbrainzFacts?.kind ?? null}
+        lineup={info.musicbrainzFacts?.lineup ?? NO_LINEUP}
       />
       <Influences name={name} subject={subject} />
       {libraryTheirs && <WorkedWith name={name} />}

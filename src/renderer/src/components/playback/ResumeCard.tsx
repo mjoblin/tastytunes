@@ -86,7 +86,10 @@ export function ResumeCard({
         <div className="truncate text-[13.5px] text-ink" data-resume-title>
           {title}
           {held.kind === "queue" && held.artist ? (
-            <span className="text-dim"> · {held.artist}</span>
+            <span className="text-dim">
+              {FACT_SEP}
+              {held.artist}
+            </span>
           ) : null}
         </div>
         <div className="truncate text-[12px] text-dim" data-resume-detail>

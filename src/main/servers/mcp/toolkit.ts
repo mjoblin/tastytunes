@@ -1,4 +1,5 @@
 import { z, type ZodRawShape } from "zod";
+import { listed } from "@shared/listed";
 import { type MenuCommand, type Snapshot, type StreamerCommand } from "@shared/ipc";
 import {
   type AppSettings,
@@ -10,23 +11,16 @@ import {
   type Schedule,
   type SleepTimer,
 } from "@shared/model";
-import {
-  creditNames,
-  type Favorite,
-  type FavoriteMedia,
-  heartOf,
-  heartPeersFrom,
-  resumeRun,
-  trackArtists,
-} from "@shared/model";
+import { type Favorite, heartOf, heartPeersFrom, resumeRun, trackArtists } from "@shared/model";
 import { activeSourceId, audioCaps, type ZonePlayState } from "@shared/smoip";
 import type { DeviceManager } from "../../device/deviceManager";
 import { getSettings } from "../../data/persist";
-import { pools as indexPools, poolsKept, revalidate, searchServer } from "../../media/mediaIndex";
-import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
+import { freshObjectId } from "../../media/currentIds";
+import { pools as indexPools } from "../../media/mediaIndex";
 import { indexFinder } from "../../media/resolveContent";
 import { localOnly } from "../../lookups/fetchGuard";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
+import { bothInLibrary, creditNames } from "@shared/credits";
 import { MCP_CLUSTERS, mcpClusterEnabled } from "@shared/mcpCatalog";
 
 // The MCP bridge's TOOLKIT (2026-09-13, the bridge split: 74 tool implementations
@@ -375,9 +369,17 @@ export const appState = (
   };
 };
 
-/** The history tools' optional streamer: a name from the device book or a live
- *  device, or a udn; "before-0.8.0" for the lines written before the field. */
-export const STREAMER_ARG = z
+/** A preset, by the one name every tool gives it (mcp/earlierNames has the ones it had). */
+export const PRESET_ARG = z
+  .number()
+  .int()
+  .min(1)
+  .max(99)
+  .describe("The preset's number, 1–99 (its id in list_presets).");
+
+/** The history tools' optional streamer, whose plays alone they count: a name from the device
+ *  book or a live device, or a udn; "before-0.8.0" for the lines written before the field. */
+export const PLAYED_ON_ARG = z
   .string()
   .optional()
   .describe(
@@ -397,46 +399,22 @@ export function streamerKeep(
   return (e) => e.streamer === udn;
 }
 
-const nodeIn = (pool: MediaIndexPools, id: string): MediaNode | null =>
-  pool.albums.find((n) => n.id === id) ??
-  pool.tracks.find((n) => n.id === id) ??
-  pool.artists.find((n) => n.id === id) ??
-  null;
-
 /**
- * THE ID AN AGENT HOLDS MAY HAVE ROTTED (2026-09-14, the USB report: the
- * streamer's own USB server re-mints every object id across standby and a
- * replug). The app's playlist activation revalidates a Browse-built index
- * before trusting an id; the tools queued the id as it came, so a listing
- * from before the standby played nothing. Now: revalidate first (a
- * search-built or unindexed server answers at once), and when the index was
- * rebuilt, find the same thing again by content and answer its new id — or say
- * plainly that it was not found again.
+ * THE ID AN AGENT HOLDS MAY HAVE ROTTED (media/currentIds): asked about before it is queued, and
+ * one that has moved answered as it is now, or said plainly to be gone, with where fresh ids come
+ * from.
  */
-export async function freshObjectId(
+export async function freshId(
   host: string,
   udn: string,
   id: string,
 ): Promise<{ id: string } | { error: string }> {
-  // as the id's own index names it, one being rebuilt included: that rebuild is often why it moved
-  const before = poolsKept().find((p) => p.udn === udn);
-  const node = before ? nodeIn(before, id) : null;
-  if (!(await revalidate(host, udn, id))) return { id };
-  const after = indexPools().find((p) => p.udn === udn);
-  const again =
-    node && after
-      ? (node.isContainer ? [...after.albums, ...after.artists] : after.tracks).find(
-          (n) =>
-            nameKey(n.title) === nameKey(node.title) &&
-            nameKey(n.artist) === nameKey(node.artist) &&
-            (node.isContainer || nameKey(n.album) === nameKey(node.album)),
-        )
-      : null;
-  if (!again)
-    return {
-      error: `The server's object ids changed (the drive re-mounted) and '${node?.title ?? id}' was not found again — run search_library or list_albums for fresh ids.`,
-    };
-  return { id: again.id };
+  const now = await freshObjectId(host, udn, id);
+  return "id" in now
+    ? now
+    : {
+        error: `The server's object ids changed (the drive re-mounted) and '${now.gone}' was not found again — run search_library or list_albums for fresh ids.`,
+      };
 }
 
 /**
@@ -515,6 +493,23 @@ export interface TitleRef {
   artist?: string | null;
 }
 
+/** Whether the libraries have an artist of this name (their names read once for each build). */
+let artistNames: { from: readonly MediaIndexPools[]; keys: Set<string> } | null = null;
+function isLibraryArtist(name: string): boolean {
+  const from = indexPools();
+  if (artistNames?.from !== from)
+    artistNames = {
+      from,
+      keys: new Set(
+        from.flatMap((p) => [
+          ...p.artists.map((n) => nameKey(n.title)),
+          ...p.albums.map((n) => nameKey(n.artist)),
+        ]),
+      ),
+    };
+  return artistNames.keys.has(nameKey(name));
+}
+
 /**
  * Whether a reference's artist is among an item's credits: each of its words among them, or, for a
  * credit written as one string ("A feat. B", the record's and the firmware's way), one of the names
@@ -528,7 +523,9 @@ export function creditedBy(
 ): boolean {
   if (!artist?.trim() || credits.every((c) => !c)) return true;
   if (matchesQuery(artist, credits)) return true;
-  const names = creditNames(artist);
+  // two names where the library has both, or the item credits both ("A and B" for its "A & B")
+  const known = (name: string): boolean => isLibraryArtist(name) || matchesQuery(name, credits);
+  const names = creditNames(artist, bothInLibrary(known));
   return names.length > 1 && names.some((n) => matchesQuery(n, credits));
 }
 
@@ -829,46 +826,6 @@ export const kindOf = (n: MediaNode): "album" | "artist" | "track" | "folder" =>
         ? "track"
         : "folder";
 
-/**
- * A MEDIA FAVORITE, FOUND AND ACTED ON (0.18.0: one home for the agents' play_favorite and a second
- * screen's Favorites; the window still has its own, the renderer's favoriteAct). Its own
- * server's stored id first, revalidated (a USB server re-mints its ids across a standby): a failure
- * there falls through to a search, a large queue's refusal never does. Then each searchable server
- * by content, the first match acted on. Answers how it was found, a search's find with its server
- * and id for a caller that heals the heart; null when it was found nowhere.
- */
-export async function actOnFavorite(
-  host: string,
-  fav: FavoriteMedia,
-  run: (udn: string, id: string) => Promise<void>,
-): Promise<{ found: "own" } | { found: "search"; udn: string; name: string; id: string } | null> {
-  if (fav.serverUdn && fav.objectId) {
-    const fresh = await freshObjectId(host, fav.serverUdn, fav.objectId);
-    try {
-      await run(fav.serverUdn, "id" in fresh ? fresh.id : fav.objectId);
-      return { found: "own" };
-    } catch (e) {
-      if (e instanceof LargeQueueError) throw e;
-      // the stored id went stale: healed by content below (object ids are hints, the title and
-      // artist the truth)
-    }
-  }
-  for (const server of (await refreshServers(host)).filter((x) => x.searchable)) {
-    const { items } = await searchServer(host, server.udn, fav.title);
-    const match = items.find(
-      (n) =>
-        kindOf(n) === fav.kind &&
-        nameKey(n.title) === nameKey(fav.title) &&
-        (fav.artist == null || n.artist == null || nameKey(n.artist) === nameKey(fav.artist)),
-    );
-    if (match) {
-      await run(server.udn, match.id);
-      return { found: "search", udn: server.udn, name: server.name, id: match.id };
-    }
-  }
-  return null;
-}
-
 export const QUEUE_MODES: Record<string, MediaQueueAction> = {
   play_now: "PLAY_NOW",
   play_next: "PLAY_NEXT",
@@ -1050,9 +1007,10 @@ export function nowState(s: Snapshot): Record<string, unknown> {
 
 /**
  * RESULTS AFTER ACTIONS (0.16.0): an action's sentence and the state it leaves, once the streamer
- * says the change happened (`settled`, up to a second and a half; past that, the state as it then
- * is), so an agent need not ask get_status next ("turn it down a little" and say the new level was
- * two calls). Before, every action answered with a sentence alone.
+ * says the change happened (`settled`, up to a second and a half, or three while a change of track
+ * is under way; past that, the state as it then is), so an agent need not ask get_status next
+ * ("turn it down a little" and say the new level was two calls). Before, every action answered
+ * with a sentence alone.
  */
 export async function acted(
   t: Target,
@@ -1073,9 +1031,12 @@ export async function settle(
   settled: (before: Snapshot, now: Snapshot) => boolean,
   extra: Record<string, unknown> = {},
 ): Promise<ToolResult> {
-  const until = Date.now() + 1500;
+  const asked = Date.now();
   let now: Snapshot = t.snapshot();
-  while (!settled(before, now) && Date.now() < until) {
+  while (
+    !settled(before, now) &&
+    Date.now() - asked < (trackChanged(before, now) && betweenTracks(now) ? 3000 : 1500)
+  ) {
     await new Promise((r) => setTimeout(r, 100));
     now = t.snapshot();
   }
@@ -1090,11 +1051,33 @@ export async function settle(
 export const queueGrew = (before: Snapshot, now: Snapshot): boolean =>
   (now.queue?.total ?? 0) !== (before.queue?.total ?? 0);
 
-/** The playing track changed: another title, another queue place, or another station. */
-export const trackMoved = (before: Snapshot, now: Snapshot): boolean =>
+/** Another title, another queue place or another station, said in full or not. */
+const trackChanged = (before: Snapshot, now: Snapshot): boolean =>
   now.playState?.metadata?.title !== before.playState?.metadata?.title ||
   now.playState?.queue_index !== before.playState?.queue_index ||
   now.playState?.metadata?.station !== before.playState?.metadata?.station;
+
+const betweenTracks = (s: Snapshot): boolean =>
+  s.playState?.state === "buffering" || s.playState?.state === "connecting";
+
+/**
+ * The playing track changed, and the streamer has said to what. It says a change of track in steps
+ * over up to about a second, buffering through them: the new queue place under the old title, the
+ * new title without its artist, then playing. An answer at the first named the song before. A
+ * station is named as it connects, which can take many seconds more, so its name is enough.
+ */
+export const trackMoved = (before: Snapshot, now: Snapshot): boolean => {
+  const station = now.playState?.metadata?.station ?? null;
+  if (station != null && station !== before.playState?.metadata?.station) return true;
+  return trackChanged(before, now) && !betweenTracks(now);
+};
+
+/** The queue item asked for is the one playing, and the streamer is past the change to it (it says
+ *  the item's place first, under the title before). The item already playing is there at once. */
+export const itemReached =
+  (id: number) =>
+  (before: Snapshot, now: Snapshot): boolean =>
+    trackMoved(before, now) || (now.playState?.queue_id === id && !betweenTracks(now));
 
 /** Agent-facing schedule shape: 'wake' instead of the internal 'on'. */
 export function scheduleOut(s: Schedule): Record<string, unknown> {
@@ -1133,7 +1116,7 @@ export function streamerHostOf(
   for (const d of devices) if (nameKey(d.friendlyName) === key) byName.set(d.udn, d.host);
   if (byName.size > 1)
     return {
-      error: `More than one streamer is called '${arg}' (at ${[...byName.values()].join(" and ")}). Pass the host instead.`,
+      error: `More than one streamer is called '${arg}' (at ${listed([...byName.values()])}). Pass the host instead.`,
     };
   const [named] = byName.values();
   if (named) return { host: named };

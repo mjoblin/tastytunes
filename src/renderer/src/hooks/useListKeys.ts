@@ -71,6 +71,9 @@ export interface ListKeysOptions {
   /** Left and right in rows, to a neighbouring list (the Artists columns). */
   onLeft?(): void;
   onRight?(): void;
+  /** A list whose items can be picked several at once (⌘ and ⇧ clicks): which are, once any is
+   *  (null before). Said to a screen reader in place of the current item. */
+  picked?: ((i: number) => boolean) | null;
   /** The item the list starts on when it first takes focus (the playing row, the open one). */
   initial?: () => number;
 }
@@ -87,6 +90,7 @@ export interface ListKeys {
     ref: (el: HTMLElement | null) => void;
     tabIndex: number;
     role: "listbox";
+    "aria-multiselectable": true | undefined;
     "aria-activedescendant": string | undefined;
     "data-list-keys": "";
     "data-list-active": "" | undefined;
@@ -310,6 +314,7 @@ export function useListKeys(o: ListKeysOptions): ListKeys {
       ref,
       tabIndex: 0,
       role: "listbox",
+      "aria-multiselectable": o.picked === undefined ? undefined : true,
       "aria-activedescendant": active && current >= 0 ? `${base}-${current}` : undefined,
       "data-list-keys": "",
       "data-list-active": active && o.count > 0 ? "" : undefined,
@@ -321,7 +326,7 @@ export function useListKeys(o: ListKeysOptions): ListKeys {
     item: (i: number) => ({
       id: `${base}-${i}`,
       role: "option",
-      "aria-selected": i === current,
+      "aria-selected": o.picked ? o.picked(i) : i === current,
       "data-list-item": i,
       "data-list-current": i === current ? "" : undefined,
     }),

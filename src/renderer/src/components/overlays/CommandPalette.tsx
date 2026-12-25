@@ -6,7 +6,10 @@ import { useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { openAlbumNode, openArtistInLibrary } from "@/lib/mediaActions";
+import { openAlbumNode } from "@/lib/mediaActions";
+import { FACT_SEP } from "@/lib/mediaFacts";
+import { fromNode } from "@/lib/mediaRef";
+import { openArtist } from "@/lib/openArtist";
 import { scrollToVisible } from "@/lib/scroll";
 import {
   type Command,
@@ -170,7 +173,7 @@ export function CommandPalette(): React.JSX.Element {
           group: "Library",
           hint: "Artist in the Library",
           icon: Library,
-          run: () => openArtistInLibrary(a.name),
+          run: () => void openArtist(a.name),
         },
         {
           id: `liner:artist:${a.key}`,
@@ -182,7 +185,7 @@ export function CommandPalette(): React.JSX.Element {
         },
       ]),
       ...found.albums.flatMap((a) => {
-        const label = a.artist ? `${a.title} · ${a.artist}` : a.title;
+        const label = a.artist ? `${a.title}${FACT_SEP}${a.artist}` : a.title;
         const { serverUdn } = a;
         return [
           ...(serverUdn
@@ -207,6 +210,15 @@ export function CommandPalette(): React.JSX.Element {
           },
         ];
       }),
+      // a track has a page of its own in Liner Notes alone; its album tells two of a name apart
+      ...found.tracks.map((t) => ({
+        id: `liner:track:${t.serverUdn ?? ""}|${t.id}`,
+        label: [t.title, t.artist, t.album].filter(Boolean).join(FACT_SEP),
+        group: "Liner Notes",
+        hint: "Track in Liner Notes",
+        icon: BookOpen,
+        run: () => openLinerNotes({ track: fromNode(t) }),
+      })),
     ];
     return [...commandMatches, ...named];
   }, [commandMatches, finding, index, query, openLinerNotes]);

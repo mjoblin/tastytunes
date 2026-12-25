@@ -96,7 +96,7 @@ import { DiscQueue } from "@/components/queue/DiscQueue";
 import { Segmented } from "@/components/controls/Segmented";
 import { useDisc } from "@/hooks/useDisc";
 import { useQueueSelection, type SelectionLate } from "@/components/queue/useQueueSelection";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { CARD_HELD, CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
@@ -458,6 +458,13 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
   };
   const keys = useListKeys({
     count: albums ? groups.length : items.length,
+    picked:
+      selected.size === 0
+        ? null
+        : (i) =>
+            (albums ? (groups[i]?.items ?? []) : items.slice(i, i + 1)).some(
+              (t) => t.id != null && selected.has(t.id),
+            ),
     columns: cards ? () => gridColumnsOf(cardGridRef.current) : undefined,
     initial: () =>
       albums
@@ -678,7 +685,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 aria-label="Save queue as a playlist"
                 onClick={() => void saveAsPlaylist()}
                 disabled={allItems.length === 0}
-                className="no-drag tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <ListOrdered size={16} />
               </HeaderChip>
@@ -686,7 +693,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip="Save queue as preset"
                 aria-label="Save queue as preset"
                 onClick={() => setSaveOpen(true)}
-                className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 motion-safe:active:scale-90"
               >
                 <BookmarkPlus size={16} />
               </HeaderChip>
@@ -704,7 +711,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                     onConfirm: () => void tt.command({ type: "queueClear" }),
                   })
                 }
-                className="no-drag tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <ListX size={16} />
               </HeaderChip>
@@ -718,7 +725,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip="Scroll to the current track"
                 aria-label="Scroll to the current track"
                 onClick={scrollToCurrent}
-                className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 motion-safe:active:scale-90"
               >
                 <Crosshair size={16} />
               </HeaderChip>
@@ -727,7 +734,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                 data-tip={followQueue ? "Auto-follow: on" : "Auto-follow: off"}
                 aria-label={followQueue ? "Auto-follow: on" : "Auto-follow: off"}
                 onClick={() => void setFollowQueue(!followQueue)}
-                className="no-drag tip-bottom p-2"
+                className="tip-bottom p-2"
               >
                 <Footprints size={16} />
               </HeaderChip>
@@ -1157,7 +1164,7 @@ function QueueAlbumGroups({
                     fmtDuration(g.items.reduce((s, i) => s + (i.metadata?.duration ?? 0), 0)),
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join(FACT_SEP)}
                 </div>
               </div>
               <div className="flex items-center gap-0.5">
@@ -1516,6 +1523,7 @@ function QueueRow({
       {...listItem}
       data-queue-id={item.id}
       data-queue-current={isCurrent || undefined}
+      aria-current={(isCurrent && sourceActive) || undefined}
       data-selected={selected || undefined}
       {...(bodyDrag ? listeners : {})}
       className={cx(
@@ -1678,6 +1686,7 @@ function QueueCard({
       }}
       data-queue-id={item.id}
       data-queue-current={isCurrent || undefined}
+      aria-current={(isCurrent && sourceActive) || undefined}
       data-selected={selected || undefined}
       style={
         staticDrag
@@ -1798,7 +1807,9 @@ function QueueCard({
             {[artist, md?.album].filter(Boolean).join(FACT_SEP)}
           </div>
           <div className="microlabel mt-1">
-            {String((item.position ?? 0) + 1).padStart(2, "0")} · {fmtTime(md?.duration)}
+            {String((item.position ?? 0) + 1).padStart(2, "0")}
+            {MONO_SEP}
+            {fmtTime(md?.duration)}
           </div>
         </div>
         <button

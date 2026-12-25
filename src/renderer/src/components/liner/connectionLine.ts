@@ -1,4 +1,4 @@
-import type { WorkedWith } from "@shared/model";
+import { FACT_SEP, type WorkedWith } from "@shared/model";
 import { nameKey } from "@shared/keys";
 
 /** Who links two artists on a Connections card (components/liner/WorkedWith), as a line: "On
@@ -20,7 +20,7 @@ export function linkLine(row: WorkedWith, artist: string): string {
     through.length ? `Through ${through.join(", and ")}` : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(FACT_SEP);
 }
 
 /** A name as an owner: "Blur's", "The Smiths'". */

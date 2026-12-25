@@ -1,5 +1,3 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { createInterface } from "node:readline";
 import type { StreamerCommand } from "@shared/ipc";
 import {
   cdToc,
@@ -12,13 +10,15 @@ import {
   type ZonePlayState,
 } from "@shared/smoip";
 import { commandForMedia, transportAbilities, type MediaCommand } from "@shared/transport";
+import type { HelperLink, StartHelper } from "./nowPlayingLink";
 import { claimKind, HOLD_MS, nowPlayingVerdict, SETTLE_MS, StartedHere } from "./nowPlayingRules";
 
 /**
  * THE NOW PLAYING HELPER'S OTHER END (0.17.0): starts the helper (native/nowplaying), feeds it what
  * the streamer is playing when that changes, lets go by nowPlayingRules, and turns its commands
  * into the app's own (shared/transport). Every outside dependency is passed in, so the unit tests
- * drive it with a fake helper over the same stdio; main/app/nowPlaying wires it to the app.
+ * drive it with a fake helper over the same stdio; main/app/nowPlaying wires it to the app. The
+ * helper is a program on macOS and Windows and a part of the app on Linux (app/nowPlayingLink).
  *
  * - The helper must say "hello tastytunes-nowplaying 1" first. One that speaks another protocol,
  *   or ends before its hello (a Windows without the media features), is given up on at once, with
@@ -81,8 +81,8 @@ export interface StreamerView {
 }
 
 export interface BridgeDeps {
-  /** The helper's path and arguments (a test's fake runs under node). */
-  command: { file: string; args?: string[] };
+  /** Starts the system's side: a helper program (spawnHelper), or Linux's own (mpris/player). */
+  helper: StartHelper;
   view(): StreamerView;
   claimExternal(): boolean;
   /** The built-in demo is claimed too (only the Windows smoke asks, to prove the claim). */
@@ -118,7 +118,7 @@ interface Info {
 }
 
 export class NowPlayingBridge {
-  private child: ChildProcessWithoutNullStreams | null = null;
+  private child: HelperLink | null = null;
   private ready = false;
   private wanted = false;
   private restarts: number[] = [];
@@ -189,9 +189,9 @@ export class NowPlayingBridge {
     this.shown = null;
     if (child) {
       // the helper lets go itself when its pipe closes: it exits
-      child.stdin.end();
+      child.end();
       setTimeout(() => {
-        if (child.exitCode == null) child.kill();
+        if (!child.ended) child.kill();
       }, 2_000);
     }
   }
@@ -463,77 +463,75 @@ export class NowPlayingBridge {
   }
 
   private send(o: object): void {
-    if (this.child && !this.child.stdin.destroyed) this.child.stdin.write(`${JSON.stringify(o)}\n`);
+    this.child?.send(JSON.stringify(o));
   }
 
   private spawn(): void {
-    const { file, args = [] } = this.deps.command;
-    let child: ChildProcessWithoutNullStreams;
+    let said = "";
+    // a helper let go of (stopped, or replaced after a slow hello) is no longer heard
+    const heard = (): boolean => this.child === child;
+    const hello = setTimeout(() => {
+      if (!heard() || this.ready) return;
+      // slow is not unable (a busy computer's first start): started again, as after a crash
+      this.child = null;
+      child?.kill();
+      this.deps.log("the helper didn't say hello in time: starting it again");
+      this.scheduleRestart();
+    }, HELLO_MS);
+    let child: HelperLink | null = null;
     try {
-      // windowsHide: the Windows helper is a console program, and no console window may flash
-      child = spawn(file, args, { stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+      child = this.deps.helper({
+        failed: (e) => this.deps.log(`the helper failed: ${e.message}`),
+        // its last words, for the log when it ends before its hello
+        aside: (text) => {
+          said = (said + text).slice(-400);
+        },
+        line: (line) => {
+          if (!heard()) return;
+          if (this.ready) return this.heard(line);
+          clearTimeout(hello);
+          if (line.trim() !== HELLO) {
+            child?.kill();
+            this.giveUp(
+              `the helper is not one this app speaks to ("${line.slice(0, 60)}"): not used`,
+            );
+            return;
+          }
+          this.ready = true;
+          this.deps.log("the helper is up");
+          // the keys' old route lets go before anything is claimed: a press never reaches both
+          this.deps.routeChanged?.();
+          this.update();
+        },
+        exit: (code) => {
+          clearTimeout(hello);
+          if (!heard()) return;
+          const wasReady = this.ready;
+          this.child = null;
+          this.ready = false;
+          this.claimed = false;
+          this.shown = null;
+          this.lastShape = "";
+          if (!this.wanted) return;
+          const last = said.trim().split("\n").at(-1)?.slice(0, 200);
+          // ended before its hello: it can't run here, and starting it again won't change that
+          if (!wasReady)
+            return this.giveUp(
+              `the helper ended before its hello (${code ?? "signal"}${last ? `: ${last}` : ""}): not used`,
+            );
+          this.deps.log(`the helper exited (${code ?? "signal"})`);
+          this.scheduleRestart();
+          // down until the next start says hello (given up on, it said so): the old route meanwhile
+          if (!this.givenUp) this.deps.routeChanged?.();
+        },
+      });
     } catch (e) {
+      clearTimeout(hello);
       this.deps.log(`the helper couldn't start: ${(e as Error).message}`);
       return this.scheduleRestart();
     }
     this.child = child;
     this.ready = false;
-    let said = "";
-    const hello = setTimeout(() => {
-      if (this.child !== child || this.ready) return;
-      // slow is not unable (a busy computer's first start): started again, as after a crash
-      this.child = null;
-      child.kill();
-      this.deps.log("the helper didn't say hello in time: starting it again");
-      this.scheduleRestart();
-    }, HELLO_MS);
-    child.on("error", (e) => this.deps.log(`the helper failed: ${e.message}`));
-    // its last words, for the log when it ends before its hello
-    child.stderr.on("data", (d: Buffer) => {
-      said = (said + d.toString()).slice(-400);
-    });
-    createInterface({ input: child.stdout }).on("line", (line) => {
-      // a helper let go of (stopped, or replaced after a slow hello) is no longer heard
-      if (this.child !== child) return;
-      if (!this.ready) {
-        clearTimeout(hello);
-        if (line.trim() !== HELLO) {
-          child.kill();
-          this.giveUp(
-            `the helper is not one this app speaks to ("${line.slice(0, 60)}"): not used`,
-          );
-          return;
-        }
-        this.ready = true;
-        this.deps.log("the helper is up");
-        // the keys' old route lets go before anything is claimed: a press never reaches both
-        this.deps.routeChanged?.();
-        this.update();
-        return;
-      }
-      this.heard(line);
-    });
-    child.on("exit", (code) => {
-      clearTimeout(hello);
-      if (this.child !== child) return;
-      const wasReady = this.ready;
-      this.child = null;
-      this.ready = false;
-      this.claimed = false;
-      this.shown = null;
-      this.lastShape = "";
-      if (!this.wanted) return;
-      const last = said.trim().split("\n").at(-1)?.slice(0, 200);
-      // ended before its hello: it can't run here, and starting it again won't change that
-      if (!wasReady)
-        return this.giveUp(
-          `the helper ended before its hello (${code ?? "signal"}${last ? `: ${last}` : ""}): not used`,
-        );
-      this.deps.log(`the helper exited (${code ?? "signal"})`);
-      this.scheduleRestart();
-      // down until the next start says hello (given up on, it said so): the old route meanwhile
-      if (!this.givenUp) this.deps.routeChanged?.();
-    });
   }
 
   private scheduleRestart(): void {

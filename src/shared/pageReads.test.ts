@@ -47,6 +47,12 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("albumRecord", [])).toBe(false);
     expect(pageReadArgsOk("mediaIndexPools", ["more"])).toBe(false);
     expect(pageReadArgsOk("listeningYear", ["2026"])).toBe(false);
+    expect(pageReadArgsOk("newReleases", ["popular"])).toBe(true);
+    expect(pageReadArgsOk("newReleases", [null])).toBe(true);
+    expect(pageReadArgsOk("newReleases", ["mine"])).toBe(false);
+    expect(pageReadArgsOk("newReleases", ["all", "year"])).toBe(true);
+    expect(pageReadArgsOk("popularReleases", ["half"])).toBe(true);
+    expect(pageReadArgsOk("popularReleases", ["decade"])).toBe(false);
   });
 
   it("bounds a station search to a handful of tags and a name to a line", () => {
@@ -83,18 +89,23 @@ describe("a page read's arguments", () => {
         "discogsPressing",
         "fetchAlbumInfo",
         "fetchArtistInfo",
+        "fetchLyrics",
         "fetchTrackInfo",
         "keysSaved",
         "libraryArtByKeys",
         "listeningYear",
         "listeningYears",
         "mediaIndexPools",
+        "newReleases",
         "pictureCredit",
         "playStats",
+        "popularReleases",
         "radioByTags",
         "radioSearch",
         "radioTop",
+        "memberBands",
         "similarArtists",
+        "songCovers",
         "soundsLike",
         "trackLineage",
       ].sort(),
@@ -119,6 +130,8 @@ describe("a page read's arguments", () => {
     expect([...PAGE_READS_LISTENING].sort()).toEqual([
       "listeningYear",
       "listeningYears",
+      // whose new releases they are says who is played; the popular ones' read says nothing
+      "newReleases",
       "playStats",
     ]);
     expect([...PAGE_READS_STATIONS].sort()).toEqual(["radioByTags", "radioSearch", "radioTop"]);
@@ -129,9 +142,10 @@ describe("a page read's arguments", () => {
         ["fetchTrackInfo", 1],
         ["fetchAlbumInfo", 2],
         ["fetchArtistInfo", 1],
+        ["fetchLyrics", 1],
       ]),
     );
-    expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(3);
+    expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(4);
     expect(PAGE_READS.filter(isIndexRead)).toEqual(["mediaIndexPools"]);
     expect(isPageRead("albumRecord")).toBe(true);
     expect(isPageRead("savePreset")).toBe(false);

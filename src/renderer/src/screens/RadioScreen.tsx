@@ -264,7 +264,7 @@ export function RadioScreen(): React.JSX.Element {
             state={cat === FAV_CAT ? "active" : "idle"}
             onClick={() => pickCat(FAV_CAT)}
             data-radio-cat="Favorites"
-            className="no-drag gap-1.5"
+            className="gap-1.5"
           >
             <Heart size={11} fill="currentColor" /> Favorites
           </Chip>

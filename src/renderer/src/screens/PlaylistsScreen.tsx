@@ -39,6 +39,7 @@ import {
   type Playlist,
   type PlaylistItem,
   audioAnalysisKey,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -76,7 +77,7 @@ import {
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { artSrc } from "@/lib/artSrc";
-import { FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
@@ -377,7 +378,7 @@ export function PlaylistsScreen(): React.JSX.Element {
               { value: "name", label: "Name" },
               { value: "length", label: "Length" },
             ]}
-            neutral="updated"
+            neutral={DEFAULT_SETTINGS.playlistsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) => void saveSettings({ playlistsSort: v, playlistsSortReversed: false })}
@@ -481,9 +482,11 @@ export function PlaylistsScreen(): React.JSX.Element {
                         <span className="truncate">{p.name}</span>
                       </div>
                       <div className="microlabel mt-0.5 truncate">
-                        {queuedId === p.id && <span className="text-gold">in the queue · </span>}
+                        {queuedId === p.id && (
+                          <span className="text-gold">in the queue{MONO_SEP}</span>
+                        )}
                         {p.items.length} {p.items.length === 1 ? "track" : "tracks"}
-                        {totalSecs(p) > 0 && ` · ${fmtDuration(totalSecs(p))}`}
+                        {totalSecs(p) > 0 && `${MONO_SEP}${fmtDuration(totalSecs(p))}`}
                       </div>
                       <div className="microlabel truncate">
                         {p.lastPlayedAt
@@ -572,7 +575,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                         : "Replace the queue with this playlist"
                     }
                     aria-label={mine ? "Stop loading playlist" : "Play playlist"}
-                    className="no-drag tip-bottom relative overflow-hidden flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
+                    className="tip-bottom relative overflow-hidden flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
                   >
                     {mine && (
                       <span
@@ -604,7 +607,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       onClick={() => setRenaming(selected.id)}
                       data-tip="Rename"
                       aria-label="Rename playlist"
-                      className="no-drag tip-bottom p-2 motion-safe:active:scale-90"
+                      className="tip-bottom p-2 motion-safe:active:scale-90"
                     >
                       <Pencil size={16} />
                     </HeaderChip>
@@ -638,7 +641,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       }
                       data-tip="Delete playlist"
                       aria-label="Delete playlist"
-                      className="no-drag tip-bottom tip-end p-2 motion-safe:active:scale-90"
+                      className="tip-bottom tip-end p-2 motion-safe:active:scale-90"
                     >
                       <Trash2 size={16} />
                     </HeaderChip>

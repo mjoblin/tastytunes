@@ -3,9 +3,8 @@ import type { DisplayPlaylistRow } from "@shared/displayControl";
 import { fmtDuration } from "@/lib/format";
 import { MediaRow } from "@/components/media/MediaRow";
 import { MediaTile } from "@/components/media/MediaTile";
-import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
-import { playPlaylist, steer } from "./control";
-import { useTapWait } from "./useTapWait";
+import { useTapWait } from "@/hooks/useTapWait";
+import { playPlaylist, steer, wasDone } from "./control";
 import { PANEL_CARDS, PANEL_ROWS } from "./PageTabs";
 import { useSaidPress } from "./pagePress";
 
@@ -24,14 +23,14 @@ export function PlaylistRows({
   rows: DisplayPlaylistRow[];
   cards: boolean;
 }): React.JSX.Element {
-  // the tap's own answer, sooner than the line's first word of loading (display/useTapWait): it
+  // the tap's own answer, sooner than the line's first word of loading (hooks/useTapWait): it
   // has landed once any playlist is loading
   const running = rows.find((r) => r.loading != null)?.id ?? null;
-  const { tapped: asked, tap } = useTapWait<string>(() => running != null, TUNING_WINDOW_MS);
+  const { tapped: asked, tap } = useTapWait<string>(() => running != null);
   const loadingId = running ?? asked;
   const press = useSaidPress();
   const play = (id: string): void => {
-    void tap(id, () => press(() => playPlaylist(id)));
+    void tap(id, async () => wasDone(await press(() => playPlaylist(id))));
   };
   const loadingRow = rows.find((r) => r.loading != null) ?? null;
   const stop = (e?: React.MouseEvent): void => {

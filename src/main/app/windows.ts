@@ -6,6 +6,7 @@ import { installAppMenu } from "./menu";
 import { noteClosedToTray } from "./tray";
 import { currentUpdateState } from "./updater";
 import { homeWorkArea, isOnScreen } from "./windowPlacement";
+import { savedZoom, smallestAt, zoomFrom } from "./windowZoom";
 import { deviceManager } from "./runtime";
 import { reloadOnCrash } from "./crashReload";
 import { windowAnalysisGone } from "./analysisRuns";
@@ -45,6 +46,7 @@ let undoMenuLabel: string | null = null;
 export const menuDeps = {
   command: (cmd: StreamerCommand) => deviceManager.fire(cmd),
   toggleMini: () => toggleMiniPlayer(),
+  zoom: (by: 1 | -1 | 0) => zoomMain(by),
   sendToMain: (c: MenuCommand) => sendMenuCommand(c),
   undoLabel: () => undoMenuLabel,
 };
@@ -59,6 +61,8 @@ export function setUndoMenuLabel(label: string | null): void {
 
 const MIN_WIDTH = 800;
 const MIN_HEIGHT = 520;
+/** Where the Mac's three window buttons sit, clear of the sidebar's top. */
+const BUTTONS_AT = 18;
 
 const TEST_INACTIVE = process.env.TASTYTUNES_TEST_INACTIVE === "1";
 /** Show the main window; inactive (no focus steal) under the suite's flag. */
@@ -101,6 +105,7 @@ export function createWindow(): void {
   const workArea = home ?? screen.getPrimaryDisplay().workArea;
   const fit = (saved: number | undefined, fallback: number, min: number, max: number): number =>
     Math.max(min, Math.min(saved ?? fallback, max));
+  const zoom = savedZoom(getSettings().mainZoom);
   mainWindow = new BrowserWindow({
     width: fit(mainBounds?.width, 1180, MIN_WIDTH, workArea.width),
     height: fit(mainBounds?.height, 780, MIN_HEIGHT, workArea.height),
@@ -110,7 +115,7 @@ export function createWindow(): void {
     show: false,
     backgroundColor: "#12110f",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
-    trafficLightPosition: { x: 18, y: 18 },
+    trafficLightPosition: { x: BUTTONS_AT, y: BUTTONS_AT },
     // The app carries its own chrome — on Windows/Linux the menu bar stays
     // hidden until Alt reveals it (no-op on macOS).
     autoHideMenuBar: true,
@@ -119,8 +124,12 @@ export function createWindow(): void {
       spellcheck: false,
       preload: join(__dirname, "../preload/index.cjs"),
       sandbox: true,
+      zoomFactor: zoom,
     },
   });
+  // its zoom is its own: Chromium's rule is one zoom for every window of the app
+  mainWindow.webContents.setZoomMode("isolated");
+  if (zoom !== 1) applyZoom(mainWindow, zoom);
 
   // TASTYTUNES_TEST_INACTIVE (2026-09-03): the verification suite drives the
   // app through CDP, which needs no OS focus. Showing the window inactive keeps
@@ -195,6 +204,34 @@ export function createWindow(): void {
   } else {
     void mainWindow.loadFile(join(__dirname, "../renderer/index.html"));
   }
+}
+
+/** The zoom, the room it needs and the Mac's window buttons, which don't scale with the page. */
+function applyZoom(win: BrowserWindow, zoom: number): void {
+  win.webContents.setZoomFactor(zoom);
+  const room = screen.getDisplayMatching(win.getBounds()).workArea;
+  const least = smallestAt(zoom, { width: MIN_WIDTH, height: MIN_HEIGHT }, room);
+  win.setMinimumSize(least.width, least.height);
+  if (process.platform === "darwin") {
+    const at = Math.round(BUTTONS_AT * Math.max(1, zoom));
+    win.setWindowButtonPosition({ x: at, y: at });
+  }
+  const { x, y, width, height } = win.getBounds();
+  if (win.isFullScreen() || (width >= least.width && height >= least.height)) return;
+  const grown = { width: Math.max(width, least.width), height: Math.max(height, least.height) };
+  win.setBounds({
+    x: Math.max(room.x, Math.min(x, room.x + room.width - grown.width)),
+    y: Math.max(room.y, Math.min(y, room.y + room.height - grown.height)),
+    ...grown,
+  });
+}
+
+/** The View menu's Zoom In, Zoom Out and Actual Size, for the main window, kept for the next start. */
+function zoomMain(by: 1 | -1 | 0): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const zoom = zoomFrom(savedZoom(getSettings().mainZoom), by);
+  if (zoom !== getSettings().mainZoom) updateSettings({ mainZoom: zoom });
+  applyZoom(mainWindow, zoom);
 }
 
 /** The mini player's height: one line taller while its current lyric line is on, the room

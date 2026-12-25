@@ -47,7 +47,9 @@ const covers = new EntryStore<string, null>({
 });
 registerCache(covers);
 const COVER = 640;
-const FETCH_MS = 8000;
+/** The copy waits out a cover the streamer is refusing (artFetch's HOLD_RETRY_MS, some twenty
+ *  seconds): its landing is what tells every screen, which show the next best meanwhile. */
+const FETCH_MS = 30_000;
 /** How long after a track is logged its cover is fetched: past the startup burst, well inside
  *  the time a restart can take the URL away (2026-09-15: three seconds plus the cache's write
  *  delay lost a cover to a restart five seconds after the track began). */
@@ -141,6 +143,7 @@ export function captureRecentArt(
         maxBytes: 8 * 1024 * 1024,
         timeoutMs: FETCH_MS,
         logged: false,
+        patient: true,
       });
       // null for a retired id too: the streamer serves only the current track's cover and
       // answers 400 (or 500) for any earlier one. Expected in the ordinary course of a session
@@ -174,8 +177,10 @@ export function captureRecentArt(
   return capture;
 }
 
-/** The log for the renderer: a transient entry whose picture was captured
- *  carries the durable copy in place of the streamer's URL. */
+/** The log for the renderer: a transient entry carries the copy kept of its picture in place of the
+ *  streamer's URL, and none until there is one. The URL is never drawn: the streamer hands out
+ *  whatever is playing at it, so a row could show the album before its own, or the next, and the
+ *  thumbnail made of it stood for both. */
 export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
   let byAlbum: Map<string, string> | null = null;
   return list.map((e) => {
@@ -185,6 +190,6 @@ export function decorateRecents(list: RecentTrack[]): RecentTrack[] {
     // the play's own capture, else its album's (capturesByAlbum)
     const d =
       cache.get(key) ?? (album != null ? (byAlbum ??= capturesByAlbum()).get(album) : undefined);
-    return d ? { ...e, artUrl: d } : e;
+    return { ...e, artUrl: d ?? null };
   });
 }

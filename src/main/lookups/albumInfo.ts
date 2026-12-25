@@ -8,6 +8,7 @@
 // asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
 import { albumCoreKey } from "@shared/songNotes";
+import { mbIdIn } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import { missStands } from "./missLife";
@@ -15,7 +16,7 @@ import { notesReport, troubleOf } from "./lookupReport";
 import {
   MB,
   mbFetch,
-  mbIdIn,
+  MIN_MATCH_SCORE,
   wikidataEntity,
   wikidataIdIn,
   wikipediaFromRels,
@@ -28,7 +29,6 @@ import { readAlbumFacts } from "./wikidataFacts";
 /** Albums kept (0.18.0-rc.4: 500 were full inside a month of one listener's albums, some 700, so
  *  Liner Notes and the cover past the streamer asked MusicBrainz again; about 0.6 KB each). */
 const CACHE_MAX = 2000;
-const MIN_MATCH_SCORE = 75;
 
 /** The album as MusicBrainz names its release group: Apple's catalogue (and
  *  so AirPlay's metadata) suffixes singles and EPs — "White Keys - Single",
@@ -119,6 +119,7 @@ export interface MbReleaseGroup {
 // them), earliest first-release-date breaks what's left. When the playing
 // album genuinely IS live/compilation, every same-named candidate carries
 // those secondary types, so the middle rule degrades to a no-op.
+// (a radio song's cover puts the single before the EP, and says why: radioCover)
 const TYPE_RANK: Record<string, number> = { Album: 0, EP: 1, Single: 2 };
 export function rgRank(rg: MbReleaseGroup): [number, number, string] {
   return [

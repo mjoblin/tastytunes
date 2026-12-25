@@ -55,6 +55,16 @@ describe("where it was made, from a real answer", () => {
     const order = got.places.map((p) => p.role);
     expect(order.indexOf("Recorded at")).toBeLessThan(order.indexOf("Mastered at"));
   });
+
+  it("names only where a copy's own disc of the set was made", () => {
+    const first = placesOf(deluxe, 1)!;
+    expect(first.tracks).toBe(10);
+    expect(first.discs).toBeUndefined();
+    expect(first.places.some((p) => p.place === "Loyola Marymount University")).toBe(false);
+    expect(placesOf(deluxe, 2)!.places.map((p) => p.place)).toContain(
+      "Loyola Marymount University",
+    );
+  });
 });
 
 describe("where it was made", () => {

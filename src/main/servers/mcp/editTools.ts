@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { type Schedule, presetVolumeKey, trackPosition } from "@shared/model";
+import { type Schedule, presetVolumeKey } from "@shared/model";
 import { resumeTarget } from "@shared/model";
 import { getSettings } from "../../data/persist";
 import { randomUUID } from "node:crypto";
-import { browseChildrenOf, presetSave } from "../../media/upnpBrowser";
+import { LargeQueueError, presetSave } from "../../media/upnpBrowser";
+import { playAlbum } from "../../media/albumPlay";
 import { pools as indexPools } from "../../media/mediaIndex";
 import {
   type ToolContext,
@@ -14,9 +15,10 @@ import {
   queueGrew,
   guardSlot,
   scheduleOut,
-  freshObjectId,
+  freshId,
   defineTool,
   DEVICE_ARG,
+  PRESET_ARG,
 } from "./toolkit";
 
 // The MCP bridge's edit tools (the writes with a contract: queue edits, preset saves, schedules),
@@ -69,31 +71,32 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         // the window's streamer, or another the device argument names: the album is browsed and
         // queued through the one it resumes on
         const t = await ctx.target(a.device);
-        // awake before the album is browsed, which can be on the streamer's own drive (the queue
-        // write wakes it in any case: DeviceManager.queueAdd)
-        await t.ensureAwake();
         const offer = await ctx.resumeOffer();
         if ("reason" in offer) return err(offer.reason);
-        // the album's OWN browse listing supplies the container and track ids —
-        // a pooled track's id and parentId belong to the index's search scope
-        // (Play from here on that container once queued 2,528 tracks)
         const udn = offer.node.serverUdn;
         if (!udn) return err("The album's server is unknown.");
         // the album's id came from the index: a USB server's may have rotted since
-        const fresh = await freshObjectId(t.host, udn, offer.node.id);
+        const fresh = await freshId(t.host, udn, offer.node.id);
         if ("error" in fresh) return err(fresh.error);
-        const listed = await browseChildrenOf(t.host, udn, fresh.id);
-        const kids = typeof listed === "string" ? [] : listed;
-        const tracks = kids
-          .filter((k) => !k.isContainer)
-          .sort((x, y) => (trackPosition(x) ?? 0) - (trackPosition(y) ?? 0));
-        if (tracks.length === 0 || tracks.length > 100)
-          return err("The album could not be browsed as an album-sized container.");
-        const target = resumeTarget(offer.run, tracks);
-        if (!target) return err("The run reached the album's end; nothing to resume.");
-        await t.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id);
+        let played;
+        try {
+          played = await playAlbum(t, udn, fresh.id, {
+            pick: (tracks) => resumeTarget(offer.run, tracks),
+          });
+        } catch (e) {
+          if (!(e instanceof LargeQueueError)) throw e;
+          return err(
+            `"${offer.node.title}" lists ${e.tracks} tracks, too many to resume as an album.`,
+          );
+        }
+        if (!played.ok)
+          return err(
+            played.tracks === 0
+              ? "The album could not be read on its server."
+              : "The run reached the album's end; nothing to resume.",
+          );
         return ok(
-          `Resuming "${offer.node.title}" from track ${tracks.indexOf(target) + 1}, "${target.title}".`,
+          `Resuming "${offer.node.title}" from track ${played.from?.place}, "${played.from?.title}".`,
         );
       },
     }),
@@ -125,29 +128,29 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     // ---- preset saving (opt-in cluster; explicit-overwrite contract)
     save_queue_as_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         name: z.string().min(1).describe("Name for the saved queue."),
         overwrite: z.boolean().optional().describe("Must be true to replace an occupied slot."),
       },
       handler: async (a) => {
         const s = ctx.connected();
         if ((s.queue?.total ?? 0) === 0) return err("The queue is empty.");
-        guardSlot(s, a.slot, a.overwrite === true);
+        guardSlot(s, a.preset_id, a.overwrite === true);
         await dm.command({
           type: "queueSavePreset",
-          slot: a.slot,
+          slot: a.preset_id,
           name: a.name,
         });
-        return ok(`Saved the queue to preset ${String(a.slot)} as "${String(a.name)}".`);
+        return ok(`Saved the queue to preset ${String(a.preset_id)} as "${String(a.name)}".`);
       },
     }),
     repair_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("The preset slot that will not play."),
+        preset_id: PRESET_ARG,
       },
       handler: async (a) => {
         const s = ctx.connected();
-        const slot = a.slot;
+        const slot = a.preset_id;
         const preset = (s.presets?.presets ?? []).find((p) => p.id === slot);
         if (!preset) return err(`Preset slot ${slot} is empty.`);
         if (!preset.art_url)
@@ -170,7 +173,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
           return err("The matched album has no server — index may be mid-build.");
         await presetSave(s.connection.host, match.serverUdn, match.id, slot);
         return ok({
-          slot,
+          preset_id: slot,
           repaired_to: match.title,
           artist: match.artist ?? null,
           server: match.serverName ?? null,
@@ -179,7 +182,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     }),
     save_playing_to_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         name: z
           .string()
           .optional()
@@ -191,13 +194,13 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         if (s.playState?.state !== "play" && s.playState?.state !== "pause") {
           return err("Nothing is playing to save.");
         }
-        guardSlot(s, a.slot, a.overwrite === true);
-        await dm.command({ type: "zoneSavePreset", slot: a.slot });
+        guardSlot(s, a.preset_id, a.overwrite === true);
+        await dm.command({ type: "zoneSavePreset", slot: a.preset_id });
         if (typeof a.name === "string" && a.name.length > 0) {
-          await dm.command({ type: "presetRename", slot: a.slot, name: a.name });
+          await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
         }
         return ok(
-          `Saved the current playback to preset ${String(a.slot)}${a.name ? ` as "${String(a.name)}"` : ""}.`,
+          `Saved the current playback to preset ${String(a.preset_id)}${a.name ? ` as "${String(a.name)}"` : ""}.`,
         );
       },
     }),
@@ -206,7 +209,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
     // name, and the artist recorded beside it for the Presets filter.
     save_media_to_preset: defineTool({
       inputSchema: {
-        slot: z.number().int().min(1).max(99).describe("Preset slot 1–99."),
+        preset_id: PRESET_ARG,
         server_udn: z.string().describe("From a listing (list_albums, search_library)."),
         object_id: z.string().describe("The album, track or other item's id."),
         name: z
@@ -217,26 +220,26 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const s = ctx.connected();
-        guardSlot(s, a.slot, a.overwrite === true);
+        guardSlot(s, a.preset_id, a.overwrite === true);
         // an id from before a re-mint is found again by content first
-        const fresh = await freshObjectId(s.connection.host, a.server_udn, a.object_id);
+        const fresh = await freshId(s.connection.host, a.server_udn, a.object_id);
         if ("error" in fresh) return err(fresh.error);
         const pool = indexPools().find((p) => p.udn === a.server_udn);
         const node =
           pool?.albums.find((n) => n.id === fresh.id) ??
           pool?.tracks.find((n) => n.id === fresh.id);
-        await presetSave(s.connection.host, a.server_udn, fresh.id, a.slot);
+        await presetSave(s.connection.host, a.server_udn, fresh.id, a.preset_id);
         if (typeof a.name === "string" && a.name.length > 0)
-          await dm.command({ type: "presetRename", slot: a.slot, name: a.name });
+          await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
         if (node?.artist)
           ctx.saveSettings({
             presetArtists: {
               ...getSettings().presetArtists,
-              [presetVolumeKey(s.systemInfo?.udn, a.slot)]: node.artist,
+              [presetVolumeKey(s.systemInfo?.udn, a.preset_id)]: node.artist,
             },
           });
         return ok(
-          `Saved ${node ? `"${a.name || node.title}"` : "it"} to preset ${String(a.slot)}, without playing it.`,
+          `Saved ${node ? `"${a.name || node.title}"` : "it"} to preset ${String(a.preset_id)}, without playing it.`,
         );
       },
     }),

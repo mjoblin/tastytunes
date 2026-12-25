@@ -1,4 +1,5 @@
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 
 /**
  * ONE LINE, TWO TONES, honest ellipses (2026-09-05). A bright title and a dim
@@ -13,14 +14,12 @@ import { cx } from "@/lib/format";
 export function TruncatedPair({
   lead,
   sub,
-  sep = " · ",
   leadClass,
   subClass,
   className,
 }: {
   lead: React.ReactNode;
   sub?: React.ReactNode;
-  sep?: string;
   leadClass?: string;
   subClass?: string;
   className?: string;
@@ -30,7 +29,9 @@ export function TruncatedPair({
       <span className={cx("min-w-0 max-w-full shrink-0 truncate", leadClass)}>{lead}</span>
       {sub != null && sub !== "" && (
         <span className={cx("min-w-0 flex-1 truncate", subClass)}>
-          {sep}
+          {/* kept as written: a space that starts a box of its own is otherwise dropped, and the
+              dot stood tight against the title */}
+          <span className="whitespace-pre">{FACT_SEP}</span>
           {sub}
         </span>
       )}

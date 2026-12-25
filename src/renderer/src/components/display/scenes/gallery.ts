@@ -1,3 +1,4 @@
+import { MONO_SEP } from "@shared/model";
 import type { Scene, SceneFrame, SceneKey, SceneLiner, ScenePicture } from "./types";
 import { sceneFont } from "../type";
 import { clamp, ellipsize, mix, rgb, rgba, wrap } from "./lib";
@@ -345,7 +346,7 @@ export class Gallery implements Scene {
     if (l.album) this.label(ctx, f, l.album, x0, h * 0.92, rgb(P.dim), size);
     if (l.playing && l.at >= 0 && l.title) {
       sceneFont(ctx, f, size, 500, { mono: true });
-      const text = `${l.at + 1} · ${l.title}`.toUpperCase();
+      const text = `${l.at + 1}${MONO_SEP}${l.title}`.toUpperCase();
       ctx.textAlign = "right";
       this.label(ctx, f, text, x1, h * 0.92, rgb(P.gold), size);
       ctx.textAlign = "left";
@@ -378,11 +379,11 @@ export class Gallery implements Scene {
       ctx.restore();
       x += pw + gap;
     });
-    const names = l.scanNames.slice(pair * 2, pair * 2 + 2).join(" · ");
+    const names = l.scanNames.slice(pair * 2, pair * 2 + 2).join(MONO_SEP);
     this.label(
       ctx,
       f,
-      `${names} · ${Math.min(pair * 2 + 2, l.scans.length)} of ${l.scans.length}`,
+      `${names}${MONO_SEP}${Math.min(pair * 2 + 2, l.scans.length)} of ${l.scans.length}`,
       w * 0.08,
       h * 0.94,
       rgb(P.dim),

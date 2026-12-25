@@ -12,7 +12,11 @@ vi.mock("electron", () => ({
   app: { getPath: () => dir },
   nativeImage: { createFromBuffer: () => ({ isEmpty: () => true }) },
 }));
+const caches = vi.hoisted(
+  () => [] as Array<{ stats(): { entries: number; bytes: number }; clear(): void }>,
+);
 vi.mock("./diskCache", () => ({
+  registerCache: (c: (typeof caches)[number]) => void caches.push(c),
   DiskCache: class {
     has = (k: string): boolean => kept.has(k);
     get = (k: string): ArtistLogo | null | undefined => kept.get(k);
@@ -92,5 +96,19 @@ describe("a logo's larger copy on disk", () => {
     expect(await readLogoLarge("tt-art://logo/../secrets.json")).toBeNull();
     expect(await readLogoLarge(`tt-art://picked/${file}`)).toBeNull();
     expect(await readLogoLarge(`tt-art://logo/${"e".repeat(24)}.png`)).toBeNull();
+  });
+
+  it("is counted with the cached lookups and cleared with them, another file in the folder left", async () => {
+    await import("./artistLogo");
+    const { existsSync } = await import("node:fs");
+    const at = (f: string): string => join(dir, "artist-logos", f);
+    writeFileSync(at(`${"f".repeat(24)}.png`), "png");
+    writeFileSync(at("notes.txt"), "not a logo");
+    const [folder] = caches;
+    expect(folder.stats().bytes).toBeGreaterThanOrEqual(3);
+    folder.clear();
+    expect(folder.stats()).toEqual({ entries: 0, bytes: 0 });
+    expect(existsSync(at(`${"f".repeat(24)}.png`))).toBe(false);
+    expect(existsSync(at("notes.txt"))).toBe(true);
   });
 });

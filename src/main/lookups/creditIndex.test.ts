@@ -105,6 +105,47 @@ describe("the credits index", () => {
     ]);
   });
 
+  it("reads an album's people from its release kept later, the lookups cleared since the match", async () => {
+    const { clearLookupCaches } = await import("./diskCache");
+    const mine = album("a1", "First", "The Artist");
+    const theirs = album("b1", "Other Record", "Someone Else");
+    const one = answer(1, [{ type: "producer", artist: P }]);
+    const two = answer(2, [{ type: "producer", artist: P }]);
+    matched(mine, one);
+    matched(theirs, two);
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [mine, theirs] },
+    ];
+    const others = async (): Promise<string[]> =>
+      (await mod.workedWith("The Artist", pools)).map((r) => r.artist);
+    expect(await others()).toEqual(["Someone Else"]);
+    clearLookupCaches();
+    expect(await others()).toEqual([]);
+    // the quiet pass asks for each release again: its people are back as it lands
+    answers.keepRelease(one);
+    expect(await others()).toEqual([]);
+    answers.keepRelease(two);
+    expect(await others()).toEqual(["Someone Else"]);
+  });
+
+  it("leads to an album's new place after the library is read again under new ids, its release opened once", async () => {
+    const mine = album("a1", "First", "The Artist");
+    const theirs = album("b1", "Other Record", "Someone Else");
+    matched(mine, answer(1, [{ type: "producer", artist: P }]));
+    matched(theirs, answer(2, [{ type: "producer", artist: P }]));
+    const of = (albums: MediaNode[]): MediaIndexPools[] => [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums },
+    ];
+    const ids = async (pools: MediaIndexPools[]): Promise<string[]> =>
+      (await mod.workedWith("The Artist", pools)).flatMap((r) => r.albums.map((a) => a.id));
+    expect(await ids(of([mine, theirs]))).toEqual(["b1"]);
+    const moved = [
+      { ...mine, id: "a1-new" },
+      { ...theirs, id: "b1-new" },
+    ];
+    expect(await ids(of(moved))).toEqual(["b1-new"]);
+  });
+
   it("finds the albums a credited name is on or made, by the name as asked", async () => {
     const mine = album("a1", "First", "The Artist");
     const theirs = album("b1", "Other Record", "Someone Else");

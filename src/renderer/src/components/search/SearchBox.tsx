@@ -1,5 +1,6 @@
 // THE SEARCH SCREEN'S HEADER AND BOX (moved out of SearchScreen.tsx as it was, 0.16.0's tidy): the
 // title, the box with its ⌘← after a pivot and its Escape, and the clear button.
+import { Field } from "@/components/controls/Field";
 import { Search, X } from "lucide-react";
 import { historyKeyOnArrival } from "@/lib/historyKeys";
 import { ScreenTitle } from "@/components/chrome/Chrome";
@@ -18,7 +19,7 @@ export function SearchBox({
       <ScreenTitle>Search</ScreenTitle>
       <div className="relative flex-1 max-w-xl">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-        <input
+        <Field
           ref={inputRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -38,7 +39,7 @@ export function SearchBox({
           placeholder="Search everything"
           aria-label="Search everything"
           data-search-input
-          className="no-drag w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none pl-9 pr-8 py-2 text-[13.5px] placeholder:text-faint"
+          className="w-full pl-9 pr-8 py-2 text-[13.5px]"
         />
         {query && (
           <button
@@ -47,7 +48,7 @@ export function SearchBox({
               inputRef.current?.focus();
             }}
             aria-label="Clear search"
-            className="no-drag absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-faint hover:text-ink transition-colors"
+            className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded text-faint hover:text-ink transition-colors"
           >
             <X size={14} />
           </button>

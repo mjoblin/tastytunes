@@ -11,8 +11,16 @@ import { listeningRecord } from "../data/listeningRecord";
 import { heldByLater, matchOf, type AlbumMatch } from "../data/albumMatches";
 import * as mediaIndex from "../media/mediaIndex";
 import { matchAlbum, matchDeps } from "./albumMatch";
-import { matchedGroupOf, releasesHaveRoom } from "./releaseAnswers";
+import { registerCache } from "./diskCache";
+import {
+  keepRelease,
+  matchedGroupOf,
+  releaseAnswer,
+  releaseKept,
+  releasesHaveRoom,
+} from "./releaseAnswers";
 import { genrePassDeps, runGenrePass } from "./groupGenres";
+import { followRetags } from "./choiceFollows";
 
 /**
  * EVERY ALBUM MATCHED, QUIETLY (0.18.0, Liner Notes step 1): a pass over the ready
@@ -27,10 +35,16 @@ import { genrePassDeps, runGenrePass } from "./groupGenres";
  * weaker one. Only with Liner notes on, checked before every album, and short of the release
  * answers' cap, so a very large library never pushes out its own answers. Answers missing in a
  * row (MusicBrainz down, or the waiting lanes crowded by covers on screen, which drops its oldest
- * waiting requests) double the pause, up to five minutes, and end the pass after eight. A pass
- * runs a while after launch and a minute after the indexes change, as the artist pass does
- * (lookups/artistPrefetch). Nothing on screen changes: a matched album's tracks are then read
- * from its release when someone looks.
+ * waiting requests) double the pause, up to five minutes, and end the pass after eight, for
+ * another in an hour (AGAIN_MS): a service down for a quarter of an hour once ended the matching
+ * until the next launch. A pass runs a while after launch and a minute after the indexes change,
+ * as the artist pass does (lookups/artistPrefetch). Nothing on screen changes: a matched album's
+ * tracks are then read from its release when someone looks.
+ *
+ * AN ALBUM MATCHED WHOSE RELEASE ISN'T KEPT is asked about last, one request each: the lookups
+ * cleared in Settings take the releases with them and leave the matches, and who else is on an
+ * album (lookups/creditIndex) stayed empty until each album was opened. Clearing them brings a
+ * pass too.
  */
 
 /** The wait after launch before the first pass: after the artist pass's (they share the gate). */
@@ -42,6 +56,8 @@ const UNANSWERED_GAP_MS = 10_000;
 const UNANSWERED_GAP_MAX_MS = 5 * 60_000;
 /** Unanswered albums in a row that end the pass. */
 const UNANSWERED_MAX = 8;
+/** The wait for another pass once one ended with the service unanswering. */
+const AGAIN_MS = 60 * 60_000;
 /** The wait after the indexes last changed before another pass looks for new albums. */
 const SETTLE_MS = 60_000;
 
@@ -100,6 +116,10 @@ export interface MatchPassDeps {
    *  later version. */
   matched(copy: AlbumCopy): boolean;
   match(m: ToMatch, host: string): Promise<AlbumMatch | null>;
+  /** The releases the library's albums are matched to whose answers aren't kept. */
+  unread(): string[];
+  /** Asks for a release's answer and keeps it; false when it went unanswered. */
+  read(release: string): Promise<boolean>;
   sleep(ms: number): Promise<void>;
 }
 
@@ -109,43 +129,60 @@ export interface MatchPassResult {
   none: number;
   /** Left for a later session: a share of the asks ran out first (lookups/albumMatch). */
   unfinished: number;
+  /** Matched before, their release's answer asked for again. */
+  read: number;
   unanswered: number;
   ended: "off" | "no streamer" | "full" | "unanswered" | null;
 }
 
-/** One pass over the albums not yet matched (see the note above). */
+/** One pass over the albums not yet matched, then the releases not kept (see the note above). */
 export async function runMatchPass(deps: MatchPassDeps): Promise<MatchPassResult> {
   const result: MatchPassResult = {
     matched: 0,
     none: 0,
     unfinished: 0,
+    read: 0,
     unanswered: 0,
     ended: null,
   };
+  type Ended = Exclude<MatchPassResult["ended"], null>;
+  /** Why the pass can't go on, or the streamer to read the next album's files through. */
+  const next = (): { ended: Ended } | { host: string } => {
+    if (!deps.on()) return { ended: "off" };
+    const host = deps.host();
+    if (!host) return { ended: "no streamer" };
+    return deps.room() ? { host } : { ended: "full" };
+  };
+  let inRow = 0;
+  /** The pause after an ask; false once enough in a row went unanswered to end the pass. */
+  const rest = async (answered: boolean): Promise<boolean> => {
+    inRow = answered ? 0 : inRow + 1;
+    if (!answered) result.unanswered++;
+    if (inRow >= UNANSWERED_MAX) return false;
+    await deps.sleep(
+      answered ? GAP_MS : Math.min(UNANSWERED_GAP_MS * 2 ** (inRow - 1), UNANSWERED_GAP_MAX_MS),
+    );
+    return true;
+  };
   if (!deps.on()) return { ...result, ended: "off" };
   if (!deps.host()) return { ...result, ended: "no streamer" };
-  const order = matchOrder(await deps.events(), deps.pools(), deps.matched);
-  let inRow = 0;
-  for (const m of order) {
-    if (!deps.on()) return { ...result, ended: "off" };
-    const host = deps.host();
-    if (!host) return { ...result, ended: "no streamer" };
-    if (!deps.room()) return { ...result, ended: "full" };
+  for (const m of matchOrder(await deps.events(), deps.pools(), deps.matched)) {
+    const go = next();
+    if ("ended" in go) return { ...result, ended: go.ended };
     // a look may have matched it since the pass began
     if (deps.matched(m.copy)) continue;
-    const got = await deps.match(m, host).catch(() => null);
-    if (got == null) {
-      result.unanswered++;
-      inRow++;
-      if (inRow >= UNANSWERED_MAX) return { ...result, ended: "unanswered" };
-      await deps.sleep(Math.min(UNANSWERED_GAP_MS * 2 ** (inRow - 1), UNANSWERED_GAP_MAX_MS));
-      continue;
-    }
-    inRow = 0;
-    if (got.release) result.matched++;
-    else if (got.unfinished) result.unfinished++;
-    else result.none++;
-    await deps.sleep(GAP_MS);
+    const got = await deps.match(m, go.host).catch(() => null);
+    if (got?.release) result.matched++;
+    else if (got?.unfinished) result.unfinished++;
+    else if (got) result.none++;
+    if (!(await rest(got != null))) return { ...result, ended: "unanswered" };
+  }
+  for (const release of deps.unread()) {
+    const go = next();
+    if ("ended" in go) return { ...result, ended: go.ended };
+    const got = await deps.read(release).catch(() => false);
+    if (got) result.read++;
+    if (!(await rest(got))) return { ...result, ended: "unanswered" };
   }
   return result;
 }
@@ -178,6 +215,21 @@ const deps: MatchPassDeps = {
       { urgent: false, retag: true },
       matchDeps(host, { background: true }),
     ),
+  unread: () => {
+    const out = new Set<string>();
+    for (const pool of mediaIndex.pools())
+      for (const { copy } of pool.albums) {
+        const release = copy && matchOf(copy)?.release;
+        if (release && !releaseKept(release)) out.add(release);
+      }
+    return [...out];
+  },
+  read: async (release) => {
+    const got = await releaseAnswer(release, false, matchDeps(null, { background: true }).ask);
+    if (got) keepRelease(got);
+    // one MusicBrainz no longer has (merged away) answered too
+    return got !== undefined;
+  },
   sleep,
 };
 
@@ -191,17 +243,50 @@ export function startAlbumMatchPass(host: () => string | null, say: (text: strin
   setTimeout(() => void pass(), DELAY_MS).unref?.();
 }
 
-/** The indexes changed (main/index.ts hears every status): a pass a minute after they settle,
- *  for the albums a rebuild brought and those that went unanswered. */
+/** The indexes as choices last followed their albums over them. */
+let followed: readonly MediaIndexPools[] | null = null;
+
+/** The indexes changed (main/index.ts hears every status): the releases a person chose follow
+ *  their albums' new names at once, before anything matches those again (lookups/choiceFollows; only
+ *  with no index being built), and a pass a minute after they settle, for the albums a rebuild
+ *  brought and those that went unanswered. */
 export function albumMatchPassAfterIndex(): void {
+  passIn(SETTLE_MS);
+  if (mediaIndex.status().some((s) => s.state !== "ready")) return;
+  const pools = mediaIndex.pools();
+  if (pools === followed) return;
+  followed = pools;
+  const moved = followRetags(pools);
+  if (moved > 0)
+    report(`album matches: ${moved} chosen by hand kept for albums whose tags changed`);
+}
+
+/** What ended the last pass early that only a change from outside puts right. */
+let waitingFor: "lookups" | "streamer" | null = null;
+
+/** The lookups turned on, or a streamer connected: a pass that ended for the want of it starts
+ *  again a minute later, where it waited for the indexes to change or the next launch. */
+export function albumMatchPassResume(now: "lookups" | "streamer"): void {
+  if (waitingFor === now) passIn(SETTLE_MS);
+}
+
+/** Another pass in `ms`, in place of one already waiting. */
+function passIn(ms: number): void {
   if (!started) return;
   if (settle) clearTimeout(settle);
   settle = setTimeout(() => {
     settle = null;
     void pass();
-  }, SETTLE_MS);
+  }, ms);
   settle.unref?.();
 }
+
+// the lookups cleared in Settings took the matched releases' answers: asked for again
+registerCache({
+  stats: () => ({ entries: 0, bytes: 0 }),
+  clear: () => passIn(SETTLE_MS),
+  flush: () => undefined,
+});
 
 /** The release groups the library's albums are matched to, each once, in the indexes' order: the
  *  genres pass's (lookups/groupGenres). */
@@ -224,9 +309,11 @@ async function pass(): Promise<void> {
   running = true;
   try {
     const r = await runMatchPass(deps);
-    if (r.matched || r.none || r.unfinished || r.unanswered)
+    waitingFor = r.ended === "off" ? "lookups" : r.ended === "no streamer" ? "streamer" : null;
+    if (r.ended === "unanswered" && !settle) passIn(AGAIN_MS);
+    if (r.matched || r.none || r.unfinished || r.read || r.unanswered)
       report(
-        `album matches: ${r.matched} matched, ${r.none} with no release agreeing, ${r.unfinished} left for a later session, ${r.unanswered} unanswered${r.ended ? ` (ended: ${r.ended})` : ""}`,
+        `album matches: ${r.matched} matched, ${r.none} with no release agreeing, ${r.unfinished} left for a later session, ${r.read} read again, ${r.unanswered} unanswered${r.ended ? ` (ended: ${r.ended})` : ""}`,
       );
     // and the genres of each matched album's release group, for Sounds like (lookups/groupGenres)
     const g = await runGenrePass(genrePassDeps(matchedGroups, deps.on, sleep));

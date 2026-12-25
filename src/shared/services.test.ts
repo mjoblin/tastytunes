@@ -22,4 +22,19 @@ describe("the services the app talks to", () => {
     expect(named.length).toBeGreaterThan(known.length);
     for (const host of named) expect(known, host).toContain(host);
   });
+
+  it("are each listed for every use they have, and for no other", () => {
+    // | Traffic | Where it goes | What is sent | When |
+    const rows = section
+      .split("\n")
+      .filter((l) => l.startsWith("| "))
+      .map((l) => l.split("|").map((c) => c.trim()))
+      .map(([, use = "", where = ""]) => ({ use, where }));
+    expect(rows.length).toBeGreaterThan(10);
+    for (const [id, s] of Object.entries(SERVICES)) {
+      if (!("hosts" in s)) continue;
+      const listed = rows.filter((r) => s.hosts.some((h) => r.where.includes(h))).map((r) => r.use);
+      expect(listed, id).toEqual([...s.uses]);
+    }
+  });
 });

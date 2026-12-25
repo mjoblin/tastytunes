@@ -159,7 +159,7 @@ export function registerAudioIpc(): void {
     if (!host || typeof serverUdn !== "string" || typeof objectId !== "string") return null;
     const url = await audioResUrl(host, serverUdn, objectId, { analysis: true });
     const stream = url ? await openAudioStream(url) : null;
-    if (stream) noteWaveformSeen();
+    if (stream && "id" in stream) noteWaveformSeen();
     return stream;
   });
   handle(IPC.audioStreamRead, (_e, id: unknown) =>

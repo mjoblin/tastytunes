@@ -103,9 +103,9 @@ export function DisplayMode({
   const standIn = stage != null && !sceneLive;
   /** A scene is drawing behind the corners: the caption and the clock wear the chip. */
   const onScene = stage != null && !standIn;
-  const showsProgress = (settings.displayProgress ?? true) && duration != null && duration > 0;
-  const showsClock = settings.displayCornerClock ?? true;
-  const showsTitle = (settings.displayCornerTitle ?? true) && !!(meta.title || meta.subtitle);
+  const showsProgress = settings.displayProgress && duration != null && duration > 0;
+  const showsClock = settings.displayCornerClock;
+  const showsTitle = settings.displayCornerTitle && !!(meta.title || meta.subtitle);
   const foot = {
     strip: showsProgress ? DISPLAY_STRIP_PX : 0,
     corners: showsClock || showsTitle ? CORNERS_TOP_PX : 0,
@@ -161,14 +161,14 @@ export function DisplayMode({
     source: meta.title ? sourceName : null,
   }));
   // the chips under the title, each kind a switch in Show: the source first, then the format
-  const sourceChip = (settings.displaySource ?? true) ? shownText.source : null;
-  const formatChips = (settings.displayFormat ?? true) ? shownText.badges : [];
+  const sourceChip = settings.displaySource ? shownText.source : null;
+  const formatChips = settings.displayFormat ? shownText.badges : [];
   // with both kinds switched off the chips' row is gone for good, and the room lets it go (THE
   // TEXT'S ROOM); a song that simply has none keeps the row's room, so the art never moves for it
-  const chipsShown = (settings.displaySource ?? true) || (settings.displayFormat ?? true);
+  const chipsShown = settings.displaySource || settings.displayFormat;
   // the words' size, Show's four A's (THE SLEEVE'S WORDS): larger, the title keeps to two lines
   // and the art makes room for the words with or without a lyric (THE TEXT'S ROOM)
-  const textSize = settings.displayTextSize ?? 100;
+  const textSize = settings.displayTextSize;
   const largerText = textSize > 100;
   // whether the title has wrapped to its second line, measured while the text is larger: the room
   // counts that line only then, so a one-line title keeps the art and its words centered as at
@@ -372,7 +372,7 @@ export function DisplayMode({
           <Sparkles size={18} />
         </button>
         {/* the waveform's switch, while there is a progress strip for it to change (Show › Progress) */}
-        {settings.waveforms && (settings.displayProgress ?? true) && (
+        {settings.waveforms && settings.displayProgress && (
           <button
             data-display-corner
             onClick={() => void saveSettings({ displayWaveform: !settings.displayWaveform })}

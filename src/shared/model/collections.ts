@@ -4,7 +4,7 @@
 
 import type { ZonePlayState } from "../smoip";
 import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle } from "../smoip";
-import type { MediaNode } from "./media";
+import type { MediaItemAction, MediaNode } from "./media";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
 import { nameKey } from "@shared/keys";
 
@@ -185,6 +185,56 @@ export type HeartItem = Pick<
   FavoriteMedia,
   "kind" | "title" | "artist" | "album" | "artUrl" | "serverUdn" | "durationSecs" | "rate" | "bits"
 >;
+
+/** Whether a library node is a media favorite's content: a favorite found again by what it is
+ *  rather than by its id. A side that doesn't say an artist or an album doesn't refuse on it. */
+export function favoriteMatchesNode(fav: FavoriteMedia, n: MediaNode): boolean {
+  const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
+    nameKey(a) === nameKey(b);
+  if (!same(fav.title, n.title)) return false;
+  if (fav.artist != null && n.artist != null && !same(fav.artist, n.artist)) return false;
+  if (fav.kind === "album") return n.isContainer && n.upnpClass.includes("musicAlbum");
+  if (fav.album != null && n.album != null && !same(fav.album, n.album)) return false;
+  return !n.isContainer;
+}
+
+/** What may be done with a media favorite once it is found: played (an album from its first track,
+ *  the queue replaced; a track now), queued, saved to a preset, or only found. */
+export type FavoriteAct =
+  | { kind: "play" }
+  | { kind: "queue"; action: MediaItemAction }
+  | { kind: "preset"; slot: number }
+  | { kind: "find" };
+
+/** What came of it, with where it was found. "healed": found again under another id on its own
+ *  server, which its heart now holds. */
+export type FavoriteActed =
+  | { result: "ok" | "healed"; serverUdn: string; serverName: string; objectId: string }
+  | { result: "missing" | "no-server" };
+
+/** A track favorite's entry in a queue, the one to go to: the next of its copies from the playing
+ *  row on, else the first; null when the queue has none. */
+export function queuedFavorite<
+  T extends {
+    id?: number | null;
+    metadata?: { title?: string | null; artist?: string | null; album?: string | null } | null;
+  },
+>(
+  fav: Pick<FavoriteMedia, "title" | "artist" | "album">,
+  items: readonly T[],
+  playId: number | null,
+): T | null {
+  const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
+    a == null || b == null || a === b;
+  const copies = items.filter(
+    (i) =>
+      i.metadata?.title === fav.title &&
+      eq(fav.artist, i.metadata?.artist) &&
+      eq(fav.album, i.metadata?.album),
+  );
+  const at = items.findIndex((i) => i.id === playId);
+  return copies.find((c) => items.indexOf(c) >= at) ?? copies[0] ?? null;
+}
 
 /** The library's albums and tracks by favorite content key, made on the first ask: the other
  *  copies a heart is told apart from (heartOf). */

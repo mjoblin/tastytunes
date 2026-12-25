@@ -20,5 +20,8 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts", "lint/**/*.test.mjs", "scripts/**/*.test.mjs"],
     setupFiles: ["vitest.setup.ts"],
+    // three times Vitest's own: a few tests wait out real silences and take two or three seconds
+    // here, which came within a second of the usual five on a Windows runner
+    testTimeout: 15_000,
   },
 });

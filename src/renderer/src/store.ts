@@ -1,5 +1,7 @@
 import type { SearchScope } from "@/lib/searchGroups";
 import { create } from "zustand";
+import { sameHold } from "@/lib/linerHold";
+import type { MediaRef } from "@/lib/mediaRef";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
@@ -62,22 +64,24 @@ import {
 import { isRadioMetadata } from "@shared/smoip";
 import { tt } from "./api";
 
-/** What the Liner Notes screen holds on: an album (its page's node) or an artist (by name). */
 /** What Liner Notes holds on: an album (its page's node; `group`, its MusicBrainz release group, for
  *  one the library doesn't have, its node a stand-in, and `artistMbid` its artist's id where their
  *  shelf was asked by it), or an artist by name (`mbid`, their MusicBrainz id, for one named in
- *  credits or a lineup: that person, never a namesake). */
+ *  credits or a lineup: that person, never a namesake), or a track as its menu knows it, from
+ *  wherever it was opened. */
 export type LinerHold =
-  { album: MediaNode; group?: string; artistMbid?: string } | { artist: string; mbid?: string };
+  | { album: MediaNode; group?: string; artistMbid?: string }
+  | { artist: string; mbid?: string }
+  | { track: MediaRef };
 
 /** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
  *  playing, and the Gallery. */
 export type LinerTab = "artist" | "album" | "track" | "gallery";
 
-/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, or the
- *  music it follows). */
+/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, a track's,
+ *  or the music it follows). */
 export const linerTabOf = (hold: LinerHold | null): LinerTab =>
-  hold == null ? "track" : "album" in hold ? "album" : "artist";
+  hold == null || "track" in hold ? "track" : "album" in hold ? "album" : "artist";
 
 export type Screen =
   | "now-playing"
@@ -104,7 +108,7 @@ export interface LibrarySpot {
   query: string;
   searchNow: { query: string; items: MediaNode[]; total: number } | null;
   crossNow: { query: string; groups: MediaSearchAllGroup[] } | null;
-  lens: "albums" | "artists" | "tracks" | null;
+  lens: "albums" | "artists" | "tracks" | "releases" | null;
   /** The artist page open over the Artists lens (2026-10-11), by name. */
   artist?: string | null;
 }
@@ -452,6 +456,9 @@ interface TTState {
   /** Display on other screens' server (main/app/display): read when its card shows, then
    *  pushed as it starts, stops or fails; null until read. */
   displayStatus: DisplayStatus | null;
+  /** ListenBrainz refuses this account's listens until its email is verified (main/lookups/
+   *  scrobbler): read when Settings › Connections shows, then pushed. */
+  lbEmailNeeded: boolean;
   /** The screens that asked to control playback, and the one being asked about (main/app/display):
    *  read when the prompt mounts, then pushed; null until read. */
   displayScreens: DisplayScreens | null;
@@ -805,6 +812,7 @@ export const useStore = create<TTState>((set, get) => ({
   lastStation: null,
   mcpStatus: { running: false, url: null, error: null },
   displayStatus: null,
+  lbEmailNeeded: false,
   displayScreens: null,
   missedSchedule: null,
   mediaIndex: [],
@@ -961,12 +969,17 @@ export const useStore = create<TTState>((set, get) => ({
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too
   openLinerNotes: (linerHold, tab) =>
-    set((s) => ({
-      ...navTo(s, "liner-notes"),
-      screen: "liner-notes",
-      linerHold,
-      linerTab: tab ?? linerTabOf(linerHold),
-    })),
+    set((s) => {
+      const linerTab = tab ?? linerTabOf(linerHold);
+      // already here, another hold or tab is a step as setLinerHold's is, and the same one is none
+      const same = sameHold(s.linerHold, linerHold) && s.linerTab === linerTab;
+      return {
+        ...(s.screen !== "liner-notes" ? navTo(s, "liner-notes") : same ? {} : linerStep(s)),
+        screen: "liner-notes",
+        linerHold,
+        linerTab,
+      };
+    }),
   // a change of tab or of what the screen holds is a step Back retraces, as a screen is
   setLinerHold: (linerHold) =>
     set((s) => ({
@@ -1294,6 +1307,8 @@ export const useStore = create<TTState>((set, get) => ({
           return { mcpStatus: msg.status };
         case "displayStatus":
           return { displayStatus: msg.status };
+        case "lbEmailNeeded":
+          return { lbEmailNeeded: msg.needed };
         case "displayScreens":
           return { displayScreens: msg.screens };
         case "scheduleMissed":

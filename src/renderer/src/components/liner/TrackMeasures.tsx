@@ -1,9 +1,10 @@
 import { useMemo } from "react";
 import { meanOf, STRIP_BAND_EDGES_HZ, toneOf } from "@shared/analysisCodec";
+import { audioAnalysisKey, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtTime } from "@/lib/format";
-import { usePlayingAnalysis, type Analysis } from "@/components/media/waveformAnalysis";
-import { drTone } from "@/components/media/Waveform";
+import { usePeaks, usePlayingAnalysis, type Analysis } from "@/components/media/waveformAnalysis";
+import { drTone } from "@/lib/drTone";
 import { Slider } from "@/components/controls/Slider";
 import { useTransport } from "@/components/playback/Transport";
 import { usePlayhead } from "@/hooks/usePlayhead";
@@ -22,7 +23,43 @@ import { useSeekHere } from "@/lib/pageSeek";
 export function TrackMeasures(): React.JSX.Element | null {
   const waveforms = useStore((s) => s.settings.waveforms);
   const analysis = usePlayingAnalysis(waveforms);
-  if (!waveforms || analysis == null) return null;
+  if (!waveforms) return null;
+  return <Measures analysis={analysis} shape={(a) => <SongShape analysis={a} />} />;
+}
+
+/** A track held that isn't playing (0.19.0): the same shape and measures from its library file,
+ *  measured now if it never was, with no playhead on it and nothing to seek. */
+export function HeldMeasures({ track }: { track: MediaNode }): React.JSX.Element | null {
+  const waveforms = useStore((s) => s.settings.waveforms);
+  const analysis = usePeaks(
+    waveforms ? (track.serverUdn ?? null) : null,
+    track.id,
+    audioAnalysisKey(track),
+  );
+  if (!waveforms) return null;
+  return (
+    <Measures
+      analysis={analysis}
+      shape={(a) => (
+        <section className="flex flex-col gap-1 pt-4" data-liner-shape="still">
+          <div className="relative h-[84px]">
+            <ShapeDrawing analysis={a} at={null} />
+          </div>
+          <TimesUnder duration={track.durationSecs ?? null} />
+        </section>
+      )}
+    />
+  );
+}
+
+function Measures({
+  analysis,
+  shape,
+}: {
+  analysis: Analysis | null | "loading";
+  shape: (a: Analysis) => React.ReactNode;
+}): React.JSX.Element | null {
+  if (analysis == null) return null;
   if (analysis === "loading")
     return (
       <div className="text-[12.5px] text-faint motion-safe:animate-pulse" data-liner-measuring>
@@ -31,7 +68,7 @@ export function TrackMeasures(): React.JSX.Element | null {
     );
   return (
     <>
-      <SongShape analysis={analysis} />
+      {shape(analysis)}
       {!analysis.partial && <MeasuredPanel analysis={analysis} />}
     </>
   );
@@ -56,7 +93,6 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
   const pageSeek = useSeekHere();
   const seek = page ? (secs: number): void => pageSeek?.(secs) : t.seek;
   const { shownPosition, slider } = useSeekScrub(position, duration, seek);
-  const { peakPath, rmsPath, loud } = useMemo(() => shapeOf(analysis), [analysis]);
   return (
     <section className="flex flex-col gap-1 pt-4" data-liner-shape>
       <Slider
@@ -68,40 +104,59 @@ function SongShape({ analysis }: { analysis: Analysis }): React.JSX.Element {
         cancelAway={page ? DRAG_AWAY_PX : undefined}
         scrubLabel={duration ? (v) => fmtTime(v * duration) : undefined}
         trackHeight="h-[84px]"
-        track={(shown) => (
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-            className="absolute inset-0 w-full h-full"
-          >
-            {loud.map(([a, b]) => (
-              <rect key={a} x={a} y={0} width={b - a} height={H} className="fill-accent/20" />
-            ))}
-            <path d={peakPath} className="fill-dim/35" />
-            <path d={rmsPath} className="fill-ink/70" />
-            {duration != null && (
-              <line
-                x1={shown * W}
-                x2={shown * W}
-                y1={0}
-                y2={H}
-                className="stroke-accent"
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            )}
-          </svg>
-        )}
+        track={(shown) => <ShapeDrawing analysis={analysis} at={duration != null ? shown : null} />}
         {...slider}
       />
-      {duration != null && (
-        <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">
-          <span>0:00</span>
-          <span>{fmtTime(duration / 2)}</span>
-          <span>{fmtTime(duration)}</span>
-        </div>
-      )}
+      <TimesUnder duration={duration} />
     </section>
+  );
+}
+
+/** The waveform itself, its loudest stretches shaded, and the playhead where there is one. */
+function ShapeDrawing({
+  analysis,
+  at,
+}: {
+  analysis: Analysis;
+  /** How far through the playhead stands, 0 to 1; null for none. */
+  at: number | null;
+}): React.JSX.Element {
+  const { peakPath, rmsPath, loud } = useMemo(() => shapeOf(analysis), [analysis]);
+  return (
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
+      className="absolute inset-0 w-full h-full"
+    >
+      {loud.map(([a, b]) => (
+        <rect key={a} x={a} y={0} width={b - a} height={H} className="fill-accent/20" />
+      ))}
+      <path d={peakPath} className="fill-dim/35" />
+      <path d={rmsPath} className="fill-ink/70" />
+      {at != null && (
+        <line
+          x1={at * W}
+          x2={at * W}
+          y1={0}
+          y2={H}
+          className="stroke-accent"
+          strokeWidth={2}
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
+    </svg>
+  );
+}
+
+/** The start, the middle and the end, in time, under the waveform. */
+function TimesUnder({ duration }: { duration: number | null }): React.JSX.Element | null {
+  if (duration == null) return null;
+  return (
+    <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">
+      <span>0:00</span>
+      <span>{fmtTime(duration / 2)}</span>
+      <span>{fmtTime(duration)}</span>
+    </div>
   );
 }
 
@@ -166,7 +221,7 @@ function MeasuredPanel({ analysis }: { analysis: Analysis }): React.JSX.Element 
         </Card>
       )}
       {dr != null && (
-        <Card label="Dynamic range" value={`DR${dr}`} bad={dr <= 7}>
+        <Card label="Dynamic range" value={`DR${dr}`} bad={drTone(dr).word === "compressed"}>
           {drTone(dr).word}, by the DR database's method
         </Card>
       )}

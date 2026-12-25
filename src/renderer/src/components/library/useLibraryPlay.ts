@@ -1,32 +1,24 @@
 // THE LIBRARY'S PLAY VERBS, lifted out of LibraryScreen (0.15.0, the screen's split, its hooks
 // first): a queue write with its flash or its notice, Play on a container, Play album from here
-// (the album's own browse supplies both ids), and Save as preset with the artist recorded beside
-// it. A play from a library that is away says so at once (LibraryAway's awayNotice) rather than
-// wait on a server that isn't there and blame the streamer. The album shown is derived after the screen calls this; it arrives late-bound.
+// (both main's one album play), and Save as preset with the artist recorded beside
+// it. Every write goes through libraryWrite, which says a library that is away. The album shown is derived after the screen calls this; it arrives late-bound.
 import {
   albumOfTrack,
   presetVolumeKey,
-  trackPosition,
+  type AlbumStart,
   type MediaIndexPools,
+  type MediaItemAction,
   type MediaNode,
-  type MediaQueueAction,
 } from "@shared/model";
-import { nameKey } from "@shared/keys";
-import { queueWrite, tt } from "@/api";
+import { tt } from "@/api";
 import { useStore } from "@/store";
 import { flashTarget } from "@/lib/scroll";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { awayNotice } from "@/components/library/LibraryAway";
+import { libraryWrite } from "@/components/library/libraryWrite";
 
 /** The queue actions that start the row playing: their acknowledgment is the playing ring. */
-const STARTS_PLAYING: ReadonlySet<MediaQueueAction> = new Set([
-  "PLAY_NOW",
-  "PLAY_FROM_HERE",
-  "REPLACE",
-]);
-
-/** One wording for a queue write that didn't land, whichever verb sent it. */
-export const QUEUE_FAILED = "Couldn't reach the streamer. Nothing was queued.";
+const STARTS_PLAYING: ReadonlySet<MediaItemAction> = new Set(["PLAY_NOW", "REPLACE"]);
 
 /** What the verbs read that the screen derives after calling the hook: the album shown and its
  *  artist (Save as preset records it). */
@@ -51,71 +43,63 @@ export function useLibraryPlay(d: {
 
   const act = async (
     node: MediaNode,
-    action: MediaQueueAction,
+    action: MediaItemAction,
     el: HTMLElement | null,
-    playFromId?: string,
   ): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
-    const away = awayNotice([udn]);
-    if (away) return showNotice(away);
-    const outcome = await queueWrite(() => tt.mediaQueueAdd(udn, node.id, action, playFromId));
-    if (outcome === "failed") showNotice(QUEUE_FAILED);
+    const outcome = await libraryWrite([udn], showNotice, () =>
+      tt.mediaQueueAdd(udn, node.id, action),
+    );
     // the wash acknowledges an add (Play next, Add to queue), whose row nothing else marks; a play
     // is acknowledged by the playing ring the row is about to wear (0.16.0: the two together)
-    else if (outcome === "ok" && el && !STARTS_PLAYING.has(action)) flashTarget(el);
+    if (outcome === "ok" && el && !STARTS_PLAYING.has(action)) flashTarget(el);
+  };
+
+  /** An album or a folder played, the queue replaced (main's one album play). The playing ring
+   *  acknowledges it, no wash; one that isn't there any more is said by its name. */
+  const playAt = async (
+    udn: string,
+    id: string,
+    title: string,
+    opts: { from?: AlbumStart; titlePath?: string[] },
+  ): Promise<void> => {
+    let found = true;
+    await libraryWrite([udn], showNotice, async () => {
+      found = (await tt.mediaAlbumPlay(udn, id, opts)).ok;
+    });
+    if (!found) showNotice(`Couldn't find "${title}" in this library.`);
   };
 
   /** "Play" on a container: replace the queue with it and start at its first track. */
   const playContainer = async (node: MediaNode, _el: HTMLElement | null): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
-    const away = awayNotice([udn]);
-    if (away) return showNotice(away);
-    const outcome = await queueWrite(async () => {
-      const children = await tt.mediaBrowse(udn, node.id, [
-        ...path.map((c) => c.title),
-        node.title,
-      ]);
-      const firstTrack = children.find((c) => !c.isContainer);
-      if (firstTrack) await tt.mediaQueueAdd(udn, node.id, "PLAY_FROM_HERE", firstTrack.id);
-      else await tt.mediaQueueAdd(udn, node.id, "REPLACE");
+    await playAt(udn, node.id, node.title, {
+      titlePath: [...path.map((c) => c.title), node.title],
     });
-    // a played album wears the playing ring: no wash (as a played track, above)
-    if (outcome === "failed") showNotice(QUEUE_FAILED);
   };
 
-  /** "Play album from here" on a track: the album's OWN browse supplies both
-   *  ids, the album view's contract (and the resume card's). A pooled or
-   *  searched track's parentId is the search scope, the whole library on
-   *  Asset, and its id belongs to that path: Play from here on it queued
-   *  2,528 tracks (2026-09-04). A row of the album leaf on screen came from
-   *  that browse and is used as it is. */
+  /** "Play album from here" on a track: the album is the leaf on screen when the row came from
+   *  it, else the index's. Never a pooled or searched track's parentId, which is the search
+   *  scope, the whole library on Asset: Play from here on it queued 2,528 tracks (2026-09-04). */
   const playAlbumFrom = async (track: MediaNode): Promise<void> => {
     const udn = nodeUdn(track);
     if (!udn) return;
+    // said before the album is looked for on a server that isn't there (its write asks again)
     const away = awayNotice([udn]);
     if (away) return showNotice(away);
     const leaf = path[path.length - 1];
     if (leaf && track.parentId === leaf.id && nodes.some((n) => n.id === track.id)) {
-      await act({ ...track, id: leaf.id }, "PLAY_FROM_HERE", null, track.id);
-      return;
+      const titlePath = path.map((c) => c.title);
+      return playAt(udn, leaf.id, leaf.title, { from: { track }, titlePath });
     }
     const pools = lensPools ?? (await tt.mediaIndexPools().catch(() => null));
     const pool = pools?.find((g) => g.udn === udn);
     const album = pool ? albumOfTrack(track, pool) : null;
-    const kids = album
-      ? await tt.mediaBrowse(udn, album.id, [album.title]).catch(() => null)
-      : null;
-    const title = nameKey(track.title);
-    const same = (kids ?? []).filter((k) => !k.isContainer && nameKey(k.title) === title);
-    // twin titles on one album are real (a reprise): the position tells them apart
-    const start = same.find((k) => trackPosition(k) === trackPosition(track)) ?? same[0];
-    if (!album || !start) {
-      showNotice(`Couldn't find "${track.album ?? "that album"}" in this library.`);
-      return;
-    }
-    await act({ ...album, serverUdn: udn }, "PLAY_FROM_HERE", null, start.id);
+    if (!album)
+      return showNotice(`Couldn't find "${track.album ?? "that album"}" in this library.`);
+    await playAt(udn, album.id, album.title, { from: { track }, titlePath: album.titlePath });
   };
 
   // Throws on failure so the shared panel stays open; closes the picker itself

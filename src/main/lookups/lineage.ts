@@ -1,4 +1,5 @@
 import type { LineageLine } from "@shared/model";
+import { isMbid } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { MB, mbFetch, type Fetched } from "./mb";
 
@@ -7,17 +8,28 @@ import { MB, mbFetch, type Fetched } from "./mb";
  * its links to other recordings on MusicBrainz: a remix of another, remixed as another, the
  * material it samples, where it was sampled, what it mashes up and where it was mashed up. One
  * request by the recording's id (its notes' answer names it), asked when someone looks, kept.
- * Whether it is a cover is its notes' own (the performance's attributes); this is the rest.
+ * Whether it is a cover is its notes' own (the performance's attributes); this is the rest. The
+ * same request names the song it performs and who recorded it, for who else has (lookups/covers).
  */
 
 /** Recordings kept. */
 const CACHE_MAX = 2000;
 /** The cache's version: 2 since the remix link's direction was read the right way round (the
- *  lines kept before it carry the wrong kind); 3 since a line keeps its artist's id. */
-const CACHE_VERSION = 3;
-const cache = new DiskCache<LineageLine[]>("lineage", CACHE_MAX, CACHE_VERSION);
+ *  lines kept before it carry the wrong kind); 3 since a line keeps its artist's id; 4 since the
+ *  song and its artists are kept with them. */
+const CACHE_VERSION = 4;
+const cache = new DiskCache<RecordingLinks>("lineage", CACHE_MAX, CACHE_VERSION);
 /** One ask at a time per recording. */
-const asking = new Map<string, Promise<LineageLine[] | null>>();
+const asking = new Map<string, Promise<RecordingLinks | null>>();
+
+/** What one recording's links say. */
+export interface RecordingLinks {
+  lines: LineageLine[];
+  /** The one song it performs, by its MusicBrainz work id; null for a medley or none linked. */
+  song: string | null;
+  /** The artists credited on it, by their MusicBrainz ids. */
+  by: string[];
+}
 /** Lines kept a recording (a much-sampled song is linked by hundreds), and of any one kind, so a
  *  song mashed up a dozen times still shows its remixes and samples. */
 const LINES_MAX = 12;
@@ -32,12 +44,11 @@ const ORDER: LineageLine["kind"][] = [
   "mashed-up-in",
 ];
 
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 interface MbRecordingLink {
   type?: string;
   direction?: "forward" | "backward";
   "target-type"?: string;
+  work?: { id?: string };
   recording?: {
     id?: string;
     title?: string;
@@ -85,25 +96,54 @@ export function lineageIn(body: unknown): LineageLine[] {
   );
 }
 
-/** A recording's lineage: kept, else asked (someone is looking). null when it couldn't be asked;
- *  an empty list when it has none. */
-export async function recordingLineage(
+/** The one song a recording's answer says it performs, and who is credited on it. */
+export function songIn(body: unknown): Pick<RecordingLinks, "song" | "by"> {
+  const b = body as {
+    relations?: MbRecordingLink[];
+    "artist-credit"?: Array<{ artist?: { id?: string } }>;
+  } | null;
+  const songs = new Set(
+    (b?.relations ?? []).flatMap((l) => (l.type === "performance" ? (l.work?.id ?? []) : [])),
+  );
+  return {
+    song: songs.size === 1 ? [...songs][0] : null,
+    by: (b?.["artist-credit"] ?? []).flatMap((c) => c.artist?.id ?? []),
+  };
+}
+
+const NO_LINKS: RecordingLinks = { lines: [], song: null, by: [] };
+
+/** What a recording's links say: kept, else asked (someone is looking). null when it couldn't be
+ *  asked. */
+export async function recordingLinks(
   id: string,
   ask: (url: string, urgent: boolean) => Promise<Fetched> = mbFetch,
-): Promise<LineageLine[] | null> {
-  if (!MBID.test(id)) return null;
+): Promise<RecordingLinks | null> {
+  if (!isMbid(id)) return null;
   const kept = cache.get(id);
-  if (kept !== undefined) return kept ?? [];
+  if (kept !== undefined) return kept ?? NO_LINKS;
   const pending = asking.get(id);
   if (pending) return pending;
-  const p = ask(`${MB}/ws/2/recording/${id}?inc=recording-rels+artist-credits&fmt=json`, true)
+  const p = ask(
+    `${MB}/ws/2/recording/${id}?inc=recording-rels+work-rels+artist-credits&fmt=json`,
+    true,
+  )
     .then((got) => {
       if (got.kind === "error") return null;
-      const lines = got.kind === "ok" ? lineageIn(got.body) : [];
-      cache.set(id, lines);
-      return lines;
+      const links =
+        got.kind === "ok" ? { lines: lineageIn(got.body), ...songIn(got.body) } : NO_LINKS;
+      cache.set(id, links);
+      return links;
     })
     .finally(() => asking.delete(id));
   asking.set(id, p);
   return p;
+}
+
+/** A recording's lineage: null when it couldn't be asked, an empty list when it has none. */
+export async function recordingLineage(
+  id: string,
+  ask?: (url: string, urgent: boolean) => Promise<Fetched>,
+): Promise<LineageLine[] | null> {
+  return (await recordingLinks(id, ask))?.lines ?? null;
 }

@@ -70,7 +70,7 @@ describe("lineage", () => {
     let asked = 0;
     const ok = (url: string): Promise<Fetched> => {
       asked++;
-      expect(url).toContain("inc=recording-rels+artist-credits");
+      expect(url).toContain("inc=recording-rels+work-rels+artist-credits");
       return Promise.resolve({
         kind: "ok",
         body: { relations: [link("remix", "backward", 3, "Night Mix")] },

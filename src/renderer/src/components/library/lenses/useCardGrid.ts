@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useWindowedList, type WindowedList } from "@/hooks/useWindowedList";
 import { SORT_BREAK_H } from "./SortBreak";
-import { cardRows } from "./cardRows";
+import { cardRows, stepInRows, type CardRows } from "./cardRows";
 
 // The lenses' card grid, moved out of the Albums lens (0.13.0 round 12) when the Artists lens
 // took cards too: one home for how a lens's cards are laid out, windowed and brought back to
@@ -20,6 +20,39 @@ export const WINDOW_CARDS_ABOVE = 120;
  */
 export const CARD_GRID_SCROLLER: React.CSSProperties = { scrollbarGutter: "stable" };
 
+export interface CardGridLayout {
+  /** On the element inside the scroller whose width the columns share. */
+  bodyRef: React.RefObject<HTMLDivElement | null>;
+  /** The measured width inside the scroller; 0 until the first layout. */
+  width: number;
+  cols: number;
+  /** The arrow keys' step through the same rows (hooks/useListKeys), where a break leaves some of
+   *  them short; undefined without one, every row then full but the last. */
+  step: ((key: string, at: number) => number | null) | undefined;
+  /** The scroller's place that puts card `i` (its row, windowed) at its top; null when it isn't
+   *  drawn. */
+  topOf(i: number): number | null;
+  /** Card `i` brought to the scroller's top (a letter chosen on the rail). */
+  jumpTo(i: number): void;
+  /** Card `i`'s row drawn, for the arrow keys to reach it; a grid drawn whole has it already. */
+  bring(i: number): void;
+  /** The first card still in view at the scroller's top. */
+  cardAtTop(): number;
+  /** What the drawing needs (lenses/CardGrid). */
+  drawn: {
+    count: number;
+    breakAt: number | null;
+    windowed: boolean;
+    win: WindowedList;
+    /** The whole grid's element, where every card is drawn. */
+    wholeRef: React.RefObject<HTMLDivElement | null>;
+    gap: number;
+    /** The grid's columns: a count for a windowed row, "auto-fill" for the whole grid. */
+    gridColumns(n: number | "auto-fill"): string;
+    grid: CardRows;
+  };
+}
+
 /**
  * WINDOWED CARDS (0.11.0 sweep): past a lens's threshold the cards grid renders only the rows of
  * cards near the scroller's viewport, as many columns as auto-fill would give (from the measured
@@ -27,8 +60,8 @@ export const CARD_GRID_SCROLLER: React.CSSProperties = { scrollbarGutter: "stabl
  * useWindowedList. Until the width is measured (the layout effect, before the first paint) it
  * renders none: it rendered every tile, and at 5,000 albums that first pass, its pictures each
  * reading their ancestors' styles, took 1.5 of the lens's 1.9 s to open (0.13.0, the scale
- * fixture). Below the threshold every tile renders, in an auto-fill grid. `bodyRef` goes on the
- * element inside the scroller whose width the columns share.
+ * fixture). Below the threshold every tile renders, in an auto-fill grid. CardGrid draws what this
+ * answers.
  */
 export function useCardGrid({
   scrollRef,
@@ -37,7 +70,6 @@ export function useCardGrid({
   cardGap,
   fillRows,
   windowed,
-  rowSelector,
   restoreTop,
   breakAt = null,
   lineHeight,
@@ -50,8 +82,6 @@ export function useCardGrid({
   fillRows: boolean;
   /** Render only the rows near the viewport (the lens's threshold passed). */
   windowed: boolean;
-  /** The windowed rows' selector, for their measured pitch. */
-  rowSelector: string;
   /** The scroller's spot when the lens was last left, read once as it mounts. */
   restoreTop: number;
   /** Where an order's known part ends (lenses/SortBreak): the card there starts a fresh row, a
@@ -60,22 +90,7 @@ export function useCardGrid({
   /** A list instead of a grid (a second screen's Library as rows, 0.18.0): one column of lines
    *  this tall, `cardGap` between them, windowed and brought back the same way. */
   lineHeight?: number;
-}): {
-  bodyRef: React.RefObject<HTMLDivElement | null>;
-  /** The measured width inside the scroller; 0 until the first layout. */
-  width: number;
-  cols: number;
-  win: WindowedList;
-  /** The grid's columns: `cols` for a windowed row, "auto-fill" for the whole grid. */
-  gridColumns(n: number | "auto-fill"): string;
-  /** The windowed rows' cards: the first of row `r`, one past its last, and the row card `i` is
-   *  in (a break starts a fresh row, so the rows after it count from it). */
-  rowStart(r: number): number;
-  rowEnd(r: number): number;
-  rowOf(i: number): number;
-  /** The row a break heads, its heading above its cards (data-win-kind "headed"), or null. */
-  headedRow: number | null;
-} {
+}): CardGridLayout {
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
   useLayoutEffect(() => {
@@ -89,7 +104,12 @@ export function useCardGrid({
   const cols = lineHeight ? 1 : Math.max(1, Math.floor((width + cardGap) / (cardSize + cardGap)));
   const colWidth = fillRows ? (width - cardGap * (cols - 1)) / cols : cardSize;
   // A BREAK STARTS A FRESH ROW: the rows before it hold the known part, the rest count from it
-  const { rows, rowStart, rowEnd, rowOf, headedRow } = cardRows(count, cols, breakAt);
+  const grid = cardRows(count, cols, breakAt);
+  const { rows, rowStart, rowOf, headedRow } = grid;
+  const step =
+    headedRow == null
+      ? undefined
+      : (key: string, at: number): number | null => stepInRows(key, at, count, grid);
   const kinds = useMemo(
     () =>
       headedRow == null
@@ -102,7 +122,7 @@ export function useCardGrid({
   const win = useWindowedList({
     scrollRef,
     count: windowed ? rows : 0,
-    itemSelector: rowSelector,
+    itemSelector: "[data-card-row]",
     kinds,
     estimate: headedRow == null ? rowH : { row: rowH, headed: rowH + SORT_BREAK_H },
     overscan: 3,
@@ -135,5 +155,57 @@ export function useCardGrid({
       : fillRows
         ? `repeat(${n}, minmax(${cardSize}px, 1fr))`
         : `repeat(${n}, ${cardSize}px)`;
-  return { bodyRef, width, cols, win, gridColumns, rowStart, rowEnd, rowOf, headedRow };
+  // WHERE A CARD IS, for a landing, a letter's jump and the arrow keys: a windowed grid's row by
+  // its measured (or guessed) place, else the card's own
+  const wholeRef = useRef<HTMLDivElement | null>(null);
+  const cardsDrawn = (): HTMLElement[] =>
+    [...(wholeRef.current?.children ?? [])].filter(
+      (el): el is HTMLElement => el instanceof HTMLElement && !el.matches("[data-sort-break]"),
+    );
+  const placeOf = (sc: HTMLElement, el: HTMLElement): number =>
+    el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;
+  const topOf = (i: number): number | null => {
+    if (windowed) return win.offsetOf(rowOf(i));
+    const sc = scrollRef.current;
+    const el = cardsDrawn()[i];
+    return sc && el ? placeOf(sc, el) : null;
+  };
+  const jumpTo = (i: number): void => {
+    const top = topOf(i);
+    // a grid drawn whole leaves a little of what is above in view
+    if (top != null) scrollRef.current?.scrollTo({ top: Math.max(0, windowed ? top : top - 8) });
+  };
+  const bring = (i: number): void => {
+    if (windowed && scrollRef.current) scrollRef.current.scrollTop = win.offsetOf(rowOf(i));
+  };
+  const cardAtTop = (): number => {
+    const sc = scrollRef.current;
+    if (!sc) return 0;
+    const edge = sc.scrollTop + 4;
+    if (windowed) {
+      let lo = 0;
+      let hi = rows - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (win.offsetOf(mid) <= edge) lo = mid;
+        else hi = mid - 1;
+      }
+      return rowStart(lo);
+    }
+    const cards = cardsDrawn();
+    let at = 0;
+    while (at < cards.length - 1 && placeOf(sc, cards[at]) + cards[at].offsetHeight <= edge) at++;
+    return at;
+  };
+  return {
+    bodyRef,
+    width,
+    cols,
+    step,
+    topOf,
+    jumpTo,
+    bring,
+    cardAtTop,
+    drawn: { count, breakAt, windowed, win, wholeRef, gap: cardGap, gridColumns, grid },
+  };
 }

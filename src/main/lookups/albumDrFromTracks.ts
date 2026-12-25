@@ -21,6 +21,38 @@ export interface AlbumDrSources {
   hist(trackKey: string): readonly number[] | null | undefined;
 }
 
+interface PoolCopies {
+  /** Each album with its own tracks (by its folder where the server gives one, so two copies on
+   *  one server are two), by which copy it is. */
+  copies: Map<string, Array<{ own: MediaNode[]; copy: AlbumCopy }>>;
+  /** The copies each track is on, by its content key. */
+  holding: Map<string, Set<string>>;
+}
+const worked = new WeakMap<MediaIndexPools, PoolCopies>();
+
+function copiesIn(pool: MediaIndexPools): PoolCopies {
+  const had = worked.get(pool);
+  if (had) return had;
+  const copies: PoolCopies["copies"] = new Map();
+  const holding: PoolCopies["holding"] = new Map();
+  for (const { album, own } of albumsWithOwnTracks(pool)) {
+    if (!album.artist || own.length === 0) continue;
+    const copy = album.copy ?? albumCopyOf(album, own);
+    const same = copies.get(copy.key);
+    if (same) same.push({ own, copy });
+    else copies.set(copy.key, [{ own, copy }]);
+    for (const t of own) {
+      const k = audioAnalysisKey(t);
+      const on = holding.get(k);
+      if (on) on.add(copy.key);
+      else holding.set(k, new Set([copy.key]));
+    }
+  }
+  const made = { copies, holding };
+  worked.set(pool, made);
+  return made;
+}
+
 /**
  * AN ALBUM'S DR FROM ITS TRACKS (an album page showed no DR for an album nine-tenths measured by
  * play). The album value used to be written by the album sweep alone, so tracks measured
@@ -34,7 +66,9 @@ export interface AlbumDrSources {
  * each album's own tracks found by its folder where the server gives one. Copies alike in every
  * fact (twin editions with the same tracks and format) are left to an explicit sweep: nothing
  * tells them apart. An album with no artist is left too (its tracks cannot be told from a
- * same-titled album's). With `onlyTrackKey`, only the album holding that track.
+ * same-titled album's). With `onlyTrackKey`, only the album holding that track, found without
+ * walking the library: a pool never changes, so what its albums hold is worked out once
+ * (copiesIn), where each track measured in a sweep walked every album again.
  */
 export function albumDrsFromTracks(
   pools: readonly MediaIndexPools[],
@@ -45,19 +79,12 @@ export function albumDrsFromTracks(
   const out: { key: string; entry: AlbumDr }[] = [];
   const done = new Set<string>();
   for (const pool of pools) {
-    // each album with its own tracks (by its folder where the server gives one, so two copies on
-    // one server are two) and which copy it is
-    const seen = new Map<string, Array<{ own: MediaNode[]; copy: AlbumCopy }>>();
-    for (const { album, own } of albumsWithOwnTracks(pool)) {
-      if (!album.artist || own.length === 0) continue;
-      const copy = album.copy ?? albumCopyOf(album, own);
-      seen.set(copy.key, [...(seen.get(copy.key) ?? []), { own, copy }]);
-    }
-    for (const [key, same] of seen) {
+    const { copies, holding } = copiesIn(pool);
+    for (const key of onlyTrackKey != null ? (holding.get(onlyTrackKey) ?? []) : copies.keys()) {
+      const same = copies.get(key) ?? [];
       if (same.length !== 1 || done.has(key)) continue;
       const { own, copy } = same[0];
       const keys = own.map((t) => audioAnalysisKey(t));
-      if (onlyTrackKey != null && !keys.includes(onlyTrackKey)) continue;
       const kept = src.recorded.get(key);
       if (kept?.tracks === own.length && sameCopyLength(kept.secs, copy)) continue;
       const drs: number[] = [];

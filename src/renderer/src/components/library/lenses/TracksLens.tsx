@@ -7,6 +7,7 @@ import {
   type MediaNode,
   nameSortKey,
   trackPosition,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, matchesFilter, fmtCount, fmtAgo, fmtTime } from "@/lib/format";
 import { usePlayStats } from "@/lib/playStats";
@@ -314,22 +315,6 @@ export function TracksLens({
   });
   const start = win.first;
   const end = total === 0 ? 0 : win.last + 1;
-  // FROM THE KEYBOARD (0.14.0): the rows' up and down; Enter is a row's click (it
-  // plays), "." its More menu; the window renders the current row first
-  const keys = useListKeys({
-    count: cards ? 0 : total,
-    onEnter: (i, el) => {
-      const t = shown[i];
-      if (t && !trackRowClick(t, keyedEvent(el))) actions.playTrack(t, el);
-    },
-    onMenu: (i, el) => {
-      const t = shown[i];
-      if (t) sel.rowMenu(t, keyedEvent(el));
-    },
-    reveal: (i) => {
-      if (listRef.current) listRef.current.scrollTop = win.offsetOf(i);
-    },
-  });
   const narrowed = Boolean(
     mem.filter || mem.genre || mem.decade || mem.dr || mem.tempo || mem.format || mem.played,
   );
@@ -375,6 +360,23 @@ export function TracksLens({
   // useLensTrackSelection, shared with the other track lens (2026-09-13)
   const sel = useLensTrackSelection({ tracks: shown, actions });
   const { selT, setSelT, trackRowClick } = sel;
+  // FROM THE KEYBOARD (0.14.0): the rows' up and down; Enter is a row's click (it
+  // plays), "." its More menu; the window renders the current row first
+  const keys = useListKeys({
+    count: cards ? 0 : total,
+    picked: sel.selT.size === 0 ? null : (i) => sel.selT.has(nodeKey(shown[i])),
+    onEnter: (i, el) => {
+      const t = shown[i];
+      if (t && !trackRowClick(t, keyedEvent(el))) actions.playTrack(t, el);
+    },
+    onMenu: (i, el) => {
+      const t = shown[i];
+      if (t) sel.rowMenu(t, keyedEvent(el));
+    },
+    reveal: (i) => {
+      if (listRef.current) listRef.current.scrollTop = win.offsetOf(i);
+    },
+  });
 
   // the list scrolls its own column; the spot survives a trip away (the cards' grid restores its
   // own, useCardGrid)
@@ -498,7 +500,7 @@ export function TracksLens({
                 data-lens-play-these
                 disabled={theseState !== "live"}
                 onClick={() => actions.queueTracks(shown, "replace")}
-                className="no-drag tip-bottom flex items-center gap-1.5 h-8 px-3 text-[12.5px] rounded-r-none"
+                className="tip-bottom flex items-center gap-1.5 h-8 px-3 text-[12.5px] rounded-r-none"
               >
                 <Play size={13} fill="currentColor" /> Play these
                 {narrowed && shown.length > 0 ? ` ${fmtCount(shown.length)}` : ""}
@@ -508,7 +510,7 @@ export function TracksLens({
                 aria-label="More for these tracks"
                 disabled={theseState !== "live"}
                 onClick={(e) => setTheseMenu(menuAt(e))}
-                className="no-drag flex items-center h-8 px-2 rounded-l-none border-l border-bg/25 shadow-none"
+                className="flex items-center h-8 px-2 rounded-l-none border-l border-bg/25 shadow-none"
               >
                 <ChevronDown size={14} />
               </PrimaryButton>
@@ -519,7 +521,7 @@ export function TracksLens({
           {/* the sort chip closes the row */}
           <SortChip
             sorts={trackSorts}
-            neutral="title"
+            neutral={DEFAULT_SETTINGS.lensTracksSort}
             value={sort}
             reversed={reversed}
             onChange={(v) =>

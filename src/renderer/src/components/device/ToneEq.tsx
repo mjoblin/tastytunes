@@ -5,7 +5,10 @@ import { useStore } from "@/store";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { ConfirmActions } from "@/components/chrome/Confirm";
 import { Switch } from "@/components/controls/Switch";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
+import { keyedValue } from "@/lib/sliderKeys";
+import { raisePace } from "@/lib/volumePace";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { audioCaps, EQ_GAIN_MAX, EQ_GAIN_MIN } from "@shared/smoip";
 
@@ -74,9 +77,38 @@ function useLiveWrite(send: (v: number) => void, ms = 150): (v: number) => void 
   };
 }
 
+/**
+ * THE TONE CONTROLS FROM THE KEYBOARD (0.19.0): each a Tab stop that moves by the keys every slider
+ * takes (lib/sliderKeys), sent at each step so the change is heard; a held key steps at most every
+ * KEY_REPEAT_MS, so holding one never floods the streamer. The key goes no further, so the app's
+ * own arrows (volume, next and previous) don't act on it too.
+ */
+const KEY_REPEAT_MS = 80;
+function useSliderKeys(
+  at: number,
+  range: { min: number; max: number; step: number },
+  onStep: (next: number) => void,
+): { tabIndex: 0; onKeyDown(e: React.KeyboardEvent): void } {
+  const [pace] = useState(() => raisePace(KEY_REPEAT_MS));
+  return {
+    tabIndex: 0,
+    onKeyDown: (e) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const next = keyedValue(e.key, at, range);
+      if (next == null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (next !== at && pace(e.repeat, true)) onStep(next);
+    },
+  };
+}
+
 /** Round to the slider's 0.5 dB steps and clamp to the official envelope. */
 const snapGain = (g: number): number =>
   Math.max(EQ_GAIN_MIN, Math.min(EQ_GAIN_MAX, Math.round(g * 2) / 2));
+
+const sayTilt = (v: number): string => (v > 0 ? `+${v}` : String(v));
+const sayBalance = (v: number): string => (v === 0 ? "0" : v < 0 ? `L${-v}` : `R${v}`);
 
 const fmtDb = (g: number): string => `${g > 0 ? "+" : ""}${Number.isInteger(g) ? g : g.toFixed(1)}`;
 
@@ -346,6 +378,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 min={caps.tiltRange.min}
                 max={caps.tiltRange.max}
                 ariaLabel="Tone tilt intensity"
+                say={sayTilt}
                 onScrub={(v) => {
                   if (tiltHold == null) tiltStart.current = tilt.intensity;
                   setTiltHold(v);
@@ -367,10 +400,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 className="font-mono text-[11px] text-dim w-8 text-right shrink-0"
                 data-tilt-value
               >
-                {(() => {
-                  const v = Math.round(tiltHold ?? tilt.intensity);
-                  return v > 0 ? `+${v}` : v;
-                })()}
+                {sayTilt(Math.round(tiltHold ?? tilt.intensity))}
               </span>
             </div>
           </div>
@@ -388,6 +418,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 min={caps.balanceRange.min}
                 max={caps.balanceRange.max}
                 ariaLabel="Balance"
+                say={sayBalance}
                 onScrub={(v) => {
                   if (balanceHold == null) balanceStart.current = balance;
                   setBalanceHold(v);
@@ -410,10 +441,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 className="font-mono text-[11px] text-dim w-8 text-right shrink-0"
                 data-balance-value
               >
-                {(() => {
-                  const v = Math.round(balanceHold ?? balance);
-                  return v === 0 ? "0" : v < 0 ? `L${-v}` : `R${v}`;
-                })()}
+                {sayBalance(Math.round(balanceHold ?? balance))}
               </span>
             </div>
           </div>
@@ -466,7 +494,7 @@ function SaveEqPresetPopover({
       data-eq-save-popover
     >
       <div className="text-[13px] font-medium">Save current EQ as a preset</div>
-      <input
+      <Field
         autoFocus
         value={name}
         onChange={(e) => setName(e.target.value)}
@@ -474,7 +502,7 @@ function SaveEqPresetPopover({
           if (e.key === "Enter" && canSave) void onSave(trimmed);
         }}
         placeholder="Preset name"
-        className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-3 py-1.5 text-[13px] placeholder:text-faint"
+        className="w-full px-3 py-1.5 text-[13px]"
       />
       <ConfirmActions
         verb={replaces ? "Replace" : "Save"}
@@ -542,6 +570,10 @@ function BandSlider({
   const shown = dragGain ?? pending ?? Math.max(EQ_GAIN_MIN, Math.min(EQ_GAIN_MAX, gain));
   const ratio = (shown - EQ_GAIN_MIN) / GAIN_SPAN;
   const zeroRatio = (0 - EQ_GAIN_MIN) / GAIN_SPAN;
+  const keys = useSliderKeys(shown, { min: EQ_GAIN_MIN, max: EQ_GAIN_MAX, step: 0.5 }, (next) => {
+    setPending(next);
+    onCommit(next);
+  });
 
   return (
     <div className="flex-1 flex flex-col items-center gap-1 min-w-0">
@@ -551,6 +583,9 @@ function BandSlider({
         aria-valuemin={EQ_GAIN_MIN}
         aria-valuemax={EQ_GAIN_MAX}
         aria-valuenow={shown}
+        aria-valuetext={`${fmtDb(shown)} dB`}
+        aria-orientation="vertical"
+        {...keys}
         data-eq-band={label}
         className="group relative h-36 w-full max-w-9 cursor-pointer no-drag flex justify-center"
         onPointerDown={(e) => {
@@ -585,7 +620,7 @@ function BandSlider({
               "transition-shadow",
               dragging
                 ? "shadow-[0_0_10px_rgb(var(--accent-rgb)_/_0.8)]"
-                : "group-hover:shadow-[0_0_8px_rgb(var(--accent-rgb)_/_0.7)]",
+                : "group-hover:shadow-[0_0_8px_rgb(var(--accent-rgb)_/_0.7)] group-kbd:shadow-[0_0_8px_rgb(var(--accent-rgb)_/_0.7)]",
             )}
             style={{ bottom: `${ratio * 100}%` }}
           />
@@ -615,6 +650,7 @@ function CenteredSlider({
   min,
   max,
   ariaLabel,
+  say,
   onScrub,
   onCancel,
   onCommit,
@@ -623,6 +659,8 @@ function CenteredSlider({
   min: number;
   max: number;
   ariaLabel: string;
+  /** The value as the row's readout shows it, for a screen reader. */
+  say(value: number): string;
   /** Live value on every drag move — feeds the row's readout. */
   onScrub?(value: number): void;
   /** Drag aborted (Escape) — nothing was committed. */
@@ -657,6 +695,7 @@ function CenteredSlider({
   const shown = dragValue ?? Math.max(min, Math.min(max, value));
   const ratio = (shown - min) / (max - min);
   const centerRatio = (0 - min) / (max - min);
+  const keys = useSliderKeys(Math.round(shown), { min, max, step: 1 }, onCommit);
 
   return (
     <div
@@ -665,6 +704,8 @@ function CenteredSlider({
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={shown}
+      aria-valuetext={say(Math.round(shown))}
+      {...keys}
       className="group relative h-4 flex-1 flex items-center cursor-pointer no-drag"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);

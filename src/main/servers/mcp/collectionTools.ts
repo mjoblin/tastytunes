@@ -13,13 +13,13 @@ import { isRadioMetadata } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
 import { radioFind } from "../../lookups/radioBrowser";
 import { LargeQueueError } from "../../media/upnpBrowser";
+import { actOnFavorite } from "../../media/favoriteAct";
 import {
   type ToolContext,
   type ToolImpl,
   ok,
   err,
   largeQueueAsk,
-  actOnFavorite,
   defineTool,
   localTimeOrNull,
   tracksArg,
@@ -419,21 +419,20 @@ export function collectionTools(ctx: ToolContext): Record<string, ToolImpl> {
           await dm.command({ type: "streamRadio", url: fav.url, name: fav.name, art: fav.favicon });
           return settle(t, before, `Tuning to ${fav.name}.`, trackMoved);
         }
-        const host = s.connection.host;
-        const confirm = { confirmLarge: a.confirm_large === true };
-        await dm.ensureAwake(); // favorites are wake intents too
         try {
-          const got = await actOnFavorite(host, fav, (udn, id) =>
-            dm.queueAdd(udn, id, "PLAY_NOW", undefined, confirm),
+          const got = await actOnFavorite(
+            t,
+            fav,
+            { kind: "queue", action: "PLAY_NOW" },
+            {
+              confirmLarge: a.confirm_large === true,
+              heal: (patch) => void dm.collections.favoriteUpdate(a.key, patch),
+            },
           );
-          if (!got) return err(`Couldn't find "${fav.title}" on any media server right now.`);
-          if (got.found === "own") return settle(t, before, `Playing ${fav.title}.`, trackMoved);
-          dm.collections.favoriteUpdate(a.key, {
-            serverUdn: got.udn,
-            serverName: got.name,
-            objectId: got.id,
-          });
-          return settle(t, before, `Playing ${fav.title} (found on ${got.name}).`, trackMoved);
+          if (!("serverName" in got))
+            return err(`Couldn't find "${fav.title}" on any media server right now.`);
+          const where = got.by === "search" ? ` (found on ${got.serverName})` : "";
+          return settle(t, before, `Playing ${fav.title}${where}.`, trackMoved);
         } catch (e) {
           if (e instanceof LargeQueueError) return err(largeQueueAsk(e.tracks, "play_favorite"));
           throw e;

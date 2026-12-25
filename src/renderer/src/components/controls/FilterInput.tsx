@@ -70,7 +70,10 @@ export function FilterInput({
       className={cx(
         // it may give its text room back when its row is tight (a narrow window), down to 48px
         touch
-          ? "no-drag flex items-center gap-2 h-11 pl-4 pr-0.5 rounded-full ring-1 transition-all min-w-0"
+          ? cx(
+              "no-drag flex items-center gap-2 h-11 pl-4 rounded-full ring-1 transition-all min-w-0",
+              value ? "pr-0.5" : "pr-4",
+            )
           : "no-drag flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg ring-1 transition-all min-w-0",
         fill && "w-full",
         value ? "ring-accent/50 bg-accentdim" : "ring-edge bg-panel/70 focus-within:ring-edge2",
@@ -114,7 +117,8 @@ export function FilterInput({
         // title scrolled): a word or two, not long strings, the count's slot beside it sized
         // separately, so a toolbar still fits most before it wraps
         className={cx(
-          "bg-transparent outline-none text-ink placeholder:text-faint",
+          // a hint longer than its box ends in "…", never through a letter
+          "bg-transparent outline-none text-ink text-ellipsis placeholder:text-faint",
           // 16 px on a touch screen: below it, an iPad's Safari zooms the page to the field
           // the words a size down while it's empty: they only need to be read, and at 16 px they
           // stood out over the screen's own (0.18.0)
@@ -125,8 +129,9 @@ export function FilterInput({
       {/* count + clear always occupy their space so the box never changes
           width — the slot is sized from THIS listing's total ("345/345"
           worst case), so no count it can ever show grows it */}
-      {/* a touch field keeps its room for the words until something is typed (a phone's field
-          is narrow, and a second screen's header doesn't mind it changing) */}
+      {/* a touch field keeps its room for the words until something is typed, the count's and the
+          ✕'s alike (a phone's field is narrow, and a second screen's header doesn't mind it
+          changing) */}
       {counted && (!touch || value) && (
         <span
           className="font-mono text-[10.5px] text-dim tabular-nums text-right"
@@ -142,8 +147,9 @@ export function FilterInput({
         onClick={() => onChange("")}
         className={cx(
           "rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all",
-          touch ? "grid h-10 w-10 place-items-center" : "p-1",
-          !value && "invisible pointer-events-none",
+          touch
+            ? cx("h-10 w-10 place-items-center", value ? "grid" : "hidden")
+            : cx("p-1", !value && "invisible pointer-events-none"),
         )}
       >
         <X size={touch ? 17 : 12} />

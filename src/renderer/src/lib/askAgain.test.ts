@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTES_UNANSWERED } from "@shared/model";
-import { askWhileShown, wentUnanswered, type Asked } from "./askAgain";
+import { askOnce, askWhileShown, wentUnanswered, type Asked } from "./askAgain";
 import { NOTES_RETRY_MS } from "./notesRetry";
 import { recall } from "./rememberedAnswers";
 
-type Album = { title: string };
+type Album = { title: string; incomplete?: boolean };
 const none = null;
 
 /** Asks with the answers given in turn (the last repeating), and what the view was shown. */
@@ -42,22 +42,23 @@ describe("a lookup asked again while it is shown", () => {
     await settle();
     await vi.advanceTimersByTimeAsync(first + second);
     expect(one.shown).toEqual([
-      { key: "answered", value: { title: "Parklife" }, unanswered: null },
+      { key: "answered", value: { title: "Parklife" }, unanswered: null, partial: null },
     ]);
-    expect(nothing.shown).toEqual([{ key: "none", value: null, unanswered: null }]);
+    expect(nothing.shown).toEqual([{ key: "none", value: null, unanswered: null, partial: null }]);
     expect([one.asked(), nothing.asked()]).toEqual([1, 1]);
   });
 
   it("says MusicBrainz didn't answer, never none, and shows the answer once it comes", async () => {
     const a = asking("busy", [NOTES_UNANSWERED, { title: "Parklife" }]);
     await settle();
-    expect(a.shown).toEqual([{ key: "busy", value: null, unanswered: "again" }]);
+    expect(a.shown).toEqual([{ key: "busy", value: null, unanswered: "again", partial: null }]);
     expect(wentUnanswered("t-again", "busy")).toBe(true);
     await vi.advanceTimersByTimeAsync(first);
     expect(a.shown.at(-1)).toEqual({
       key: "busy",
       value: { title: "Parklife" },
       unanswered: null,
+      partial: null,
     });
     expect(wentUnanswered("t-again", "busy")).toBe(false);
     expect(recall("t-again", "busy")).toEqual({ title: "Parklife" });
@@ -91,14 +92,66 @@ describe("a lookup asked again while it is shown", () => {
     await settle();
     const a = asking("had", [NOTES_UNANSWERED]);
     await settle();
-    expect(a.shown).toEqual([{ key: "had", value: { title: "Parklife" }, unanswered: null }]);
+    expect(a.shown).toEqual([
+      { key: "had", value: { title: "Parklife" }, unanswered: null, partial: null },
+    ]);
     a.stop();
+  });
+
+  it("shows an answer that came in part and asks again until it is whole, or its waits are spent", async () => {
+    const part = { title: "Parklife", incomplete: true };
+    const a = asking("part", [part, NOTES_UNANSWERED, { title: "Parklife" }]);
+    await settle();
+    expect(a.shown).toEqual([{ key: "part", value: part, unanswered: null, partial: "again" }]);
+    // the next ask went unanswered: the part stands, and another is coming
+    await vi.advanceTimersByTimeAsync(first);
+    expect(a.shown.at(-1)).toEqual({
+      key: "part",
+      value: part,
+      unanswered: null,
+      partial: "again",
+    });
+    await vi.advanceTimersByTimeAsync(second);
+    expect(a.shown.at(-1)?.value).toEqual({ title: "Parklife" });
+    expect(a.shown.at(-1)?.partial).toBeNull();
+    const b = asking("parts", [part]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(first + second);
+    expect(b.shown.map((s) => s.partial)).toEqual(["again", "again", "spent"]);
+    await vi.advanceTimersByTimeAsync(10 * second);
+    expect(b.asked()).toBe(3);
+  });
+
+  it("reads one ask apart: answered, MusicBrainz's silence, and an ask that failed on its way", async () => {
+    const read = async (ask: () => Promise<string | null | typeof NOTES_UNANSWERED>) =>
+      askOnce("once", "k", ask);
+    expect(await read(() => Promise.resolve(NOTES_UNANSWERED))).toEqual({
+      value: null,
+      answered: false,
+      unanswered: true,
+    });
+    expect(wentUnanswered("once", "k")).toBe(true);
+    // a failure on its way leaves what MusicBrainz last did as it was
+    expect(await read(() => Promise.reject(new Error("busy")))).toEqual({
+      value: null,
+      answered: false,
+      unanswered: false,
+    });
+    expect(wentUnanswered("once", "k")).toBe(true);
+    expect(await read(() => Promise.resolve("told"))).toEqual({
+      value: "told",
+      answered: true,
+      unanswered: false,
+    });
+    expect(wentUnanswered("once", "k")).toBe(false);
+    // the silence after an answer keeps what was had
+    expect((await read(() => Promise.resolve(NOTES_UNANSWERED))).value).toBe("told");
   });
 
   it("asks again after a failure on its way, saying nothing of MusicBrainz", async () => {
     const a = asking("failed", [new Error("429"), { title: "Parklife" }]);
     await settle();
-    expect(a.shown).toEqual([{ key: "failed", value: null, unanswered: null }]);
+    expect(a.shown).toEqual([{ key: "failed", value: null, unanswered: null, partial: null }]);
     expect(wentUnanswered("t-again", "failed")).toBe(false);
     await vi.advanceTimersByTimeAsync(first);
     expect(a.shown.at(-1)?.value).toEqual({ title: "Parklife" });

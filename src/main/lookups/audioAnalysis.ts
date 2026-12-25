@@ -15,6 +15,7 @@ import {
   KEY_VERSION,
   keyFromStored,
   keyName,
+  TEMPO_VERSION,
   tempoBpm,
 } from "@shared/model";
 import { isRecord } from "@shared/guards";
@@ -45,6 +46,8 @@ interface Summary {
   key?: string | null;
   sv?: number;
   kv?: number;
+  /** The tempo reading's version (0.19.0): one made under another is read again from its beats. */
+  bv?: number;
   /** Its sound for the albums compared by it (0.18.0, "sounds like, in your library"): the tonal
    *  balance, the stereo width and the loudness range; `tv` the version they were made under (a
    *  summary made before is remade in the background, refreshAnalysisSummaries). */
@@ -69,6 +72,7 @@ const tracks = new EntryStore<AudioAnalysis, Summary>({
       key: keyName(keyFromStored(f)),
       sv: FEATURES_SINCE,
       kv: KEY_VERSION,
+      bv: TEMPO_VERSION,
       tone: a.strip ? toneOf(unb64(a.strip.bands))?.map((v) => Math.round(v * 1000) / 1000) : null,
       width: storedWidth(f?.stereo),
       lra: a.lra ?? null,
@@ -143,11 +147,15 @@ export function audioStatsMany(keys: string[]): Record<string, KnownStats> {
 }
 
 /** Remakes the summaries made before tempo and key were in them, or under another features or
- *  key version, in the background; resolves to how many changed (the rows then read again: main's
+ *  key version or another reading of the tempo, in the background; resolves to how many changed (the rows then read again: main's
  *  analysisStats push). */
 export function refreshAnalysisSummaries(): Promise<number> {
   return tracks.refreshSummaries(
-    (s) => s.sv !== FEATURES_SINCE || s.kv !== KEY_VERSION || s.tv !== TONE_VERSION,
+    (s) =>
+      s.sv !== FEATURES_SINCE ||
+      s.kv !== KEY_VERSION ||
+      s.bv !== TEMPO_VERSION ||
+      s.tv !== TONE_VERSION,
   );
 }
 

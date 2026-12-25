@@ -21,9 +21,6 @@ export function registerCollectionsIpc(): void {
   );
   handle(IPC.favoriteAdd, (_e, fav: Favorite) => deviceManager.collections.favoriteAdd(fav));
   handle(IPC.favoriteRemove, (_e, key: string) => deviceManager.collections.favoriteRemove(key));
-  handle(IPC.favoriteUpdate, (_e, key: string, patch: Partial<Favorite>) =>
-    deviceManager.collections.favoriteUpdate(key, patch),
-  );
   handle(IPC.playlistCreate, (_e, name: string, items: PlaylistItem[]) =>
     deviceManager.collections.playlistCreate(name, items),
   );

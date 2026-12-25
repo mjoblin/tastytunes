@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   AWAY_NOW,
   INDEX_KEPT,
-  andList,
   awayEmptyState,
   awayLine,
   awayNothingQueued,
@@ -10,13 +9,6 @@ import {
 } from "./libraryAway";
 
 describe("the words for a library that is away", () => {
-  it("names a short list without a serial comma", () => {
-    expect(andList([])).toBe("");
-    expect(andList(["NAS"])).toBe("NAS");
-    expect(andList(["NAS", "Mac mini"])).toBe("NAS and Mac mini");
-    expect(andList(["NAS", "Mac mini", "Den"])).toBe("NAS, Mac mini and Den");
-  });
-
   it("keeps Settings' row and the Library in the same words", () => {
     expect(AWAY_NOW).toBe("Not on the network right now.");
     const one = awayEmptyState(["NAS"]);

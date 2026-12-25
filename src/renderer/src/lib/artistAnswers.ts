@@ -1,8 +1,8 @@
 import { isUnanswered, type ArtistInfo, type NotesUnanswered } from "@shared/model";
 import { tt } from "@/api";
 import { Lru } from "@/lib/lru";
-import { heardOf, wentUnanswered } from "@/lib/askAgain";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { askOnce, wentUnanswered } from "@/lib/askAgain";
+import { recall } from "@/lib/rememberedAnswers";
 
 /**
  * AN ARTIST'S NOTES AS ASKED (0.18.0): one ask of main shared by every view of an artist, and kept
@@ -39,19 +39,11 @@ function asked(
   key: string,
   ask: () => Promise<ArtistInfo | NotesUnanswered | null>,
 ): Promise<ArtistAnswer> {
-  let unanswered = false;
-  let whole = false;
-  const answer = ask().then((v) => {
-    heardOf(KIND, key, isUnanswered(v) ? "unanswered" : "answered");
-    if (isUnanswered(v)) {
-      // a failed ask, so the notes had stand (lib/rememberedAnswers)
-      unanswered = true;
-      throw new Error("unanswered");
-    }
-    whole = !v?.incomplete;
-    return v;
-  });
-  const p = answeredOrHad(KIND, key, answer).then((info) => ({ info, unanswered, whole }));
+  const p = askOnce(KIND, key, ask).then(({ value, answered, unanswered }) => ({
+    info: value,
+    unanswered,
+    whole: answered && !value?.incomplete,
+  }));
   kept.set(key, p);
   void p.then((a) => {
     if ((!a.whole || a.info == null) && kept.peek(key) === p) kept.delete(key);

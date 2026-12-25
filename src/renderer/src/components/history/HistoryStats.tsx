@@ -11,7 +11,8 @@ import { renderStatsCard } from "@/lib/statsCard";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { TruncatedPair } from "@/components/media/TruncatedPair";
 import { NameLink } from "@/components/media/NameLine";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { openRefInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtDuration } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -546,7 +547,7 @@ function TopList({
   const linked = kind !== "station" && kind !== "preset" && kind !== "playlist";
   const open = (r: TopEntry): void => {
     if (!linked) return;
-    if (kind === "artist") openArtistInLibrary(r.name);
+    if (kind === "artist") void openArtist(r.name);
     else void openRefInLibrary(refOf(kind, r));
   };
   return (
@@ -600,7 +601,6 @@ function TopList({
                   ) : null
                 }
                 subClass="text-dim"
-                sep={FACT_SEP}
               />
               <span className="shrink-0 text-[11px] text-faint tabular-nums">
                 {kind === "station"

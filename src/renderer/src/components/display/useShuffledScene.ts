@@ -18,8 +18,8 @@ export function useShuffledScene(
   chosen: DisplayScene,
   meta: Pick<NowPlayingMeta, "title" | "subtitle" | "album">,
 ): { shuffled: Shuffleable; active: Shuffleable } {
-  const shuffleOrder = useStore((s) => s.settings.displayShuffleOrder ?? "random");
-  const shuffleEvery = useStore((s) => s.settings.displayShuffleEvery ?? 1);
+  const shuffleOrder = useStore((s) => s.settings.displayShuffleOrder);
+  const shuffleEvery = useStore((s) => s.settings.displayShuffleEvery);
   const excludeRaw = useStore((s) => s.settings.displayShuffleExclude);
   const shuffleExclude = excludeRaw ?? DEFAULT_EXCLUDE;
   const trackSig = `${meta.title ?? ""}␟${meta.subtitle ?? ""}␟${meta.album ?? ""}`;

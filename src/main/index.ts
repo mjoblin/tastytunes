@@ -39,8 +39,13 @@ import { getSettings, moveSecrets, updateSettings } from "./data/persist";
 import { LOGIN_ARG, openedAtLogin, startsInTray } from "./app/loginItem";
 import { listeningRecord } from "./data/listeningRecord";
 import { registerIpc } from "./ipc";
+import { removeRetiredFiles } from "./lookups/retiredFiles";
 import { artistPrefetchAfterIndex, startArtistPrefetch } from "./lookups/artistPrefetch";
-import { albumMatchPassAfterIndex, startAlbumMatchPass } from "./lookups/albumMatchPass";
+import {
+  albumMatchPassAfterIndex,
+  albumMatchPassResume,
+  startAlbumMatchPass,
+} from "./lookups/albumMatchPass";
 import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
@@ -104,6 +109,7 @@ if (!gotLock) {
       } catch (e) {
         console.error("the update check couldn't start:", e);
       }
+      removeRetiredFiles();
       // the tokens into the secrets store before any window opens, so none ever receives one
       await moveSecrets();
       denyPermissionsByDefault();
@@ -155,6 +161,7 @@ if (!gotLock) {
         // connects (servers/mcpServer, app/display)
         if (msg.kind === "connection" && msg.state.phase === "connected") {
           mcpBridge.streamerConnected();
+          albumMatchPassResume("streamer");
           void displayStreamerConnected();
         }
         // INDEX AT CONNECT: the media indexes used to

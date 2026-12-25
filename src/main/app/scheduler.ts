@@ -29,6 +29,7 @@ import { errorMessage } from "@shared/guards";
 import type { Schedule } from "@shared/model";
 import type { DeviceManager } from "../device/deviceManager";
 import { remoteStreamers } from "../device/remoteStreamer";
+import { FADE_FLOOR } from "../device/volumeFader";
 import type { StreamerCommand } from "@shared/ipc";
 import { getSettings } from "../data/persist";
 
@@ -170,7 +171,7 @@ async function fireOn(dm: Fireable, s: Schedule): Promise<void> {
   // volume instead of opening the day at full target. Pre-amp mode only —
   // control-bus has no absolute level to ramp.
   const fade = s.volumePercent != null && s.fadeIn !== false && dm.preAmpVolume() != null;
-  if (fade) await dm.command({ type: "setVolumePercent", percent: 1 });
+  if (fade) await dm.command({ type: "setVolumePercent", percent: FADE_FLOOR });
   if (s.presetId != null) {
     await settle(2500);
     // A schedule with its own volume overrides the preset's saved one.

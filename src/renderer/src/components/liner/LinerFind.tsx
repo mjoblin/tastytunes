@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Disc3, UserRound } from "lucide-react";
 import type { MediaIndexPools, MediaNode } from "@shared/model";
 import { FACT_SEP } from "@shared/model";
-import { useStore } from "@/store";
+import { useStore, type LinerHold } from "@/store";
 import { cx } from "@/lib/format";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
+import { fromNode } from "@/lib/mediaRef";
 import { useArtistPicture } from "@/lib/artistPictures";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -15,11 +16,12 @@ import { findInLibrary } from "@/components/library/lenses/libraryFind";
 import { artistLine } from "@/components/library/lenses/ArtistCards";
 
 /**
- * FIND AN ARTIST OR AN ALBUM, FROM LINER NOTES (0.18.0): a field in the screen's header, for
- * reading about another artist without leaving: what is typed finds the library's artists and
- * albums (components/library/lenses/libraryFind, the palette's Liner Notes results' own home), a
- * short list under the field, and a pick holds the screen on it, a step Back retraces. A finger's
- * size on a second screen. The index is read only once something is typed.
+ * FIND AN ARTIST, AN ALBUM OR A TRACK, FROM LINER NOTES (0.18.0; tracks 0.19.0): a field in the
+ * screen's header, for reading about another without leaving: what is typed finds the library's
+ * artists, albums and tracks (components/library/lenses/libraryFind, the palette's Liner Notes
+ * results' own home), a short list under the field, and a pick holds the screen on it, a step Back
+ * retraces. A finger's size on a second screen, where it is the way to a track that isn't playing.
+ * The index is read only once something is typed.
  */
 
 const NO_POOLS: MediaIndexPools[] = [];
@@ -32,7 +34,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
   const index = useLensIndex(pools ?? NO_POOLS);
   const found = useMemo(() => findInLibrary(index, typed), [index, typed]);
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const page = onDisplayPage();
+  const touch = touchSized();
   // a press outside closes the list (the field keeps what was typed)
   useEffect(() => {
     if (!open) return;
@@ -42,18 +44,20 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
     window.addEventListener("pointerdown", away);
     return () => window.removeEventListener("pointerdown", away);
   }, [open]);
-  const pick = (hold: { artist: string } | { album: MediaNode }): void => {
+  const pick = (hold: LinerHold): void => {
     setTyped("");
     setOpen(false);
     (document.activeElement as HTMLElement | null)?.blur();
     setLinerHold(hold);
   };
-  const first = found.artists[0]
-    ? { artist: found.artists[0].name }
-    : found.albums[0]
-      ? { album: found.albums[0] }
-      : null;
-  const any = found.artists.length + found.albums.length > 0;
+  const { artists, albums, tracks } = found;
+  const first: LinerHold | null = artists[0]
+    ? { artist: artists[0].name }
+    : albums[0]
+      ? { album: albums[0] }
+      : tracks[0]
+        ? { track: fromNode(tracks[0]) }
+        : null;
   return (
     <div
       ref={wrap}
@@ -74,10 +78,10 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       }}
     >
       <FilterInput
-        size={page ? "touch" : "md"}
+        size={touch ? "touch" : "md"}
         fill
         counted={false}
-        placeholder="Find an artist or album"
+        placeholder="Find an artist, album or track"
         value={typed}
         onChange={(v) => {
           setTyped(v);
@@ -90,37 +94,50 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       {open && typed.trim() && (
         <div
           role="listbox"
-          aria-label="Artists and albums"
+          aria-label="Artists, albums and tracks"
           data-liner-find-results
           className={cx(
             "absolute top-full z-30 mt-2 max-h-[min(28rem,70vh)] overflow-y-auto rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
             // a screen's the field's own width (a phone's field wraps to the left, and a list
             // hung from its right edge ran off the screen); the window's under the field's right
-            page ? "inset-x-0" : "right-0 w-80",
+            touch ? "inset-x-0" : "right-0 w-80",
           )}
         >
-          {!any ? (
+          {!first ? (
             <div className="px-3 py-2.5 text-[13px] text-dim">
               {pools == null ? "Reading your library" : `Nothing in your library for “${typed}”.`}
             </div>
           ) : (
             <>
-              {found.artists.length > 0 && <Heading>Artists</Heading>}
-              {found.artists.map((a) => (
+              {artists.length > 0 && <Heading>Artists</Heading>}
+              {artists.map((a) => (
                 <ArtistResult
                   key={a.key}
                   artist={a}
-                  page={page}
+                  touch={touch}
                   onPick={() => pick({ artist: a.name })}
                 />
               ))}
-              {found.albums.length > 0 && <Heading>Albums</Heading>}
-              {found.albums.map((a) => (
-                <AlbumResult
+              {albums.length > 0 && <Heading>Albums</Heading>}
+              {albums.map((a) => (
+                <SleeveResult
                   key={`${a.serverUdn ?? ""}|${a.id}`}
-                  album={a}
-                  page={page}
+                  node={a}
+                  album={a.title}
+                  line={[a.artist, a.year?.slice(0, 4)]}
+                  touch={touch}
                   onPick={() => pick({ album: a })}
+                />
+              ))}
+              {tracks.length > 0 && <Heading>Tracks</Heading>}
+              {tracks.map((t) => (
+                <SleeveResult
+                  key={`${t.serverUdn ?? ""}|${t.id}`}
+                  node={t}
+                  album={t.album}
+                  line={[t.artist, t.album]}
+                  touch={touch}
+                  onPick={() => pick({ track: fromNode(t) })}
                 />
               ))}
             </>
@@ -135,19 +152,19 @@ function Heading({ children }: { children: React.ReactNode }): React.JSX.Element
   return <div className="microlabel px-2.5 pb-1 pt-2 text-dim first:pt-1">{children}</div>;
 }
 
-const ROW = (page: boolean): string =>
+const ROW = (touch: boolean): string =>
   cx(
     "flex w-full items-center gap-3 rounded-xl px-2 text-left hover:bg-veil2 [-webkit-tap-highlight-color:transparent]",
-    page ? "h-14" : "h-11",
+    touch ? "h-14" : "h-11",
   );
 
 function ArtistResult({
   artist,
-  page,
+  touch,
   onPick,
 }: {
   artist: LensArtist;
-  page: boolean;
+  touch: boolean;
   onPick(): void;
 }): React.JSX.Element {
   const picture = useArtistPicture(artist.name) ?? artist.artUrl;
@@ -157,7 +174,7 @@ function ArtistResult({
       role="option"
       aria-selected={false}
       onClick={onPick}
-      className={ROW(page)}
+      className={ROW(touch)}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-veil ring-1 ring-edge">
         <ArtImage
@@ -174,13 +191,19 @@ function ArtistResult({
   );
 }
 
-function AlbumResult({
+/** An album or a track, by its sleeve: its title over what tells it apart. */
+function SleeveResult({
+  node,
   album,
-  page,
+  line,
+  touch,
   onPick,
 }: {
-  album: MediaNode;
-  page: boolean;
+  node: MediaNode;
+  /** The album whose cover stands in when the node's own picture fails. */
+  album: string | null | undefined;
+  line: Array<string | null | undefined>;
+  touch: boolean;
   onPick(): void;
 }): React.JSX.Element {
   return (
@@ -189,19 +212,19 @@ function AlbumResult({
       role="option"
       aria-selected={false}
       onClick={onPick}
-      className={ROW(page)}
+      className={ROW(touch)}
     >
       <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-md bg-veil ring-1 ring-edge">
         <ArtImage
-          src={artSrc(album.artUrl, 40, artKeyOf(album))}
-          fallbackArt={{ artist: album.albumArtist ?? album.artist, album: album.title }}
+          src={artSrc(node.artUrl, 40, artKeyOf(node))}
+          fallbackArt={{ artist: node.albumArtist ?? node.artist, album }}
           fallback={<Disc3 size={16} className="text-dim" />}
         />
       </span>
       <span className="min-w-0">
-        <span className="block truncate text-[13.5px] text-ink">{album.title}</span>
+        <span className="block truncate text-[13.5px] text-ink">{node.title}</span>
         <span className="block truncate text-[11.5px] text-faint">
-          {[album.artist, album.year?.slice(0, 4)].filter(Boolean).join(FACT_SEP)}
+          {line.filter(Boolean).join(FACT_SEP)}
         </span>
       </span>
     </button>

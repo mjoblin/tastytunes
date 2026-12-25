@@ -23,6 +23,7 @@
 // switch (whether anything is asked) and Song covers on radio (whether the logo gives way).
 import { join } from "node:path";
 import { app } from "electron";
+import { withoutClosingNote } from "@shared/versionNotes";
 import { registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
 import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
@@ -38,8 +39,6 @@ import { MISS_LIFE_MS, missStands } from "./missLife";
  *  Settings' cache row counts it and clears it. The old file's covers and dated nones move over
  *  on the first read. */
 export const RADIO_COVERS_MAX = 600;
-/** The credits lookup's bar for a search hit (lookups/trackInfo). */
-const MIN_MATCH_SCORE = 75;
 /** Release groups tried for a cover before the song counts as having none. */
 const GROUPS_MAX = 3;
 const FETCH_MS = 10_000;
@@ -90,11 +89,9 @@ export interface MbRecording {
   releases?: MbRelease[];
 }
 
-/** The song without a closing version's note: "Love Story (Taylor's Version)" → "Love Story",
- *  "Something Better [Cydelix Remix]" → "Something Better". A note that opens the title stays. */
-export const withoutVersion = (s: string): string =>
-  s.replace(/\s*[([][^()[\]]*[)\]]\s*$/u, "").trim() || s.trim();
-
+/** A song's cover: an album's, then its own single's, then an EP's. Not the order an album's notes are
+ *  found in (albumInfo rgRank, where an EP comes before a single): there the name is an album's, and
+ *  an EP is nearer one; here it is a song's, and its single is its own. */
 const TYPE_RANK: Record<string, number> = { album: 0, single: 1, ep: 2 };
 const NEVER = new Set(["compilation", "live", "dj-mix", "mixtape/street"]);
 
@@ -108,16 +105,16 @@ const NEVER = new Set(["compilation", "live", "dj-mix", "mixtape/street"]);
 export function coverGroups(recordings: MbRecording[], artist: string, song: string): string[] {
   const lead = looseKey(leadArtist(artist));
   const title = looseKey(song);
-  const bare = looseKey(withoutVersion(song));
+  const bare = looseKey(withoutClosingNote(song));
   // the videos out before the score is judged (mb's hitsWithoutVideos), as the track lookup's
-  const credited = hitsWithoutVideos(recordings, MIN_MATCH_SCORE, (r) => {
+  const credited = hitsWithoutVideos(recordings, (r) => {
     const t = looseKey(r.title);
-    return t === title || looseKey(withoutVersion(r.title)) === bare;
+    return t === title || looseKey(withoutClosingNote(r.title)) === bare;
   }).filter((r) => creditsLead(r["artist-credit"], lead));
   const exact = credited.filter((r) => looseKey(r.title) === title);
   const matched = exact.length
     ? exact
-    : credited.filter((r) => looseKey(withoutVersion(r.title)) === bare);
+    : credited.filter((r) => looseKey(withoutClosingNote(r.title)) === bare);
   const rows: Array<{ id: string; official: number; rank: number; date: string }> = [];
   for (const r of matched) {
     for (const rel of r.releases ?? []) {
@@ -162,7 +159,7 @@ const MIN_GROUP_SCORE = 90;
 export function songGroups(groups: MbReleaseGroup[], artist: string, song: string): string[] {
   const lead = looseKey(leadArtist(artist));
   const title = looseKey(song);
-  const bare = looseKey(withoutVersion(song));
+  const bare = looseKey(withoutClosingNote(song));
   const named = groups.filter(
     (g) =>
       (g.score ?? 0) >= MIN_GROUP_SCORE &&
@@ -172,7 +169,7 @@ export function songGroups(groups: MbReleaseGroup[], artist: string, song: strin
   const exact = named.filter((g) => looseKey(g.title) === title);
   const matched = exact.length
     ? exact
-    : named.filter((g) => looseKey(withoutVersion(g.title)) === bare);
+    : named.filter((g) => looseKey(withoutClosingNote(g.title)) === bare);
   return matched
     .map((g) => ({
       id: g.id,
@@ -230,7 +227,7 @@ async function find(artist: string, song: string, key: string): Promise<string |
   let groups = got.kind === "ok" ? coverGroups(recordingsOf(got.body), artist, song) : [];
   let by = "a recording's record";
   // a version's note the archive's title doesn't carry: asked once more without it
-  const bare = withoutVersion(song);
+  const bare = withoutClosingNote(song);
   if (groups.length === 0 && bare !== song) {
     got = await search(lead, bare);
     if (got.kind === "error") {

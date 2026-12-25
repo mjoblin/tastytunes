@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRowSelection } from "@/components/library/useRowSelection";
-import type { MediaNode } from "@shared/model";
+import type { MediaItemAction, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useNavDrag } from "@/hooks/useNavDrag";
 import { flashNavTarget } from "@/lib/navDrop";
 import type { Lens } from "@/components/library/lensNavigation";
 import type { Crumb } from "@/components/library/libraryPlaces";
-import { awayNotice } from "@/components/library/LibraryAway";
+import { libraryWrite } from "@/components/library/libraryWrite";
 
 // The Library's SELECTION AND DRAG, lifted out of LibraryScreen (2026-09-13,
 // the third lift of the screen's hygiene round, after search mode and the
@@ -38,13 +38,11 @@ export function useLibrarySelection(d: {
   nodeUdn(node: MediaNode): string | null;
   showToast: ReturnType<typeof useStore.getState>["showToast"];
   showNotice(msg: string): void;
-  /** One wording for a queue write that didn't land (the screen's). */
-  queueFailed: string;
   setPlaylistPicker(picker: { node: MediaNode; x: number; y: number } | null): void;
   late: { current: SelectionLate };
 }) {
   const { serverUdn, path, lens, searchMode, atRoot, state, tracks, nodeUdn } = d;
-  const { showToast, showNotice, queueFailed, late } = d;
+  const { showToast, showNotice, late } = d;
   // Multi-select over the visible track rows (2026-08-24): the row grammar
   // from useRowSelection (one home since 2026-09-13) over the listing's ids;
   // ⌘A yields to an open lens, the root and a listing not ready.
@@ -86,45 +84,38 @@ export function useLibrarySelection(d: {
     mode: "now" | "next" | "append" | "replace",
   ): Promise<boolean> => {
     if (chosen.length === 0) return false;
-    // a track from a library that is away: said at once, nothing written (LibraryAway)
-    const away = awayNotice(chosen.map(nodeUdn));
-    if (away) {
-      showNotice(away);
-      return false;
-    }
-    // The undo identity: device-assigned queue ids snapshotted before the
-    // writes — after the re-announce, the added entries are exactly the ids
-    // that were not there. (Play now is deliberately not undoable: its
-    // inverse is not a removal, it would yank the playing track.)
-    const beforeIds = new Set(
-      ((await tt.getSnapshot()).queue?.items ?? []).flatMap((i) => (i.id != null ? [i.id] : [])),
-    );
-    try {
+    let beforeIds: ReadonlySet<number> = new Set();
+    const outcome = await libraryWrite(chosen.map(nodeUdn), showNotice, async () => {
+      // The undo identity: device-assigned queue ids snapshotted before the
+      // writes — after the re-announce, the added entries are exactly the ids
+      // that were not there. (Play now is deliberately not undoable: its
+      // inverse is not a removal, it would yank the playing track.)
+      beforeIds = new Set(
+        ((await tt.getSnapshot()).queue?.items ?? []).flatMap((i) => (i.id != null ? [i.id] : [])),
+      );
+      const add = (n: MediaNode, action: MediaItemAction): Promise<void> =>
+        tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, action);
       if (mode === "now") {
-        await tt.mediaQueueAdd(nodeUdn(chosen[0]) ?? "", chosen[0].id, "PLAY_NOW");
-        for (const n of [...chosen.slice(1)].reverse())
-          await tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, "PLAY_NEXT");
+        await add(chosen[0], "PLAY_NOW");
+        for (const n of chosen.slice(1).reverse()) await add(n, "PLAY_NEXT");
       } else if (mode === "replace") {
         // the album Play button's semantics for a chosen list: the first
         // track replaces the queue and starts, the rest follow in order.
         // Tier 2 like Replace queue — a whole-queue restore is not offered.
-        await tt.mediaQueueAdd(nodeUdn(chosen[0]) ?? "", chosen[0].id, "REPLACE");
-        for (const n of chosen.slice(1)) await tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, "APPEND");
+        await add(chosen[0], "REPLACE");
+        for (const n of chosen.slice(1)) await add(n, "APPEND");
       } else if (mode === "next") {
-        for (const n of [...chosen].reverse())
-          await tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, "PLAY_NEXT");
+        for (const n of [...chosen].reverse()) await add(n, "PLAY_NEXT");
       } else {
-        for (const n of chosen) await tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, "APPEND");
+        for (const n of chosen) await add(n, "APPEND");
       }
-      if (mode === "next" || mode === "append") {
-        showToast({ kind: "success", text: `Added ${chosen.length} tracks to the queue` });
-        void armQueueAddUndo(beforeIds, chosen.length, mode);
-      }
-      return true;
-    } catch {
-      showNotice(queueFailed);
-      return false;
+    });
+    if (outcome !== "ok") return false;
+    if (mode === "next" || mode === "append") {
+      showToast({ kind: "success", text: `Added ${chosen.length} tracks to the queue` });
+      void armQueueAddUndo(beforeIds, chosen.length, mode);
     }
+    return true;
   };
   /** Wait for the re-announce, identify the landed entries by id, and arm
    *  the undo. Skipped honestly when the count is ambiguous (another

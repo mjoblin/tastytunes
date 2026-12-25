@@ -233,7 +233,8 @@ function SheetSlot({
       )}
     >
       {role !== "hidden" && <AmbientArt src={washOn ? (wash ?? null) : null} />}
-      <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]">
+      {/* the home bar's room at the foot, or the controls bar's own where it shows */}
+      <div className="relative h-full flex flex-col pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] has-[[data-page-sheet-bar]]:pb-0">
         {/* a screen that fails closes the sheet, back to the display, not the page gone dark, and
             the page says why (it had vanished without a word); under it, in front, the controls
             bar where this screen has the room (display/sheetBar) */}

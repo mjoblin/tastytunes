@@ -200,7 +200,7 @@ export function ViewOptions({ kind }: { kind: ViewKind }): React.JSX.Element {
         aria-expanded={open}
         data-view-options={kind}
         onClick={() => setOpen(!open)}
-        className="no-drag tip-bottom p-2"
+        className="tip-bottom p-2"
       >
         <SlidersHorizontal size={16} />
       </HeaderChip>

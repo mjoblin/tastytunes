@@ -6,6 +6,8 @@ export interface MenuDeps {
   /** Streamer commands go straight to the DeviceManager (safe no-op offline). */
   command(cmd: StreamerCommand): void;
   toggleMini(): void;
+  /** The main window larger (1), smaller (-1) or at its own size (0). */
+  zoom(by: 1 | -1 | 0): void;
   /** Deliver a MenuCommand to the main window, creating/focusing it first. */
   sendToMain(command: MenuCommand): void;
   /** The renderer's undo-stack top, for the Undo item's label. */
@@ -33,6 +35,8 @@ export const MENU_SCREENS: ReadonlyArray<readonly [screen: string, label: string
   ["recently-played", "History"],
   ["device", "Device"],
 ];
+
+const zoomKey = (key: string): { accelerator: string } => ({ accelerator: `CmdOrCtrl+${key}` });
 
 export function installAppMenu(deps: MenuDeps): void {
   const isMac = process.platform === "darwin";
@@ -193,6 +197,16 @@ export function installAppMenu(deps: MenuDeps): void {
       ...(isMac ? {} : { registerAccelerator: false }),
       click: () => deps.sendToMain({ id: "navForward" }),
     },
+    { type: "separator" },
+    // the main window's own (app/windowZoom), not Electron's roles, which zoom every window of
+    // the app at once, the mini player's fixed size included
+    { id: "menu-zoom-reset", label: "Actual Size", ...zoomKey("0"), click: () => deps.zoom(0) },
+    { id: "menu-zoom-in", label: "Zoom In", ...zoomKey("Plus"), click: () => deps.zoom(1) },
+    // the same key without Shift, and the number pad's
+    { label: "Zoom In", visible: false, ...zoomKey("="), click: () => deps.zoom(1) },
+    { label: "Zoom In", visible: false, ...zoomKey("numadd"), click: () => deps.zoom(1) },
+    { id: "menu-zoom-out", label: "Zoom Out", ...zoomKey("-"), click: () => deps.zoom(-1) },
+    { label: "Zoom Out", visible: false, ...zoomKey("numsub"), click: () => deps.zoom(-1) },
     { type: "separator" },
     { role: "togglefullscreen" },
   ];

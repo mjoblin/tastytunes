@@ -1,4 +1,4 @@
-import { artUrlAt, artUrlResizable, isKeptArt } from "@shared/artUrl";
+import { artTierAt, artUrlAt, artUrlResizable, isKeptArt } from "@shared/artUrl";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /** The cache key, shared with main (the MCP bridge's get_album_art) since 2026-09-14. */
@@ -24,15 +24,13 @@ export function artSrc(url: string | null | undefined, px: number, key?: string)
   // on a second screen's page, a picture the app named comes through its display server (only
   // one a read handed out: /api/picture), at a list's tier when small
   if (onDisplayPage() && (/^https?:\/\//i.test(url) || isKeptArt(url))) {
-    const want = px * 2;
-    const size = want > 480 ? "" : `&size=${want <= 320 ? "thumb" : "card"}`;
-    return `/api/picture?u=${encodeURIComponent(url)}${size}`;
+    const size = artTierAt(px);
+    return `/api/picture?u=${encodeURIComponent(url)}${size ? `&size=${size}` : ""}`;
   }
   if (artUrlResizable(url)) return artUrlAt(url, px);
   if (/^(data|blob|tt-art):/.test(url)) return url;
-  const want = px * 2;
-  if (want > 480) return url;
-  const tier = want <= 320 ? "thumb" : "card";
+  const tier = artTierAt(px);
+  if (!tier) return url;
   if (url.startsWith("/art/")) return `${url}?size=${tier}`;
   return `tt-art://thumb/${tier}/${encodeURIComponent(key ?? url)}?u=${encodeURIComponent(url)}`;
 }

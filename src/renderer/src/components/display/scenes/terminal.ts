@@ -1,5 +1,13 @@
 import { TEMPO_CONFIDENCE_FLOOR, KEY_CONFIDENCE_FLOOR } from "@shared/model";
-import type { Rgb, Scene, SceneFrame, SceneKey, SceneSettingDef, SceneSettings } from "./types";
+import {
+  UPTICK_MEANS,
+  type Rgb,
+  type Scene,
+  type SceneFrame,
+  type SceneKey,
+  type SceneSettingDef,
+  type SceneSettings,
+} from "./types";
 import { easeTowards } from "../clock";
 import { sceneFont } from "../type";
 import { clamp, mix, rgb, rgba, wrap } from "./lib";
@@ -32,6 +40,7 @@ export const TERMINAL_KEY: SceneKey = {
         "Track details, track position, tempo and key, current section, a level meter, loudness.",
     },
     { shows: "A sag of the screen", means: "A kick drum." },
+    { shows: "The screen glowing brighter", means: UPTICK_MEANS },
     {
       shows: "The boot log",
       means: "For a track without lyrics, what was measured about the track.",
@@ -189,6 +198,8 @@ export class Terminal implements Scene {
     this.sag = easeTowards(this.sag, this.sagAim, f.dt, 0.03);
     this.flicker = easeTowards(this.flicker, 0, f.dt, 0.06);
     this.flash = easeTowards(this.flash, 0, f.dt, 0.5);
+    // an uptick swells the phosphor's glow, softly and with no flash
+    const swell = Math.max(this.flash, 0.55 * f.lift);
 
     // THE BOOT LOG, for a track without words (and the first lines for any track)
     if (!this.booted) {
@@ -256,18 +267,18 @@ export class Terminal implements Scene {
     this.scroll = easeTowards(this.scroll, 0, f.dt, 0.07);
 
     // THE SCREEN. Dark, lit a little by the phosphor; on paper, a printout
-    ctx.fillStyle = rgb(P.light ? P.bg : mix(P.bg, phosphor, 0.045 + 0.1 * this.flash));
+    ctx.fillStyle = rgb(P.light ? P.bg : mix(P.bg, phosphor, 0.045 + 0.1 * swell));
     ctx.fillRect(0, 0, w, h);
     const bodyPx = sceneFont(ctx, f, f.mini ? "small" : "body", 400, { mono: true });
     const rowH = bodyPx * 1.55;
     const margin = Math.round(w * 0.05);
     const sagY = this.sag * 2.5;
-    const bright = (1 - 0.1 * this.sag - 0.06 * this.flicker) * (1 + 0.5 * this.flash);
+    const bright = (1 - 0.1 * this.sag - 0.06 * this.flicker) * (1 + 0.5 * swell);
     const glow = !P.light;
     const ink = (alpha: number): string => rgba(phosphor, clamp(alpha * bright));
     if (glow) {
       ctx.shadowColor = rgba(phosphor, 0.55);
-      ctx.shadowBlur = bodyPx * (0.35 + 0.6 * this.flash);
+      ctx.shadowBlur = bodyPx * (0.35 + 0.6 * swell);
     }
     ctx.textBaseline = "alphabetic";
     ctx.textAlign = "start";
@@ -307,7 +318,7 @@ export class Terminal implements Scene {
       ctx.shadowBlur = 0;
       ctx.fillStyle = ink(0.35);
       ctx.fillRect(margin, ruleY, w - 2 * margin, 1);
-      if (glow) ctx.shadowBlur = bodyPx * (0.35 + 0.6 * this.flash);
+      if (glow) ctx.shadowBlur = bodyPx * (0.35 + 0.6 * swell);
       top = ruleY + rowH * 0.6;
     }
 

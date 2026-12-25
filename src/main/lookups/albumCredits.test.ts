@@ -40,6 +40,33 @@ describe("who played on which track", () => {
     expect(grid?.people.some((p) => p.name === "Graham Coxon")).toBe(true);
   });
 
+  it("has only a copy's own disc of a set: its tracks across, and who is on them", () => {
+    const on = (name: string) => [
+      { type: "instrument", attributes: ["guitar"], artist: { id: `id-${name}`, name } },
+    ];
+    const track = (position: number, title: string, name: string) => ({
+      position,
+      number: String(position),
+      title,
+      recording: { id: title, relations: on(name) },
+    });
+    const set = {
+      id: "set",
+      relations: [{ type: "producer", artist: { id: "id-p", name: "Pat Producer" } }],
+      media: [
+        { position: 1, tracks: [track(1, "One", "Ann"), track(2, "Two", "Ann")] },
+        { position: 2, tracks: [track(1, "Three", "Bo")] },
+      ],
+    } as unknown as MbReleaseAnswer;
+    expect(creditGrid(set)?.tracks).toHaveLength(3);
+    const second = creditGrid(set, 2);
+    expect(second?.tracks).toEqual([{ number: "1", title: "Three" }]);
+    expect(second?.people.map((p) => [p.name, p.on.map((c) => c.track)])).toEqual([
+      ["Bo", [0]],
+      ["Pat Producer", [0]],
+    ]);
+  });
+
   it("keeps a solo artist's own credits on their own album", () => {
     // Jeff Buckley's Grace as MusicBrainz answers it (asked 2026-11-30): a person, not a band
     const grace = JSON.parse(

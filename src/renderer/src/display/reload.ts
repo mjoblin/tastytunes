@@ -93,6 +93,32 @@ function sayWaiting(): void {
   document.body.append(line);
 }
 
+/** Why a page failed, in a line for the app's log: the error and where in the page it was thrown,
+ *  without the app's own address. */
+export function failureLine(why: unknown, origin: string): string {
+  const said = why instanceof Error ? `${why.name}: ${why.message}` : String(why);
+  const at =
+    why instanceof Error
+      ? (why.stack ?? "")
+          .split("\n")
+          .map((l) => l.trim())
+          .filter((l) => l && !said.startsWith(l) && !l.startsWith(why.name))
+          .slice(0, 3)
+      : [];
+  return [said, ...at].join(" | ").replaceAll(origin, "");
+}
+
+/** Tells the app, which writes it in its log; sent as the page leaves, so never waited for. */
+function sayWhy(why: unknown): void {
+  void fetch("/api/failed", {
+    method: "POST",
+    keepalive: true,
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", "x-tastytunes": "failed" },
+    body: JSON.stringify({ why: failureLine(why, location.origin).slice(0, 2000) }),
+  }).catch(() => {});
+}
+
 /** Reload the page once the app answers, after its wait (once, however many failures led here). */
 export function reloadSoon(why: unknown): void {
   if (reloading) return;
@@ -107,7 +133,10 @@ export function reloadSoon(why: unknown): void {
         () => true,
         () => false,
       ),
-    reload: () => location.reload(),
+    reload: () => {
+      sayWhy(why);
+      location.reload();
+    },
     waiting: sayWaiting,
   });
 }

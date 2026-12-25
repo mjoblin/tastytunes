@@ -80,6 +80,38 @@ describe("the screens over the page", () => {
     },
   );
 
+  it("draw what plays at the controls bar's start, its cover, title and artist one way to its album", async () => {
+    const { useStore } = await import("@/store");
+    const { PageSheetBar } = await import("./PageSheetBar");
+    const first = useStore.getInitialState();
+    const was = { ...first };
+    const drawn = (at: object): string => {
+      Object.assign(first, { screen: "library", linerHold: null, linerTab: "track" }, at);
+      const html = renderToString(createElement(PageSheetBar));
+      Object.assign(first, was);
+      return /<button[^>]*data-page-sheet-bar-now.*?<\/button>/.exec(html)?.[0] ?? "";
+    };
+    const playing = (metadata: object): object => ({ playState: { state: "play", metadata } });
+    const track = playing({ title: "Alone", artist: "The Mock Artists", album: "Slow Weather" });
+    const off = / disabled=""/;
+
+    const over = drawn(track);
+    expect(over).toContain('aria-label="Open Alone in Liner Notes"');
+    expect(over).toMatch(/data-media-art.*>Alone<.*>The Mock Artists</);
+    expect(over).not.toMatch(off);
+    // Liner Notes on another album, or on the playing one's other tab: still a way to it
+    const notes = { ...track, screen: "liner-notes" };
+    expect(drawn({ ...notes, linerHold: { artist: "Glass Orchard" } })).not.toMatch(off);
+    expect(drawn(notes)).not.toMatch(off);
+    // there already, or a wired input, which has no notes: nowhere to go, drawn all the same
+    expect(drawn({ ...notes, linerTab: "album" })).toMatch(off);
+    const tv = drawn(playing({ class: "md.input", title: "TV" }));
+    expect(tv).toMatch(off);
+    expect(tv).toContain(">TV<");
+    // nothing playing, nothing there
+    expect(drawn({ playState: null, nowPlaying: null })).toBe("");
+  });
+
   it("draw the phone remote top to bottom: its head, its tiles, the volume's dial and the transport", async () => {
     const { PageTransport } = await import("./PageTransport");
     const layers = {

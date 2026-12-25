@@ -496,7 +496,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   // Same metadata gating as the screen's header buttons (no radio, needs artist).
   if (connected && !inStandby) {
     const npMeta = deriveNowPlaying(playState, nowPlaying);
-    if (settings.lyrics && !npMeta.isRadio && npMeta.title && npMeta.subtitle) {
+    if (settings.lyrics && npMeta.track?.artist) {
       cmds.push({
         id: "view:lyrics",
         label: "Lyrics",

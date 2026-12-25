@@ -30,6 +30,7 @@ const features: Features = {
     breath: Float32Array.from([1]),
     cut: Float32Array.from([0.5]),
   },
+  upticks: { at: Float32Array.from([18.3, 28.2]), strength: Float32Array.from([0.4, 1]) },
 };
 
 describe("the analysis's packed formats, read where main reads them", () => {
@@ -41,6 +42,15 @@ describe("the analysis's packed formats, read where main reads them", () => {
     expect(Array.from(back.silences)).toEqual([100, 101.5]);
     expect(back.drops.at[0]).toBeCloseTo(45.5, 1);
     expect(back.drops.buildFrom[0]).toBeCloseTo(40, 1);
+    expect(back.upticks.at[1]).toBeCloseTo(28.2, 1);
+    expect(back.upticks.strength[0]).toBeCloseTo(0.4, 2);
+  });
+
+  it("reads features measured before the upticks were kept as having none", () => {
+    const { upticks: _, ...older } = featuresToStored(features);
+    const back = featuresFromStored({ ...older, version: 16 });
+    expect(back.upticks.at).toHaveLength(0);
+    expect(back.drops.at).toHaveLength(1);
   });
 
   it("round-trips the onsets and the strip", () => {

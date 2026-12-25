@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { albumNotesOut, artistNotesOut } from "../../export/notesOut";
 import { EQ_GAIN_MAX, EQ_GAIN_MIN, brightnessOptions } from "@shared/smoip";
-import { creditNames } from "@shared/model";
 import { getSettings } from "../../data/persist";
 import { fetchArtistInfoForCredit } from "../../lookups/artistInfo";
 import { fetchAlbumInfo } from "../../lookups/albumInfo";
@@ -178,13 +177,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
         const artist = a.artist ?? s.playState?.metadata?.artist ?? null;
         const album = a.album ?? s.playState?.metadata?.album ?? null;
         if (!artist || !album) return err("No album playing — pass artist and album explicitly.");
-        const lead = creditNames(artist)[0];
-        // its lead name's only after a settled miss, never past a search that went unanswered
-        const whole = await fetchAlbumInfo(artist, album, false, true);
-        const info =
-          whole !== null || !lead || lead === artist
-            ? whole
-            : await fetchAlbumInfo(lead, album, false, true);
+        const info = await fetchAlbumInfo(artist, album, false, true);
         if (info === undefined) return err("MusicBrainz didn't answer. Try again in a moment.");
         if (!info)
           return err(

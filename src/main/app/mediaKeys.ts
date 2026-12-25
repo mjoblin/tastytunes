@@ -26,6 +26,12 @@ import { nowPlayingRunning, syncNowPlaying } from "./nowPlaying";
  * unregisterAll and unregister both leave running, and until the app quits it swallows every press
  * of the keys it was given, for the helper and for every other app. So on a Mac nothing is bound
  * while the helper may still come: the shortcuts are for when it is given up on, or isn't there.
+ *
+ * NOR ON LINUX UNDER X11, WHERE BOTH STAND: a desktop that sends the media keys to the player it
+ * shows (GNOME, KDE) holds the keys itself, so the shortcuts don't bind there; a window manager
+ * that does nothing with them leaves them to the shortcuts, which would be the only way left for
+ * them to arrive. X11 gives a key to one holder, so a press never reaches both. Under Wayland,
+ * where nothing says who has a key, the shortcuts are let go as everywhere else.
  */
 
 const KEYS: Array<[string, StreamerCommand]> = [
@@ -41,6 +47,10 @@ let bound = false;
  *  carries them while it is up, the shortcuts otherwise. */
 let system = false;
 
+/** Whether the shortcuts stay bound beside the system's Now Playing (above). */
+const besideTheSystem = (): boolean =>
+  process.platform === "linux" && process.env["XDG_SESSION_TYPE"] === "x11";
+
 /** macOS without the Accessibility permission the keys need (never asks: no dialog). */
 function lacksPermission(): boolean {
   return process.platform === "darwin" && !systemPreferences.isTrustedAccessibilityClient(false);
@@ -51,7 +61,7 @@ export function syncMediaKeys(): void {
   // the system's Now Playing through the helper carries the keys while it is up; it says when it
   // comes up, goes down or is given up on (it couldn't run here), and this runs again then
   system = syncNowPlaying(on, () => syncMediaKeys());
-  if (!on || (system && nowPlayingRunning())) {
+  if (!on || (system && nowPlayingRunning() && !besideTheSystem())) {
     globalShortcut.unregisterAll();
     bound = false;
     return;

@@ -1,12 +1,13 @@
 import { TEMPO_CONFIDENCE_FLOOR } from "@shared/model";
-import type {
-  Rgb,
-  Scene,
-  SceneFrame,
-  SceneKey,
-  SceneRecord,
-  SceneSettingDef,
-  SceneSettings,
+import {
+  UPTICK_MEANS,
+  type Rgb,
+  type Scene,
+  type SceneFrame,
+  type SceneKey,
+  type SceneRecord,
+  type SceneSettingDef,
+  type SceneSettings,
 } from "./types";
 import { easeTowards } from "../clock";
 import { sceneFont } from "../type";
@@ -43,6 +44,7 @@ export const ROLL_KEY: SceneKey = {
     },
     { shows: "A warmer stretch", means: "A chorus." },
     { shows: "A burst of sparks", means: "A drop." },
+    { shows: "The light spreading along the row", means: UPTICK_MEANS },
   ],
   honesty: [
     "A cell is a tenth of a second, so a single hit shows as one bright cell rather than a spike.",
@@ -231,8 +233,10 @@ export class Roll implements Scene {
     if (row > 0) ctx.fillRect(left - 2, top - 2, width + 4, row * pitch);
     ctx.fillRect(left - 2, rowY - 2, Math.max(0, headX - left + 2), rowH + 4);
 
-    // the row being read, lit a little (more in a drop's flash); the beat ticked along it ahead
-    ctx.fillStyle = rgba(P.gold, 0.05 + 0.3 * this.flash);
+    // the row being read, lit a little (more in a drop's flash, and softly in an uptick); the beat
+    // ticked along it ahead
+    const lit = Math.max(this.flash, 0.4 * f.lift);
+    ctx.fillStyle = rgba(P.gold, 0.05 + 0.3 * lit);
     ctx.fillRect(left, rowY, width, rowH);
     if (f.beat && f.beat.confidence >= TEMPO_CONFIDENCE_FLOOR && !f.mini) {
       const period = 60 / f.beat.bpm;
@@ -253,20 +257,22 @@ export class Roll implements Scene {
     }
 
     // THE HEAD: a line of light across the row, pulsing with the beat, flaring in a drop
-    const headW = 2 + 1.5 * this.pulse + 3 * this.flash;
+    const headW = 2 + 1.5 * this.pulse + 3 * lit;
     if (!P.light) {
       ctx.shadowColor = rgba(P.gold, 0.8);
-      ctx.shadowBlur = 10 + 14 * this.pulse + 30 * this.flash;
+      ctx.shadowBlur = 10 + 14 * this.pulse + 30 * lit;
     }
     ctx.fillStyle = rgba(mix(P.gold, P.light ? P.ink : [255, 255, 255], 0.35), 0.95);
     ctx.fillRect(headX - headW / 2, rowY - 4, headW, rowH + 8);
     ctx.shadowBlur = 0;
-    const halo = ctx.createLinearGradient(headX - 36, 0, headX + 36, 0);
+    // an uptick spreads the head's light along the row
+    const spread = 36 + 0.22 * width * f.lift;
+    const halo = ctx.createLinearGradient(headX - spread, 0, headX + spread, 0);
     halo.addColorStop(0, rgba(P.gold, 0));
-    halo.addColorStop(0.5, rgba(P.gold, 0.14 + 0.25 * this.flash));
+    halo.addColorStop(0.5, rgba(P.gold, 0.14 + 0.25 * Math.max(this.flash, f.lift)));
     halo.addColorStop(1, rgba(P.gold, 0));
     ctx.fillStyle = halo;
-    ctx.fillRect(headX - 36, rowY, 72, rowH);
+    ctx.fillRect(headX - spread, rowY, 2 * spread, rowH);
 
     // THE SPARKS: thrown off the head, falling or rising with their lane, gone within a second
     for (let i = this.sparks.length - 1; i >= 0; i--) {

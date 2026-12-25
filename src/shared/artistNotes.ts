@@ -1,5 +1,6 @@
 import type { ArtistInfo } from "./model";
 import { nameKey } from "./keys";
+import { yearOf } from "./dates";
 
 /**
  * AN ARTIST'S FACTS AND THEIR OWN LINKS (0.17.0-rc.5), from two sources: Wikidata where it has
@@ -30,12 +31,6 @@ export interface ArtistNotes {
 }
 
 type Fact = "formed" | "dissolved" | "born" | "died";
-
-/** The year a date string starts with, or null. */
-const yearOf = (date: string | null | undefined): number | null => {
-  const y = /^(\d{4})/.exec(date ?? "")?.[1];
-  return y ? Number(y) : null;
-};
 
 const YEAR = String.raw`(1[5-9]\d\d|20\d\d)`;
 /** Words a summary states each fact's year with, in the same sentence and close after. */

@@ -6,8 +6,10 @@ import {
   discGroups,
   type MediaIndexPools,
   performerLine,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, fmtTime, matchesFilter } from "@/lib/format";
+import { MONO_SEP } from "@/lib/mediaFacts";
 import { useWidth } from "@/hooks/useWidth";
 import { useStore } from "@/store";
 import { scrollToVisible } from "@/lib/scroll";
@@ -20,9 +22,9 @@ import { isAlbumClass } from "@/lib/media";
 import { MediaArt } from "@/components/media/MediaArt";
 import { ArtistArt } from "@/components/media/ArtistArt";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { Chip, GAP_BETWEEN, GAP_WITHIN } from "@/components/chrome/Chrome";
+import { Chip, GAP_BETWEEN, GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { SortChip } from "@/components/controls/SortChip";
-import { letterOf } from "./albumOrder";
+import { letterStartsOf } from "./albumOrder";
 import { ViewOptions } from "./ViewOptions";
 import { usePlayStats } from "@/lib/playStats";
 import { CARD_BADGE_LINE, CardBadge, TrackRow } from "@/components/library/LibraryCards";
@@ -379,6 +381,7 @@ export function ArtistsLens({
   });
   const trackKeys = useListKeys({
     count: visibleTracks.length,
+    picked: selT.size === 0 ? null : (i) => selT.has(nodeKey(visibleTracks[i])),
     onEnter: (i, el) => {
       const t = visibleTracks[i];
       if (t && !trackRowClick(t, keyedEvent(el))) actions.playTrack(t, el);
@@ -423,15 +426,10 @@ export function ArtistsLens({
   useEffect(() => revealAsked(), [shownArtists]);
   // each letter's first artist, by index (a windowed column may not hold the row); in name
   // order only, the rail's letters meaning nothing in another
-  const letterStarts = useMemo(() => {
-    if (sort !== "name") return null;
-    const m = new Map<string, number>();
-    shownArtists.forEach((a, i) => {
-      const l = letterOf(a.name);
-      if (!m.has(l)) m.set(l, i);
-    });
-    return m;
-  }, [shownArtists, sort]);
+  const letterStarts = useMemo(
+    () => (sort === "name" ? letterStartsOf(shownArtists.map((a) => a.name)) : null),
+    [shownArtists, sort],
+  );
   const jumpToLetter = (letter: string): void => {
     const at = letterStarts?.get(letter);
     if (at != null) scrollColTo(at, 0);
@@ -513,7 +511,7 @@ export function ArtistsLens({
           <ViewOptions kind="artists" />
           <SortChip
             sorts={artistSorts}
-            neutral="name"
+            neutral={DEFAULT_SETTINGS.lensArtistsSort}
             value={sort}
             reversed={reversed}
             onChange={(v) => {
@@ -922,7 +920,7 @@ export function ArtistsLens({
                     albumFmt.label,
                   ]
                     .filter(Boolean)
-                    .join(" · ")
+                    .join(MONO_SEP)
                 : looseTracks
                   ? String(looseTracks.length)
                   : undefined,
@@ -954,7 +952,7 @@ export function ArtistsLens({
                   discGroups(albumTracks ?? looseTracks ?? []).map((g, gi) => (
                     <div key={g.disc ?? `d${gi}`}>
                       {g.disc != null && (
-                        <div className="microlabel px-1 pt-3 pb-1" data-disc-divider>
+                        <div className={listHeading("disc")} data-disc-divider>
                           Disc {g.disc}
                         </div>
                       )}

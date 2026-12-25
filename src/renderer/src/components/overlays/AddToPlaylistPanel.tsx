@@ -3,6 +3,7 @@ import { ListOrdered, Plus } from "lucide-react";
 import { type PlaylistItem, playlistFullSentence } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { Field } from "@/components/controls/Field";
 import { cx, fmtTime, matchesFilter } from "@/lib/format";
 import { pushAddToPlaylistUndo, pushCreatePlaylistUndo } from "@/lib/playlists";
 import { PopoverCard } from "@/components/chrome/Overlay";
@@ -106,7 +107,7 @@ export function AddToPlaylistPanel({
       <div className="px-2.5 pt-1 pb-1.5 text-[11px] text-faint truncate">Add “{label}” to…</div>
       {showFilter && (
         <div className="px-1 pb-1.5">
-          <input
+          <Field
             autoFocus
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
@@ -121,7 +122,7 @@ export function AddToPlaylistPanel({
             }}
             placeholder={`Filter ${all.length} playlists`}
             aria-label="Filter playlists"
-            className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-2.5 py-1 text-[12.5px] placeholder:text-faint"
+            className="w-full px-2.5 py-1 text-[12.5px]"
           />
         </div>
       )}
@@ -154,7 +155,7 @@ export function AddToPlaylistPanel({
       <div className="mt-1 pt-1 border-t border-edge">
         {creating ? (
           <div className="p-1">
-            <input
+            <Field
               autoFocus
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -164,7 +165,7 @@ export function AddToPlaylistPanel({
               }}
               placeholder={label}
               aria-label="New playlist name"
-              className="w-full bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2 outline-none px-2.5 py-1 text-[12.5px] placeholder:text-faint"
+              className="w-full px-2.5 py-1 text-[12.5px]"
             />
             <button
               disabled={busy}

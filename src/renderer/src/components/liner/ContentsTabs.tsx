@@ -1,5 +1,5 @@
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { touchSized } from "@/lib/onDisplayPage";
 
 /** One of the screen's tabs. */
 export interface ContentsTab<T extends string> {
@@ -36,14 +36,14 @@ export function ContentsTabs<T extends string>({
   playing: boolean;
   onChange(value: T): void;
 }): React.JSX.Element {
-  const page = onDisplayPage();
+  const touch = touchSized();
   return (
     <div
       className={cx(
         "no-drag flex shrink-0 items-center",
         // the first word stands on the title's left edge where the row wraps under it (a phone);
         // beside the title a hairline parts the two
-        page ? "h-11 -ml-3" : "h-8 -ml-2.5",
+        touch ? "h-11 -ml-3" : "h-8 -ml-2.5",
         "@[540px]:ml-1 @[540px]:before:mr-2 @[540px]:before:h-5 @[540px]:before:w-px @[540px]:before:bg-edge2 @[540px]:before:content-['']",
       )}
     >
@@ -62,7 +62,7 @@ export function ContentsTabs<T extends string>({
             className={cx(
               // no gap between the buttons, so a press between two words still lands on one
               "flex h-full items-center whitespace-nowrap transition-colors",
-              page ? "px-3 motion-safe:active:scale-95" : "px-2.5",
+              touch ? "px-3 motion-safe:active:scale-95" : "px-2.5",
               t.tip && "tip-bottom",
               // dimmed by its color: the button's opacity would fade its tip as well
               t.disabled
@@ -77,7 +77,7 @@ export function ContentsTabs<T extends string>({
               <span
                 className={cx(
                   "font-display font-medium tracking-tight",
-                  page ? "text-[19px]" : "text-[17px]",
+                  touch ? "text-[19px]" : "text-[17px]",
                 )}
               >
                 {t.label}

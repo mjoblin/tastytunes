@@ -1,3 +1,4 @@
+import { listed } from "@shared/listed";
 import { nameKey } from "@shared/keys";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
@@ -227,6 +228,9 @@ export function isHiRes(f: {
  *  collapse in HTML. Shared so the main process's menu reads the same. Not for formatLabel below:
  *  albumFormatChips splits its " · " back into chips. */
 export const FACT_SEP = "\u2002·\u2002";
+/** The same in the monospace face (the microlabels, format lines and readouts), whose own space is
+ *  as wide already; formatLabel's too, which albumFormatChips splits. */
+export const MONO_SEP = " · ";
 
 /** "FLAC · 16/44.1" for lossless (bits/kHz), "MP3 · 320 kbps" for lossy; degrades to what is known. */
 export function formatLabel(f: MediaFormat | undefined | null): string | null {
@@ -235,9 +239,9 @@ export function formatLabel(f: MediaFormat | undefined | null): string | null {
   if (LOSSLESS.has(f.codec)) {
     const detail =
       f.bits && khz ? `${f.bits}/${khz}` : khz ? `${khz} kHz` : f.bits ? `${f.bits}-bit` : null;
-    return detail ? `${f.codec} · ${detail}` : f.codec;
+    return detail ? `${f.codec}${MONO_SEP}${detail}` : f.codec;
   }
-  return f.kbps ? `${f.codec} · ${f.kbps} kbps` : f.codec;
+  return f.kbps ? `${f.codec}${MONO_SEP}${f.kbps} kbps` : f.codec;
 }
 
 /**
@@ -287,9 +291,7 @@ export function performerLine(
     const guests = names.filter((x) => x !== lead);
     if (guests.length > 0) return `${lead} feat. ${guests.join(", ")}`;
   }
-  return names.length === 2
-    ? `${names[0]} & ${names[1]}`
-    : `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}`;
+  return listed(names, { and: "&" });
 }
 
 const VARIOUS = /^(various(\s+artists?)?|va|v\.a\.|verschiedene(\s+interpreten)?|divers)$/i;
@@ -643,19 +645,6 @@ export function fmtBytes(n: number): string {
   if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(n >= 10 * 1024 ** 3 ? 0 : 1)} GB`;
   if (n >= 1024 ** 2) return `${Math.round(n / 1024 ** 2)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
-}
-
-/**
- * The names a credit packs, in order: "A feat. B", "A ft. B", "A & B", "A and B", "A with B",
- * "A, B; C", as a streaming service or a tag writes a credit (0.16.0, lifted from the record's
- * in-library test, its one home since). The whole credit is not among them: a duo's name ("Simon
- * & Garfunkel") splits too, so a caller tries the whole credit first.
- */
-export function creditNames(credit: string): string[] {
-  return credit
-    .split(/\s*(?:,|;|&|\band\b|\bfeat\.?|\bft\.?|\bwith\b)\s*/i)
-    .map((s) => s.trim())
-    .filter(Boolean);
 }
 
 /**
@@ -1040,6 +1029,44 @@ export interface MediaIndexPools {
 
 /** Queue-write verbs of /smoip/queue/add (semantics per vibin's reverse-engineering). */
 export type MediaQueueAction = "REPLACE" | "APPEND" | "PLAY_NEXT" | "PLAY_NOW" | "PLAY_FROM_HERE";
+
+/** What a surface may ask of the queue for one item. An album played from its start or from a
+ *  track is not among them: that is the one path of its own (main/media/albumPlay). */
+export type MediaItemAction = Exclude<MediaQueueAction, "PLAY_FROM_HERE">;
+
+/** Where on an album its play starts: a place on it as it is listed (1 the first), or one of its
+ *  tracks. */
+export type AlbumStart =
+  { place: number } | { track: Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber"> };
+
+/** What came of an album's play: started, with the id it was found under and the track it started
+ *  from (none for a container with no tracks of its own); or not, the album gone from its server
+ *  or the track not on it. */
+export type AlbumPlayed =
+  | { ok: true; id: string; from: { title: string; place: number } | null }
+  | { ok: false; why: "gone" | "no-track"; tracks: number };
+
+/**
+ * The track of an album's own listing a start names, or null. A track is found by its id, else by
+ * its title: an index's track can carry an id of another path to it. Two of one title on an album
+ * are real (a reprise, an intro on each disc), so its disc and place tell them apart.
+ */
+export function albumStart<
+  T extends Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber">,
+>(tracks: readonly T[], from: AlbumStart): T | null {
+  if ("place" in from) return tracks[from.place - 1] ?? null;
+  const { track } = from;
+  const byId = tracks.find((t) => t.id === track.id);
+  if (byId) return byId;
+  const same = tracks.filter((t) => nameKey(t.title) === nameKey(track.title));
+  const placed = same.filter((t) => trackPosition(t) === trackPosition(track));
+  return (
+    placed.find((t) => (t.discNumber ?? 1) === (track.discNumber ?? 1)) ??
+    placed[0] ??
+    same[0] ??
+    null
+  );
+}
 
 /**
  * A container verb over this many tracks asks first, from every surface (the

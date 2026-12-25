@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { nameKey } from "@shared/keys";
 import type { PersonAlbum, TrackInfo } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { creditGroups } from "@/components/notes/NotesText";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { albumNodeOf } from "@/lib/mediaRef";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { PersonLink } from "./PersonLink";
+import { useHeldAsk } from "./useSettledAsk";
 
 /**
  * NAMES THAT LEAD ACROSS THE LIBRARY (0.18.0, Liner Notes step 4): a name in the track's credits
@@ -89,8 +90,8 @@ export function useLeadingNames(
             className="text-left text-[13px] text-dim hover:text-ink transition-colors"
           >
             <span className="text-ink">{a.copy.title}</span>
-            {a.copy.artist ? ` · ${a.copy.artist}` : ""}
-            {a.roles.length ? ` · ${a.roles.join(", ").toLowerCase()}` : ""}
+            {a.copy.artist ? `${FACT_SEP}${a.copy.artist}` : ""}
+            {a.roles.length ? `${FACT_SEP}${a.roles.join(", ").toLowerCase()}` : ""}
           </button>
         ))}
       </div>
@@ -103,27 +104,12 @@ function useAlbumsOfPeople(
   people: ReadonlyArray<{ name: string; id: string | null }>,
   album: string | null,
 ): Record<string, PersonAlbum[]> {
-  const sig = JSON.stringify(people);
-  const [got, setGot] = useState<{ sig: string; across: Record<string, PersonAlbum[]> } | null>(
-    null,
+  // one ask a set of people; none with nobody credited
+  const had = useHeldAsk<Record<string, PersonAlbum[]>>(
+    "albums-of-people",
+    people.length ? JSON.stringify(people) : null,
+    () => tt.albumsOfPeople([...people]),
   );
-  useEffect(() => {
-    if (sig === "[]") return;
-    let live = true;
-    void answeredOrHad(
-      "albums-of-people",
-      sig,
-      tt.albumsOfPeople(JSON.parse(sig) as Array<{ name: string; id: string | null }>),
-    ).then((across) => {
-      if (live) setGot({ sig, across: across ?? {} });
-    });
-    return () => {
-      live = false;
-    };
-  }, [sig]);
-  // had before (lib/rememberedAnswers): drawn at once while asked again
-  const had =
-    got?.sig === sig ? got.across : recall<Record<string, PersonAlbum[]>>("albums-of-people", sig);
   return useMemo(() => {
     if (!had) return {};
     const here = album ? nameKey(album) : null;

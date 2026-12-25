@@ -10,7 +10,7 @@ vi.mock("./mb", async (importOriginal) => ({
   MB: "http://mb.test",
   mbFetch: (url: string, urgent?: boolean) => mbFetch(url, urgent),
 }));
-const { coverGroups, keptAnswer, MISS_LIFE_MS, songGroups, wantedRadioCover, withoutVersion } =
+const { coverGroups, keptAnswer, MISS_LIFE_MS, songGroups, wantedRadioCover } =
   await import("./radioCover");
 const { leadArtist, looseKey } = await import("./leadCredit");
 type Rec = Parameters<typeof coverGroups>[0][number];
@@ -40,13 +40,6 @@ describe("a station's song, read for a cover", () => {
     expect(looseKey("Hey, Soul Sister")).toBe(looseKey("Hey Soul Sister"));
     expect(looseKey("Beyoncé")).toBe(looseKey("Beyonce"));
     expect(looseKey("P!nk")).toBe("pnk");
-  });
-
-  it("sets a closing version's note aside, and keeps one that opens the title", () => {
-    expect(withoutVersion("Love Story (Taylor's Version)")).toBe("Love Story");
-    expect(withoutVersion("Something Better [Cydelix Remix]")).toBe("Something Better");
-    expect(withoutVersion("(You Drive Me) Crazy")).toBe("(You Drive Me) Crazy");
-    expect(withoutVersion("Smooth")).toBe("Smooth");
   });
 
   it("takes the first credited artist", () => {

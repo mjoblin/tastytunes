@@ -1,3 +1,4 @@
+import { cardsHeading } from "@/components/chrome/Chrome";
 import { Disc3, HardDrive, Loader2, Music2, Usb, Users } from "lucide-react";
 import type { MediaServerInfo } from "@shared/model";
 import { tt } from "@/api";
@@ -9,6 +10,7 @@ import { useIndexDoors } from "@/components/library/useIndexDoors";
 import { useDoorArt } from "@/components/library/useDoorArt";
 import { AlbumsArt, ArtistsArt, TracksArt } from "@/components/library/DoorArt";
 import { RecentlyAddedShelf } from "@/components/library/RecentlyAddedShelf";
+import { NewReleasesShelf } from "@/components/library/NewReleasesShelf";
 import { CARD_HOVER, CARD_TRANSITION } from "@/lib/cardHover";
 import { useListKeys } from "@/hooks/useListKeys";
 import { KeyedList } from "@/components/controls/KeyedList";
@@ -225,14 +227,13 @@ export function LibraryRoot({
           }}
         />
       )}
+      <NewReleasesShelf seeAll={() => openLens("releases")} />
       {(["servers", "usb"] as const).map((kind) => {
         const group = shownServers.filter((s) => (kind === "usb") === s.isStreamer);
         if (group.length === 0) return null;
         return (
           <div key={kind}>
-            <div className="microlabel mb-0.5 px-1">
-              {kind === "usb" ? "USB drives" : "Servers"}
-            </div>
+            <div className={cardsHeading("none")}>{kind === "usb" ? "USB drives" : "Servers"}</div>
             <KeyedList
               label={kind === "usb" ? "USB drives" : "Servers"}
               grid

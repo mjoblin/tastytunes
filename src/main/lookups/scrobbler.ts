@@ -10,10 +10,8 @@ import { isListen } from "@shared/model";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
 import { loggedFetch } from "../netlog";
-import { devOverride } from "../app/devOverride";
+import { LB } from "./listenbrainz";
 
-// TASTYTUNES_LB_URL lets test harnesses point submissions at a local server.
-const BASE = devOverride("TASTYTUNES_LB_URL") ?? "https://api.listenbrainz.org";
 const PENDING_MAX = 100;
 
 interface TrackMeta {
@@ -61,12 +59,30 @@ function trackMetadata(meta: TrackMeta): Record<string, unknown> {
   };
 }
 
+/** ListenBrainz's last answer to a listen was no for want of a verified email: a new account's token
+ *  checks out (validate-token) while every listen is refused, which nothing else would say. */
+let emailNeeded = false;
+let hearEmailNeeded: (needed: boolean) => void = () => undefined;
+function setEmailNeeded(needed: boolean): void {
+  if (needed === emailNeeded) return;
+  emailNeeded = needed;
+  hearEmailNeeded(needed);
+}
+
+/** Its own words for it, in a 401: "... your MetaBrainz account does not have a verified email
+ *  address." A 401 for the token says something else. */
+async function refusedForEmail(res: Response): Promise<boolean> {
+  if (res.status !== 401) return false;
+  const said = (await res.json().catch(() => null)) as { error?: unknown } | null;
+  return typeof said?.error === "string" && /verified email/i.test(said.error);
+}
+
 async function post(body: unknown): Promise<boolean> {
   const token = (await getSecret("lbToken")) ?? "";
   // a token this system could not decrypt sends nothing (and reads as unsaved from now on)
   if (!token) return false;
   try {
-    const res = await loggedFetch("listenbrainz", `${BASE}/1/submit-listens`, {
+    const res = await loggedFetch("listenbrainz", `${LB}/1/submit-listens`, {
       method: "POST",
       headers: {
         authorization: `Token ${token}`,
@@ -75,6 +91,8 @@ async function post(body: unknown): Promise<boolean> {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(10_000),
     });
+    if (res.ok) setEmailNeeded(false);
+    else if (await refusedForEmail(res)) setEmailNeeded(true);
     return res.ok;
   } catch {
     return false;
@@ -94,6 +112,11 @@ async function submitListen(listen: Listen): Promise<void> {
     const flushed = await post({ listen_type: "import", payload: batch });
     if (!flushed) pending.push(...batch.slice(-PENDING_MAX));
   }
+}
+
+/** Tells ListenBrainz what is playing now. */
+function announce(meta: TrackMeta): void {
+  void post({ listen_type: "playing_now", payload: [{ track_metadata: trackMetadata(meta) }] });
 }
 
 function playedSecs(t: CurrentTrack): number {
@@ -149,10 +172,7 @@ export const scrobbler = {
         playingSince: null,
         submitted: false,
       };
-      void post({
-        listen_type: "playing_now",
-        payload: [{ track_metadata: trackMetadata(current.meta) }],
-      });
+      announce(current.meta);
     }
 
     if (ps.state === "play") {
@@ -162,6 +182,22 @@ export const scrobbler = {
       this.pause();
     }
     checkThreshold();
+  },
+
+  /** The playing track started over on its own (on repeat, device/playheadWatch): another listen,
+   *  counted from here, once the one before it has been. */
+  playedAgain(): void {
+    if (!current || !enabled()) return;
+    checkThreshold();
+    const now = Date.now();
+    current = {
+      ...current,
+      startedAt: Math.floor(now / 1000),
+      playedMs: 0,
+      playingSince: current.playingSince != null ? now : null,
+      submitted: false,
+    };
+    announce(current.meta);
   },
 
   /** Stop accumulating (pause/stop/disconnect) without forgetting the track. */
@@ -182,6 +218,14 @@ export const scrobbler = {
     current = null;
   },
 
+  /** Whether listens are being refused until the account's email is verified. */
+  emailNeeded: (): boolean => emailNeeded,
+  onEmailNeeded(hear: (needed: boolean) => void): void {
+    hearEmailNeeded = hear;
+  },
+  /** The token changed or went: what was said was of the last one. */
+  forgetEmailNeeded: (): void => setEmailNeeded(false),
+
   /** GET /1/validate-token for the settings UI: the saved token, or one about to be saved
    *  (0.13.0, checked before it is kept). null = network failure. */
   async validateToken(
@@ -190,7 +234,7 @@ export const scrobbler = {
     const token = candidate ?? (await getSecret("lbToken")) ?? "";
     if (!token) return { valid: false, userName: null };
     try {
-      const res = await loggedFetch("listenbrainz", `${BASE}/1/validate-token`, {
+      const res = await loggedFetch("listenbrainz", `${LB}/1/validate-token`, {
         headers: { authorization: `Token ${token}` },
         signal: AbortSignal.timeout(10_000),
       });

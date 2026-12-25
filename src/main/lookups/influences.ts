@@ -1,5 +1,6 @@
 import type { WdRef } from "@shared/model";
 import { isRecord } from "@shared/guards";
+import { isMbid, mbidOf } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { getJson } from "./mb";
 import { commonsThumbs } from "./commons";
@@ -96,10 +97,9 @@ export function peopleIn(body: unknown): Map<string, { mbid: string | null; file
     const id = /\/(Q\d+)$/.exec(String(b.item.value ?? ""))?.[1];
     if (!id) continue;
     const had = out.get(id) ?? { mbid: null, file: null };
-    const mbid = isRecord(b.mbid) ? String(b.mbid.value ?? "") : "";
     const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
     out.set(id, {
-      mbid: had.mbid ?? (/^[0-9a-f-]{36}$/i.test(mbid) ? mbid.toLowerCase() : null),
+      mbid: had.mbid ?? mbidOf(isRecord(b.mbid) ? b.mbid.value : null),
       file: had.file ?? fileOf(img),
     });
   }
@@ -180,7 +180,7 @@ export async function picturesByMbid(
   const out = new Map<string, string | null>();
   const ask: string[] = [];
   for (const m of new Set(mbids.map((x) => x.toLowerCase()))) {
-    if (!/^[0-9a-f-]{36}$/.test(m)) continue;
+    if (!isMbid(m)) continue;
     const kept = peopleByMbid.get(m);
     if (kept && Date.now() - kept.at < PEOPLE_STAND_MS) out.set(m, kept.image);
     else ask.push(m);

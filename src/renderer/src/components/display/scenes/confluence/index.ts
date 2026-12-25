@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import type {
-  Rgb,
-  SceneFrame,
-  SceneKey,
-  SceneSettingDef,
-  SceneSettings,
-  ThreeScene,
+import {
+  UPTICK_MEANS,
+  type Rgb,
+  type SceneFrame,
+  type SceneKey,
+  type SceneSettingDef,
+  type SceneSettings,
+  type ThreeScene,
 } from "../types";
 import { toColor } from "../../three";
 import { clamp, mix, wrap } from "../lib";
@@ -90,6 +91,7 @@ export const CONFLUENCE_KEY: SceneKey = {
     { shows: "A gust across the frame", means: "A snare." },
     { shows: "A flicker at the high wells", means: "A hi-hat." },
     { shows: "Every well spilling over", means: "A drop." },
+    { shows: "Every well running fuller", means: UPTICK_MEANS },
     {
       shows: "The lyrics",
       means:
@@ -275,6 +277,8 @@ export class Confluence implements ThreeScene {
     // a drop's build quickens everything up to the release
     const level = num(this.settings.vigorLevel, 0.5);
     const vigor = 0.8 * level * level * (f.reduced ? 0.6 : 1) * (1 + 0.8 * (f.drop?.build ?? 0));
+    // an uptick: every well runs fuller for as long as it lasts, and its ink rises further
+    const flow = vigor * (1 + 0.7 * f.lift);
     const memory = num(this.settings.memory, 15);
     const aspect = this.w / Math.max(1, this.h);
 
@@ -285,7 +289,7 @@ export class Confluence implements ThreeScene {
     while (this.emitAcc >= 1) {
       this.emitAcc -= 1;
       for (let r = 0; r < 6; r++) {
-        const e = ventFor(r, f.bands[r], vigor, Math.random);
+        const e = ventFor(r, Math.max(f.bands[r], 0.45 * f.lift), flow, Math.random);
         if (!e) continue;
         fluid.splat(
           e.x,
@@ -297,7 +301,7 @@ export class Confluence implements ThreeScene {
           (e.ink / EMIT_HZ) * 12,
         );
       }
-      fluid.splat(0.5, 0.4, 0, LIFT * vigor, 0.03, dark, 0);
+      fluid.splat(0.5, 0.4, 0, LIFT * flow, 0.03, dark, 0);
     }
     // THE DRUMS. A kick puffs a low vent (the stereo image leans it toward the side the sound
     // sits), a hi-hat flickers a high one, a snare sends a gust across the frame from alternating

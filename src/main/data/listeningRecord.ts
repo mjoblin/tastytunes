@@ -573,6 +573,26 @@ export const listeningRecord = {
     }
   },
 
+  /** The playing track started over on its own (on repeat, device/playheadWatch): the play so far
+   *  is one play, and what follows is the next. */
+  playedAgain(): void {
+    if (!current || current.kind === "radio-session" || !getSettings().listeningRecord) return;
+    const { kind, key, payload } = current;
+    const playing = current.playingSince != null;
+    closeCurrent();
+    const now = Date.now();
+    current = {
+      kind,
+      key,
+      startedAt: now,
+      playedMs: 0,
+      playingSince: playing ? now : null,
+      payload,
+    };
+    armFloorTimer();
+    notify?.();
+  },
+
   /** A verb of the app's own started what plays next: a preset recall (bound on
    *  the first play, to the recall's queue or its station) or a playlist
    *  activation (`holdBinding` while its batch still appends). Replaces any

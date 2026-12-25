@@ -1,4 +1,12 @@
-import { ALBUM_KINDS, DISPLAY_TEXT_SIZES, type AppSettings } from "@shared/model";
+import {
+  ALBUM_KINDS,
+  DISPLAY_TEXT_SIZES,
+  RELEASES_BY,
+  RELEASES_SPANS,
+  type AppSettings,
+  type ReleasesBy,
+  type ReleasesSpan,
+} from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
 import { isTouchScreen } from "@/lib/touchScreen";
@@ -38,18 +46,21 @@ const SCENES = {
   displayDrops: (v: unknown) => v === "off" || v === "loose" || v === "normal" || v === "strict",
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
-/** Every setting a screen may keep: the scenes', and the kinds of album Liner Notes' Discography
- *  shows (ArtistRun's chips), which otherwise went back to the app's at its next settings push. */
+/** Every setting a screen may keep: the scenes', the kinds of album Liner Notes' Discography shows
+ *  (ArtistRun's chips) and its lyrics opened whole (TrackLyrics), which otherwise went back to the
+ *  app's at its next settings push. */
 const OWN = {
   ...SCENES,
   linerAlbumKinds: (v: unknown) =>
     Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
+  linerLyricsOpen: isBool,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 
 /** The Library's views on a screen (display/PageLibrary), and the orders each offers there: the
  *  window's own, less those a screen has no facts for (the analysis's and the listening record's). */
-export type LibraryTab = "artists" | "albums";
+export const LIBRARY_TABS = ["artists", "albums", "releases"] as const;
+export type LibraryTab = (typeof LIBRARY_TABS)[number];
 export const LIBRARY_ALBUM_SORTS = ["artist", "title", "added", "year"] as const;
 export const LIBRARY_ARTIST_SORTS = ["name", "added"] as const;
 export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
@@ -75,7 +86,10 @@ const HERE = {
   // off here
   sheetBar: isBool,
   // and its Library's view and orders (display/PageLibrary)
-  libraryTab: (v: unknown) => v === "artists" || v === "albums",
+  libraryTab: (v: unknown) => LIBRARY_TABS.some((t) => t === v),
+  // whose new releases it shows (0.19.0)
+  libraryReleasesBy: (v: unknown) => RELEASES_BY.some((b) => b === v),
+  libraryReleasesSpan: (v: unknown) => RELEASES_SPANS.some((s) => s === v),
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
   // and each view as rows or cards
@@ -83,12 +97,15 @@ const HERE = {
   libraryArtistsView: isView,
   // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
   linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
+  // and the line saying the page can join the Home Screen, put away (display/HomeScreenHint)
+  homeScreenHintHidden: isBool,
   // a key kept without its check here was dropped as it was read back, so the type asks for each
 } as const satisfies Record<keyof Here, (v: unknown) => boolean>;
 export type ListView = "rows" | "cards";
 type Here = {
   lockControls?: boolean;
   linerHintsHidden?: LinerHintId[];
+  homeScreenHintHidden?: boolean;
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
@@ -99,6 +116,8 @@ type Here = {
   /** The controls along the foot of the screens over the page (display/sheetBar). */
   sheetBar?: boolean;
   libraryTab?: LibraryTab;
+  libraryReleasesBy?: ReleasesBy;
+  libraryReleasesSpan?: ReleasesSpan;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
   libraryAlbumsView?: ListView;
@@ -257,6 +276,9 @@ export function keepSheetBar(on: boolean): void {
  *  last chosen here, else Albums by artist and Artists by name, both as cards. */
 export function libraryView(): {
   tab: LibraryTab;
+  /** Whose new releases; null until chosen here. */
+  releasesBy: ReleasesBy | null;
+  releasesSpan: ReleasesSpan;
   albums: LibraryAlbumSort;
   artists: LibraryArtistSort;
   albumsView: ListView;
@@ -265,6 +287,8 @@ export function libraryView(): {
   const h = here();
   return {
     tab: h.libraryTab ?? "albums",
+    releasesBy: h.libraryReleasesBy ?? null,
+    releasesSpan: h.libraryReleasesSpan ?? "month",
     albums: h.libraryAlbumsSort ?? "artist",
     artists: h.libraryArtistsSort ?? "name",
     albumsView: h.libraryAlbumsView ?? "cards",
@@ -277,6 +301,8 @@ export function keepLibraryView(
     Pick<
       Here,
       | "libraryTab"
+      | "libraryReleasesBy"
+      | "libraryReleasesSpan"
       | "libraryAlbumsSort"
       | "libraryArtistsSort"
       | "libraryAlbumsView"
@@ -338,4 +364,14 @@ export function pageHintsHidden(): LinerHintId[] {
 /** Put one away on this screen. */
 export function hidePageHint(id: LinerHintId): void {
   keepHere({ linerHintsHidden: hideHint(here().linerHintsHidden, id) });
+}
+
+/** Whether this screen put away the line about the Home Screen (display/HomeScreenHint). */
+export function homeScreenHintHidden(): boolean {
+  return here().homeScreenHintHidden === true;
+}
+
+/** Put it away on this screen. */
+export function hideHomeScreenHint(): void {
+  keepHere({ homeScreenHintHidden: true });
 }

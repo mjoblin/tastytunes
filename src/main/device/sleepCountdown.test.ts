@@ -18,6 +18,7 @@ function rig(level: number | null = null) {
   const volume = { level };
   const fader = new VolumeFader({
     level: () => volume.level,
+    asleep: () => false,
     write: (percent) => {
       volume.level = percent;
       sent.push(`volume ${percent}`);
@@ -140,6 +141,17 @@ describe("a timer for the end of the track", () => {
     r.sleeper.boundaryCheck(track(1));
     expect(r.sent).toEqual([]);
     r.sleeper.boundaryCheck(track(2));
+    expect(r.sent).toEqual(["pause"]);
+  });
+
+  it("acts as the track starts over on repeat, and never for another track", () => {
+    const r = armed();
+    r.sleeper.boundaryCheck(track(1));
+    r.sleeper.startedOver(track(2));
+    expect(r.sent).toEqual([]);
+    r.sleeper.startedOver(track(1));
+    expect(r.sent).toEqual(["pause"]);
+    r.sleeper.startedOver(track(1));
     expect(r.sent).toEqual(["pause"]);
   });
 

@@ -16,6 +16,7 @@ import {
   askArtist,
   refreshArtist,
 } from "@/lib/artistAnswers";
+import { saidUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
@@ -130,7 +131,7 @@ export function useArtistAbout(
     status: got.info ? "ready" : "none",
     info: got.info,
     partial: !!got.info?.incomplete && !got.retrying,
-    unanswered: got.unanswered && !got.info ? (got.retrying ? "again" : "spent") : null,
+    unanswered: saidUnanswered(got.unanswered && !got.info, got.retrying),
   };
 }
 

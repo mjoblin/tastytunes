@@ -1,6 +1,7 @@
 // THE SEARCH SCREEN'S SCOPE RAIL (moved out of SearchScreen.tsx as it was, 0.16.0's tidy; one scope
 // at a time since one Search): the library's partition once it is the scope, Everything first and
 // then a chip per category with its count, one chosen, and the sort.
+import { DEFAULT_SETTINGS } from "@shared/model";
 import { useStore } from "@/store";
 import { SortChip } from "@/components/controls/SortChip";
 import { Segmented } from "@/components/controls/Segmented";
@@ -99,7 +100,7 @@ export function SearchRail({
           which already sort by them. */}
       <SortChip
         sorts={SEARCH_SORTS}
-        neutral="relevance"
+        neutral={DEFAULT_SETTINGS.searchSort}
         value={sort}
         reversed={sortReversed}
         onChange={(v) => {

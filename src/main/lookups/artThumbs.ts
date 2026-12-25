@@ -2,8 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, nativeImage } from "electron";
-import { thumbKey } from "@shared/artUrl";
-import { USER_AGENT } from "../netlog";
+import { ART_TIERS, thumbKey, type ArtTier } from "@shared/artUrl";
 import { fetchPicture } from "./artFetch";
 import { mediaType } from "@shared/keys";
 
@@ -37,9 +36,6 @@ import { mediaType } from "@shared/keys";
  * the tt-art: protocol (main/index.ts) with a long cache lifetime, so the
  * browser cache answers re-draws without asking main.
  */
-
-export const TIERS = { thumb: 320, card: 480 } as const;
-export type ArtTier = keyof typeof TIERS;
 
 const VERSION = 1; // salted into every id: a format change misses cleanly
 const BUDGET_BYTES = 200 * 1024 * 1024;
@@ -176,9 +172,6 @@ export async function fetchOrigin(
     const got = await fetchPicture(url, trusted, {
       maxBytes: ORIGIN_MAX_BYTES,
       timeoutMs: 20_000,
-      // the app's own User-Agent, as every lookup sends: Wikimedia refuses a generic one (the
-      // artist photos, 2026-10-11), and a media server is none the worse for it
-      headers: { "User-Agent": USER_AGENT },
       logged: false,
     });
     return got ? { raw: got.bytes, type: got.type } : null;
@@ -212,13 +205,13 @@ function makeAll(
     const map = load();
     const img = nativeImage.createFromBuffer(got.raw);
     const made = {} as Record<ArtTier, Made>;
-    for (const tier of Object.keys(TIERS) as ArtTier[]) {
+    for (const tier of Object.keys(ART_TIERS) as ArtTier[]) {
       let bytes = got.raw;
       let type = got.type;
       if (!img.isEmpty()) {
         const { width } = img.getSize();
         const shown =
-          width > TIERS[tier] ? img.resize({ width: TIERS[tier], quality: "good" }) : img;
+          width > ART_TIERS[tier] ? img.resize({ width: ART_TIERS[tier], quality: "good" }) : img;
         bytes = shown.toJPEG(JPEG_QUALITY);
         type = "image/jpeg";
       } else if (bytes.length > PASSTHROUGH_MAX) {

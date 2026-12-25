@@ -12,13 +12,7 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import {
-  type AppSettings,
-  type McpSettings,
-  type Schedule,
-  albumTracksOf,
-  trackPosition,
-} from "@shared/model";
+import { type AppSettings, type McpSettings, type Schedule, albumTracksOf } from "@shared/model";
 import { playlistFullSentence, resumeRun, resumeTarget } from "@shared/model";
 import { playStatsFromRecord } from "../data/playStats";
 import {
@@ -57,6 +51,7 @@ import { sceneTools } from "./mcp/sceneTools";
 import { exportTools } from "./mcp/exportTools";
 import { mediaType, nameKey } from "@shared/keys";
 import { acceptBothForSdk } from "./mcp/accept";
+import { withTodaysNames } from "./mcp/earlierNames";
 import { hostAllowed } from "./hostCheck";
 import { lanAddress } from "./lanAddress";
 
@@ -72,7 +67,7 @@ const INSTRUCTIONS = [
   "Dynamic range, loudness, tempo and key exist only for analyzed tracks, and answers that use them say how many were measured.",
   "Don't replace the queue unless the user asks.",
   "A tool that takes device acts on that streamer, by its name from list_devices, without moving the TastyTunes window; a tool that doesn't acts on the window's streamer, and connect_device is the one tool that moves the window.",
-  "The history tools take local days (YYYY-MM-DD) or a named period.",
+  "The history tools take local days (YYYY-MM-DD) or a named period, and in them device narrows the answer to what that streamer played.",
   "Some editing tools are off until the user turns them on in Settings › Integrations, and an agent that was already connected may need to reconnect to TastyTunes before they appear.",
 ].join(" ");
 
@@ -362,7 +357,7 @@ export class McpBridge {
         void mcpServer.close();
       });
       await mcpServer.connect(transport);
-      await transport.handleRequest(req, res, body);
+      await transport.handleRequest(req, res, withTodaysNames(body));
     } catch (e) {
       this.dm.setMcpStatus(null, `request failed: ${(e as Error).message}`, "warn");
       if (!res.headersSent) {
@@ -439,9 +434,7 @@ export class McpBridge {
       ) ?? albums.find((n) => nameKey(n.title) === nameKey(run.album));
     if (!node) return { reason: `"${run.album}" is not in any library index.` };
     const pool = groups.find((p) => p.udn === node.serverUdn);
-    const tracks = (pool ? albumTracksOf(node, pool) : []).sort(
-      (x, y) => (trackPosition(x) ?? 0) - (trackPosition(y) ?? 0),
-    );
+    const tracks = pool ? albumTracksOf(node, pool) : []; // in album order, disc by disc
     const target = resumeTarget(run, tracks);
     if (!target) return { reason: `"${run.album}" was played to the end.` };
     return { run, node, target, position: tracks.indexOf(target) + 1, total: tracks.length };

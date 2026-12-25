@@ -1,4 +1,5 @@
 import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
+import { mbIdIn } from "@shared/mbid";
 import {
   heldByLater,
   keptMatchFor,
@@ -9,7 +10,7 @@ import {
   type MatchCopy,
   type MatchHow,
 } from "../data/albumMatches";
-import { MB, mbFetch, mbIdIn, type Fetched } from "./mb";
+import { MB, mbFetch, type Fetched } from "./mb";
 import {
   albumSearchTitle,
   albumTitleKey,

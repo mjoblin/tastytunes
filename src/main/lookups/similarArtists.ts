@@ -1,4 +1,5 @@
 import { isRecord } from "@shared/guards";
+import { mbidOf } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { getJson } from "./mb";
 
@@ -33,9 +34,9 @@ export function similarIn(body: unknown, asked: string): SimilarArtist[] {
   const out: SimilarArtist[] = [];
   for (const r of rows) {
     if (!isRecord(r)) continue;
-    const mbid = String(r.artist_mbid ?? "").toLowerCase();
+    const mbid = mbidOf(r.artist_mbid);
     const name = String(r.name ?? "").trim();
-    if (!/^[0-9a-f-]{36}$/.test(mbid) || !name || seen.has(mbid)) continue;
+    if (!mbid || !name || seen.has(mbid)) continue;
     seen.add(mbid);
     out.push({ name, mbid });
     if (out.length >= KEEP) break;
@@ -46,8 +47,8 @@ export function similarIn(body: unknown, asked: string): SimilarArtist[] {
 /** The artists similar to one, by their MusicBrainz id: kept, else asked; null when the service
  *  didn't answer and nothing is kept. */
 export async function similarArtistsOf(mbid: string): Promise<SimilarArtist[] | null> {
-  const id = mbid.toLowerCase();
-  if (!/^[0-9a-f-]{36}$/.test(id)) return [];
+  const id = mbidOf(mbid);
+  if (!id) return [];
   const kept = cache.get(id);
   if (kept && Date.now() - kept.at < STAND_MS) return kept.rows;
   const got = await getJson(

@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from "react";
 import type { ArtistAlbum, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { FACT_SEP } from "@/lib/mediaFacts";
+import { touchSized } from "@/lib/onDisplayPage";
 import { Segmented } from "@/components/controls/Segmented";
 import { artSrc } from "@/lib/artSrc";
 import { useWidth } from "@/hooks/useWidth";
@@ -104,7 +105,7 @@ export function BandChart({
         {!solo && (
           <Segmented<"member" | "instrument">
             className="w-fit"
-            size={onDisplayPage() ? "mid" : "md"}
+            size={touchSized() ? "mid" : "md"}
             value={by}
             onChange={(k) => void saveSettings({ linerBandChartBy: k })}
             options={[
@@ -120,7 +121,11 @@ export function BandChart({
       </div>
       <div className="flex">
         {!solo && (
-          <div className="w-[112px] shrink-0 pr-3" style={{ paddingTop: coversH }}>
+          // as wide as its longest name needs, to a third of the chart
+          <div
+            className="min-w-[112px] max-w-[min(34%,210px)] shrink-0 pr-3"
+            style={{ paddingTop: coversH }}
+          >
             {rows.map((r, i) => (
               <div
                 key={`${r.label}|${i}`}
@@ -411,7 +416,7 @@ function AlbumPeek({
       <span className="flex flex-col gap-0.5">
         <span className="text-[12.5px] font-semibold leading-snug text-ink">{named}</span>
         <span className="text-[11px] text-dim">
-          {[album.year, kind].filter((p) => p != null).join(" · ")}
+          {[album.year, kind].filter((p) => p != null).join(FACT_SEP)}
         </span>
         <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
           {own ? "In your library" : "Not found in your library"}

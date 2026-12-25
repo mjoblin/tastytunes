@@ -162,7 +162,18 @@ export class SleepCountdown {
     const advanced = sleep.trackKey != null && key != null && key !== sleep.trackKey;
     const ended = ps.state === "stop" || ps.state === "no_signal";
     if (!advanced && !ended) this.endUnseen = false;
-    else if (this.endUnseen) this.letGo("its track ended");
+    else this.trackEnded();
+  }
+
+  /** The playing track started over on its own (on repeat, device/playheadWatch): its end came. */
+  startedOver(ps: ZonePlayState | null): void {
+    const sleep = this.sleep;
+    if (!sleep || sleep.minutes != null) return;
+    if (sleep.trackKey == null || sleep.trackKey === sleepTrackKey(ps)) this.trackEnded();
+  }
+
+  private trackEnded(): void {
+    if (this.endUnseen) this.letGo("its track ended");
     else this.fireSleep();
   }
 }

@@ -8,6 +8,7 @@ import {
   type ReleaseScan,
   type TrackOnCopy,
 } from "@shared/model";
+import { listed } from "@shared/listed";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { VerbPill, verbPillButton } from "@/components/chrome/VerbPill";
@@ -16,13 +17,8 @@ import { albumFormatChips, FACT_SEP } from "@/lib/mediaFacts";
 import { artSrc } from "@/lib/artSrc";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { fromNode, refToFavorite, refToPlaylistItem } from "@/lib/mediaRef";
-import {
-  openArtistInLibrary,
-  openRefInLibrary,
-  playAlbumNode,
-  queueRef,
-  saveRefToPreset,
-} from "@/lib/mediaActions";
+import { openRefInLibrary, playAlbumNode, queueRef, saveRefToPreset } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { albumMenuItems } from "@/lib/mediaMenus";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { ArtImage } from "@/components/media/ArtImage";
@@ -461,9 +457,7 @@ function AlbumActions({
     playNext: () => void queueRef(ref, "PLAY_NEXT"),
     append: () => void queueRef(ref, "APPEND"),
     openInLibrary: () => void openRefInLibrary(ref),
-    extraNavVerbs: artist
-      ? [{ label: "Go to artist", run: () => openArtistInLibrary(artist) }]
-      : [],
+    extraNavVerbs: artist ? [{ label: "Go to artist", run: () => void openArtist(artist) }] : [],
     saveToPreset: () => setPresetAt(below(moreBtn.current)),
     addToPlaylist: () => setPlaylistAt(below(moreBtn.current)),
     heart: fav ? { active: hearted, toggle: () => void toggleFavorite(fav) } : undefined,
@@ -566,8 +560,7 @@ function EtchedLine({
     : record?.state.firstYear != null
       ? String(record.state.firstYear)
       : albumYear;
-  const source =
-    known && release?.formats.length ? [...new Set(release.formats)].join(" and ") : null;
+  const source = known && release?.formats.length ? listed([...new Set(release.formats)]) : null;
   const parts = [
     release?.label ?? null,
     known ? (release?.catalog ?? null) : null,

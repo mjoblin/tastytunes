@@ -45,6 +45,7 @@ import type {
   ZoneState,
 } from "@shared/smoip";
 import { discoverStreamers } from "./discovery";
+import { loweredTo } from "@shared/volumeCeiling";
 import { SmoipSocket } from "./smoipSocket";
 import {
   applyFrame,
@@ -77,6 +78,7 @@ import { QueueOps } from "./queueOps";
 import { Collections } from "./collections";
 import { type CommandConnection, openAgain, sendCommand, writesAnything } from "./commandPath";
 import { SleepCountdown } from "./sleepCountdown";
+import { PlayheadWatch } from "./playheadWatch";
 import { TrackNotifier } from "./trackNotifier";
 import { VolumeFader } from "./volumeFader";
 import { LogRepeats } from "./logRepeats";
@@ -128,6 +130,8 @@ export class DeviceManager {
   /** Presets whose last recall came to nothing, until recalled again: the windows' deadPresets,
    *  kept here too for another screen's presets (app/display, shared/litPresets). */
   private deadPresets: number[] = [];
+  /** The streamer they are presets of. */
+  private deadPresetsOn: string | null = null;
   private mcpStatus: McpStatus = { running: false, url: null, error: null };
   private missedSchedule: MissedSchedule | null = null;
   private mediaIndexStatuses: MediaIndexStatus[] = [];
@@ -257,6 +261,7 @@ export class DeviceManager {
     onDead: (id) => {
       listeningRecord.recallCameToNothing(id);
       if (!this.deadPresets.includes(id)) this.deadPresets = [...this.deadPresets, id];
+      this.deadPresetsOn = this.socket?.host ?? null;
       this.push({ kind: "presetRecallDead", id });
     },
   });
@@ -276,6 +281,10 @@ export class DeviceManager {
     this.demo = opts?.demo === true;
     // A recall remembered from one device means nothing on another.
     this.setRecalledPreset(null);
+    // nor does a preset that loaded nothing there: another streamer's preset in its slot wore the
+    // mark, and its lamp stayed dark while it played
+    if (this.deadPresetsOn !== host)
+      for (const id of this.deadPresets.splice(0)) this.push({ kind: "presetDeadCleared", id });
     // A timer armed for one device must never act on another, nor a fade one began (0.16.0-rc.8:
     // a schedule's fade-in went on writing its steps to the streamer switched to)
     if (this.socket && this.socket.host !== host) {
@@ -403,6 +412,7 @@ export class DeviceManager {
   /** The volume fade (sleep fade-out, schedule fade-in), pre-amp mode only; see volumeFader.ts. */
   private readonly fader = new VolumeFader({
     level: () => this.preAmpVolume(),
+    asleep: () => this.cache.systemPower != null && this.cache.systemPower.power !== "ON",
     write: (percent) => this.command({ type: "setVolumePercent", percent }),
     connected: () => this.connection.phase === "connected",
     log: (text) => this.log("info", "sleep", text),
@@ -451,6 +461,9 @@ export class DeviceManager {
     push: (msg) => this.push(msg),
     log: (text) => this.log("info", "sleep", text),
   });
+
+  /** A track on repeat, told from its playhead (device/playheadWatch). */
+  private readonly playhead = new PlayheadWatch();
 
   /** Arm or clear the sleep timer. */
   setSleep(sleep: SleepTimer | null): void {
@@ -751,11 +764,8 @@ export class DeviceManager {
    * louder than the new limit, pull it down to the limit right away.
    */
   enforceVolumeLimit(): void {
-    const limit = getSettings().volumeLimitPercent;
-    const current = this.cache.zoneState?.volume_percent;
-    if (limit != null && current != null && current > limit) {
-      this.fire({ type: "setVolumePercent", percent: limit });
-    }
+    const down = loweredTo(getSettings().volumeLimitPercent, this.cache.zoneState?.volume_percent);
+    if (down != null) this.fire({ type: "setVolumePercent", percent: down });
   }
 
   /**
@@ -842,6 +852,11 @@ export class DeviceManager {
       }
       case "/zone/play_state/position": {
         const position = data as ZonePosition;
+        if (this.playhead.startedOver(this.cache.playState, position.position)) {
+          this.sleeper.startedOver(this.cache.playState);
+          scrobbler.playedAgain();
+          listeningRecord.playedAgain();
+        }
         this.noteHeld();
         return this.push({ kind: "position", data: position });
       }
@@ -861,6 +876,8 @@ export class DeviceManager {
       }
       case "/zone/state": {
         const zoneState = data as ZoneState;
+        // a level set at the streamer ends a running fade, as one set here does (volumeFader)
+        this.fader.heard(this.preAmpVolume());
         this.sourceChanged((data as ZoneState).source);
         this.noteHeld();
         return this.push({ kind: "zoneState", data: zoneState });

@@ -19,8 +19,10 @@ import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useAccentChoice } from "@/hooks/useAccentChoice";
 import { useArtAccent } from "@/hooks/useArtAccent";
+import { DEFAULT_SETTINGS } from "@shared/model";
 import { deriveNowPlaying } from "@/lib/format";
 import { DisplayMode } from "@/components/playback/DisplayMode";
+import { trackInputModality } from "@/lib/inputModality";
 import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
 import {
@@ -37,6 +39,7 @@ import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
+import { openOnOutNow } from "@/lib/newReleases";
 import { useUpright } from "./upright";
 import {
   drawsScenes,
@@ -62,6 +65,7 @@ import { useTouchShown } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
 import { useKeepAwake } from "./useKeepAwake";
 import { AwakeCue, AwakeSetting } from "./PageAwake";
+import { HomeScreenHint } from "./HomeScreenHint";
 import { LeavingCard } from "./leaving";
 import { browserBack, type BrowserBack } from "./browserBack";
 import { overPage, stepsWithin, swipeStep } from "./sheetSwipe";
@@ -133,7 +137,7 @@ const useAppScene = (): DisplayScene =>
       appHeard.add(l);
       return () => appHeard.delete(l);
     },
-    () => appSettings?.displayScene ?? "sleeve",
+    () => appSettings?.displayScene ?? DEFAULT_SETTINGS.displayScene,
   );
 
 function Page(): React.JSX.Element {
@@ -344,7 +348,7 @@ function Page(): React.JSX.Element {
   // the owner's accent, From album art included, as the window wears it (its progress line)
   const artUrl = useStore((s) => deriveNowPlaying(s.playState, s.nowPlaying).artUrl);
   useAccentChoice(settings.accent);
-  useArtAccent(settings.accent === "art" && heard ? (artUrl ?? null) : null, theme);
+  useArtAccent(settings.accent === "art" && heard, artUrl ?? null, theme);
   // a scene for this screen, and its own scene settings: kept in this browser, the app never told
   const appScene = useAppScene();
   const [own, setOwn] = useState<DisplayScene | null>(() => ownSettings().displayScene ?? null);
@@ -420,11 +424,17 @@ function Page(): React.JSX.Element {
           <PageLinerButtons
             shown={shown && !panelOpen}
             onLiner={() => layers.openSheet("liner-notes")}
-            onLibrary={() => layers.openSheet("library")}
+            onLibrary={() => {
+              // its New releases, where it was left on them, on what is out
+              openOnOutNow();
+              layers.openSheet("library");
+            }}
             radio={radioHere}
             onRadio={() => layers.openSheet("radio")}
             list={cornerList}
           />
+          {/* with the buttons, while nothing is open over the page */}
+          <HomeScreenHint shown={shown && layer == null && !linerOpen} />
           {linerOpen && (
             <PageLiner
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner
@@ -493,6 +503,9 @@ document.documentElement.classList.add("display-page");
 // a finger's tap pressed by the page itself, never held back for a second (display/fastTap), and
 // a tap on a tipped thing with no action of its own shows its tip (display/tapTip)
 installFastTap(document, installTapTip().tapped);
+// Tab marks the page as the window marks itself, so its rows of covers and lists take the arrows
+// and a focused thing shows its ring (a laptop, a tablet with a keyboard)
+trackInputModality();
 tt.onPush((msg) => {
   if (msg.kind === "settings") hearApp(msg.settings);
   useStore

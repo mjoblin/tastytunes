@@ -1,4 +1,5 @@
 import { DeviceManager } from "../device/deviceManager";
+import type { AlbumPlayer } from "../media/albumPlay";
 import { McpBridge } from "../servers/mcpServer";
 import { app, webContents } from "electron";
 import { onSavedNotes, onSaveFailedNotice } from "../data/savedFiles";
@@ -40,6 +41,13 @@ export function streamerHost(): string {
   if (conn.phase !== "connected") throw new Error("not connected to a streamer");
   return conn.host;
 }
+
+/** The connected streamer as an album or a favorite is played on it (media/albumPlay). */
+export const streamerPlayer = (): AlbumPlayer => ({
+  host: streamerHost(),
+  ensureAwake: () => deviceManager.ensureAwake(),
+  queueAdd: (udn, id, action, from, opts) => deviceManager.queueAdd(udn, id, action, from, opts),
+});
 
 /** The connected streamer's host, or null: best-effort lookups answer null while the socket
  *  recycles rather than throw. */

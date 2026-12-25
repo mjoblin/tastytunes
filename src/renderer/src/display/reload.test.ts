@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetReloads, reloadWait, reloadWhenUp } from "./reload";
+import { failureLine, forgetReloads, reloadWait, reloadWhenUp } from "./reload";
 
 /** A tab's sessionStorage. */
 const tab = (): Pick<Storage, "getItem" | "setItem" | "removeItem"> => {
@@ -10,6 +10,26 @@ const tab = (): Pick<Storage, "getItem" | "setItem" | "removeItem"> => {
     removeItem: (k) => void m.delete(k),
   };
 };
+
+describe("why a page failed", () => {
+  it("is the error and where it was thrown, without the app's address", () => {
+    const e = new TypeError("undefined is not an object");
+    e.stack = `TypeError: undefined is not an object
+    at PageRadio (http://192.168.1.5:8090/assets/page-x.js:12:34)
+    at b (http://192.168.1.5:8090/assets/page-x.js:1:2)
+    at c (http://192.168.1.5:8090/assets/page-x.js:1:3)
+    at d (http://192.168.1.5:8090/assets/page-x.js:1:4)`;
+    expect(failureLine(e, "http://192.168.1.5:8090")).toBe(
+      "TypeError: undefined is not an object | at PageRadio (/assets/page-x.js:12:34) | at b (/assets/page-x.js:1:2) | at c (/assets/page-x.js:1:3)",
+    );
+    // Safari's stack has no first line of its own
+    e.stack = "PageRadio@http://192.168.1.5:8090/assets/page-x.js:12:34";
+    expect(failureLine(e, "http://192.168.1.5:8090")).toBe(
+      "TypeError: undefined is not an object | PageRadio@/assets/page-x.js:12:34",
+    );
+    expect(failureLine("gone", "http://a")).toBe("gone");
+  });
+});
 
 describe("a page that fails loads again", () => {
   it("waits longer each time it keeps failing, then holds at the longest", () => {

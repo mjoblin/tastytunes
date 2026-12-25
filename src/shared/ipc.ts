@@ -49,6 +49,11 @@ import type {
   DiscoveredDevice,
   DiscTracks,
   Favorite,
+  FavoriteAct,
+  FavoriteActed,
+  FavoriteMedia,
+  AlbumPlayed,
+  AlbumStart,
   FirmwareStatus,
   FrameEntry,
   LogEntry,
@@ -58,7 +63,7 @@ import type {
   MediaIndexPools,
   MediaIndexStatus,
   MediaNode,
-  MediaQueueAction,
+  MediaItemAction,
   MediaSearchAllGroup,
   MediaServerInfo,
   MissedSchedule,
@@ -88,6 +93,9 @@ import type {
   AlbumVersions,
   AlbumOfGroup,
   ArtistAlbum,
+  NewReleases,
+  ReleasesBy,
+  ReleasesSpan,
   ArtistInfluences,
   ArtistTie,
   CreditArtist,
@@ -95,6 +103,7 @@ import type {
   WorkedWith,
   PersonAlbum,
   LineageLine,
+  MemberBands,
   PictureCredit,
   AlbumReleasePick,
   AlbumNotesRef,
@@ -238,6 +247,8 @@ export type PushMessage =
    *  (main/app/windows), which applies it once. */
   | { kind: "menu"; command: MenuCommand; delivery?: number }
   | { kind: "updateState"; state: UpdateState }
+  /** ListenBrainz began or stopped refusing listens for an email not verified; windows only. */
+  | { kind: "lbEmailNeeded"; needed: boolean }
   /** Something the windows should say (a save that failed, data/savedFiles saveFailed). */
   | { kind: "notice"; text: string }
   /** Sent when a request starts (pending) and again when it settles — upsert by id. */
@@ -388,8 +399,8 @@ export interface MediaKeysState {
   on: boolean;
   bound: boolean;
   needsPermission: boolean;
-  /** The Mac's own Now Playing carries the keys (main/app/nowPlaying): no shortcuts, no
-   *  permission, Control Center and a headset's buttons as well. */
+  /** The system's own Now Playing carries the keys (main/app/nowPlaying): no permission, and its
+   *  own buttons as well (the Mac's Control Center, Windows' and a Linux desktop's media controls). */
   system: boolean;
 }
 
@@ -472,6 +483,9 @@ export interface TastyTunesApi {
   fetchLyrics(query: LyricsQuery, force?: boolean): Promise<LyricsResult | null | "unreachable">;
   /** Check the saved ListenBrainz token (null = network failure, not a verdict). */
   lbValidate(): Promise<{ valid: boolean; userName: string | null } | null>;
+  /** Whether ListenBrainz last refused a listen because the account's email isn't verified, though
+   *  its token checks out (main/lookups/scrobbler); pushed as it changes. */
+  lbEmailNeeded(): Promise<boolean>;
   /** The secrets store (0.13.0 round 10, main/data/secrets): what Settings may know of the tokens,
    *  whether each is saved and its last four characters, and whether this system encrypts them. */
   secretsStatus(): Promise<{
@@ -603,12 +617,30 @@ export interface TastyTunesApi {
   /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
    *  NotesUnanswered when MusicBrainz didn't answer. */
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
+  /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
+   *  artists played most, by every artist played or in the library, or by the most popular ones;
+   *  null leaves it to main, which picks the ones that suit. The ones out reach back `span`, 30
+   *  days unsaid. Null with New releases off, NotesUnanswered when ListenBrainz didn't answer. */
+  newReleases(
+    by: ReleasesBy | null,
+    span?: ReleasesSpan | null,
+  ): Promise<NewReleases | NotesUnanswered | null>;
+  /** The popular artists' alone, which say nothing of who is asking: what a second screen the owner
+   *  hasn't allowed is shown. */
+  popularReleases(span?: ReleasesSpan | null): Promise<NewReleases | NotesUnanswered | null>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
+  /** The other bands a band's members are or were in, or a person's own (MusicBrainz, a request a
+   *  member), the library's first, with their pictures; incomplete where a member went unanswered.
+   *  Null with Liner notes off, or none on record. */
+  memberBands(name: string, mbid?: string | null): Promise<MemberBands | NotesUnanswered | null>;
+  /** Who covered the song a recording performs (by the recording's MusicBrainz id), the library's
+   *  first, the shown ones with a picture; null when it couldn't be asked, or Liner notes is off. */
+  songCovers(recording: string): Promise<ArtistTie[] | null>;
   /** Who a shared credit's artist is on the playing album (Liner Notes' Artist tab): the artist and
    *  the others it names, or null for a credit of one artist, one not settled, or Liner notes off. */
   creditArtist(credit: string, album: string | null): Promise<CreditArtist | null>;
@@ -670,11 +702,12 @@ export interface TastyTunesApi {
     | null
   >;
   /** A track's file opened to be read in pieces for the analysis (0.14.0, no size limit): its
-   *  stream's id and declared length, or null when the server wouldn't give it. */
+   *  stream's id and declared length; "unanswered" when the server never answered; null when it
+   *  wouldn't give it. */
   audioStreamOpen(
     serverUdn: string,
     objectId: string,
-  ): Promise<{ id: number; bytes: number | null } | null>;
+  ): Promise<{ id: number; bytes: number | null } | { error: "unanswered" } | null>;
   /** The stream's next piece: bytes, null at the end, or why there are none ("stalled": no byte
    *  arrived for twenty seconds; main/media/audioStream). */
   audioStreamRead(
@@ -734,8 +767,9 @@ export interface TastyTunesApi {
   favoriteAdd(fav: Favorite): Promise<Favorite[]>;
   /** Remove a favorite by its favoriteKey; resolves to the new list. */
   favoriteRemove(key: string): Promise<Favorite[]>;
-  /** Patch a favorite in place (objectId healing after a search resolve). */
-  favoriteUpdate(key: string, patch: Partial<Favorite>): Promise<Favorite[]>;
+  /** A media favorite found, by its id or by its content, and acted on (main/media/favoriteAct);
+   *  its heart holds the id it was found under. A large album rejects as mediaQueueAdd does. */
+  favoriteAct(fav: FavoriteMedia, act: FavoriteAct, confirmLarge?: boolean): Promise<FavoriteActed>;
   /** Stored playlists. Writes return the whole list, like the favorites verbs —
    *  except create, which returns the CREATED playlist: its stored name may
    *  have been uniquified, so reporting the outcome (toast text, an MCP reply
@@ -780,10 +814,19 @@ export interface TastyTunesApi {
   mediaQueueAdd(
     serverUdn: string,
     objectId: string,
-    action: MediaQueueAction,
-    playFromId?: string,
+    action: MediaItemAction,
     confirmLarge?: boolean,
   ): Promise<void>;
+  /** The queue replaced with an album, playing from its first track or the one named
+   *  (main/media/albumPlay): the one way a window plays an album. `titlePath` is the titles that
+   *  lead to it from the server's root, for one no index holds. A large album rejects as
+   *  mediaQueueAdd does. */
+  mediaAlbumPlay(
+    serverUdn: string,
+    objectId: string,
+    opts?: { from?: AlbumStart; titlePath?: string[] },
+    confirmLarge?: boolean,
+  ): Promise<AlbumPlayed>;
   /** Save a browsed item to a preset slot (1-99). */
   mediaPresetSave(serverUdn: string, objectId: string, slot: number): Promise<void>;
   /** What a preset slot last played on the connected streamer, by the listening record: the
@@ -896,6 +939,7 @@ export const IPC = {
   embeddedArt: "tt:embeddedArt",
   fetchLyrics: "tt:fetchLyrics",
   lbValidate: "tt:lbValidate",
+  lbEmailNeeded: "tt:lbEmailNeeded",
   secretsStatus: "tt:secretsStatus",
   keysSaved: "tt:keysSaved",
   setLbToken: "tt:setLbToken",
@@ -931,8 +975,12 @@ export const IPC = {
   soundsLike: "tt:soundsLike",
   albumOfGroup: "tt:albumOfGroup",
   artistAlbums: "tt:artistAlbums",
+  newReleases: "tt:newReleases",
+  popularReleases: "tt:popularReleases",
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
+  memberBands: "tt:memberBands",
+  songCovers: "tt:songCovers",
   creditArtist: "tt:creditArtist",
   libraryArtistIs: "tt:libraryArtistIs",
   albumsOfPeople: "tt:albumsOfPeople",
@@ -966,7 +1014,7 @@ export const IPC = {
   recentsRestore: "tt:recentsRestore",
   favoriteAdd: "tt:favoriteAdd",
   favoriteRemove: "tt:favoriteRemove",
-  favoriteUpdate: "tt:favoriteUpdate",
+  favoriteAct: "tt:favoriteAct",
   playlistCreate: "tt:playlistCreate",
   playlistRename: "tt:playlistRename",
   playlistDelete: "tt:playlistDelete",
@@ -996,6 +1044,7 @@ export const IPC = {
   mediaSearchAll: "tt:mediaSearchAll",
   mediaIndexPools: "tt:mediaIndexPools",
   mediaQueueAdd: "tt:mediaQueueAdd",
+  mediaAlbumPlay: "tt:mediaAlbumPlay",
   mediaPresetSave: "tt:mediaPresetSave",
   presetLastAlbum: "tt:presetLastAlbum",
   contentResolve: "tt:contentResolve",

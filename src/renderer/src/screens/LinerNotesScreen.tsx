@@ -14,9 +14,10 @@ import { ContentsTabs } from "@/components/liner/ContentsTabs";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
+import { trackNames } from "@/lib/linerHold";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
-import { onDisplayPage } from "@/lib/onDisplayPage";
+import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
@@ -43,8 +44,9 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
  * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
- * never reshapes; one with nothing to show is dimmed, its tip saying why: a held album has Album,
- * Artist and Gallery, a held artist Artist and Gallery, a station Track and Gallery alone.
+ * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
+ * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
+ * Gallery alone.
  */
 
 const TAB_LABEL: Record<LinerTab, string> = {
@@ -67,7 +69,7 @@ function tabsOf(subject: LinerSubject, copy: TrackOnCopy | null): LinerTab[] {
     (subject.held === "album" || copy || subject.album)
   )
     tabs.push("album");
-  if (!subject.held) tabs.push("track");
+  if (!subject.held || subject.held === "track") tabs.push("track");
   // a held artist always has their tab, even one named oddly enough to fail the test above
   if (subject.held === "artist" && !tabs.includes("artist")) tabs.unshift("artist");
   // the Gallery in the window alone (0.18.0): a second screen shows it as its own scene, across the
@@ -91,7 +93,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
     return subject.held === "artist"
       ? "Only for an album. Open one from the Discography on the Artist tab."
       : "No album is named.";
-  return "Only for the playing track. The follow button at the top right goes back to it.";
+  return "Only for a track. The follow button at the top right goes back to the one playing.";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
@@ -116,6 +118,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       }),
     [tabs, tab, setLinerTab],
   );
+  const touch = touchSized();
   return (
     <div
       className="@container h-full flex flex-col"
@@ -127,12 +130,12 @@ export function LinerNotesScreen(): React.JSX.Element {
         className={cx(
           "drag-region flex flex-wrap items-center pb-4",
           // on a second screen spaced as every head on the page, in the window as its toolbars
-          onDisplayPage() ? SHEET_HEAD_GAP : GAP_BETWEEN,
+          touch ? SHEET_HEAD_GAP : GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
           // in the window the head as wide as the panel under it (820 px and its gutters), the find
           // ending where the panel does, as a second screen's head does
-          onDisplayPage()
+          touch
             ? cx(SHEET_HEAD_TOP, headerGutterOnPage)
             : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
         )}
@@ -163,10 +166,10 @@ export function LinerNotesScreen(): React.JSX.Element {
           data-liner-header-end
           className={cx(
             "ml-auto flex min-w-0 flex-1 items-center justify-end gap-2",
-            onDisplayPage() ? "basis-60" : "basis-48",
+            touch ? "basis-60" : "basis-48",
           )}
         >
-          <LinerFind className={cx("flex-1", onDisplayPage() ? "max-w-72" : "max-w-56")} />
+          <LinerFind className={cx("flex-1", touch ? "max-w-80" : "max-w-60")} />
           {subject && <FollowMark subject={subject} />}
         </div>
       </header>
@@ -217,13 +220,13 @@ function NothingToFollow(): React.JSX.Element {
  *  the filled mark dim, the last thing played shown. Its words a tip and its label. */
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const page = onDisplayPage();
+  const touch = touchSized();
   // the find's height and corners beside it: a finger's size and round on a second screen
   const mark = cx(
     "grid shrink-0 place-items-center ring-1 tip-bottom tip-end",
-    page ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
+    touch ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
   );
-  const size = page ? 19 : 15;
+  const size = touch ? 19 : 15;
   if (subject.held)
     return (
       <button
@@ -455,14 +458,15 @@ function LocalArtist({ name }: { name: string }): React.JSX.Element {
 /** The screen's sides: the window's gutter, and on a second screen (wider than the window's
  *  column, read from further away) the same column centered, the header over it, rather than the
  *  text stretched to lines too long to read. */
-const gutter = (): string => (onDisplayPage() ? SHEET_COLUMN : "px-8");
+const gutter = (): string => (touchSized() ? SHEET_COLUMN : "px-8");
 /** The header's on a second screen: the column's, with room at the right for the page's close. */
 const headerGutterOnPage = SHEET_HEAD_COLUMN;
 
-/** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist held, or
- *  the music followed. */
+/** A Liner Notes spot's hold, as a key: the album held (its server and id), the artist or the track
+ *  held, or the music followed. */
 function holdKey(hold: LinerHold | null): string {
   if (!hold) return "following";
+  if ("track" in hold) return `track:${trackNames(hold.track)}`;
   return "album" in hold
     ? `album:${hold.album.serverUdn ?? ""}|${hold.album.id}`
     : `artist:${hold.mbid ?? nameKey(hold.artist)}`;

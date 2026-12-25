@@ -9,10 +9,13 @@ import { connectedHost, deviceManager } from "./runtime";
 import { showMainWindow } from "./windows";
 import { NowPlayingBridge } from "./nowPlayingBridge";
 import { helperPath } from "./nowPlayingHelper";
+import { spawnHelper, type StartHelper } from "./nowPlayingLink";
+import { mprisHelper } from "./mpris/player";
 
 /**
  * THE SYSTEM'S NOW PLAYING (0.17.0): with the helper (native/nowplaying in the Mac app's
- * Contents/Helpers, native/nowplaying-win beside the Windows exe), TastyTunes is the system's
+ * Contents/Helpers, native/nowplaying-win beside the Windows exe, and on Linux the app's own
+ * mpris/player over the desktop's message bus), TastyTunes is the system's
  * playing app while the streamer plays one of its own
  * plays, so the media keys, Control Center's buttons and a headset's button control the streamer
  * with no Accessibility permission and no global shortcuts (app/mediaKeys uses this in their place
@@ -30,8 +33,10 @@ import { helperPath } from "./nowPlayingHelper";
 
 const CLAIM_DEMO = process.env["TASTYTUNES_NOWPLAYING_DEMO"] === "1";
 
-function helperFile(): string | null {
-  return helperPath({
+/** The system's side of Now Playing here: the app's own helper program, or on Linux the desktop's
+ *  media controls, spoken by the app itself; null where there is neither. */
+function helper(): StartHelper | null {
+  const file = helperPath({
     packaged: app.isPackaged,
     platform: process.platform,
     env: process.env,
@@ -39,12 +44,15 @@ function helperFile(): string | null {
     execPath: process.execPath,
     exists: existsSync,
   });
+  if (file) return spawnHelper(file);
+  // a development run claims nothing on Linux either: two copies would take the keys from each other
+  return process.platform === "linux" && app.isPackaged ? mprisHelper(process.env) : null;
 }
 
 /** The app's icon, for a play with no sleeve, so the Mac's tile never shows a blank square
- *  (Windows shows the app's own icon there by itself). */
+ *  (Windows and Linux's desktops show the app's own icon there by themselves). */
 function iconFile(): string | null {
-  if (process.platform === "win32") return null;
+  if (process.platform !== "darwin") return null;
   const file = app.isPackaged
     ? join(process.resourcesPath, "icon.icns")
     : join(app.getAppPath(), "build", "icon.png");
@@ -70,6 +78,7 @@ async function sleeveFile(url: string): Promise<string | null> {
       maxBytes: MAX_SLEEVE_BYTES,
       timeoutMs: 8_000,
       logged: false,
+      patient: true,
     });
     if (!picture) return null;
     const dir = join(app.getPath("userData"), "cache", "nowplaying");
@@ -99,11 +108,11 @@ let bridge: NowPlayingBridge | null = null;
  *  up (nowPlayingRunning), and `changed` is called at its hello, when it goes down after one, and
  *  when it is given up on, so the caller binds the keys or lets them go then. */
 export function syncNowPlaying(on: boolean, changed: () => void): boolean {
-  const file = helperFile();
-  if (!file) return false;
+  const start = bridge ? null : helper();
+  if (!bridge && !start) return false;
   if (on && bridge?.gaveUp) return false;
   bridge ??= new NowPlayingBridge({
-    command: { file },
+    helper: start!,
     view: () => {
       const s = deviceManager.streamerNow;
       const c = deviceManager.connectionNow;

@@ -4,6 +4,8 @@
 // feat. Dia Frampton"), so a search by the whole credit can miss a record MusicBrainz has. The
 // lead name finds it, and a record counts only when it credits that artist.
 
+import { creditNames } from "@shared/credits";
+
 /** A MusicBrainz artist credit, one name of it: as written on the record, and the artist's own. */
 export interface MbCredit {
   name?: string;
@@ -21,13 +23,12 @@ export const looseKey = (s: string): string =>
     .replace(/[^\p{L}\p{N}]+/gu, "");
 
 /** The artists a credit names, in its order: "ISOxo, PYRO, ss3bby & Dj Rennessy" → four,
- *  "Sam Fender feat. Olivia Dean" → two. A band whose own name joins names reads as several here:
- *  whether it is one is MusicBrainz's to say (artistInfo creditArtist asks the whole credit first). */
+ *  "Sam Fender feat. Olivia Dean" → two. A lookup may split at a word that can be part of a name
+ *  ("with", "x", "+"), all but "and" (a station writes a band's "&" so), since what it finds is held
+ *  to the credit MusicBrainz has (creditsLead); whether a joined name is one band is MusicBrainz's to
+ *  say too (artistInfo creditArtist asks the whole credit first). */
 export const creditParts = (artist: string): string[] =>
-  artist
-    .split(/\s+(?:feat\.?|ft\.?|featuring|with|x|vs\.?)\s+|\s*[&,+]\s*/iu)
-    .map((s) => s.trim())
-    .filter(Boolean);
+  creditNames(artist, (_left, _right, word) => word !== "and");
 
 /** The first artist a credit names: "Sam Fender feat. Olivia Dean" → "Sam Fender", "Lady
  *  Gaga & Bruno Mars" → "Lady Gaga", "ROSE, Bruno Mars" → "ROSE". A band whose name holds an

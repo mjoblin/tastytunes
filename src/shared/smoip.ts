@@ -1,4 +1,6 @@
 import { nameKey } from "@shared/keys";
+import { mbIdIn } from "./mbid";
+import { isVersionNote } from "./versionNotes";
 // SMOIP ("StreamMagic over IP") wire types, ported from PunyTunes' ts-rs-generated
 // definitions (punytunes/src/types/generated/streammagic_payloads/). u64 fields that
 // ts-rs mapped to bigint are plain numbers here — everything arrives via JSON.parse.
@@ -146,23 +148,11 @@ export function playKindOf(ps: ZonePlayState | null | undefined): PlayKind | nul
 
 /** The MusicBrainz release a disc was found as, from its Cover Art Archive address
  *  (…/release/<id>/…); null for any other picture. */
-export function cdReleaseId(artUrl: string | null | undefined): string | null {
-  const m =
-    /\/release\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:\/|$)/i.exec(
-      artUrl ?? "",
-    );
-  return m ? m[1].toLowerCase() : null;
-}
+export const cdReleaseId = (artUrl: string | null | undefined): string | null =>
+  mbIdIn(artUrl, "release");
 
 /** A name's words, lower-cased: its runs of letters and digits. */
 const wordsOf = (s: string): string[] => s.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-
-/** What follows a song title's " - " when it names a version of the song, whole: "Remastered
- *  2011", "2011 Remaster", "Radio Edit", "Single Version", "Live at Wembley", "Acoustic". Held to
- *  the whole of it, since a station's own line runs to words like "mix" and "live" too ("Today's
- *  Best Mix", "Live and Local"). */
-const VERSION_NOTE =
-  /^(?:(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?|(?:radio|single|album|extended|original|club|clean|explicit|edited)\s+(?:edit|version|mix)|(?:\d{4}\s+)?(?:re)?mix|live(?:\s+(?:at|from|in|on)\b.*)?|acoustic(?:\s+version)?|mono|stereo|demo|instrumental|edit)$/i;
 
 /** A station's ad break as its title says it, the whole of the title: "Advertisement" (The Hits
  *  sends it between songs, the last song's artist standing beside it or none), and its plain
@@ -192,7 +182,7 @@ export function isStationLine(
   if (i <= 0) return false;
   const head = wordsOf(title.slice(0, i));
   if (head.length < name.length || name.some((w, k) => head[k] !== w)) return false;
-  return !VERSION_NOTE.test(title.slice(i + 3).trim());
+  return !isVersionNote(title.slice(i + 3));
 }
 
 /**

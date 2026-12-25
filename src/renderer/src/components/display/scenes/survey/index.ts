@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import type {
-  SceneFrame,
-  SceneKey,
-  SceneRecord,
-  SceneSettingDef,
-  SceneSettings,
-  ThreeScene,
+import {
+  UPTICK_MEANS,
+  type SceneFrame,
+  type SceneKey,
+  type SceneRecord,
+  type SceneSettingDef,
+  type SceneSettings,
+  type ThreeScene,
 } from "../types";
 import { easeTowards } from "../../clock";
 import { PresenceTracker } from "../../presence";
@@ -56,6 +57,7 @@ export const SURVEY_KEY: SceneKey = {
       shows: "Flags",
       means: "The lyrics. The gold one is the line being sung, while older ones fade.",
     },
+    { shows: "The ground brightening from the gold line", means: UPTICK_MEANS },
     { shows: "Shaded stretches of ground", means: "The track's sections, warmer for a chorus." },
     {
       shows: "The weather",
@@ -112,6 +114,7 @@ uniform float uBounds[24];
 uniform float uKinds[25];
 uniform float uBoundCount;
 uniform float uRelease;
+uniform float uLift;
 uniform float uContours;
 uniform float uStep;
 uniform float uSecondsPerUnit;
@@ -162,9 +165,10 @@ void main() {
   ground *= 0.9 + 0.2 * uWeather.y;
   // now: the gold line, and the light it leaves behind
   float ahead = smoothstep(uNowX - 24.0, uNowX + 24.0, vWorld.x);
-  float dusk = mix(1.0, 0.55, ahead);
+  // an uptick lifts the dusk ahead and spreads the now-line's light over the land
+  float dusk = mix(1.0, 0.55 + 0.3 * uLift, ahead);
   ground *= mix(dusk, 1.0, uLight * 0.6);
-  float nowGlow = exp(-abs(vWorld.x - uNowX) * 0.012);
+  float nowGlow = exp(-abs(vWorld.x - uNowX) * (0.012 - 0.008 * uLift));
   ground += uGold * nowGlow * (0.3 + 0.5 * uRelease) * (1.0 - uLight * 0.5);
   float nowLine = 1.0 - smoothstep(1.5, 5.0, abs(vWorld.x - uNowX));
   ground = mix(ground, uGold, nowLine * 0.9);
@@ -235,6 +239,7 @@ export class Survey implements ThreeScene {
         uKinds: { value: new Float32Array(25) },
         uBoundCount: { value: 0 },
         uRelease: { value: 0 },
+        uLift: { value: 0 },
         uCamera: { value: new THREE.Vector3() },
         uWeather: { value: new THREE.Vector4() },
         uFog: { value: new THREE.Color() },
@@ -309,6 +314,7 @@ export class Survey implements ThreeScene {
     (u.uC.value as THREE.Color).copy(toColor(P.accent[2]));
     u.uNowX.value = this.nowX;
     u.uRelease.value = f.drop?.release ?? 0;
+    u.uLift.value = f.lift;
     // the sections, as world x of their edges and a kind per section
     const bounds = u.uBounds.value as Float32Array;
     const kinds = u.uKinds.value as Float32Array;

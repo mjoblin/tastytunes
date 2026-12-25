@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@shared/ipc";
 import { DEFAULT_SETTINGS, playKey } from "@shared/model";
+import { NOT_PLAYING } from "@shared/pageReads";
 import {
   LINE_PICTURES_MAX,
   PLAYLISTS_SENT,
@@ -29,8 +30,8 @@ import {
   READ_WAITING,
   READ_WAITING_ALL,
   VOLUME_RATE,
-  pictureLine,
 } from "./displayServer";
+import { pictureLine } from "./displayPictures";
 
 // the page's files as the server opened them, so a test can see each one closed
 const opened = vi.hoisted((): ReadStream[] => []);
@@ -1111,6 +1112,37 @@ describe("Display on other screens' server", () => {
     expect(plain.bytes.toString("utf8")).toBe("js");
   });
 
+  it("writes why a page failed in the log, a line at a time and only a few", async () => {
+    const { get, logged, server } = await rig({});
+    const say = (why: unknown, headers: Record<string, string> = {}, from = cookie) =>
+      get("/api/failed", {
+        method: "POST",
+        cookie: `${from}; tt_screen=${SCREEN}`,
+        headers: {
+          origin: `http://127.0.0.1:${server.port}`,
+          "x-tastytunes": "failed",
+          "content-type": "application/json",
+          ...headers,
+        },
+        body: JSON.stringify({ why }),
+      });
+    const lines = (): string[] => logged.filter((l) => l.includes("page failed"));
+    expect((await say(`TypeError: no\n\u0007 station ${"x".repeat(900)}`)).status).toBe(200);
+    expect(lines()[0]).toMatch(
+      /^a second screen's page failed and is loading again: TypeError: no station x+$/,
+    );
+    expect(lines()[0].length).toBeLessThan(500);
+    // nothing from a page without the address, another site's, or in another shape
+    expect((await say("a", {}, "tt_display=wrong")).status).toBe(401);
+    expect((await say("a", { origin: "http://elsewhere.example" })).status).toBe(403);
+    expect((await say("a", { "x-tastytunes": "read" })).status).toBe(403);
+    expect((await say({ a: 1 })).status).toBe(400);
+    expect((await say("two")).status).toBe(200);
+    expect((await say("three")).status).toBe(200);
+    expect((await say("four")).status).toBe(429);
+    expect(lines()).toHaveLength(3);
+  });
+
   it("notes the index's album and artist pictures for a page, never a track's own", async () => {
     const pools = [
       {
@@ -1280,14 +1312,14 @@ describe("Display on other screens' server", () => {
     }
   });
 
-  it("looks up lyrics only for the track that is playing", async () => {
+  it("looks up lyrics by address only for the track that is playing, any other's being a read", async () => {
     const { get, asked } = await rig();
     const playing = await get("/api/lyrics?artist=Band&title=Song&album=Record&duration=200", {
       cookie,
     });
     expect(JSON.parse(playing.body)).toEqual({ plain: "words" });
     const other = await get("/api/lyrics?artist=Someone&title=Anything", { cookie });
-    expect(JSON.parse(other.body)).toBeNull();
+    expect(JSON.parse(other.body)).toBe(NOT_PLAYING);
     expect(asked).toEqual(["Band|Song"]);
   });
 
@@ -1470,20 +1502,16 @@ describe("the scenes' analysis on a page", () => {
     const key = "band|record|song|200";
     await get("/api/track?title=Song&artist=Band&album=Record&duration=200", { cookie });
     server.closeScreens();
-    // a page opened afterwards hears of no track asked about before, and is handed nothing by it
+    // a page opened afterwards hears of no track asked about before
     const opened = await live(cookie);
     server.analysisStored(key);
     await new Promise((r) => setTimeout(r, 50));
     expect(opened.more()).not.toContain("event: measured");
-    const asked = await get(`/api/analysis?key=${encodeURIComponent(key)}`, { cookie });
-    expect(JSON.parse(asked.body)).toBeNull();
   });
 
-  it("hands over a stored analysis only by a key it gave out with the playing file", async () => {
+  it("hands over a stored analysis by its key, a track's that isn't playing too", async () => {
     const { get } = await rig();
     const key = encodeURIComponent("band|record|song|200");
-    expect(JSON.parse((await get(`/api/analysis?key=${key}`, { cookie })).body)).toBeNull();
-    await get("/api/track?title=Song&artist=Band&album=Record&duration=200", { cookie });
     expect(JSON.parse((await get(`/api/analysis?key=${key}`, { cookie })).body)).toEqual({
       dr: 9,
     });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Compass } from "lucide-react";
+import { ChevronUp, Compass } from "lucide-react";
 import {
   emptyPlayStats,
   foldPlayEvent,
@@ -22,6 +22,7 @@ import { openAlbumNode, playAlbumNode } from "@/lib/mediaActions";
 import { cx, fmtCount } from "@/lib/format";
 import { scrollToWithContext } from "@/lib/scroll";
 import { Chip, GAP_WITHIN } from "@/components/chrome/Chrome";
+import { COLLAPSED_ROWS, ShowMoreChip, STEP_ROWS } from "@/components/controls/ShowMoreChip";
 import { keyedEvent } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 
@@ -69,10 +70,6 @@ import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
  * in at a threshold — popped by a frame's scroll every time, however the
  * threshold was measured; that is the day this replaced.
  */
-const COLLAPSED_ROWS = 2;
-/** Each ask adds this many rows: a section grows in steps rather than dropping
- *  three hundred albums into the page in one press. */
-const STEP_ROWS = 4;
 
 /** How many rows each section shows, for the session — like the other History choices. */
 let rediscoverMem: Record<string, number> = {};
@@ -580,16 +577,12 @@ function Section({
             // right under it (the card takes z-10 while hovered), so the control
             // keeps its distance — and it is the app's chip, not a text link
             <div className="mt-4 px-1">
-              <Chip
-                onClick={() =>
-                  remaining > 0 ? setRows(rows + STEP_ROWS) : setRows(COLLAPSED_ROWS)
-                }
+              <ShowMoreChip
                 data-rediscover-more={id}
-                className={GAP_WITHIN}
-              >
-                {remaining > 0 ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                {remaining > 0 ? `Show ${fmtCount(step)} more` : "Collapse"}
-              </Chip>
+                more={step}
+                onMore={() => setRows(rows + STEP_ROWS)}
+                onCollapse={() => setRows(COLLAPSED_ROWS)}
+              />
             </div>
           )}
         </>

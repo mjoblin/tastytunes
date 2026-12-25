@@ -7,7 +7,6 @@ import {
   albumKind,
   albumSingles,
   artistAlbums,
-  artistIdIn,
   groupRows,
   libraryArtistIs,
   libraryCopies,
@@ -56,12 +55,6 @@ afterEach(() => {
 });
 
 describe("artistAlbums", () => {
-  it("reads the artist's id from their MusicBrainz link", () => {
-    expect(artistIdIn(`https://musicbrainz.org/artist/${id(1)}`)).toBe(id(1));
-    expect(artistIdIn("https://musicbrainz.org/release-group/x")).toBe(null);
-    expect(artistIdIn(null)).toBe(null);
-  });
-
   it("orders the listing oldest first, an undated album last", () => {
     const rows = groupRows(
       (

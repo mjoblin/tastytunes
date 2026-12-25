@@ -8,9 +8,6 @@
 // read as a miss left "No lyrics found" on a track until the line was toggled
 // off and on. `force` bypasses the cache read for a
 // user-driven refresh; its fresh answer overwrites the entry.
-import { rmSync } from "node:fs";
-import { join } from "node:path";
-import { app } from "electron";
 import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { DiskCache } from "./diskCache";
@@ -25,9 +22,9 @@ const SYNC_TOLERANCE_SECS = 10;
 // Generation 2: v1 predates the plain-only-/get synced upgrade below, so its
 // entries can hold plain-only results for tracks whose synced record was one
 // search away. A cache is a cache — start clean rather than serve those
-// until LRU turnover (the v1 file is removed on first use).
+// until LRU turnover (the v1 file goes with the other retired ones, retiredFiles). The next time
+// this one starts over it raises DiskCache's version instead, in its own file.
 const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX);
-let purgedV1 = false;
 // One request per track at a time: the lyric line, the panel, display mode and a scene's feed
 // each ask for the playing track, and each retries a failure, so they share one answer.
 const asking = new Map<string, Promise<LyricsResult | null | "unreachable">>();
@@ -85,14 +82,6 @@ async function lookUp(
   q: LyricsQuery,
   force: boolean,
 ): Promise<LyricsResult | null | "unreachable"> {
-  if (!purgedV1) {
-    purgedV1 = true;
-    try {
-      rmSync(join(app.getPath("userData"), "cache", "lyrics.json"), { force: true });
-    } catch {
-      // best-effort tidy-up of the generation-1 file
-    }
-  }
   if (!force && cache.has(key)) return cache.get(key) ?? null;
 
   let result: LyricsResult | null = null;

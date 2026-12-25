@@ -190,6 +190,7 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
       isRadio: false,
       badges: ["FLAC", "96 kHz", "24-bit", "4608 kbps", "lossless"],
       disc: null,
+      track: { title: "Opening", artist: "Band", album: "Record" },
     });
   });
 
@@ -295,6 +296,7 @@ describe("deriveNowPlaying: the one merge of play_state and now_playing", () => 
       isRadio: false,
       badges: [],
       disc: null,
+      track: null,
     });
   });
 

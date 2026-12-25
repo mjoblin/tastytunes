@@ -4,6 +4,7 @@ import { cx, fmtTime } from "@/lib/format";
 import { useStore } from "@/store";
 import { playingTrackKey } from "@shared/smoip";
 import { AudioLines } from "lucide-react";
+import { drTone } from "@/lib/drTone";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import {
   absentLine,
@@ -32,7 +33,7 @@ function MeasuringLine({ at }: { at: { ready: number; of: number } }): React.JSX
   );
 }
 
-/** The absent line, with Try again when the file's server stopped sending it (0.14.0). */
+/** The absent line, with Try again when the file's server stopped sending it or never answered. */
 function AbsentLine({
   serverUdn,
   objectId,
@@ -44,7 +45,7 @@ function AbsentLine({
    *  file asks again on its own. */
   onRetry?: () => void;
 }): React.JSX.Element {
-  const isStalled = !!serverUdn && !!objectId && stalled.get(`${serverUdn}|${objectId}`) === true;
+  const isStalled = !!serverUdn && !!objectId && stalled.get(`${serverUdn}|${objectId}`) != null;
   return (
     <div className="flex items-baseline gap-2 text-[11.5px] text-faint" data-waveform-absent>
       <span className="min-w-0">{absentLine(serverUdn, objectId)}</span>
@@ -117,25 +118,12 @@ function fmtDb(v: number): string {
   return Number.isFinite(v) ? `${v.toFixed(1)} dB` : "–";
 }
 
-/** The database-style DR integer; absent rather than wrong when the
- *  procedure declines to speak (silence, sub-floor, clamped). */
-/** The database's traffic-light convention (red = crushed, green = open;
- *  DR14 was the campaign's target), translated into the house palette:
- *  ember for the loudness-war band, the app's own gold for the middle,
- *  sage for a genuinely dynamic master. ONE home for the bands —
- *  the stats badge and Now Playing's format chip both read it. */
-export function drTone(dr: number): { tone: string; word: string } {
-  if (dr <= 7) return { tone: "#bc5a45", word: "compressed" };
-  if (dr <= 13) return { tone: "rgb(var(--gold-rgb))", word: "moderate dynamics" };
-  return { tone: "#6f9a68", word: "dynamic" };
-}
-
 /** WHOSE DR IT IS, SAID IN ITS TIP (0.17.0): Now Playing's DR is the playing track's and an album
  *  page's the album's, the DR database's average of its tracks, so the two can differ (a dynamic
  *  opener over a louder album); the tip names which, the album's with why it can differ. */
 export type DrOf = "track" | "album";
 const drTip = (of: DrOf, word: string, lufs: number | null = null): string =>
-  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? ` · loudness ${fmtLufs(lufs)}` : ""}`;
+  `${of === "track" ? "This track's dynamic range" : "The album's dynamic range, the average of its tracks"}: ${word}${lufs != null ? `${FACT_SEP}loudness ${fmtLufs(lufs)}` : ""}`;
 
 export function DrBadge({
   dr,
@@ -155,7 +143,7 @@ export function DrBadge({
   titled?: boolean;
 }): React.JSX.Element | null {
   if (dr <= 0) return null;
-  const { tone, word } = drTone(dr);
+  const { tone, ink, word } = drTone(dr);
   return (
     <span
       data-tip={titled ? drTip(of, word, lufs) : undefined}
@@ -163,7 +151,7 @@ export function DrBadge({
       // wide tip grows leftward from the badge's right edge and stays inside the row
       className={`rounded px-1 py-px ${className ?? "ml-2.5"}${titled ? " tip-wide tip-bottom tip-end" : ""}`}
       style={{
-        color: tone,
+        color: ink,
         backgroundColor: `color-mix(in srgb, ${tone} 12%, transparent)`,
         boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${tone} 35%, transparent)`,
       }}
@@ -681,14 +669,14 @@ export function DrChip({
   tipEnd?: boolean;
 }): React.JSX.Element | null {
   if (dr <= 0) return null;
-  const { tone, word } = drTone(dr);
+  const { tone, ink, word } = drTone(dr);
   return (
     <span
       className={`badge tip-wide tip-bottom${tipEnd ? " tip-end" : ""}`}
       data-dr-chip
       data-tip={drTip(of, word)}
       style={{
-        color: tone,
+        color: ink,
         borderColor: `color-mix(in srgb, ${tone} 45%, transparent)`,
         backgroundColor: `color-mix(in srgb, ${tone} 10%, transparent)`,
       }}

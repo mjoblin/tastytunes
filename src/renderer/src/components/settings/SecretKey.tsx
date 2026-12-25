@@ -4,6 +4,7 @@ import { tt } from "@/api";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { ConfirmActions, useConfirmPopover } from "@/components/chrome/Confirm";
 import { HeaderChip } from "@/components/chrome/Chrome";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 
 /**
@@ -218,7 +219,7 @@ function SecretKeyDialog({
                 <StepNumber n={2} />
                 <div className="min-w-0 flex-1 space-y-2">
                   <p className="text-[12.5px] leading-snug text-ink">Paste it here.</p>
-                  <input
+                  <Field
                     ref={input}
                     type="password"
                     autoComplete="off"
@@ -234,7 +235,7 @@ function SecretKeyDialog({
                     onKeyDown={(e) => {
                       if (e.key === "Enter") submit();
                     }}
-                    className="w-full bg-bg rounded-lg ring-1 ring-edge px-3 py-1.5 text-[12.5px] font-mono outline-none focus:ring-edge2 placeholder:text-faint disabled:opacity-60"
+                    className="w-full px-3 py-1.5 text-[12.5px] font-mono"
                   />
                 </div>
               </li>

@@ -1,3 +1,5 @@
+import { listed } from "@shared/listed";
+
 /**
  * THE WORDS FOR A LIBRARY THAT IS AWAY (0.17.0): a media server the streamer doesn't list right
  * now (asleep, restarting, unplugged, or gone for good), its index kept. One home, so Settings ›
@@ -11,14 +13,8 @@ const NOT_ON = "not on the network right now";
 export const AWAY_NOW = `${NOT_ON.charAt(0).toUpperCase()}${NOT_ON.slice(1)}.`;
 export const INDEX_KEPT = "Its index is kept and used again when it's back.";
 
-/** "A", "A and B", "A, B and C" (no serial comma in a short list: the writing guide). */
-export function andList(names: readonly string[]): string {
-  if (names.length <= 1) return names[0] ?? "";
-  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-}
-
 const subject = (names: readonly string[]): string =>
-  `${andList(names)} ${names.length === 1 ? "is" : "are"} ${NOT_ON}`;
+  `${listed(names)} ${names.length === 1 ? "is" : "are"} ${NOT_ON}`;
 
 /** The Library's empty state when no library is listed and an index is kept: the condition,
  *  named, rather than "none found". */

@@ -1,4 +1,6 @@
 import type { InvokeMethod, TastyTunesApi } from "./ipc";
+import { isMbid } from "./mbid";
+import { RELEASES_BY, RELEASES_SPANS } from "./model";
 
 /**
  * A SECOND SCREEN'S READS, ONE TABLE (0.18.0): the Liner Notes screen's and the Gallery's questions
@@ -68,11 +70,10 @@ const trackQuery = record({
 /** A library album by its server and id, or the album of the track playing. */
 const albumRef: Check = (v) =>
   record({ album: record({ serverUdn: text, id: text }) })(v) || record({ playing: trackQuery })(v);
-/** A MusicBrainz id (a release group's). */
-const mbid: Check = (v) =>
-  typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 /** Which album its notes are asked of: a copy, or a missing album's release group. */
-const notesRef: Check = (v) => record({ group: mbid })(v) || albumRef(v);
+const notesRef: Check = (v) => record({ group: isMbid })(v) || albumRef(v);
+const releasesBy: Check = (v) => RELEASES_BY.some((b) => b === v);
+const releasesSpan: Check = (v) => RELEASES_SPANS.some((s) => s === v);
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
 /** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
@@ -115,7 +116,7 @@ const ROWS = {
   albumPlaces: { cost: "held", listening: false, refresh: null, args: [albumRef] },
   albumVersions: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   // an album the library doesn't have, by its MusicBrainz release group
-  albumOfGroup: { cost: "counted", listening: false, refresh: null, args: [mbid] },
+  albumOfGroup: { cost: "counted", listening: false, refresh: null, args: [isMbid] },
   albumSingles: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   albumsOfPeople: {
     cost: "counted",
@@ -124,22 +125,35 @@ const ROWS = {
     args: [list(record({ name: text, id: maybe(text) }), MAX_PEOPLE)],
   },
   albumDrMap: { cost: "held", listening: false, refresh: null, args: [] },
-  artistAlbums: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
-  artistBackdrop: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
+  artistAlbums: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  artistBackdrop: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   artistChoices: { cost: "held", listening: false, refresh: null, args: [] },
   artistInfluences: {
     cost: "counted",
     listening: false,
     refresh: null,
-    args: [text, maybe(mbid)],
+    args: [text, maybe(isMbid)],
   },
-  artistLogo: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
+  artistLogo: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  // the lyrics of a track that isn't playing, opened in Liner Notes (0.19.0); the playing one's have
+  // a route of their own, never counted (displayServer /api/lyrics)
+  fetchLyrics: {
+    cost: "counted",
+    listening: false,
+    refresh: 1,
+    args: [
+      record({ artist: text, title: text, album: maybe(text), duration: maybe(finite) }),
+      maybe(flag),
+    ],
+  },
   // never a lookup: a chosen picture, the server's own, a photo already known, or a cover
   artistPictures: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
-  similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(mbid)] },
+  similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  memberBands: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  songCovers: { cost: "counted", listening: false, refresh: null, args: [text] },
   creditArtist: { cost: "counted", listening: false, refresh: null, args: [text, maybe(text)] },
-  libraryArtistIs: { cost: "counted", listening: false, refresh: null, args: [text, mbid] },
+  libraryArtistIs: { cost: "counted", listening: false, refresh: null, args: [text, isMbid] },
   audioLoudMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   audioStatsMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   discogsPressing: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
@@ -153,7 +167,7 @@ const ROWS = {
     cost: "counted",
     listening: false,
     refresh: 1,
-    args: [text, maybe(flag), maybe(mbid)],
+    args: [text, maybe(flag), maybe(isMbid)],
   },
   fetchTrackInfo: {
     cost: "counted",
@@ -168,6 +182,19 @@ const ROWS = {
   listeningYear: { cost: "held", listening: true, refresh: null, args: [year] },
   listeningYears: { cost: "held", listening: true, refresh: null, args: [] },
   mediaIndexPools: { cost: "held", listening: false, refresh: null, args: [], index: true },
+  // the new releases by the artists played are the listening record's; the popular ones anyone's
+  newReleases: {
+    cost: "counted",
+    listening: true,
+    refresh: null,
+    args: [maybe(releasesBy), maybe(releasesSpan)],
+  },
+  popularReleases: {
+    cost: "counted",
+    listening: false,
+    refresh: null,
+    args: [maybe(releasesSpan)],
+  },
   pictureCredit: { cost: "counted", listening: false, refresh: null, args: [text] },
   playStats: { cost: "held", listening: true, refresh: null, args: [] },
   // the station directory, for a second screen's Radio, behind the window's own switch
@@ -187,6 +214,10 @@ const ROWS = {
 export type PageRead = keyof typeof ROWS;
 /** Every row as the readers below take it. */
 const ROW: Record<PageRead, Omit<ReadRow<unknown>, "args"> & { args: readonly Check[] }> = ROWS;
+
+/** What /api/lyrics says of a track that isn't the one playing: its lyrics are a read (fetchLyrics
+ *  above), asked by the page's bridge (display/webBridge). */
+export const NOT_PLAYING = "not-playing";
 
 /** The reads a page may ask. */
 export const PAGE_READS = Object.keys(ROWS) as PageRead[];

@@ -120,7 +120,7 @@ export function MiniPlayer(): React.JSX.Element {
         // one consistent secondary-control treatment across the mini.
         // tip-end: the mute sits by the right edge now, and a centred tip
         // clips against the window (the shell is overflow-hidden).
-        "no-drag tip-top tip-end p-1 ml-0.5 rounded transition-colors",
+        "tip-top tip-end p-1 ml-0.5 rounded transition-colors",
         muted ? "text-gold" : "text-dim hover:text-ink",
       )}
     >
@@ -180,7 +180,7 @@ export function MiniPlayer(): React.JSX.Element {
               {lyricRoom && (
                 <button
                   onClick={() => void tt.showLyrics()}
-                  className="no-drag block w-full text-left mt-0.5 min-h-[14px]"
+                  className="block w-full text-left mt-0.5 min-h-[14px]"
                   tabIndex={-1}
                 >
                   {active && (
@@ -202,7 +202,7 @@ export function MiniPlayer(): React.JSX.Element {
                   void tt.showMain();
                   void tt.toggleMini();
                 }}
-                className="no-drag tip-bottom tip-end p-1 rounded text-faint hover:text-ink transition-colors"
+                className="tip-bottom tip-end p-1 rounded text-faint hover:text-ink transition-colors"
               >
                 <AppWindow size={12} />
               </button>
@@ -211,7 +211,7 @@ export function MiniPlayer(): React.JSX.Element {
                 size={13}
                 label="Close mini player"
                 tip="Close mini player"
-                className="no-drag tip-bottom tip-end"
+                className="tip-bottom tip-end"
               />
             </div>
           </div>
@@ -240,7 +240,7 @@ export function MiniPlayer(): React.JSX.Element {
             <MiniButton enabled={active && t.canPrev} tip="Previous" onClick={t.prev}>
               <SkipBack size={14} />
             </MiniButton>
-            <PlayPauseButton size="compact" className="no-drag" />
+            <PlayPauseButton size="compact" />
             <MiniButton enabled={active && t.canNext} tip="Next" onClick={t.next}>
               <SkipForward size={14} />
             </MiniButton>
@@ -291,7 +291,7 @@ export function MiniPlayer(): React.JSX.Element {
   );
 }
 
-/** The shared secondary-control skin, plus the frameless window's no-drag. */
+/** The shared secondary-control skin, at the mini player's size. */
 function MiniButton({
   children,
   tip,
@@ -304,13 +304,7 @@ function MiniButton({
   onClick(): void;
 }): React.JSX.Element {
   return (
-    <TransportIconButton
-      size="compact"
-      tip={tip}
-      enabled={enabled}
-      className="no-drag"
-      onClick={onClick}
-    >
+    <TransportIconButton size="compact" tip={tip} enabled={enabled} onClick={onClick}>
       {children}
     </TransportIconButton>
   );

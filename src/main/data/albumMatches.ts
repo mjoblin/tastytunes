@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import { sameCopyLength, type AlbumCopy, type MatchHow } from "@shared/model";
+import { isMbid } from "@shared/mbid";
 import { jsonFileStore } from "./jsonStore";
 
 /**
@@ -46,6 +47,10 @@ export interface AlbumMatch {
   /** The copy is this one medium of the release (one disc of a set kept as its own album), by
    *  its position; absent when the copy is the whole release's audio. */
   medium?: number;
+  /** A person's choice alone: the copy's track lengths in seconds, shortest first, which its files
+   *  keep when their tags change, so the choice is found again under the album's new name
+   *  (lookups/choiceFollows). Absent when a track's length was unknown, or from before 0.19.0. */
+  lengths?: number[];
 }
 
 /** The matcher's version, raised when it learns to find what it couldn't (2: an ISRC's releases
@@ -72,16 +77,15 @@ const HOWS = new Set<MatchHow>([
   "chosen",
   "none",
 ]);
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 export function isAlbumMatch(v: unknown): v is AlbumMatch {
   if (!isRecord(v)) return false;
-  const { release, how, at, chosen, secs, untagged, medium } = v;
+  const { release, how, at, chosen, secs, untagged, medium, lengths } = v;
   return (
-    (release === null || (typeof release === "string" && MBID.test(release))) &&
+    (release === null || isMbid(release)) &&
     typeof how === "string" &&
     HOWS.has(how as MatchHow) &&
     typeof at === "number" &&
@@ -90,6 +94,8 @@ export function isAlbumMatch(v: unknown): v is AlbumMatch {
     (secs === undefined || secs === null || typeof secs === "number") &&
     (untagged === undefined || untagged === true) &&
     (medium === undefined || (Number.isInteger(medium) && (medium as number) > 0)) &&
+    (lengths === undefined ||
+      (Array.isArray(lengths) && lengths.every((n) => typeof n === "number"))) &&
     (how === "none") === (release === null)
   );
 }
@@ -164,6 +170,32 @@ export function heldByLater(copy: Pick<MatchCopy, "key">): boolean {
 /** Every match kept. */
 export function allMatches(): AlbumMatch[] {
   return Object.values(store.get()).flatMap(listOf);
+}
+
+/** Every match a person chose, with the key it is kept under. */
+export function allChoices(): Array<{ key: string; match: AlbumMatch }> {
+  return Object.entries(store.get()).flatMap(([key, e]) =>
+    listOf(e).flatMap((match) => (match.chosen ? [{ key, match }] : [])),
+  );
+}
+
+/** A person's choice kept as `to`'s instead of the copy it was made for, whose tags have changed.
+ *  In one write, so it is never under both or neither. Whether it moved. */
+export function moveChoice(from: { key: string; match: AlbumMatch }, to: MatchCopy): boolean {
+  if (heldByLater(to)) return false;
+  const all = store.get();
+  const left = listOf(all[from.key]).filter((m) => m !== from.match);
+  const there = (from.key === to.key ? left : listOf(all[to.key])).filter(
+    (m) => !sameCopyLength(m.secs, to),
+  );
+  const { [from.key]: _was, ...others } = all;
+  const entry = (list: AlbumMatch[]): Entry => (list.length === 1 ? list[0] : list);
+  store.set({
+    ...others,
+    ...(left.length > 0 ? { [from.key]: entry(left) } : {}),
+    [to.key]: entry([...there, { ...from.match, secs: to.secs }]),
+  });
+  return true;
 }
 
 /** Keeps a copy's match, with the copy's length; one a person chose stands against any that isn't

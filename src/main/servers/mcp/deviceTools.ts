@@ -12,9 +12,11 @@ import {
   defineTool,
   rowIds,
   acted,
+  itemReached,
   trackMoved,
   streamerHostOf,
   DEVICE_ARG,
+  PRESET_ARG,
 } from "./toolkit";
 
 // The MCP bridge's device tools (the streamer itself: status and the lists, transport, volume,
@@ -254,7 +256,7 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
           t,
           () => t.command({ type: "playQueueId", queueId: a.id }),
           `Playing queue item ${String(a.id)}.`,
-          (_b, n) => n.queue?.play_id === a.id || n.playState?.queue_id === a.id,
+          itemReached(a.id),
         );
       },
     }),
@@ -298,19 +300,20 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
     set_volume: defineTool({
       inputSchema: {
         device: DEVICE_ARG,
-        percent: z.number().min(0).max(100).describe("Absolute volume percent."),
+        volume_percent: z.number().min(0).max(100).describe("The volume to set, 0–100."),
       },
       handler: async (a) => {
         const t = await ctx.target(a.device);
         const limit = getSettings().volumeLimitPercent;
-        const capped = limit != null && a.percent > limit;
-        const target = capped ? limit : a.percent;
+        const asked = a.volume_percent;
+        const capped = limit != null && asked > limit;
+        const target = capped ? limit : asked;
         return acted(
           t,
-          () => t.command({ type: "setVolumePercent", percent: a.percent }),
+          () => t.command({ type: "setVolumePercent", percent: asked }),
           capped
             ? `Volume set to ${limit}% (the app's volume limit).`
-            : `Volume set to ${String(a.percent)}%.`,
+            : `Volume set to ${String(asked)}%.`,
           (_b, n) => Math.abs((n.zoneState?.volume_percent ?? -99) - target) <= 1,
         );
       },
@@ -355,17 +358,17 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
     recall_preset: defineTool({
       inputSchema: {
         device: DEVICE_ARG,
-        id: z.number().int().min(1).describe("Preset id from list_presets."),
+        preset_id: PRESET_ARG,
       },
       handler: async (a) => {
         const t = await ctx.target(a.device);
         const s = t.snapshot();
-        const preset = (s.presets?.presets ?? []).find((p) => p.id === a.id);
-        if (!preset) return err(`No preset ${String(a.id)}. Use list_presets.`);
+        const preset = (s.presets?.presets ?? []).find((p) => p.id === a.preset_id);
+        if (!preset) return err(`No preset ${String(a.preset_id)}. Use list_presets.`);
         return acted(
           t,
-          () => t.command({ type: "recallPreset", presetId: a.id }),
-          `Recalled preset ${String(a.id)}${preset.name ? ` (${preset.name})` : ""}.`,
+          () => t.command({ type: "recallPreset", presetId: a.preset_id }),
+          `Recalled preset ${String(a.preset_id)}${preset.name ? ` (${preset.name})` : ""}.`,
           trackMoved,
         );
       },

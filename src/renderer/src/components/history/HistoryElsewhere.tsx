@@ -18,7 +18,9 @@ import {
   type HeardArtist,
   type HeardTrack,
 } from "@shared/elsewhere";
-import { openArtistInLibrary, openRefInLibrary } from "@/lib/mediaActions";
+import { listed } from "@shared/listed";
+import { openRefInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -184,15 +186,6 @@ const refOf = (title: string, artist: string | null, album: string | null): Medi
 });
 const times = (n: number, one: string, many: string): string =>
   `${fmtCount(n)} ${n === 1 ? one : many}`;
-/** "A", "A and B", "A, B and C", "A, B and 3 more". */
-const listOf = (names: readonly string[], max = 3): string => {
-  if (names.length <= max) {
-    if (names.length <= 1) return names[0] ?? "";
-    return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  }
-  return `${names.slice(0, max).join(", ")} and ${fmtCount(names.length - max)} more`;
-};
-
 export function HistoryElsewhere({
   filter,
   streamer,
@@ -316,7 +309,7 @@ export function HistoryElsewhere({
       title: a.name,
       ...menuAt(e),
       items: [
-        ...(a.inLibrary ? [{ label: "Go to artist", run: () => openArtistInLibrary(a.name) }] : []),
+        ...(a.inLibrary ? [{ label: "Go to artist", run: () => void openArtist(a.name) }] : []),
         { label: "Search the library", run: () => requestSearch(a.name, "library") },
         { label: "Look it up", run: () => lookUp(a.name, "artist") },
         { label: "Copy", run: () => copy(a.name) },
@@ -340,7 +333,7 @@ export function HistoryElsewhere({
 
   // the summary says what the record actually saw, in its own names
   const via = [
-    heard.sources.length > 0 ? `through ${listOf(heard.sources)}` : null,
+    heard.sources.length > 0 ? `through ${listed(heard.sources, { max: 3 })}` : null,
     heard.stations > 0
       ? `on ${times(heard.stations, "internet radio station", "internet radio stations")}`
       : null,
@@ -377,7 +370,7 @@ export function HistoryElsewhere({
           }}
           data-elsewhere-owned-only={ownedOnly ? "on" : "off"}
           data-tip="Only the artists in your library, with an album or a credit on a track."
-          className="no-drag tip-bottom tip-wide motion-safe:active:scale-95"
+          className="tip-bottom tip-wide motion-safe:active:scale-95"
         >
           In your library{owned > 0 ? `${FACT_SEP}${fmtCount(owned)}` : ""}
         </Chip>
@@ -514,7 +507,11 @@ function ArtistRow({
       : a.credits > 0
         ? `credited on ${times(a.credits, "track", "tracks")} in your library`
         : null;
-  const line = [`${times(a.tracks.length, "track", "tracks")} heard`, listOf(a.where), relation]
+  const line = [
+    `${times(a.tracks.length, "track", "tracks")} heard`,
+    listed(a.where, { max: 3 }),
+    relation,
+  ]
     .filter(Boolean)
     .join(FACT_SEP);
   return (
@@ -553,7 +550,7 @@ function ArtistRow({
                 icon={Library}
                 label="Go to artist"
                 tip="Go to artist"
-                onClick={() => openArtistInLibrary(a.name)}
+                onClick={() => void openArtist(a.name)}
               />
             )}
             <More onMenu={onMenu} open={menuFor === a.key} />
@@ -596,7 +593,7 @@ function TrackRow({
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   const art = useLazyArt(ref, `track:${t.key}`, () => trackArt(t));
-  const line = [t.album, listOf(t.where), t.owned ? "in your library" : null]
+  const line = [t.album, listed(t.where, { max: 3 }), t.owned ? "in your library" : null]
     .filter(Boolean)
     .join(FACT_SEP);
   return (

@@ -22,9 +22,20 @@ describe("the host a request names", () => {
       "studio-mac",
       "studio-mac.local",
       "mac.lan",
+      // a private Tailscale network's: the address, the short name and the full one
+      "100.101.102.103:8556",
+      "studio-mac:8556",
+      "Studio-Mac.tail1234.ts.net:8556",
     ])
       expect(hostAllowed(ok, "network")).toBe(true);
-    for (const no of ["evil.example.com", "rebind.attacker.net:8556", "", undefined])
+    for (const no of [
+      "evil.example.com",
+      "rebind.attacker.net:8556",
+      "ts.net.attacker.net",
+      "nots.net:8556",
+      "",
+      undefined,
+    ])
       expect(hostAllowed(no, "network")).toBe(false);
   });
 });

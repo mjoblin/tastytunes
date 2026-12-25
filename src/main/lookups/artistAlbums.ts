@@ -1,5 +1,7 @@
 import { nameKey } from "@shared/keys";
-import { albumCoreKey, yearOf } from "@shared/songNotes";
+import { yearOf } from "@shared/dates";
+import { mbIdIn } from "@shared/mbid";
+import { albumCoreKey } from "@shared/songNotes";
 import { isCompilation } from "@shared/model";
 import type {
   AlbumCopy,
@@ -69,12 +71,6 @@ const PAGES = 3;
 const cache = new DiskCache<Kept>("artistAlbums", CACHE_MAX, 3);
 /** One ask at a time per artist. */
 const asking = new Map<string, Promise<GroupRow[] | null | undefined>>();
-
-const MBID = /\/artist\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/;
-
-/** The artist's id in a MusicBrainz link to them. */
-export const artistIdIn = (url: string | null | undefined): string | null =>
-  MBID.exec(url ?? "")?.[1] ?? null;
 
 export const artistAlbumsUrl = (id: string, offset = 0): string =>
   `${MB}/ws/2/release-group?artist=${encodeURIComponent(id)}&type=album&release-group-status=website-default&fmt=json&limit=100&offset=${offset}`;
@@ -243,7 +239,7 @@ export function copiesByTitle(
   return held;
 }
 
-const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
+export const copyOf = (a: MediaNode): ArtistAlbum["copy"] =>
   a.serverUdn
     ? {
         serverUdn: a.serverUdn,
@@ -302,7 +298,7 @@ export async function artistAlbums(
 ): Promise<ArtistAlbum[] | null | undefined> {
   const url = await deps.artistUrl(name);
   if (url === undefined) return undefined;
-  const id = artistIdIn(url);
+  const id = mbIdIn(url, "artist");
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch);
   if (rows === undefined) return undefined;
@@ -392,7 +388,7 @@ export async function albumSingles(
 ): Promise<AlbumSingle[] | null | undefined> {
   const url = await deps.artistUrl(artist);
   if (url === undefined) return undefined;
-  const id = artistIdIn(url);
+  const id = mbIdIn(url, "artist");
   if (!id) return null;
   const rows = await rowsOf(id, deps.ask ?? mbFetch, "single");
   if (rows == null) return rows;

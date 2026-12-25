@@ -44,6 +44,7 @@ import { ARTIST_PICTURES_MAX } from "./pictureCaps";
 import type { ReleaseArt } from "../lookups/releaseArt";
 import { withoutMetadata } from "./pictureMeta";
 import { pictureType } from "@shared/pictureType";
+import { mbIdIn } from "@shared/mbid";
 
 /**
  * THE EXPORTER (0.17.0, export for an agent): a track or an album written to a new dated folder
@@ -789,9 +790,7 @@ async function writeTrackFiles(
 
 /** The album's release group on MusicBrainz, from its notes' address. */
 const releaseGroupOf = (notes: Looked<AlbumInfo>): string | null =>
-  notes.kind === "found"
-    ? (/\/release-group\/([0-9a-f-]{36})/.exec(notes.value.musicbrainzUrl ?? "")?.[1] ?? null)
-    : null;
+  notes.kind === "found" ? mbIdIn(notes.value.musicbrainzUrl, "release-group") : null;
 
 /** The release's scans for an album whose notes name its release group; null with no notes. */
 function releaseArtOf(

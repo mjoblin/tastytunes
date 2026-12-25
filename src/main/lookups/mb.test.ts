@@ -214,20 +214,18 @@ describe("hitsWithoutVideos: a video never sets the scale for the hits kept", ()
   const same = (h: { title: string }) => h.title.toLowerCase() === "song 2";
 
   it("keeps the recording a video topped, judged against the best of what remains", () => {
-    expect(hitsWithoutVideos([video, audio], 75, same).map((h) => h.id)).toEqual(["b39b7227"]);
+    expect(hitsWithoutVideos([video, audio], same).map((h) => h.id)).toEqual(["b39b7227"]);
   });
 
   it("never promotes a weak hit that isn't the same song", () => {
     const other = { id: "x", title: "Song 2 (Remix Edit)", score: 50 };
-    expect(hitsWithoutVideos([video, audio, other], 75, same).map((h) => h.id)).toEqual([
-      "b39b7227",
-    ]);
+    expect(hitsWithoutVideos([video, audio, other], same).map((h) => h.id)).toEqual(["b39b7227"]);
   });
 
   it("leaves the bar as it was when no video topped the search", () => {
     const weak = { id: "w", title: "Song 2", score: 55 };
     const strong = { id: "s", title: "Song 2", score: 100 };
-    expect(hitsWithoutVideos([strong, weak], 75, same).map((h) => h.id)).toEqual(["s"]);
-    expect(hitsWithoutVideos([video], 75, same)).toEqual([]);
+    expect(hitsWithoutVideos([strong, weak], same).map((h) => h.id)).toEqual(["s"]);
+    expect(hitsWithoutVideos([video], same)).toEqual([]);
   });
 });

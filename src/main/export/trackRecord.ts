@@ -27,7 +27,8 @@ import {
   type Strip,
 } from "@shared/analysisCodec";
 import { parseLrc } from "@shared/lrc";
-import { recordingVideo, songAlbum, yearOf, youtubeUrl } from "@shared/songNotes";
+import { yearOf } from "@shared/dates";
+import { recordingVideo, songAlbum, youtubeUrl } from "@shared/songNotes";
 import { buildTimeline, type LyricLine, type Moment, type TimelineSection } from "./timeline";
 
 /** What to do about what an export's time for lookups ran out before: one home for the sentence

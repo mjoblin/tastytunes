@@ -1,9 +1,14 @@
 import { VOLUME_FADE_MS } from "@shared/model";
 
+/** Near silence: where a fade-out ends, and where a wake schedule sets the level before its fade-in. */
+export const FADE_FLOOR = 1;
+
 /** What a fade needs from the device: its pre-amp level, a way to write one, and the log. */
 export interface FaderDeps {
   /** The pre-amp level, or null in control-bus mode (no fades there). */
   level(): number | null;
+  /** The streamer is in standby (nothing to fade out). */
+  asleep(): boolean;
   /** Write a level (the setVolumePercent command). */
   write(percent: number): Promise<void>;
   connected(): boolean;
@@ -13,8 +18,12 @@ export interface FaderDeps {
 /**
  * THE VOLUME FADE (split out of DeviceManager in the 0.11.0 sweep): the sleep timer's
  * fade-out and a wake schedule's fade-in, pre-amp mode only. One step a second; a user
- * touching volume, power or transport takes over (DeviceManager.command cancels without
+ * touching volume, power or transport takes over (device/commandPath cancels without
  * restoring), and the fade's own writes are flagged so they never cancel it.
+ *
+ * A LEVEL SET AT THE STREAMER TAKES OVER TOO (its knob, its remote, another app): the streamer
+ * reports every level, the fade's own among them, so a level the fade didn't write is someone's
+ * and ends it where it is. The fade used to write over it a second later, for up to a minute.
  */
 export class VolumeFader {
   private fadeTick: NodeJS.Timeout | null = null;
@@ -23,12 +32,41 @@ export class VolumeFader {
   private fadeRestore: number | null = null;
   /** True while the fade engine itself is writing volume — its own commands must not cancel it. */
   private fadeWriting = false;
+  /** The levels the running fade wrote and hasn't heard back, oldest first. */
+  private unheard: number[] = [];
+  /** The level the streamer last reported, as the running fade knows it. */
+  private lastHeard: number | null = null;
+  /** Ends the wait of whoever started the running fade. */
+  private rampOver: (() => void) | null = null;
 
   constructor(private readonly deps: FaderDeps) {}
 
-  /** A fade is running or armed, and the write in hand is not its own. */
+  /** A fade is running, or a fade-out is done and its action a moment away. One armed for later is
+   *  neither: a level set an hour before a sleep timer's end is only where its fade will start. */
+  private get running(): boolean {
+    return this.fadeTick != null || this.fadeRestore != null;
+  }
+
+  /** A fade is running, and the write in hand is not its own. */
   get interruptible(): boolean {
-    return !this.fadeWriting && (this.fadeTick != null || this.fadeStartTimeout != null);
+    return !this.fadeWriting && this.running;
+  }
+
+  /**
+   * The level the streamer reports now. While a fade runs, one it didn't write ends it, that level
+   * kept. The streamer may skip a report or send them late, so hearing a level answers the older
+   * ones too, and hearing the same one again (another part of the zone changed) says nothing.
+   */
+  heard(level: number | null): void {
+    if (!this.running || level == null || level === this.lastHeard) return;
+    const at = this.unheard.indexOf(level);
+    if (at >= 0) {
+      this.lastHeard = level;
+      this.unheard.splice(0, at + 1);
+      return;
+    }
+    this.deps.log(`fade stopped: the streamer's level is now ${level}%, not one the fade set`);
+    this.cancelFade(false);
   }
 
   /** The pre-amp level now, or null in control-bus mode (no fades there). */
@@ -51,8 +89,7 @@ export class VolumeFader {
 
   /** Stop the timers and hand back the level to restore, if a fade-out ran (the sleep action fired). */
   stopTakingRestore(): number | null {
-    if (this.fadeTick) clearInterval(this.fadeTick);
-    this.fadeTick = null;
+    this.endRamp();
     if (this.fadeStartTimeout) clearTimeout(this.fadeStartTimeout);
     this.fadeStartTimeout = null;
     const level = this.fadeRestore;
@@ -69,33 +106,42 @@ export class VolumeFader {
     }
   }
 
-  /** Ramp the pre-amp volume to `to` over `ms`, one step per second. Resolves when done or cancelled. */
-  private rampVolume(to: number, ms: number): Promise<void> {
-    const from = this.deps.level();
-    if (from == null || from === to) return Promise.resolve();
+  private endRamp(): void {
     if (this.fadeTick) clearInterval(this.fadeTick);
+    this.fadeTick = null;
+    this.rampOver?.();
+    this.rampOver = null;
+  }
+
+  /** Ramp the pre-amp volume to `to` over `ms`, one step per second. Resolves when done or
+   *  cancelled. `asked` is a level already written for this fade, whose report may still come. */
+  private rampVolume(to: number, ms: number, asked?: number): Promise<void> {
+    const from = this.deps.level();
+    this.endRamp();
+    this.lastHeard = from;
+    this.unheard = asked != null && asked !== from ? [asked] : [];
+    if (from == null || from === to) return Promise.resolve();
     const steps = Math.max(3, Math.round(ms / 1000));
     const stepMs = ms / steps;
     let i = 0;
     this.deps.log(`fade ${from}% → ${to}% over ${Math.round(ms / 1000)}s`);
     return new Promise((resolve) => {
+      this.rampOver = resolve;
       this.fadeTick = setInterval(() => {
         i += 1;
         const level = Math.round(from + ((to - from) * i) / steps);
-        void this.fadeVolumeWrite(level);
-        if (i >= steps) {
-          if (this.fadeTick) clearInterval(this.fadeTick);
-          this.fadeTick = null;
-          resolve();
-        }
+        if (level !== this.unheard.at(-1)) this.unheard.push(level);
+        // a step the connection refuses (it dropped for a moment) is logged there; the next goes on
+        void this.fadeVolumeWrite(level).catch(() => {});
+        if (i >= steps) this.endRamp();
       }, stepMs);
     });
   }
 
-  /** A wake schedule's fade-in: ramp from the pre-set low level up to `target`. */
+  /** A wake schedule's fade-in: ramp from the pre-set low level (FADE_FLOOR) up to `target`. */
   async fadeInTo(target: number): Promise<void> {
     this.fadeRestore = null;
-    await this.rampVolume(target, this.fadeMs());
+    await this.rampVolume(target, this.fadeMs(), FADE_FLOOR);
   }
 
   /**
@@ -110,16 +156,18 @@ export class VolumeFader {
     if (fadeMs <= 0) return;
     this.fadeStartTimeout = setTimeout(
       () => {
+        this.fadeStartTimeout = null;
+        if (this.deps.asleep()) return;
         this.fadeRestore = this.deps.level();
-        void this.rampVolume(1, fadeMs);
+        void this.rampVolume(FADE_FLOOR, fadeMs);
       },
       Math.max(0, ms - fadeMs - 1000),
     );
   }
 
   /** A fade-out still waiting to begin, set again for an action `ms` from now (the computer slept
-   *  meanwhile). One already running, or called off by a person, stays as it is. */
+   *  meanwhile). One already running, or ended by a person, stays as it is. */
   resetFadeOut(ms: number): void {
-    if (this.fadeStartTimeout && this.fadeRestore == null) this.armFadeOut(ms);
+    if (this.fadeStartTimeout) this.armFadeOut(ms);
   }
 }

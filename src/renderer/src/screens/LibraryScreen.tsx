@@ -12,6 +12,7 @@ import {
   nameSortKey,
   albumVolume,
   indexAlbumFor,
+  DEFAULT_SETTINGS,
 } from "@shared/model";
 import { artistSummary } from "@shared/model";
 import { setInfoHere } from "@/lib/infoHotkey";
@@ -55,6 +56,8 @@ import { useLibraryMenus, type MenusLate } from "@/components/library/useLibrary
 import { useLibraryFavorites } from "@/components/library/useLibraryFavorites";
 import { LibraryPopovers } from "@/components/library/LibraryPopovers";
 import { LibraryRoot } from "@/components/library/LibraryRoot";
+import { NewReleasesShelf } from "@/components/library/NewReleasesShelf";
+import { ReleasesView } from "@/components/library/ReleasesView";
 import { EmptyCrate } from "@/components/library/DoorArt";
 import { useIndexDoors } from "@/components/library/useIndexDoors";
 import { AwayWayOut, LibraryAwayLine, useAwayLibraries } from "@/components/library/LibraryAway";
@@ -93,7 +96,7 @@ import {
 } from "@/components/library/LibraryListing";
 import { LibrarySearchResults } from "@/components/library/LibrarySearchResults";
 import { LibraryEverything } from "@/components/library/LibraryEverything";
-import { QUEUE_FAILED, useLibraryPlay, type PlayLate } from "@/components/library/useLibraryPlay";
+import { useLibraryPlay, type PlayLate } from "@/components/library/useLibraryPlay";
 
 const NO_POOLS: MediaIndexPools[] = [];
 
@@ -608,7 +611,6 @@ export function LibraryScreen(): React.JSX.Element {
     nodeUdn,
     showToast,
     showNotice,
-    queueFailed: QUEUE_FAILED,
     setPlaylistPicker,
     late: selectionLate,
   });
@@ -898,33 +900,37 @@ export function LibraryScreen(): React.JSX.Element {
       />
     );
 
-  if (servers != null && servers.length === 0) {
+  // New releases needs no library: its view opens from the empty one too (0.19.0)
+  if (servers != null && servers.length === 0 && lens !== "releases") {
     // with an index kept, nothing listed is a condition, not an absence: say which library is
     // away and that its index is kept (the same words as Settings › Libraries)
     const away = awayNames.length > 0 ? awayEmptyState(awayNames) : null;
     return (
-      <EmptyState
-        className="h-full"
-        icon={Library}
-        art={<EmptyCrate />}
-        title={away?.title ?? "No media libraries found"}
-        caption={
-          away ? (
-            <>
-              {away.caption} <AwayWayOut names={awayNames} />
-            </>
-          ) : (
-            "UPnP servers on your network and USB storage attached to the streamer show up here."
-          )
-        }
-      >
-        <button
-          onClick={loadServers}
-          className="mt-1 flex items-center gap-2 px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70 motion-safe:active:scale-90 transition-all"
+      <div className="flex h-full flex-col overflow-y-auto">
+        <EmptyState
+          className="shrink-0 min-h-[360px]"
+          icon={Library}
+          art={<EmptyCrate />}
+          title={away?.title ?? "No media libraries found"}
+          caption={
+            away ? (
+              <>
+                {away.caption} <AwayWayOut names={awayNames} />
+              </>
+            ) : (
+              "UPnP servers on your network and USB storage attached to the streamer show up here."
+            )
+          }
         >
-          <RotateCw size={13} /> Find libraries
-        </button>
-      </EmptyState>
+          <button
+            onClick={loadServers}
+            className="mt-1 flex items-center gap-2 px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70 motion-safe:active:scale-90 transition-all"
+          >
+            <RotateCw size={13} /> Find libraries
+          </button>
+        </EmptyState>
+        <NewReleasesShelf seeAll={() => openLens("releases")} className="px-8 pb-12" />
+      </div>
     );
   }
 
@@ -1036,7 +1042,7 @@ export function LibraryScreen(): React.JSX.Element {
               data-tip={crossAvailable ? `${MOD}F` : "Building library indexes…"}
               onClick={() => crossAvailable && enterSearch()}
               className={cx(
-                "no-drag tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 rounded-lg text-[12.5px] font-medium transition-all",
+                "tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 rounded-lg text-[12.5px] font-medium transition-all",
                 crossAvailable
                   ? "bg-accent text-bg shadow-[0_0_14px_rgb(var(--accent-rgb)_/_0.3)] hover:brightness-110 motion-safe:active:scale-95"
                   : "bg-veil2 text-faint cursor-default",
@@ -1052,7 +1058,7 @@ export function LibraryScreen(): React.JSX.Element {
               data-library-search-button
               data-tip={`${MOD}F`}
               onClick={() => enterSearch()}
-              className="no-drag tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
+              className="tip-bottom tip-end flex items-center gap-2 px-3.5 h-8 text-[12.5px]"
             >
               <Search size={14} strokeWidth={2.2} />
               Search all of {server?.name ?? "this library"}
@@ -1081,7 +1087,7 @@ export function LibraryScreen(): React.JSX.Element {
               (rawContainerCount > 1 || (!albumNode && rawTrackCount > 1)) && (
                 <SortChip
                   sorts={SORTS}
-                  neutral="server"
+                  neutral={DEFAULT_SETTINGS.librarySort}
                   value={librarySort}
                   reversed={librarySortReversed}
                   onChange={(librarySort) => void saveSettings({ librarySort })}
@@ -1262,10 +1268,12 @@ export function LibraryScreen(): React.JSX.Element {
             size/gap/fill settings as every other media card grid, so the
             card-size slider governs the landing too. */}
         {/* lenses: our views over the union of ready indexes */}
+        {!loading && atRoot && !searchMode && lens === "releases" && <ReleasesView />}
         {!loading &&
           atRoot &&
           !searchMode &&
           lens != null &&
+          lens !== "releases" &&
           (lensPools == null ? (
             <div className="text-[13px] text-dim pt-4 motion-safe:animate-pulse">
               Reading the library index…

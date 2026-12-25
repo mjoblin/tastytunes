@@ -127,7 +127,7 @@ export const ONE_HOME = [
   {
     id: "wikidata-one-reader",
     was: "S252",
-    selector: "MemberExpression[property.name='mainsnak']",
+    selector: "MemberExpression[property.name=/^(mainsnak|sitelinks)$/]",
     files: ["^src/"],
     allow: ["^src/main/lookups/wikidataFacts\\.ts$"],
     message:
@@ -135,6 +135,111 @@ export const ONE_HOME = [
     bad: {
       file: "src/main/lookups/commons.ts",
       code: "const v = e.claims.P373[0].mainsnak.datavalue.value;",
+    },
+  },
+  {
+    id: "mbid-one-shape",
+    selector:
+      "Literal[regex.pattern=/0-9a-f(?:-\\]\\{36|\\]\\{8\\}-)/], TemplateElement[value.raw=/0-9a-f(?:-\\]\\{36|\\]\\{8\\}-)/]",
+    files: ["^src/"],
+    allow: ["^src/shared/mbid\\.ts$", "^src/main/lookups/artFetch\\.ts$"],
+    message:
+      "A MusicBrainz id's shape is written once, in shared/mbid: isMbid, mbidOf, or mbIdIn for one in an address",
+    bad: {
+      file: "src/main/lookups/lineage.ts",
+      code: "const ok = /^[0-9a-f-]{36}$/.test(id);",
+    },
+  },
+  {
+    // MusicBrainz's gate shares each answer for a minute, so a lookup with a refresh that asks
+    // without saying so is handed the answer the refresh was pressed to get past
+    id: "refresh-reaches-musicbrainz",
+    selector:
+      ":function:has(> :matches(Identifier.params[name='force'], AssignmentPattern.params[left.name='force'])) CallExpression[callee.name='mbFetch'][arguments.length<3]",
+    files: ["^src/main/lookups/"],
+    message:
+      "A lookup with a refresh says so at every request: mbFetch's third argument is its force",
+    bad: {
+      file: "src/main/lookups/albumInfo.ts",
+      code: "function look(name, force = false) { const ask = (url) => mbFetch(url, true); return ask(name); }",
+    },
+  },
+  {
+    // a part of the Liner Notes screen that kept its own answer, its own "stale" flag and its own
+    // memory had to be found and changed with every new rule of asking
+    id: "liner-one-ask",
+    selector: "CallExpression[callee.name='answeredOrHad']",
+    files: [String.raw`^src/renderer/src/components/liner/`],
+    allow: [String.raw`/(useMatchedAsk|useLinerRecord)\.ts$`],
+    message:
+      "A part of Liner Notes asks main through useSettledAsk, useHeldAsk or useMatchedAsk, never by hand",
+    bad: {
+      file: `${R}components/liner/WorkedWith.tsx`,
+      code: "answeredOrHad('worked-with', name, tt.artistWorkedWith(name));",
+    },
+  },
+  {
+    // the Library's writes to the queue say a library that is away, and a write that didn't land,
+    // in one place
+    id: "library-guarded-write",
+    selector:
+      "CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/]:not(CallExpression[callee.name='libraryWrite'] *)",
+    files: [String.raw`^src/renderer/src/components/library/`],
+    message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
+    bad: {
+      file: `${R}components/library/useLibraryPlay.ts`,
+      code: "const act = () => queueWrite(() => tt.mediaQueueAdd(udn, id, 'APPEND'));",
+    },
+  },
+  {
+    // a sort's unlit default is the setting's own, so a changed default never leaves its chip lit
+    id: "sort-neutral-default",
+    selector:
+      "JSXOpeningElement[name.name='SortChip']:has(CallExpression[callee.name='saveSettings']) > JSXAttribute[name.name='neutral'] > Literal",
+    files: ["^src/renderer/"],
+    message: "A sort kept in settings reads its default from DEFAULT_SETTINGS",
+    bad: {
+      file: `${R}screens/PlaylistsScreen.tsx`,
+      code: "const c = <SortChip neutral='updated' onChange={(v) => saveSettings({ playlistsSort: v })} />;",
+    },
+  },
+  {
+    // the window's store and a second screen's feed hold every display setting from the defaults
+    id: "display-setting-fallback",
+    selector:
+      "LogicalExpression[operator='??'][left.object.property.name='settings'][left.property.name=/^display/], LogicalExpression[operator='??'][left.object.name='settings'][left.property.name=/^display/]",
+    files: ["^src/renderer/"],
+    message:
+      "Every display setting is already held (DEFAULT_SETTINGS): no second default beside it",
+    bad: {
+      file: `${R}components/display/ScenePicker.tsx`,
+      code: "const f = useStore((s) => s.settings.displayFinish ?? 'cathode');",
+    },
+  },
+  {
+    // a heading over a list set its own space above the rows, at 2, 4 or 8 px
+    id: "list-heading-space",
+    selector:
+      "Literal[value=/\\bmicrolabel\\b(?=.*\\bpx-[12](?![.\\d])).*\\b(pb|mb)-(0\\.5|1)\\b/]",
+    files: ["^src/renderer/src/(screens|components/(library|search|history))/"],
+    allow: [String.raw`/history/HistoryTimeline\.tsx$`],
+    message:
+      "A heading over rows is listHeading, over cards cardsHeading (chrome/Chrome): one space",
+    bad: {
+      file: `${R}components/library/ArtistPage.tsx`,
+      code: "const h = <div className='microlabel pb-0.5 px-1 pt-2' />;",
+    },
+  },
+  {
+    // the app's one text field: its look written out at nine fields was nine places to change it
+    id: "field-one-look",
+    selector: "JSXOpeningElement[name.name='input'] Literal[value=/\\bfocus:ring-edge2\\b/]",
+    files: ["^src/renderer/"],
+    allow: [String.raw`/controls/Field\.tsx$`, String.raw`/screens/DeviceScreen\.tsx$`],
+    message: "A text field is controls/Field, its look in one place",
+    bad: {
+      file: `${R}components/library/LibraryMenus.tsx`,
+      code: "const f = <input className='bg-bg rounded-lg ring-1 ring-edge focus:ring-edge2' />;",
     },
   },
   {
@@ -219,9 +324,27 @@ export const ONE_HOME = [
     },
   },
   {
+    // an album plays from its first track or a track of its own in one place, and a favorite is
+    // found by its content in one place: every surface asks those
+    id: "album-play-home",
+    selector:
+      ":matches(Literal[value='PLAY_FROM_HERE'], ImportSpecifier[imported.name='favoriteMatchesNode'])",
+    files: ["^src/main/"],
+    allow: [
+      "/media/(albumPlay|favoriteAct|upnpBrowser)\\.ts$",
+      "/servers/demoStreamer\\.ts$",
+      "\\.test\\.ts$",
+    ],
+    message: "Play an album through media/albumPlay, and find a favorite through media/favoriteAct",
+    bad: {
+      file: "src/main/app/display.ts",
+      code: "void deviceManager.queueAdd(udn, id, 'PLAY_FROM_HERE', first.id);",
+    },
+  },
+  {
     id: "tt-wrapper",
     was: "S77",
-    selector: `:matches(MemberExpression[property.name='mediaQueueAdd'][object.name='raw'], MemberExpression[property.name='mediaQueueAdd'][object.property.name='tastytunes'], Property[key.name='id'] > MemberExpression[property.name='parentId'], CallExpression[callee.property.name='mediaQueueAdd'] MemberExpression[property.name='parentId'])`,
+    selector: `:matches(MemberExpression[property.name=/^(mediaQueueAdd|mediaAlbumPlay|favoriteAct)$/]:matches([object.name='raw'], [object.property.name='tastytunes']), Property[key.name='id'] > MemberExpression[property.name='parentId'], CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/] MemberExpression[property.name='parentId'])`,
     files: [`^${R}`],
     allow: ["/api\\.ts$"],
     message: "Queue writes go through the tt wrapper, and never queue a parentId",
@@ -390,6 +513,38 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "fact-dot",
+    was: "none (0.19.0: lines in the text face wrote their own dot, plain spaces around it)",
+    selector: strings("/ · /"),
+    files: [`^${R}`, "^src/main/app/"],
+    // the scenes with a readout of their own draw two spaces a side; the shortcut's line is a
+    // list of names in one sentence
+    allow: [
+      "components/display/scenes/panel\\.ts$",
+      "components/display/scenes/terminal\\.ts$",
+      "components/overlays/ShortcutsOverlay\\.tsx$",
+    ],
+    message:
+      "The dot between facts is FACT_SEP, or MONO_SEP in the monospace face (lib/mediaFacts, defined in shared/model)",
+    bad: {
+      file: `${R}components/liner/BandChart.tsx`,
+      code: "const line = [a, b].filter(Boolean).join(' · ');",
+    },
+  },
+  {
+    id: "and-list",
+    was: "none (0.19.0: nine lines joined names with commas and an and by hand)",
+    selector:
+      "TemplateLiteral > CallExpression[callee.property.name='join'][callee.object.callee.property.name='slice'][arguments.0.value=', ']",
+    files: ["^src/"],
+    allow: ["^src/shared/listed\\.ts$"],
+    message: 'Names as a list in words ("A, B and C") are listed, one home (shared/listed)',
+    bad: {
+      file: `${R}lib/releaseFacts.ts`,
+      code: "const line = `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;",
+    },
+  },
+  {
     id: "queue-source",
     was: "none (0.11.0 sweep: eight surfaces derived it by hand from zoneState and nowPlaying)",
     selector:
@@ -518,12 +673,14 @@ export const ONE_HOME = [
   {
     id: "lens-card-grid",
     was: "none (0.13.0 round 12: the Artists lens took cards, and the Albums lens's grid moved into useCardGrid rather than gaining a copy)",
-    // a lens's card grid measures its width, counts its columns and windows its rows in one place
-    selector: "NewExpression[callee.name='ResizeObserver']",
-    files: [`^${R}components/library/lenses/`],
-    allow: ["lenses/useCardGrid\\.ts$"],
+    // a lens's card grid measures its width, counts its columns and windows its rows in one place,
+    // and is drawn in one (a second screen's Library with them)
+    selector:
+      ":matches(NewExpression[callee.name='ResizeObserver'], Property[key.name='gridTemplateColumns'])",
+    files: [`^${R}components/library/lenses/`, `^${R}display/PageLibrary\\.tsx$`],
+    allow: ["lenses/(useCardGrid\\.ts|CardGrid\\.tsx)$"],
     message:
-      "A lens's card grid is laid out by useCardGrid (lenses/useCardGrid): its width, columns, windowing and spot have one home",
+      "A lens's card grid is laid out by useCardGrid and drawn by CardGrid (lenses/): its width, columns, windowing, spot and rows have one home",
     bad: {
       file: `${R}components/library/lenses/ArtistCards.tsx`,
       code: "const ro = new ResizeObserver(() => {});",
@@ -645,6 +802,21 @@ export const ONE_HOME = [
     bad: { file: `${R}components/Nav.tsx`, code: 'const c = "light:bg-panel/60";' },
   },
   {
+    id: "artist-lead",
+    was: "none (0.19.0: an artist's name led to an empty Library page from the history, a row or Now Playing, Liner Notes alone checking the library first)",
+    // the store's own opener, called past lib/openArtist
+    selector:
+      "CallExpression[callee.type='MemberExpression'][callee.property.name='openArtistInLibrary']",
+    files: ["^src/renderer/"],
+    allow: ["lib/openArtist\\.ts$", "\\.test\\.ts$"],
+    message:
+      "An artist's name is followed through lib/openArtist, which leads to their Library page where the library has them and to their Liner Notes where it doesn't",
+    bad: {
+      file: "src/renderer/src/components/media/NameLine.tsx",
+      code: "useStore.getState().openArtistInLibrary(name);",
+    },
+  },
+  {
     id: "queue-add-wakes",
     was: "none (0.15.0, the hygiene pass: an agent's resume_playback queued without waking the streamer, a step every caller had to remember)",
     // the media browser's queue write, called bare
@@ -741,7 +913,7 @@ export const ONE_HOME = [
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
       // and the playing album's card on a second screen's Library
-      "display/PageLibrary\\.tsx$",
+      "display/PageCard\\.tsx$",
       "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",
@@ -749,9 +921,10 @@ export const ONE_HOME = [
       // the words being sung
       "playback/(LyricLine|DisplayMode)\\.tsx$",
       "overlays/LyricsPanel\\.tsx$",
+      "liner/TrackLyrics\\.tsx$",
       // drawings: the Library's doors, the waveform, the listening stats, the scenes' palette
       "library/(DoorArt|LibraryRoot)\\.tsx$",
-      "media/(Waveform\\.tsx|waveformDraw\\.ts)$",
+      "media/waveformDraw\\.ts$",
       "history/HistoryStats\\.tsx$",
       "lib/statsCard\\.ts$",
       "display/palette\\.ts$",
@@ -897,7 +1070,7 @@ export const ONE_HOME = [
     // the second screen's Library lifts its covers and pictures by the one home it shares with
     // Liner Notes' pictures (styles.css, page-lift-card), never a shadow of its own
     selector: strings(String.raw`/(^|\s)shadow-\[/`),
-    files: [`^${R}display/PageLibrary\\.tsx$`],
+    files: [`^${R}display/Page(Library|Card|Releases)\\.tsx$`],
     message:
       "The second screen's Library lifts its pictures by page-lift-card (styles.css), the shadow Liner Notes' pictures share, never a shadow of its own",
     bad: {

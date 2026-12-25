@@ -11,6 +11,7 @@ import { useStore } from "@/store";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { CloseButton } from "@/components/controls/CloseButton";
+import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import {
@@ -302,7 +303,7 @@ export function AlbumReleaseDialog({
           </div>
 
           <div className="mt-4 flex items-center gap-2">
-            <input
+            <Field
               type="text"
               spellCheck={false}
               autoComplete="off"
@@ -317,7 +318,7 @@ export function AlbumReleaseDialog({
               onKeyDown={(e) => {
                 if (e.key === "Enter" && link.trim()) pick({ release: link });
               }}
-              className="flex-1 min-w-0 bg-bg rounded-lg ring-1 ring-edge px-3 py-1.5 text-[12.5px] outline-none focus:ring-edge2 placeholder:text-faint disabled:opacity-60"
+              className="flex-1 min-w-0 px-3 py-1.5 text-[12.5px]"
             />
             <HeaderChip
               disabled={busy || !link.trim()}

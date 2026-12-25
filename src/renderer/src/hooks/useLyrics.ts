@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LyricsResult } from "@shared/model";
+import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { deriveNowPlaying } from "@/lib/format";
@@ -17,6 +17,10 @@ export type LyricsStatus = "loading" | "ready" | "none" | "unreachable";
  *  line was toggled off and on. Main keeps no failure, so each is a real
  *  ask. */
 const RETRY_SECS = [5, 15, 45];
+
+/** Why the lines of a track that plays stand still, wherever they are shown whole: without it,
+ *  plain words read as broken timing. */
+export const NO_TIMING = "No timing data for this track, so the lines won't follow along.";
 
 /**
  * Two-phase crossfade for a changing text line: fade the old text out
@@ -48,79 +52,41 @@ export function useFadedText(text: string, fade = true): { shown: string; visibl
   return { shown, visible };
 }
 
-/**
- * Lyrics for the current track (fetched via main, cached there), plus the
- * playhead-synced current line. Shared by the full panel and the inline line;
- * they never render together, so at most one instance ticks at a time.
- */
-export function useLyrics(): {
+/** The track a lookup is of (null: none to ask about), held by identity: a new one asks from the
+ *  start. */
+interface Asked {
+  query: LyricsQuery | null;
+}
+
+/** ONE TRACK'S LYRICS, ASKED AND ASKED AGAIN: the lookup under the playing track's (useLyrics) and
+ *  any other's (useTrackLyrics, 0.19.0), its retries and its answer read into lines. */
+function useLookup(asked: Asked): {
   status: LyricsStatus;
   result: LyricsResult | null;
   synced: SyncedLine[] | null;
-  currentIndex: number;
-  isRadio: boolean;
-  hasQuery: boolean;
-  /** User-driven re-fetch that bypasses the main-process cache. */
   refresh(): void;
 } {
-  const playState = useStore((s) => s.playState);
-  const nowPlaying = useStore((s) => s.nowPlaying);
-  const playhead = useStore((s) => s.playhead);
-
-  const meta = deriveNowPlaying(playState, nowPlaying);
-  const duration = playState?.metadata?.duration ?? null;
-  const artist = meta.isRadio ? null : meta.subtitle;
-  const hasQuery = !!artist && !!meta.title;
-  const trackKey = `${artist}|${meta.title}|${meta.album}|${duration}`;
-
-  // Track-change metadata arrives in STAGES (title first, duration a beat
-  // later — live-proven). Fetching on the first twitch asked LRCLIB with the
-  // PREVIOUS track's duration; the sync-trust window then rejects the true
-  // record, and the degraded plain/miss result gets cached under a poisoned
-  // key (193 such pairs found in one real cache). Let metadata settle before
-  // asking — one query per track, with the duration that belongs to it.
-  const [settled, setSettled] = useState(() => ({
-    key: trackKey,
-    query: artist && meta.title ? { artist, title: meta.title, album: meta.album, duration } : null,
-  }));
-  useEffect(() => {
-    if (settled.key === trackKey) return;
-    const t = setTimeout(
-      () =>
-        setSettled({
-          key: trackKey,
-          query:
-            artist && meta.title
-              ? { artist, title: meta.title, album: meta.album, duration }
-              : null,
-        }),
-      750,
-    );
-    return () => clearTimeout(t);
-    // trackKey is these four joined, so listing them asks nothing more
-  }, [trackKey, settled.key, artist, duration, meta.album, meta.title]);
-
   const [status, setStatus] = useState<LyricsStatus>("loading");
   const [result, setResult] = useState<LyricsResult | null>(null);
   const [fetchNonce, setFetchNonce] = useState(0);
   const forceRef = useRef(false);
-  // the retries spent on the settled query; a new track (or a refresh) starts again
-  const retried = useRef<{ for: typeof settled | null; n: number }>({ for: null, n: 0 });
+  // the retries spent on the query asked; a new track (or a refresh) starts again
+  const retried = useRef<{ for: Asked | null; n: number }>({ for: null, n: 0 });
 
   useEffect(() => {
-    if (!settled.query) {
+    if (!asked.query) {
       setStatus("none");
       setResult(null);
       return;
     }
     const force = forceRef.current;
     forceRef.current = false;
-    if (retried.current.for !== settled || force) retried.current = { for: settled, n: 0 };
+    if (retried.current.for !== asked || force) retried.current = { for: asked, n: 0 };
     let stale = false;
     let again: ReturnType<typeof setTimeout> | undefined;
     setStatus("loading");
     void tt
-      .fetchLyrics(settled.query, force)
+      .fetchLyrics(asked.query, force)
       .then((res) => {
         if (stale) return;
         if (res === "unreachable") {
@@ -146,7 +112,7 @@ export function useLyrics(): {
       stale = true;
       clearTimeout(again);
     };
-  }, [settled, fetchNonce]);
+  }, [asked, fetchNonce]);
 
   const refresh = useCallback(() => {
     forceRef.current = true;
@@ -154,6 +120,75 @@ export function useLyrics(): {
   }, []);
 
   const synced = useMemo(() => (result?.synced ? parseLrc(result.synced) : null), [result]);
+  return { status, result, synced, refresh };
+}
+
+/** The lyrics of a track by its names, playing or not (Liner Notes' Track tab): no line is being
+ *  sung. */
+export function useTrackLyrics({ artist, title, album, duration }: LyricsQuery): {
+  status: LyricsStatus;
+  result: LyricsResult | null;
+  synced: SyncedLine[] | null;
+} {
+  const asked = useMemo(
+    () => ({ query: { artist, title, album, duration } }),
+    [artist, title, album, duration],
+  );
+  return useLookup(asked);
+}
+
+/**
+ * Lyrics for the current track (fetched via main, cached there), plus the
+ * playhead-synced current line. Shared by the full panel and the inline line;
+ * they never render together, so at most one instance ticks at a time.
+ */
+export function useLyrics(): {
+  status: LyricsStatus;
+  result: LyricsResult | null;
+  synced: SyncedLine[] | null;
+  currentIndex: number;
+  isRadio: boolean;
+  hasQuery: boolean;
+  /** User-driven re-fetch that bypasses the main-process cache. */
+  refresh(): void;
+} {
+  const playState = useStore((s) => s.playState);
+  const nowPlaying = useStore((s) => s.nowPlaying);
+  const playhead = useStore((s) => s.playhead);
+
+  const meta = deriveNowPlaying(playState, nowPlaying);
+  const duration = playState?.metadata?.duration ?? null;
+  // a track only: a stopped disc's title is its album's, and was asked about as a song's
+  const artist = meta.track?.artist ?? null;
+  const title = meta.track?.title ?? null;
+  const hasQuery = !!artist && !!title;
+  const trackKey = `${artist}|${title}|${meta.album}|${duration}`;
+
+  // Track-change metadata arrives in STAGES (title first, duration a beat
+  // later — live-proven). Fetching on the first twitch asked LRCLIB with the
+  // PREVIOUS track's duration; the sync-trust window then rejects the true
+  // record, and the degraded plain/miss result gets cached under a poisoned
+  // key (193 such pairs found in one real cache). Let metadata settle before
+  // asking — one query per track, with the duration that belongs to it.
+  const [settled, setSettled] = useState<Asked & { key: string }>(() => ({
+    key: trackKey,
+    query: artist && title ? { artist, title, album: meta.album, duration } : null,
+  }));
+  useEffect(() => {
+    if (settled.key === trackKey) return;
+    const t = setTimeout(
+      () =>
+        setSettled({
+          key: trackKey,
+          query: artist && title ? { artist, title, album: meta.album, duration } : null,
+        }),
+      750,
+    );
+    return () => clearTimeout(t);
+    // trackKey is these four joined, so listing them asks nothing more
+  }, [trackKey, settled.key, artist, duration, meta.album, title]);
+
+  const { status, result, synced, refresh } = useLookup(settled);
 
   // Interpolated playhead, ticking only while synced lyrics are on screen.
   const [positionSecs, setPositionSecs] = useState<number | null>(null);

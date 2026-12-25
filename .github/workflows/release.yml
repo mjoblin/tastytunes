@@ -64,27 +64,22 @@ jobs:
           gh release create "$TAG" --draft $FLAG --verify-tag --title "${TAG#v}" --notes ""
           echo "Draft created for $TAG${FLAG:+ (pre-release)}"
 
-  # mac + linux. DELIBERATELY NO `environment:` here — when all three legs
-  # shared the `release` environment, GitHub's deployment model treated the
-  # concurrent jobs as supersedable deployments and reaped the mac/linux legs
-  # mid-run (~15 minutes in, twice, 2026-08-06). Only Windows needs the
-  # environment, because only Windows exchanges an OIDC token.
-  build:
+  # mac + linux, IN TWO JOBS (0.19.0), as Windows' leg is (build-windows): the job that installs the
+  # dependencies with their install scripts, runs the check and builds the app holds no secret, and
+  # hands the built app (out/) to the job that packages it, where the Mac's signing certificate is.
+  compile:
     needs: draft
+    permissions:
+      contents: read
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: macos-latest
-            # universal = one dmg/zip for Intel AND Apple Silicon (plain
-            # --mac on the arm64 runner would ship Apple-Silicon-only)
-            args: --mac --universal
-          - os: ubuntu-latest
-            args: --linux
+        os: [macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
-        # no token left in .git/config for the steps after it (gh and the packaging read GH_TOKEN)
+        # no token left in .git/config for the steps after it
         with:
           persist-credentials: false
 
@@ -117,6 +112,51 @@ jobs:
       - run: npm run check
 
       - run: npm run build
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: tastytunes-${{ matrix.os }}-out
+          retention-days: 1
+          path: out/
+          if-no-files-found: error
+
+  # The mac and linux installers, from what compile built. DELIBERATELY NO `environment:` here — when all three legs
+  # shared the `release` environment, GitHub's deployment model treated the
+  # concurrent jobs as supersedable deployments and reaped the mac/linux legs
+  # mid-run (~15 minutes in, twice, 2026-08-06). Only Windows needs the
+  # environment, because only Windows exchanges an OIDC token.
+  build:
+    needs: compile
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            # universal = one dmg/zip for Intel AND Apple Silicon (plain
+            # --mac on the arm64 runner would ship Apple-Silicon-only)
+            args: --mac --universal
+          - os: ubuntu-latest
+            args: --linux
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        # no token left in .git/config for the steps after it (gh and the packaging read GH_TOKEN)
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # the packager and the app's production dependencies, no install script run beside the
+      # signing secrets (Electron's own binary is the packager's download)
+      - run: npm ci --ignore-scripts
+
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          name: tastytunes-${{ matrix.os }}-out
+          path: out/
 
       # On a tag: build and upload the installers to the GitHub Release.
       # On manual runs: build only; artifacts are attached to the workflow run.
@@ -171,6 +211,10 @@ jobs:
           helper="$app/Contents/Helpers/TastyTunes Now Playing"
           if [ ! -x "$helper" ]; then echo "::error::the Now Playing helper is missing"; exit 1; fi
           codesign --verify --strict --verbose=2 "$helper"
+          # the licenses, which electron-builder leaves out with no more than a warning if one is missing
+          for f in LICENSE.txt THIRD-PARTY-NOTICES.txt; do
+            if [ ! -s "$app/Contents/Resources/$f" ]; then echo "::error::$f is missing from the app"; exit 1; fi
+          done
           spctl --assess --type execute --verbose=2 "$app"
 
       # THE UPDATE FEED'S macOS MINIMUM (0.14.0, Electron 44 dropped macOS 12). electron-builder

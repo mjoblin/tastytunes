@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Ellipsis, Maximize, Minimize, SlidersHorizontal, Sparkles } from "lucide-react";
 import type { DisplayScene } from "@shared/model";
 import { cx } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { SCENES_ORDERED, sceneDef } from "@/components/display/scenes";
 import { SyncRow } from "@/components/display/ScenePicker";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -10,6 +11,7 @@ import { PANEL_BODY, PageTabs } from "./PageTabs";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { CORNER_ROUND } from "./pagePress";
+import { standalone } from "./homeScreen";
 
 /** Full screen as this browser offers it to a page (Safari on an iPad, the desktop browsers), or
  *  null where it doesn't (a phone, a browser app that keeps the page in its frame). */
@@ -35,12 +37,6 @@ function fullScreen(): Fs | null {
     };
   return null;
 }
-/** Opened from a tablet's Home Screen, the page is an app of its own, with no browser to leave:
- *  full screen has nothing to add there. */
-const standalone = (): boolean =>
-  typeof window !== "undefined" &&
-  (window.matchMedia?.("(display-mode: standalone)").matches === true ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true);
 const FS = typeof document !== "undefined" && !standalone() ? fullScreen() : null;
 
 type Tab = "scene" | "settings";
@@ -200,7 +196,10 @@ export function ScenePanel({
                   >
                     <span className="flex-1 truncate">
                       Same as TastyTunes
-                      <span className="text-dim"> · {sceneDef(appScene).label}</span>
+                      <span className="text-dim">
+                        {FACT_SEP}
+                        {sceneDef(appScene).label}
+                      </span>
                     </span>
                     {own == null && <Check size={16} />}
                   </button>
@@ -224,7 +223,9 @@ export function ScenePanel({
                     })}
                   </div>
                   <div className="mt-1 border-t border-edge px-3 pt-2.5 pb-1 text-[13px] leading-snug text-dim">
-                    <span className="text-ink">{chosen.label}</span> · {chosen.blurb}
+                    <span className="text-ink">{chosen.label}</span>
+                    {FACT_SEP}
+                    {chosen.blurb}
                   </div>
                 </>
               )}

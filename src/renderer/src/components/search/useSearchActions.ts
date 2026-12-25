@@ -4,7 +4,7 @@ import type { Favorite, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { favoriteAct } from "@/lib/favorites";
-import { openArtistInLibrary } from "@/lib/mediaActions";
+import { openArtist } from "@/lib/openArtist";
 import { playStation } from "@/lib/radio";
 import { nodeKind } from "./searchKit";
 
@@ -23,7 +23,7 @@ export function useSearchActions(): {
     // an ARTIST opens their page in the Library (2026-10-11): Search's results are the indexes',
     // and the page is built from them, the same on every server
     if (nodeKind(node) === "artist") {
-      openArtistInLibrary(node.title);
+      void openArtist(node.title);
       return;
     }
     if (node.isContainer) {
@@ -46,25 +46,19 @@ export function useSearchActions(): {
       return;
     }
     const media = f;
-    if (media.kind === "album") {
-      void favoriteAct(media, async (udn, id) => {
-        await tt.mediaBrowse(udn, id, media.titlePath ?? [media.title]);
-        openInLibrary({
-          serverUdn: udn,
-          objectId: id,
-          titlePath: media.titlePath ?? [media.title],
-          title: media.title,
-          fromSearch: true,
-        });
-      });
-      return;
-    }
-    void (async () => {
-      const res = await favoriteAct(media, (udn, id) => tt.mediaQueueAdd(udn, id, "PLAY_NOW"));
-      if (res === "missing" || res === "no-server") {
+    const album = media.kind === "album";
+    void favoriteAct(media, { kind: album ? "find" : "play" }).then((at) => {
+      if (at.result === "missing" || at.result === "no-server")
         showToast({ kind: "error", text: `Couldn't find “${media.title}”` });
-      }
-    })();
+      if (!album || !("objectId" in at)) return;
+      openInLibrary({
+        serverUdn: at.serverUdn,
+        objectId: at.objectId,
+        titlePath: media.titlePath ?? [media.title],
+        title: media.title,
+        fromSearch: true,
+      });
+    });
   };
 
   return { playNode, openFavorite };

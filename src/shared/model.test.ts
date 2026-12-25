@@ -11,7 +11,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   UNHURRIED_BYTES_PER_SECOND,
   unhurried,
-  creditNames,
   albumFormat,
   albumTracksOf,
   albumVolume,
@@ -19,7 +18,6 @@ import {
   compareTrackOrder,
   discCountIn,
   discGroups,
-  editionless,
   emptyPlayStats,
   eventEnd,
   fmtBytes,
@@ -38,7 +36,9 @@ import {
   LOUD_HIST_MIN,
   LOUD_HIST_STEP,
   nameSortKey,
+  albumStart,
   orderTracks,
+  queuedFavorite,
   performerLine,
   PLAY_STATS_RECENT,
   playAlbumKey,
@@ -68,6 +68,8 @@ import {
   keyOfChroma,
   KEY_VERSION,
   parseKeyName,
+  beatGaps,
+  evenBpm,
   tempoBpm,
   withoutAppended,
 } from "./model";
@@ -125,21 +127,6 @@ function play(
 }
 
 // ---------------------------------------------------------- who is on a track
-
-describe("creditNames: the names a credit packs", () => {
-  it("splits the ways a credit joins names, in order, whatever their case", () => {
-    expect(creditNames("Dusk Parade feat. June Vale")).toEqual(["Dusk Parade", "June Vale"]);
-    expect(creditNames("A ft B")).toEqual(["A", "B"]);
-    expect(creditNames("A FEAT. B")).toEqual(["A", "B"]);
-    expect(creditNames("A & B, C; D")).toEqual(["A", "B", "C", "D"]);
-    expect(creditNames("A with B and C")).toEqual(["A", "B", "C"]);
-    expect(creditNames("Keane")).toEqual(["Keane"]);
-  });
-
-  it("splits a duo's name too, which is why a lookup tries the whole credit first", () => {
-    expect(creditNames("Simon & Garfunkel")).toEqual(["Simon", "Garfunkel"]);
-  });
-});
 
 describe("trackArtists: the only way to ask who is on a track", () => {
   it("is the split performers when the server packed several", () => {
@@ -818,29 +805,6 @@ describe("nameSortKey", () => {
   });
 });
 
-describe("editionless: a title as a heard-elsewhere line meets the library", () => {
-  it("drops edition suffixes in brackets and after a dash, and lowercases", () => {
-    const cases: [string, string][] = [
-      ["Song (Remastered 2015)", "song"],
-      ["Song [Deluxe Edition]", "song"],
-      ["Song (Live at the Hall)", "song"],
-      ["Song (Mono Version)", "song"],
-      ["Song - Live", "song"],
-      ["Song - 2011 Remaster", "song"],
-      ["Song - Remastered 2009", "song"],
-      ["Song - Radio Edit", "song"],
-      ["  Two   Spaces  ", "two spaces"],
-    ];
-    for (const [title, key] of cases) expect(editionless(title), title).toBe(key);
-  });
-
-  it("keeps brackets that are not an edition, and edition words inside a title", () => {
-    expect(editionless("Song (feat. Guest)")).toBe("song (feat. guest)");
-    expect(editionless("Song (Take 2)")).toBe("song (take 2)");
-    expect(editionless("Live and Let Die")).toBe("live and let die");
-  });
-});
-
 describe("inLibraryIndex: does the library hold this track", () => {
   const index = titleIndexOf([
     {
@@ -915,6 +879,21 @@ describe("measured facts: tempo and key, said once (0.12.0)", () => {
     expect(tempoBpm({ bpm: 120, confidence: 0.2 })).toBeNull();
     expect(tempoBpm({ bpm: 0, confidence: 0.9 })).toBeNull();
     expect(tempoBpm(null)).toBeNull();
+  });
+
+  it("reads a tempo from its beats, as they are or as they are stored", () => {
+    // 116 bpm, its beats on whole hundredths: 51.7 apart, found as 52 (115.4)
+    const times = Array.from({ length: 200 }, (_, i) => Math.round(30 + (i * 6000) / 116) / 100);
+    const gaps = times.map((t, i) => Math.round((t - (times[i - 1] ?? 0)) * 100));
+    const stored = btoa(String.fromCharCode(...gaps.flatMap((g) => [g & 255, g >> 8])));
+    expect(evenBpm(115.38, beatGaps(times))).toBeCloseTo(116, 1);
+    expect(evenBpm(115.38, beatGaps(stored))).toBeCloseTo(116, 1);
+    expect(tempoBpm({ bpm: 115.38, confidence: 0.6, times: stored })).toBe(116);
+    // a missed beat now and then is left out of it
+    expect(evenBpm(115.38, beatGaps(times.filter((_, i) => i % 9 !== 4)))).toBeCloseTo(116, 1);
+    // too few beats, or beats mostly elsewhere, leave the tempo as it was found
+    expect(evenBpm(115.38, beatGaps(times.slice(0, 6)))).toBe(115.38);
+    expect(evenBpm(60, beatGaps(times))).toBe(60);
   });
 
   it("names a confident key with its sharps and flats, and withholds a guess", () => {
@@ -1045,5 +1024,46 @@ describe("the unhurried pace, one rule for both of the analysis's reads", () => 
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("albumStart: the track an album's play starts from", () => {
+  const t = (id: string, title: string, trackNumber: number, discNumber?: number) => ({
+    id,
+    title,
+    trackNumber,
+    discNumber,
+  });
+  const set = [t("a", "Intro", 1, 1), t("b", "Song", 2, 1), t("c", "Intro", 1, 2)];
+
+  it("is a place on the album, or nothing past its end", () => {
+    expect(albumStart(set, { place: 3 })?.id).toBe("c");
+    expect(albumStart(set, { place: 4 })).toBeNull();
+  });
+
+  it("is a track by its id, else by its title, its disc and place telling two of one title apart", () => {
+    expect(albumStart(set, { track: t("b", "renamed since", 9) })?.id).toBe("b");
+    expect(albumStart(set, { track: t("elsewhere", "intro", 1, 2) })?.id).toBe("c");
+    expect(albumStart(set, { track: t("elsewhere", "Song", 7) })?.id).toBe("b");
+    expect(albumStart(set, { track: t("elsewhere", "Not on it", 1) })).toBeNull();
+  });
+});
+
+describe("queuedFavorite: a track favorite already in the queue", () => {
+  const row = (id: number, title: string, album: string | null) => ({
+    id,
+    metadata: { title, artist: "Someone", album },
+  });
+  const queue = [row(1, "Song", "One"), row(2, "Other", "One"), row(3, "Song", null)];
+  const fav = { title: "Song", artist: "Someone", album: "One" };
+
+  it("is the next of its copies from the playing row on, else the first", () => {
+    expect(queuedFavorite(fav, queue, 2)?.id).toBe(3);
+    expect(queuedFavorite(fav, queue, 1)?.id).toBe(1);
+    expect(queuedFavorite(fav, queue.slice(0, 2), 2)?.id).toBe(1);
+  });
+
+  it("is nothing where another album's song has its title", () => {
+    expect(queuedFavorite({ ...fav, album: "Two" }, queue.slice(0, 2), 1)).toBeNull();
   });
 });

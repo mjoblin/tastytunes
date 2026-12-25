@@ -41,6 +41,9 @@ export function entityIn(body: unknown, qid: string): WdEntity | null {
   return only.length === 1 ? (only[0] ?? null) : null;
 }
 
+/** The title of an entry's English Wikipedia article, or null. */
+export const enwikiTitleOf = (e: WdEntity): string | null => e.sitelinks?.enwiki?.title ?? null;
+
 /** An entry's name as an English reader sees it: its English label, else the label every
  *  language shares ("mul", where Wikidata now keeps many people's names). */
 export function nameOf(labels: LabelMap | undefined): string | null {

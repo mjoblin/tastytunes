@@ -1,17 +1,24 @@
 import { IPC } from "@shared/ipc";
-import type { ContentRef, MediaInfoQuery, MediaQueueAction } from "@shared/model";
-import { deviceManager, streamerHost } from "../app/runtime";
+import {
+  albumStart,
+  favoriteKey,
+  type AlbumStart,
+  type ContentRef,
+  type FavoriteAct,
+  type FavoriteMedia,
+  type MediaInfoQuery,
+  type MediaItemAction,
+} from "@shared/model";
+import { deviceManager, streamerHost, streamerPlayer } from "../app/runtime";
 import { broadcastSettings } from "../app/broadcast";
 import { getSettings, updateSettings } from "../data/persist";
+import { playAlbum } from "../media/albumPlay";
+import { withCurrentIds } from "../media/currentIds";
+import { actOnFavorite } from "../media/favoriteAct";
 import * as mediaIndex from "../media/mediaIndex";
 import { lookupMediaInfo } from "../media/mediaInfo";
 import { listRecentCandidates } from "../media/recentList";
-import {
-  browse as mediaBrowse,
-  ObjectGoneError,
-  presetSave,
-  refreshServers,
-} from "../media/upnpBrowser";
+import { browse as mediaBrowse, presetSave, refreshServers } from "../media/upnpBrowser";
 import { handle } from "../app/guard";
 
 /** The media browser: servers, the indexes, browse, search, queueing, presets from the library, content resolve and the info lookups. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
@@ -77,21 +84,43 @@ export function registerMediaIpc(): void {
       _e,
       serverUdn: string,
       objectId: string,
-      action: MediaQueueAction,
-      playFromId?: string,
+      action: MediaItemAction,
       confirmLarge?: boolean,
     ) => {
       // awake before the ids are checked too, which can browse the streamer's own drive (the
       // queue write itself wakes it in any case: DeviceManager.queueAdd)
       await deviceManager.ensureAwake();
       const opts = { confirmLarge: confirmLarge === true };
-      return withCurrentIds(serverUdn, objectId, playFromId, (id, from) =>
-        deviceManager.queueAdd(serverUdn, id, action, from, opts),
+      return withCurrentIds(streamerHost, serverUdn, objectId, (id) =>
+        deviceManager.queueAdd(serverUdn, id, action, undefined, opts),
       );
     },
   );
+  handle(
+    IPC.mediaAlbumPlay,
+    (
+      _e,
+      serverUdn: string,
+      objectId: string,
+      opts?: { from?: AlbumStart; titlePath?: string[] },
+      confirmLarge?: boolean,
+    ) => {
+      const from = opts?.from;
+      return playAlbum(streamerPlayer(), serverUdn, objectId, {
+        pick: from && ((tracks) => albumStart(tracks, from)),
+        titlePath: opts?.titlePath,
+        confirmLarge: confirmLarge === true,
+      });
+    },
+  );
+  handle(IPC.favoriteAct, (_e, fav: FavoriteMedia, act: FavoriteAct, confirmLarge?: boolean) =>
+    actOnFavorite(streamerPlayer(), fav, act, {
+      confirmLarge: confirmLarge === true,
+      heal: (patch) => void deviceManager.collections.favoriteUpdate(favoriteKey(fav), patch),
+    }),
+  );
   handle(IPC.mediaPresetSave, (_e, serverUdn: string, objectId: string, slot: number) =>
-    withCurrentIds(serverUdn, objectId, undefined, (id) =>
+    withCurrentIds(streamerHost, serverUdn, objectId, (id) =>
       presetSave(streamerHost(), serverUdn, id, slot),
     ),
   );
@@ -105,28 +134,4 @@ export function registerMediaIpc(): void {
       purpose === "act" ? "act" : "show",
     );
   });
-}
-
-/**
- * ONCE MORE UNDER THE CURRENT IDS (0.13.0-rc.6): a Library play or a preset save
- * whose id its server answered as gone (a re-minted library, upnpBrowser's ObjectGoneError) goes
- * again with the same album's and track's current ids, found by a rebuild of that server's index
- * (mediaIndex.currentIdFor); with none found the refusal stands, and the renderer says so.
- */
-async function withCurrentIds<T>(
-  serverUdn: string,
-  id: string,
-  from: string | undefined,
-  act: (id: string, from?: string) => Promise<T>,
-): Promise<T> {
-  try {
-    return await act(id, from);
-  } catch (e) {
-    if (!(e instanceof ObjectGoneError)) throw e;
-    const host = streamerHost();
-    const now = await mediaIndex.currentIdFor(host, serverUdn, id);
-    const nowFrom = from == null ? undefined : await mediaIndex.currentIdFor(host, serverUdn, from);
-    if (now == null || nowFrom === null) throw e;
-    return act(now, nowFrom);
-  }
 }

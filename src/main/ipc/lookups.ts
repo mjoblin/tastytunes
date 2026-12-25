@@ -4,7 +4,8 @@ import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
-import { artistIdIn } from "../lookups/artistAlbums";
+import { newReleases } from "../lookups/newReleases";
+import { listeningRecord } from "../data/listeningRecord";
 import { BrowserWindow, session } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
@@ -20,7 +21,15 @@ import type {
   TrackInfoQuery,
   WdRef,
 } from "@shared/model";
-import { NOTES_UNANSWERED, TIES_SHOWN, type NotesUnanswered } from "@shared/model";
+import {
+  NOTES_UNANSWERED,
+  RELEASES_BY,
+  RELEASES_SPANS,
+  TIES_SHOWN,
+  type NewReleases,
+  type NotesUnanswered,
+  type ReleasesBy,
+} from "@shared/model";
 import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
@@ -69,6 +78,8 @@ import { copyOfRef, matchedGroupOfRef, releaseChooser } from "../lookups/release
 import { albumSingles, artistAlbums, libraryArtistIs, singlesQuery } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
+import { songCovers } from "../lookups/covers";
+import { memberBands } from "../lookups/memberBands";
 import { pictureCredit } from "../lookups/pictureCredit";
 import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
@@ -79,8 +90,13 @@ import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
 import { nameKey } from "@shared/keys";
 import { syncDisplay } from "../app/display";
-import { broadcastArtistPicture, broadcastSettings } from "../app/broadcast";
+import {
+  broadcastArtistPicture,
+  broadcastLbEmailNeeded,
+  broadcastSettings,
+} from "../app/broadcast";
 import { reopenHint, type LinerHintId } from "@shared/linerHints";
+import { isMbid, mbIdIn } from "@shared/mbid";
 
 /** Internet lookups, each behind its own switch: lyrics, ListenBrainz, artist, album, disc and track context, cover art, radio directories, embedded and fetched pictures, and the lookup caches. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 
@@ -94,11 +110,8 @@ async function offeredImages(name: string): Promise<string[]> {
   ];
 }
 
-/** A MusicBrainz id, as a release group is named. */
-const MBID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
 /** An artist's MusicBrainz id as an asker sends it, or null. */
-const idOf = (v: unknown): string | null => (typeof v === "string" && MBID.test(v) ? v : null);
+const idOf = (v: unknown): string | null => (isMbid(v) ? v : null);
 
 /** An artist by their MusicBrainz id where the asker has it (a name in credits or a lineup, never a
  *  namesake), else by the credit as written. */
@@ -218,6 +231,8 @@ export function registerLookupsIpc(): void {
     getSettings().lyrics ? fetchLyrics(q, !!force) : null,
   );
   handle(IPC.lbValidate, () => scrobbler.validateToken());
+  handle(IPC.lbEmailNeeded, () => scrobbler.emailNeeded());
+  scrobbler.onEmailNeeded(broadcastLbEmailNeeded);
   // THE SECRETS STORE (0.13.0 round 10): a window learns only whether a token is saved and how it
   // ends; the MCP token itself goes to a window only for a Copy the person pressed
   handle(IPC.secretsStatus, async () => ({
@@ -280,12 +295,15 @@ export function registerLookupsIpc(): void {
   handle(IPC.setLbToken, async (_e, token: unknown) => {
     if (token === null) {
       await setSecret("lbToken", null);
+      scrobbler.forgetEmailNeeded();
       return { verdict: "removed", userName: null };
     }
     if (typeof token !== "string" || !token.trim()) return { verdict: "refused", userName: null };
     const got = await scrobbler.validateToken(token.trim());
     if (got && !got.valid) return { verdict: "refused", userName: null };
     await setSecret("lbToken", token.trim());
+    // another account's, perhaps: its first listen says
+    scrobbler.forgetEmailNeeded();
     return got
       ? { verdict: "works", userName: got.userName }
       : { verdict: "unreachable", userName: null };
@@ -382,7 +400,7 @@ export function registerLookupsIpc(): void {
   // AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes): its versions and tracks by its
   // MusicBrainz release group, asked when its page is opened; nothing with Liner notes off
   handle(IPC.albumOfGroup, (_e, group: unknown) =>
-    getSettings().artistInfo && typeof group === "string" && MBID.test(group)
+    getSettings().artistInfo && isMbid(group)
       ? told(chooser.ofGroup(group, getSettings().albumArtLookup))
       : null,
   );
@@ -424,13 +442,32 @@ export function registerLookupsIpc(): void {
   // the shown ones given a picture from Wikidata, one query for them all
   handle(IPC.similarArtists, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
-    const id = idOf(mbid) ?? artistIdIn((await artistFor(name, null))?.musicbrainzUrl);
+    const id = idOf(mbid) ?? mbIdIn((await artistFor(name, null))?.musicbrainzUrl, "artist");
     if (!id) return null;
     const similar = await similarArtistsOf(id);
     if (!similar) return null;
-    const ordered = relatedTies(similar, libraryNames());
-    const pictures = await picturesByMbid(ordered.slice(0, TIES_SHOWN).map((t) => t.mbid));
-    return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
+    return pictured(similar);
+  });
+  // NEW RELEASES (0.19.0, lookups/newReleases): the Library's, each choice of artists; and the
+  // popular ones by a name of their own, the one a second screen not yet allowed may ask
+  handle(IPC.newReleases, (_e, by: unknown, span?: unknown) =>
+    askReleases(RELEASES_BY.find((b) => b === by) ?? null, span),
+  );
+  handle(IPC.popularReleases, (_e, span?: unknown) => askReleases("popular", span));
+  // THE BANDS AROUND THEM (0.19.0, lookups/memberBands): the others a band's members are or were
+  // in, or a person's own, by the memberships MusicBrainz lists
+  handle(IPC.memberBands, async (_e, name: unknown, mbid?: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const info = await artistFor(name, idOf(mbid));
+    if (info === undefined) return NOTES_UNANSWERED;
+    const id = idOf(mbid) ?? mbIdIn(info?.musicbrainzUrl, "artist");
+    const facts = info?.musicbrainzFacts;
+    if (!id || !facts?.kind) return null;
+    const found = await memberBands(id, facts);
+    if (!found) return NOTES_UNANSWERED;
+    // every one with its picture: one member's bands can all be past the first a section shows
+    const bands = await pictured(found.bands, found.bands.length);
+    return { kind: facts.kind, bands, ...(found.incomplete && { incomplete: true }) };
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
   // the albums' kept genres (lookups/groupGenres), asking nothing as it is read
@@ -498,6 +535,12 @@ export function registerLookupsIpc(): void {
   handle(IPC.trackLineage, (_e, recording: unknown) =>
     typeof recording === "string" && getSettings().artistInfo ? recordingLineage(recording) : null,
   );
+  // WHO COVERED A SONG (0.19.0, lookups/covers): by the recording showing, its song's others
+  handle(IPC.songCovers, async (_e, recording: unknown) => {
+    if (typeof recording !== "string" || !getSettings().artistInfo) return null;
+    const covers = await songCovers(recording);
+    return covers && pictured(covers);
+  });
   // A PICTURE'S CREDIT (0.18.0, Liner Notes step 5, lookups/pictureCredit): for a photo the
   // Gallery shows large
   handle(IPC.pictureCredit, (_e, url: unknown) =>
@@ -613,7 +656,11 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 function isReleaseRef(v: unknown): v is AlbumReleaseRef {
   if (!isRecord(v)) return false;
   if (isRecord(v.album))
-    return typeof v.album.serverUdn === "string" && typeof v.album.id === "string";
+    return (
+      typeof v.album.serverUdn === "string" &&
+      typeof v.album.id === "string" &&
+      [v.album.title, v.album.artist, v.album.year].every((x) => x == null || typeof x === "string")
+    );
   if (isRecord(v.playing))
     return (
       typeof v.playing.artist === "string" &&
@@ -642,6 +689,26 @@ function reopenLinerHint(id: LinerHintId): void {
   broadcastSettings(updateSettings({ linerHintsHidden: reopenHint(hidden, id) }));
 }
 
+/** The new releases by the artists asked for, null with their switch off. The plays are read only
+ *  while the listening record is kept and shown, as every surface that reads it. */
+function askReleases(
+  by: ReleasesBy | null,
+  span: unknown,
+): Promise<NewReleases | NotesUnanswered | null> | null {
+  const s = getSettings();
+  if (!s.newReleases) return null;
+  return told(
+    newReleases(by, {
+      events: async () =>
+        s.listeningRecord && s.showListeningHistory ? (await listeningRecord.readAll()).events : [],
+      pools: () => mediaIndex.pools(),
+      knownId: knownArtistId,
+      covers: s.albumArtLookup,
+      span: RELEASES_SPANS.find((x) => x === span),
+    }),
+  );
+}
+
 /** The names of the artists in the libraries (the related artists' marks). */
 function libraryNames(): Set<string> {
   return new Set(mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))));
@@ -664,6 +731,17 @@ function relatedTies<T extends { name: string; mbid?: string | null }>(
     return { ...t, inLibrary: !known || known === t.mbid };
   });
   return [...marked.filter((t) => t.inLibrary), ...marked.filter((t) => !t.inLibrary)];
+}
+
+/** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
+ *  ones a section opens to given a picture (Wikidata asked fifty at a time). */
+async function pictured<T extends { name: string; mbid: string }>(
+  list: readonly T[],
+  shown = TIES_SHOWN,
+): Promise<Array<T & { inLibrary: boolean; image?: string | null }>> {
+  const ordered = relatedTies(list, libraryNames());
+  const pictures = await picturesByMbid(ordered.slice(0, shown).map((t) => t.mbid));
+  return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
 }
 
 /** The MusicBrainz link of the artist a credit names, from their notes: null for one it doesn't

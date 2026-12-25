@@ -95,6 +95,18 @@ export function startArtistPrefetch(): void {
 /** The indexes changed (main/index.ts hears every status): a pass a minute after they settle,
  *  for the artists a rebuild brought. */
 export function artistPrefetchAfterIndex(): void {
+  passSoon();
+}
+
+/** The last pass ended because the lookups were off. */
+let wasOff = false;
+
+/** The lookups turned on: a pass that ended for the want of them starts again. */
+export function artistPrefetchResume(): void {
+  if (wasOff) passSoon();
+}
+
+function passSoon(): void {
   if (!started) return;
   if (settle) clearTimeout(settle);
   settle = setTimeout(() => {
@@ -113,7 +125,8 @@ async function pass(): Promise<void> {
   }
   running = true;
   try {
-    if (!getSettings().artistInfo) return;
+    wasOff = !getSettings().artistInfo;
+    if (wasOff) return;
     let names: string[];
     try {
       names = prefetchOrder((await listeningRecord.readAll()).events, mediaIndex.pools());
@@ -121,7 +134,8 @@ async function pass(): Promise<void> {
       return;
     }
     for (const name of names) {
-      if (!getSettings().artistInfo || !artistCacheHasRoom()) return;
+      wasOff = !getSettings().artistInfo;
+      if (wasOff || !artistCacheHasRoom()) return;
       // an artist known and their match checked (lookups/artistInfo MATCH_RULE) is passed by
       if (knowsArtist(name) && !artistMatchUnchecked(name)) continue;
       try {

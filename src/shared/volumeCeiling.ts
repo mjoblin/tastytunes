@@ -17,6 +17,13 @@ export function volumeCeiling(
   return Math.min(app, own);
 }
 
+/** The level a new limit brings a streamer down to: the limit, when it is playing louder; null when
+ *  it is at or under it already, or either isn't known. A limit never raises the volume. */
+export const loweredTo = (
+  limit: number | null | undefined,
+  level: number | null | undefined,
+): number | null => (limit != null && level != null && level > limit ? limit : null);
+
 /** One arrow key's worth on the window's slider, as a share of its range: 2 of the streamer's
  *  points whatever the ceiling. The slider ends at the ceiling, so a fixed share of it shrank with
  *  a low one, to 1 point at 50 and to nothing under 25, where the key did not move it at all. */

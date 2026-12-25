@@ -136,6 +136,85 @@ export const isStationId = (v: unknown): v is string =>
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
 
+/** The switch a verb needs in Settings, past Playback controls: volume and mute their own, the
+ *  controls that start music (and end the evening) theirs, none for the rest. */
+export type DisplaySwitch = "volume" | "presets";
+
+/** What the page may post beside its verb, as it came. */
+type VerbBody = Readonly<Record<string, unknown>>;
+
+export interface DisplayVerbRule {
+  /** What the verb carries, out of the page's post, or null when what it needs isn't there or
+   *  isn't its shape. Anything else the post holds is left behind. */
+  takes(body: VerbBody): DisplayVerbArgs | null;
+  /** Which of a screen's two budgets a post counts against. */
+  rate: "control" | "volume";
+  needs: DisplaySwitch | null;
+}
+
+const nothing = (): DisplayVerbArgs => ({});
+/** A queue row or a preset, by its id: a whole number. */
+const row = ({ id }: VerbBody): DisplayVerbArgs | null =>
+  typeof id === "number" && Number.isSafeInteger(id) ? { id } : null;
+/** A turn of the ring's steps, one when not said. */
+const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
+  typeof count === "number" &&
+  Number.isSafeInteger(count) &&
+  count >= 1 &&
+  count <= VOLUME_COUNT_MAX
+    ? { count }
+    : null;
+
+const steering: DisplayVerbRule = { takes: nothing, rate: "control", needs: null };
+const starting: DisplayVerbRule = { takes: nothing, rate: "control", needs: "presets" };
+const volume: DisplayVerbRule = { takes: steps, rate: "volume", needs: "volume" };
+
+/** EVERY VERB'S RULES, ONE LINE EACH: what it takes, its budget and its switch, so a new verb
+ *  can't be written without all three. The display server reads the first two at the door and
+ *  main (app/display steer) the third before it acts. */
+export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
+  ask: steering,
+  toggle: steering,
+  play: steering,
+  pause: steering,
+  next: steering,
+  previous: steering,
+  stop: steering,
+  // a point in the track, in seconds from its start
+  seek: {
+    ...steering,
+    takes: ({ secs }) =>
+      typeof secs === "number" && Number.isFinite(secs) && secs >= 0 ? { secs } : null,
+  },
+  shuffle: steering,
+  repeat: steering,
+  volumeUp: volume,
+  volumeDown: volume,
+  mute: { ...steering, needs: "volume" },
+  unmute: { ...steering, needs: "volume" },
+  playQueue: { ...steering, takes: row },
+  playPreset: { ...starting, takes: row },
+  playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
+  stopPlaylist: starting,
+  playAlbum: {
+    ...starting,
+    takes: ({ album }) =>
+      isAlbumAsk(album)
+        ? { album: { server: album.server, id: album.id, from: album.from } }
+        : null,
+  },
+  playFavorite: {
+    ...starting,
+    takes: ({ favorite }) => (isFavoriteKey(favorite) ? { favorite } : null),
+  },
+  playStation: { ...starting, takes: ({ station }) => (isStationId(station) ? { station } : null) },
+  wake: starting,
+  resume: starting,
+  standby: starting,
+  sleep: { ...starting, takes: ({ minutes }) => (isSleepChoice(minutes) ? { minutes } : null) },
+  sleepCancel: starting,
+};
+
 /**
  * Where a screen stands:
  * - off: the app's switch is off, so no screen has buttons;
@@ -301,7 +380,7 @@ export const PLAYLISTS_SENT = 200;
 export const FAVORITES_SENT = 300;
 /** The most pictures one control line can name: the queue's rows, every preset, the playlists,
  *  the favorites. The
- *  display server keeps its picture ids by this (servers/displayServer MAX_ART_IDS): a cap of its
+ *  display server keeps its picture ids by this (servers/displayPictures MAX_ART_IDS): a cap of its
  *  own (200) once fell under a whole queue's 300 rows and dropped covers a screen still showed. */
 export const LINE_PICTURES_MAX =
   Math.max(QUEUE_ALL, QUEUE_BEFORE + 1 + QUEUE_AFTER) +

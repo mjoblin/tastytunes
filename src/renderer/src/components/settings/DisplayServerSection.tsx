@@ -15,6 +15,7 @@ import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { QrCode } from "@/components/settings/QrCode";
 import { maskedAddress } from "@/lib/displayAddress";
 import { fmtRelative } from "@/lib/format";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 import {
   CopyRow,
@@ -109,6 +110,10 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
                   Open this address once on each screen. Anyone who has it can see what's playing,
                   browse your library and read its Liner Notes.
                 </p>
+                <p data-display-home-screen>
+                  On an iPad or iPhone, add the page to the Home Screen from the browser's Share
+                  menu for a full-screen app with no browser bars.
+                </p>
                 {FIREWALL && <p data-display-firewall>{FIREWALL}</p>}
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
@@ -127,10 +132,6 @@ export function DisplayServerSection({ settings, save }: SectionProps): React.JS
                 <QrCode text={status.url} label="QR code for the display's address" />
                 <div className="text-[11.5px] text-faint max-w-[16rem] space-y-2">
                   <p>To add a second screen, scan the QR code with the device's camera.</p>
-                  <p>
-                    For a full-screen app with no browser bars, add it to the Home Screen from the
-                    browser's Share menu.
-                  </p>
                   <p>
                     If the address stops working after a restart, give your computer a fixed address
                     in your router.
@@ -292,7 +293,8 @@ function ScreenRow({
             screen shares its name */}
         <div className="text-[11.5px] text-faint">
           {screen.allowed ? "Allowed" : "Not allowed"}
-          {code && ` · Code ${screenCode(screen.id)}`} · First asked {fmtRelative(screen.firstSeen)}
+          {code && `${FACT_SEP}Code ${screenCode(screen.id)}`}
+          {`${FACT_SEP}First asked ${fmtRelative(screen.firstSeen)}`}
         </div>
       </div>
       {!screen.allowed && (

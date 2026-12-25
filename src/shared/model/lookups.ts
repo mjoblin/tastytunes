@@ -259,7 +259,18 @@ export type MatchHow = "tags" | "isrc" | "barcode" | "catalog" | "tracklist" | "
 /** Which album copy the release chooser is about: a library album by its server and id, or the
  *  album of the track playing. */
 export type AlbumReleaseRef =
-  { album: { serverUdn: string; id: string } } | { playing: TrackInfoQuery };
+  | {
+      album: {
+        serverUdn: string;
+        id: string;
+        /** What the server calls it, for an album come to through its folders, where the id can be
+         *  another than the library's. */
+        title?: string;
+        artist?: string | null;
+        year?: string | null;
+      };
+    }
+  | { playing: TrackInfoQuery };
 
 /** Which album its notes are asked of: a copy, or an album the library doesn't have, by its
  *  MusicBrainz release group. */
@@ -300,7 +311,13 @@ export interface AlbumReleaseState {
   tracks: number;
   /** Its match: the release (null when none agreed, or a person said none), how, and whether a
    *  person chose it; null when it isn't matched yet. */
-  match: { release: string | null; how: MatchHow; chosen: boolean } | null;
+  match: {
+    release: string | null;
+    how: MatchHow;
+    chosen: boolean;
+    /** The disc of the release this copy is, when it is one disc of a set. */
+    medium?: number;
+  } | null;
   /** The matched release's row, from its kept answer. */
   release: ReleaseChoice | null;
   /** The year the album first came out (its release group's), from the same answer. */
@@ -442,6 +459,16 @@ export interface ArtistTie {
   image?: string | null;
 }
 
+/** The bands around an artist (0.19.0, Liner Notes' Artist tab): the others a band's members are or
+ *  were in, each with who links it, or a person's own (no one named on them). */
+export interface MemberBands {
+  kind: "group" | "person";
+  bands: Array<ArtistTie & { members: string[] }>;
+  /** MusicBrainz didn't answer for one or more of the members (busy or away), so theirs are missing:
+   *  asked again while the section is shown. */
+  incomplete?: boolean;
+}
+
 /** The most related artists a section shows, opened (a giant is named as an influence by hundreds);
  *  main dresses these with an id and a picture. Closed, a section shows the one row that fits. */
 export const TIES_SHOWN = 48;
@@ -521,6 +548,48 @@ export interface ArtistAlbum {
     artist: string | null;
     artUrl: string | null;
   } | null;
+}
+
+/** Whose new releases the Library shows (0.19.0): the artists played most, every artist played or in
+ *  the library, or the ones ListenBrainz's listeners play most. */
+export const RELEASES_BY = ["most", "all", "popular"] as const;
+export type ReleasesBy = (typeof RELEASES_BY)[number];
+/** How far back the ones already out reach: 30 days, three months, six or a year. */
+export const RELEASES_SPANS = ["month", "quarter", "half", "year"] as const;
+export type ReleasesSpan = (typeof RELEASES_SPANS)[number];
+/** The plays, ever, that make an artist one of the most played. */
+export const MOST_PLAYED_FROM = 10;
+
+/** An album or an EP just out, or on its way (main/lookups/newReleases). */
+export interface NewRelease {
+  /** The release group's id. */
+  id: string;
+  title: string;
+  /** Its artist credit, as MusicBrainz has it. */
+  artist: string;
+  /** The artist's MusicBrainz id, where the credit is one artist's. */
+  artistId: string | null;
+  /** The day it comes out ("2026-12-25"). */
+  date: string;
+  /** Out by today, on this computer's calendar. */
+  out: boolean;
+  ep: boolean;
+  /** The library copy's cover, else (Missing album art on) the Cover Art Archive's; null for none. */
+  cover: string | null;
+  /** The library's copy, when it has one. */
+  copy: ArtistAlbum["copy"];
+  /** Its place by its artist, the most played (or most popular) first, the ones out and the ones
+   *  coming counted together. */
+  place: number;
+}
+
+export interface NewReleases {
+  /** Whose they are: as asked, or the one picked for an ask that left it open. */
+  by: ReleasesBy;
+  /** Out in the time asked for, the most played (or most popular) artist's first. */
+  out: NewRelease[];
+  /** On their way, the soonest first. */
+  coming: NewRelease[];
 }
 
 /** Who made a picture and under which license (0.18.0, Liner Notes step 5), as its file's page on

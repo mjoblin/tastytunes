@@ -147,7 +147,9 @@ export function MediaRow({
       {...item}
       data-media-row={title}
       data-held={held ? "" : undefined}
-      role={onClick ? "button" : undefined}
+      aria-current={playing || undefined}
+      // in a keyed list it is one of the list's options, which says whether it's the one picked
+      role={item?.role ?? (onClick ? "button" : undefined)}
       tabIndex={onClick && !dimmed ? (inList ? -1 : 0) : undefined}
       onClick={(e) => !dimmed && onClick?.(e.currentTarget)}
       onContextMenu={onContextMenu}

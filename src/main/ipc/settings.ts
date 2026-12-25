@@ -10,6 +10,8 @@ import { syncTray } from "../app/tray";
 import { checkUpdatesNow } from "../app/updater";
 import { fitMiniPlayer, trayDeps } from "../app/windows";
 import { getSettings, updateSettings } from "../data/persist";
+import { albumMatchPassResume } from "../lookups/albumMatchPass";
+import { artistPrefetchResume } from "../lookups/artistPrefetch";
 import { handle } from "../app/guard";
 
 /** Settings: the one write path, and what a write sets moving. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
@@ -23,8 +25,14 @@ export function registerSettingsIpc(): void {
     // Liner notes switched off again brings back its hint, if it was put away (shared/linerHints)
     if (patch.artistInfo === false && getSettings().artistInfo)
       patch.linerHintsHidden = reopenHint(getSettings().linerHintsHidden, "notes-off");
+    const lookupsOn = patch.artistInfo === true && !getSettings().artistInfo;
     const next = updateSettings(patch);
     broadcastSettings(next);
+    // the quiet passes that stopped while the lookups were off
+    if (lookupsOn) {
+      artistPrefetchResume();
+      albumMatchPassResume("lookups");
+    }
     // OS-global shortcut churn only when the toggle itself changed — every
     // settings write used to unregister/re-register all four media keys.
     if ("mediaKeys" in patch) syncMediaKeys();

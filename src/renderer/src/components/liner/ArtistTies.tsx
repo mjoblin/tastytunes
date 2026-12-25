@@ -3,10 +3,10 @@ import { UserRound } from "lucide-react";
 import { TIES_SHOWN, type ArtistTie } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { onDisplayPage } from "@/lib/onDisplayPage";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
+import { MoreLine } from "./MoreLine";
 import { cardsPerRow, tiesShown } from "./tiesRow";
 
 /** A related artist as a card shows them: the line says how they're related, where it can. */
@@ -29,6 +29,10 @@ export function ArtistTies({
   ties,
   attrs,
   cardAttr,
+  beside = ties.some((t) => t.line),
+  choose,
+  note,
+  about = ties.map((t) => t.name).join("\u0000"),
 }: {
   label: string;
   /** A faint sentence under the heading saying what the section holds, where its name alone
@@ -39,15 +43,20 @@ export function ArtistTies({
   attrs?: Record<`data-${string}`, string | number>;
   /** The data attribute each card carries, its value the artist's name. */
   cardAttr: `data-${string}`;
+  /** Each name beside its face rather than under it: where a line says how they're related, unless
+   *  the section says (one whose lines come and go keeps its cards' shape). */
+  beside?: boolean;
+  /** What narrows the section, between its heading and its cards. */
+  choose?: React.ReactNode;
+  /** A quiet line under the cards. */
+  note?: React.ReactNode;
+  /** What the cards are about, closed again when it changes: who they are, unless the section says
+   *  (one whose cards can grow while it shows stays as it was opened). */
+  about?: string;
 }): React.JSX.Element | null {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  // a line saying how they're related wants room: the name and the line beside the face, the face
-  // the same square as every section's and the cards the same gap apart
-  const beside = ties.some((t) => t.line);
   const [open, setOpen] = useState(false);
-  // closed again when the section is about someone else
-  const who = ties.map((t) => t.name).join("\u0000");
-  useEffect(() => setOpen(false), [who]);
+  useEffect(() => setOpen(false), [about]);
   // how many cards one row holds: the cards are a fixed width, so the row's width says it,
   // measured whenever the row is drawn (a callback ref: a section first drawn with no artists,
   // then given some, is measured as they arrive), null until it has been (tiesRow)
@@ -66,13 +75,19 @@ export function ArtistTies({
   const all = ties.slice(0, TIES_SHOWN);
   const { shown, beyondRow } = tiesShown(all, perRow, open);
   const beyond = ties.length - all.length;
-  const page = onDisplayPage();
+  // names beside the faces and no line under them: the section ends on the faces' own edge, where
+  // the next heading stood too close (under names or a line, the words' own space parts the two)
+  const endsOnFaces = beside && beyondRow === 0 && !note;
   return (
-    <section className="liner-arrives flex flex-col gap-2.5 pt-2" {...attrs}>
+    <section
+      className={cx("liner-arrives flex flex-col gap-2.5 pt-2", endsOnFaces && "not-last:pb-4")}
+      {...attrs}
+    >
       <div className="flex flex-col gap-1">
         <div className="microlabel text-dim">{label}</div>
         {hint && <div className="text-[11.5px] leading-snug text-faint">{hint}</div>}
       </div>
+      {choose}
       <div
         ref={setRow}
         className="flex flex-wrap gap-x-3 gap-y-4"
@@ -119,20 +134,15 @@ export function ArtistTies({
         ))}
       </div>
       {beyondRow > 0 && (
-        <button
-          type="button"
-          onClick={() => setOpen((o) => !o)}
-          aria-expanded={open}
+        <MoreLine
+          open={open}
+          onToggle={() => setOpen((o) => !o)}
+          more={`Show ${beyondRow} more`}
           data-ties-more
-          className={cx(
-            "self-start text-faint hover:text-ink transition-colors",
-            page ? "py-2 text-[13px]" : "text-[11.5px]",
-          )}
-        >
-          {open ? "Show less" : `Show ${beyondRow} more`}
-        </button>
+        />
       )}
       {open && beyond > 0 && <div className="text-[11.5px] text-faint">{`And ${beyond} more`}</div>}
+      {note}
     </section>
   );
 }

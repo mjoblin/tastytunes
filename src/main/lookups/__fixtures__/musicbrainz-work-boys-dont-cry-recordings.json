@@ -1,0 +1,858 @@
+{
+  "id": "001559cc-5b3d-3f08-a49f-2d5b6e5f0f7b",
+  "disambiguation": "",
+  "type-id": "f061270a-2fd6-32f1-a641-f0f8676d14e6",
+  "languages": [
+    "eng"
+  ],
+  "relations": [
+    {
+      "ended": true,
+      "target-credit": "",
+      "end": "1978-05-27",
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-type": "recording",
+      "attribute-ids": {},
+      "source-credit": "",
+      "recording": {
+        "title": "Boys Don’t Cry (demo)",
+        "video": false,
+        "artist-credit": [
+          {
+            "artist": {
+              "disambiguation": "",
+              "name": "The Cure",
+              "id": "69ee3720-a7cb-4402-b48d-a02c366f2bcf",
+              "country": "GB",
+              "type": null,
+              "sort-name": "Cure, The",
+              "type-id": null
+            },
+            "joinphrase": "",
+            "name": "The Cure"
+          }
+        ],
+        "disambiguation": "",
+        "id": "62d64c92-1ab9-4e31-8bcd-e17d866efa37",
+        "length": 156000
+      },
+      "attribute-values": {},
+      "direction": "backward",
+      "begin": "1978-05-27",
+      "attributes": [],
+      "type": "performance"
+    },
+    {
+      "attributes": [],
+      "type": "performance",
+      "begin": "1978-05-27",
+      "direction": "backward",
+      "attribute-values": {},
+      "recording": {
+        "title": "Boys Don’t Cry (studio demo)",
+        "video": false,
+        "artist-credit": [
+          {
+            "artist": {
+              "type-id": null,
+              "sort-name": "Cure, The",
+              "country": "GB",
+              "type": null,
+              "id": "69ee3720-a7cb-4402-b48d-a02c366f2bcf",
+              "name": "The Cure",
+              "disambiguation": ""
+            },
+            "name": "The Cure",
+            "joinphrase": ""
+          }
+        ],
+        "disambiguation": "1978-05: Chestnut Studio demo",
+        "length": 165360,
+        "id": "8d638048-784f-4497-bec3-4883b205a85f"
+      },
+      "attribute-ids": {},
+      "source-credit": "",
+      "target-type": "recording",
+      "end": "1978-05-27",
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": true
+    },
+    {
+      "begin": "1996-05-15",
+      "attributes": [
+        "cover",
+        "live",
+        "partial"
+      ],
+      "type": "performance",
+      "direction": "backward",
+      "recording": {
+        "id": "d0625a5d-4a2a-4c07-b163-b1cd7a470475",
+        "length": 45000,
+        "disambiguation": "live, 1996‐05‐15: Brixton Academy, London, UK",
+        "artist-credit": [
+          {
+            "artist": {
+              "disambiguation": "",
+              "id": "ba0d6274-db14-4ef5-b28d-657ebde1a396",
+              "name": "The Smashing Pumpkins",
+              "country": "US",
+              "type": null,
+              "type-id": null,
+              "sort-name": "Smashing Pumpkins, The"
+            },
+            "joinphrase": "",
+            "name": "The Smashing Pumpkins"
+          }
+        ],
+        "video": false,
+        "title": "Boys Don’t Cry (tease)"
+      },
+      "attribute-values": {},
+      "target-type": "recording",
+      "attribute-ids": {
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a",
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113",
+        "partial": "d2b63be6-91ec-426a-987a-30b47f8aae2d"
+      },
+      "source-credit": "",
+      "end": "1996-05-15",
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": true
+    },
+    {
+      "ended": true,
+      "target-credit": "",
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": "2018-02-16",
+      "target-type": "recording",
+      "source-credit": "",
+      "attribute-ids": {
+        "partial": "d2b63be6-91ec-426a-987a-30b47f8aae2d",
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113",
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a"
+      },
+      "recording": {
+        "id": "ad7882cc-42c6-4c45-b1e1-0eed01859d9d",
+        "length": 186885,
+        "disambiguation": "live, 2018‐02‐16: Triple J Studios, Sydney, Australia",
+        "artist-credit": [
+          {
+            "artist": {
+              "type-id": null,
+              "sort-name": "Wolf Alice",
+              "type": null,
+              "country": "GB",
+              "id": "3547f34a-db02-4ab7-b4a0-380e1ef951a9",
+              "name": "Wolf Alice",
+              "disambiguation": "British indie/rock band"
+            },
+            "joinphrase": "",
+            "name": "Wolf Alice"
+          }
+        ],
+        "video": false,
+        "title": "Boys (Don’t Cry)"
+      },
+      "attribute-values": {},
+      "direction": "backward",
+      "begin": "2018-02-16",
+      "type": "performance",
+      "attributes": [
+        "cover",
+        "live",
+        "partial"
+      ]
+    },
+    {
+      "direction": "backward",
+      "type": "performance",
+      "attributes": [
+        "cover"
+      ],
+      "begin": null,
+      "source-credit": "",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "target-type": "recording",
+      "attribute-values": {},
+      "recording": {
+        "artist-credit": [
+          {
+            "joinphrase": "",
+            "artist": {
+              "id": "1dd13698-ce0f-438e-85af-d97cdd967056",
+              "name": "Scala & Kolacny Brothers",
+              "disambiguation": "",
+              "type-id": null,
+              "sort-name": "Scala & Kolacny Brothers",
+              "country": "BE",
+              "type": null
+            },
+            "name": "Scala & Kolacny Brothers"
+          }
+        ],
+        "video": false,
+        "title": "Boy's Don't Cry",
+        "id": "ca5ce3a1-8086-4f8f-9b23-5be3ab30f2b0",
+        "length": 229000,
+        "disambiguation": ""
+      },
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": null,
+      "ended": false,
+      "target-credit": ""
+    },
+    {
+      "begin": null,
+      "attributes": [
+        "cover"
+      ],
+      "type": "performance",
+      "direction": "backward",
+      "recording": {
+        "artist-credit": [
+          {
+            "artist": {
+              "id": "ba0d6274-db14-4ef5-b28d-657ebde1a396",
+              "name": "The Smashing Pumpkins",
+              "disambiguation": "",
+              "type-id": null,
+              "sort-name": "Smashing Pumpkins, The",
+              "country": "US",
+              "type": null
+            },
+            "name": "The Smashing Pumpkins",
+            "joinphrase": ""
+          }
+        ],
+        "video": false,
+        "title": "Boy’s Don’t Cry",
+        "id": "dd5b7709-fbb7-4b0d-a30f-9072c10612d4",
+        "length": 80253,
+        "disambiguation": ""
+      },
+      "attribute-values": {},
+      "target-type": "recording",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "source-credit": "",
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": false
+    },
+    {
+      "ended": false,
+      "target-credit": "",
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-type": "recording",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113",
+        "partial": "d2b63be6-91ec-426a-987a-30b47f8aae2d",
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a"
+      },
+      "source-credit": "",
+      "recording": {
+        "id": "be572d51-47a8-4d26-922e-6c94d556fcb3",
+        "length": 196000,
+        "disambiguation": "live: Triple J Like a Version",
+        "artist-credit": [
+          {
+            "artist": {
+              "id": "3547f34a-db02-4ab7-b4a0-380e1ef951a9",
+              "name": "Wolf Alice",
+              "disambiguation": "British indie/rock band",
+              "type-id": null,
+              "sort-name": "Wolf Alice",
+              "type": null,
+              "country": "GB"
+            },
+            "name": "Wolf Alice",
+            "joinphrase": ""
+          }
+        ],
+        "video": true,
+        "title": "Boys (Don’t Cry)"
+      },
+      "attribute-values": {},
+      "direction": "backward",
+      "begin": null,
+      "attributes": [
+        "cover",
+        "live",
+        "partial"
+      ],
+      "type": "performance"
+    },
+    {
+      "ended": false,
+      "target-credit": "",
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113",
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a"
+      },
+      "source-credit": "",
+      "target-type": "recording",
+      "attribute-values": {},
+      "recording": {
+        "disambiguation": "live",
+        "id": "cc58f3c0-bff7-4323-8ff2-a95c232d96ea",
+        "length": 159560,
+        "title": "Boys Don’t Cry",
+        "artist-credit": [
+          {
+            "artist": {
+              "name": "Reel Big Fish",
+              "id": "5e5480be-eded-44ad-9c45-f6136ec2f5db",
+              "disambiguation": "California ska punk band",
+              "sort-name": "Reel Big Fish",
+              "type-id": null,
+              "country": "US",
+              "type": null
+            },
+            "name": "Reel Big Fish",
+            "joinphrase": ""
+          }
+        ],
+        "video": false
+      },
+      "direction": "backward",
+      "attributes": [
+        "cover",
+        "live"
+      ],
+      "type": "performance",
+      "begin": null
+    },
+    {
+      "begin": null,
+      "attributes": [
+        "cover"
+      ],
+      "type": "performance",
+      "direction": "backward",
+      "recording": {
+        "video": false,
+        "artist-credit": [
+          {
+            "artist": {
+              "id": "5e5480be-eded-44ad-9c45-f6136ec2f5db",
+              "name": "Reel Big Fish",
+              "disambiguation": "California ska punk band",
+              "type-id": null,
+              "sort-name": "Reel Big Fish",
+              "type": null,
+              "country": "US"
+            },
+            "joinphrase": "",
+            "name": "Reel Big Fish"
+          }
+        ],
+        "title": "Boys Don’t Cry",
+        "length": 136000,
+        "id": "5c38bd5a-7790-4221-978b-5ce5a7c18b43",
+        "disambiguation": ""
+      },
+      "attribute-values": {},
+      "target-type": "recording",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "source-credit": "",
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": false
+    },
+    {
+      "source-credit": "",
+      "attribute-ids": {
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a",
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "target-type": "recording",
+      "attribute-values": {},
+      "recording": {
+        "disambiguation": "live, 1996‐01‐26: Praça da Apoteose, Rio de Janeiro, Brazil",
+        "length": 63000,
+        "id": "0f78cdcc-282b-463d-8bd5-d1dff0deba10",
+        "title": "Boys Don’t Cry",
+        "video": false,
+        "artist-credit": [
+          {
+            "joinphrase": "",
+            "artist": {
+              "disambiguation": "",
+              "id": "ba0d6274-db14-4ef5-b28d-657ebde1a396",
+              "name": "The Smashing Pumpkins",
+              "type": null,
+              "country": "US",
+              "type-id": null,
+              "sort-name": "Smashing Pumpkins, The"
+            },
+            "name": "The Smashing Pumpkins"
+          }
+        ]
+      },
+      "direction": "backward",
+      "type": "performance",
+      "attributes": [
+        "cover",
+        "live"
+      ],
+      "begin": null,
+      "ended": false,
+      "target-credit": "",
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": null
+    },
+    {
+      "attributes": [
+        "cover"
+      ],
+      "type": "performance",
+      "begin": null,
+      "direction": "backward",
+      "attribute-values": {},
+      "recording": {
+        "length": 215000,
+        "id": "53395451-4476-4840-b574-1ac9a4ee5f41",
+        "disambiguation": "",
+        "artist-credit": [
+          {
+            "artist": {
+              "country": null,
+              "type": null,
+              "type-id": null,
+              "sort-name": "Tekno Mafia",
+              "disambiguation": "Jeff Porter & Jeroen Flamman",
+              "id": "43012f4c-cecb-4729-9809-3d5351b5601f",
+              "name": "Tekno Mafia"
+            },
+            "name": "Tekno Mafia",
+            "joinphrase": ""
+          }
+        ],
+        "video": false,
+        "title": "Boys Don't Cry (Flamman & Abraxas radio mix)"
+      },
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "source-credit": "",
+      "target-type": "recording",
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": false
+    },
+    {
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": null,
+      "target-credit": "",
+      "ended": false,
+      "type": "performance",
+      "attributes": [
+        "cover"
+      ],
+      "begin": null,
+      "direction": "backward",
+      "attribute-values": {},
+      "recording": {
+        "artist-credit": [
+          {
+            "artist": {
+              "country": null,
+              "type": null,
+              "type-id": null,
+              "sort-name": "Tekno Mafia",
+              "disambiguation": "Jeff Porter & Jeroen Flamman",
+              "id": "43012f4c-cecb-4729-9809-3d5351b5601f",
+              "name": "Tekno Mafia"
+            },
+            "joinphrase": "",
+            "name": "Tekno Mafia"
+          }
+        ],
+        "video": false,
+        "title": "Boys Don't Cry (Flamman & Abraxas Radiomix)",
+        "length": 214000,
+        "id": "67711434-8803-425f-8adc-98868263673f",
+        "disambiguation": ""
+      },
+      "source-credit": "",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "target-type": "recording"
+    },
+    {
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": null,
+      "ended": false,
+      "target-credit": "",
+      "direction": "backward",
+      "begin": null,
+      "type": "performance",
+      "attributes": [
+        "cover"
+      ],
+      "target-type": "recording",
+      "source-credit": "",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "recording": {
+        "artist-credit": [
+          {
+            "joinphrase": "",
+            "artist": {
+              "name": "Tekno Mafia",
+              "id": "43012f4c-cecb-4729-9809-3d5351b5601f",
+              "disambiguation": "Jeff Porter & Jeroen Flamman",
+              "sort-name": "Tekno Mafia",
+              "type-id": null,
+              "type": null,
+              "country": null
+            },
+            "name": "Tekno Mafia"
+          }
+        ],
+        "video": true,
+        "title": "Boys Don't Cry (Flamman & Abraxas Radiomix)",
+        "length": 214000,
+        "id": "b6190070-7040-4020-8dd6-10065af2b20c",
+        "disambiguation": ""
+      },
+      "attribute-values": {}
+    },
+    {
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "target-credit": "",
+      "ended": false,
+      "attributes": [
+        "cover",
+        "instrumental"
+      ],
+      "type": "performance",
+      "begin": null,
+      "direction": "backward",
+      "attribute-values": {},
+      "recording": {
+        "length": 213000,
+        "id": "b2be18f7-41c6-46bf-ace2-aea853757a69",
+        "disambiguation": "",
+        "artist-credit": [
+          {
+            "name": "Tekno Mafia",
+            "artist": {
+              "disambiguation": "Jeff Porter & Jeroen Flamman",
+              "name": "Tekno Mafia",
+              "id": "43012f4c-cecb-4729-9809-3d5351b5601f",
+              "type": null,
+              "country": null,
+              "sort-name": "Tekno Mafia",
+              "type-id": null
+            },
+            "joinphrase": ""
+          }
+        ],
+        "video": false,
+        "title": "Boys Don't Cry (instrumental)"
+      },
+      "attribute-ids": {
+        "instrumental": "c031ed4f-c9bb-4394-8cf5-e8ce4db512ae",
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "source-credit": "",
+      "target-type": "recording"
+    },
+    {
+      "attribute-values": {},
+      "recording": {
+        "title": "Boys Don't Cry (live, MTVIcon)",
+        "video": false,
+        "artist-credit": [
+          {
+            "joinphrase": "",
+            "artist": {
+              "sort-name": "Razorlight",
+              "type-id": null,
+              "country": "GB",
+              "type": null,
+              "name": "Razorlight",
+              "id": "f2cb0435-d643-4fab-9587-fdb0279330a7",
+              "disambiguation": ""
+            },
+            "name": "Razorlight"
+          }
+        ],
+        "disambiguation": "",
+        "length": 188000,
+        "id": "66878a77-6db9-4b4a-a71a-d6730f67dae0"
+      },
+      "source-credit": "",
+      "attribute-ids": {
+        "live": "70007db6-a8bc-46d7-a770-80e6a0bb551a",
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "target-type": "recording",
+      "type": "performance",
+      "attributes": [
+        "cover",
+        "live"
+      ],
+      "begin": null,
+      "direction": "backward",
+      "target-credit": "",
+      "ended": false,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "end": null
+    },
+    {
+      "end": null,
+      "type-id": "a3005666-a872-32c3-ad06-98af558e99b0",
+      "ended": false,
+      "target-credit": "",
+      "direction": "backward",
+      "begin": null,
+      "attributes": [
+        "cover"
+      ],
+      "type": "performance",
+      "target-type": "recording",
+      "attribute-ids": {
+        "cover": "1e8536bd-6eda-3822-8e78-1c0f4d3d2113"
+      },
+      "source-credit": "",
+      "recording": {
+        "disambiguation": "",
+        "id": "ec289235-c6bf-4b40-a75f-f6da626f98d9",
+        "length": 205133,
+        "title": "Boys Don't Cry (radio)",
+        "video": false,
+        "artist-credit": [
+          {
+            "name": "Natty U",
+            "artist": {
+              "type-id": null,
+              "sort-name": "Natty U",
+              "type": null,
+              "country": "DE",
+              "id": "d0adad37-87ee-4630-a424-14e72b0dddda",
+              "name": "Natty U",
+              "disambiguation": ""
+            },
+            "joinphrase": " feat. "
+          },
+          {
+            "joinphrase": "",
+            "artist": {
+              "disambiguation": "Reggae DJ",
+              "id": "a301f100-3555-4a1c-b37d-124023effa65",
+              "name": "Pacman",
+              "type": null,
+              "country": null,
+              "type-id": null,
+              "sort-name": "Pacman"
+            },
+            "name": "Pacman"
+          }
+        ]
+      },
+      "attribute-values": {}
+    }
+  ],
+  "language": "eng",
+  "title": "Boys Don’t Cry",
+  "iswcs": [
+    "T-010.470.786-9"
+  ],
+  "type": "Song",
+  "attributes": [
+    {
+      "type-id": "84afca1d-80dc-4d44-8d7a-e1e84e70aa65",
+      "value": "5250769",
+      "type": "APA ID"
+    },
+    {
+      "type": "COMPASS ID",
+      "value": "9946794",
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641"
+    },
+    {
+      "type": "COMPASS ID",
+      "value": "9942999",
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641"
+    },
+    {
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641",
+      "value": "9919021",
+      "type": "COMPASS ID"
+    },
+    {
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641",
+      "value": "6836751",
+      "type": "COMPASS ID"
+    },
+    {
+      "value": "3227782",
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641",
+      "type": "COMPASS ID"
+    },
+    {
+      "value": "322336",
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641",
+      "type": "COMPASS ID"
+    },
+    {
+      "type-id": "5ea37343-be89-4cd0-8a37-f471738df641",
+      "value": "10074530",
+      "type": "COMPASS ID"
+    },
+    {
+      "value": "4053888",
+      "type-id": "955305a2-58ec-4c64-94f7-7fb9b209416c",
+      "type": "ACAM ID"
+    },
+    {
+      "type-id": "27ea7f59-9f9c-4aee-b31a-61109ac03819",
+      "value": "6027625",
+      "type": "AGADU ID"
+    },
+    {
+      "type": "AGADU ID",
+      "value": "4718209",
+      "type-id": "27ea7f59-9f9c-4aee-b31a-61109ac03819"
+    },
+    {
+      "value": "3240862",
+      "type-id": "91064561-0c00-4574-ad18-247c7216675f",
+      "type": "SACVEN ID"
+    },
+    {
+      "type": "APDAYC ID",
+      "value": "4323070",
+      "type-id": "b66d6f47-2a58-4bc1-ac75-b44c47a198f8"
+    },
+    {
+      "type": "SAYCE ID",
+      "type-id": "4bcbb212-a973-46ee-8160-e9f0f89ca6ef",
+      "value": "681689"
+    },
+    {
+      "type": "SAYCO ID",
+      "type-id": "4439b1a5-47da-4774-9caa-8b8589129297",
+      "value": "681689"
+    },
+    {
+      "type": "ECAD ID",
+      "value": "14531797",
+      "type-id": "d37a8c27-8f83-47c7-954d-175d35759990"
+    },
+    {
+      "value": "10890835",
+      "type-id": "d37a8c27-8f83-47c7-954d-175d35759990",
+      "type": "ECAD ID"
+    },
+    {
+      "type": "SPA ID",
+      "value": "44200",
+      "type-id": "f15e9a05-231e-415b-8b7d-8ec44c736bde"
+    },
+    {
+      "type": "PRS tune code",
+      "type-id": "cd76035f-b94e-4e47-850d-aa2cd825d1a6",
+      "value": "2751AW"
+    },
+    {
+      "value": "077562600",
+      "type-id": "b2e4067b-a9e4-44fb-bfcd-3c1fc41dc06d",
+      "type": "SABAM ID"
+    },
+    {
+      "type-id": "519f3860-0b48-4532-8752-25984f662360",
+      "value": "164363472",
+      "type": "SACM ID"
+    },
+    {
+      "type-id": "519f3860-0b48-4532-8752-25984f662360",
+      "value": "040263520",
+      "type": "SACM ID"
+    },
+    {
+      "type": "BUMA/STEMRA ID",
+      "type-id": "a6492434-b847-4f1b-9869-9184ade990ed",
+      "value": "W-000047416"
+    },
+    {
+      "type": "SADAIC ID",
+      "value": "698040",
+      "type-id": "d8aa6512-314a-478d-bd30-e8d7411509cb"
+    },
+    {
+      "type": "AKM ID",
+      "type-id": "eee68598-7f51-44a7-bd5a-fc728f1854d2",
+      "value": "70408801"
+    },
+    {
+      "type-id": "d08147e2-d167-3c2b-bbe4-af6643a194f9",
+      "value": "80 092 141 11",
+      "type": "SACEM ID"
+    },
+    {
+      "value": "153.932",
+      "type-id": "6a200b13-ca08-3b32-87a9-7aaa46368d75",
+      "type": "SGAE ID"
+    },
+    {
+      "type-id": "034f35ae-d250-3749-95e7-854e606d5960",
+      "value": "000102 284 44",
+      "type": "SUISA ID"
+    },
+    {
+      "type": "APRA ID",
+      "type-id": "bdf50af8-0881-322a-8ab7-f031a4935d04",
+      "value": "GW03123661"
+    },
+    {
+      "type": "SOCAN ID",
+      "type-id": "00370bc6-7388-34a1-aa5b-b0e081ccb53d",
+      "value": "10937645"
+    },
+    {
+      "type-id": "01eeee67-f514-3801-bdce-279e04872f91",
+      "value": "1136253-001",
+      "type": "GEMA ID"
+    },
+    {
+      "type": "ASCAP ID",
+      "type-id": "d833318c-6c6a-370e-8b16-9cb15873ba76",
+      "value": "320265441"
+    },
+    {
+      "type": "ASCAP ID",
+      "value": "100064173",
+      "type-id": "d833318c-6c6a-370e-8b16-9cb15873ba76"
+    },
+    {
+      "value": "1G9-1837-5",
+      "type-id": "31048fcc-3dbb-3979-8f85-805afb933e0c",
+      "type": "JASRAC ID"
+    },
+    {
+      "type": "JASRAC ID",
+      "type-id": "31048fcc-3dbb-3979-8f85-805afb933e0c",
+      "value": "0B2-4680-5"
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import {
+  DISPLAY_VERB_RULES,
   FAVORITES_SENT,
   PLAYLISTS_SENT,
   powerLine,
@@ -20,10 +21,12 @@ import { errorMessage } from "@shared/guards";
 import { pageRead } from "./guard";
 import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
+  FACT_SEP,
   favoriteIsPlaying,
+  albumStart,
   favoriteKey,
-  orderTracks,
   playlistTotalSecs,
+  queuedFavorite,
   type AppSettings,
   type Favorite,
   type RadioStation,
@@ -59,11 +62,11 @@ import {
 } from "./broadcast";
 import { readKeptArt } from "../lookups/keptArt";
 import { volumeCeiling } from "@shared/volumeCeiling";
-import { connectedHost, deviceManager, streamerHost } from "./runtime";
+import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
 import { poolsKept } from "../media/mediaIndex";
 import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
-import { browseChildrenOf } from "../media/upnpBrowser";
-import { actOnFavorite, freshObjectId } from "../servers/mcp/toolkit";
+import { playAlbum } from "../media/albumPlay";
+import { actOnFavorite } from "../media/favoriteAct";
 
 /**
  * DISPLAY ON OTHER SCREENS, WIRED (0.17.0): the display server (servers/displayServer) follows its
@@ -238,7 +241,7 @@ function favoritesHere(): DisplayControl["favorites"] {
         ? null
         : f.kind === "album"
           ? f.artist
-          : [f.artist, f.album].filter(Boolean).join(" · ") || null,
+          : [f.artist, f.album].filter(Boolean).join(FACT_SEP) || null,
     art: f.kind === "station" ? f.favicon : f.artUrl,
     playing: favoriteIsPlaying(f, v.playState ?? null, audible),
   }));
@@ -247,7 +250,7 @@ function favoritesHere(): DisplayControl["favorites"] {
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there
  *  (the next of its copies from the playing row on) and else played now. A media favorite is found
- *  by the agents' one rule (actOnFavorite: its own copy, else by content), the heart itself never
+ *  by the one rule (media/favoriteAct: its own copy, else by content), the heart itself never
  *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
 async function playFavoriteHere(fav: Favorite): Promise<void> {
   if (fav.kind === "station") {
@@ -260,29 +263,19 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     return;
   }
   if (fav.kind === "track") {
-    const items = deviceManager.streamerNow.queue?.items ?? [];
-    const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
-      a == null || b == null || a === b;
-    const matches = items.filter(
-      (i) =>
-        i.metadata?.title === fav.title &&
-        eq(fav.artist, i.metadata?.artist) &&
-        eq(fav.album, i.metadata?.album),
+    const there = queuedFavorite(
+      fav,
+      deviceManager.streamerNow.queue?.items ?? [],
+      playingQueueId(),
     );
-    if (matches.length > 0) {
-      const at = items.findIndex((i) => i.id === playingQueueId());
-      const target = matches.find((m) => items.indexOf(m) >= at) ?? matches[0];
-      deviceManager.fire({ type: "playQueueId", queueId: target.id as number });
+    if (there?.id != null) {
+      deviceManager.fire({ type: "playQueueId", queueId: there.id });
       return;
     }
   }
-  await deviceManager.ensureAwake();
-  const got = await actOnFavorite(streamerHost(), fav, (udn, id) =>
-    fav.kind === "album"
-      ? playAlbumHere(udn, id, undefined)
-      : deviceManager.queueAdd(udn, id, "PLAY_NOW", undefined, { confirmLarge: false }),
-  );
-  if (!got) throw new Error("not found on any media server");
+  const got = await actOnFavorite(streamerPlayer(), fav, { kind: "play" });
+  if (got.result === "missing" || got.result === "no-server")
+    throw new Error("not found on any media server");
 }
 
 /** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
@@ -433,25 +426,18 @@ function sayVolume(screen: string, name: string, delta: number): void {
 }
 
 /**
- * AN ALBUM PLAYED FOR A SCREEN (0.18.0, the Liner Notes Album tab): as the agents' play_media plays
- * one, its own browse giving the ids (one rotted by a re-mounted drive found again first), from the
- * track at `from` on it or from its first; the streamer woken first, as the window's queue write
- * does; a large album's ask taken as no (a screen has nothing to confirm it with).
+ * An album of the library played from a screen, as the window plays one (media/albumPlay): from the
+ * track at `from` on it or from its first; a large album's ask taken as no (a screen has nothing to
+ * confirm it with).
  */
 async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
-  await deviceManager.ensureAwake();
-  const fresh = await freshObjectId(streamerHost(), udn, id);
-  if ("error" in fresh) throw new Error(fresh.error);
-  const listed = await browseChildrenOf(streamerHost(), udn, fresh.id);
-  const tracks = orderTracks(
-    (typeof listed === "string" ? [] : listed).filter((k) => !k.isContainer),
-  );
-  const target = tracks[(from ?? 1) - 1] ?? tracks[0];
-  if (target)
-    await deviceManager.queueAdd(udn, fresh.id, "PLAY_FROM_HERE", target.id, {
-      confirmLarge: false,
-    });
-  else await deviceManager.queueAdd(udn, fresh.id, "REPLACE", undefined, { confirmLarge: false });
+  const played = await playAlbum(streamerPlayer(), udn, id, {
+    pick:
+      from == null
+        ? undefined
+        : (tracks) => albumStart(tracks, { place: from }) ?? tracks[0] ?? null,
+  });
+  if (!played.ok) throw new Error("the album was not found again on its server");
 }
 
 /** A screen's verb, past the route's checks. */
@@ -472,8 +458,12 @@ function steer(
   if (state !== "allowed") return { refused: state };
   // an ask from a screen already allowed: nothing to do
   if (verb === "ask") return { done: true };
+  // each verb's own switch (shared/displayControl DISPLAY_VERB_RULES), asked here for all of them
+  const { needs } = DISPLAY_VERB_RULES[verb];
+  if (needs === "volume" && (!s.displayControlVolume || volumeHere() == null))
+    return { refused: "volume" };
+  if (needs === "presets" && !s.displayControlPresets) return { refused: "presets" };
   if (verb === "volumeUp" || verb === "volumeDown") {
-    if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
     // a post's count of steps (a turn of the ring sends what it owes in one), as one step change
     // the one command path holds to the limit, as the agents' change_volume and the links send it
     const delta = (verb === "volumeUp" ? 1 : -1) * (count ?? 1);
@@ -488,7 +478,6 @@ function steer(
   // MUTE (0.18.0), with the volume's own switch: mute and unmute, never a toggle, so a screen a
   // moment behind can't flip it the wrong way; asked for what already is, nothing to do
   if (verb === "mute" || verb === "unmute") {
-    if (!s.displayControlVolume || volumeHere() == null) return { refused: "volume" };
     const mute = verb === "mute";
     if ((deviceManager.streamerNow.zoneState?.mute === true) === mute)
       return { refused: "nothing" };
@@ -509,7 +498,6 @@ function steer(
   // window's power button and the sleep timer send it, network standby (the screen's Wake brings
   // it back); the timer the app's own, its action and fade the app's settings
   if (verb === "standby" || verb === "sleep" || verb === "sleepCancel") {
-    if (!s.displayControlPresets) return { refused: "presets" };
     const does = powerVerb(verb, minutes, powerFacts(), Date.now());
     const asked =
       verb === "standby"
@@ -534,125 +522,115 @@ function steer(
   }
   // THE CONTROLS THAT START MUSIC (step three), with their own switch: a preset (a recall on a
   // sleeping streamer wakes it first, as in the window), Wake, picking up where it left off
-  if (
-    verb === "playPreset" ||
-    verb === "playPlaylist" ||
-    verb === "stopPlaylist" ||
-    verb === "playAlbum" ||
-    verb === "playFavorite" ||
-    verb === "playStation" ||
-    verb === "wake" ||
-    verb === "resume"
-  ) {
-    if (!s.displayControlPresets) return { refused: "presets" };
-    if (verb === "playAlbum") {
-      // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
-      // row's, from there); only one the index knows, never an id the page made up. From the pools
-      // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
-      // looked for in pools() its Play was refused until the rebuild ended
-      const known = album
-        ? (poolsKept()
-            .find((p) => p.udn === album.server)
-            ?.albums.find((a) => a.id === album.id) ?? null)
+  if (verb === "playAlbum") {
+    // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
+    // row's, from there); only one the index knows, never an id the page made up. From the pools
+    // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
+    // looked for in pools() its Play was refused until the rebuild ended
+    const known = album
+      ? (poolsKept()
+          .find((p) => p.udn === album.server)
+          ?.albums.find((a) => a.id === album.id) ?? null)
+      : null;
+    const why = !known
+      ? "nothing to do (not an album of the library)"
+      : deviceManager.connectionNow.phase !== "connected"
+        ? "nothing to do (no streamer)"
         : null;
-      const why = !known
-        ? "nothing to do (not an album of the library)"
-        : deviceManager.connectionNow.phase !== "connected"
-          ? "nothing to do (no streamer)"
-          : null;
-      const at = album?.from != null ? ` from track ${album.from}` : "";
-      log(
-        `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
-      );
-      if (why || !known || !album) return { refused: "nothing" };
-      void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
-        log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
-      );
-      return { done: true };
-    }
-    if (verb === "playFavorite") {
-      // one of the app's favorites, the window's Favorites screen's own play; only one the app
-      // holds under that key, never a station's address or a name the page made up
-      const fav = getFavorites().find((f) => favoriteKey(f) === favorite) ?? null;
-      const what = fav ? (fav.kind === "station" ? fav.name : fav.title) : "?";
-      const why = !fav
-        ? "nothing to do (not a favorite)"
-        : deviceManager.connectionNow.phase !== "connected"
-          ? "nothing to do (no streamer)"
-          : null;
-      log(
-        `favorite ${what} from ${name}: ${why ?? (fav?.kind === "station" ? "streamRadio" : "queueAdd")}`,
-      );
-      if (why || !fav) return { refused: "nothing" };
-      void playFavoriteHere(fav).catch((e: unknown) =>
-        log(`favorite ${what} from ${name} stopped: ${errorMessage(e)}`),
-      );
-      return { done: true };
-    }
-    if (verb === "playStation") {
-      // a station of the directory, as the window's Radio plays it; only one a directory answer
-      // handed a screen, never an address the page sent
-      const st = station != null ? (heardStations.get(station) ?? null) : null;
-      const why = !st
-        ? "nothing to do (not a station a screen was shown)"
-        : deviceManager.connectionNow.phase !== "connected"
-          ? "nothing to do (no streamer)"
-          : null;
-      log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
-      if (why || !st) return { refused: "nothing" };
-      void deviceManager
-        .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
-        .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
-      return { done: true };
-    }
-    if (verb === "stopPlaylist") {
-      // a playlist on its way into the queue, stopped: the window's Stop loading (what is already
-      // in the queue stays, as there)
-      const run = deviceManager.playlistActivation;
-      const loading = run && !run.finished ? run : null;
-      log(
-        `stop loading ${loading ? loading.name : "a playlist"} from ${name}: ${loading ? "cancelPlaylistActivation" : "nothing to do"}`,
-      );
-      if (!loading) return { refused: "nothing" };
-      deviceManager.cancelPlaylistActivation();
-      return { done: true };
-    }
-    if (verb === "playPlaylist") {
-      // one of the app's playlists, the window's own Play: it replaces the queue, a track at a
-      // time; never two at once, never into a sleeping streamer, never an empty one
-      const p = getPlaylists().find((x) => x.id === playlist);
-      const run = deviceManager.playlistActivation;
-      const why = !p
-        ? "nothing to do"
-        : p.items.length === 0
-          ? "nothing to do (empty)"
-          : run && !run.finished
-            ? `nothing to do (still loading ${run.name})`
-            : !streamerOn()
-              ? "nothing to do (the streamer isn't on)"
-              : null;
-      log(`playlist ${p ? p.name : playlist} from ${name}: ${why ?? "playlistActivate"}`);
-      if (why || !p) return { refused: "nothing" };
-      void deviceManager
-        .playlistActivate(p.id)
-        .catch((e: unknown) => log(`playlist ${p.name} from ${name} stopped: ${String(e)}`));
-      return { done: true };
-    }
-    if (verb === "playPreset") {
-      const items = deviceManager.streamerNow.presets?.presets ?? [];
-      const there = id != null && items.some((p) => p.id === id);
-      log(`preset ${id} from ${name}: ${there ? "recallPreset" : "nothing to do"}`);
-      if (!there || id == null) return { refused: "nothing" };
-      // whether it already plays, main works out for every recall
-      deviceManager.fire({ type: "recallPreset", presetId: id });
-      return { done: true };
-    }
-    if (verb === "wake") {
-      log(`wake from ${name}: ${wakeCanWork() ? "power ON" : "nothing to do"}`);
-      if (!wakeCanWork()) return { refused: "nothing" };
-      deviceManager.fire({ type: "power", power: "ON" });
-      return { done: true };
-    }
+    const at = album?.from != null ? ` from track ${album.from}` : "";
+    log(
+      `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
+    );
+    if (why || !known || !album) return { refused: "nothing" };
+    void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
+      log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
+    );
+    return { done: true };
+  }
+  if (verb === "playFavorite") {
+    // one of the app's favorites, the window's Favorites screen's own play; only one the app
+    // holds under that key, never a station's address or a name the page made up
+    const fav = getFavorites().find((f) => favoriteKey(f) === favorite) ?? null;
+    const what = fav ? (fav.kind === "station" ? fav.name : fav.title) : "?";
+    const why = !fav
+      ? "nothing to do (not a favorite)"
+      : deviceManager.connectionNow.phase !== "connected"
+        ? "nothing to do (no streamer)"
+        : null;
+    log(
+      `favorite ${what} from ${name}: ${why ?? (fav?.kind === "station" ? "streamRadio" : "queueAdd")}`,
+    );
+    if (why || !fav) return { refused: "nothing" };
+    void playFavoriteHere(fav).catch((e: unknown) =>
+      log(`favorite ${what} from ${name} stopped: ${errorMessage(e)}`),
+    );
+    return { done: true };
+  }
+  if (verb === "playStation") {
+    // a station of the directory, as the window's Radio plays it; only one a directory answer
+    // handed a screen, never an address the page sent
+    const st = station != null ? (heardStations.get(station) ?? null) : null;
+    const why = !st
+      ? "nothing to do (not a station a screen was shown)"
+      : deviceManager.connectionNow.phase !== "connected"
+        ? "nothing to do (no streamer)"
+        : null;
+    log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
+    if (why || !st) return { refused: "nothing" };
+    void deviceManager
+      .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
+      .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
+    return { done: true };
+  }
+  if (verb === "stopPlaylist") {
+    // a playlist on its way into the queue, stopped: the window's Stop loading (what is already
+    // in the queue stays, as there)
+    const run = deviceManager.playlistActivation;
+    const loading = run && !run.finished ? run : null;
+    log(
+      `stop loading ${loading ? loading.name : "a playlist"} from ${name}: ${loading ? "cancelPlaylistActivation" : "nothing to do"}`,
+    );
+    if (!loading) return { refused: "nothing" };
+    deviceManager.cancelPlaylistActivation();
+    return { done: true };
+  }
+  if (verb === "playPlaylist") {
+    // one of the app's playlists, the window's own Play: it replaces the queue, a track at a
+    // time; never two at once, never into a sleeping streamer, never an empty one
+    const p = getPlaylists().find((x) => x.id === playlist);
+    const run = deviceManager.playlistActivation;
+    const why = !p
+      ? "nothing to do"
+      : p.items.length === 0
+        ? "nothing to do (empty)"
+        : run && !run.finished
+          ? `nothing to do (still loading ${run.name})`
+          : !streamerOn()
+            ? "nothing to do (the streamer isn't on)"
+            : null;
+    log(`playlist ${p ? p.name : playlist} from ${name}: ${why ?? "playlistActivate"}`);
+    if (why || !p) return { refused: "nothing" };
+    void deviceManager
+      .playlistActivate(p.id)
+      .catch((e: unknown) => log(`playlist ${p.name} from ${name} stopped: ${String(e)}`));
+    return { done: true };
+  }
+  if (verb === "playPreset") {
+    const items = deviceManager.streamerNow.presets?.presets ?? [];
+    const there = id != null && items.some((p) => p.id === id);
+    log(`preset ${id} from ${name}: ${there ? "recallPreset" : "nothing to do"}`);
+    if (!there || id == null) return { refused: "nothing" };
+    // whether it already plays, main works out for every recall
+    deviceManager.fire({ type: "recallPreset", presetId: id });
+    return { done: true };
+  }
+  if (verb === "wake") {
+    log(`wake from ${name}: ${wakeCanWork() ? "power ON" : "nothing to do"}`);
+    if (!wakeCanWork()) return { refused: "nothing" };
+    deviceManager.fire({ type: "power", power: "ON" });
+    return { done: true };
+  }
+  if (verb === "resume") {
     const held = resumeHere();
     log(`pick up where it left off from ${name}: ${held ? "resumeHeld" : "nothing to do"}`);
     if (!held) return { refused: "nothing" };

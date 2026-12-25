@@ -4,7 +4,7 @@
 import type { LinerHintId } from "../linerHints";
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
-import type { AlbumKind } from "./lookups";
+import type { AlbumKind, ReleasesBy, ReleasesSpan } from "./lookups";
 
 // ---------------------------------------------------------------------- settings
 
@@ -195,6 +195,9 @@ export interface AppSettings {
    *  or Display mode opened (0.10.0, the first five minutes). Internal one-shot state, not a
    *  preference: there is no row for it. */
   displayHintSeen: boolean;
+  /** Settings › Connections has been opened, so its tab no longer carries the mark that says no key
+   *  has been added there (0.19.0). Internal one-shot state: there is no row for it. */
+  connectionsSeen: boolean;
   /** The Liner Notes hints put away with their × (shared/linerHints), each back once what it asks
    *  for is switched on and off again. */
   linerHintsHidden: LinerHintId[];
@@ -496,6 +499,13 @@ export interface AppSettings {
    *  album, the Cover Art Archive supplies the image). Its own switch,
    *  independent of the context panel. */
   albumArtLookup: boolean;
+  /** The Library's New releases (0.19.0, lookups/newReleases): the lists of everything new, from
+   *  ListenBrainz, compared here with what is played. */
+  newReleases: boolean;
+  /** Whose they are, as last chosen; null until a choice, main picking the ones that suit. */
+  newReleasesBy: ReleasesBy | null;
+  /** How far back the ones already out reach in the Library's view of them. */
+  newReleasesSpan: ReleasesSpan;
   /** Radio's big pictures show the playing song's own cover, the station having announced it
    *  as "Artist - Song", in place of the station's logo; the small ones keep the logo, and a
    *  song with no strict match keeps it everywhere (lookups/radioCover). Asked only with
@@ -594,6 +604,8 @@ export interface AppSettings {
   /** The kinds of album the Liner Notes screen's artist albums show (0.18.0), the same for every
    *  artist: studio albums at first. */
   linerAlbumKinds: AlbumKind[];
+  /** Liner Notes' lyrics opened whole (0.19.0), or the few lines around the one being sung. */
+  linerLyricsOpen: boolean;
   /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
    *  players in turn. */
   linerBandChartBy: "member" | "instrument";
@@ -605,6 +617,8 @@ export interface AppSettings {
   miniBounds: { x: number; y: number } | null;
   /** Remembered main-window bounds — reopened at this size/position. */
   mainBounds: { x: number; y: number; width: number; height: number } | null;
+  /** The main window's zoom, 1 its own size (the View menu; app/windowZoom). */
+  mainZoom: number;
   /**
    * Artist per device preset, keyed by presetVolumeKey(udn, presetId) —
    * recorded when TastyTunes saves an album/track preset from the Library.
@@ -660,6 +674,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   tray: true,
   trayCloseNoticeShown: false,
   displayHintSeen: false,
+  connectionsSeen: false,
   linerHintsHidden: [],
   tipNext: 0,
   resumeDismissedAt: null,
@@ -751,6 +766,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   lbEnabled: false,
   artistInfo: true,
   albumArtLookup: true,
+  newReleases: true,
+  newReleasesBy: null,
+  newReleasesSpan: "month",
   radioCovers: true,
   radioDirectory: true,
   schedules: [],
@@ -782,11 +800,13 @@ export const DEFAULT_SETTINGS: AppSettings = {
   diagnosticsTab: "smoip",
   diagnosticsHeight: 288,
   linerAlbumKinds: ["studio"],
+  linerLyricsOpen: false,
   linerBandChartBy: "member",
   deviceTab: "streamer",
   panelWidth: 400,
   miniBounds: null,
   mainBounds: null,
+  mainZoom: 1,
   presetArtists: {},
   stationLogos: {},
   recentlyAddedLists: {},

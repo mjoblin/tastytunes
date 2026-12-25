@@ -3,13 +3,15 @@ import { Disc3, Folder, Heart, MoreHorizontal, Play, UserRound } from "lucide-re
 import { performerLine, trackPosition, type MediaNode } from "@shared/model";
 import { cx } from "@/lib/format";
 import { isAlbumClass, isArtistClass, isMutedArt } from "@/lib/media";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
 import { ArtImage } from "@/components/media/ArtImage";
 import { MediaArt } from "@/components/media/MediaArt";
 import { cardChip } from "@/components/chrome/Chrome";
-import { DrBadge, DrPending, drTone, fmtLufs } from "@/components/media/Waveform";
+import { DrBadge, DrPending, fmtLufs } from "@/components/media/Waveform";
+import { drTone } from "@/lib/drTone";
 import { SignalDot } from "@/components/device/SignalLamp";
 import type { CardDetails } from "@/components/library/useCardDetails";
 import { DURATION_WIDE, DurationCell } from "@/components/media/DurationCell";
@@ -122,8 +124,10 @@ export function ContainerCard({
   /** The body click, with its event: a caller with a selection model reads the
    *  chord (⌘/ctrl, shift) and decides whether this click opens or picks. */
   onEnter(e: React.MouseEvent): void;
-  onPlay(el: HTMLElement | null): void;
-  onMenu(e: React.MouseEvent): void;
+  /** Without them the card only opens: a new release the library doesn't have has nothing to play
+   *  and no verbs (0.19.0). */
+  onPlay?(el: HTMLElement | null): void;
+  onMenu?(e: React.MouseEvent): void;
   /** A plain folder takes a ⋯ too while its server is browsed (0.13.0): its one verb, Use as
    *  Recently added (useLibraryMenus). Elsewhere a folder stays menu-less. */
   folderMenu?: boolean;
@@ -139,9 +143,9 @@ export function ContainerCard({
   // search-everywhere pivot — see ItemMenu) but never the play chip.
   const album = isAlbumClass(node.upnpClass);
   const artist = isArtistClass(node.upnpClass);
-  const menuable = album || artist || folderMenu;
+  const menuable = onMenu != null && (album || artist || folderMenu);
   const muted = isMutedArt(node);
-  const subtitle = line ?? [node.artist, node.year].filter(Boolean).join(" · ");
+  const subtitle = line ?? [node.artist, node.year].filter(Boolean).join(FACT_SEP);
   // an artist takes main's picture (a real server one, a known photo, an album cover)
   const artistPic = useArtistPicture(artist ? node.title : null);
   const inList = useInListKeys();
@@ -192,7 +196,10 @@ export function ContainerCard({
           <ArtImage
             src={artistPic ? artSrc(artistPic, 240) : artSrc(node.artUrl, 240, artKeyOf(node))}
             fallbackArt={
-              album ? { artist: node.albumArtist ?? node.artist, album: node.title } : undefined
+              // an album that isn't there to play has no other copy to borrow a cover from
+              album && onPlay
+                ? { artist: node.albumArtist ?? node.artist, album: node.title }
+                : undefined
             }
             lazy
             shimmer
@@ -242,9 +249,9 @@ export function ContainerCard({
           </div>
         )}
       </button>
-      {(album || menuable) && (
+      {((album && onPlay) || menuable) && (
         <ArtActions>
-          {album && (
+          {album && onPlay && (
             <button
               type="button"
               tabIndex={-1}

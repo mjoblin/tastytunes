@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { KEYBOARD_NAV_ATTR } from "@/lib/inputModality";
 import { createPortal } from "react-dom";
 import { cx } from "@/lib/format";
+import { keySteps } from "@/lib/sliderKeys";
 import { raisePace } from "@/lib/volumePace";
 
 interface SliderProps {
@@ -246,14 +247,7 @@ export function Slider({
         // a transport slider's keys only when Tab brought it here (keysAfterTab, a list's rule,
         // hooks/useListKeys); lib/inputModality's mark tells a Tab from a click
         if (keysAfterTab && !document.documentElement.hasAttribute(KEYBOARD_NAV_ATTR)) return;
-        const by: Record<string, number> = {
-          ArrowRight: step,
-          ArrowUp: step,
-          ArrowLeft: -step,
-          ArrowDown: -step,
-          PageUp: step * 5,
-          PageDown: -step * 5,
-        };
+        const by = keySteps(step);
         let next: number | null = null;
         // a guarded slider raises by raiseBy at most, Page Up's five steps included
         if (e.key in by)

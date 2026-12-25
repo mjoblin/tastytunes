@@ -10,9 +10,23 @@ import { nameKey } from "@shared/keys";
  * - "loopback": only this machine's names (the agents' server on its localhost bind).
  * - "network": an address, a bare machine name, or a name only a local network resolves
  *   (.local and the like), the names a tablet on the network opens.
+ *
+ * A PRIVATE NETWORK'S NAMES TOO (0.19.0, .ts.net): a Tailscale network gives each of its machines
+ * a full name ("studio-mac.tail1234.ts.net"), the one its app copies, so a screen on it opens the
+ * page by it. No page can turn such a name on this machine: Tailscale alone answers for the domain,
+ * and only ever with a machine's own address on its network or its own relay's. The token is asked
+ * for as on every reach.
  */
 
-const LOCAL_SUFFIXES = [".local", ".lan", ".home", ".internal", ".home.arpa", ".localhost"];
+const LOCAL_SUFFIXES = [
+  ".local",
+  ".lan",
+  ".home",
+  ".internal",
+  ".home.arpa",
+  ".localhost",
+  ".ts.net",
+];
 
 /** The name in a Host header, without its port or an IPv6 address's brackets, lowercased. */
 export function hostName(header: string | undefined): string {
