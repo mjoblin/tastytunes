@@ -163,19 +163,3 @@ export function albumTiles(shown: readonly MediaNode[]): AlbumTile[] {
   }
   return out;
 }
-
-/** A name's letter on an A-Z rail ("The Cure" files under C; anything not a letter under #). */
-export const letterOf = (name: string): string => {
-  const c = nameSortKey(name)[0]?.toUpperCase() ?? "#";
-  return c >= "A" && c <= "Z" ? c : "#";
-};
-
-/** Each letter's first item, by its place in a list in name order: what the A-Z rail jumps to. */
-export function letterStartsOf(names: readonly string[]): ReadonlyMap<string, number> {
-  const starts = new Map<string, number>();
-  names.forEach((name, i) => {
-    const letter = letterOf(name);
-    if (!starts.has(letter)) starts.set(letter, i);
-  });
-  return starts;
-}

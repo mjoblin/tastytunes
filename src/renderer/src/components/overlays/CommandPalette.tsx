@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CornerDownLeft, EyeOff, Library, Search } from "lucide-react";
-import type { MediaIndexPools } from "@shared/model";
 import { useIndexPools } from "@/hooks/useIndexPools";
-import { useLensIndex } from "@/components/library/lenses/useLensIndex";
-import { findInLibrary } from "@/components/library/lenses/libraryFind";
+import { findInLibrary, searchedOf } from "@shared/libraryFind";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { openAlbumNode } from "@/lib/mediaActions";
@@ -19,7 +17,6 @@ import {
 } from "@/components/overlays/paletteCommands";
 import { nameKey } from "@shared/keys";
 
-const NO_POOLS: MediaIndexPools[] = [];
 /** A command's element id in the listbox: the input's active descendant names it. */
 const optionId = (i: number): string => `palette-command-${i}`;
 
@@ -156,15 +153,14 @@ export function CommandPalette(): React.JSX.Element {
   }, [commands, q]);
 
   // AN ARTIST OR AN ALBUM OF THE LIBRARY (0.18.0): two letters typed find the library's own
-  // (components/library/lenses/libraryFind, Liner Notes' find's home), after the commands, each in
+  // (shared/libraryFind, Liner Notes' find's home), after the commands, each in
   // the Library first, where Search opens it too, and in Liner Notes below it; the index read only
   // then
   const finding = q.length >= 2;
   const pools = useIndexPools(finding);
-  const index = useLensIndex(pools ?? NO_POOLS);
   const filtered = useMemo<Command[]>(() => {
-    if (!finding) return commandMatches;
-    const found = findInLibrary(index, query, 3);
+    if (!finding || !pools) return commandMatches;
+    const found = findInLibrary(searchedOf(pools), query, 3);
     const named: Command[] = [
       ...found.artists.flatMap((a) => [
         {
@@ -221,7 +217,7 @@ export function CommandPalette(): React.JSX.Element {
       })),
     ];
     return [...commandMatches, ...named];
-  }, [commandMatches, finding, index, query, openLinerNotes]);
+  }, [commandMatches, finding, pools, query, openLinerNotes]);
 
   // Keep the selection valid as the result set changes.
   useEffect(() => {

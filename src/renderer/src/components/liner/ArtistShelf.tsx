@@ -5,7 +5,7 @@ import { albumCoreKey } from "@shared/songNotes";
 import type { MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
-import { useIndexPools } from "@/hooks/useIndexPools";
+import { useAlbumPools } from "@/hooks/useIndexPools";
 import { ArtImage } from "@/components/media/ArtImage";
 import { ArtistLogoMark } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
@@ -38,7 +38,7 @@ export function ArtistShelf({
   excludeTitles?: ReadonlySet<string>;
   label?: string;
 }): React.JSX.Element | null {
-  const pools = useIndexPools(true);
+  const pools = useAlbumPools();
   const setLinerHold = useStore((s) => s.setLinerHold);
   const albums = useMemo(() => {
     const want = nameKey(name);

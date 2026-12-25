@@ -4,14 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
-import {
-  albumTiles,
-  letterOf,
-  letterStartsOf,
-  sortAlbums,
-  tilesBreak,
-  type AlbumFacts,
-} from "./albumOrder";
+import { albumTiles, sortAlbums, tilesBreak, type AlbumFacts } from "./albumOrder";
 
 const album = (title: string, artist: string, year?: string, extra: Partial<MediaNode> = {}) =>
   ({ id: `${artist}|${title}`, title, artist, year, isContainer: true, ...extra }) as MediaNode;
@@ -77,14 +70,6 @@ describe("the tiles", () => {
   });
 });
 
-describe("a name's letter", () => {
-  it("files The Cure under C, and anything not a letter under #", () => {
-    expect(letterOf("The Cure")).toBe("C");
-    expect(letterOf("ABBA")).toBe("A");
-    expect(letterOf("2 Many DJs")).toBe("#");
-  });
-});
-
 describe("where a sort's known part ends", () => {
   const one = album("One", "Blur");
   const two = album("Two", "Blur");
@@ -127,18 +112,5 @@ describe("where a sort's known part ends", () => {
     const tiles = albumTiles(sortAlbums([...vols, one], "dr", false, boxed));
     expect(tiles.map((t) => t.node.title)).toEqual(["Box (Disc 1)", "One"]);
     expect(tilesBreak(tiles, "dr", false, boxed)?.at).toBe(1);
-  });
-});
-
-describe("the A-Z rail's letters", () => {
-  it("start each at its first name, a leading The passed over, numbers and signs under #", () => {
-    const names = ["2 Many DJs", "ABBA", "Air", "The Cure", "Daft Punk"];
-    expect([...letterStartsOf(names)]).toEqual([
-      ["#", 0],
-      ["A", 1],
-      ["C", 3],
-      ["D", 4],
-    ]);
-    expect(letterStartsOf([]).size).toBe(0);
   });
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { nameKey } from "@shared/keys";
+import { nameKey, trackNames } from "@shared/keys";
 import {
   albumOnCopy,
   heartFacts,
@@ -7,13 +7,15 @@ import {
   type MediaIndexPools,
   playingCopyOf,
   playingIsAlbum,
+  readoutDisc,
   type TrackOnCopy,
 } from "@shared/model";
+import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore, type LinerHold } from "@/store";
 import { sameCopy } from "@/lib/albumIdentity";
-import { trackNames } from "@/lib/linerHold";
 import { deriveNowPlaying } from "@/lib/format";
-import { useIndexPools } from "@/hooks/useIndexPools";
+import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import {
   playFactsOf,
   playingNotesNames,
@@ -136,16 +138,63 @@ useStore.subscribe((s) => {
 
 /** The longest a track's title may wait for its artist and album before it shows as it is. */
 const STAGE_MS = 2_000;
+/** The longest a second screen waits for an album's tracks before it shows what it knows. */
+const FIND_MS = 1_500;
+
+/** What the screen is about, and the library's copy of its album with its place on it. */
+interface Found {
+  subject: LinerSubject | null;
+  copy: TrackOnCopy | null;
+}
+
+/** The titles the albums of these names may be under in a library: each as it is, and without the
+ *  disc a playing file's own tags add (copiesOfTrack asks for both). */
+const titlesOf = (albums: ReadonlyArray<string | null | undefined>): string[] =>
+  albums.flatMap((a) => {
+    if (!a) return [];
+    const disc = readoutDisc(a);
+    return disc ? [a, disc.base] : [a];
+  });
+
+/** The album titles whose tracks say which copy a hold is on: an album's is the title its library
+ *  has it under, where a folder's own name for it is another (albumOnCopy). */
+function titlesHeld(hold: LinerHold | null, libraries: readonly LibraryShelf[] | null): string[] {
+  if (!hold || "artist" in hold) return [];
+  if ("track" in hold) return titlesOf([hold.track.album]);
+  const { id, serverUdn, title } = hold.album;
+  const library = libraries?.find((p) => p.udn === serverUdn);
+  return titlesOf([title, library?.albums.find((a) => a.id === id)?.title]);
+}
+
+/**
+ * A SECOND SCREEN ASKS FOR AN ALBUM'S TRACKS AS IT TURNS TO IT (0.20.0, usePoolsWith), and until they
+ * are in it can't tell an album it is still finding from one the library doesn't have. What showed
+ * stands until then, at most FIND_MS, so nothing is drawn one way and then the other; with nothing
+ * shown before, `finding`. The window has every track, and is never finding.
+ */
+function useOnceFound(found: Found, ready: boolean): Found & { finding: boolean } {
+  const [last, setLast] = useState<Found | null>(null);
+  const [late, setLate] = useState<LinerSubject | null>(null);
+  const { subject } = found;
+  useEffect(() => {
+    if (onDisplayPage() && ready) setLast(found);
+  }, [found, ready]);
+  useEffect(() => {
+    if (ready) return;
+    const t = window.setTimeout(() => setLate(subject), FIND_MS);
+    return () => window.clearTimeout(t);
+  }, [ready, subject]);
+  if (ready || (subject != null && late === subject)) return { ...found, finding: false };
+  return last ? { ...last, finding: false } : { ...found, finding: true };
+}
 
 export function useLinerSubject(
   /** Whether the library's copy is wanted: the Gallery's material wants it only while the Gallery
-   *  shows, so a second screen reads the whole index only when something showing needs it (it
-   *  read it as it loaded, whether or not anything was ever opened). */
+   *  shows, so a second screen asks for an album's tracks only when something showing needs them. */
   wantsCopy = true,
-): {
-  subject: LinerSubject | null;
-  /** The library's copy of the subject's album with the subject's place on it, when held. */
-  copy: TrackOnCopy | null;
+): Found & {
+  /** A second screen's app is still being asked for the album's tracks, and nothing showed before. */
+  finding: boolean;
 } {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
@@ -190,7 +239,16 @@ export function useLinerSubject(
   // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
   const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
-  const pools = useIndexPools(wantsCopy && ((subject != null && !subject.isRadio) || hold != null));
+  const wanted = wantsCopy && ((subject != null && !subject.isRadio) || hold != null);
+  const libraries = useAlbumPools(wanted);
+  const titles = useMemo(
+    () => [
+      ...(subject && !subject.isRadio && subject.artist ? titlesOf([subject.album]) : []),
+      ...titlesHeld(hold, libraries),
+    ],
+    [subject, hold, libraries],
+  );
+  const { pools, ready } = usePoolsWith(titles, wanted);
   // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
   const foundCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
@@ -229,8 +287,12 @@ export function useLinerSubject(
     if (heldPlaying) releaseLinerHold();
   }, [heldPlaying, releaseLinerHold]);
   const held = useMemo(() => (hold ? heldSubject(hold) : null), [hold]);
-  if (held && !heldPlaying) return { subject: held, copy: heldCopy };
-  return { subject, copy: playingCopy };
+  const found = useMemo(
+    (): Found =>
+      held && !heldPlaying ? { subject: held, copy: heldCopy } : { subject, copy: playingCopy },
+    [held, heldPlaying, heldCopy, subject, playingCopy],
+  );
+  return useOnceFound(found, ready);
 }
 
 /** The library's copy of what the screen holds on: an album by its page's node, a track on the copy

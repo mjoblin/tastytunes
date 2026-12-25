@@ -64,7 +64,8 @@ import { readKeptArt } from "../lookups/keptArt";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
 import { poolsKept } from "../media/mediaIndex";
-import { PAGE_READS_STATIONS, isIndexRead } from "@shared/pageReads";
+import { pageLibrary } from "../media/pageLibrary";
+import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
 import { actOnFavorite } from "../media/favoriteAct";
 import { announceAsk } from "./askNotice";
@@ -674,14 +675,18 @@ function steer(
 }
 const PORT_RANGE = [1024, 65535] as const;
 
+/** The library's reads (media/pageLibrary). A page's library keeps a rebuilding index's last build, as
+ *  its own rule counts it (media/mediaIndex poolsKept, useReadyIndexSig); the window's lets it go. */
+const library = pageLibrary(poolsKept);
+
 export const displayServer = new DisplayServer({
   snapshot: () => deviceManager.snapshot(),
   // the Liner Notes screen's reads, answered by the window's own handlers (app/guard); the
   // stations a directory answer hands a screen are noted, the only ones it may play
   read: async (method, args) => {
-    // a page's library keeps a rebuilding index's last build, as its own rule counts it
-    // (media/mediaIndex poolsKept, useReadyIndexSig); the window's pools let it go
-    const got = isIndexRead(method) ? poolsKept() : await pageRead(method, args);
+    if (isLibraryRead(method))
+      return (library[method] as (...a: readonly unknown[]) => unknown)(...args);
+    const got = await pageRead(method, args);
     if (PAGE_READS_STATIONS.has(method)) noteStations(got);
     return got;
   },

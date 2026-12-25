@@ -1066,7 +1066,7 @@ describe("Display on other screens' server", () => {
         tracks: [],
       },
     ];
-    const { server } = await rig({ answers: { mediaIndexPools: pools } });
+    const { server } = await rig({ answers: { libraryShelf: pools } });
     const raw = (
       path: string,
       init: { method?: string; headers?: Record<string, string>; body?: string },
@@ -1099,7 +1099,7 @@ describe("Display on other screens' server", () => {
         "content-type": "application/json",
         "accept-encoding": "gzip, deflate",
       },
-      body: JSON.stringify({ m: "mediaIndexPools", a: [] }),
+      body: JSON.stringify({ m: "libraryShelf", a: [] }),
     });
     expect(json.headers["content-encoding"]).toBe("gzip");
     expect(JSON.parse(gunzipSync(json.bytes).toString("utf8"))).toEqual(pools);
@@ -1143,22 +1143,26 @@ describe("Display on other screens' server", () => {
     expect(lines()).toHaveLength(3);
   });
 
-  it("notes the index's album and artist pictures for a page, never a track's own", async () => {
+  it("notes the library's album and artist pictures for a page, and a track's with its answer", async () => {
     const pools = [
       {
         udn: "uuid:nas-1",
         serverName: "Shelf NAS",
         albums: [{ id: "a", title: "Record", artUrl: "http://192.168.1.5/album.jpg" }],
         artists: [{ id: "b", title: "Band", artUrl: "http://192.168.1.5/band.jpg" }],
-        tracks: [{ id: "t", title: "Song", artUrl: "http://192.168.1.5/track.jpg" }],
       },
     ];
-    const { get, read } = await rig({ answers: { mediaIndexPools: pools } });
-    expect((await read("mediaIndexPools", [])).status).toBe(200);
+    const tracks = [{ id: "t", title: "Song", artUrl: "http://192.168.1.5/track.jpg" }];
+    const { get, read } = await rig({
+      answers: { libraryShelf: pools, libraryTracks: { all: 1, total: 1, tracks, letters: null } },
+    });
+    expect((await read("libraryShelf", [])).status).toBe(200);
     const pic = (u: string) => get(`/api/picture?u=${encodeURIComponent(u)}`, { cookie });
     expect((await pic("http://192.168.1.5/album.jpg")).status).toBe(200);
     expect((await pic("http://192.168.1.5/band.jpg")).status).toBe(200);
     expect((await pic("http://192.168.1.5/track.jpg")).status).toBe(404);
+    await read("libraryTracks", [{ find: "", order: "title", from: 0, count: 100 }]);
+    expect((await pic("http://192.168.1.5/track.jpg")).status).toBe(200);
   });
 
   it("caps a screen's reads that may ask outside, by how many wait and how many in a while", async () => {
@@ -1172,7 +1176,7 @@ describe("Display on other screens' server", () => {
     expect(extra.status).toBe(429);
     expect(JSON.parse(extra.body)).toEqual({ refused: "busy" });
     // a read the app answers from what it holds isn't capped
-    const held = read("mediaIndexPools", []);
+    const held = read("libraryShelf", []);
     release();
     expect((await held).status).toBe(200);
     for (const r of await Promise.all(waiting)) expect(r.status).toBe(200);
@@ -1245,20 +1249,20 @@ describe("Display on other screens' server", () => {
         return [...this];
       },
     });
-    const { read } = await rig({ answers: { mediaIndexPools: pools } });
+    const { read } = await rig({ answers: { libraryShelf: pools } });
     const zipped = { headers: { "accept-encoding": "gzip" } };
     // plain twice: the text made once and kept, no compressed copy yet
-    await read("mediaIndexPools", []);
-    await read("mediaIndexPools", []);
+    await read("libraryShelf", []);
+    await read("libraryShelf", []);
     expect(packed).toBe(1);
     // gzipped twice: compressed once from the kept text
-    const first = await read("mediaIndexPools", [], zipped);
-    const second = await read("mediaIndexPools", [], zipped);
+    const first = await read("libraryShelf", [], zipped);
+    const second = await read("libraryShelf", [], zipped);
     expect(first.headers["content-encoding"]).toBe("gzip");
     expect(second.body).toBe(first.body);
     expect(packed).toBe(1);
     // the compressed copy kept alone: a plain ask makes the text again
-    const plain = await read("mediaIndexPools", []);
+    const plain = await read("libraryShelf", []);
     expect((JSON.parse(plain.body) as Array<{ udn: string }>)[0].udn).toBe("u");
     expect(packed).toBe(2);
   });

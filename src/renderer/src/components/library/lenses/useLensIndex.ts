@@ -11,6 +11,7 @@ import {
 } from "@shared/model";
 import { decadeOptionsOf, formatTags, genreOptionsOf, nodeKey, whichCopy } from "./lensShared";
 import { nameKey } from "@shared/keys";
+import type { LibraryShelf } from "@shared/pageLibrary";
 
 /** A lens artist: content identity, every album they own and every track they perform. */
 export interface LensArtist {
@@ -86,7 +87,13 @@ const albumKey = (a: Pick<MediaNode, "serverUdn" | "title">): string =>
 const sameAlbum = (a: Pick<MediaNode, "title" | "albumArtist" | "artist">): string =>
   `${nameKey(a.title)}|${nameKey(a.albumArtist ?? a.artist)}`;
 
-function build(pools: MediaIndexPools[]): LensIndex {
+/** A second screen's libraries come without their tracks (useAlbumPools): none here, so what is made
+ *  from tracks is empty there, and an album's copy says its format itself. */
+const whole = (libraries: readonly LibraryShelf[]): MediaIndexPools[] =>
+  libraries.map((p) => ("tracks" in p ? (p as MediaIndexPools) : { ...p, tracks: [] }));
+
+function build(libraries: readonly LibraryShelf[]): LensIndex {
+  const pools = whole(libraries);
   const cache = new Map<string, unknown>();
   const lazy = <T>(name: string, make: () => T): T => {
     if (!cache.has(name)) cache.set(name, make());
@@ -185,7 +192,8 @@ function build(pools: MediaIndexPools[]): LensIndex {
       const key = nodeKey(a);
       const self = copies.find((b) => nodeKey(b) === key);
       if (self && copies.length > 1) {
-        const formatOf = (x: MediaNode): string | null => albumFormat(index.tracksOf(x)).label;
+        const formatOf = (x: MediaNode): string | null =>
+          x.copy?.format ?? albumFormat(index.tracksOf(x)).label;
         parts.push(whichCopy(self, copies, formatOf, shown));
       }
       return parts.length > 0 ? parts.join(FACT_SEP) : undefined;
@@ -262,10 +270,10 @@ function build(pools: MediaIndexPools[]): LensIndex {
   return index;
 }
 
-const built = new WeakMap<MediaIndexPools[], LensIndex>();
+const built = new WeakMap<readonly LibraryShelf[], LensIndex>();
 
 /** The index for a pools snapshot, made once per snapshot for the session. */
-export function lensIndexOf(pools: MediaIndexPools[]): LensIndex {
+export function lensIndexOf(pools: readonly LibraryShelf[]): LensIndex {
   let index = built.get(pools);
   if (!index) {
     index = build(pools);
@@ -274,6 +282,6 @@ export function lensIndexOf(pools: MediaIndexPools[]): LensIndex {
   return index;
 }
 
-export function useLensIndex(pools: MediaIndexPools[]): LensIndex {
+export function useLensIndex(pools: readonly LibraryShelf[]): LensIndex {
   return useMemo(() => lensIndexOf(pools), [pools]);
 }

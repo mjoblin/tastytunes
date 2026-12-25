@@ -24,7 +24,7 @@ import { ArtistArt } from "@/components/media/ArtistArt";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { Chip, GAP_BETWEEN, GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { SortChip } from "@/components/controls/SortChip";
-import { letterStartsOf } from "./albumOrder";
+import { letterStartsOf } from "@shared/letters";
 import { ViewOptions } from "./ViewOptions";
 import { usePlayStats } from "@/lib/playStats";
 import { CARD_BADGE_LINE, CardBadge, TrackRow } from "@/components/library/LibraryCards";

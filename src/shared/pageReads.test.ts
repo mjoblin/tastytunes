@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { TRACKS_ASK_MAX } from "./pageLibrary";
 import {
   MAX_RADIO_TAGS,
   PAGE_READS,
   PAGE_READS_HELD,
   PAGE_READS_LISTENING,
   PAGE_READS_STATIONS,
-  isIndexRead,
+  isLibraryRead,
   isPageRead,
   pageReadArgsOk,
   pageReadRefresh,
@@ -24,7 +25,15 @@ describe("a page read's arguments", () => {
     const group = "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5";
     expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", null, { group }])).toBe(true);
     expect(pageReadArgsOk("fetchAlbumInfo", ["Band", "Record", null, { group: "x" }])).toBe(false);
-    expect(pageReadArgsOk("mediaIndexPools", [])).toBe(true);
+    expect(pageReadArgsOk("libraryShelf", [])).toBe(true);
+    expect(pageReadArgsOk("libraryTitleTracks", [["Record", "Record [Disc 2]"]])).toBe(true);
+    expect(pageReadArgsOk("libraryFind", ["cure", null])).toBe(true);
+    const ask = { find: "", order: "title", from: 0, count: 100 };
+    expect(pageReadArgsOk("libraryTracks", [ask])).toBe(true);
+    // a stretch no longer than an answer may be, in an order there is, from a place in a list
+    expect(pageReadArgsOk("libraryTracks", [{ ...ask, count: TRACKS_ASK_MAX + 1 }])).toBe(false);
+    expect(pageReadArgsOk("libraryTracks", [{ ...ask, order: "plays" }])).toBe(false);
+    expect(pageReadArgsOk("libraryTracks", [{ ...ask, from: -1 }])).toBe(false);
     expect(pageReadArgsOk("listeningYear", [2026])).toBe(true);
     expect(pageReadArgsOk("audioStatsMany", [["k1", "k2"]])).toBe(true);
   });
@@ -45,7 +54,7 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("radioByTags", ["rock"])).toBe(false);
     expect(pageReadArgsOk("albumRecord", [{ album: { serverUdn: 1, id: "a" } }])).toBe(false);
     expect(pageReadArgsOk("albumRecord", [])).toBe(false);
-    expect(pageReadArgsOk("mediaIndexPools", ["more"])).toBe(false);
+    expect(pageReadArgsOk("libraryShelf", ["more"])).toBe(false);
     expect(pageReadArgsOk("listeningYear", ["2026"])).toBe(false);
     expect(pageReadArgsOk("newReleases", ["popular"])).toBe(true);
     expect(pageReadArgsOk("newReleases", [null])).toBe(true);
@@ -95,7 +104,10 @@ describe("a page read's arguments", () => {
         "libraryArtByKeys",
         "listeningYear",
         "listeningYears",
-        "mediaIndexPools",
+        "libraryFind",
+        "libraryShelf",
+        "libraryTitleTracks",
+        "libraryTracks",
         "newReleases",
         "pictureCredit",
         "playStats",
@@ -123,7 +135,10 @@ describe("a page read's arguments", () => {
         "libraryArtByKeys",
         "listeningYear",
         "listeningYears",
-        "mediaIndexPools",
+        "libraryFind",
+        "libraryShelf",
+        "libraryTitleTracks",
+        "libraryTracks",
         "playStats",
       ].sort(),
     );
@@ -146,7 +161,14 @@ describe("a page read's arguments", () => {
       ]),
     );
     expect(PAGE_READS.filter((m) => pageReadRefresh(m) != null)).toHaveLength(4);
-    expect(PAGE_READS.filter(isIndexRead)).toEqual(["mediaIndexPools"]);
+    expect(PAGE_READS.filter(isLibraryRead).sort()).toEqual([
+      "libraryFind",
+      "libraryShelf",
+      "libraryTitleTracks",
+      "libraryTracks",
+    ]);
+    // the window's own whole library is never a page's to read
+    expect(isPageRead("mediaIndexPools")).toBe(false);
     expect(isPageRead("albumRecord")).toBe(true);
     expect(isPageRead("savePreset")).toBe(false);
     expect(isPageRead("constructor")).toBe(false);

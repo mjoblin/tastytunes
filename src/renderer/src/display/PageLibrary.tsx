@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpDown, LayoutGrid, List } from "lucide-react";
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import type { MediaNode } from "@shared/model";
+import type { LibraryShelf } from "@shared/pageLibrary";
+import { letterStartsOf } from "@shared/letters";
 import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
-import { albumSecs, FACT_SEP } from "@/lib/mediaFacts";
+import { FACT_SEP } from "@/lib/mediaFacts";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
 import { SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
-import { useIndexPools } from "@/hooks/useIndexPools";
+import { fromNode } from "@/lib/mediaRef";
+import { useAlbumPools } from "@/hooks/useIndexPools";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -20,12 +23,7 @@ import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
 import { orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
-import {
-  letterStartsOf,
-  sortAlbums,
-  tilesBreak,
-  type AlbumTile,
-} from "@/components/library/lenses/albumOrder";
+import { sortAlbums, tilesBreak, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { CardGrid } from "@/components/library/lenses/CardGrid";
 import {
@@ -46,32 +44,41 @@ import {
   type LibraryAlbumSort,
   type LibraryArtistSort,
   type LibraryTab,
+  type LibraryTrackSort,
   type ListView,
 } from "./pageSettings";
+import { usePageTracks } from "./usePageTracks";
 
 /**
  * THE LIBRARY ON A SECOND SCREEN (0.18.0):
- * the window's Albums and Artists views for a finger, opened from its own round button beside
+ * the window's Artists, Albums and Tracks views for a finger, opened from its own round button beside
  * Liner Notes and drawn over the page as Liner Notes is (display/PageLiner, one history between
- * them). A tap opens the album or the artist in Liner Notes, where an allowed screen has Play, so
+ * them). A tap opens the album, the artist or the track in Liner Notes, where an allowed screen has Play, so
  * the Library itself starts nothing and edits nothing (decisions/0018: view and select). A search
  * field narrows it as you type, an order is chosen from the window's own (those a screen has the
  * facts for), and the letters down the side jump in a name's order. What it shows comes from the
- * index the page already reads (mediaIndexPools, its covers noted for /api/picture), sorted and
- * folded by the window's own rules (lenses/albumOrder, useLensIndex). Each view keeps its spot,
+ * albums and artists the page holds (useAlbumPools, their covers noted for /api/picture), sorted and
+ * folded by the window's own rules (lenses/albumOrder, useLensIndex), and the tracks from the app a
+ * stretch at a time (0.20.0, display/pageTracks). Each view keeps its spot,
  * so a swipe back from an album returns to the grid where it was left, and shows as cards or as
  * rows, the page's own row with what the window's rows say of an album (its year and length, and
- * its DR where the row has room), each view's choice kept by the screen. Its third view, New
+ * its DR where the row has room), each view's choice kept by the screen. Its last view, New
  * releases (0.19.0, display/PageReleases), reads no index: what is out and coming, whose chosen in
  * place of an order.
  */
 
-const NO_POOLS: MediaIndexPools[] = [];
+const NO_POOLS: LibraryShelf[] = [];
 
 const ALBUM_SORT_LABEL: Record<LibraryAlbumSort, string> = {
   artist: "By artist",
   title: "By title",
   added: "Recently added",
+  year: "By year",
+};
+const TRACK_SORT_LABEL: Record<LibraryTrackSort, string> = {
+  title: "By title",
+  artist: "By artist",
+  album: "By album",
   year: "By year",
 };
 const ARTIST_SORT_LABEL: Record<LibraryArtistSort, string> = {
@@ -86,17 +93,20 @@ const LINE_GAP = 6;
 /** Rows at least this wide show the window's cells (the year, the DR, the length, in a line); a
  *  narrower one stacks the year over the length. */
 const WIDE_LINE_PX = 520;
+/** What follows the tabs in the head (the search and the order, or whose releases): beside them where
+ *  there is room for all of it, else a row of its own, whichever tab and choice is showing. */
+const HEAD_REST = "flex min-w-0 flex-1 basis-72 items-center justify-end gap-2";
 /** The longest a returning grid waits out of sight for its spot. */
 const RESTORE_WAIT_MS = 600;
 
 /** What the panel keeps while the page lives: the words typed, and where each view was. */
 const mem: { filter: string; scroll: Record<LibraryTab, number> } = {
   filter: "",
-  scroll: { artists: 0, albums: 0, releases: 0 },
+  scroll: { artists: 0, albums: 0, tracks: 0, releases: 0 },
 };
 
 export function PageLibrary(): React.JSX.Element {
-  const pools = useIndexPools(true);
+  const pools = useAlbumPools();
   // a library rebuilding: the grid keeps the build it had (hooks/useIndexPools) and says so
   const updating = useStore((s) => s.mediaIndex.some((x) => x.state === "building"));
   const index = useLensIndex(pools ?? NO_POOLS);
@@ -105,7 +115,7 @@ export function PageLibrary(): React.JSX.Element {
   const setFilter = (v: string): void => {
     mem.filter = v;
     // a new search starts at the top of what it finds
-    mem.scroll = { artists: 0, albums: 0, releases: 0 };
+    mem.scroll = { artists: 0, albums: 0, tracks: 0, releases: 0 };
     setFilterState(v);
   };
   const choose = (patch: Partial<typeof view>): void => {
@@ -116,14 +126,17 @@ export function PageLibrary(): React.JSX.Element {
     if (next.albums !== view.albums || next.albumsView !== view.albumsView) mem.scroll.albums = 0;
     if (next.artists !== view.artists || next.artistsView !== view.artistsView)
       mem.scroll.artists = 0;
+    if (next.tracks !== view.tracks || next.tracksView !== view.tracksView) mem.scroll.tracks = 0;
     keepLibraryView({
       libraryTab: next.tab,
       libraryReleasesBy: next.releasesBy ?? undefined,
       libraryReleasesSpan: next.releasesSpan,
       libraryAlbumsSort: next.albums,
       libraryArtistsSort: next.artists,
+      libraryTracksSort: next.tracks,
       libraryAlbumsView: next.albumsView,
       libraryArtistsView: next.artistsView,
+      libraryTracksView: next.tracksView,
     });
     setView(next);
   };
@@ -134,10 +147,17 @@ export function PageLibrary(): React.JSX.Element {
   const chosen = choiceIn(view.releasesBy, offered);
   const releases = useNewReleases(chosen, view.releasesSpan, tab === "releases");
   const releasesBy = chosen ?? (releases.value ?? releases.near)?.by ?? offered[0];
-  const layout: ListView = tab === "albums" ? view.albumsView : view.artistsView;
+  const layout: ListView =
+    tab === "albums" ? view.albumsView : tab === "tracks" ? view.tracksView : view.artistsView;
   const flip = (): void => {
     const next: ListView = layout === "cards" ? "rows" : "cards";
-    choose(tab === "albums" ? { albumsView: next } : { artistsView: next });
+    choose(
+      tab === "albums"
+        ? { albumsView: next }
+        : tab === "tracks"
+          ? { tracksView: next }
+          : { artistsView: next },
+    );
   };
   // an album row's DR, as Liner Notes reads it here (lib/audioAnalysis)
   const drOf = useAlbumDrOf();
@@ -146,13 +166,20 @@ export function PageLibrary(): React.JSX.Element {
   // plays, as Liner Notes decides it (useLinerSubject), since a page is never sent the queue and
   // the queue's entry is how the window tells two copies apart (by title alone both lit); by the
   // title where no copy is known
-  const { isPlayingAlbum: byTitle } = usePlayingMatch();
+  const { isPlayingAlbum: byTitle, isCurrentTrack } = usePlayingMatch();
   const { subject, copy } = useLinerSubject();
   const playingCopy = subject?.playing ? (copy?.album ?? null) : null;
   const isPlayingAlbum = (node: MediaNode): boolean =>
     playingCopy
       ? node.id === playingCopy.id && (node.serverUdn ?? null) === (playingCopy.serverUdn ?? null)
       : byTitle(node);
+
+  const playingTrack = subject?.playing ? (copy?.tracks[copy.at] ?? null) : null;
+  const isPlayingTrack = (node: MediaNode): boolean =>
+    playingTrack
+      ? node.id === playingTrack.id && (node.serverUdn ?? null) === (playingTrack.serverUdn ?? null)
+      : isCurrentTrack(node);
+  const tracks = usePageTracks(filter, view.tracks, tab === "tracks");
 
   // ONLY THE SHOWN TAB IS WORKED OUT, and EVERY ALBUM ITS OWN CARD: a box set's volumes folded
   // into one card opened the first, and a page has no set line to reach the rest
@@ -186,6 +213,7 @@ export function PageLibrary(): React.JSX.Element {
 
   // each letter's first card, in a name's order only (another order's letters mean nothing)
   const letterStarts = useMemo(() => {
+    if (tab === "tracks") return tracks.held?.letters ?? null;
     const byName =
       tab === "albums"
         ? view.albums === "artist" || view.albums === "title"
@@ -195,9 +223,16 @@ export function PageLibrary(): React.JSX.Element {
           ? artists.map((a) => a.name)
           : null;
     return byName && letterStartsOf(byName);
-  }, [tab, tiles, artists, view.albums, view.artists]);
+  }, [tab, tiles, artists, view.albums, view.artists, tracks.held]);
 
-  const count = tab === "albums" ? tiles.length : artists.length;
+  const count =
+    tab === "albums" ? tiles.length : tab === "tracks" ? (tracks.held?.total ?? 0) : artists.length;
+  const total =
+    tab === "albums"
+      ? index.albums.length
+      : tab === "tracks"
+        ? (tracks.held?.all ?? 0)
+        : index.artists.length;
   // RECENTLY ADDED'S KNOWN PART ENDS HERE (lenses/SortBreak, the window's own): a heading before
   // the rest, by title or by name
   const breakAt = useMemo(
@@ -206,22 +241,22 @@ export function PageLibrary(): React.JSX.Element {
         ? view.albums === "added"
           ? (tilesBreak(tiles, "added", false)?.at ?? null)
           : null
-        : view.artists === "added"
+        : tab === "artists" && view.artists === "added"
           ? knownEnd(artists, (a) => a.albums.some(knownRecent))
           : null,
     [tab, tiles, artists, view.albums, view.artists],
   );
-  const sorts =
-    tab === "albums"
-      ? (Object.keys(ALBUM_SORT_LABEL) as LibraryAlbumSort[]).map((v) => ({
-          value: v,
-          label: ALBUM_SORT_LABEL[v],
-        }))
-      : (Object.keys(ARTIST_SORT_LABEL) as LibraryArtistSort[]).map((v) => ({
-          value: v,
-          label: ARTIST_SORT_LABEL[v],
-        }));
-  const sortValue = tab === "albums" ? view.albums : view.artists;
+  const labels: Record<string, string> =
+    tab === "albums" ? ALBUM_SORT_LABEL : tab === "tracks" ? TRACK_SORT_LABEL : ARTIST_SORT_LABEL;
+  const sorts = Object.entries(labels).map(([value, label]) => ({ value, label }));
+  const sortValue = tab === "albums" ? view.albums : tab === "tracks" ? view.tracks : view.artists;
+  // the list its order and its words are of: a new order's stands under its own key once it is in
+  const shownSort = tab === "tracks" ? (tracks.held?.order ?? sortValue) : sortValue;
+  const shownWords = tab === "tracks" ? (tracks.held?.find ?? filter) : filter;
+  const reading =
+    pools == null ||
+    (updating && index.albums.length === 0) ||
+    (tab === "tracks" && tracks.held == null);
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
@@ -235,10 +270,10 @@ export function PageLibrary(): React.JSX.Element {
       >
         <ScreenTitle>Library</ScreenTitle>
         <Segmented<LibraryTab>
-          // on the smallest iPad upright, as wide as their words: three tabs of the widest one's
-          // width left the longest choice beside them no room, and picking it moved the page down
-          className="w-fit min-[600px]:max-[800px]:flex"
-          even
+          // as wide as their words with New releases among them: four of its width are wider than a
+          // phone. There they share the head's width, close enough to fit the narrowest
+          className="w-fit max-[600px]:w-full max-[600px]:[&>button]:flex-auto max-[600px]:[&>button]:px-2"
+          even={!releasesOn}
           size="touch"
           value={tab}
           onChange={(t) => {
@@ -249,6 +284,7 @@ export function PageLibrary(): React.JSX.Element {
           options={[
             { value: "artists", label: "Artists" },
             { value: "albums", label: "Albums" },
+            { value: "tracks", label: "Tracks" },
             ...(releasesOn ? [{ value: "releases" as const, label: "New releases" }] : []),
           ]}
         />
@@ -256,7 +292,7 @@ export function PageLibrary(): React.JSX.Element {
           // whose they are, where a search and an order would be; a screen shown the popular ones
           // alone has no choice to make
           offered.length > 1 && (
-            <div className="ml-auto">
+            <div className={HEAD_REST}>
               <PagePicker
                 options={offered.map((b) => ({ value: b, label: RELEASES_LABEL[b] }))}
                 value={releasesBy}
@@ -271,7 +307,7 @@ export function PageLibrary(): React.JSX.Element {
             </div>
           )
         ) : (
-          <div className="flex min-w-0 flex-1 basis-72 items-center justify-end gap-2">
+          <div className={HEAD_REST}>
             <div className="min-w-0 flex-1 max-w-80" data-page-library-search>
               <FilterInput
                 size="touch"
@@ -280,7 +316,7 @@ export function PageLibrary(): React.JSX.Element {
                 value={filter}
                 onChange={setFilter}
                 shown={count}
-                total={tab === "albums" ? index.albums.length : index.artists.length}
+                total={total}
               />
             </div>
             {/* rows or cards, the button showing the other (the list's own, display/PageList) */}
@@ -307,7 +343,9 @@ export function PageLibrary(): React.JSX.Element {
               onChange={(v) =>
                 tab === "albums"
                   ? choose({ albums: v as LibraryAlbumSort })
-                  : choose({ artists: v as LibraryArtistSort })
+                  : tab === "tracks"
+                    ? choose({ tracks: v as LibraryTrackSort })
+                    : choose({ artists: v as LibraryArtistSort })
               }
             />
           </div>
@@ -329,18 +367,18 @@ export function PageLibrary(): React.JSX.Element {
           span={view.releasesSpan}
           onSpan={(releasesSpan) => choose({ releasesSpan })}
         />
-      ) : pools == null || (updating && index.albums.length === 0) ? (
+      ) : reading ? (
         <PageQuiet>Reading your library</PageQuiet>
       ) : index.albums.length === 0 ? (
         <PageQuiet>Your albums show here once TastyTunes has read a library.</PageQuiet>
       ) : count === 0 ? (
-        <PageQuiet>Nothing matches “{filter}”.</PageQuiet>
+        <PageQuiet>Nothing matches “{shownWords}”.</PageQuiet>
       ) : (
         <Grid
           // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
           // grid and its cards' pictures, the scroller back at the top
-          key={`${tab}|${sortValue}|${layout}`}
-          top={filter}
+          key={`${tab}|${shownSort}|${layout}`}
+          top={shownWords}
           tab={tab}
           lines={layout === "rows"}
           count={count}
@@ -355,7 +393,7 @@ export function PageLibrary(): React.JSX.Element {
                   badge={index.copyBadge(tiles[i].node)}
                   playing={isPlayingAlbum(tiles[i].node)}
                   added={view.albums === "added"}
-                  length={albumSecs(index.tracksOf(tiles[i].node))}
+                  length={tiles[i].node.copy?.secs ?? null}
                   dr={wide ? (drOf(tiles[i].node)?.dr ?? null) : null}
                   wide={wide}
                   onOpen={() => openLinerNotes({ album: tiles[i].node })}
@@ -371,6 +409,17 @@ export function PageLibrary(): React.JSX.Element {
                   onOpen={() => openLinerNotes({ album: tiles[i].node })}
                 />
               )
+            ) : tab === "tracks" ? (
+              <TrackAt
+                key={i}
+                place={i}
+                node={tracks.at(i)}
+                need={tracks.need}
+                rows={layout === "rows"}
+                wide={wide}
+                isPlaying={isPlayingTrack}
+                onOpen={(node) => openLinerNotes({ track: fromNode(node) })}
+              />
             ) : layout === "rows" ? (
               <ArtistLine
                 key={artists[i].key}
@@ -478,7 +527,12 @@ function Grid({
         )}
       >
         <div ref={bodyRef}>
-          <CardGrid layout={grid} heading={{ of: tab }} item={(i) => render(i, wide)} />
+          <CardGrid
+            layout={grid}
+            // no order of the tracks has a known part to head (breakAt)
+            heading={tab === "tracks" ? undefined : { of: tab }}
+            item={(i) => render(i, wide)}
+          />
         </div>
       </div>
       {letterStarts && (
@@ -608,6 +662,91 @@ function AlbumLine({
         )
       }
       onClick={onOpen}
+    />
+  );
+}
+
+/** How long a place stands in view before its stretch is asked for: a flick through a long list
+ *  passes hundreds. */
+const NEED_MS = 90;
+
+/** The track at a place in the list; until its stretch is in, the row or the card's own shape, which
+ *  asks for it. */
+function TrackAt({
+  place,
+  node,
+  need,
+  rows,
+  wide,
+  isPlaying,
+  onOpen,
+}: {
+  place: number;
+  node: MediaNode | null;
+  need(place: number): Promise<void>;
+  rows: boolean;
+  wide: boolean;
+  isPlaying(node: MediaNode): boolean;
+  onOpen(node: MediaNode): void;
+}): React.JSX.Element {
+  const missing = node == null;
+  useEffect(() => {
+    if (!missing) return;
+    let t: ReturnType<typeof setTimeout>;
+    let gone = false;
+    const ask = (): void => {
+      need(place).catch(() => {
+        if (!gone) t = setTimeout(ask, 3_000);
+      });
+    };
+    t = setTimeout(ask, NEED_MS);
+    return () => {
+      gone = true;
+      clearTimeout(t);
+    };
+  }, [missing, need, place]);
+  if (!node)
+    return rows ? (
+      <div
+        data-page-library-waiting
+        style={{ height: LINE_PX }}
+        className="rounded-xl bg-panel/40 ring-1 ring-edge"
+      />
+    ) : (
+      <div data-page-library-waiting className="flex flex-col gap-2">
+        <div className="aspect-square w-full rounded-xl bg-veil ring-1 ring-edge2" />
+        <div className="h-[2.4rem]" />
+      </div>
+    );
+  const names = [node.artist, node.album].filter(Boolean).join(FACT_SEP);
+  return rows ? (
+    <MediaRow
+      touch
+      attrs={{ "data-page-library-line": "" }}
+      title={node.title}
+      subtitle={names || undefined}
+      kind="track"
+      artUrl={node.artUrl}
+      fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.album }}
+      playing={isPlaying(node)}
+      meta={
+        <span className="flex items-center gap-3 font-mono">
+          {wide && <span className="min-w-9 text-right">{node.year ?? ""}</span>}
+          <DurationCell secs={node.durationSecs} wide />
+        </span>
+      }
+      onClick={() => onOpen(node)}
+    />
+  ) : (
+    <PageCard
+      attrs={{ "data-page-library-card": "" }}
+      src={artSrc(node.artUrl, 240, artKeyOf(node))}
+      fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.album }}
+      playing={isPlaying(node)}
+      title={node.title}
+      line={node.artist}
+      foot={node.album}
+      onOpen={() => onOpen(node)}
     />
   );
 }

@@ -135,7 +135,7 @@ describe("lensIndexOf", () => {
   });
 
   it("reads an artist's own picture as main does: a server picture that is a cover is not theirs", () => {
-    const ix = lensIndexOf([
+    const covered: MediaIndexPools[] = [
       {
         udn: "s1",
         serverName: "One",
@@ -152,13 +152,37 @@ describe("lensIndexOf", () => {
         ],
         tracks: [node({ id: "r1", album: "Loose", artist: "Real" })],
       },
-    ]);
+    ];
+    const ix = lensIndexOf(covered);
     const of = (name: string) => ix.artists.find((a) => a.name === name);
     expect(of("Plain")).toMatchObject({ ownArt: null, artUrl: "http://s/covered.jpg" });
     expect(of("Real")).toMatchObject({
       ownArt: "http://s/userart.jpg",
       artUrl: "http://s/userart.jpg",
     });
+  });
+
+  it("lists a second screen's albums and artists without their tracks, a copy saying its own format", () => {
+    const twin = (id: string, format: string | null): MediaNode => ({
+      ...album("Wish", "The Cure"),
+      id,
+      artUrl: `http://s/${id}.jpg`,
+      copy: { key: id, tracks: 12, secs: 3600, format },
+    });
+    const ix = lensIndexOf([
+      {
+        udn: "s1",
+        serverName: "One",
+        albums: [twin("a", "16-bit FLAC"), twin("b", "24-bit FLAC"), album("Ege", "Can")],
+        artists: [],
+      },
+    ]);
+    expect(ix.artists.map((a) => a.name)).toEqual(["Can", "The Cure"]);
+    expect(ix.albums.map((a) => ix.copyBadge(a))).toEqual([
+      "16-bit FLAC",
+      "24-bit FLAC",
+      undefined,
+    ]);
   });
 
   it("knows the compilations, and answers one index per snapshot", () => {

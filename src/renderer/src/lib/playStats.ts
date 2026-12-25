@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { peersByPlayKey } from "@shared/model";
 import { useStore } from "@/store";
-import { useIndexPools } from "@/hooks/useIndexPools";
+import { useHeldPools } from "@/hooks/useIndexPools";
 import { EMPTY_VIEW, type PlayStatsView, viewOf } from "@/lib/playStatsView";
 
 /**
@@ -25,7 +25,7 @@ export function usePlayStats(): PlayStatsView {
   useEffect(() => {
     if (enabled && stats == null) void load();
   }, [enabled, stats, load]);
-  const pools = useIndexPools(enabled);
+  const pools = useHeldPools(enabled);
   const peersOf = useMemo(() => peersByPlayKey(pools ?? []), [pools]);
   return useMemo(() => (enabled ? viewOf(stats, peersOf) : EMPTY_VIEW), [enabled, stats, peersOf]);
 }

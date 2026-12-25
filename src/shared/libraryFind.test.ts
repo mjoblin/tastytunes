@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import type { MediaNode } from "@shared/model";
-import { findInLibrary } from "./libraryFind";
-import type { LensArtist } from "./useLensIndex";
+import type { ArtistGroup, MediaNode } from "./model";
+import { findInLibrary, searchedOf } from "./libraryFind";
 
-const artist = (name: string): LensArtist => ({
-  key: name.toLowerCase(),
-  name,
-  artUrl: null,
-  albums: [],
-  tracks: [],
-});
 const album = (title: string, artist: string, artUrl: string | null = null): MediaNode =>
   ({ id: `${artist}|${title}`, title, artist, artUrl, isContainer: true }) as MediaNode;
+const artist = (name: string, own: string | null = null): ArtistGroup => ({
+  key: name.toLowerCase(),
+  name,
+  own,
+  cover: "http://x/cover.jpg",
+  albums: [album("One", name)],
+  tracks: [],
+});
 const track = (
   title: string,
   artist: string | null,
@@ -60,6 +60,29 @@ describe("finding in the library", () => {
       "Lost Paradise",
       "Draconian Times",
     ]);
+  });
+
+  it("says of an artist their own picture, else a cover, and how much of theirs there is", () => {
+    const artists = [artist("The Cure", "http://x/photo.jpg"), artist("Curve")];
+    expect(findInLibrary({ ...index, artists }, "cur").artists).toEqual([
+      { key: "curve", name: "Curve", artUrl: "http://x/cover.jpg", albums: 1, tracks: 0 },
+      { key: "the cure", name: "The Cure", artUrl: "http://x/photo.jpg", albums: 1, tracks: 0 },
+    ]);
+  });
+
+  it("searches the libraries laid out once, an artist with nothing of theirs left out", () => {
+    const pools = [
+      {
+        udn: "u",
+        serverName: "Shelf",
+        albums: [album("Wish", "The Cure")],
+        artists: [{ ...album("Nobody", ""), artist: null }],
+        tracks: [track("Alone", "Heart", "Private Audition")],
+      },
+    ];
+    const laid = searchedOf(pools);
+    expect(laid.artists.map((a) => a.name).sort()).toEqual(["Heart", "The Cure"]);
+    expect(searchedOf(pools)).toBe(laid);
   });
 
   it("finds nothing for nothing typed, and keeps to the most asked", () => {

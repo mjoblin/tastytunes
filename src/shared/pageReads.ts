@@ -1,6 +1,8 @@
 import type { InvokeMethod, TastyTunesApi } from "./ipc";
 import { isMbid } from "./mbid";
 import { RELEASES_BY, RELEASES_SPANS } from "./model";
+import { type PageLibraryApi, TRACKS_ASK_MAX } from "./pageLibrary";
+import { TRACK_ORDERS } from "./trackOrder";
 
 /**
  * A SECOND SCREEN'S READS, ONE TABLE (0.18.0): the Liner Notes screen's and the Gallery's questions
@@ -11,7 +13,8 @@ import { RELEASES_BY, RELEASES_SPANS } from "./model";
  * ask outside the app, or walk the whole library, so the server's per-screen cap counts it),
  * whether it is the listening record's (answered only to a screen the owner allowed), the argument
  * a refresh rides in (never one from a page), each argument's check, and what its answer carries
- * (stations a page may then play; the library's index). Cost, listening and refresh are required:
+ * (stations a page may then play), and whether it is one of the library's, which are the page's own
+ * questions (shared/pageLibrary) rather than a window's handler. Cost, listening and refresh are required:
  * a read left without one doesn't compile (kept in six tables, "listening" forgotten had answered a
  * new record read to every screen with the address, and "refresh" forgotten let a page make the
  * app look something up again).
@@ -74,6 +77,19 @@ const albumRef: Check = (v) =>
 const notesRef: Check = (v) => record({ group: isMbid })(v) || albumRef(v);
 const releasesBy: Check = (v) => RELEASES_BY.some((b) => b === v);
 const releasesSpan: Check = (v) => RELEASES_SPANS.some((s) => s === v);
+/** The titles one ask for tracks names: an album's, and its name without a disc. */
+const MAX_TITLES = 20;
+/** A place in a list, or how many of it. */
+const upTo =
+  (max: number): Check =>
+  (v) =>
+    Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+const tracksAsk = record({
+  find: text,
+  order: (v) => TRACK_ORDERS.some((o) => o === v),
+  from: upTo(10_000_000),
+  count: upTo(TRACKS_ASK_MAX),
+});
 const year: Check = (v) => Number.isInteger(v) && (v as number) >= 1900 && (v as number) <= 3000;
 
 /** One check for each of a read's parameters, its optional ones too: THE TABLE FOLLOWS EACH
@@ -100,9 +116,9 @@ interface ReadRow<F> {
   args: ChecksFor<F>;
   /** Its answer names stations, the only ones a page may then play (main/app/display). */
   stations?: true;
-  /** The library's index: answered from the pools a rebuild keeps (media/mediaIndex poolsKept),
-   *  only its albums' and artists' pictures noted, packed once while it is the same. */
-  index?: true;
+  /** One of the library's (media/pageLibrary), answered from the pools a rebuild keeps
+   *  (media/mediaIndex poolsKept). */
+  library?: true;
 }
 
 const ROWS = {
@@ -181,7 +197,29 @@ const ROWS = {
   libraryArtByKeys: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   listeningYear: { cost: "held", listening: true, refresh: null, args: [year] },
   listeningYears: { cost: "held", listening: true, refresh: null, args: [] },
-  mediaIndexPools: { cost: "held", listening: false, refresh: null, args: [], index: true },
+  // the library, a piece at a time (0.20.0, shared/pageLibrary): the page isn't sent its tracks whole
+  libraryFind: {
+    cost: "held",
+    listening: false,
+    refresh: null,
+    args: [text, maybe(upTo(100))],
+    library: true,
+  },
+  libraryShelf: { cost: "held", listening: false, refresh: null, args: [], library: true },
+  libraryTitleTracks: {
+    cost: "held",
+    listening: false,
+    refresh: null,
+    args: [list(text, MAX_TITLES)],
+    library: true,
+  },
+  libraryTracks: {
+    cost: "held",
+    listening: false,
+    refresh: null,
+    args: [tracksAsk],
+    library: true,
+  },
   // the new releases by the artists played are the listening record's; the popular ones anyone's
   newReleases: {
     cost: "counted",
@@ -209,7 +247,9 @@ const ROWS = {
   radioTop: { cost: "counted", listening: false, refresh: null, args: [], stations: true },
   soundsLike: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   trackLineage: { cost: "counted", listening: false, refresh: null, args: [text] },
-} as const satisfies { [M in InvokeMethod]?: ReadRow<TastyTunesApi[M]> };
+} as const satisfies { [M in InvokeMethod]?: ReadRow<TastyTunesApi[M]> } & {
+  [M in keyof PageLibraryApi]: ReadRow<PageLibraryApi[M]> & { library: true };
+};
 
 export type PageRead = keyof typeof ROWS;
 /** Every row as the readers below take it. */
@@ -231,8 +271,8 @@ export const PAGE_READS_HELD = where((m) => ROW[m].cost === "held");
 export const PAGE_READS_LISTENING = where((m) => ROW[m].listening);
 /** The reads whose answers name stations a page may then play. */
 export const PAGE_READS_STATIONS = where((m) => ROW[m].stations === true);
-/** Whether a read is the library's index. */
-export const isIndexRead = (m: PageRead): boolean => ROW[m].index === true;
+/** Whether a read is one of the library's. */
+export const isLibraryRead = (m: PageRead): m is keyof PageLibraryApi => ROW[m].library === true;
 /** A read's refresh argument, by its place, or null. */
 export const pageReadRefresh = (m: PageRead): number | null => ROW[m].refresh;
 

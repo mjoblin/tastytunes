@@ -5,8 +5,6 @@ import {
   type AppSettings,
   type MediaIndexPools,
   type MediaNode,
-  nameSortKey,
-  trackPosition,
   DEFAULT_SETTINGS,
 } from "@shared/model";
 import { cx, matchesFilter, fmtCount, fmtAgo, fmtTime } from "@/lib/format";
@@ -53,6 +51,7 @@ import { useLensIndex } from "./useLensIndex";
 import { TrackCards } from "./TrackCards";
 import { menuAt } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
+import { byTrackTitle, TRACK_ORDERS, trackComparator } from "@shared/trackOrder";
 
 // The Tracks lens, split out of LibraryLenses.tsx (2026-09-13, the lenses round: three lenses of
 // 600 to 800 lines shared one file); what the lenses share lives in ./lensShared.
@@ -223,22 +222,10 @@ export function TracksLens({
     const scopeCounts = mem.filter ? filterScopeCounts(list, mem.filter) : null;
     if (mem.filter)
       list = list.filter((t) => matchesFilter(mem.filter, filterFields(t, mem.scope)));
-    const byTitle = (a: MediaNode, b: MediaNode): number =>
-      a.title.localeCompare(b.title) || (a.artist ?? "").localeCompare(b.artist ?? "");
-    // album order: the album, then its running order (never compareTrackOrder
-    // directly — the disc/position packing lives in trackPosition)
-    const byAlbum = (a: MediaNode, b: MediaNode): number =>
-      (a.album ?? "\uffff").localeCompare(b.album ?? "\uffff") ||
-      (trackPosition(a) ?? 0) - (trackPosition(b) ?? 0) ||
-      byTitle(a, b);
+    const byTitle = byTrackTitle;
+    // what the library says orders them by itself (shared/trackOrder, a second screen's too)
+    const order = trackComparator(TRACK_ORDERS.find((o) => o === sort) ?? "title");
     const sorted = [...list].sort((a, b) => {
-      if (sort === "artist")
-        return (
-          nameSortKey(a.artist ?? "\uffff").localeCompare(nameSortKey(b.artist ?? "\uffff")) ||
-          byAlbum(a, b)
-        );
-      if (sort === "album") return byAlbum(a, b);
-      if (sort === "year") return (b.year ?? "").localeCompare(a.year ?? "") || byAlbum(a, b);
       if (sort === "duration")
         return (b.durationSecs ?? 0) - (a.durationSecs ?? 0) || byTitle(a, b);
       if (sort === "dr") return (drOf(b) ?? -1) - (drOf(a) ?? -1) || byTitle(a, b);
@@ -249,7 +236,7 @@ export function TracksLens({
         return (tally?.get(b)?.lastAt ?? 0) - (tally?.get(a)?.lastAt ?? 0) || byTitle(a, b);
       if (sort === "plays")
         return (tally?.get(b)?.plays ?? 0) - (tally?.get(a)?.plays ?? 0) || byTitle(a, b);
-      return byTitle(a, b);
+      return order(a, b);
     });
     return { shown: reversed ? sorted.reverse() : sorted, scopeCounts };
   }, [all, mem, sort, reversed, drOf, lufsOf, tempoOf, record]);

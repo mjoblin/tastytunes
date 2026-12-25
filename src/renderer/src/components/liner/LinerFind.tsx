@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Disc3, UserRound } from "lucide-react";
-import type { MediaIndexPools, MediaNode } from "@shared/model";
+import type { FoundArtist, LibraryFound } from "@shared/libraryFind";
+import type { MediaNode } from "@shared/model";
 import { FACT_SEP } from "@shared/model";
 import { useStore, type LinerHold } from "@/store";
 import { cx } from "@/lib/format";
@@ -8,31 +9,27 @@ import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { fromNode } from "@/lib/mediaRef";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { touchSized } from "@/lib/onDisplayPage";
-import { useIndexPools } from "@/hooks/useIndexPools";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ArtImage } from "@/components/media/ArtImage";
-import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
-import { findInLibrary } from "@/components/library/lenses/libraryFind";
-import { artistLine } from "@/components/library/lenses/ArtistCards";
+import { heldLine } from "@/components/library/lenses/ArtistCards";
+import { useLibraryFound } from "@/lib/libraryFound";
 
 /**
  * FIND AN ARTIST, AN ALBUM OR A TRACK, FROM LINER NOTES (0.18.0; tracks 0.19.0): a field in the
  * screen's header, for reading about another without leaving: what is typed finds the library's
- * artists, albums and tracks (components/library/lenses/libraryFind, the palette's Liner Notes
+ * artists, albums and tracks (lib/libraryFound, the palette's Liner Notes
  * results' own home), a short list under the field, and a pick holds the screen on it, a step Back
  * retraces. A finger's size on a second screen, where it is the way to a track that isn't playing.
- * The index is read only once something is typed.
+ * Nothing is asked until something is typed.
  */
 
-const NO_POOLS: MediaIndexPools[] = [];
+const NOTHING: LibraryFound = { artists: [], albums: [], tracks: [] };
 
 export function LinerFind({ className }: { className?: string }): React.JSX.Element {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
-  const pools = useIndexPools(typed.trim().length > 0);
-  const index = useLensIndex(pools ?? NO_POOLS);
-  const found = useMemo(() => findInLibrary(index, typed), [index, typed]);
+  const found = useLibraryFound(typed);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
   // a press outside closes the list (the field keeps what was typed)
@@ -50,7 +47,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
     (document.activeElement as HTMLElement | null)?.blur();
     setLinerHold(hold);
   };
-  const { artists, albums, tracks } = found;
+  const { artists, albums, tracks } = found ?? NOTHING;
   const first: LinerHold | null = artists[0]
     ? { artist: artists[0].name }
     : albums[0]
@@ -105,7 +102,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
         >
           {!first ? (
             <div className="px-3 py-2.5 text-[13px] text-dim">
-              {pools == null ? "Reading your library" : `Nothing in your library for “${typed}”.`}
+              {found == null ? "Reading your library" : `Nothing in your library for “${typed}”.`}
             </div>
           ) : (
             <>
@@ -163,7 +160,7 @@ function ArtistResult({
   touch,
   onPick,
 }: {
-  artist: LensArtist;
+  artist: FoundArtist;
   touch: boolean;
   onPick(): void;
 }): React.JSX.Element {
@@ -185,7 +182,9 @@ function ArtistResult({
       </span>
       <span className="min-w-0">
         <span className="block truncate text-[13.5px] text-ink">{artist.name}</span>
-        <span className="block truncate text-[11.5px] text-faint">{artistLine(artist)}</span>
+        <span className="block truncate text-[11.5px] text-faint">
+          {heldLine(artist.albums, artist.tracks)}
+        </span>
       </span>
     </button>
   );

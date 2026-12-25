@@ -7,6 +7,7 @@ import type {
   MediaInfoQuery,
   MediaInfoTarget,
 } from "@shared/model";
+import type { PageLibraryApi } from "@shared/pageLibrary";
 import { listenPushes } from "./live";
 import { forThisPage, keepOwn, OWN_KEYS } from "./pageSettings";
 import { askToLeave } from "./leaving";
@@ -117,6 +118,18 @@ export async function pageRead(
     return (await res.json()) as unknown;
   }
 }
+
+/** The library's reads, a page's alone (shared/pageLibrary, held by lib/pageLibrary). */
+const ofLibrary =
+  <M extends keyof PageLibraryApi>(m: M) =>
+  (...args: Parameters<PageLibraryApi[M]>) =>
+    pageRead(m, args) as ReturnType<PageLibraryApi[M]>;
+export const pageLibraryReads: PageLibraryApi = {
+  libraryShelf: ofLibrary("libraryShelf"),
+  libraryTitleTracks: ofLibrary("libraryTitleTracks"),
+  libraryTracks: ofLibrary("libraryTracks"),
+  libraryFind: ofLibrary("libraryFind"),
+};
 
 export function webBridge(): TastyTunesApi {
   let settings: AppSettings | null = null;

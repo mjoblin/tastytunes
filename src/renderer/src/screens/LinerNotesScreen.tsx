@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { BookOpen, Library, Locate, LocateFixed, RadioTower } from "lucide-react";
-import { nameKey } from "@shared/keys";
+import { nameKey, trackNames } from "@shared/keys";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
 import {
@@ -14,7 +14,6 @@ import { ContentsTabs } from "@/components/liner/ContentsTabs";
 import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
-import { trackNames } from "@/lib/linerHold";
 import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
@@ -97,7 +96,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
-  const { subject, copy } = useLinerSubject();
+  const { subject, copy, finding } = useLinerSubject();
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
@@ -175,7 +174,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       </header>
       {subject && tab === "gallery" ? (
         <GalleryTab />
-      ) : subject && tab !== "gallery" ? (
+      ) : finding ? null : subject && tab !== "gallery" ? (
         <Pages subject={subject} copy={copy} tab={tab} />
       ) : (
         <NothingToFollow />

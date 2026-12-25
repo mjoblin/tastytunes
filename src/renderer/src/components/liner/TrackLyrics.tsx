@@ -1,9 +1,9 @@
+import { trackNames } from "@shared/keys";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LyricsResult } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
-import { trackNames } from "@/lib/linerHold";
 import { NO_TIMING, useLyrics, useTrackLyrics, type SyncedLine } from "@/hooks/useLyrics";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useHeight, useWidth } from "@/hooks/useWidth";

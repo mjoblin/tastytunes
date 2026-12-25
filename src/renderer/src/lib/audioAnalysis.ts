@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { useIndexPools } from "@/hooks/useIndexPools";
+import { useAlbumPools } from "@/hooks/useIndexPools";
 import {
   albumCopyOf,
   albumNameKey,
@@ -268,7 +268,7 @@ export function useAlbumDr(): Record<string, AlbumDr> {
  *  index has. The one reader every surface that shows an album's DR asks. */
 export function useAlbumDrOf(): (album: MediaNode) => AlbumDr | null {
   const map = useAlbumDr();
-  const pools = useIndexPools();
+  const pools = useAlbumPools();
   return useCallback((album: MediaNode) => keptForCopy(map, album, pools ?? []), [map, pools]);
 }
 

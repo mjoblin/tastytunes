@@ -9,6 +9,7 @@ import {
 } from "@shared/model";
 import { SCENE_TEXT } from "@shared/scenes";
 import { hideHint, isLinerHint, type LinerHintId } from "@shared/linerHints";
+import { TRACK_ORDERS, type TrackOrder } from "@shared/trackOrder";
 import { isTouchScreen } from "@/lib/touchScreen";
 
 /**
@@ -59,10 +60,13 @@ export type OwnKey = keyof typeof OWN;
 
 /** The Library's views on a screen (display/PageLibrary), and the orders each offers there: the
  *  window's own, less those a screen has no facts for (the analysis's and the listening record's). */
-export const LIBRARY_TABS = ["artists", "albums", "releases"] as const;
+export const LIBRARY_TABS = ["artists", "albums", "tracks", "releases"] as const;
 export type LibraryTab = (typeof LIBRARY_TABS)[number];
 export const LIBRARY_ALBUM_SORTS = ["artist", "title", "added", "year"] as const;
 export const LIBRARY_ARTIST_SORTS = ["name", "added"] as const;
+/** The Tracks view's (0.20.0): the orders the app answers a page in. */
+export const LIBRARY_TRACK_SORTS = TRACK_ORDERS;
+export type LibraryTrackSort = TrackOrder;
 export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
 export type LibraryArtistSort = (typeof LIBRARY_ARTIST_SORTS)[number];
 /** What a screen keeps that the app has no setting for: its controls locked (display/
@@ -92,9 +96,11 @@ const HERE = {
   libraryReleasesSpan: (v: unknown) => RELEASES_SPANS.some((s) => s === v),
   libraryAlbumsSort: (v: unknown) => LIBRARY_ALBUM_SORTS.some((o) => o === v),
   libraryArtistsSort: (v: unknown) => LIBRARY_ARTIST_SORTS.some((o) => o === v),
+  libraryTracksSort: (v: unknown) => LIBRARY_TRACK_SORTS.some((o) => o === v),
   // and each view as rows or cards
   libraryAlbumsView: isView,
   libraryArtistsView: isView,
+  libraryTracksView: isView,
   // the Liner Notes hints this screen put away (shared/linerHints): a screen's own, never the app's
   linerHintsHidden: (v: unknown) => Array.isArray(v) && v.every(isLinerHint),
   // and the line saying the page can join the Home Screen, put away (display/HomeScreenHint)
@@ -120,8 +126,10 @@ type Here = {
   libraryReleasesSpan?: ReleasesSpan;
   libraryAlbumsSort?: LibraryAlbumSort;
   libraryArtistsSort?: LibraryArtistSort;
+  libraryTracksSort?: LibraryTrackSort;
   libraryAlbumsView?: ListView;
   libraryArtistsView?: ListView;
+  libraryTracksView?: ListView;
 };
 /** The list's tabs (display/PageTransport). */
 export type ListTab = "queue" | "presets" | "playlists" | "favorites";
@@ -273,7 +281,8 @@ export function keepSheetBar(on: boolean): void {
 }
 
 /** How this screen's Library opens: the view, each view's order and each as rows or cards, as
- *  last chosen here, else Albums by artist and Artists by name, both as cards. */
+ *  last chosen here, else Albums by artist and Artists by name, both as cards, and Tracks by title,
+ *  as rows (a cover says an album, not which of its tracks). */
 export function libraryView(): {
   tab: LibraryTab;
   /** Whose new releases; null until chosen here. */
@@ -281,8 +290,10 @@ export function libraryView(): {
   releasesSpan: ReleasesSpan;
   albums: LibraryAlbumSort;
   artists: LibraryArtistSort;
+  tracks: LibraryTrackSort;
   albumsView: ListView;
   artistsView: ListView;
+  tracksView: ListView;
 } {
   const h = here();
   return {
@@ -291,8 +302,10 @@ export function libraryView(): {
     releasesSpan: h.libraryReleasesSpan ?? "month",
     albums: h.libraryAlbumsSort ?? "artist",
     artists: h.libraryArtistsSort ?? "name",
+    tracks: h.libraryTracksSort ?? "title",
     albumsView: h.libraryAlbumsView ?? "cards",
     artistsView: h.libraryArtistsView ?? "cards",
+    tracksView: h.libraryTracksView ?? "rows",
   };
 }
 
@@ -305,8 +318,10 @@ export function keepLibraryView(
       | "libraryReleasesSpan"
       | "libraryAlbumsSort"
       | "libraryArtistsSort"
+      | "libraryTracksSort"
       | "libraryAlbumsView"
       | "libraryArtistsView"
+      | "libraryTracksView"
     >
   >,
 ): void {

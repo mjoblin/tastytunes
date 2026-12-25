@@ -83,3 +83,10 @@ export const matchesQuery = (
 /** A Content-Type's media type, lowercased: "image/jpeg" from "Image/JPEG; charset=binary". */
 export const mediaType = (header: string | null | undefined): string =>
   (header ?? "").split(";")[0].trim().toLowerCase();
+
+/** A track's names as one key: its artist, its album and its title. */
+export const trackNames = (t: {
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+}): string => [t.artist, t.album, t.title].map((n) => nameKey(n)).join("|");

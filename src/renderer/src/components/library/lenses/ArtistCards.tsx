@@ -42,10 +42,14 @@ export function lensArtistNode(a: LensArtist): MediaNode {
 }
 
 /** What an artist's row and card say under the name: their albums, else their tracks. */
-export const artistLine = (a: LensArtist): string =>
-  a.albums.length > 0
-    ? `${a.albums.length} album${a.albums.length === 1 ? "" : "s"}`
-    : `${a.tracks.length} track${a.tracks.length === 1 ? "" : "s"}`;
+export const artistLine = (a: Pick<LensArtist, "albums" | "tracks">): string =>
+  heldLine(a.albums.length, a.tracks.length);
+
+/** How many albums the library has of an artist, else how many tracks. */
+export const heldLine = (albums: number, tracks: number): string =>
+  albums > 0
+    ? `${albums} album${albums === 1 ? "" : "s"}`
+    : `${tracks} track${tracks === 1 ? "" : "s"}`;
 
 /** A finger's rail gives each mark this much room at the least (an 11px letter and its air). */
 const RAIL_MARK_PX = 16;

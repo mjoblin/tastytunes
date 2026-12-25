@@ -18,7 +18,6 @@ import type { PushMessage, Snapshot } from "@shared/ipc";
 import {
   PAGE_READS_HELD,
   PAGE_READS_LISTENING,
-  isIndexRead,
   isPageRead,
   pageReadArgsOk,
   type PageRead,
@@ -952,12 +951,12 @@ export class DisplayServer {
         this.waitingAll--;
       }
     }
-    // the index's pictures are its albums' and its artists', albums first (a track's own address,
-    // where a server gives each one, would push the albums' covers past the cap)
-    const index = isIndexRead(method);
-    if (index) this.pictures.noteIndex(got);
+    // the shelf's pictures are its albums' and its artists', albums first; it is packed once while it
+    // is the same
+    const shelf = method === "libraryShelf";
+    if (shelf) this.pictures.noteIndex(got);
     else this.pictures.noteAnswer(got, args);
-    this.json(res, got ?? null, 200, index);
+    this.json(res, got ?? null, 200, shelf);
   }
 
   /** A page's read whose handler failed, in the log: once a minute for each read. */

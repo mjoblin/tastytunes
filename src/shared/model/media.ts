@@ -84,6 +84,9 @@ export interface AlbumCopy {
   tracks: number;
   /** The tracks' lengths added up, in seconds; null when a length isn't known. */
   secs: number | null;
+  /** The tracks' format as an album's page says it (albumFormat), where the album was handed over
+   *  without them and another copy of it is told apart by that (main/media/pageLibrary). */
+  format?: string | null;
 }
 
 export interface MediaNode {

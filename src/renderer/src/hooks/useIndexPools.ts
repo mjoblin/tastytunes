@@ -1,8 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { MediaIndexPools, MediaIndexStatus } from "@shared/model";
+import { nameKey } from "@shared/keys";
+import type { LibraryShelf } from "@shared/pageLibrary";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { type PageLibrary, pageShelves } from "@/lib/pageLibrary";
 
 /**
  * The ready indexes' pools, cached on their builtAt signature: re-entry is
@@ -20,6 +23,9 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
  * the Library or Search first lists servers (the mediaServers IPC kicks
  * ensureFresh), so a surface that only READS pools — the queue rows — shows
  * the device's strings until then. That is the index's law, not this hook's.
+ *
+ * IN THE WINDOW ALONE (0.20.0): a second screen is never sent the tracks whole (shared/pageLibrary).
+ * What both draw asks for as much as it reads: useAlbumPools, usePoolsWith.
  */
 let poolsCache: { sig: string; pools: MediaIndexPools[] } | null = null;
 /** The one fetch on its way for a signature: every caller mounted while it is out waits on it.
@@ -85,12 +91,13 @@ const POOLS_RETRY_MS = 3_000;
 
 export function useIndexPools(enabled = true): MediaIndexPools[] | null {
   const sig = useReadyIndexSig();
+  const on = enabled && !onDisplayPage();
   const [pools, setPools] = useState<MediaIndexPools[] | null>(() =>
     poolsCache?.sig === sig ? poolsCache.pools : null,
   );
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    if (!enabled) return;
+    if (!on) return;
     if (poolsCache?.sig === sig) {
       setPools(poolsCache.pools);
       return;
@@ -108,6 +115,66 @@ export function useIndexPools(enabled = true): MediaIndexPools[] | null {
       stale = true;
       if (again) clearTimeout(again);
     };
-  }, [enabled, sig, attempt]);
+  }, [on, sig, attempt]);
   return pools;
+}
+
+const NO_TITLES: readonly string[] = [];
+const unheard = (): (() => void) => () => {};
+const noPage = (): null => null;
+
+/** What a second screen holds of the library (lib/pageLibrary), asked for its albums and artists
+ *  and the tracks of `titles` while `enabled`; null in the window. */
+function usePageLibrary(
+  enabled: boolean,
+  titles: readonly string[] = NO_TITLES,
+): PageLibrary | null {
+  const shelves = pageShelves();
+  const now = shelves?.now ?? noPage;
+  const held = useSyncExternalStore(shelves?.subscribe ?? unheard, now, now);
+  const sig = useReadyIndexSig();
+  const want = titles.join("\n");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!enabled || !shelves) return;
+    let stale = false;
+    let again: ReturnType<typeof setTimeout> | null = null;
+    shelves.want(sig, want ? want.split("\n") : NO_TITLES).catch(() => {
+      if (!stale) again = setTimeout(() => setAttempt((n) => n + 1), POOLS_RETRY_MS);
+    });
+    return () => {
+      stale = true;
+      if (again) clearTimeout(again);
+    };
+  }, [enabled, shelves, sig, want, attempt]);
+  return held;
+}
+
+/** Every library's albums and artists, for what reads no tracks: the window's pools, or a second
+ *  screen's shelf. */
+export function useAlbumPools(enabled = true): readonly LibraryShelf[] | null {
+  const pools = useIndexPools(enabled);
+  const page = usePageLibrary(enabled);
+  return page?.shelf ?? pools;
+}
+
+/** The pools with at least every track on an album of `titles`: the window's own, or on a second
+ *  screen those it holds, `ready` once the titles' tracks are among them. */
+export function usePoolsWith(
+  titles: readonly string[],
+  enabled = true,
+): { pools: MediaIndexPools[] | null; ready: boolean } {
+  const pools = useIndexPools(enabled);
+  const page = usePageLibrary(enabled, titles);
+  if (!onDisplayPage()) return { pools, ready: true };
+  const ready = !enabled || (page != null && titles.every((t) => page.titles.has(nameKey(t))));
+  return { pools: page?.pools ?? null, ready };
+}
+
+/** The pools as far as they are held here, asking a second screen's app for nothing: the other
+ *  copies a play is told apart from are on its album's own title, which is in before its tracks
+ *  are drawn. */
+export function useHeldPools(enabled = true): MediaIndexPools[] | null {
+  const pools = useIndexPools(enabled);
+  return usePageLibrary(false)?.pools ?? pools;
 }
