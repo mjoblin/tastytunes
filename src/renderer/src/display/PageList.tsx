@@ -16,9 +16,8 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
-import { playFavorite, steer } from "./control";
-import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
-import { useTapWait } from "./useTapWait";
+import { playFavorite, steer, wasDone } from "./control";
+import { useTapWait } from "@/hooks/useTapWait";
 import { markStillStands, presetAnswered } from "./presetWait";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
@@ -31,7 +30,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
  * THE LIST (0.18.0, display/PageTransport's seams): the queue view and its neighbors as tabs in one
  * panel above the buttons, its modes, and its four kinds of row (the queue, the playlists, the
  * presets, the favorites), each tap through the press hook (display/pagePress) and the tap's wait
- * (display/useTapWait).
+ * (hooks/useTapWait).
  */
 
 /** The tab a remote's tile asked the list to open on, taken as the list opens. */
@@ -388,15 +387,14 @@ function PresetRows({
   playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
   useLandOn(playingRow);
-  // tuning until it lights or the app finds it loaded nothing (display/useTapWait), a mark that
+  // tuning until it lights or the app finds it loaded nothing (hooks/useTapWait), a mark that
   // stood at the tap not counted until the row is seen without it (display/presetWait); as the
   // favorites' rows, the spinner ends on an answer that isn't "done" (it spun its whole wait for
   // a tap refused or never heard), and a busy answer is asked once more
   const [markStood, setMarkStood] = useState<number | null>(null);
   const rowOf = (id: number): DisplayPresetRow | undefined => rows.find((p) => p.id === id);
-  const { tapped: tuning, tap } = useTapWait<number>(
-    (id) => presetAnswered(rowOf(id), markStood === id),
-    TUNING_WINDOW_MS,
+  const { tapped: tuning, tap } = useTapWait<number>((id) =>
+    presetAnswered(rowOf(id), markStood === id),
   );
   useEffect(() => {
     if (markStood == null) return;
@@ -411,7 +409,7 @@ function PresetRows({
   const press = useSaidPress();
   const play = (id: number): void => {
     setMarkStood(rowOf(id)?.dead ? id : null);
-    void tap(id, () => press(() => steer("playPreset", id)));
+    void tap(id, async () => wasDone(await press(() => steer("playPreset", id))));
   };
   if (cards)
     return (
@@ -484,14 +482,13 @@ function FavoriteRows({
   playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
   useLandOn(playingRow);
-  // tuning until it plays (display/useTapWait)
+  // tuning until it plays (hooks/useTapWait)
   const { tapped: tuning, tap } = useTapWait<string>(
     (key) => rows.find((f) => f.key === key)?.playing === true,
-    TUNING_WINDOW_MS,
   );
   const press = useSaidPress();
   const play = (key: string): void => {
-    void tap(key, () => press(() => playFavorite(key)));
+    void tap(key, async () => wasDone(await press(() => playFavorite(key))));
   };
   // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
   // there is more than one; All shows each kind under its heading, in the window's order

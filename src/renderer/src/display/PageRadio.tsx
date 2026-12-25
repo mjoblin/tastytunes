@@ -24,8 +24,7 @@ import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { MediaRow } from "@/components/media/MediaRow";
 import { playStation, wasDone } from "./control";
-import { TUNING_WINDOW_MS } from "@/hooks/useStationTuning";
-import { useTapWait } from "./useTapWait";
+import { useTapWait } from "@/hooks/useTapWait";
 import { PANEL_BODY } from "./PageTabs";
 import { PagePicker } from "./PagePicker";
 import { useWaited } from "@/components/liner/Arriving";
@@ -114,10 +113,9 @@ export function PageRadio(): React.JSX.Element {
 
   const playing = useStore((s) => playingStationName(s.playState));
   // a tap's tuning until the station plays, given up after the window's own wait if the stream
-  // never lands (display/useTapWait, hooks/useStationTuning's one number)
+  // never lands (hooks/useTapWait)
   const { tapped: tuning, tap } = useTapWait<{ id: string; name: string }>(
     (t) => playing === nameKey(t.name),
-    TUNING_WINDOW_MS,
   );
   // a station the app refused (one a directory answer never named this run, after a relaunch, or
   // the streamer gone) says so for a moment, rather than its spinner simply stopping
@@ -129,8 +127,9 @@ export function PageRadio(): React.JSX.Element {
   }, [refused]);
   const play = (st: RadioStation): void => {
     setRefused(false);
-    void tap({ id: st.uuid, name: st.name }, () => playStation(st.uuid)).then((answer) => {
-      if (!wasDone(answer)) setRefused(true);
+    const send = async (): Promise<boolean> => wasDone(await playStation(st.uuid));
+    void tap({ id: st.uuid, name: st.name }, send).then((done) => {
+      if (!done) setRefused(true);
     });
   };
 
