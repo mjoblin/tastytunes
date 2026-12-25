@@ -69,6 +69,17 @@
   --color-role-gtr: #78b36c;
   --color-role-key: #a883d4;
   --color-role-other: #9c9486;
+  /* A DR's color (lib/drTone), one step a number from 7 or less to 14 or more, as the Dynamic Range
+     Database colors them: red, orange, yellow, then greener. Its pure hues, muted to the app's
+     palette; light deepens them and has a deeper ink for each, the number being small text. */
+  --dr-7: #c05a48;
+  --dr-8: #d07240;
+  --dr-9: #d88d3e;
+  --dr-10: #dbb14f;
+  --dr-11: #b7b350;
+  --dr-12: #96af55;
+  --dr-13: #7baa5c;
+  --dr-14: #5fa462;
 }
 
 /* Optical-size match: scale every display-font element by the chosen face's
@@ -255,6 +266,24 @@
   --color-role-gtr: #4c8e40;
   --color-role-key: #8458b8;
   --color-role-other: #6f685a;
+  /* a DR's color on paper, and the number itself in its deeper ink: 4.5:1 or more on its own chip
+     over every light ground */
+  --dr-7: #bf4e3a;
+  --dr-8: #c06330;
+  --dr-9: #b77122;
+  --dr-10: #a07c1c;
+  --dr-11: #888428;
+  --dr-12: #708530;
+  --dr-13: #568237;
+  --dr-14: #3b7d3f;
+  --dr-7-ink: #963120;
+  --dr-8-ink: #8d3d07;
+  --dr-9-ink: #814600;
+  --dr-10-ink: #6f5000;
+  --dr-11-ink: #5b5700;
+  --dr-12-ink: #4a5c08;
+  --dr-13-ink: #385e1a;
+  --dr-14-ink: #236029;
   /* Firmer ink and edges: paper offers no glow to carry definition. */
   --color-edge: rgb(30 20 5 / 0.14);
   --color-edge2: rgb(30 20 5 / 0.26);

@@ -4,7 +4,7 @@ import { audioAnalysisKey, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtTime } from "@/lib/format";
 import { usePeaks, usePlayingAnalysis, type Analysis } from "@/components/media/waveformAnalysis";
-import { drTone } from "@/components/media/Waveform";
+import { drTone } from "@/lib/drTone";
 import { Slider } from "@/components/controls/Slider";
 import { useTransport } from "@/components/playback/Transport";
 import { usePlayhead } from "@/hooks/usePlayhead";
@@ -221,7 +221,7 @@ function MeasuredPanel({ analysis }: { analysis: Analysis }): React.JSX.Element 
         </Card>
       )}
       {dr != null && (
-        <Card label="Dynamic range" value={`DR${dr}`} bad={dr <= 7}>
+        <Card label="Dynamic range" value={`DR${dr}`} bad={drTone(dr).word === "compressed"}>
           {drTone(dr).word}, by the DR database's method
         </Card>
       )}

@@ -872,7 +872,7 @@ export const ONE_HOME = [
       "liner/TrackLyrics\\.tsx$",
       // drawings: the Library's doors, the waveform, the listening stats, the scenes' palette
       "library/(DoorArt|LibraryRoot)\\.tsx$",
-      "media/(Waveform\\.tsx|waveformDraw\\.ts)$",
+      "media/waveformDraw\\.ts$",
       "history/HistoryStats\\.tsx$",
       "lib/statsCard\\.ts$",
       "display/palette\\.ts$",

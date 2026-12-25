@@ -7,7 +7,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { nameKey } from "@shared/keys";
 import { useTrackJump } from "@/lib/useTrackJump";
-import { drTone } from "@/components/media/Waveform";
+import { drTone } from "@/lib/drTone";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
 import type { LinerSubject } from "./useLinerSubject";
 
