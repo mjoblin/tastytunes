@@ -635,9 +635,9 @@ export interface TastyTunesApi {
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
   /** The other bands a band's members are or were in, or a person's own (MusicBrainz, a request a
-   *  member), the library's first, the shown ones with a picture; null with Liner notes off or no
-   *  answer. */
-  memberBands(name: string, mbid?: string | null): Promise<MemberBands | null>;
+   *  member), the library's first, with their pictures; incomplete where a member went unanswered.
+   *  Null with Liner notes off, or none on record. */
+  memberBands(name: string, mbid?: string | null): Promise<MemberBands | NotesUnanswered | null>;
   /** Who covered the song a recording performs (by the recording's MusicBrainz id), the library's
    *  first, the shown ones with a picture; null when it couldn't be asked, or Liner notes is off. */
   songCovers(recording: string): Promise<ArtistTie[] | null>;

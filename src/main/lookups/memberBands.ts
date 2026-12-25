@@ -82,28 +82,37 @@ function bandsOf(
   return p;
 }
 
+/** The bands around an artist, and whether MusicBrainz left some of the members unanswered. */
+export interface BandsAround {
+  bands: BandOfMembers[];
+  incomplete: boolean;
+}
+
 /** The bands around an artist, by their MusicBrainz id and what it says of them: a person's own, or
- *  the others a band's members are or were in. Null when no one asked about could be answered for;
- *  a member who couldn't is left out, and asked again the next time. */
+ *  the others a band's members are or were in. Undefined when no one asked about was answered for.
+ *  A member who wasn't is left out and the answer marked incomplete, so the section asks again:
+ *  told as whole, a band read as though its best known member had never played in another. */
 export async function memberBands(
   id: string,
   facts: Pick<MbArtistFacts, "kind" | "lineup"> | null | undefined,
   ask: (url: string, urgent: boolean) => Promise<Fetched> = mbFetch,
   ordered: (list: BandOfMembers[]) => Promise<BandOfMembers[]> = bestKnownFirst,
-): Promise<BandOfMembers[] | null> {
-  if (!isMbid(id) || !facts?.kind) return [];
+): Promise<BandsAround | undefined> {
+  if (!isMbid(id) || !facts?.kind) return { bands: [], incomplete: false };
   if (facts.kind === "person") {
     const own = await bandsOf(id, ask);
-    return own && ordered(own.map((b) => ({ ...b, members: [] })));
+    return own
+      ? { bands: await ordered(own.map((b) => ({ ...b, members: [] }))), incomplete: false }
+      : undefined;
   }
   const members = membersToAsk(facts.lineup ?? []);
   const bands = new Map<string, BandOfMembers>();
-  let answered = members.length === 0;
+  let answered = 0;
   // one at a time, so anything else someone asks for goes between them
   for (const m of members) {
     const theirs = await bandsOf(m.id, ask);
     if (!theirs) continue;
-    answered = true;
+    answered++;
     for (const b of theirs) {
       if (b.mbid === id) continue;
       const was = bands.get(b.mbid);
@@ -111,5 +120,6 @@ export async function memberBands(
       else bands.set(b.mbid, { ...b, members: [m.name] });
     }
   }
-  return answered ? ordered([...bands.values()]) : null;
+  if (members.length > 0 && answered === 0) return undefined;
+  return { bands: await ordered([...bands.values()]), incomplete: answered < members.length };
 }

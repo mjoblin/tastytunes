@@ -459,11 +459,15 @@ export function registerLookupsIpc(): void {
   handle(IPC.memberBands, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
     const info = await artistFor(name, idOf(mbid));
+    if (info === undefined) return NOTES_UNANSWERED;
     const id = idOf(mbid) ?? mbIdIn(info?.musicbrainzUrl, "artist");
     const facts = info?.musicbrainzFacts;
     if (!id || !facts?.kind) return null;
-    const bands = await memberBands(id, facts);
-    return bands && { kind: facts.kind, bands: await pictured(bands) };
+    const found = await memberBands(id, facts);
+    if (!found) return NOTES_UNANSWERED;
+    // every one with its picture: one member's bands can all be past the first a section shows
+    const bands = await pictured(found.bands, found.bands.length);
+    return { kind: facts.kind, bands, ...(found.incomplete && { incomplete: true }) };
   });
   // SOUNDS LIKE, IN YOUR LIBRARY (0.18.0, lookups/soundsLike): the analysis store's summaries and
   // the albums' kept genres (lookups/groupGenres), asking nothing as it is read
@@ -730,12 +734,13 @@ function relatedTies<T extends { name: string; mbid?: string | null }>(
 }
 
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
- *  ones a section opens to given a picture (one query of Wikidata for them all). */
+ *  ones a section opens to given a picture (Wikidata asked fifty at a time). */
 async function pictured<T extends { name: string; mbid: string }>(
   list: readonly T[],
+  shown = TIES_SHOWN,
 ): Promise<Array<T & { inLibrary: boolean; image?: string | null }>> {
   const ordered = relatedTies(list, libraryNames());
-  const pictures = await picturesByMbid(ordered.slice(0, TIES_SHOWN).map((t) => t.mbid));
+  const pictures = await picturesByMbid(ordered.slice(0, shown).map((t) => t.mbid));
   return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
 }
 

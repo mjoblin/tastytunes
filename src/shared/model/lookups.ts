@@ -464,6 +464,9 @@ export interface ArtistTie {
 export interface MemberBands {
   kind: "group" | "person";
   bands: Array<ArtistTie & { members: string[] }>;
+  /** MusicBrainz didn't answer for one or more of the members (busy or away), so theirs are missing:
+   *  asked again while the section is shown. */
+  incomplete?: boolean;
 }
 
 /** The most related artists a section shows, opened (a giant is named as an influence by hundreds);
