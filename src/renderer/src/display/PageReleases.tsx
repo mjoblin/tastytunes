@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Disc3 } from "lucide-react";
-import type { NewRelease } from "@shared/model";
+import { RELEASES_SPANS, type NewRelease, type ReleasesSpan } from "@shared/model";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
 import { COLLAPSED_ROWS, ShowMoreChip, STEP_ROWS } from "@/components/controls/ShowMoreChip";
@@ -11,14 +11,18 @@ import { artSrc } from "@/lib/artSrc";
 import { cx, fmtCount } from "@/lib/format";
 import {
   COMING_LINE,
-  noneLine,
+  COMING_NONE,
+  OUT_NOW_FAILED,
+  outNowAsked,
   outNowLine,
   releaseHold,
   releaseNote,
+  SPAN_LABEL,
   usePlaysRead,
   type ReleasesAnswer,
 } from "@/lib/newReleases";
 import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
+import { PagePicker } from "./PagePicker";
 import { PageQuiet } from "./PageQuiet";
 
 /** How many rows each group shows while the page lives, so a swipe back from an album finds them
@@ -27,15 +31,26 @@ const rowsMem = new Map<string, number>();
 
 /**
  * NEW RELEASES ON A SECOND SCREEN (0.19.0), the Library's third view there: the window's two groups,
- * what is out and what is coming, on the page's own cards. Whose they are is chosen at the head
- * (display/PageLibrary); a screen the owner hasn't allowed is shown the popular ones alone, since
+ * what is out (as far back as chosen beside its heading) and what is coming, on the page's own
+ * cards. Whose they are is chosen at the head (display/PageLibrary); a screen the owner hasn't allowed is shown the popular ones alone, since
  * the others say who is played here. A tap opens the album in Liner Notes, its artist a tab away.
  */
-export function PageReleases({ value, unanswered, again }: ReleasesAnswer): React.JSX.Element {
+export function PageReleases({
+  value,
+  near,
+  unanswered,
+  again,
+  span,
+  onSpan,
+}: ReleasesAnswer & {
+  span: ReleasesSpan;
+  onSpan(span: ReleasesSpan): void;
+}): React.JSX.Element {
   const playsRead = usePlaysRead();
-  const by = value?.by ?? "asked";
+  const shown = value ?? near;
+  const by = shown?.by ?? "asked";
   const spot = useScrollMemory(`page:new-releases:${by}`);
-  if (unanswered)
+  if (unanswered && !near)
     return (
       <PageQuiet>
         <span className="flex flex-col items-center gap-4">
@@ -46,9 +61,7 @@ export function PageReleases({ value, unanswered, again }: ReleasesAnswer): Reac
         </span>
       </PageQuiet>
     );
-  if (!value) return <PageQuiet>Finding new releases</PageQuiet>;
-  if (value.out.length + value.coming.length === 0)
-    return <PageQuiet>{noneLine(value.by, playsRead)}</PageQuiet>;
+  if (!shown) return <PageQuiet>{outNowAsked(span)}</PageQuiet>;
   return (
     <div
       key={by}
@@ -58,42 +71,65 @@ export function PageReleases({ value, unanswered, again }: ReleasesAnswer): Reac
     >
       <div className="space-y-9">
         <Group
+          key={span}
           id="out"
-          mem={by}
+          mem={`${by}|${span}`}
           title="Out now"
-          line={outNowLine(value.by, playsRead)}
-          none="Nothing in the last 30 days."
-          releases={value.out}
+          line={
+            value
+              ? outNowLine(value.by, playsRead, span, value.out.length > 0)
+              : unanswered
+                ? OUT_NOW_FAILED
+                : outNowAsked(span)
+          }
+          releases={value?.out ?? []}
+          again={unanswered ? again : undefined}
+          control={
+            <PagePicker
+              options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
+              value={span}
+              label={SPAN_LABEL[span]}
+              listLabel="How far back"
+              align="right"
+              chevron
+              attrs={{ "data-page-releases-span": span }}
+              listAttrs={{ "data-page-releases-spans": "" }}
+              onChange={onSpan}
+            />
+          }
         />
         <Group
           id="coming"
           mem={by}
           title="Coming up"
-          line={COMING_LINE}
-          none="Nothing announced yet."
-          releases={value.coming}
+          line={shown.coming.length > 0 ? COMING_LINE : COMING_NONE}
+          releases={shown.coming}
         />
       </div>
     </div>
   );
 }
 
-/** One of the two groups: its heading and count, whose they are, its first rows and the rest a few
- *  at a time. */
+/** One of the two groups: its heading and count, its line, its first rows and the rest a few at a
+ *  time. */
 function Group({
   id,
   mem,
   title,
   line,
-  none,
   releases,
+  control,
+  again,
 }: {
   id: "out" | "coming";
   mem: string;
   title: string;
   line: string;
-  none: string;
   releases: readonly NewRelease[];
+  /** Beside the heading: how far back they reach. */
+  control?: React.ReactNode;
+  /** They weren't answered: asks again. */
+  again?: () => void;
 }): React.JSX.Element {
   const [attach, columns] = useColumns(CARD_PX, CARD_GAP);
   const [rows, setRowsState] = useState(rowsMem.get(`${mem}|${id}`) ?? COLLAPSED_ROWS);
@@ -104,15 +140,27 @@ function Group({
   const remaining = Math.max(0, releases.length - columns * rows);
   return (
     <section ref={attach} data-page-releases-group={id}>
-      <div className="flex items-baseline gap-2">
-        <div className="microlabel text-dim">{title}</div>
-        {releases.length > 0 && (
-          <span className="text-[12px] text-faint tabular-nums">{fmtCount(releases.length)}</span>
-        )}
+      <div className="flex items-center gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline gap-2">
+            <div className="microlabel text-dim">{title}</div>
+            {releases.length > 0 && (
+              <span className="text-[12px] text-faint tabular-nums">
+                {fmtCount(releases.length)}
+              </span>
+            )}
+          </div>
+          <div className="mt-1 max-w-2xl text-[13px] text-faint">{line}</div>
+        </div>
+        {control}
       </div>
-      <div className="mt-1 max-w-2xl text-[13px] text-faint">
-        {releases.length > 0 ? line : none}
-      </div>
+      {again && (
+        <div className="pt-4">
+          <Chip type="button" size="touch" data-page-releases-retry onClick={again}>
+            Try again
+          </Chip>
+        </div>
+      )}
       {releases.length > 0 && (
         <div
           className="grid pt-4"

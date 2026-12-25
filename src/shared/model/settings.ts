@@ -4,7 +4,7 @@
 import type { LinerHintId } from "../linerHints";
 import type { McpSettings } from "./mcp";
 import type { Schedule, SleepAction } from "./schedules";
-import type { AlbumKind, ReleasesBy } from "./lookups";
+import type { AlbumKind, ReleasesBy, ReleasesSpan } from "./lookups";
 
 // ---------------------------------------------------------------------- settings
 
@@ -504,6 +504,8 @@ export interface AppSettings {
   newReleases: boolean;
   /** Whose they are, as last chosen; null until a choice, main picking the ones that suit. */
   newReleasesBy: ReleasesBy | null;
+  /** How far back the ones already out reach in the Library's view of them. */
+  newReleasesSpan: ReleasesSpan;
   /** Radio's big pictures show the playing song's own cover, the station having announced it
    *  as "Artist - Song", in place of the station's logo; the small ones keep the logo, and a
    *  song with no strict match keeps it everywhere (lookups/radioCover). Asked only with
@@ -766,6 +768,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   albumArtLookup: true,
   newReleases: true,
   newReleasesBy: null,
+  newReleasesSpan: "month",
   radioCovers: true,
   radioDirectory: true,
   schedules: [],

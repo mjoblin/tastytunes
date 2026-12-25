@@ -29,13 +29,7 @@ import {
 } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { SortBreak } from "@/components/library/lenses/SortBreak";
-import {
-  choiceIn,
-  releasesLabel,
-  useNewReleases,
-  usePlaysRead,
-  useReleaseChoices,
-} from "@/lib/newReleases";
+import { choiceIn, RELEASES_LABEL, useNewReleases, useReleaseChoices } from "@/lib/newReleases";
 import { PagePicker } from "./PagePicker";
 import { CARD_BUTTON, CARD_GAP, CARD_PX, CARD_SHADOW } from "./pageCards";
 import { PageQuiet } from "./PageQuiet";
@@ -120,6 +114,7 @@ export function PageLibrary(): React.JSX.Element {
     keepLibraryView({
       libraryTab: next.tab,
       libraryReleasesBy: next.releasesBy ?? undefined,
+      libraryReleasesSpan: next.releasesSpan,
       libraryAlbumsSort: next.albums,
       libraryArtistsSort: next.artists,
       libraryAlbumsView: next.albumsView,
@@ -131,9 +126,9 @@ export function PageLibrary(): React.JSX.Element {
   const releasesOn = useStore((s) => s.settings.newReleases);
   const tab = view.tab === "releases" && !releasesOn ? "albums" : view.tab;
   const offered = useReleaseChoices();
-  const playsRead = usePlaysRead();
-  const releases = useNewReleases(choiceIn(view.releasesBy, offered), tab === "releases");
-  const releasesBy = choiceIn(view.releasesBy, offered) ?? releases.value?.by ?? offered[0];
+  const chosen = choiceIn(view.releasesBy, offered);
+  const releases = useNewReleases(chosen, view.releasesSpan, tab === "releases");
+  const releasesBy = chosen ?? (releases.value ?? releases.near)?.by ?? offered[0];
   const layout: ListView = tab === "albums" ? view.albumsView : view.artistsView;
   const flip = (): void => {
     const next: ListView = layout === "cards" ? "rows" : "cards";
@@ -260,9 +255,9 @@ export function PageLibrary(): React.JSX.Element {
           offered.length > 1 && (
             <div className="ml-auto">
               <PagePicker
-                options={offered.map((b) => ({ value: b, label: releasesLabel(b, playsRead) }))}
+                options={offered.map((b) => ({ value: b, label: RELEASES_LABEL[b] }))}
                 value={releasesBy}
-                label={releasesLabel(releasesBy, playsRead)}
+                label={RELEASES_LABEL[releasesBy]}
                 listLabel="Whose new releases"
                 align="right"
                 chevron
@@ -326,7 +321,11 @@ export function PageLibrary(): React.JSX.Element {
         </div>
       )}
       {tab === "releases" ? (
-        <PageReleases {...releases} />
+        <PageReleases
+          {...releases}
+          span={view.releasesSpan}
+          onSpan={(releasesSpan) => choose({ releasesSpan })}
+        />
       ) : pools == null || (updating && index.albums.length === 0) ? (
         <PageQuiet>Reading your library</PageQuiet>
       ) : index.albums.length === 0 ? (

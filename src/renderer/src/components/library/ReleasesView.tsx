@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { CalendarDays, RotateCw } from "lucide-react";
-import type { NewRelease, ReleasesBy } from "@shared/model";
+import { RELEASES_SPANS, type NewRelease, type ReleasesBy, type ReleasesSpan } from "@shared/model";
 import { useStore } from "@/store";
+import { Chip } from "@/components/chrome/Chrome";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { Segmented } from "@/components/controls/Segmented";
 import { COLLAPSED_ROWS, ShowMoreChip, STEP_ROWS } from "@/components/controls/ShowMoreChip";
@@ -12,9 +13,12 @@ import { fmtCount } from "@/lib/format";
 import {
   choiceIn,
   COMING_LINE,
-  noneLine,
+  COMING_NONE,
+  OUT_NOW_FAILED,
+  outNowAsked,
   outNowLine,
-  releasesLabel,
+  RELEASES_LABEL,
+  SPAN_LABEL,
   useNewReleases,
   usePlaysRead,
   useReleaseChoices,
@@ -28,9 +32,9 @@ const BUTTON =
 const rowsMem: Record<"out" | "coming", number> = { out: COLLAPSED_ROWS, coming: COLLAPSED_ROWS };
 
 /**
- * THE LIBRARY'S NEW RELEASES (0.19.0): the albums and EPs out in the last 30 days and the ones on
- * their way, by the artists chosen at the top: the most played, everyone played, or the popular
- * ones. A view beside Albums, Artists and Tracks, its toolbar staying put over its own scroller as
+ * THE LIBRARY'S NEW RELEASES (0.19.0): the albums and EPs out lately, as far back as chosen beside
+ * their heading, and the ones on their way, by the artists chosen at the top: the most played,
+ * everyone played, or the popular ones. A view beside Albums, Artists and Tracks, its toolbar staying put over its own scroller as
  * theirs do, though what it shows comes from outside the library.
  */
 export function ReleasesView(): React.JSX.Element {
@@ -43,8 +47,10 @@ export function ReleasesView(): React.JSX.Element {
     offered,
   );
   const playsRead = usePlaysRead();
-  const { value, unanswered, again } = useNewReleases(by);
-  const shownBy = by ?? value?.by ?? offered[0];
+  const span = useStore((s) => s.settings.newReleasesSpan);
+  const { value, near, unanswered, again } = useNewReleases(by, span);
+  const shown = value ?? near;
+  const shownBy = by ?? shown?.by ?? offered[0];
   const spot = useScrollMemory(`library:new-releases:${shownBy}`);
 
   if (!on)
@@ -60,7 +66,7 @@ export function ReleasesView(): React.JSX.Element {
         </button>
       </EmptyState>
     );
-  if (unanswered)
+  if (unanswered && !near)
     return (
       <EmptyState
         className="h-full"
@@ -83,7 +89,7 @@ export function ReleasesView(): React.JSX.Element {
             rowsMem.out = rowsMem.coming = COLLAPSED_ROWS;
             void saveSettings({ newReleasesBy });
           }}
-          options={offered.map((b) => ({ value: b, label: releasesLabel(b, playsRead) }))}
+          options={offered.map((b) => ({ value: b, label: RELEASES_LABEL[b] }))}
         />
       </div>
       <div
@@ -93,53 +99,64 @@ export function ReleasesView(): React.JSX.Element {
         data-new-releases-scroll
         className="min-h-0 flex-1 overflow-y-auto px-8 -mx-8 pt-1 -mt-1 pb-2"
       >
-        {!value ? (
-          <ReleaseCardsAsked />
-        ) : value.out.length + value.coming.length === 0 ? (
-          <EmptyState
-            className="h-full"
-            icon={CalendarDays}
-            title="No new releases yet"
-            caption={noneLine(value.by, playsRead)}
+        <div className="space-y-8">
+          <Group
+            // another span is another list, on its first rows
+            key={span}
+            id="out"
+            title="Out now"
+            line={
+              value
+                ? outNowLine(value.by, playsRead, span, value.out.length > 0)
+                : unanswered
+                  ? OUT_NOW_FAILED
+                  : outNowAsked(span)
+            }
+            releases={value?.out ?? null}
+            again={unanswered ? again : undefined}
+            control={
+              <Segmented<ReleasesSpan>
+                value={span}
+                onChange={(newReleasesSpan) => {
+                  rowsMem.out = COLLAPSED_ROWS;
+                  void saveSettings({ newReleasesSpan });
+                }}
+                options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
+              />
+            }
           />
-        ) : (
-          <div className="space-y-8">
-            <Group
-              id="out"
-              title="Out now"
-              line={outNowLine(value.by, playsRead)}
-              releases={value.out}
-              none="Nothing in the last 30 days."
-            />
+          {shown && (
             <Group
               id="coming"
               title="Coming up"
-              line={COMING_LINE}
-              releases={value.coming}
-              none="Nothing announced yet."
+              line={shown.coming.length > 0 ? COMING_LINE : COMING_NONE}
+              releases={shown.coming}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
-/** One of the two groups: its heading and count, whose they are and in what order, its first rows
- *  and the rest a few at a time. */
+/** One of the two groups: its heading and count, its line, its first rows and the rest a few at a
+ *  time. */
 function Group({
   id,
   title,
   line,
   releases,
-  none,
+  control,
+  again,
 }: {
   id: "out" | "coming";
   title: string;
   line: string;
-  releases: readonly NewRelease[];
-  /** What it says with nothing in it, the other group having some. */
-  none: string;
+  /** null while they are asked for, or when they weren't answered (`again`). */
+  releases: readonly NewRelease[] | null;
+  /** Beside the heading: how far back they reach. */
+  control?: React.ReactNode;
+  again?: () => void;
 }): React.JSX.Element {
   const cardSize = useStore((s) => s.settings.presetCardSize);
   const gap = useStore((s) => s.settings.presetGap);
@@ -150,20 +167,32 @@ function Group({
     setRowsState(n);
   };
   const [attach, columns] = useColumns(cardSize, gap);
-  const remaining = Math.max(0, releases.length - columns * rows);
+  const count = releases?.length ?? 0;
+  const remaining = Math.max(0, count - columns * rows);
   return (
     <section ref={attach} data-new-releases-group={id}>
-      <div className="flex items-baseline gap-2 px-1">
-        <div className="microlabel">{title}</div>
-        {releases.length > 0 && (
-          <span className="text-[11px] text-faint tabular-nums">{fmtCount(releases.length)}</span>
-        )}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-1">
+        <div className="min-w-0 flex-1 basis-64">
+          <div className="flex items-baseline gap-2">
+            <div className="microlabel">{title}</div>
+            {count > 0 && (
+              <span className="text-[11px] text-faint tabular-nums">{fmtCount(count)}</span>
+            )}
+          </div>
+          <div className="mt-1 text-[12px] text-faint max-w-xl">{line}</div>
+        </div>
+        {control}
       </div>
-      <div className="mt-1 px-1 text-[12px] text-faint max-w-xl">
-        {releases.length > 0 ? line : none}
-      </div>
-      {releases.length > 0 && (
+      {releases && count > 0 && (
         <ReleaseCards releases={releases} rows={rows} group={id} label={title} fill={fill} />
+      )}
+      {!releases && !again && <ReleaseCardsAsked />}
+      {again && (
+        <div className="mt-3 px-1">
+          <Chip data-new-releases-retry onClick={again}>
+            <RotateCw size={13} /> Retry
+          </Chip>
+        </div>
       )}
       {(remaining > 0 || rows > COLLAPSED_ROWS) && (
         <div className="mt-4 px-1">

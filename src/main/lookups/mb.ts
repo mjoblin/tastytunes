@@ -29,6 +29,8 @@ export async function getJson(
   url: string,
   /** Sent as JSON, for a question too long for an address (a list of artists): a POST. */
   body?: unknown,
+  /** How long its answer may take: longer for the few that are lists of everything. */
+  timeoutMs = 10_000,
 ): Promise<Fetched> {
   try {
     const res = await askPaused(pauseOfService(service), () =>
@@ -39,7 +41,7 @@ export async function getJson(
           accept: "application/json",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
         },
-        signal: AbortSignal.timeout(10_000),
+        signal: AbortSignal.timeout(timeoutMs),
       }),
     );
     if (!res) return { kind: "error", status: 429 };

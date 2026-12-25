@@ -50,6 +50,9 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("newReleases", ["popular"])).toBe(true);
     expect(pageReadArgsOk("newReleases", [null])).toBe(true);
     expect(pageReadArgsOk("newReleases", ["mine"])).toBe(false);
+    expect(pageReadArgsOk("newReleases", ["all", "year"])).toBe(true);
+    expect(pageReadArgsOk("popularReleases", ["half"])).toBe(true);
+    expect(pageReadArgsOk("popularReleases", ["decade"])).toBe(false);
   });
 
   it("bounds a station search to a handful of tags and a name to a line", () => {
