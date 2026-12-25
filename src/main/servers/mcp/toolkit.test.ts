@@ -11,6 +11,7 @@ import {
   inDecade,
   localDayStart,
   localTime,
+  itemReached,
   localToday,
   nearestTitles,
   ok,
@@ -282,12 +283,14 @@ describe("the streamer an agent names, on this network only", () => {
 // A change of track as the streamer says it: the new queue place under the old title, then the new
 // title without its artist, then playing. An answer given at the first named the song before.
 describe("an answer that waits for the track to change", () => {
-  type Said = { state: ZonePlayState["state"]; index?: number | null } & Partial<
+  type Said = { state: ZonePlayState["state"]; index?: number | null; id?: number } & Partial<
     Record<"title" | "artist" | "station", string | null>
   >;
-  const said = ({ state, index = null, ...metadata }: Said): ReturnType<Target["snapshot"]> =>
+  const said = ({ state, index = null, id, ...metadata }: Said): ReturnType<Target["snapshot"]> =>
     ({
-      playState: { state, queue_index: index, metadata },
+      playState: { state, queue_index: index, queue_id: id, metadata },
+      // the list's own pointer moves with the place, before the title does
+      queue: { play_id: id },
     }) as unknown as ReturnType<Target["snapshot"]>;
   const old: Said = { state: "play", index: 2, title: "Old Song", artist: "Someone" };
   const next: Said = { state: "play", index: 3, title: "New Song", artist: "Someone Else" };
@@ -302,6 +305,7 @@ describe("an answer that waits for the track to change", () => {
   /** What an agent is told, and after how long, by a streamer that says each of these at its time. */
   const answered = async (
     steps: [number, Said][],
+    settled = trackMoved,
   ): Promise<{ now: Record<string, unknown>; ms: number }> => {
     const t0 = Date.now();
     const snapshot = (): ReturnType<Target["snapshot"]> =>
@@ -311,7 +315,7 @@ describe("an answer that waits for the track to change", () => {
       { window: true, name: "Evo", snapshot } as unknown as Target,
       said(old),
       "Playing.",
-      trackMoved,
+      settled,
     ).then((r) => {
       ms = Date.now() - t0;
       return r;
@@ -352,5 +356,20 @@ describe("an answer that waits for the track to change", () => {
     const still = await answered([]);
     expect(still.now).toMatchObject({ title: "Old Song" });
     expect(still.ms).toBeLessThan(1700);
+  });
+
+  it("names the queue item asked for once it plays, and answers at once for the one already playing", async () => {
+    const { now } = await answered(
+      [
+        [100, { ...old, state: "buffering", index: 3, id: 8 }],
+        [300, { state: "buffering", index: 3, id: 8, title: "New Song", artist: null }],
+        [900, { ...next, id: 8 }],
+      ],
+      itemReached(8),
+    );
+    expect(now).toMatchObject({ state: "play", title: "New Song", artist: "Someone Else" });
+    const same = await answered([[0, { ...old, id: 7 }]], itemReached(7));
+    expect(same.now).toMatchObject({ title: "Old Song" });
+    expect(same.ms).toBeLessThan(200);
   });
 });
