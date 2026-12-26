@@ -7,6 +7,7 @@ import { useStore } from "@/store";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { fromQueueItem, refToFavorite } from "@/lib/mediaRef";
 import { onScreenKey } from "@/lib/keyboardOwner";
+import { trackCount } from "@/lib/releaseFacts";
 
 // The Queue's SELECTION, lifted out of QueueScreen (2026-09-13, after the drag
 // hook): the multi-select over the visible rows — the Finder chords, the
@@ -103,7 +104,7 @@ export function useQueueSelection(d: {
     // ascending positions — parallel restores raced each other's inserts and
     // resolves; each restore arms the FLIP so neighbors part with motion.
     const undoId = useStore.getState().pushUndo(
-      `Remove ${chosen.length} Tracks`,
+      chosen.length === 1 ? "Remove Track" : `Remove ${chosen.length} Tracks`,
       async () => {
         for (const s of saved) {
           snapQueueRows();
@@ -114,7 +115,7 @@ export function useQueueSelection(d: {
     );
     useStore.getState().showToast({
       kind: "success",
-      text: `Removed ${chosen.length} tracks`,
+      text: `Removed ${trackCount(chosen.length)}`,
       action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
     });
     // the two helpers are the screen's module functions, stable, named for the linter

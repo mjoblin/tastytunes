@@ -100,6 +100,7 @@ import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { CARD_HELD, CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
+import { trackCount } from "@/lib/releaseFacts";
 import { ArtActions } from "@/components/library/LibraryCards";
 
 /**
@@ -788,7 +789,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
       )}
       {playlistBatch && (
         <AddToPlaylistPanel
-          label={`${(playlistBatch.ids ?? [...selected]).length} tracks`}
+          label={trackCount((playlistBatch.ids ?? [...selected]).length)}
           at={playlistBatch}
           onClose={() => setPlaylistBatch(null)}
           resolve={() => {
@@ -1048,7 +1049,11 @@ function removeAlbumRun(g: AlbumRun): void {
   // One closure, two entry points — sequential, ascending positions, each
   // restore arming the FLIP (the batch-remove pattern exactly).
   const undoId = useStore.getState().pushUndo(
-    g.album != null ? `Remove “${g.album}”` : `Remove ${g.items.length} Tracks`,
+    g.album != null
+      ? `Remove “${g.album}”`
+      : g.items.length === 1
+        ? "Remove Track"
+        : `Remove ${g.items.length} Tracks`,
     async () => {
       for (const s of saved) {
         snapQueueRows();
