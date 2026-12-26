@@ -24,7 +24,7 @@ export function SleepTimer(): React.JSX.Element {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
   const [open, setOpen] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
+  const [, tick] = useState(0);
 
   // the stored value, never trusted blindly (shared/model sleepActionOf)
   const action = sleepActionOf(stored);
@@ -35,12 +35,14 @@ export function SleepTimer(): React.JSX.Element {
   // Tick once a second while a countdown is live so the popover / tooltip stay fresh.
   useEffect(() => {
     if (sleep?.firesAt == null) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
+    const t = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(t);
   }, [sleep?.firesAt]);
 
+  // read against the clock as it is drawn: a time kept from the last tick is hours old when a
+  // timer is set, and the first second counted down from there
   const remainingSecs =
-    sleep?.firesAt != null ? Math.max(0, Math.round((sleep.firesAt - now) / 1000)) : null;
+    sleep?.firesAt != null ? Math.max(0, Math.round((sleep.firesAt - Date.now()) / 1000)) : null;
 
   const canEndOfTrack = canSleepAtTrackEnd(playState, nowPlaying);
 
