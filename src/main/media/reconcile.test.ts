@@ -136,6 +136,43 @@ describe("POOL RULE year-from-tracks (minidlna)", () => {
     expect(filled).toBe(1);
   });
 
+  it("two artists' undated albums of one title each take their own tracks' year", () => {
+    const albums = [
+      album("a1", "Greatest Hits", { artist: "Queen" }),
+      album("a2", "Greatest Hits", { artist: "ABBA" }),
+    ];
+    const by = (id: string, artist: string, year: string): MediaNode =>
+      track(id, id, { album: "Greatest Hits", artist, year });
+    const tracks = [
+      by("q1", "Queen", "1981"),
+      by("b1", "ABBA", "1975"),
+      by("b2", "ABBA", "1975"),
+      by("b3", "ABBA", "1975"),
+    ];
+    expect(yearFromTracks(albums, tracks).albums.map((a) => a.year)).toEqual(["1981", "1975"]);
+    // and one whose own tracks carry no year stays undated
+    const [queen] = yearFromTracks(albums, [
+      { ...tracks[0], year: null },
+      ...tracks.slice(1),
+    ]).albums;
+    expect(queen.year).toBeNull();
+  });
+
+  it("a compilation takes its year from tracks its server credits to each performer", () => {
+    const albums = [
+      album("a1", "Nature's Best", { artist: "Various Artists" }),
+      album("a2", "Nature's Best", { artist: "Aardvark" }),
+    ];
+    const by = (id: string, artist: string, year: string): MediaNode =>
+      track(id, id, { album: "Nature's Best", artist, albumArtist: artist, year });
+    const tracks = [
+      by("t1", "Aardvark", "1999"),
+      by("t2", "Aardvark", "1999"),
+      by("t3", "Bic Runga", "2002"),
+    ];
+    expect(yearFromTracks(albums, tracks).albums.map((a) => a.year)).toEqual(["2002", "1999"]);
+  });
+
   it("is a no-op for a dated album, and for an album whose tracks carry no year", () => {
     const dated = album("a1", "Dated", { year: "1999" });
     const bare = album("a2", "Bare");

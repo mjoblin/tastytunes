@@ -17,7 +17,7 @@
  * new, and add a rule — not a branch.
  */
 import type { MediaNode, MediaServerProfile } from "@shared/model";
-import { trackInAlbumOf } from "@shared/model";
+import { albumsWithOwnTracks, trackInAlbumOf } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { mostInOnePlace } from "@shared/trackOrder";
 
@@ -72,30 +72,44 @@ export function audioItemsOnly(nodes: MediaNode[]): { kept: MediaNode[]; dropped
 
 /**
  * POOL RULE year-from-tracks (minidlna 2026-08-16): an album container with
- * no dc:date takes the year its tracks agree on (the most common one).
+ * no dc:date takes the year its tracks agree on (the most common one). Its
+ * tracks are its own (albumTracksOf), else the ones no album of its title
+ * claims, never another artist's album's (0.20.0).
  */
 export function yearFromTracks(
   albums: MediaNode[],
   tracks: MediaNode[],
 ): { albums: MediaNode[]; filled: number } {
-  const byAlbum = new Map<string, Map<string, number>>();
+  if (albums.every((a) => a.year)) return { albums, filled: 0 };
+  const dated = new Map<string, MediaNode[]>();
   for (const t of tracks) {
     if (!t.album || !t.year) continue;
     const key = nameKey(t.album);
-    const m = byAlbum.get(key) ?? new Map<string, number>();
-    m.set(t.year, (m.get(t.year) ?? 0) + 1);
-    byAlbum.set(key, m);
+    const same = dated.get(key);
+    if (same) same.push(t);
+    else dated.set(key, [t]);
   }
+  const claims = albumsWithOwnTracks({ albums, tracks });
+  const claimed = new Set(claims.flatMap((c) => c.own));
   let filled = 0;
-  const out = albums.map((a) => {
-    if (a.year) return a;
-    const m = byAlbum.get(nameKey(a.title));
-    if (!m) return a;
+  const out = claims.map(({ album, own }) => {
+    const same = dated.get(nameKey(album.title));
+    if (album.year || !same) return album;
+    const mine = new Set(own);
+    const year =
+      mostCommonYear(same.filter((t) => mine.has(t))) ??
+      mostCommonYear(same.filter((t) => !claimed.has(t)));
+    if (!year) return album;
     filled++;
-    const [year] = [...m.entries()].sort((x, y) => y[1] - x[1])[0];
-    return { ...a, year };
+    return { ...album, year };
   });
   return { albums: out, filled };
+}
+
+function mostCommonYear(tracks: readonly MediaNode[]): string | null {
+  const years = new Map<string, number>();
+  for (const t of tracks) if (t.year) years.set(t.year, (years.get(t.year) ?? 0) + 1);
+  return [...years].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
 }
 
 /**
