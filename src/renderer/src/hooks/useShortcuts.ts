@@ -6,12 +6,16 @@ import { modalHasKeyboard, spacePresses } from "@/lib/keyboardOwner";
 import { releaseKeyboard } from "@/lib/inputModality";
 import { useStore, type Screen } from "@/store";
 import { SCREENS, IS_MAC } from "@/lib/screens";
+import { seekKeys } from "@/lib/seekKeys";
 import { raisePace } from "@/lib/volumePace";
+import { playingTrackKey } from "@shared/smoip";
 
 /** The volume arrows' pace (lib/volumePace): a held Up is paced, a held Down never. */
 const volumePace = raisePace();
 /** The seek keys' pace: a held J or L scrubs at the volume's pace, never at the key's repeat. */
 const seekPace = raisePace();
+/** Where each press of them lands (lib/seekKeys): soon after another, on from that one's target. */
+const seekStep = seekKeys();
 
 /** The transport keys that repeat while held, each paced; every other held key acts once. */
 const REPEATS = new Set(["ArrowUp", "ArrowDown", "j", "l"]);
@@ -276,7 +280,12 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
       const seekTo = (delta: number): void => {
         const playhead = s.playhead;
         if (playhead == null) return;
-        void tt.command({ type: "seek", positionSecs: Math.max(0, playhead.secs + delta) });
+        const positionSecs = seekStep(delta, {
+          track: playingTrackKey(s.playState),
+          secs: playhead.secs,
+          duration: s.playState?.metadata?.duration ?? null,
+        });
+        if (positionSecs != null) void tt.command({ type: "seek", positionSecs });
       };
 
       switch (e.key) {
