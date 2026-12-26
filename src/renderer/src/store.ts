@@ -1,6 +1,6 @@
 import type { SearchScope } from "@/lib/searchGroups";
 import { create } from "zustand";
-import { sameHold } from "@/lib/linerHold";
+import { heldUnlessPlaying, sameHold } from "@/lib/linerHold";
 import type { MediaRef } from "@/lib/mediaRef";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
@@ -972,9 +972,10 @@ export const useStore = create<TTState>((set, get) => ({
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too
-  openLinerNotes: (linerHold, tab) =>
+  openLinerNotes: (asked, tab) =>
     set((s) => {
-      const linerTab = tab ?? linerTabOf(linerHold);
+      const linerTab = tab ?? linerTabOf(asked);
+      const linerHold = heldUnlessPlaying(asked, [s.playState, s.nowPlaying]);
       // already here, another hold or tab is a step as setLinerHold's is, and the same one is none
       const same = sameHold(s.linerHold, linerHold) && s.linerTab === linerTab;
       return {
@@ -985,11 +986,11 @@ export const useStore = create<TTState>((set, get) => ({
       };
     }),
   // a change of tab or of what the screen holds is a step Back retraces, as a screen is
-  setLinerHold: (linerHold) =>
+  setLinerHold: (asked) =>
     set((s) => ({
       ...linerStep(s),
-      linerHold,
-      linerTab: linerTabOf(linerHold),
+      linerHold: heldUnlessPlaying(asked, [s.playState, s.nowPlaying]),
+      linerTab: linerTabOf(asked),
     })),
   setLinerTab: (linerTab) =>
     set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),

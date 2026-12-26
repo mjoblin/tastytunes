@@ -34,7 +34,8 @@ import {
  *
  * HELD (step 3): opened from an album's or an artist's page, or from a track's menu (0.19.0), the
  * screen holds there (the store's linerHold) until its chip, or any plain way to the screen, follows
- * the music again; an album or a track held that turns out to be the one playing is simply followed.
+ * the music again; an album or a track held that turns out to be the one playing is simply followed,
+ * and an artist opened while they are the one playing (lib/linerHold heldUnlessPlaying).
  */
 export interface LinerSubject {
   title: string;
