@@ -150,6 +150,9 @@ export class DeviceManager {
    * search party.
    */
   private disconnectedSince: number | null = null;
+  /** The streamer connect() is after, by udn: the one last seen at that address, then the one that
+   *  answered there. Null when nobody has said, and for the demo. */
+  private wantedUdn: string | null = null;
   /** The periodic sweep that runs while not connected — see ensureRediscover. */
   private rediscoverTimer: NodeJS.Timeout | null = null;
 
@@ -194,14 +197,25 @@ export class DeviceManager {
       // its network off, so it is not coming back on its own — and the sweep
       // finds exactly ONE streamer that isn't it. Connecting to the only
       // streamer alive is the better default; two or more candidates are a
-      // choice, so they get listed, never guessed at.
+      // choice, so they get listed, never guessed at. The same streamer at another address (the
+      // router gave it a new one) is no guess, however many answer: it is followed (0.20.0).
       const failingHost =
         this.connection.phase === "connecting" || this.connection.phase === "disconnected"
           ? this.connection.host
           : null;
       const stranded =
         this.disconnectedSince != null && Date.now() - this.disconnectedSince >= RECONNECT_GRACE_MS;
-      if (
+      const gone = `${failingHost} has been gone ${Math.round((Date.now() - (this.disconnectedSince ?? 0)) / 1000)}s`;
+      const itself = this.devices.filter((d) => d.udn && d.udn === this.wantedUdn);
+      const moved = itself.some((d) => d.host === failingHost) ? undefined : itself[0];
+      if (stranded && failingHost != null && moved) {
+        this.log(
+          "info",
+          "discovery",
+          `${gone}: ${moved.friendlyName} is at ${moved.host} now, following it there`,
+        );
+        this.connect(moved.host);
+      } else if (
         stranded &&
         failingHost != null &&
         this.devices.length === 1 &&
@@ -210,7 +224,7 @@ export class DeviceManager {
         this.log(
           "info",
           "discovery",
-          `${failingHost} has been gone ${Math.round((Date.now() - (this.disconnectedSince ?? 0)) / 1000)}s — switching to ${this.devices[0].friendlyName} (${this.devices[0].host}), the one streamer answering`,
+          `${gone} — switching to ${this.devices[0].friendlyName} (${this.devices[0].host}), the one streamer answering`,
         );
         this.connect(this.devices[0].host);
       }
@@ -307,6 +321,8 @@ export class DeviceManager {
     this.remembering = opts?.remember !== false ? host : null;
     // A new target is a fresh benefit of the doubt.
     this.disconnectedSince = null;
+    const seen = [...this.devices, ...getSettings().knownDevices].find((d) => d.host === host);
+    this.wantedUdn = (!this.demo && seen?.udn) || null;
 
     // Callbacks from a replaced socket must be ignored: its async close event
     // would otherwise stomp the new connection's state.
@@ -929,6 +945,7 @@ export class DeviceManager {
         const info = systemInfo;
         // Never the demo: its loopback port is as ephemeral as its lastHost.
         if (info.udn && this.socket && !this.demo) {
+          this.wantedUdn = info.udn;
           this.rememberDevice({
             udn: info.udn,
             host: this.socket.host,
