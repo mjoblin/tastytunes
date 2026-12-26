@@ -11,6 +11,8 @@ export {
   dayStartOf,
   monthStartOf,
   sourceNameOf,
+  trailingYearDays,
+  trailingYearStart,
   type ListeningStats,
   type TopEntry,
 } from "@shared/historyStats";

@@ -70,6 +70,23 @@ export const dayStartOf = (ms: number): number => {
   d.setHours(0, 0, 0, 0);
   return d.getTime();
 };
+/** Midnight `back` days before the day holding `ms`, by the calendar: a day is 23 or 25 hours long
+ *  where the clocks change, so days are never stepped by 24 hours. */
+const dayStartBefore = (ms: number, back: number): number => {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() - back).getTime();
+};
+/** The first of the trailing year's 365 days, the last being the one holding `now`. */
+export const trailingYearStart = (now: number): number => dayStartBefore(now, 364);
+/** The trailing year as a calendar of weeks draws it (Stats, and its saved picture): every day in
+ *  order, led by the days back to the Monday its first week starts on, which aren't in range. */
+export function trailingYearDays(now: number): Array<{ day: number; inRange: boolean }> {
+  const lead = (new Date(trailingYearStart(now)).getDay() + 6) % 7;
+  return Array.from({ length: lead + 365 }, (_, i) => ({
+    day: dayStartBefore(now, 364 + lead - i),
+    inRange: i >= lead,
+  }));
+}
 export const monthStartOf = (ms: number): number => {
   const d = new Date(ms);
   d.setDate(1);

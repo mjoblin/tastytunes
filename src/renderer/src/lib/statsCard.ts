@@ -1,7 +1,7 @@
 import { fmtCount, fmtDuration } from "@/lib/format";
 import {
   cardSources,
-  dayStartOf,
+  trailingYearDays,
   FILES_SCOPE,
   type ListeningStats,
   type TopEntry,
@@ -231,15 +231,11 @@ export async function renderStatsCard(input: StatsCardInput): Promise<Blob> {
   // Monday at the top, a column a week
   const calY = 440;
   micro("The year at a glance", M, calY);
-  const yearEnd = dayStartOf(now);
-  const yearStart = yearEnd - 364 * 86_400_000;
-  const firstDow = (new Date(yearStart).getDay() + 6) % 7;
-  const gridStart = yearStart - firstDow * 86_400_000;
-  const days: Array<{ day: number; seconds: number; inYear: boolean }> = [];
-  for (let d = gridStart; d <= yearEnd; d += 86_400_000) {
-    const day = dayStartOf(d);
-    days.push({ day, seconds: calendar.byDay.get(day) ?? 0, inYear: day >= yearStart });
-  }
+  const days = trailingYearDays(now).map(({ day, inRange }) => ({
+    day,
+    seconds: calendar.byDay.get(day) ?? 0,
+    inRange,
+  }));
   const weeks = Math.ceil(days.length / 7);
   const cgap = 4;
   const cell = Math.floor((W - 2 * M - (weeks - 1) * cgap) / weeks);
@@ -251,7 +247,7 @@ export async function renderStatsCard(input: StatsCardInput): Promise<Blob> {
     const d = days[c * 7];
     if (!d) continue;
     const date = new Date(d.day);
-    if (d.inYear && date.getDate() <= 7)
+    if (d.inRange && date.getDate() <= 7)
       ctx.fillText(
         date.toLocaleDateString(undefined, { month: "short" }),
         gridX + c * (cell + cgap),
@@ -260,7 +256,7 @@ export async function renderStatsCard(input: StatsCardInput): Promise<Blob> {
   }
   const dayMax = Math.max(0, ...days.map((d) => d.seconds));
   days.forEach((d, i) => {
-    if (!d.inYear) return;
+    if (!d.inRange) return;
     const c = Math.floor(i / 7);
     const r = i % 7;
     roundRect(ctx, gridX + c * (cell + cgap), gridY + r * (cell + cgap), cell, cell, 2);

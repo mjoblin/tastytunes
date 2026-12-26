@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ListeningEvent } from "@shared/model";
-import { cardSources, sourceNameOf, statsFor } from "./historyStats";
+import {
+  cardSources,
+  dayStartOf,
+  sourceNameOf,
+  statsFor,
+  trailingYearDays,
+  trailingYearStart,
+} from "./historyStats";
 
 const at = Date.UTC(2026, 9, 9, 12);
 const play = (secs: number, lossless: boolean | null): ListeningEvent => ({
@@ -98,5 +105,34 @@ describe("statsFor: a station's songs", () => {
     ]);
     expect(s.radioSongs).toBe(2);
     expect(s.topStations[0]).toMatchObject({ name: "The Hits", plays: 2 });
+  });
+});
+
+describe("the trailing year, day by day", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  // the clocks change twice inside any of these years
+  it.each([
+    ["America/New_York", "2026-07-15"],
+    ["Europe/London", "2026-07-15"],
+    ["Pacific/Auckland", "2026-12-25"],
+    ["America/New_York", "2026-12-25"],
+  ])("has every day once, on its own weekday, in %s on %s", (zone, date) => {
+    vi.stubEnv("TZ", zone);
+    const now = new Date(`${date}T21:30:00`).getTime();
+    const days = trailingYearDays(now);
+    // Monday at the top of every column
+    expect(days.map(({ day }) => (new Date(day).getDay() + 6) % 7)).toEqual(
+      days.map((_, i) => i % 7),
+    );
+    expect(new Set(days.map(({ day }) => new Date(day).toDateString())).size).toBe(days.length);
+    // each is the midnight a play's day is kept under, or its listening would be missing
+    expect(days.every(({ day }) => day === dayStartOf(day))).toBe(true);
+    const year = days.filter(({ inRange }) => inRange);
+    expect(year).toHaveLength(365);
+    expect(year[0].day).toBe(trailingYearStart(now));
+    expect(year[364].day).toBe(dayStartOf(now));
   });
 });

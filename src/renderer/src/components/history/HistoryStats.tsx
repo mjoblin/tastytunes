@@ -20,6 +20,8 @@ import {
   dayStartOf,
   FILES_SCOPE,
   statsFor,
+  trailingYearDays,
+  trailingYearStart,
   type ListeningStats,
   type TopEntry,
 } from "@/lib/historyStats";
@@ -49,7 +51,6 @@ const UNIT_LABEL: Record<Unit, string> = {
   year: "Year",
   all: "All time",
 };
-const DAY_MS = 86_400_000;
 
 /** The instance `back` steps before the one holding `now`: its start, and the next one's.
  *  By the calendar's own setters, so a week across a clock change still starts at midnight. */
@@ -194,7 +195,7 @@ export function HistoryStats({
   // the trailing year, always, whatever the period: the calendar is the shape
   // of the year, and the period is the lens on the figures
   const yearStats = useMemo(
-    () => statsFor(all, { from: dayStartOf(now) - 364 * 86_400_000, to: now + 1 }),
+    () => statsFor(all, { from: trailingYearStart(now), to: now + 1 }),
     [all, now],
   );
   // THE PICTURE (0.9.0): the period shown, drawn to a canvas and saved as a PNG — lib/statsCard,
@@ -213,7 +214,7 @@ export function HistoryStats({
           ? first != null
             ? { from: dayStartOf(first), to: today }
             : null
-          : { from: inst.from, to: Math.min(inst.to - DAY_MS, today) };
+          : { from: inst.from, to: Math.min(dayStartOf(inst.to - 1), today) };
       const png = await renderStatsCard({ title: label, stats, calendar: yearStats, now, span });
       const bytes = new Uint8Array(await png.arrayBuffer());
       const name = instanceFile(unit, inst);
@@ -452,19 +453,15 @@ function Tile({
 /** The trailing year as a heatmap: 53 columns of weeks, Monday at the top.
  *  Magnitude is minutes listened; one hue, light to dark; a tip on every day. */
 function Calendar({ stats, now }: { stats: ListeningStats; now: number }): React.JSX.Element {
-  const days = useMemo(() => {
-    const end = dayStartOf(now);
-    const start = end - 364 * 86_400_000;
-    // the first column begins on the Monday on or before the first day
-    const firstDow = (new Date(start).getDay() + 6) % 7;
-    const gridStart = start - firstDow * 86_400_000;
-    const out: Array<{ day: number; seconds: number; inRange: boolean }> = [];
-    for (let d = gridStart; d <= end; d += 86_400_000) {
-      const day = dayStartOf(d);
-      out.push({ day, seconds: stats.byDay.get(day) ?? 0, inRange: day >= start });
-    }
-    return out;
-  }, [stats, now]);
+  const days = useMemo(
+    () =>
+      trailingYearDays(now).map(({ day, inRange }) => ({
+        day,
+        seconds: stats.byDay.get(day) ?? 0,
+        inRange,
+      })),
+    [stats, now],
+  );
   const max = useMemo(() => Math.max(0, ...days.map((d) => d.seconds)), [days]);
   const weeks = Math.ceil(days.length / 7);
   // month labels above the column where a month begins
