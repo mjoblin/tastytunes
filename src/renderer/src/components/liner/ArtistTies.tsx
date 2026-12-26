@@ -6,6 +6,7 @@ import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
+import { LibraryMark } from "./LibraryMark";
 import { MoreLine } from "./MoreLine";
 import { cardsPerRow, tiesShown } from "./tiesRow";
 
@@ -19,8 +20,8 @@ export type TieCard = ArtistTie & { line?: string };
  * related (the face the same square either way, the cards the same gap apart). One row,
  * as many as fit the width, then "Show more" opens the rest wrapped beneath (TIES_SHOWN at most)
  * and "Show less" closes them, so the tab only ever scrolls up and down. The order is the
- * answer's (the library's first); those the library lacks are dimmed and grey, as the discography
- * shows albums it lacks. A touch holds the screen on them: the library's by name, the rest by
+ * answer's (the library's first), and the library's carry its mark (LibraryMark), as their albums
+ * do on the discography. A touch holds the screen on them: the library's by name, the rest by
  * their MusicBrainz id where known.
  */
 export function ArtistTies({
@@ -124,7 +125,7 @@ export function ArtistTies({
                   "w-full text-[12px] leading-tight line-clamp-2 transition-colors",
                   t.inLibrary
                     ? "text-ink group-hover:text-accent"
-                    : "text-faint group-hover:text-ink",
+                    : "text-dim group-hover:text-ink",
                 )}
               >
                 {t.name}
@@ -160,7 +161,7 @@ const GAP_PX = 12;
 
 /** A related artist's face, the same square in every section (a wider card's too): the app's own
  *  photo of them where it has one (lib/artistPictures, asking nothing), else the picture their
- *  answer brought, else the artist icon; dimmed and grey for one the library lacks. */
+ *  answer brought, else the artist icon; with the library mark on one the library has. */
 function TieFace({
   name,
   image,
@@ -176,14 +177,7 @@ function TieFace({
 }): React.JSX.Element {
   const own = useArtistPicture(namesake ? null : name);
   return (
-    <span
-      className={cx(
-        "relative block h-[76px] w-[76px] overflow-hidden rounded-[6px] ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
-        inLibrary
-          ? "group-hover:ring-accent/60"
-          : "grayscale opacity-[0.45] group-hover:opacity-70",
-      )}
-    >
+    <span className="relative block h-[76px] w-[76px] overflow-hidden rounded-[6px] ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow group-hover:ring-accent/60">
       <ArtImage
         src={artSrc(own ?? image, 76)}
         lazy
@@ -196,6 +190,7 @@ function TieFace({
           </span>
         }
       />
+      {inLibrary && <LibraryMark />}
     </span>
   );
 }

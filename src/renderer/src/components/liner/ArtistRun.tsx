@@ -13,12 +13,14 @@ import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
+import { LibraryMark, Spines } from "./LibraryMark";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
  * discography calls), under the artist's notes: their albums as MusicBrainz lists them, oldest
  * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
- * same-named one), the ones the library has in color and the rest dimmed. Kinds of album are
+ * same-named one), every cover in its colors, the ones the library has with the library mark
+ * (LibraryMark), its icon repeated beside the count under them. Kinds of album are
  * toggles with their counts (studio albums at first, the choice kept for every artist in
  * settings, and on a second screen kept by that screen, display/pageSettings). YOUR ALBUMS ALWAYS
  * SHOW (0.18.0-rc.2): the kinds choose which missing albums show, never which of yours, so an album the
@@ -46,8 +48,8 @@ export function ArtistRun({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
-  /** The album the Album tab is about (AlbumRun thisOne), in its colors with the accent line under
-   *  it whether the library has it or not. */
+  /** The album the Album tab is about (AlbumRun thisOne), with the accent line under it whether the
+   *  library has it or not. */
   here?: string | null;
 }): React.JSX.Element | null {
   // a cover opens its album's page (useAlbumOpen), in the library or not
@@ -140,14 +142,7 @@ export function ArtistRun({
                 data-tip={owned ? "In your library" : "Not found in your library"}
                 className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
-                <span
-                  className={cx(
-                    "relative block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-[opacity,filter,box-shadow]",
-                    lit
-                      ? "group-hover:ring-accent/60"
-                      : "grayscale opacity-[0.38] group-hover:opacity-70",
-                  )}
-                >
+                <span className="relative block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow group-hover:ring-accent/60">
                   <ArtImage
                     src={artSrc(a.cover, 92)}
                     lazy
@@ -155,6 +150,7 @@ export function ArtistRun({
                     className="w-full h-full object-cover"
                     fallback={<PlainSleeve title={a.title} />}
                   />
+                  {owned && <LibraryMark />}
                 </span>
                 {/* this album's mark, as the Album tab's run draws it, in the gap above the title
                     so every title in the row keeps its line */}
@@ -191,6 +187,12 @@ export function ArtistRun({
         })}
       </ol>
       <div className="text-[12px] text-faint">
+        {/* the mark's icon, saying here what it means on a cover above */}
+        {list.some((a) => a.copy) && (
+          <span className="mr-1.5 inline-flex align-[-1.5px]" data-liner-run-mark>
+            <Spines size={12} />
+          </span>
+        )}
         <span
           data-liner-run-have={have}
         >{`${have} of ${counted.length}${noun} in your library`}</span>

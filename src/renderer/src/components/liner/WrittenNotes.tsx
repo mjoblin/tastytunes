@@ -389,8 +389,8 @@ export function TheArtist({
     subject,
     resolving ? null : name,
   );
-  // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
-  // timeline though the library lacks it (what plays is never dimmed as missing)
+  // the album the Album tab is about, in their run: the accent line marks it on the shelf and the
+  // timeline, whether the library has it or not
   const here = albums
     ? (thisOne(
         albums,
@@ -406,8 +406,8 @@ export function TheArtist({
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
-  // and the titles it lights where no unlit album of the list shares one: another copy of an album
-  // shown lit isn't "also" in the library (a second server's copy), while a title several of
+  // and the titles it marks where no unmarked album of the list shares one: another copy of an album
+  // shown marked isn't "also" in the library (a second server's copy), while a title several of
   // the list's albums have keeps its copies on the shelf (Weezer's)
   const shown = useMemo(
     () =>
@@ -415,12 +415,14 @@ export function TheArtist({
     [albums],
   );
   const shownTitles = useMemo(() => {
-    const unlit = new Set((albums ?? []).filter((a) => !a.copy).map((a) => albumCoreKey(a.title)));
+    const unmarked = new Set(
+      (albums ?? []).filter((a) => !a.copy).map((a) => albumCoreKey(a.title)),
+    );
     return new Set(
       (albums ?? [])
         .filter((a) => a.copy)
         .map((a) => albumCoreKey(a.title))
-        .filter((k) => !unlit.has(k)),
+        .filter((k) => !unmarked.has(k)),
     );
   }, [albums]);
   if (!name || status === "none") {

@@ -16,8 +16,8 @@ const FIRST = 5;
 /**
  * THE ARTIST'S MOST-PLAYED SONGS (0.20.0, the Artist tab): the ones ListenBrainz's listeners play
  * most, in order, each with how often (lookups/topSongs), five and then the rest. A row holds the
- * screen on its song, on the library's own copy where it has one; a song the library lacks is
- * faint, as an album it lacks is dimmed on the shelf above. Nothing with Liner notes off, without a
+ * screen on its song, on the library's own copy where it has one; a song the library lacks has its
+ * title quieter, as an album's is on the shelf above. Nothing with Liner notes off, without a
  * ListenBrainz token (it answers with one alone), or when it doesn't answer.
  */
 export function TopSongs({
@@ -71,7 +71,7 @@ export function TopSongs({
                 <span
                   className={cx(
                     "min-w-0 shrink truncate text-[13px] transition-colors",
-                    s.copy ? "text-ink" : "text-faint group-hover:text-ink",
+                    s.copy ? "text-ink" : "text-dim group-hover:text-ink",
                   )}
                 >
                   {s.title}

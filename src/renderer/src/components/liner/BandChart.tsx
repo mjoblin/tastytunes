@@ -21,8 +21,8 @@ import { PersonLink } from "./PersonLink";
  * years in their main instrument's color with thin stripes for their others only where they played
  * them, or a row an instrument with its players in turn (settings.linerBandChartBy; the layout is
  * bandLayout's); additional members hatched and lighter. The albums the
- * shelf shows (its kind toggles) are lines where they came out, a small cover above each, yours
- * solid and in color, the rest dashed and dimmed, staggered where they come close. An artist
+ * shelf shows (its kind toggles) are lines where they came out, a small cover above each (too small
+ * for the shelf's library mark), yours solid and the rest dashed, staggered where they come close. An artist
  * with no dated lineup (a person, a band MusicBrainz lists no years for) gets the albums alone on
  * the years, so the gaps between them still show. A member with no years is named under it.
  */
@@ -39,8 +39,8 @@ export function BandChart({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
-  /** The album the Album tab is about (AlbumRun thisOne): its cover in color and its line in the
-   *  accent, still dashed where the library lacks it. */
+  /** The album the Album tab is about (AlbumRun thisOne): its line in the accent, still dashed where
+   *  the library lacks it. */
   here?: string | null;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
@@ -313,19 +313,12 @@ export function BandChart({
                     className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
                     style={{ left, top: coverTop, width: COVER, height: COVER }}
                   >
-                    <span
-                      className={cx(
-                        "block w-full h-full",
-                        !own && !mine && "grayscale opacity-[0.38]",
-                      )}
-                    >
-                      <ArtImage
-                        src={artSrc(a.cover, COVER)}
-                        lazy
-                        className="w-full h-full object-cover"
-                        fallback={<span className="block w-full h-full bg-raised" />}
-                      />
-                    </span>
+                    <ArtImage
+                      src={artSrc(a.cover, COVER)}
+                      lazy
+                      className="w-full h-full object-cover"
+                      fallback={<span className="block w-full h-full bg-raised" />}
+                    />
                   </button>
                   {peek === a.id && (
                     <AlbumPeek
@@ -465,8 +458,8 @@ function coverTiers(xs: readonly number[], room: number): number[] {
 }
 
 /** The instruments the chart shows, and what its hatching means: touring players, additional
- *  members, or both, as the chart has them (yours or not is the covers' own look, color or
- *  dimmed, as on the shelf above: the legend no longer says it). */
+ *  members, or both, as the chart has them (yours or not is an album's line, solid or dashed, and
+ *  its card's words: the legend doesn't say it). */
 function Legend({ rows }: { rows: readonly Row[] }): React.JSX.Element {
   const keys = new Set(
     rows.flatMap((r) => r.lanes.flat().flatMap((p) => [p.key, ...p.stripes.map((st) => st.key)])),
