@@ -69,13 +69,28 @@ export function albumKey(artist: string, album: string): string {
  *  for a reader that gets null from fetchAlbumInfo and must know whether that
  *  was an answer or a search that never happened (coverArt). */
 export function albumInfoKnown(artist: string, album: string): boolean {
-  return cachedAlbumInfo(artist, album) !== undefined;
+  return keptFor(artist, album) !== undefined;
 }
 
 /** The cache's answer without asking anyone: the notes, null for a settled none, or undefined
- *  when nothing is known. A credit of several artists that found nothing is settled only with its
- *  lead artist's answer beside it (byLead). */
+ *  when nothing is known, or no more than the release group a cover found (groupAlone). */
 export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null | undefined {
+  const kept = keptFor(artist, album);
+  return kept && groupAlone(kept) ? undefined : kept;
+}
+
+/**
+ * A COVER NEEDS THE RELEASE GROUP ALONE (0.20.0): which album it is, for the archive to be asked by.
+ * Reading that album's notes for it asked Wikidata and Wikipedia with Liner notes off, though
+ * Missing album art sends nothing there, and cost each cover two requests more to MusicBrainz. The
+ * group is kept, marked incomplete as no whole answer is, and the notes are read by its id when
+ * someone looks (heldFor).
+ */
+const groupAlone = (a: AlbumInfo): boolean => a.incomplete === true;
+
+/** What is kept for an album, the group a cover found included. A credit of several artists that found
+ *  nothing is settled only with its lead artist's answer beside it (byLead). */
+function keptFor(artist: string, album: string): AlbumInfo | null | undefined {
   const hit = standing(albumKey(artist, album));
   if (hit === undefined) return undefined;
   const lead = hit == null ? joinedLead(artist) : null;
@@ -289,7 +304,6 @@ async function filledFrom(
   result: AlbumInfo,
   lookupGot: Fetched,
   ask: (url: string) => Promise<Fetched>,
-  urgent: boolean,
 ): Promise<boolean> {
   if (lookupGot.kind !== "ok") return false;
   let definitive = true;
@@ -300,7 +314,7 @@ async function filledFrom(
   };
   result.genres = genresOf(body);
 
-  const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: urgent });
+  const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: true });
   result.summary = wiki.summary;
   result.wikipediaUrl = wiki.wikipediaUrl;
   result.wikidata = wiki.wikidata;
@@ -364,7 +378,7 @@ export async function fetchAlbumInfoOfGroup(
     return null;
   }
   let result = baseOf({ ...(got.body as MbReleaseGroup), id });
-  const definitive = await filledFrom(result, got, ask, true);
+  const definitive = await filledFrom(result, got, ask);
   result = await withFacts(result, readAlbumFacts);
   if (definitive) cache.set(key, result);
   else {
@@ -374,23 +388,48 @@ export async function fetchAlbumInfoOfGroup(
   return result;
 }
 
+/** The notes of a release group found by its names, kept under the key when every request was
+ *  answered. */
+async function notesOf(
+  key: string,
+  group: AlbumInfo,
+  ask: (url: string) => Promise<Fetched>,
+  told: string,
+): Promise<AlbumInfo> {
+  let result: AlbumInfo = { ...group, incomplete: undefined };
+  const id = mbIdIn(group.musicbrainzUrl, "release-group") ?? "";
+  // Only a conclusion built purely from real answers goes into the cache.
+  const definitive = await filledFrom(result, await ask(groupLookupUrl(id)), ask);
+  result = await withFacts(result, readAlbumFacts);
+  if (definitive) cache.set(key, result);
+  else {
+    // shown as far as it goes, never kept: the view asks again (components/notes/useNotes)
+    result.incomplete = true;
+    notesReport(`${told}: shown without part of its notes, asked again`);
+  }
+  return result;
+}
+
 /** A held answer as a reader takes it: for someone looking (0.17.0-rc.5) its Wikidata facts
- *  filled, and one saved before they were read topped up by its release group's id (toppedUp),
- *  never searched for again; cover art for a list scrolling past takes the answer as it is. */
+ *  filled, one saved before they were read topped up by its release group's id (toppedUp), and one
+ *  a cover found read whole by it (groupAlone), never searched for again; a cover takes the answer
+ *  as it is. */
 async function heldFor(
   key: string,
   hit: AlbumInfo | null,
   ask: (url: string) => Promise<Fetched>,
   urgent: boolean,
+  told: string,
 ): Promise<AlbumInfo | null> {
   if (!hit || !urgent) return hit;
+  if (groupAlone(hit)) return notesOf(key, hit, ask, told);
   return albumBehind(hit) ? toppedUp(key, hit, ask) : lookedAt(cache, key, hit, readAlbumFacts);
 }
 
 /**
- * One release-group search and, when a group passes, its notes filled: kept under the key when
- * every request was answered (a search that found nothing is an answer, and its null is kept).
- * Undefined when the search itself went unanswered: nothing to show, nothing to remember.
+ * One release-group search and, when a group passes, its notes for someone looking (notesOf), or the
+ * group alone for a cover (groupAlone). A search that found nothing is an answer, and its null is
+ * kept. Undefined when the search itself went unanswered: nothing to show, nothing to remember.
  */
 async function searchedFor(
   key: string,
@@ -418,24 +457,15 @@ async function searchedFor(
   ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE && passes(rg));
   const match = pickReleaseGroup(candidates, artist, album);
 
-  let result: AlbumInfo | null = null;
-  // Only a conclusion built purely from real answers goes into the cache.
-  let definitive = true;
-  if (match) {
-    result = baseOf(match);
-    const lookupGot = await ask(groupLookupUrl(match.id));
-    if (!(await filledFrom(result, lookupGot, ask, urgent))) definitive = false;
-  }
   // no match / low score with an OK search: an answer — cache the null
-
-  if (urgent && result) result = await withFacts(result, readAlbumFacts);
-  if (definitive) cache.set(key, result);
-  else if (result) {
-    // shown as far as it goes, never kept: the view asks again (components/notes/useNotes)
-    result.incomplete = true;
-    if (urgent) notesReport(`${told}: shown without part of its notes, asked again`);
+  if (!match) {
+    cache.set(key, null);
+    return null;
   }
-  return result;
+  const group: AlbumInfo = { ...baseOf(match), incomplete: true };
+  if (urgent) return notesOf(key, group, ask, told);
+  cache.set(key, group);
+  return group;
 }
 
 /**
@@ -469,8 +499,9 @@ async function byLead(
 ): Promise<AlbumInfo | null | undefined> {
   const key = leadKey(lead, album);
   const kept = force ? undefined : standing(key);
-  if (kept !== undefined) return heldFor(key, kept, ask, urgent);
   const title = albumSearchTitle(album);
+  const told = `"${lead} - ${title}"`;
+  if (kept !== undefined) return heldFor(key, kept, ask, urgent, told);
   const named = looseKey(title);
   const who = looseKey(lead);
   const query = `releasegroup:${JSON.stringify(title)} AND artist:${JSON.stringify(lead)}`;
@@ -483,7 +514,7 @@ async function byLead(
     (rg) => looseKey(rg.title) === named && creditsLead(rg["artist-credit"], who),
     ask,
     urgent,
-    `"${lead} - ${title}"`,
+    told,
   );
   return found;
 }
@@ -492,23 +523,24 @@ export async function fetchAlbumInfo(
   artist: string,
   album: string,
   force = false,
-  /** Someone asked (the panel's Album tab, an agent): the gate's urgent lane.
-   *  Cover art for a list scrolling past is not urgent and waits its turn. */
+  /** Someone asked (the panel's Album tab, an agent): the gate's urgent lane, and the album's
+   *  notes. Cover art for a list scrolling past waits its turn, and is told the release group
+   *  alone (groupAlone). */
   urgent = false,
 ): Promise<AlbumInfo | null | undefined> {
   const ask = (url: string): Promise<Fetched> => mbFetch(url, urgent, force);
   const key = albumKey(artist, album);
   if (!artist.trim() || !albumSearchTitle(album)) return null;
   const lead = joinedLead(artist);
+  const told = `"${artist} - ${album}"`;
   const hit = force ? undefined : standing(key);
   if (hit !== undefined) {
     // a credit of several artists that found nothing is answered by its lead artist (byLead)
     if (hit == null && lead != null) return byLead(lead, album, false, ask, urgent);
-    return heldFor(key, hit, ask, urgent);
+    return heldFor(key, hit, ask, urgent, told);
   }
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
-  const told = `"${artist} - ${album}"`;
   const whole = await searchedFor(key, query, 5, artist, album, () => true, ask, urgent, told);
   // unanswered, a shared credit stands on its lead artist's album where byLead already found it,
   // asking nothing more: an album whose every track names other guests is one record, and its

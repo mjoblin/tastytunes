@@ -6,8 +6,10 @@
 // wins — this is only consulted when there is none. Cached as a data URL in
 // the bounded disk LRU, INCLUDING definitive misses (a release group with no
 // cover, or no MB match at all), so an artless album is not re-asked on
-// every render. Gated by settings.artistInfo at the IPC layer, like the
-// context lookups themselves.
+// every render. Gated by settings.albumArtLookup where it is asked for, and
+// it asks what that switch names: MusicBrainz which album it is, and the
+// archive for the picture. The album's notes, which ask Wikidata and
+// Wikipedia too, are Liner notes' (albumInfo groupAlone).
 import { join } from "node:path";
 import { app } from "electron";
 import { fetchAlbumInfo } from "./albumInfo";
