@@ -696,14 +696,14 @@ img {
 .picture-playing {
   --picture-ring: rgb(var(--gold-rgb));
   box-shadow:
-    0 8px 24px rgb(var(--gold-rgb) / 0.3),
-    0 0 34px 2px rgb(var(--gold-rgb) / 0.13),
+    0 8px 24px rgb(var(--gold-rgb) / 0.15),
+    0 0 34px 2px rgb(var(--gold-rgb) / 0.065),
     var(--tw-shadow, 0 0 #0000);
 }
 :root.light .picture-playing {
   box-shadow:
-    0 8px 22px -2px rgb(var(--gold-rgb) / 0.42),
-    0 0 26px rgb(var(--gold-rgb) / 0.12),
+    0 8px 22px -2px rgb(var(--gold-rgb) / 0.21),
+    0 0 26px rgb(var(--gold-rgb) / 0.06),
     var(--tw-shadow, 0 0 #0000);
 }
 .picture-chosen {
