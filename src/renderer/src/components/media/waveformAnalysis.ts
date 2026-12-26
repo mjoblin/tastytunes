@@ -619,10 +619,17 @@ export function useKnownAnalysis(
       stale = true;
     };
   }, [enabled, serverUdn, objectId, contentKey]);
+  // the arrows step to another track while the first is still being analyzed, and what comes back
+  // is the first one's (0.20.0): its own page shows it, never the track stepped to
+  const shown = useRef("");
+  shown.current = `${serverUdn}|${objectId}`;
   const analyze = (): void => {
     if (!serverUdn) return;
+    const key = `${serverUdn}|${objectId}`;
     setState("loading");
-    void analyzeTrack(serverUdn, objectId, contentKey, { keep: true }).then((a) => setState(a));
+    void analyzeTrack(serverUdn, objectId, contentKey, { keep: true }).then((a) => {
+      if (shown.current === key) setState(a);
+    });
   };
   // Info open on a track keeps its measuring going through a skip (0.14.0)
   useEffect(
