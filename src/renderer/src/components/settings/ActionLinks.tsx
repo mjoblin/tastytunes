@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { URL_EXAMPLES, URL_SCHEME } from "@shared/urlActions";
 import { CopyRow, useCopied } from "@/components/settings/SettingsKit";
+import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 
 // Settings › Integrations' list of tastytunes:// links (0.12.0, the URL scheme), one to copy for
 // every verb, in shared/urlActions' order. A label for every example is required by the type,
@@ -38,6 +39,10 @@ export function ActionLinks(): React.JSX.Element {
       <div className="text-[11.5px] text-faint max-w-sm">
         Use these links on a programmable keypad or in an app launcher to control the streamer
         without switching to TastyTunes.
+        {/* a Linux desktop learns the scheme from the AppImage's menu entry (main/app/urlActions) */}
+        {!IS_MAC &&
+          !IS_WINDOWS &&
+          " On Linux, the links work once an AppImage manager has added TastyTunes to your applications menu."}
       </div>
       <button
         onClick={() => setOpen(!open)}
