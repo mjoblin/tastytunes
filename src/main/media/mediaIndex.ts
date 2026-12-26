@@ -1374,6 +1374,17 @@ function poolMadeFrom(idx: StoredIndex): MediaIndexPools {
   };
 }
 
+/** The days albums arrived changed under the indexes (a backup restored): every album is given its
+ *  day again, and the Library follows. */
+export function arrivalsChanged(): void {
+  load();
+  // a stored index is only ever replaced, which is what makes its albums again (pools); its list's
+  // time moves too, which is what tells a window to read them
+  for (const [udn, idx] of indexes)
+    indexes.set(udn, { ...idx, ...(idx.recentAt == null ? {} : { recentAt: Date.now() }) });
+  announce(status());
+}
+
 /** Index-first server search with the live ContentDirectory search as fallback. */
 export async function searchServer(
   host: string,

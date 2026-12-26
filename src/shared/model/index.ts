@@ -31,3 +31,4 @@ export * from "./lookups";
 export * from "./mcp";
 export * from "./diagnostics";
 export * from "./radio";
+export * from "./backup";

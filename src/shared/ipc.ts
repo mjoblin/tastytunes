@@ -38,6 +38,7 @@ import type {
 } from "./smoip";
 import type { DisplayScreens } from "./displayControl";
 import type {
+  BackupOpened,
   AlbumKind,
   AlbumInfo,
   NotesUnanswered,
@@ -897,6 +898,14 @@ export interface TastyTunesApi {
    *  per-line envelope makes that safe). Resolves to the written file's name
    *  and event count, or null if the save dialog was cancelled. */
   listeningExport(): Promise<{ file: string; events: number } | null>;
+  /** A backup of the person's own things, saved where they say (main/data/backup); its file's name,
+   *  or null when they cancelled. */
+  backupSave(): Promise<string | null>;
+  /** A backup file chosen and read: what it holds, or why it can't be restored; null when they
+   *  cancelled. */
+  backupOpen(): Promise<BackupOpened | null>;
+  /** The backup last opened, restored. */
+  backupRestore(): Promise<void>;
   /** The stats card's PNG to a file of the user's choosing (a save dialog; the harness's
    *  TASTYTUNES_TEST_SAVE_DIR writes without one); null when they cancel. */
   statsCardSave(png: Uint8Array, name: string): Promise<{ file: string } | null>;
@@ -1050,6 +1059,9 @@ export const IPC = {
   listeningStats: "tt:listeningStats",
   listeningClear: "tt:listeningClear",
   listeningExport: "tt:listeningExport",
+  backupSave: "tt:backupSave",
+  backupOpen: "tt:backupOpen",
+  backupRestore: "tt:backupRestore",
   statsCardSave: "tt:statsCardSave",
   playStats: "tt:playStats",
   listeningYears: "tt:listeningYears",

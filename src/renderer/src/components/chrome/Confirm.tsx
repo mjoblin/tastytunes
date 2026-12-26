@@ -76,6 +76,15 @@ export function ConfirmActions({
   );
 }
 
+/** What a confirm asks. The verb is red, Delete unless said; `tone` is accent for one that destroys
+ *  nothing (a restore). */
+interface ConfirmAsk {
+  question: string;
+  verb?: string;
+  tone?: "alert" | "accent";
+  onConfirm(): void;
+}
+
 /**
  * The destructive-action confirm: a small popover anchored under the control
  * that asked, with the question spelled out and an explicit pair of buttons.
@@ -112,15 +121,9 @@ export function ConfirmActions({
  */
 export function useConfirmPopover(): {
   /** Open the confirm, anchored under the event's currentTarget. */
-  ask(
-    e: { currentTarget: Element },
-    opts: { question: string; verb?: string; onConfirm(): void },
-  ): void;
+  ask(e: { currentTarget: Element }, opts: ConfirmAsk): void;
   /** Open it at a point: where a menu that offered the verb stood. */
-  askAt(
-    at: { x: number; y: number },
-    opts: { question: string; verb?: string; onConfirm(): void },
-  ): void;
+  askAt(at: { x: number; y: number }, opts: ConfirmAsk): void;
   /** Render this once, near the trigger (portaled, so position is free). */
   popover: React.ReactNode;
 } {
@@ -128,6 +131,7 @@ export function useConfirmPopover(): {
     at: { x: number; y: number };
     question: string;
     verb: string;
+    tone: "alert" | "accent";
     onConfirm(): void;
   } | null>(null);
 
@@ -136,6 +140,7 @@ export function useConfirmPopover(): {
       at,
       question: opts.question,
       verb: opts.verb ?? "Delete",
+      tone: opts.tone ?? "alert",
       onConfirm: opts.onConfirm,
     });
   };
@@ -149,6 +154,7 @@ export function useConfirmPopover(): {
       <div className="text-[12.5px] text-ink leading-snug">{open.question}</div>
       <ConfirmActions
         verb={open.verb}
+        tone={open.tone}
         onCancel={() => setOpen(null)}
         onConfirm={() => {
           const fire = open.onConfirm;

@@ -33,7 +33,7 @@ import { keepAsFound, noteSaved, readSaved, saveFailed } from "./savedFiles";
  * `mode` (the secrets store's 0600) applies to the temporary file before any data
  * reaches it.
  */
-export function atomicWriteFileSync(path: string, data: string, mode?: number): void {
+export function atomicWriteFileSync(path: string, data: string | Uint8Array, mode?: number): void {
   mkdirSync(dirname(path), { recursive: true });
   const tmp = `${path}.${process.pid}.tmp`;
   try {
@@ -112,6 +112,14 @@ function trySave(path: string, save: Waiting): void {
   }
 }
 
+/** A file written now, whole or not at all: a throw when it can't be, and a save still waiting for
+ *  the file let go, so its older contents don't follow (a backup restored). */
+export function writeNow(path: string, data: string): void {
+  atomicWriteFileSync(path, data);
+  clearTimeout(waiting.get(path)?.timer);
+  waiting.delete(path);
+}
+
 /** At quit: every save still waiting for its file, tried a last time. */
 export function saveWaiting(): void {
   for (const [path, save] of waiting) {
@@ -123,6 +131,16 @@ export function saveWaiting(): void {
     }
   }
   waiting.clear();
+}
+
+/** A saved file as a backup takes it and a restore changes it (data/backup). */
+export interface SavedPart {
+  /** What the file holds, a later version's rows among it, as it would be written now. */
+  raw(): unknown;
+  /** The file written as `change` makes it from that, then read again with every check a launch's
+   *  read has. A throw when it couldn't be read this session or can't be written, the file and the
+   *  app's copy of it left as they were. */
+  reread(change: (file: unknown) => unknown): void;
 }
 
 /**
@@ -152,7 +170,7 @@ export function jsonFileStore<T>(opts: {
   /** The reader's name for the file ("your favorites"): a failed save is then said in the
    *  windows too (data/savedFiles saveFailed); without one it is a log line. */
   said?: string;
-}): { get(): T; set(next: T): T; readWhole(): boolean } {
+}): { get(): T; set(next: T): T; readWhole(): boolean } & SavedPart {
   let cached: T | null = null;
   // a file that couldn't be read is never written over this session (data/savedFiles)
   let unreadable = false;
@@ -177,6 +195,20 @@ export function jsonFileStore<T>(opts: {
     readWhole() {
       this.get();
       return whole;
+    },
+    raw() {
+      const now = this.get();
+      return opts.encode ? opts.encode(now) : now;
+    },
+    reread(change) {
+      const now = this.raw();
+      if (unreadable) throw new Error(`${opts.scope} couldn't be read this session`);
+      const next = change(now);
+      // `now` itself: nothing to change
+      if (next === now) return;
+      writeNow(opts.pathOf(), JSON.stringify(next));
+      cached = null;
+      this.get();
     },
     set(next: T) {
       cached = next;

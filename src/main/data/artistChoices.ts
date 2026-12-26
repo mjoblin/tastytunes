@@ -1,12 +1,20 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { readFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { app, dialog, nativeImage, type BrowserWindow, type NativeImage } from "electron";
 import { PICKED_ART } from "@shared/artUrl";
 import { isRecord, kindOf } from "@shared/guards";
 import type { ArtistChoice, MediaIndexPools } from "@shared/model";
-import { jsonFileStore } from "./jsonStore";
+import { atomicWriteFileSync, jsonFileStore, type SavedPart } from "./jsonStore";
 import { nameKey } from "@shared/keys";
 
 // ARTISTS' CHOSEN PICTURES (0.13.0 round 7; shared/model ArtistChoice says what a choice is and
@@ -152,6 +160,9 @@ const store = jsonFileStore<Record<string, Stored>>({
     return out;
   },
 });
+
+/** The file, for a backup (data/backup). */
+export const savedArtistChoices: SavedPart = store;
 
 export function choiceOf(name: string): StoredChoice | null {
   return store.get()[nameKey(name)] ?? null;
@@ -315,6 +326,27 @@ export function keepAsItCame(bytes: Buffer, type: string): string | null {
   mkdirSync(pickedDir(), { recursive: true });
   writeFileSync(join(pickedDir(), file), bytes);
   return file;
+}
+
+/** The kept pictures' files, by name, for a backup. */
+export function pickedFiles(): Record<string, Buffer> {
+  let names: string[] = [];
+  try {
+    names = readdirSync(pickedDir()).filter((f) => FILE_NAME.test(f));
+  } catch {
+    // no folder yet: no picture was ever kept
+  }
+  return Object.fromEntries(names.map((f) => [f, readFileSync(join(pickedDir(), f))]));
+}
+
+/** A backup's picture kept, unless it is here already; false for anything but a file this app
+ *  names by its own bytes, so a backup can write nothing else. */
+export function restorePicked(file: string, bytes: Buffer): boolean {
+  if (!FILE_NAME.test(file)) return false;
+  if (createHash("sha256").update(bytes).digest("hex").slice(0, 24) !== file.slice(0, 24))
+    return false;
+  if (!pickedPath(file)) atomicWriteFileSync(join(pickedDir(), file), bytes);
+  return true;
 }
 
 /** A picture copied into the folder, no larger than the page draws it, as a JPEG (a PNG keeps

@@ -1,5 +1,6 @@
 import { registerAppIpc } from "./app";
 import { registerAudioIpc } from "./audio";
+import { registerBackupIpc } from "./backup";
 import { registerCollectionsIpc } from "./collections";
 import { registerDeviceIpc } from "./device";
 import { registerListeningIpc } from "./listening";
@@ -21,4 +22,5 @@ export function registerIpc(): void {
   registerCollectionsIpc();
   registerListeningIpc();
   registerMediaIpc();
+  registerBackupIpc();
 }

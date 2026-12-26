@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import { favoriteKey, type Favorite } from "@shared/model";
-import { jsonFileStore } from "./jsonStore";
+import { jsonFileStore, type SavedPart } from "./jsonStore";
 import { carriedNone, checkFavorites, withCarried } from "./savedChecks";
 
 // The local favorites collection (stations, albums, tracks), persisted beside
@@ -24,6 +24,9 @@ const store = jsonFileStore<Favorite[]>({
   encode: (list) => withCarried(list, carried),
   kept: () => carried.notes,
 });
+
+/** The file, for a backup (data/backup). */
+export const savedFavorites: SavedPart = store;
 
 export function getFavorites(): Favorite[] {
   return store.get();

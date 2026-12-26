@@ -145,6 +145,13 @@ export class Collections {
     this.push({ kind: "recents", data: decorateRecents(restoreRecents(list)) });
   }
 
+  /** The favorites and playlists changed on disk (a backup restored): every window hears both. A
+   *  restored heart isn't one just given, so ListenBrainz isn't told of it (favoriteAdd). */
+  restored(): void {
+    this.push({ kind: "favorites", data: getFavorites() });
+    this.push({ kind: "playlists", data: getPlaylists() });
+  }
+
   // ------------------------------------------------------------------ favorites
 
   /** Favorites mutations live here so every window sees the push. */
