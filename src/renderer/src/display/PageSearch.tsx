@@ -42,6 +42,7 @@ import {
   useStationTap,
 } from "./pageRows";
 import { PANEL_BODY } from "./PageTabs";
+import { SearchPlace } from "./searchPlace";
 import { usePageRecents } from "./usePageRecents";
 
 /**
@@ -53,19 +54,28 @@ import { usePageRecents } from "./usePageRecents";
  * lets this screen have the plays. A view of the app, never a way to change it (decisions/0018).
  */
 
-/** What the panel keeps while the page lives: the words typed, and where the list was. */
-const mem: { query: string; scroll: number } = { query: "", scroll: 0 };
+/** What the panel keeps while the page lives (display/searchPlace). */
+const place = new SearchPlace();
+
+/** Whether a part of the list stands open, kept with its place. */
+function useKeptOpen(id: string): [boolean, () => void] {
+  const [open, setOpen] = useState(() => place.isOpen(id));
+  const toggle = (): void => {
+    place.setOpen(id, !open);
+    setOpen(!open);
+  };
+  return [open, toggle];
+}
 
 /** How many of each of the library's kinds are asked for: past the first few, "Show more". */
 const FOUND_MAX = 30;
 
 export function PageSearch(): React.JSX.Element {
-  const [query, setQueryState] = useState(mem.query);
+  const [query, setQueryState] = useState(place.query);
   const words = query.trim();
   const scroller = useRef<HTMLDivElement | null>(null);
   const setQuery = (q: string): void => {
-    mem.query = q;
-    mem.scroll = 0;
+    place.type(q);
     if (scroller.current) scroller.current.scrollTop = 0;
     setQueryState(q);
   };
@@ -123,20 +133,14 @@ function Body({
   scroller: React.RefObject<HTMLDivElement | null>;
   children: React.ReactNode;
 }): React.JSX.Element {
-  const back = useRef(mem.scroll);
-  // what it held comes a moment later (the plays, the finds): put back as it grows, until it is
-  // there or a finger moves it
   useEffect(() => {
     const el = scroller.current;
-    if (!el || back.current <= 0) return;
-    const put = (): void => {
-      if (back.current <= 0) return;
-      el.scrollTop = back.current;
-      if (el.scrollTop >= back.current - 1) back.current = 0;
-    };
+    if (!el) return;
+    place.comeBack();
+    const put = (): void => place.put(el);
     const seen = new MutationObserver(put);
     seen.observe(el, { childList: true, subtree: true });
-    const taken = (): void => void (back.current = 0);
+    const taken = (): void => place.take();
     el.addEventListener("pointerdown", taken);
     put();
     return () => {
@@ -148,9 +152,7 @@ function Body({
     <div
       ref={scroller}
       data-page-search-list
-      onScroll={(e) => {
-        if (back.current <= 0) mem.scroll = e.currentTarget.scrollTop;
-      }}
+      onScroll={(e) => place.scrolled(e.currentTarget.scrollTop)}
       className={cx(PANEL_BODY, "flex-1")}
     >
       {children}
@@ -190,7 +192,7 @@ function Group<T>({
   /** A line under the name: the stations on their way, or why there are none. */
   note?: string | null;
 }): React.JSX.Element | null {
-  const [all, setAll] = useState(false);
+  const [all, toggle] = useKeptOpen(id);
   if (rows.length === 0 && !note) return null;
   const rest = rows.length - GROUP_CAP;
   return (
@@ -204,7 +206,7 @@ function Group<T>({
       <div className="space-y-1.5">{(all ? rows : rows.slice(0, GROUP_CAP)).map(draw)}</div>
       {rest > 0 && (
         <div className="px-1 pt-1">
-          <MoreLine open={all} onToggle={() => setAll((a) => !a)} more={`Show ${rest} more`} />
+          <MoreLine open={all} onToggle={toggle} more={`Show ${rest} more`} />
         </div>
       )}
     </section>
@@ -491,7 +493,7 @@ function SessionLine({
   now: number;
   playing: boolean;
 }): React.JSX.Element {
-  const [open, setOpen] = useState(false);
+  const [open, toggle] = useKeptOpen(block.id);
   const head = block.entries[0];
   const songs = block.entries.filter((e) => e.title != null);
   const name = head.isRadio ? (head.station ?? head.source) : (head.source ?? head.station);
@@ -520,7 +522,7 @@ function SessionLine({
             )}
           </span>
         }
-        onClick={songs.length > 0 ? () => setOpen((o) => !o) : undefined}
+        onClick={songs.length > 0 ? toggle : undefined}
       />
       {open && (
         <div className="ml-6 mt-1.5 space-y-1.5 border-l border-edge pl-3">
