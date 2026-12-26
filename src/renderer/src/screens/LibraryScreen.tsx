@@ -26,6 +26,7 @@ import { cx, matchesFilter } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { useLensIndex } from "@/components/library/lenses/useLensIndex";
+import { setVolumes } from "@/components/library/lenses/albumOrder";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { browseWalk } from "@/components/library/browseWalk";
 import { MOD } from "@/lib/screens";
@@ -494,23 +495,12 @@ export function LibraryScreen(): React.JSX.Element {
   const artistNode =
     !searchMode && lastCrumbNode && isArtistClass(lastCrumbNode.upnpClass) ? lastCrumbNode : null;
   const albumVol = albumNode ? albumVolume(albumNode.title) : null;
-  /** The browsed album's volume siblings (same parsed base + artist), by volume. */
+  /** The browsed album's volume siblings, by volume (lenses/albumOrder, as its tile has them). */
   const setSiblings = useMemo(() => {
-    if (!albumVol || !albumNode || !lensPools) return null;
-    const artist = (albumNode.albumArtist ?? albumNode.artist ?? "").toLowerCase();
-    const found = lensPools
-      .flatMap((g) => g.albums)
-      .filter((a) => {
-        const v = albumVolume(a.title);
-        return (
-          v != null &&
-          v.base.toLowerCase() === albumVol.base.toLowerCase() &&
-          (a.albumArtist ?? a.artist ?? "").toLowerCase() === artist
-        );
-      })
-      .sort((a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0));
-    return found.length >= 2 ? found : null;
-  }, [albumVol, albumNode, lensPools]);
+    if (!albumNode || !lensPools) return null;
+    const pool = lensPools.find((g) => g.udn === (albumNode.serverUdn ?? serverUdn));
+    return pool ? setVolumes({ ...albumNode, serverUdn: pool.udn }, pool.albums) : null;
+  }, [albumNode, lensPools, serverUdn]);
   /** A sibling's own marker text — its title minus the set's base ("Boxed
    *  Winds [Disc 2]" → "Disc 2"), keeping whatever word the title used. */
   const volumeMarker = (title: string): string => {

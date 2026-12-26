@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import type { MediaNode } from "@shared/model";
-import { albumTiles, sortAlbums, tilesBreak, type AlbumFacts } from "./albumOrder";
+import { albumTiles, setVolumes, sortAlbums, tilesBreak, type AlbumFacts } from "./albumOrder";
 
 const album = (title: string, artist: string, year?: string, extra: Partial<MediaNode> = {}) =>
   ({ id: `${artist}|${title}`, title, artist, year, isContainer: true, ...extra }) as MediaNode;
@@ -61,6 +61,27 @@ describe("the tiles", () => {
       "Anthology (Disc 1)",
       "Anthology (Disc 2)",
     ]);
+  });
+
+  it("keep a box set held in two libraries as two sets, each disc once", () => {
+    const inLibrary = (serverUdn: string) =>
+      [1, 2].map((d) =>
+        album(`Anthology (Disc ${d})`, "The Band", undefined, {
+          id: `${serverUdn}-${d}`,
+          serverUdn,
+        }),
+      );
+    const [nas, usb] = [inLibrary("nas"), inLibrary("usb")];
+    // by title the two libraries' discs alternate, as the Albums view's order has them
+    const shown = sortAlbums([...nas, ...usb], "title");
+    expect(albumTiles(shown).map((t) => t.set?.volumes.map((v) => v.id))).toEqual([
+      ["nas-1", "nas-2"],
+      ["usb-1", "usb-2"],
+    ]);
+    // and an open disc's volumes are its own library's
+    expect(setVolumes(usb[1], shown)).toEqual(usb);
+    expect(setVolumes(usb[1], [...nas, usb[1]])).toBeNull();
+    expect(setVolumes(album("Before", "Someone"), shown)).toBeNull();
   });
 
   it("leave a lone volume and two editions as they are", () => {

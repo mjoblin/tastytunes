@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { albumSecs } from "@/lib/mediaFacts";
+import { albumSecs, FACT_SEP } from "@/lib/mediaFacts";
 import { AudioLines, Heart, ListEnd, ListPlus, ListStart, Play } from "lucide-react";
 import {
   keptForCopy,
@@ -397,10 +397,12 @@ export function AlbumsLens({
     // a set tile is volume 1 wearing the base title and a count badge, and the year its volumes
     // share (none when they differ)
     const node = set ? { ...rawNode, title: set.base, year: sharedYear(set.volumes) } : rawNode;
-    // a set's count, else which copy it is, only when there is another (useLensIndex.copyBadge),
-    // the format left to a card's format line when it shows one
+    // a set's count, and its library when another holds the same set; else which copy it is, only
+    // when there is another (useLensIndex.copyBadge), the format left to a card's format line
+    // when it shows one
+    const setLibrary = set && index.inTwoLibraries(rawNode) ? rawNode.serverName : null;
     const badge = set
-      ? `${set.volumes.length} volumes`
+      ? [`${set.volumes.length} volumes`, setLibrary].filter(Boolean).join(FACT_SEP)
       : index.copyBadge(rawNode, { formatShown: cards && detailsOf != null });
     return cards ? (
       <ContainerCard

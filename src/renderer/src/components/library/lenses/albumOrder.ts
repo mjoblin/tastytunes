@@ -126,20 +126,38 @@ export interface AlbumTile {
   set?: { base: string; volumes: MediaNode[] };
 }
 
+/** Which box set a volume belongs to: its library, its parsed base and its artist, or null for an
+ *  album with no volume marker. The library is part of it, so a set held in two libraries is two
+ *  sets and never one with every disc twice (0.20.0). */
+function setKey(n: MediaNode): string | null {
+  const v = albumVolume(n.title);
+  return v && `${n.serverUdn}|${nameKey(v.base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}`;
+}
+
+const inVolumeOrder = (volumes: readonly MediaNode[]): MediaNode[] =>
+  [...volumes].sort(
+    (a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0),
+  );
+
+/** The volumes of the box set an album is one of, in order, or null for an album on its own. */
+export function setVolumes(album: MediaNode, albums: readonly MediaNode[]): MediaNode[] | null {
+  const key = setKey(album);
+  if (key == null) return null;
+  const volumes = albums.filter((a) => setKey(a) === key);
+  return volumes.length >= 2 ? inVolumeOrder(volumes) : null;
+}
+
 /**
- * Box sets (2026-08-24): volume siblings (same parsed base and artist, two or more members with
- * trailing Disc/Vol/Part markers) collapse to ONE tile at the first member's position, ordered by
- * volume. Two same-titled EDITIONS never match (no marker). The tile opens volume 1; the album
- * header's set line walks the rest.
+ * Box sets (2026-08-24): volume siblings (same library, parsed base and artist, two or more
+ * members with trailing Disc/Vol/Part markers) collapse to ONE tile at the first member's
+ * position, ordered by volume. Two same-titled EDITIONS never match (no marker). The tile opens
+ * volume 1; the album header's set line walks the rest.
  */
 export function albumTiles(shown: readonly MediaNode[]): AlbumTile[] {
-  const setKey = (n: MediaNode, base: string): string =>
-    `${nameKey(base)}|${nameKey(n.albumArtist ?? n.artist ?? "")}`;
   const groups = new Map<string, MediaNode[]>();
   for (const n of shown) {
-    const v = albumVolume(n.title);
-    if (!v) continue;
-    const k = setKey(n, v.base);
+    const k = setKey(n);
+    if (!k) continue;
     const list = groups.get(k);
     if (list) list.push(n);
     else groups.set(k, [n]);
@@ -148,7 +166,7 @@ export function albumTiles(shown: readonly MediaNode[]): AlbumTile[] {
   const out: AlbumTile[] = [];
   for (const n of shown) {
     const v = albumVolume(n.title);
-    const k = v ? setKey(n, v.base) : null;
+    const k = setKey(n);
     const g = k ? groups.get(k) : undefined;
     if (!v || !k || !g || g.length < 2) {
       out.push({ node: n });
@@ -156,9 +174,7 @@ export function albumTiles(shown: readonly MediaNode[]): AlbumTile[] {
     }
     if (seen.has(k)) continue;
     seen.add(k);
-    const volumes = [...g].sort(
-      (a, b) => (albumVolume(a.title)?.volume ?? 0) - (albumVolume(b.title)?.volume ?? 0),
-    );
+    const volumes = inVolumeOrder(g);
     out.push({ node: volumes[0], set: { base: v.base, volumes } });
   }
   return out;
