@@ -11,6 +11,7 @@
 import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { DiskCache } from "./diskCache";
+import { songVerdict } from "./lyricsMatch";
 
 // TASTYTUNES_LYRICS_URL lets test harnesses point lookups at a local server.
 const BASE = process.env["TASTYTUNES_LYRICS_URL"] ?? "https://lrclib.net/api";
@@ -22,14 +23,17 @@ const SYNC_TOLERANCE_SECS = 10;
 // Generation 2: v1 predates the plain-only-/get synced upgrade below, so its
 // entries can hold plain-only results for tracks whose synced record was one
 // search away. A cache is a cache — start clean rather than serve those
-// until LRU turnover (the v1 file goes with the other retired ones, retiredFiles). The next time
-// this one starts over it raises DiskCache's version instead, in its own file.
-const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX);
+// until LRU turnover (the v1 file goes with the other retired ones, retiredFiles).
+// Its version 2 (0.20.0): the ones before can hold another song's words, taken from the search by
+// their length alone, and nothing in them says which. Each is asked for again when its song plays.
+const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX, 2);
 // One request per track at a time: the lyric line, the panel, display mode and a scene's feed
 // each ask for the playing track, and each retries a failure, so they share one answer.
 const asking = new Map<string, Promise<LyricsResult | null | "unreachable">>();
 
 interface ApiRecord {
+  trackName?: string;
+  artistName?: string;
   plainLyrics: string | null;
   syncedLyrics: string | null;
   instrumental: boolean;
@@ -115,15 +119,21 @@ async function lookUp(
       if (rec) upgradeIncomplete = true;
       else definitive = false;
     } else {
+      // the search matches words, so its list holds other songs too: only the song asked for
+      // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
       const list = listGot.body as ApiRecord[];
+      const named = (as: "same" | "perhaps"): ApiRecord[] =>
+        list.filter((c) => songVerdict(q, { title: c.trackName, artist: c.artistName }) === as);
       const delta = (c: ApiRecord): number =>
         q.duration == null ? 0 : Math.abs((c.duration ?? Infinity) - q.duration);
+      const near = (from: ApiRecord[]): ApiRecord[] =>
+        from.filter((c) => delta(c) <= SYNC_TOLERANCE_SECS).sort((a, b) => delta(a) - delta(b));
+      const same = named("same");
       // Among duration-plausible candidates, PREFER synced, closest first —
       // search order is arbitrary and a plain-only record can tie a synced
       // one on duration (Rein Me In taught us this).
-      const within = list
-        .filter((c) => delta(c) <= SYNC_TOLERANCE_SECS)
-        .sort((a, b) => delta(a) - delta(b));
+      const nearSame = near(same);
+      const within = nearSame.length > 0 || rec ? nearSame : near(named("perhaps"));
       const synced = within.find((c) => c.syncedLyrics) ?? null;
       if (wantUpgrade) {
         // only a synced record improves on the exact answer we already hold
@@ -131,13 +141,13 @@ async function lookUp(
       } else if (within.length > 0) {
         rec = synced ?? within[0];
         syncTrusted = true;
-      } else if (list.length > 0) {
+      } else if (same.length > 0) {
         // Only fall back to the globally closest record (plain text only)
         // when nothing is close.
-        rec = list.reduce((best, c) => (delta(c) < delta(best) ? c : best));
+        rec = same.reduce((best, c) => (delta(c) < delta(best) ? c : best));
         syncTrusted = false;
       }
-      // an OK empty search IS an answer: no lyrics exist -> cacheable miss
+      // an OK search without the song IS an answer: no lyrics exist -> cacheable miss
     }
   }
 
