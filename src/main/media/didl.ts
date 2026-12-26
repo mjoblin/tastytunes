@@ -403,9 +403,37 @@ function nodeOf(raw: Record<string, unknown>, isContainer: boolean): MediaNode |
   };
 }
 
+const MARKUP: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&apos;",
+};
+
+/**
+ * CHARACTERS WRITTEN BY NUMBER (0.20.0): "Caf&#233;" is "Café", an id's as much as a title's, and
+ * an id goes back to its server as the characters it means. The parser reads only the five that
+ * mark up XML, and only as "&#39;", never "&#039;". Its own option for the rest reads "&#38;amp;"
+ * twice over, so they are read here, before it, a markup character by its name. A number that is
+ * no character of XML's, or a control character, is left as sent.
+ */
+const readNumbered = (xml: string): string =>
+  xml.replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (sent, hex?: string, dec?: string) => {
+    const code = hex ? parseInt(hex, 16) : Number(dec);
+    const printed =
+      (code >= 0x20 && code < 0x7f) ||
+      (code >= 0xa0 && code < 0xd800) ||
+      (code >= 0xe000 && code < 0xfffe) ||
+      (code >= 0x10000 && code <= 0x10ffff);
+    if (!printed) return sent;
+    const char = String.fromCodePoint(code);
+    return MARKUP[char] ?? char;
+  });
+
 /** Every container and item in a DIDL-Lite document, containers first. */
 export function didlToNodes(didl: string): MediaNode[] {
-  const doc = parser.parse(didl) as { "DIDL-Lite"?: Record<string, unknown> };
+  const doc = parser.parse(readNumbered(didl)) as { "DIDL-Lite"?: Record<string, unknown> };
   const root = doc["DIDL-Lite"];
   if (!root) return [];
   const containers = asArray(

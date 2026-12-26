@@ -127,6 +127,36 @@ describe("extraction: a spec-clean track", () => {
     expect(node.title).toBe("Salt & Pepper");
   });
 
+  it("reads characters written by number, in a title, a name and an id", () => {
+    const node = itemNode(
+      "<dc:title>Don&#039;t &#x2013; Caf&#233; &#x1F3B5;</dc:title>" +
+        TRACK +
+        "<upnp:artist>Salt &#38; Pepper</upnp:artist>" +
+        "<upnp:album>&#60;b&#62; &#34;&#x4e2d;&#34;</upnp:album>",
+      "1&#58;Caf&#xE9;&#38;co",
+    );
+    expect(node).toMatchObject({
+      id: "1:Café&co",
+      title: "Don't – Café 🎵",
+      artist: "Salt & Pepper",
+      album: '<b> "中"',
+    });
+  });
+
+  it("reads each only once, and leaves a number that is no character", () => {
+    const node = itemNode(
+      "<dc:title>&amp;#233; &#38;#233; &#38;amp;</dc:title>" +
+        TRACK +
+        "<upnp:album>&#0; &#146; &#55296; &#9999999;</upnp:album>",
+      "a&amp;#58;b",
+    );
+    expect(node).toMatchObject({
+      id: "a&#58;b",
+      title: "&#233; &#233; &amp;",
+      album: "&#0; &#146; &#55296; &#9999999;",
+    });
+  });
+
   it("reads multi-disc numbers as sent, leaving a packed track number for trackPosition", () => {
     // Asset packs disc×100+track besides sending the disc: 212 is disc 2 track 12
     const node = itemNode(
