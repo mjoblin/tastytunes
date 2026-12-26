@@ -207,6 +207,9 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
             });
           return;
         }
+        // the palette's input reads its own keys, and none of them come here; one that does, the
+        // focus having strayed, is still not the room's behind it
+        if (s.paletteOpen) return;
         if (e.key === "?") {
           s.setShortcutsOpen(!s.shortcutsOpen);
           return;

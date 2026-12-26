@@ -49,7 +49,11 @@ const press = (key: string): void =>
 beforeEach(() => {
   vi.useFakeTimers();
   h.sent.length = 0;
-  useStore.setState({ connection: { phase: "connected", host: "10.0.0.5" } });
+  useStore.setState({
+    connection: { phase: "connected", host: "10.0.0.5" },
+    paletteOpen: false,
+    screen: "now-playing",
+  });
   useShortcuts();
 });
 afterEach(() => {
@@ -75,5 +79,19 @@ describe("J and L", () => {
     position(155);
     press("l");
     expect(h.sent.at(-1)).toEqual({ type: "seek", positionSecs: 165 });
+  });
+});
+
+describe("the command palette open", () => {
+  it("leaves the music and the screen alone when a key comes without the focus in its box", () => {
+    useStore.setState({ paletteOpen: true });
+    for (const key of ["ArrowDown", "ArrowRight", " ", "m", "l", "q", "1"]) press(key);
+    expect(h.sent).toEqual([]);
+    expect(useStore.getState().screen).toBe("now-playing");
+    // Escape still closes it, and the keys are the room's again
+    press("Escape");
+    expect(useStore.getState().paletteOpen).toBe(false);
+    press("m");
+    expect(h.sent).toEqual([{ type: "setMute", mute: true }]);
   });
 });

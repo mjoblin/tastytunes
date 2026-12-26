@@ -6,6 +6,7 @@ import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { openAlbumNode } from "@/lib/mediaActions";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { holdKeyboard } from "@/lib/keyboardOwner";
 import { fromNode } from "@/lib/mediaRef";
 import { openArtist } from "@/lib/openArtist";
 import { scrollToVisible } from "@/lib/scroll";
@@ -56,6 +57,8 @@ export function CommandPalette(): React.JSX.Element {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState(0);
   const listRef = useRef<HTMLDivElement | null>(null);
+  // the keys are the palette's own while it is open, as a modal's are (lib/keyboardOwner)
+  useEffect(() => holdKeyboard(), []);
 
   const connected = connection.phase === "connected";
   const inStandby = connected && systemPower != null && systemPower.power !== "ON";
@@ -277,6 +280,11 @@ export function CommandPalette(): React.JSX.Element {
         aria-label="Command palette"
         className="w-[560px] max-w-[90vw] rounded-2xl bg-panel ring-1 ring-edge2 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        // a press on a heading or the empty space round the rows leaves the focus in the input,
+        // where the next key is read
+        onMouseDown={(e) => {
+          if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+        }}
       >
         <div className="flex items-center gap-3 px-4 border-b border-edge">
           <Search size={17} className="text-faint shrink-0" />
