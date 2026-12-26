@@ -389,10 +389,11 @@ export function TheArtist({
   const about = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
   const { status, info } = about;
   const [refreshing, setRefreshing] = useState(false);
-  const { value: albums, unanswered: albumsUnanswered } = useArtistDiscography(
-    subject,
-    resolving ? null : name,
-  );
+  const discography = useArtistDiscography(subject, resolving ? null : name);
+  // still on its way while the credit's artist is found, never none: the library's own albums alone
+  // stood in for it until then
+  const albums = resolving ? undefined : discography.value;
+  const albumsUnanswered = discography.unanswered;
   // the album the Album tab is about, in their run: the accent line marks it on the shelf and the
   // timeline, whether the library has it or not
   const here = albums

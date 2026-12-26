@@ -270,17 +270,18 @@ function Page(): React.JSX.Element {
   const libraryHearts = useLibraryHearts();
   const heartKey = control.heart?.key ?? null;
   const heartOn = control.heart?.on === true;
+  const heartAlbum = control.heart?.album ?? null;
   useEffect(() => {
     offerHearts(
       control.state === "allowed" && !locked
         ? {
-            playing: heartKey == null ? null : { key: heartKey, on: heartOn },
+            playing: heartKey == null ? null : { key: heartKey, on: heartOn, album: heartAlbum },
             library: libraryHearts,
             give: (on, ask) => saidPress(() => setHeart(on, ask)).then(wasDone),
           }
         : null,
     );
-  }, [control.state, heartKey, heartOn, libraryHearts, locked]);
+  }, [control.state, heartKey, heartOn, heartAlbum, libraryHearts, locked]);
   useEffect(() => () => offerHearts(null), []);
   // a track of the playing album moves to its row in the queue, where the app lets this screen
   // steer (the Queue tab's own verb; lib/queueJump): Liner Notes' track rows

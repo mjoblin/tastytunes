@@ -335,11 +335,16 @@ export function playingFacts(
 /** THE PLAYING TRACK'S COPY (0.18.0): of the copies holding the query's track, the one its play's
  *  facts say it is (copiesOf, the rule a play and a heart are placed by), the first when they
  *  can't tell. One rule for the Liner Notes screen and main's release reading, so the screen's
- *  copy is the one main reads. */
+ *  copy is the one main reads. `said`: a second screen has the playing picture by an id, not by its
+ *  address, so it can't tell two copies alike in length and format apart, and goes by the album the
+ *  app says (DisplayControl heart). */
 export function playingCopyOf(
   query: TrackInfoQuery,
   pools: readonly MediaIndexPools[],
+  said: ((album: MediaNode) => boolean) | null = null,
 ): TrackOnCopy | null {
   const copies = copiesOfTrack(query, pools);
+  const told = said && copies.find((c) => said(c.album));
+  if (told) return told;
   return copiesOf(query.facts ?? {}, copies, (c) => nodeFacts(c.tracks[c.at]))[0] ?? null;
 }

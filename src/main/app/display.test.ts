@@ -289,16 +289,41 @@ describe("a heart from a screen", () => {
   it("is given to what plays and taken away, and the line says so", async () => {
     await fresh();
     const { key } = line().heart!;
-    expect(line().heart).toEqual({ key, on: false });
+    expect(line().heart).toEqual({ key, on: false, album: null });
     expect(steer("unfavorite", { playing: key })).toEqual({ refused: "nothing" });
     expect(steer("favorite", { playing: key })).toEqual({ done: true });
     expect(h.favorites).toMatchObject([{ kind: "track", ...{ title: "Song", artist: "Band" } }]);
-    expect(line().heart).toEqual({ key, on: true });
+    expect(line().heart).toEqual({ key, on: true, album: null });
     // twice is once: a screen a moment behind never takes it away again
     expect(steer("favorite", { playing: key })).toEqual({ refused: "nothing" });
     expect(h.favorites).toHaveLength(1);
     expect(steer("unfavorite", { playing: key })).toEqual({ done: true });
     expect(h.favorites).toEqual([]);
+  });
+
+  it("says which copy of its album plays, by the picture a page never has the address of", async () => {
+    await fresh();
+    const track = (id: string): object =>
+      copy(`${id}-t1`, {
+        title: "Song",
+        album: "Record",
+        isContainer: false,
+        artUrl: `http://nas/${id}.jpg`,
+        durationSecs: 200,
+      });
+    // two copies alike in length and format
+    const [shelf] = h.kept as { tracks: object[] }[];
+    h.kept = [{ ...shelf, tracks: [track("al1"), track("al2")] }];
+    for (const id of ["al2", "al1"]) {
+      h.playState = {
+        state: "play",
+        queue_id: 1,
+        metadata: { ...song, art_url: `http://nas/${id}.jpg?w=500` },
+      };
+      expect(line().heart?.album).toBe(`nas|${id}`);
+    }
+    h.playState = { state: "play", queue_id: 1, metadata: { ...song, album: "Elsewhere" } };
+    expect(line().heart?.album).toBeNull();
   });
 
   it("never lands on the next track", async () => {

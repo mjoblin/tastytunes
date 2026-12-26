@@ -3,7 +3,7 @@ import type { MediaNode } from "@shared/model";
 import { heartThere, type PageHearts } from "./pageHeart";
 
 const here: PageHearts = {
-  playing: { key: "track:song", on: true },
+  playing: { key: "track:song", on: true, album: "nas|al1" },
   library: new Set(["nas|al1"]),
   give: () => Promise.resolve(true),
 };

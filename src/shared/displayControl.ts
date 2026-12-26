@@ -285,9 +285,10 @@ export interface DisplayControl {
    *  when the queue doesn't know it. */
   next: { title: string; artist: string | null } | null;
   /** What plays as a favorite (0.20.0, shared/playingHeart), for a screen allowed to control: its
-   *  key, which the heart sends back, and whether it is one; null otherwise, and for what can't be
-   *  one. Absent from a line before it. */
-  heart?: { key: string; on: boolean } | null;
+   *  key, which the heart sends back, whether it is one, and the library's copy of its album that
+   *  plays (libraryHeartKey), null where the library hasn't it; null otherwise, and for what can't
+   *  be one. Absent from a line before it. */
+  heart?: { key: string; on: boolean; album: string | null } | null;
   /** The library's favorites (0.20.0), each copy by its key (libraryHeartKey), for a screen allowed
    *  to control: what Liner Notes lights its hearts by. Sent on a line of its own (the display
    *  server's hearts event), never in the control line. */

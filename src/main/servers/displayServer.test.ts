@@ -924,7 +924,7 @@ describe("Display on other screens' server", () => {
     const { live, control, server } = await rig();
     const at = (hearts: readonly string[] | null): DisplayControl => ({
       ...control.now,
-      heart: { key: "track:song", on: false },
+      heart: { key: "track:song", on: false, album: null },
       hearts,
     });
     const first = ["nas|al1"];

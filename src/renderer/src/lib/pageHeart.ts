@@ -11,8 +11,9 @@ import { pageOffer } from "./pageOffer";
  * and on a page not allowed, there is no offer: null.
  */
 export interface PageHearts {
-  /** What plays, by the app's key for it, and whether it is a favorite; null for nothing to heart. */
-  playing: { key: string; on: boolean } | null;
+  /** What plays, by the app's key for it, whether it is a favorite, and the library's copy of its
+   *  album that is playing, by its key; null for nothing to heart. */
+  playing: { key: string; on: boolean; album: string | null } | null;
   /** The library's favorites, each copy by its key (shared/displayControl libraryHeartKey). */
   library: ReadonlySet<string>;
   /** Made a favorite (`on`) or taken off them; whether the app did it. */
@@ -37,7 +38,11 @@ export function heartThere(
   of: HeartOn,
 ): { key: string; on: boolean; ask: DisplayHeartAsk } | null {
   if (!h) return null;
-  if (of === "playing") return h.playing && { ...h.playing, ask: { playing: h.playing.key } };
+  if (of === "playing") {
+    if (!h.playing) return null;
+    const { key, on } = h.playing;
+    return { key, on, ask: { playing: key } };
+  }
   const { serverUdn: server, id } = of;
   if (!server || (!of.isContainer && !of.artist)) return null;
   const key = libraryHeartKey(server, id);

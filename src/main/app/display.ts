@@ -28,6 +28,7 @@ import {
   favoriteKey,
   playlistTotalSecs,
   nodeFavorite,
+  playingFacts,
   queuedFavorite,
   type AppSettings,
   type Favorite,
@@ -70,7 +71,13 @@ import { poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
-import { carriedHeart, libraryHearts, libraryNode, madeNow } from "../media/hearts";
+import {
+  carriedHeart,
+  libraryHearts,
+  libraryNode,
+  madeNow,
+  playingAlbumKey,
+} from "../media/hearts";
 import { playingHeart, type PlayingHeart } from "@shared/playingHeart";
 import { actOnFavorite } from "../media/favoriteAct";
 import { announceAsk } from "./askNotice";
@@ -316,6 +323,15 @@ function heartHere(): PlayingHeart | null {
   });
 }
 
+/** The copy of its album that plays, for the album's own heart in Liner Notes there. */
+function albumOf(h: PlayingHeart): string | null {
+  if (h.kind !== "track") return null;
+  const { title, artist, album, durationSecs } = h.make;
+  if (!artist) return null;
+  const facts = playingFacts(deviceManager.streamerNow.playState?.metadata);
+  return playingAlbumKey({ title, artist, album, duration: durationSecs ?? null, facts });
+}
+
 /** What a screen's heart is for, as the app knows it: its name, the favorite it already is, and
  *  what one would be made of; null for what no longer plays (the track changed under the tap) and
  *  for an album or a track the library doesn't have. Nothing of it is the page's word. */
@@ -427,7 +443,7 @@ function controlFor(screen: string | null): DisplayControl {
     code,
     volume: s.displayControlVolume ? volumeHere() : null,
     next: nextInQueue(),
-    heart: heart && { key: heart.key, on: heart.favorite != null },
+    heart: heart && { key: heart.key, on: heart.favorite != null, album: albumOf(heart) },
     hearts: libraryHearts(),
     queue: queueHere(),
     modes: modesHere(),

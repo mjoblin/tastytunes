@@ -37,3 +37,11 @@ export const bothInLibrary =
   (isArtist: (name: string) => boolean): Joins =>
   (left, right) =>
     isArtist(left) && isArtist(right);
+
+/** The artists a credit names, in its order: "ISOxo, PYRO, ss3bby & Dj Rennessy" → four,
+ *  "Sam Fender feat. Olivia Dean" → two. A lookup may split at a word that can be part of a name
+ *  ("with", "x", "+"), all but "and" (a station writes a band's "&" so), since what it finds is held
+ *  to the credit MusicBrainz has (main's leadCredit creditsLead); whether a joined name is one band
+ *  is MusicBrainz's to say too (artistInfo creditArtist asks the whole credit first). */
+export const creditParts = (artist: string): string[] =>
+  creditNames(artist, (_left, _right, word) => word !== "and");

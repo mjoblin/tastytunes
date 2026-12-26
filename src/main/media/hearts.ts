@@ -4,11 +4,13 @@ import {
   heartOf,
   heartPeersFrom,
   nodeFavorite,
+  playingCopyOf,
   type Favorite,
   type FavoriteMedia,
   type HeartItem,
   type MediaIndexPools,
   type MediaNode,
+  type TrackInfoQuery,
 } from "@shared/model";
 import { getFavorites } from "../data/favorites";
 import { poolsKept } from "./mediaIndex";
@@ -68,4 +70,22 @@ export function madeNow(fav: Unmade, addedAt = Date.now()): Favorite {
   return fav.kind === "station"
     ? { ...fav, addedAt }
     : { ...fav, addedAt, copy: copyMarkOf(fav, addedAt) };
+}
+
+/** THE COPY OF ITS ALBUM THAT IS PLAYING, by its key, or null for one the library hasn't: a second
+ *  screen can't tell it from another alike (shared/model playingCopyOf). Asked at every push a
+ *  control line follows, so it is looked for once a track. */
+let copy: { track: string; pools: MediaIndexPools[]; key: string | null } | null = null;
+export function playingAlbumKey(query: TrackInfoQuery): string | null {
+  const track = JSON.stringify(query);
+  const pools = poolsKept();
+  if (copy?.track !== track || copy.pools !== pools) {
+    const album = playingCopyOf(query, pools)?.album;
+    copy = {
+      track,
+      pools,
+      key: album?.serverUdn ? libraryHeartKey(album.serverUdn, album.id) : null,
+    };
+  }
+  return copy.key;
 }

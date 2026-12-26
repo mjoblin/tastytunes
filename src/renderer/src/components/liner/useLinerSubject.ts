@@ -5,17 +5,20 @@ import {
   heartFacts,
   isCompilation,
   type MediaIndexPools,
+  type MediaNode,
   playingCopyOf,
   playingIsAlbum,
   readoutDisc,
   type TrackOnCopy,
 } from "@shared/model";
+import { libraryHeartKey } from "@shared/displayControl";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore, type LinerHold } from "@/store";
 import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { useHeartsHere } from "@/lib/pageHeart";
 import {
   playFactsOf,
   playingNotesNames,
@@ -250,7 +253,9 @@ export function useLinerSubject(
     [subject, hold, libraries],
   );
   const { pools, ready } = usePoolsWith(titles, wanted);
-  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
+  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf); on a
+  // second screen by what the app says, where it may control
+  const told = useHeartsHere()?.playing?.album ?? null;
   const foundCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
     const query = {
@@ -259,8 +264,14 @@ export function useLinerSubject(
       album: subject.album,
       duration: subject.duration,
     };
-    return playingCopyOf({ ...query, facts: subject.notes.facts }, pools);
-  }, [subject, pools]);
+    const said = (a: MediaNode): boolean =>
+      a.serverUdn != null && libraryHeartKey(a.serverUdn, a.id) === told;
+    return playingCopyOf(
+      { ...query, facts: subject.notes.facts },
+      pools,
+      told == null ? null : said,
+    );
+  }, [subject, pools, told]);
   // A TRACK CHANGE ARRIVES IN STAGES (the new title a beat before its length, the old length
   // riding with it): for that beat the track is on no copy, and everything the copy carries would
   // go and come back. While the album is the same, the copy last found stands, the track's place
