@@ -7,22 +7,26 @@ import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { ArtImage } from "@/components/media/ArtImage";
 import { Chip } from "@/components/chrome/Chrome";
+import { Segmented } from "@/components/controls/Segmented";
 import { UnansweredNote } from "@/components/notes/NotesText";
 import { touchSized } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
-import { LibraryMark, Spines } from "./LibraryMark";
+import { InLibrary } from "./LibraryMark";
+import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
  * discography calls), under the artist's notes: their albums as MusicBrainz lists them, oldest
  * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
- * same-named one), every cover in its colors, the ones the library has with the library mark
- * (LibraryMark), its icon repeated beside the count under them. Kinds of album are
- * toggles with their counts (studio albums at first, the choice kept for every artist in
- * settings, and on a second screen kept by that screen, display/pageSettings). YOUR ALBUMS ALWAYS
+ * same-named one), every cover in its colors, the ones the library has saying so under their titles
+ * (InLibrary), and the one playing in the Library's own gold ring. ALL, OR THE LIBRARY'S (0.20.0,
+ * librarySide): a switch over the kinds, where the library has some of them and not all. Kinds of
+ * album are toggles with their counts (studio albums at first, the choice kept for every artist in
+ * settings, and on a second screen kept by that screen, display/pageSettings), of the albums on the
+ * switch's side; on the library's side they choose among yours. On the other, YOUR ALBUMS ALWAYS
  * SHOW (0.18.0-rc.2): the kinds choose which missing albums show, never which of yours, so an album the
  * library has is on the shelf whatever is chosen, one of a kind not chosen with its kind named
  * under its title (an artist held only by a live album or a compilation had shown nothing of
@@ -37,7 +41,7 @@ export function ArtistRun({
   unanswered = null,
   artist,
   artistId = null,
-  here = null,
+  playing = null,
 }: {
   /** The artist's albums (useArtistAlbums), shared with the band chart under it. */
   albums: ArtistAlbum[] | null | undefined;
@@ -48,13 +52,16 @@ export function ArtistRun({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
-  /** The album the Album tab is about (AlbumRun thisOne), with the accent line under it whether the
-   *  library has it or not. */
-  here?: string | null;
+  /** Their album that is playing (playingAlbum), whether the library has it or not. */
+  playing?: string | null;
 }): React.JSX.Element | null {
   // a cover opens its album's page (useAlbumOpen), in the library or not
   const openAlbum = useAlbumOpen(artist, artistId);
-  const { present, shown, toggle } = useAlbumKinds(albums);
+  const [side, setSide] = useLibrarySide(artist);
+  const split = useMemo(() => albums != null && splitByLibrary(albums), [albums]);
+  const mine = split && side === "mine";
+  const pool = useMemo(() => (mine ? albums?.filter((a) => a.copy) : albums), [albums, mine]);
+  const { present, shown, toggle } = useAlbumKinds(pool);
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
   if (unanswered)
@@ -64,7 +71,7 @@ export function ArtistRun({
         <UnansweredNote again={unanswered === "again"} what="The discography" />
       </section>
     );
-  if (!albums) return null;
+  if (!albums || !pool) return null;
   if (albums.length === 0)
     return (
       <section className="flex flex-col gap-3 pt-2" data-liner-run-too-many>
@@ -74,15 +81,16 @@ export function ArtistRun({
         </p>
       </section>
     );
-  // the shelf: the kinds chosen, and every album the library has whatever its kind
-  const list = albums.filter((a) => shown.includes(a.kind) || a.copy != null);
-  // the count: of the kinds chosen
+  // the shelf: the kinds chosen, and beside the albums the library lacks, every one it has whatever
+  // its kind
+  const list = pool.filter((a) => shown.includes(a.kind) || (!mine && a.copy != null));
+  // the count: of the kinds chosen, the library's of all there are
   const counted = albums.filter((a) => shown.includes(a.kind));
   const have = counted.filter((a) => a.copy).length;
   // WHAT YOU HOLD OF THE KINDS NOT SHOWN (0.18.0): "0 of 9 studio albums" read as none of theirs
   // where the one album held was a compilation, its chip off; each such kind named after the
   // count (0.18.0-rc.2: those albums are on the shelf now, so the words are no longer a tap)
-  const heldElsewhere = present
+  const heldElsewhere = KINDS.map(([k]) => k)
     .filter((k) => !shown.includes(k))
     .map((k) => ({ k, n: albums.filter((a) => a.kind === k && a.copy).length }))
     .filter((x) => x.n > 0);
@@ -90,6 +98,18 @@ export function ArtistRun({
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
       <div className="microlabel text-dim">Discography</div>
+      {split && (
+        <Segmented<LibrarySide>
+          className="w-fit"
+          size={touchSized() ? "mid" : "md"}
+          value={side}
+          onChange={setSide}
+          options={[
+            { value: "all", label: "All", attrs: { "data-liner-run-side": "all" } },
+            { value: "mine", label: "In library", attrs: { "data-liner-run-side": "mine" } },
+          ]}
+        />
+      )}
       {/* the app's own toggle chips (chrome/Chip), a chosen kind in the accent; on a second screen
           a step under the tabs (mid: the tabs' own size stood too tall) */}
       {present.length > 1 && (
@@ -109,7 +129,7 @@ export function ArtistRun({
               >
                 {label}
                 <span className="tabular-nums opacity-70">
-                  {albums.filter((a) => a.kind === k).length}
+                  {pool.filter((a) => a.kind === k).length}
                 </span>
               </Chip>
             );
@@ -119,8 +139,7 @@ export function ArtistRun({
       <ol className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3.5 gap-y-5 pt-1">
         {list.map((a) => {
           const owned = a.copy != null;
-          const mine = a.id === here;
-          const lit = owned || mine;
+          const lit = a.id === playing;
           const named = a.note ? `${a.title} (${a.note})` : a.title;
           // one of yours of a kind not chosen says which, so it's plain why it's here
           const kindNamed = shown.includes(a.kind) ? null : TAG[a.kind];
@@ -130,7 +149,7 @@ export function ArtistRun({
               className="flex flex-col gap-1.5 min-w-0"
               data-liner-run-album={a.title}
               data-owned={owned || undefined}
-              data-this={mine || undefined}
+              data-playing={lit || undefined}
             >
               <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
                 {a.year ?? "\u00a0"}
@@ -138,11 +157,18 @@ export function ArtistRun({
               <button
                 type="button"
                 onClick={() => openAlbum(a)}
-                aria-label={`${named}${mine ? ", this album" : ""}${owned ? ", in your library" : ", not in your library"}`}
+                aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
                 data-tip={owned ? "In your library" : "Not found in your library"}
                 className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
               >
-                <span className="relative block aspect-square w-full rounded-[6px] overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow group-hover:ring-accent/60">
+                <span
+                  className={cx(
+                    "relative block aspect-square w-full rounded-[6px] overflow-hidden bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow",
+                    lit
+                      ? "picture-ring picture-playing"
+                      : "ring-1 ring-edge2 group-hover:ring-accent/60",
+                  )}
+                >
                   <ArtImage
                     src={artSrc(a.cover, 92)}
                     lazy
@@ -150,22 +176,13 @@ export function ArtistRun({
                     className="w-full h-full object-cover"
                     fallback={<PlainSleeve title={a.title} />}
                   />
-                  {owned && <LibraryMark />}
                 </span>
-                {/* this album's mark, as the Album tab's run draws it, in the gap above the title
-                    so every title in the row keeps its line */}
-                {mine && (
-                  <span
-                    aria-hidden
-                    className="absolute inset-x-0 -bottom-[5px] h-[2px] rounded-full bg-accent"
-                  />
-                )}
               </button>
               <div className="flex flex-col min-w-0">
                 <span
                   className={cx(
                     "text-[12px] leading-snug line-clamp-2",
-                    lit ? "text-ink" : "text-dim",
+                    owned || lit ? "text-ink" : "text-dim",
                   )}
                 >
                   {a.title}
@@ -181,18 +198,13 @@ export function ArtistRun({
                 {a.note && (
                   <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
                 )}
+                {owned && <InLibrary />}
               </div>
             </li>
           );
         })}
       </ol>
       <div className="text-[12px] text-faint">
-        {/* the mark's icon, saying here what it means on a cover above */}
-        {list.some((a) => a.copy) && (
-          <span className="mr-1.5 inline-flex align-[-1.5px]" data-liner-run-mark>
-            <Spines size={12} />
-          </span>
-        )}
         <span
           data-liner-run-have={have}
         >{`${have} of ${counted.length}${noun} in your library`}</span>

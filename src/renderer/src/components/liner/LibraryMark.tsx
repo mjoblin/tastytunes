@@ -12,7 +12,25 @@ import {
 const MARK_PX = 21;
 
 /**
- * The library mark (lib/libraryMark) in the bottom right corner of a picture that's in the library:
+ * "In library", under the title of an album or the name of an artist the library has (0.20.0): in
+ * words wherever there is a title to stand under, since the icon in a cover's corner went unnoticed.
+ * Hidden from a screen reader, as the button it stands with says "in your library".
+ */
+export function InLibrary(): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-in-library
+      className="text-[11px] font-semibold leading-snug text-accent"
+    >
+      In library
+    </span>
+  );
+}
+
+/**
+ * The library mark (lib/libraryMark), for a picture in the library with no title under it (the Album
+ * tab's row of covers), in its bottom right corner:
  * drawn inside the picture's own box, which must be `relative`. Hidden from a screen reader, since
  * the button around it says "in your library".
  */
@@ -35,9 +53,8 @@ export function LibraryMark(): React.JSX.Element {
   );
 }
 
-/** The mark's icon alone, in the words' own color: beside the count, where it says what the mark on
- *  the covers means. */
-export function Spines({ size }: { size: number }): React.JSX.Element {
+/** The mark's icon. */
+function Spines({ size }: { size: number }): React.JSX.Element {
   return (
     <svg
       aria-hidden

@@ -28,7 +28,7 @@ import {
 import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
-import { AlbumRun, thisOne } from "./AlbumRun";
+import { AlbumRun } from "./AlbumRun";
 import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
@@ -48,7 +48,8 @@ import { Lineage } from "./Lineage";
 import { CoveredBy } from "./CoveredBy";
 import { MemberBands } from "./MemberBands";
 import { useLinerCover } from "./useLinerCover";
-import type { LinerSubject } from "./useLinerSubject";
+import { playingAlbum } from "./playingAlbum";
+import type { LinerSubject, NowOn } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
 import { useArtistGo } from "./useArtistGo";
 import { shownPersonName } from "./personName";
@@ -362,13 +363,13 @@ export function AlbumLoudness({
 
 export function TheArtist({
   subject,
-  copy,
+  now,
   settled,
   fallback,
 }: {
   subject: LinerSubject;
-  /** The library's copy of the subject's album, which says which of the run's it is. */
-  copy: TrackOnCopy | null;
+  /** What the music is on, which says which of their albums is playing. */
+  now: NowOn;
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
   /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
@@ -394,20 +395,11 @@ export function TheArtist({
   // stood in for it until then
   const albums = resolving ? undefined : discography.value;
   const albumsUnanswered = discography.unanswered;
-  // the album the Album tab is about, in their run: the accent line marks it on the shelf and the
-  // timeline, whether the library has it or not
-  const here = albums
-    ? (thisOne(
-        albums,
-        null,
-        copy ? { serverUdn: copy.album.serverUdn ?? null, id: copy.album.id } : null,
-        copy ? null : (subject.group ?? null),
-        subject.album,
-        copy?.album.year ?? subject.year ?? null,
-      )?.id ?? null)
-    : null;
   // held by id, a namesake's library albums, connections and plays never show under them
   const { theirs: libraryTheirs, sure } = useLibraryTheirs(subject, name, mbid);
+  // the album of theirs that is playing, in gold on the shelf and the timeline, whether the library
+  // has it or not
+  const playing = playingAlbum(albums, now, name ?? "", !libraryTheirs)?.id ?? null;
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -527,7 +519,7 @@ export function TheArtist({
         unanswered={albumsUnanswered}
         artist={shownName}
         artistId={mbid}
-        here={here}
+        playing={playing}
       />
       {albums !== undefined && libraryTheirs && (
         <ArtistShelf
@@ -543,7 +535,7 @@ export function TheArtist({
         facts={info.musicbrainzFacts ?? null}
         artist={shownName}
         artistId={mbid}
-        here={here}
+        playing={playing}
       />
       <MemberBands
         name={name}

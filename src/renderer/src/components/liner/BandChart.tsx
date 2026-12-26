@@ -31,7 +31,7 @@ export function BandChart({
   facts,
   artist,
   artistId = null,
-  here = null,
+  playing = null,
 }: {
   albums: ArtistAlbum[] | null | undefined;
   facts: MbArtistFacts | null;
@@ -39,9 +39,9 @@ export function BandChart({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
-  /** The album the Album tab is about (AlbumRun thisOne): its line in the accent, still dashed where
-   *  the library lacks it. */
-  here?: string | null;
+  /** Their album that is playing (playingAlbum): its line and its cover's ring in gold, the line still
+   *  dashed where the library lacks it. */
+  playing?: string | null;
 }): React.JSX.Element | null {
   const by = useStore((s) => s.settings.linerBandChartBy);
   const setLinerHold = useStore((s) => s.setLinerHold);
@@ -271,7 +271,7 @@ export function BandChart({
             {list.map((a, i) => {
               const left = `${x(a.year as number)}%`;
               const own = a.copy != null;
-              const mine = a.id === here;
+              const lit = a.id === playing;
               const tier = tiers[i];
               const coverTop = 4 + (tierCount - 1 - tier) * (COVER + 5);
               const named = a.note ? `${a.title} (${a.note})` : a.title;
@@ -280,17 +280,14 @@ export function BandChart({
                   key={a.id}
                   data-liner-band-album={a.title}
                   data-owned={own || undefined}
-                  data-this={mine || undefined}
+                  data-playing={lit || undefined}
                 >
                   <span
                     aria-hidden
                     className={cx(
                       "absolute w-0 border-l",
-                      own
-                        ? "border-accent/90"
-                        : mine
-                          ? "border-dashed border-accent/80"
-                          : "border-dashed border-faint/70",
+                      !own && "border-dashed",
+                      lit ? "border-gold" : own ? "border-accent/90" : "border-faint/70",
                     )}
                     style={{ left, top: coverTop + COVER, bottom: 22 + (solo ? 0 : 2) }}
                   />
@@ -309,8 +306,11 @@ export function BandChart({
                       if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
                     }}
                     onBlur={() => setPeek((p) => (p === a.id ? null : p))}
-                    aria-label={`${named}, ${a.year}${mine ? ", this album" : ""}${own ? ", in your library" : ", not in your library"}`}
-                    className="absolute -translate-x-1/2 rounded-[3px] overflow-hidden ring-1 ring-edge2 bg-raised hover:ring-accent/70"
+                    aria-label={`${named}, ${a.year}${lit ? ", playing" : ""}${own ? ", in your library" : ", not in your library"}`}
+                    className={cx(
+                      "absolute -translate-x-1/2 rounded-[3px] overflow-hidden bg-raised",
+                      lit ? "ring-2 ring-gold" : "ring-1 ring-edge2 hover:ring-accent/70",
+                    )}
                     style={{ left, top: coverTop, width: COVER, height: COVER }}
                   >
                     <ArtImage

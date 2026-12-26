@@ -21,7 +21,7 @@ import { LinerFind } from "@/components/liner/LinerFind";
 import { openLibraryAt, placeOf } from "@/display/libraryPlace";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
-import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
+import { useLinerSubject, type LinerSubject, type NowOn } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { linerPageOf, samePage, type LinerPage } from "@/components/liner/linerPage";
@@ -98,7 +98,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
-  const { subject, copy, finding } = useLinerSubject();
+  const { subject, copy, finding, now } = useLinerSubject();
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
@@ -189,7 +189,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       {subject && tab === "gallery" ? (
         <GalleryTab />
       ) : finding ? null : subject && tab !== "gallery" ? (
-        <Pages subject={subject} copy={copy} tab={tab} />
+        <Pages subject={subject} copy={copy} now={now} tab={tab} />
       ) : (
         <NothingToFollow />
       )}
@@ -282,10 +282,13 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
 function Pages({
   subject,
   copy,
+  now,
   tab,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** What the music is on, whatever the screen holds. */
+  now: NowOn;
   tab: Exclude<LinerTab, "gallery">;
 }): React.JSX.Element {
   // one settle for everything the screen asks the world (useSubjectSettled)
@@ -417,7 +420,7 @@ function Pages({
             (notesOn ? (
               <TheArtist
                 subject={subject}
-                copy={copy}
+                now={now}
                 settled={settled}
                 fallback={(name, unanswered) =>
                   name ? (

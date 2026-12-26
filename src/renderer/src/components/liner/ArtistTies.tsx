@@ -6,7 +6,7 @@ import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { ArtImage } from "@/components/media/ArtImage";
-import { LibraryMark } from "./LibraryMark";
+import { InLibrary } from "./LibraryMark";
 import { MoreLine } from "./MoreLine";
 import { cardsPerRow, tiesShown } from "./tiesRow";
 
@@ -20,8 +20,8 @@ export type TieCard = ArtistTie & { line?: string };
  * related (the face the same square either way, the cards the same gap apart). One row,
  * as many as fit the width, then "Show more" opens the rest wrapped beneath (TIES_SHOWN at most)
  * and "Show less" closes them, so the tab only ever scrolls up and down. The order is the
- * answer's (the library's first), and the library's carry its mark (LibraryMark), as their albums
- * do on the discography. A touch holds the screen on them: the library's by name, the rest by
+ * answer's (the library's first), and the library's say so under their names (InLibrary), as their
+ * albums do on the discography. A touch holds the screen on them: the library's by name, the rest by
  * their MusicBrainz id where known.
  */
 export function ArtistTies({
@@ -113,12 +113,7 @@ export function ArtistTies({
               beside ? "w-[244px] flex-row gap-3" : "w-[76px] flex-col gap-1.5",
             )}
           >
-            <TieFace
-              name={t.name}
-              image={t.image ?? null}
-              inLibrary={t.inLibrary}
-              namesake={t.namesake === true}
-            />
+            <TieFace name={t.name} image={t.image ?? null} namesake={t.namesake === true} />
             <span className={cx("flex min-w-0 flex-col gap-1", beside ? "flex-1 pt-1" : "w-full")}>
               <span
                 className={cx(
@@ -130,6 +125,7 @@ export function ArtistTies({
               >
                 {t.name}
               </span>
+              {t.inLibrary && <InLibrary />}
               {t.line && (
                 <span className="w-full text-[10.5px] leading-snug text-faint line-clamp-3">
                   {t.line}
@@ -161,16 +157,14 @@ const GAP_PX = 12;
 
 /** A related artist's face, the same square in every section (a wider card's too): the app's own
  *  photo of them where it has one (lib/artistPictures, asking nothing), else the picture their
- *  answer brought, else the artist icon; with the library mark on one the library has. */
+ *  answer brought, else the artist icon. */
 function TieFace({
   name,
   image,
-  inLibrary,
   namesake,
 }: {
   name: string;
   image: string | null;
-  inLibrary: boolean;
   /** Another act by the name of one in the library, whose photo the app keeps by that name: never
    *  worn here. */
   namesake: boolean;
@@ -190,7 +184,6 @@ function TieFace({
           </span>
         }
       />
-      {inLibrary && <LibraryMark />}
     </span>
   );
 }

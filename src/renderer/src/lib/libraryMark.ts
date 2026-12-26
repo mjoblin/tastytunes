@@ -1,7 +1,7 @@
 /**
- * THE LIBRARY MARK: what says a cover or an artist's face is in the library, every picture in its
- * full color either way (dimming the rest made the albums still to discover the dullest on the
- * page). The Library's own icon in a small dark disc at the picture's corner, never gold, which
+ * THE LIBRARY MARK: what says a cover with no title under it is in the library (one with a title says
+ * so in words, components/liner/LibraryMark InLibrary), every picture in its full color either way
+ * (dimming the rest made the albums still to discover the dullest on the page). The Library's own icon in a small dark disc at the picture's corner, never gold, which
  * means playing. Its shape and colors have one home here: the pages draw it as an element
  * (components/liner/LibraryMark), the Gallery's wall on its canvas (drawLibraryMark). It stands on
  * pictures, so its colors are the same in both themes.

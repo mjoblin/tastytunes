@@ -151,6 +151,10 @@ interface Found {
   copy: TrackOnCopy | null;
 }
 
+/** What the music is on, whatever the screen holds: the track playing, or the last one played (its
+ *  `playing` says which), and the library's copy of its album. */
+export type NowOn = Found;
+
 /** The titles the albums of these names may be under in a library: each as it is, and without the
  *  disc a playing file's own tags add (copiesOfTrack asks for both). */
 const titlesOf = (albums: ReadonlyArray<string | null | undefined>): string[] =>
@@ -199,6 +203,7 @@ export function useLinerSubject(
 ): Found & {
   /** A second screen's app is still being asked for the album's tracks, and nothing showed before. */
   finding: boolean;
+  now: NowOn;
 } {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
@@ -304,7 +309,8 @@ export function useLinerSubject(
       held && !heldPlaying ? { subject: held, copy: heldCopy } : { subject, copy: playingCopy },
     [held, heldPlaying, heldCopy, subject, playingCopy],
   );
-  return useOnceFound(found, ready);
+  const nowOn = useMemo((): NowOn => ({ subject, copy: playingCopy }), [subject, playingCopy]);
+  return { ...useOnceFound(found, ready), now: nowOn };
 }
 
 /** The library's copy of what the screen holds on: an album by its page's node, a track on the copy

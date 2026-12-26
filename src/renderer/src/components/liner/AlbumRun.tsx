@@ -392,9 +392,9 @@ function Cover({
 
 /** This album in the run: by its release group, else the library copy the run names, else its
  *  title as the run spells it: the one album of that title, or of several the one of its year, and
- *  none when neither tells (the first of Weezer's "Weezer" was marked whichever was playing). The
- *  Artist tab asks it too (WrittenNotes TheArtist), with no notes of the album, by the copy, the
- *  title and the year the screen has. */
+ *  none when neither tells (the first of Weezer's "Weezer" was marked whichever was playing). Which
+ *  album is playing asks it too (playingAlbum), with no notes of the album, by the title and the
+ *  year the copy playing has. */
 export function thisOne(
   albums: readonly ArtistAlbum[],
   info: AlbumInfo | null,
