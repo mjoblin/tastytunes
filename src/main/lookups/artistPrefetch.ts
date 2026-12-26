@@ -9,6 +9,7 @@ import {
   fetchArtistInfo,
   knowsArtist,
 } from "./artistInfo";
+import { summariesRead } from "./releaseAnswers";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -20,7 +21,8 @@ import { nameKey } from "@shared/keys";
  * and the covers on screen, with a pause between artists: a
  * first pass over 500 artists takes about 40 minutes, once. Only with the artist lookups on,
  * checked before every artist; an artist already asked about is skipped (a settled answer, a
- * photo or none, is never asked again); and the pass stops short of the cache's
+ * photo or none, is never asked again, unless the library's albums say the name is someone else's:
+ * lookups/libraryArtist); and the pass stops short of the cache's
  * cap, so a very large library never pushes out its own photos. A pass runs a while after launch
  * and again a minute after the indexes change, so an artist added later is fetched too. Nothing
  * on screen changes: a row keeps the picture it drew for the session, and the photo is there the
@@ -127,6 +129,8 @@ async function pass(): Promise<void> {
   try {
     wasOff = !getSettings().artistInfo;
     if (wasOff) return;
+    // whose each matched album is, read before any name is measured by it (lookups/libraryArtist)
+    await summariesRead();
     let names: string[];
     try {
       names = prefetchOrder((await listeningRecord.readAll()).events, mediaIndex.pools());

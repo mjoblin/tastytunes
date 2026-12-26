@@ -17,14 +17,36 @@ import { matchOf, type MatchCopy } from "../data/albumMatches";
 /** The most answers kept: a library of more albums than this asks again by id for the oldest. */
 const RELEASES_MAX = 5000;
 
+/** An artist of a release: their MusicBrainz id and name, and the name the release credits them
+ *  under where that isn't theirs (an old record of someone who took another name since). */
+export interface ReleaseArtist {
+  id: string;
+  name: string;
+  as?: string;
+}
+
 /** What the store's index holds of each answer, read without opening its file: its track count,
- *  title and release group (the group from 0.18.0's step 4; a summary made before lacks it, and
- *  is remade from its file in the background the first time a group is asked for). */
+ *  title, release group and artists (the group from 0.18.0's step 4, the artists from 0.20.0; a
+ *  summary made before lacks them, and is remade from its file in the background the first time one
+ *  is asked for). */
 interface ReleaseSummary {
   tracks: number;
   title: string;
   group?: string | null;
+  artists?: ReleaseArtist[];
 }
+
+/** Whose release an answer says it is. */
+const artistsIn = (r: MbReleaseAnswer): ReleaseArtist[] =>
+  (r["artist-credit"] ?? []).flatMap((c) => {
+    const { id, name } = c.artist ?? {};
+    if (!id || !name) return [];
+    return [{ id, name, ...(c.name && c.name !== name ? { as: c.name } : {}) }];
+  });
+
+/** A summary made before the index held everything it does now. */
+const summaryBehind = (s: ReleaseSummary): boolean =>
+  s.group === undefined || s.artists === undefined;
 
 const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
   dir: () => join(app.getPath("userData"), "cache"),
@@ -35,6 +57,7 @@ const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
     tracks: releaseTracks(r).length,
     title: r.title ?? "",
     group: r["release-group"]?.id ?? null,
+    artists: artistsIn(r),
   }),
 });
 /** The last few answers read, parsed: opening the Album tab reads one release for its record,
@@ -95,7 +118,7 @@ export function keptGroupOf(id: string): string | null {
   const s = store.peekSummary(id);
   if (!s) return null;
   if (s.group !== undefined) return s.group;
-  void store.refreshSummaries((x) => x.group === undefined);
+  void summariesRead();
   return store.get(id)?.["release-group"]?.id ?? null;
 }
 
@@ -104,6 +127,25 @@ export function keptGroupOf(id: string): string | null {
 export function matchedGroupOf(copy: MatchCopy): string | null {
   const release = matchOf(copy)?.release;
   return release ? keptGroupOf(release) : null;
+}
+
+/** Remakes the index's summaries made before it held everything it does now, a few files a tick;
+ *  settled once they are (at once when none are behind). */
+export const summariesRead = (): Promise<unknown> => store.refreshSummaries(summaryBehind);
+
+/** A copy's matched release and whose it is, asking nothing; null when it has no release (yet), or
+ *  the release's answer isn't kept. From the store's index alone: every artist in the library is
+ *  asked about at once (artistPrefetch), and a file opened for each album held the app up. One whose
+ *  summary is from before says nothing until it is remade, which this starts. */
+export function matchedArtistsOf(
+  copy: MatchCopy,
+): { release: string; artists: ReleaseArtist[] } | null {
+  const release = matchOf(copy)?.release;
+  const s = release ? store.peekSummary(release) : undefined;
+  if (!release || !s) return null;
+  if (s.artists) return { release, artists: s.artists };
+  void summariesRead();
+  return null;
 }
 
 /** Whether a release's answer is kept, asking and opening nothing. */

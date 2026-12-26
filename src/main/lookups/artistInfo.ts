@@ -29,6 +29,7 @@ import type { CreditArtist } from "@shared/model";
 import { mbIdIn } from "@shared/mbid";
 import { albumIsLeads } from "./albumInfo";
 import { creditParts } from "./leadCredit";
+import { artistByAlbums } from "./libraryArtist";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
 // ahead since 0.13.0 (artistPrefetch), so the cap is a large library's artists rather than a
@@ -53,6 +54,7 @@ const matchChecked = new DiskCache<number>("artistMatchChecked", CACHE_MAX);
 /** MusicBrainz's artist answer, the parts read: its type, life-span and begin-area, and its
  *  relations (the url ones, and with artist-rels its members). */
 interface MbArtistAnswer {
+  id?: string;
   /** Their name as MusicBrainz writes it. */
   name?: string;
   type?: string;
@@ -220,11 +222,21 @@ async function lookUpArtist(
   // when someone looks (toppedUp). The background pass never reaches a held answer (it skips
   // the artists it knows), so it asks nothing more.
   let stale: ArtistInfo | null = null;
+  // THE ALBUMS SAY WHO (0.20.0, lookups/libraryArtist): where the library's albums under the name are
+  // matched to one artist's releases, that is who it means, with no search; a saved answer of another
+  // artist's gives way to theirs, on whichever look or pass comes first after an album says so
+  const byAlbums = mbid ? null : matchByAlbums(artist);
   // a match the check below has asked already, which the lookup then takes as its own
   let asked: Matched | null = null;
+  // the saved answer the albums disagree with (null a saved nobody); undefined for none
+  let doubted: ArtistInfo | null | undefined;
   if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
-    if (!mbid && matchChecked.get(key) !== MATCH_RULE) {
+    if (byAlbums && !isHeldAs(hit, byAlbums)) {
+      asked = byAlbums;
+      doubted = hit;
+    } else if (byAlbums) matchChecked.set(key, MATCH_RULE);
+    else if (!mbid && matchChecked.get(key) !== MATCH_RULE) {
       // someone looking waits for the check a moment at most (CHECK_WAIT_MS): a slow or refusing
       // MusicBrainz shows the saved answer as before, the check finishing behind it and kept if it
       // agrees, else asked again on the next look
@@ -238,10 +250,9 @@ async function lookUpArtist(
         });
       else if (verdict === "same") matchChecked.set(key, MATCH_RULE);
       else if (verdict !== "unsure") {
-        // another artist, or someone where nobody was: looked up afresh, the held words not kept,
-        // and the logo's verdict filed under the name let go with them
+        // another artist, or someone where nobody was: looked up afresh, the held words not kept
         asked = verdict;
-        void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
+        letGoOf(artist);
       }
       // unsure (a search that failed): the answer stays as it is, checked on a later ask
     }
@@ -264,7 +275,7 @@ async function lookUpArtist(
   // by their id, no search: the artist named, whatever else carries the name
   const found: Matched | "failed" = mbid
     ? { match: { id: mbid, name: artist, score: 100 }, byAlias: false, settled: true }
-    : (asked ?? (await matchOf(artist, ask)));
+    : (asked ?? byAlbums ?? (await matchOf(artist, ask)));
   if (found === "failed") {
     // couldn't even search: nothing new to show or remember (what was held, if anything)
     return stale ?? undefined;
@@ -292,6 +303,16 @@ async function lookUpArtist(
       definitive = false; // summary state unknown — show the partial, retry later
     } else {
       const body = lookupGot.body as MbArtistAnswer;
+      // one artist under two ids (MusicBrainz joins entries, and answers the old id with the one it
+      // went into): the saved answer was theirs all along, and stays, words and photo
+      // (decisions/0013), under the id the albums have
+      if (doubted && body.id && body.id === mbIdIn(doubted.musicbrainzUrl, "artist")) {
+        const kept = { ...doubted, musicbrainzUrl };
+        cache.set(key, kept);
+        matchChecked.set(key, MATCH_RULE);
+        return kept;
+      }
+      if (doubted !== undefined) letGoOf(artist);
       // BY THEIR ID, THEIR NAME IS MUSICBRAINZ'S (0.18.0): the asker's name stood in for the search,
       // and kept under the id it titled the person with a credit's own spelling (or any words a
       // second screen sent) for every later visit
@@ -391,11 +412,37 @@ async function checkedMatch(
   return found.match.id === mbIdIn(held.musicbrainzUrl, "artist") ? "same" : found;
 }
 
-/** Whether a saved answer's match is still to be checked (MATCH_RULE): the background pass checks
- *  these as it goes, as well as asking the artists it doesn't know. */
+/** Who the library's albums say the name is (lookups/libraryArtist), as a match; null when they don't
+ *  say. */
+function matchByAlbums(artist: string): Matched | null {
+  const who = artistByAlbums(artist);
+  if (!who) return null;
+  const match: MbArtistHit = { ...who, score: 100 };
+  // an artist filed under another name since keeps the name asked for, as by an alias
+  return { match, byAlias: !isNamed(match, artist), settled: true };
+}
+
+/** Whether a saved answer is the matched artist's. */
+const isHeldAs = (held: ArtistInfo | null, found: Matched): boolean =>
+  held != null && mbIdIn(held.musicbrainzUrl, "artist") === found.match?.id;
+
+/** What else was saved under a name that turned out to be another artist's: the logo's verdict, and
+ *  the photos offered from Commons. */
+function letGoOf(artist: string): void {
+  void import("./artistLogo").then((m) => m.forgetArtistLogo(artist));
+  void import("./commons").then((m) => m.forgetCommonsPhotos(artist));
+}
+
+/** Whether a saved answer's match is still to be checked: never since the rule (MATCH_RULE), or the
+ *  library's albums under the name are now another artist's. The background pass checks these as it
+ *  goes, as well as asking the artists it doesn't know. */
 export function artistMatchUnchecked(artist: string): boolean {
   const key = nameKey(artist);
-  return !!key && cache.has(key) && matchChecked.get(key) !== MATCH_RULE;
+  if (!key || !cache.has(key)) return false;
+  const byAlbums = matchByAlbums(artist);
+  return byAlbums
+    ? !isHeldAs(cache.get(key) ?? null, byAlbums)
+    : matchChecked.get(key) !== MATCH_RULE;
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's

@@ -81,6 +81,11 @@ async function categoryOf(articleTitle: string): Promise<string | null | false> 
   return entity ? commonsCategoryOf(entity) : null;
 }
 
+/** Forgets a name's photos: they were another artist's of the name (artistInfo letGoOf). */
+export function forgetCommonsPhotos(artist: string): void {
+  cache.delete(nameKey(artist));
+}
+
 /** The photos in an artist's Commons category, each with its size; empty with none found. */
 export async function fetchCommonsPhotos(artist: string): Promise<PictureOffer[]> {
   const key = nameKey(artist);

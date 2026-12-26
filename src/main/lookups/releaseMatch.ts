@@ -51,6 +51,8 @@ export interface MbReleaseAnswer {
   /** What the request that answered it asked for (RELEASE_READ), marked as it was asked. */
   ttRead?: number;
   title?: string;
+  /** Whose release it is: each artist, and the name it credits them under. */
+  "artist-credit"?: Array<{ name?: string; artist?: { id?: string; name?: string } }>;
   status?: string | null;
   date?: string | null;
   country?: string | null;

@@ -211,7 +211,7 @@ describe("the credits index", () => {
     matched(namesake, {
       ...answer(3, []),
       "artist-credit": [{ name: "Andy Wallace", artist: { id: rid(950), name: "Andy Wallace" } }],
-    } as unknown as MbReleaseAnswer);
+    });
     const pools: MediaIndexPools[] = [
       { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [buckley, namesake] },
     ];

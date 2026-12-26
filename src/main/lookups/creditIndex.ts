@@ -81,10 +81,7 @@ export function creditsOf(answer: MbReleaseAnswer): Credit[] {
 
 /** The release's own artists' MusicBrainz ids (its artist credit). */
 export function artistIdsOf(answer: MbReleaseAnswer): string[] {
-  const credit = (answer as { "artist-credit"?: Array<{ artist?: { id?: string } }> })[
-    "artist-credit"
-  ];
-  return (credit ?? []).flatMap((c) => (c.artist?.id ? [c.artist.id] : []));
+  return (answer["artist-credit"] ?? []).flatMap((c) => (c.artist?.id ? [c.artist.id] : []));
 }
 
 /** A copy in the index: its album, who is credited on it, and whose it is by MusicBrainz's ids. */
