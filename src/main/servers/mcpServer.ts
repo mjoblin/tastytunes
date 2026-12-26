@@ -286,7 +286,13 @@ export class McpBridge {
     res: ServerResponse,
     bind: McpSettings["bind"],
   ): Promise<void> {
-    const url = new URL(req.url ?? "/", "http://internal");
+    // an address that is no URL ("//") is answered too: thrown here, the request was left waiting
+    const base = "http://internal";
+    if (!URL.canParse(req.url ?? "/", base)) {
+      res.writeHead(400).end();
+      return;
+    }
+    const url = new URL(req.url ?? "/", base);
     if (url.pathname !== "/mcp") {
       res.writeHead(404).end();
       return;

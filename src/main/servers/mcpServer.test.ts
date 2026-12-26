@@ -180,3 +180,21 @@ describe("a sleep timer an agent armed on another streamer", () => {
     expect(remoteStreamers.hosts()).toEqual(["192.168.1.30"]);
   });
 });
+
+describe("a request to the agents' server", () => {
+  /** The status one is answered with. */
+  async function answer(url: string): Promise<number[]> {
+    const { b } = bridge();
+    const statuses: number[] = [];
+    const res = { writeHead: (n: number) => (statuses.push(n), res), end: () => res };
+    const req = { url, method: "GET", headers: { host: "192.168.1.7:8765" }, socket: {} };
+    type Route = (req: unknown, res: unknown, bind: string) => Promise<void>;
+    await (b as unknown as { route: Route }).route(req, res, "lan");
+    return statuses;
+  }
+
+  it("is refused, not left waiting, when its address is no address", async () => {
+    expect(await answer("//")).toEqual([400]);
+    expect(await answer("/elsewhere")).toEqual([404]);
+  });
+});
