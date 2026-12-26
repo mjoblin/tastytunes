@@ -16,7 +16,7 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   id: "lbToken",
   title: "ListenBrainz token",
   noun: "token",
-  what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can add what you play to it.",
+  what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can add what you play to it, and Liner Notes lists an artist's most-played songs.",
   getStep:
     "Sign in with a free MetaBrainz account, or sign up for one there, then copy your user token. If your account is new, verify your email too, or nothing you play will be logged.",
   getLabel: "Open listenbrainz.org",
@@ -93,7 +93,7 @@ export function useLbToken(): LbToken {
   }, [saved, stored?.ends]);
 
   const status = !saved
-    ? "Your user token from listenbrainz.org, for scrobbling what you play to your account."
+    ? "Your user token from listenbrainz.org, for scrobbling what you play to your account and for an artist's most-played songs in Liner Notes."
     : tokenStatus === "checking" || tokenStatus === "idle"
       ? "Checking token…"
       : tokenStatus === null

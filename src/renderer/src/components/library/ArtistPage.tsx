@@ -10,15 +10,17 @@ import {
 import { ArtistHeader } from "@/components/library/ArtistHeader";
 import { ContainerCard, ContainerRow, TrackRow } from "@/components/library/LibraryCards";
 import { useLensIndex } from "@/components/library/lenses/useLensIndex";
+import { useAlbumKinds } from "@/components/library/useAlbumKinds";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import {
+  albumRuns,
   COPY_BADGE_TIP,
   nodeKey,
   orderArtistAlbums,
   type LensActions,
 } from "@/components/library/lenses/lensShared";
 import { SortChip } from "@/components/controls/SortChip";
-import { GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
+import { cardsHeading, GAP_WITHIN, listHeading } from "@/components/chrome/Chrome";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { useStore } from "@/store";
 import {
@@ -38,13 +40,16 @@ const ALBUM_SORTS: Array<{ value: AppSettings["artistPageSort"]; label: string }
   { value: "title", label: "Title" },
 ];
 
+const NO_ALBUMS: MediaNode[] = [];
+
 /**
  * THE ARTIST PAGE (the Albums lens reaches an album page, so the Artists lens reaches an artist
  * page, the app's own). One page per artist, the same on every server: built from the indexes
  * as the Artists lens is (its artist, its albums newest first, its credited tracks), never from
  * a server's folder, whose contents each server decides. It sits over the Artists lens (the
  * lens's columns are untouched): the header (ArtistHeader), the artist's albums as the
- * Library's cards or rows, then APPEARS ON, their tracks on other artists' albums, and TRACKS,
+ * Library's cards or rows, the live ones and the compilations in runs of their own (0.20.0,
+ * albumRuns), then APPEARS ON, their tracks on other artists' albums, and TRACKS,
  * their loose ones, as the lens's track rows with its selection. No link to the server's own
  * folder for the artist (to the reader it would be effectively the same page): on Asset it
  * holds the same albums, on MinimServer its sub-indexes group them again, and browsing the
@@ -83,6 +88,9 @@ export function ArtistPage({
     () => orderArtistAlbums(artist?.albums ?? [], sort, reversed),
     [artist, sort, reversed],
   );
+  // split into Albums, Live and Compilations, where the app knows of more than the one
+  const kinds = useAlbumKinds(name, artist?.albums ?? NO_ALBUMS);
+  const runs = useMemo(() => kinds && albumRuns(albums, kinds), [albums, kinds]);
   // their tracks beyond their own albums: APPEARS ON, a credit on another artist's album (by
   // title, on its server), then TRACKS, the loose ones that belong to no album. One list, one
   // selection, two labelled runs
@@ -111,7 +119,7 @@ export function ArtistPage({
           {/* the albums' heading, and their order at its right (0.13.0-rc.4: the order was
               there, unseen, behind each card's cut-off year) */}
           <div className="flex items-end justify-between gap-3 px-1 pt-2" data-artist-albums-head>
-            <div className="microlabel pb-0.5">Albums</div>
+            <div className="microlabel pb-0.5">{runs?.[0]?.label ?? "Albums"}</div>
             <div className={`flex items-center ${GAP_WITHIN}`}>
               <ViewOptions kind="artistPage" />
               <SortChip
@@ -126,73 +134,80 @@ export function ArtistPage({
               />
             </div>
           </div>
-          {/* FROM THE KEYBOARD (0.14.0): the albums one Tab stop, each run of tracks
+          {runs?.map((run, ri) => (
+            <div key={run.label} data-artist-album-run={run.label}>
+              {/* the first run's heading is the row above, with the page's controls */}
+              {ri > 0 && <div className={cardsHeading("next")}>{run.label}</div>}
+              {/* FROM THE KEYBOARD (0.14.0): the albums one Tab stop, each run of tracks
               another; Enter opens an album or plays a track, as their clicks do */}
-          <KeyedList
-            label="Albums"
-            grid={cards}
-            count={albums.length}
-            onEnter={(i) => {
-              const n = albums[i];
-              if (n) onOpenAlbum(n);
-            }}
-            onMenu={(i, el) => {
-              const n = albums[i];
-              if (n) actions.openMenu(n, keyedEvent(el));
-            }}
-            // the same 8px under the heading's controls in both views: a hovered row's highlight
-            // had met the buttons above it
-            className={cx("pt-2", !cards && "divide-y divide-edge/50 -mx-3")}
-            style={
-              cards
-                ? {
-                    display: "grid",
-                    gridTemplateColumns: fillRows
-                      ? `repeat(auto-fill, minmax(${cardSize}px, 1fr))`
-                      : `repeat(auto-fill, ${cardSize}px)`,
-                    gap: cardGap,
-                  }
-                : undefined
-            }
-          >
-            {(item) =>
-              albums.map((node, ai) => {
-                const common = {
-                  node,
-                  item: item(ai),
-                  playing: actions.isPlayingAlbum(node),
-                  menuOpen: actions.menuNodeId === node.id,
-                  favorited: actions.nodeFavorited(node),
-                  onHeart: () => actions.heartNode(node),
-                  onEnter: () => onOpenAlbum(node),
-                  onMenu: (e: React.MouseEvent) => actions.openMenu(node, e),
-                  onNavDrag: (e: React.PointerEvent) => actions.dragAlbum([node], e, node.title),
-                  // which copy, only when there is another (the same albums on a media server and
-                  // on the streamer's drive; a user's two editions of one album on one server),
-                  // the Albums lens's rule; an album with no other copy shows none, its year not
-                  // squeezed by a chip that says nothing
-                  badge: index.copyBadge(node, { formatShown: cards && detailsOf != null }),
-                  badgeTip: COPY_BADGE_TIP,
-                };
-                return cards ? (
-                  <ContainerCard
-                    key={nodeKey(node)}
-                    {...common}
-                    // the page is the artist's: a card says its year, the order's key, whole
-                    subtitle={node.year ?? ""}
-                    details={detailsOf?.(node)}
-                    onPlay={(el) => void actions.playContainer(node, el)}
-                  />
-                ) : (
-                  <ContainerRow
-                    key={nodeKey(node)}
-                    {...common}
-                    length={albumSecs(index.tracksOf(node))}
-                  />
-                );
-              })
-            }
-          </KeyedList>
+              <KeyedList
+                label={run.label}
+                grid={cards}
+                count={run.albums.length}
+                onEnter={(i) => {
+                  const n = run.albums[i];
+                  if (n) onOpenAlbum(n);
+                }}
+                onMenu={(i, el) => {
+                  const n = run.albums[i];
+                  if (n) actions.openMenu(n, keyedEvent(el));
+                }}
+                // the same 8px under the heading's controls in both views: a hovered row's highlight
+                // had met the buttons above it
+                className={cx("pt-2", !cards && "divide-y divide-edge/50 -mx-3")}
+                style={
+                  cards
+                    ? {
+                        display: "grid",
+                        gridTemplateColumns: fillRows
+                          ? `repeat(auto-fill, minmax(${cardSize}px, 1fr))`
+                          : `repeat(auto-fill, ${cardSize}px)`,
+                        gap: cardGap,
+                      }
+                    : undefined
+                }
+              >
+                {(item) =>
+                  run.albums.map((node, ai) => {
+                    const common = {
+                      node,
+                      item: item(ai),
+                      playing: actions.isPlayingAlbum(node),
+                      menuOpen: actions.menuNodeId === node.id,
+                      favorited: actions.nodeFavorited(node),
+                      onHeart: () => actions.heartNode(node),
+                      onEnter: () => onOpenAlbum(node),
+                      onMenu: (e: React.MouseEvent) => actions.openMenu(node, e),
+                      onNavDrag: (e: React.PointerEvent) =>
+                        actions.dragAlbum([node], e, node.title),
+                      // which copy, only when there is another (the same albums on a media server and
+                      // on the streamer's drive; a user's two editions of one album on one server),
+                      // the Albums lens's rule; an album with no other copy shows none, its year not
+                      // squeezed by a chip that says nothing
+                      badge: index.copyBadge(node, { formatShown: cards && detailsOf != null }),
+                      badgeTip: COPY_BADGE_TIP,
+                    };
+                    return cards ? (
+                      <ContainerCard
+                        key={nodeKey(node)}
+                        {...common}
+                        // the page is the artist's: a card says its year, the order's key, whole
+                        subtitle={node.year ?? ""}
+                        details={detailsOf?.(node)}
+                        onPlay={(el) => void actions.playContainer(node, el)}
+                      />
+                    ) : (
+                      <ContainerRow
+                        key={nodeKey(node)}
+                        {...common}
+                        length={albumSecs(index.tracksOf(node))}
+                      />
+                    );
+                  })
+                }
+              </KeyedList>
+            </div>
+          ))}
         </>
       )}
       {others.length > 0 && (

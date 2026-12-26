@@ -4,14 +4,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { albumCopyOf, type MediaIndexPools, type MediaNode } from "@shared/model";
 import type { Fetched } from "./mb";
 import {
-  albumKind,
   albumSingles,
   artistAlbums,
   groupRows,
   libraryArtistIs,
   libraryCopies,
+  libraryKinds,
   libraryNameOf,
 } from "./artistAlbums";
+import { albumKind } from "./releaseAnswers";
 
 // An artist's albums and which the library has: the listing read in order, a copy known by its
 // matched release's group (so a title MusicBrainz spells otherwise is still the one you have), a
@@ -407,5 +408,48 @@ describe("the library's artist of a name, measured against a person held by id",
     const unsaid = { ...deps, groupOf: () => null };
     expect((await artistAlbums("John Doe", unsaid))?.[0].copy?.id).toBe("n1");
     expect(await libraryArtistIs("John Doe", id(600), unsaid)).toBeNull();
+  });
+});
+
+describe("what kind each of an artist's albums in the library is", () => {
+  const copied = (title: string, key: string): MediaNode =>
+    node({ id: key, title, copy: { key, tracks: 10, secs: 2400 } });
+  const pool = (...albums: MediaNode[]): MediaIndexPools => ({
+    udn: "u",
+    serverName: "S",
+    albums,
+    artists: [],
+    tracks: [],
+  });
+  const row = (n: number, title: string, kind: "studio" | "live" | "compilation") => ({
+    id: `g${n}`,
+    title,
+    date: null,
+    kind,
+    note: null,
+  });
+  it("is its matched release's, else its title's in the kept listing, else not said", () => {
+    const pools = [
+      pool(
+        copied("Parklife", "a"),
+        copied("Live at Wembley", "b"),
+        copied("The Best Of", "c"),
+        copied("Home Tapes", "d"),
+        copied("Midlife", "z"),
+      ),
+    ];
+    const rows = [row(1, "The Best Of", "compilation"), row(2, "Live at Wembley", "studio")];
+    const matched = (c: { key: string }) =>
+      c.key === "a" ? "studio" : c.key === "b" ? "live" : null;
+    expect(libraryKinds(new Set(["a", "b", "c", "d"]), pools, rows, matched)).toEqual({
+      a: "studio",
+      // its release's word stands over a same-named album in the listing
+      b: "live",
+      c: "compilation",
+    });
+  });
+  it("is not said by a title two kinds of album share", () => {
+    const rows = [row(1, "Blur", "studio"), row(2, "Blur", "live")];
+    expect(libraryKinds(new Set(["a"]), [pool(copied("Blur", "a"))], rows, () => null)).toEqual({});
   });
 });

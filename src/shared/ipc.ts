@@ -37,6 +37,7 @@ import type {
 } from "./smoip";
 import type { DisplayScreens } from "./displayControl";
 import type {
+  AlbumKind,
   AlbumInfo,
   NotesUnanswered,
   AppSettings,
@@ -84,6 +85,7 @@ import type {
   RecentTrack,
   SleepTimer,
   TrackInfo,
+  TopSong,
   TrackInfoQuery,
   AlbumRecord,
   DiscogsPressing,
@@ -93,6 +95,7 @@ import type {
   AlbumVersions,
   AlbumOfGroup,
   ArtistAlbum,
+  NewRelease,
   NewReleases,
   ReleasesBy,
   ReleasesSpan,
@@ -628,12 +631,23 @@ export interface TastyTunesApi {
   /** The popular artists' alone, which say nothing of who is asking: what a second screen the owner
    *  hasn't allowed is shown. */
   popularReleases(span?: ReleasesSpan | null): Promise<NewReleases | NotesUnanswered | null>;
+  /** What kind each of an artist's albums in the library is, by its copy's key, from what is already
+   *  known (their matched releases, the artist's kept listing), asking nothing; empty with Liner
+   *  notes off, and without the ones nothing is known of. */
+  albumKinds(artist: string, copies: string[]): Promise<Record<string, AlbumKind>>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
+  /** The artist's most-played songs as ListenBrainz counts everyone's plays (by their MusicBrainz
+   *  id, with the listener's own token), each with the library's copy; null with Liner notes off, no
+   *  token saved, no id or no answer. */
+  artistTopSongs(name: string, mbid?: string | null): Promise<TopSong[] | null>;
+  /** The artist's own new releases: what is out in the last 30 days and what is coming, the soonest
+   *  first; null with New releases or Liner notes off, or none answered. */
+  artistReleases(name: string, mbid?: string | null): Promise<NewRelease[] | null>;
   /** The other bands a band's members are or were in, or a person's own (MusicBrainz, a request a
    *  member), the library's first, with their pictures; incomplete where a member went unanswered.
    *  Null with Liner notes off, or none on record. */
@@ -978,8 +992,11 @@ export const IPC = {
   artistAlbums: "tt:artistAlbums",
   newReleases: "tt:newReleases",
   popularReleases: "tt:popularReleases",
+  albumKinds: "tt:albumKinds",
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
+  artistTopSongs: "tt:artistTopSongs",
+  artistReleases: "tt:artistReleases",
   memberBands: "tt:memberBands",
   songCovers: "tt:songCovers",
   creditArtist: "tt:creditArtist",

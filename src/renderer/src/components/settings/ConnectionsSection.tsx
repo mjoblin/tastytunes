@@ -35,9 +35,9 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
           </span>
           <span>
             Keys from these services add many more artist logos and photos, an edition&apos;s
-            details on the Liner Notes screen, and scrobbling to ListenBrainz. If you add only one,
-            make it fanart.tv&apos;s, since its pictures are shown in the most places. An account at
-            each is free.
+            details and an artist&apos;s most-played songs on the Liner Notes screen, and scrobbling
+            to ListenBrainz. If you add only one, make it fanart.tv&apos;s, since its pictures are
+            shown in the most places. An account at each is free.
           </span>
         </p>
         <FanartKeyRow lookups={settings.artistInfo} />
@@ -62,7 +62,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="Liner notes"
-          hint="Displays the Liner Notes screen, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist and album in your library), the codes in your files' tags, and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons, and artists' MusicBrainz IDs to ListenBrainz."
+          hint="Displays the Liner Notes screen, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist and album in your library), the codes in your files' tags, and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons, and artists' MusicBrainz IDs to ListenBrainz, with your token if you've added one."
           checked={settings.artistInfo}
           onChange={(artistInfo) => void save({ artistInfo })}
         />
@@ -76,7 +76,7 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
 
         <Toggle
           label="New releases"
-          hint="Displays new and upcoming albums in the Library, by the artists you play or the most popular ones. Gets the lists from ListenBrainz and compares them on your computer, so what you play isn't sent."
+          hint="Displays new and upcoming albums in the Library, by the artists you play or the most popular ones, and an artist's own in Liner Notes. Gets the lists from ListenBrainz and compares them on your computer, so what you play isn't sent."
           checked={settings.newReleases}
           onChange={(newReleases) => void save({ newReleases })}
         />

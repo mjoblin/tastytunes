@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { app } from "electron";
+import type { AlbumKind } from "@shared/model";
 import { EntryStore } from "./entryStore";
 import { registerCache } from "./diskCache";
 import { MB, mbFetch } from "./mb";
@@ -26,14 +27,26 @@ export interface ReleaseArtist {
 }
 
 /** What the store's index holds of each answer, read without opening its file: its track count,
- *  title, release group and artists (the group from 0.18.0's step 4, the artists from 0.20.0; a
- *  summary made before lacks them, and is remade from its file in the background the first time one
- *  is asked for). */
+ *  title, release group, artists and the album's kind by its group's secondary types (the group
+ *  from 0.18.0's step 4, the artists and the kind from 0.20.0; a summary made before lacks them, and
+ *  is remade from its file in the background the first time one is asked for). */
 interface ReleaseSummary {
   tracks: number;
   title: string;
   group?: string | null;
   artists?: ReleaseArtist[];
+  kind?: AlbumKind;
+}
+
+/** An album's kind by MusicBrainz's secondary types: none is a studio album, and live counts
+ *  first (a live compilation is live), then a compilation, then a demo. */
+export function albumKind(secondary: readonly string[] | null | undefined): AlbumKind {
+  const types = (secondary ?? []).map((t) => t.toLowerCase());
+  if (types.length === 0) return "studio";
+  if (types.includes("live")) return "live";
+  if (types.includes("compilation")) return "compilation";
+  if (types.includes("demo")) return "demo";
+  return "other";
 }
 
 /** Whose release an answer says it is. */
@@ -46,7 +59,7 @@ const artistsIn = (r: MbReleaseAnswer): ReleaseArtist[] =>
 
 /** A summary made before the index held everything it does now. */
 const summaryBehind = (s: ReleaseSummary): boolean =>
-  s.group === undefined || s.artists === undefined;
+  s.group === undefined || s.artists === undefined || s.kind === undefined;
 
 const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
   dir: () => join(app.getPath("userData"), "cache"),
@@ -58,6 +71,7 @@ const store = new EntryStore<MbReleaseAnswer, ReleaseSummary>({
     title: r.title ?? "",
     group: r["release-group"]?.id ?? null,
     artists: artistsIn(r),
+    kind: albumKind(r["release-group"]?.["secondary-types"]),
   }),
 });
 /** The last few answers read, parsed: opening the Album tab reads one release for its record,
@@ -127,6 +141,17 @@ export function keptGroupOf(id: string): string | null {
 export function matchedGroupOf(copy: MatchCopy): string | null {
   const release = matchOf(copy)?.release;
   return release ? keptGroupOf(release) : null;
+}
+
+/** A copy's matched release's kind of album, asking and opening nothing; null when it has no release
+ *  (yet), its answer isn't kept, or its summary is from before the index held kinds (its remaking
+ *  started here). */
+export function matchedKindOf(copy: MatchCopy): AlbumKind | null {
+  const release = matchOf(copy)?.release;
+  const s = release ? store.peekSummary(release) : undefined;
+  if (!s) return null;
+  if (s.kind === undefined) void summariesRead();
+  return s.kind ?? null;
 }
 
 /** Remakes the index's summaries made before it held everything it does now, a few files a tick;

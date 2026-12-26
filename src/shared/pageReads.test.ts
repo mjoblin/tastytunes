@@ -118,6 +118,8 @@ describe("a page read's arguments", () => {
         "radioTop",
         "memberBands",
         "similarArtists",
+        "artistTopSongs",
+        "artistReleases",
         "songCovers",
         "soundsLike",
         "trackLineage",

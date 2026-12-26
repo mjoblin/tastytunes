@@ -50,6 +50,9 @@ const COMING_DAYS = 90;
  *  each as it is asked, six to nine seconds with three going (measured). */
 const MONTHS_AT_ONCE = 3;
 const LIST_TIMEOUT_MS = 60_000;
+/** How many days the two lists asked every day stand, and how old one may be to show while it is
+ *  asked again. */
+const LISTS_STAND = { fresh: 1, usable: 7 };
 /** With this many by the artists played most, they are what an ask that left it open gets; with
  *  fewer (someone new here) the popular ones. */
 const ENOUGH = 4;
@@ -333,10 +336,9 @@ export async function newReleases(
     deps.ask ?? ((url: string) => getJson("listenbrainz", url, undefined, LIST_TIMEOUT_MS));
   const now = deps.now ?? Date.now();
   const span = deps.span ?? "month";
-  const days = { fresh: 1, usable: 7 };
   const [out, coming, older] = await Promise.all([
-    listed(lists, "out", listUrl(OUT_DAYS, false), releasesIn, days, ask),
-    listed(lists, "coming", listUrl(COMING_DAYS, true), releasesIn, days, ask),
+    listed(lists, "out", listUrl(OUT_DAYS, false), releasesIn, LISTS_STAND, ask),
+    listed(lists, "coming", listUrl(COMING_DAYS, true), releasesIn, LISTS_STAND, ask),
     olderMonths(span, now, ask),
   ]);
   if (!out || !coming || !older) return undefined;
@@ -400,6 +402,40 @@ export async function newReleases(
   const lately = spanStart("month", now);
   if (mine.out.filter((r) => r.date >= lately).length + mine.coming.length >= ENOUGH) return mine;
   return (await byRank()) ?? mine;
+}
+
+/**
+ * ONE ARTIST'S OWN (0.20.0, Liner Notes' Artist tab: "New album January 15"): what they have on its
+ * way, and what came out in the last 30 days that the library doesn't have yet, from the same two
+ * lists the Library's new releases are read from, so nothing is asked about the artist. By their
+ * MusicBrainz id where it is known, a shared credit's too, else by the name. The ones out first, the
+ * newest leading, then the ones coming, the soonest leading. Undefined when ListenBrainz didn't
+ * answer and nothing is kept.
+ */
+export async function releasesOfArtist(
+  name: string,
+  id: string | null,
+  deps: Pick<NewReleasesDeps, "pools" | "covers" | "ask" | "now">,
+): Promise<NewRelease[] | undefined> {
+  const ask =
+    deps.ask ?? ((url: string) => getJson("listenbrainz", url, undefined, LIST_TIMEOUT_MS));
+  const now = deps.now ?? Date.now();
+  const [out, coming] = await Promise.all([
+    listed(lists, "out", listUrl(OUT_DAYS, false), releasesIn, LISTS_STAND, ask),
+    listed(lists, "coming", listUrl(COMING_DAYS, true), releasesIn, LISTS_STAND, ask),
+  ]);
+  if (!out || !coming) return undefined;
+  const want = nameKey(name);
+  const theirs = (r: ReleaseRow): boolean =>
+    id && r.artistIds.length > 0 ? r.artistIds.includes(id) : nameKey(r.artist) === want;
+  const picked = pickReleases(
+    [...out, ...coming],
+    (r) => (theirs(r) ? 0 : null),
+    now,
+    spanStart("month", now),
+  );
+  // one artist's stand in pickReleases' own order: out before coming, the nearest day first
+  return withCopies(picked, deps.pools(), deps.covers).filter((r) => !(r.out && r.copy));
 }
 
 /** Each release as shown, in the archive's own small size ("<release>/<number>-250.jpg"), or the

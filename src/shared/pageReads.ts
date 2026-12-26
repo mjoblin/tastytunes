@@ -166,6 +166,8 @@ const ROWS = {
   artistPictures: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
   similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  artistTopSongs: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  artistReleases: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   memberBands: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   songCovers: { cost: "counted", listening: false, refresh: null, args: [text] },
   creditArtist: { cost: "counted", listening: false, refresh: null, args: [text, maybe(text)] },

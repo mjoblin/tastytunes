@@ -1,4 +1,5 @@
 import {
+  type AlbumKind,
   type AppSettings,
   isHiRes,
   LOSSLESS_CODECS,
@@ -360,4 +361,31 @@ export function orderArtists<A extends { albums: readonly MediaNode[] }>(
   }
   if (reversed) out = out.reverse();
   return out;
+}
+
+/** A run of the artist page's albums under its own heading. */
+export interface AlbumRun {
+  label: string;
+  albums: MediaNode[];
+}
+
+/**
+ * THE ARTIST PAGE'S ALBUMS IN RUNS (0.20.0): Albums, then Live, then Compilations, each in the order
+ * it was handed. A demo, a soundtrack and an album no kind is known of stay with the albums. One run
+ * alone says nothing, so it is the page's one list, Albums, as with none known.
+ */
+export function albumRuns(
+  albums: readonly MediaNode[],
+  kinds: Readonly<Record<string, AlbumKind>>,
+): AlbumRun[] {
+  const kindOf = (a: MediaNode): AlbumKind | undefined => (a.copy ? kinds[a.copy.key] : undefined);
+  const live = albums.filter((a) => kindOf(a) === "live");
+  const compilations = albums.filter((a) => kindOf(a) === "compilation");
+  const rest = albums.filter((a) => !live.includes(a) && !compilations.includes(a));
+  const runs = [
+    { label: "Albums", albums: rest },
+    { label: "Live", albums: live },
+    { label: "Compilations", albums: compilations },
+  ].filter((r) => r.albums.length > 0);
+  return runs.length > 1 ? runs : [{ label: "Albums", albums: [...albums] }];
 }

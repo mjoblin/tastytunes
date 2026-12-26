@@ -40,6 +40,8 @@ import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
 import { SimilarArtists } from "./SimilarArtists";
+import { TopSongs } from "./TopSongs";
+import { ArtistReleases } from "./ArtistReleases";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { CoveredBy } from "./CoveredBy";
@@ -484,26 +486,29 @@ export function TheArtist({
             // its links between the facts and the summary, near the top as on every tab, and parting
             // the two runs of text
             links={
-              (!onDisplayPage() ||
-                info.wikipediaUrl ||
-                info.musicbrainzUrl ||
-                own.website ||
-                own.bandcamp) && (
-                <LinkRow>
-                  <NotesLinkChips
-                    links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-                  >
-                    <OwnLinkChips info={info} />
-                  </NotesLinkChips>
-                  <RefreshDetails
-                    busy={refreshing}
-                    onRefresh={() => {
-                      setRefreshing(true);
-                      void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
-                    }}
-                  />
-                </LinkRow>
-              )
+              <>
+                <ArtistReleases name={name} subject={subject} />
+                {(!onDisplayPage() ||
+                  info.wikipediaUrl ||
+                  info.musicbrainzUrl ||
+                  own.website ||
+                  own.bandcamp) && (
+                  <LinkRow>
+                    <NotesLinkChips
+                      links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                    >
+                      <OwnLinkChips info={info} />
+                    </NotesLinkChips>
+                    <RefreshDetails
+                      busy={refreshing}
+                      onRefresh={() => {
+                        setRefreshing(true);
+                        void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
+                      }}
+                    />
+                  </LinkRow>
+                )}
+              </>
             }
           />
           {about.partial && <PartialNote />}
@@ -525,6 +530,7 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
+      <TopSongs name={name} subject={subject} />
       <BandChart
         albums={albums}
         facts={info.musicbrainzFacts ?? null}

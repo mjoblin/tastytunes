@@ -8,6 +8,7 @@ import {
   drOptionsOf,
   filterFields,
   filterScopeCounts,
+  albumRuns,
   orderArtistAlbums,
   orderArtists,
   tempoBandLabel,
@@ -218,5 +219,28 @@ describe("which copy a chip names", () => {
     expect(whichCopy(a, [a, b, c], formatOf)).toBe("FLAC · 24/96");
     expect(whichCopy(b, [a, b, c], formatOf)).toBe("Copy 2");
     expect(whichCopy(c, [a, b, c], formatOf)).toBe("Copy 3");
+  });
+});
+
+describe("the artist page's albums in runs", () => {
+  const album = (title: string): MediaNode =>
+    ({ id: title, title, copy: { key: title, tracks: 1, secs: null } }) as MediaNode;
+  const labels = (runs: ReturnType<typeof albumRuns>): Array<[string, string[]]> =>
+    runs.map((r) => [r.label, r.albums.map((a) => a.title)]);
+  const all = [album("New"), album("Live There"), album("Hits"), album("Demos"), album("Old")];
+  it("are Albums, Live and Compilations, each in the order handed, a demo with the albums", () => {
+    expect(
+      labels(albumRuns(all, { "Live There": "live", Hits: "compilation", Demos: "demo" })),
+    ).toEqual([
+      ["Albums", ["New", "Demos", "Old"]],
+      ["Live", ["Live There"]],
+      ["Compilations", ["Hits"]],
+    ]);
+  });
+  it("are the one list, Albums, with nothing known or one kind alone", () => {
+    expect(labels(albumRuns(all, {}))).toEqual([["Albums", all.map((a) => a.title)]]);
+    expect(labels(albumRuns([album("Hits")], { Hits: "compilation" }))).toEqual([
+      ["Albums", ["Hits"]],
+    ]);
   });
 });

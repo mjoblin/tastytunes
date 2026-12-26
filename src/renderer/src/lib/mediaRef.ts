@@ -132,6 +132,14 @@ export function fromPlaylistItem(it: PlaylistItem): MediaRef {
   };
 }
 
+/** A song known by its names alone (one of an artist's most-played, which the library may lack): its
+ *  content is its identity, as everywhere. */
+export function fromNames(
+  song: Pick<MediaRef, "title" | "artist" | "album" | "durationSecs">,
+): MediaRef {
+  return { ...base, kind: "track", ...song };
+}
+
 /** A recently-played entry. Null for radio/sessions — no stream URL is stored,
  *  so there is no identity to act on (documented gap, not an oversight). */
 export function fromRecent(e: RecentTrack): MediaRef | null {

@@ -31,6 +31,8 @@ export async function getJson(
   body?: unknown,
   /** How long its answer may take: longer for the few that are lists of everything. */
   timeoutMs = 10_000,
+  /** The listener's own token, for an answer the service keeps for its members. */
+  token?: string,
 ): Promise<Fetched> {
   try {
     const res = await askPaused(pauseOfService(service), () =>
@@ -40,6 +42,7 @@ export async function getJson(
           "user-agent": USER_AGENT,
           accept: "application/json",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(token ? { authorization: `Token ${token}` } : {}),
         },
         signal: AbortSignal.timeout(timeoutMs),
       }),
