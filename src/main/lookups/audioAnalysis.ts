@@ -120,7 +120,7 @@ export function audioLoudMany(keys: string[]): Record<string, string> {
   return out;
 }
 
-/** The known DR per key — cache-only, for the album modal's coverage line. */
+/** The known DR per key — cache-only, for the album modal's rows and the range across them. */
 export function audioDrMany(keys: string[]): Record<string, number> {
   const out: Record<string, number> = {};
   for (const k of keys) {
@@ -131,17 +131,15 @@ export function audioDrMany(keys: string[]): Record<string, number> {
 }
 
 /** Cache-only DR, loudness, tempo and key per key (the rows' cells, the Tracks view's sorts and
- *  facets, the DR tooltip). */
+ *  facets, the DR tooltip). Every stored track is in it, one with no figure to give too (silence;
+ *  0.20.0): left out, it counted as never measured, and its album was measured again whenever its
+ *  notes were first opened. */
 export function audioStatsMany(keys: string[]): Record<string, KnownStats> {
   const out: Record<string, KnownStats> = {};
   for (const k of keys) {
     const a = tracks.summary(k);
     if (!a) continue;
-    const dr = a.dr > 0 ? a.dr : null;
-    const lufs = a.lufs;
-    const bpm = a.bpm ?? null;
-    const key = a.key ?? null;
-    if (dr != null || lufs != null || bpm != null || key != null) out[k] = { dr, lufs, bpm, key };
+    out[k] = { dr: a.dr > 0 ? a.dr : null, lufs: a.lufs, bpm: a.bpm ?? null, key: a.key ?? null };
   }
   return out;
 }

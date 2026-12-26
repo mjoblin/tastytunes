@@ -727,9 +727,10 @@ export interface TastyTunesApi {
   /** EXPERIMENT: record an album's DR (written only when complete). */
   albumDrPut(key: string, entry: AlbumDr): Promise<void>;
   /** EXPERIMENT: the KNOWN DR per content key (cache-only, never a fetch) —
-   *  the album modal's coverage line in one round trip. */
+   *  the album modal's rows in one round trip. */
   audioDrMany(keys: string[]): Promise<Record<string, number>>;
-  /** Cache-only DR and loudness for many content keys (the rows' cells and tooltips). */
+  /** Cache-only DR and loudness for many content keys (the rows' cells and tooltips): an entry for
+   *  every track measured, its figures null where it has none. */
   audioStatsMany(keys: string[]): Promise<Record<string, KnownStats>>;
   /** Each measured track's loudness strip (base64, a byte a frame), cache-only: the Album tab's
    *  shape of every track, on a second screen too (PAGE_READS). */

@@ -340,7 +340,8 @@ export function useAlbumLoudness(tracks: readonly MediaNode[]): Array<Float32Arr
           : {};
         for (const [k, loud] of Object.entries(strips)) {
           const line = downsample(unb64(loud));
-          if (line) loudLines.set(k, line);
+          // a track of silence draws no line, and its zeros would lower the foot under the others
+          if (line?.some((v) => v > 0)) loudLines.set(k, line);
         }
         return list.map((k) => (known.has(k) ? (loudLines.get(k) ?? null) : null));
       })

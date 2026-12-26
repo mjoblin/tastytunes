@@ -72,7 +72,10 @@ async function wavesFor(keys: string[], last: DoorWave[]): Promise<DoorWave[]> {
       const had = known.get(key);
       if (had) return had;
       const a = await tt.audioAnalysisGet(key).catch(() => null);
-      return a && a.peakQ.length >= WAVE_BARS ? { key, bars: waveBars(a.peakQ, WAVE_BARS) } : null;
+      // a track of silence has nothing to draw
+      return a && a.peakQ.length >= WAVE_BARS && a.peakQ.some((v) => v > 0)
+        ? { key, bars: waveBars(a.peakQ, WAVE_BARS) }
+        : null;
     }),
   );
   return read.filter((w): w is DoorWave => w != null);

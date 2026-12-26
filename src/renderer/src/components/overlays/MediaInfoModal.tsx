@@ -28,7 +28,7 @@ import {
 } from "@shared/model";
 import { tt } from "@/api";
 import { albumDr14 } from "@/lib/dr14";
-import { analyzeAlbum, useAlbumDrOf } from "@/lib/audioAnalysis";
+import { analyzeAlbum, analyzedKeys, useAlbumDrOf } from "@/lib/audioAnalysis";
 import { artSrc } from "@/lib/artSrc";
 import { useStore } from "@/store";
 import { ModalShell } from "@/components/chrome/Overlay";
@@ -228,9 +228,10 @@ function MediaInfoBody({
   const albumEntry = kind === "album" ? albumDrOf(given) : null;
   const progress = useStore((s) => s.analysisProgress);
   const sweeping = kind === "album" && progress?.key === albumNameKey(given);
-  // each measured track's DR by its analysis key: the coverage line counts them, the Tracks
-  // section shows each beside its track
+  // each measured track's DR by its analysis key, which the Tracks section shows beside its track,
+  // and how many tracks are measured, which the coverage line says: a silent one is, with no DR
   const [trackDrMap, setTrackDrMap] = useState<Record<string, number> | null>(null);
+  const [albumKnown, setAlbumKnown] = useState(0);
   const [coverageNonce, setCoverageNonce] = useState(0);
   useEffect(() => {
     if (kind !== "album" || !tracks || tracks.length === 0 || !waveformsOn) {
@@ -238,10 +239,12 @@ function MediaInfoBody({
       return;
     }
     let stale = false;
-    void tt
-      .audioDrMany(tracks.map((t) => audioAnalysisKey(t)))
-      .then((m) => {
-        if (!stale) setTrackDrMap(m);
+    const keys = tracks.map((t) => audioAnalysisKey(t));
+    void Promise.all([tt.audioDrMany(keys), analyzedKeys(keys)])
+      .then(([drs, measured]) => {
+        if (stale) return;
+        setTrackDrMap(drs);
+        setAlbumKnown(measured.length);
       })
       .catch(() => {});
     return () => {
@@ -250,9 +253,10 @@ function MediaInfoBody({
   }, [kind, tracks, waveformsOn, coverageNonce]);
   const trackDrs = trackDrMap ? Object.values(trackDrMap) : null;
   const albumTotal = tracks?.length ?? 0;
-  const albumKnown = trackDrs?.length ?? 0;
   const albumComplete = albumTotal > 0 && albumKnown === albumTotal;
-  const albumDr = albumEntry?.dr ?? (albumComplete && trackDrs ? albumDr14(trackDrs) : null);
+  const albumDr =
+    albumEntry?.dr ??
+    (albumTotal > 0 && trackDrs?.length === albumTotal ? albumDr14(trackDrs) : null);
   const drRange =
     trackDrs && trackDrs.length > 0
       ? { min: Math.min(...trackDrs), max: Math.max(...trackDrs) }

@@ -87,7 +87,7 @@ export interface AnalysisStrip {
 }
 
 /** What a row can know without decoding: the cached DR and loudness, and the tempo and key as
- *  Info says them (above their floors). */
+ *  Info says them (above their floors). Each null where the measured track has none. */
 export interface KnownStats {
   dr: number | null;
   lufs: number | null;
