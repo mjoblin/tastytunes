@@ -311,6 +311,9 @@ export class DeviceManager {
     }
     this.socket?.close();
     this.cache = emptyCache();
+    // what one streamer was doing is no offer for another's standby (0.20.0)
+    this.live = null;
+    this.liveKey = null;
     this.trackNotifier.reset();
     this.lastSourceId = null;
     this.wireNoted.clear();

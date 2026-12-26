@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { PushMessage } from "@shared/ipc";
 import type { DiscoveredDevice } from "@shared/model";
 import type { SmoipSocketEvents } from "./smoipSocket";
 
@@ -124,5 +125,43 @@ describe("a connected streamer whose address changed", () => {
     net.found = [at("lounge", "10.0.0.5"), at("lounge", "10.0.0.20")];
     await vi.advanceTimersByTimeAsync(5 * MIN);
     expect(FakeSocket.last.host).toBe("10.0.0.5");
+  });
+});
+
+describe("the offer to resume on a streamer's standby", () => {
+  const playing = (title: string) => ({
+    state: "play",
+    queue_id: 4,
+    position: 10,
+    metadata: { class: "md.track", source: "MEDIA_PLAYER", title, duration: 200 },
+  });
+  const zone = { source: "MEDIA_PLAYER", power: true, volume_percent: 20 };
+  const offers = (dm: InstanceType<typeof DeviceManager>) => {
+    const titles: Array<string | null> = [];
+    dm.onPush = (m: PushMessage) => {
+      if (m.kind === "held") titles.push(m.held?.title ?? null);
+    };
+    return titles;
+  };
+
+  it("is what that streamer was playing", () => {
+    const offered = offers(inTheLounge());
+    FakeSocket.last.hear("/zone/state", zone);
+    FakeSocket.last.hear("/zone/play_state", playing("One"));
+    FakeSocket.last.hear("/system/power", { power: "NETWORK" });
+    expect(offered.at(-1)).toBe("One");
+  });
+
+  it("is never what the streamer before it was playing", () => {
+    const dm = inTheLounge();
+    const offered = offers(dm);
+    FakeSocket.last.hear("/zone/state", zone);
+    FakeSocket.last.hear("/zone/play_state", playing("One"));
+    dm.connect("10.0.0.6");
+    FakeSocket.last.up("bedroom");
+    FakeSocket.last.hear("/zone/state", zone);
+    FakeSocket.last.hear("/zone/play_state", { state: "stop", metadata: null });
+    FakeSocket.last.hear("/system/power", { power: "NETWORK" });
+    expect(offered).not.toContain("One");
   });
 });
