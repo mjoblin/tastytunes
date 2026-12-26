@@ -43,6 +43,8 @@ export class SleepCountdown {
 
   /** Arm or clear the sleep timer. */
   setSleep(sleep: SleepTimer | null): void {
+    // the same moment with another action (Pause for Standby) is the same countdown
+    const sameTime = sleep?.firesAt != null && sleep.firesAt === this.sleep?.firesAt;
     this.sleep = sleep;
     this.endUnseen = false;
     this.clearTimer();
@@ -53,8 +55,11 @@ export class SleepCountdown {
           : `armed: ${sleep.action} at end of track`,
       );
     }
-    // Arming (or re-arming) replaces any fade in flight; clearing restores the level.
-    this.deps.fader.cancelFade(sleep == null);
+    // Clearing or arming anew ends a fade-out in flight and puts its level back: more time asked for
+    // in the last minute is time to listen at the level from before the fade, which the new countdown
+    // fades from and puts back in its turn (0.20.0: it took the lowered one for it, so the music
+    // played on at a whisper and was left there). The same countdown keeps its fade.
+    const putBack = sameTime ? null : this.deps.fader.cancelFade(true);
     if (sleep?.firesAt != null) {
       const ms = sleep.firesAt - Date.now();
       if (ms <= 0) {
@@ -66,7 +71,7 @@ export class SleepCountdown {
       // mode only (the fade reads the level as it begins: a streamer just connected
       // hasn't said it yet), honoring the setting. End-of-track timers never fade (no
       // advance warning), and a timer shorter than the fade ramps from now.
-      if (getSettings().sleepFade) this.deps.fader.armFadeOut(ms);
+      if (!sameTime && getSettings().sleepFade) this.deps.fader.armFadeOut(ms, putBack);
     }
     this.deps.push({ kind: "sleep", sleep: this.sleep });
   }

@@ -11,17 +11,24 @@ import { VolumeFader } from "./volumeFader";
 const MIN = 60_000;
 const T0 = new Date(2026, 5, 1, 23, 0).getTime();
 
-function rig(level: number | null = null) {
+/** `reportMs`: the streamer reports each level that long after it is set, as a real one does. */
+function rig(level: number | null = null, reportMs?: number) {
   const sent: string[] = [];
   const said: Array<SleepTimer | null> = [];
   const log: string[] = [];
   const volume = { level };
-  const fader = new VolumeFader({
-    level: () => volume.level,
+  const reported = { level };
+  const fader: VolumeFader = new VolumeFader({
+    level: () => (reportMs == null ? volume.level : reported.level),
     asleep: () => false,
     write: (percent) => {
       volume.level = percent;
       sent.push(`volume ${percent}`);
+      if (reportMs != null)
+        setTimeout(() => {
+          reported.level = percent;
+          fader.heard(percent);
+        }, reportMs);
       return Promise.resolve();
     },
     connected: () => true,
@@ -133,6 +140,65 @@ describe("a sleep timer the computer slept through", () => {
     vi.advanceTimersByTime(MIN);
     expect(r.volume.level).toBe(faded);
     expect(r.sent).not.toContain("pause");
+  });
+});
+
+describe("a sleep timer set again while its fade runs", () => {
+  const REPORT_MS = 1500;
+  /** Fifteen minutes from 40, ten seconds before they are up. */
+  const fading = async (): Promise<ReturnType<typeof rig> & { timer: SleepTimer }> => {
+    const r = rig(40, REPORT_MS);
+    const timer = inMinutes(15);
+    r.sleeper.setSleep(timer);
+    await vi.advanceTimersByTimeAsync(15 * MIN - 10_000);
+    expect(r.volume.level).toBeLessThan(10);
+    return { ...r, timer };
+  };
+
+  it("plays the minutes added at the level from before the fade, and puts that level back after them", async () => {
+    const r = await fading();
+    r.sleeper.setSleep(inMinutes(15));
+    await vi.advanceTimersByTimeAsync(5 * MIN);
+    expect(r.volume.level).toBe(40);
+    await vi.advanceTimersByTimeAsync(10 * MIN - 500);
+    expect(r.volume.level).toBe(1);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(r.sent.slice(-2)).toEqual(["pause", "volume 40"]);
+  });
+
+  it("does so for one minute more too, whose fade starts at once, before the level is reported", async () => {
+    const r = await fading();
+    r.sleeper.setSleep(inMinutes(1));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(r.volume.level).toBeGreaterThan(30);
+    await vi.advanceTimersByTimeAsync(54_500);
+    expect(r.volume.level).toBe(1);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(r.sent.slice(-2)).toEqual(["pause", "volume 40"]);
+  });
+
+  it("plays on to the end of the track at the level from before the fade", async () => {
+    const r = await fading();
+    r.sleeper.setSleep({
+      action: "pause",
+      minutes: null,
+      firesAt: null,
+      trackKey: sleepTrackKey(track(1)),
+    });
+    await vi.advanceTimersByTimeAsync(5 * MIN);
+    expect(r.volume.level).toBe(40);
+    r.sleeper.boundaryCheck(track(2));
+    expect(r.sent.at(-1)).toBe("pause");
+  });
+
+  it("fades on with Pause changed to Standby, and puts the level back before it", async () => {
+    const r = await fading();
+    const before = r.volume.level;
+    r.sleeper.setSleep({ ...r.timer, action: "standby" });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(r.volume.level).toBeLessThan(before ?? 0);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(r.sent.slice(-3)).toEqual(["pause", "volume 40", "power"]);
   });
 });
 
