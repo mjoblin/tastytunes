@@ -3,6 +3,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { SettingRow, Toggle, type SectionProps } from "@/components/settings/SettingsKit";
 import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
+import { secretKept } from "@/lib/secretKept";
 
 // The ListenBrainz rows of Settings › Connections: the token sits with the other keys at the top
 // of the tab, and the switch it unlocks with the other switches below, so one hook holds the
@@ -102,10 +103,7 @@ export function useLbToken(): LbToken {
             ? "ListenBrainz isn't logging what you play because your account's email isn't verified. Verify it at metabrainz.org."
             : `Token valid, scrobbling as ${tokenStatus.userName ?? "you"}.`
           : "Token rejected by ListenBrainz.";
-  const kept =
-    stored && !stored.encrypted
-      ? " This system has no keyring, so the token is kept unencrypted in a file only your account can read."
-      : "";
+  const kept = stored && !stored.encrypted ? ` ${secretKept("token", false)}` : "";
   return { saved, ends: stored?.ends ?? null, hint: status + kept, refresh };
 }
 

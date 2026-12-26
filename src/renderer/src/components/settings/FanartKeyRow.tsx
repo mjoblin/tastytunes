@@ -46,7 +46,7 @@ export function FanartKeyRow({ lookups }: { lookups: boolean }): React.JSX.Eleme
     <ServiceKeyRow
       spec={FANART}
       lookups={lookups}
-      hint="Adds fanart.tv's artist logos above their names, and its photos to “Choose a picture”. Sends an artist's MusicBrainz ID to fanart.tv. Your key is kept encrypted on this computer."
+      hint="Adds fanart.tv's artist logos above their names, and its photos to “Choose a picture”. Sends an artist's MusicBrainz ID to fanart.tv."
       row="data-fanart-row"
     />
   );

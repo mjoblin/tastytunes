@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { tt } from "@/api";
 import { SettingRow } from "@/components/settings/SettingsKit";
 import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
+import { secretKept } from "@/lib/secretKept";
 
 /**
  * A PERSONAL KEY FOR A SERVICE LINER NOTES ASKS (0.18.0, lifted from the fanart.tv key's row as
@@ -18,7 +19,7 @@ export function ServiceKeyRow({
 }: {
   spec: SecretKeySpec & { id: "fanartKey" | "discogsToken" };
   lookups: boolean;
-  /** What it adds, said with Liner notes on. */
+  /** What it adds, said with Liner notes on; how it is kept is said after it, here. */
   hint: string;
   /** The service's own notice, said small under the row. */
   note?: string;
@@ -38,9 +39,10 @@ export function ServiceKeyRow({
   }, [spec.id]);
   useEffect(() => refresh(), [refresh]);
   const said = !lookups ? `Turn on Liner notes below to use a ${spec.title}.` : hint;
+  // nothing until the store has answered; with Liner notes off, only that a saved one isn't encrypted
   const kept =
-    stored?.saved && !stored.encrypted
-      ? ` This system has no keyring, so the ${spec.noun} is kept unencrypted in a file only your account can read.`
+    stored && (lookups || (stored.saved && !stored.encrypted))
+      ? ` ${secretKept(spec.noun, stored.encrypted)}`
       : "";
   return (
     <div {...{ [row]: "" }} className={lookups ? undefined : "opacity-40 pointer-events-none"}>
