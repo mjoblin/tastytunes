@@ -2,7 +2,7 @@ import { Disc3, UserRound } from "lucide-react";
 import { ArtImage } from "@/components/media/ArtImage";
 import { cx } from "@/lib/format";
 
-/** A card's least width and the gap between: six across an iPad on its side, two on a phone. */
+/** A card's least width and the gap between: five or six across an iPad on its side, seven on a 13-inch, two on a phone. */
 export const CARD_PX = 150;
 export const CARD_GAP = 20;
 

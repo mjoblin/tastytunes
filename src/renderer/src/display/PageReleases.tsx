@@ -92,7 +92,7 @@ export function PageReleases({
   return (
     <div data-page-releases={by} className="flex min-h-0 flex-1 flex-col">
       {!phone && (
-        <div className="flex shrink-0 items-center justify-between gap-3 pb-2 pl-[var(--sheet-side)] pr-8">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2">
           {lists}
           {howFar}
         </div>
@@ -101,7 +101,13 @@ export function PageReleases({
         key={page}
         ref={spot}
         data-page-releases-scroll
-        className="fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] pr-8 max-sm:pr-4 [--fade-top-solid:8px] [--fade-bottom:16px]"
+        className={cx(
+          "fade-edges min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2 [--fade-top-solid:8px] [--fade-bottom:16px]",
+          // inside the Library's panel; a phone's, with no panel, from the screen's own margin
+          phone
+            ? "pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] pr-8 max-sm:pr-4"
+            : "px-5 pb-5",
+        )}
       >
         {phone ? (
           // the switch the row's width, then the line with how far back beside it; on its side, one row

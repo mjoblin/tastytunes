@@ -7,7 +7,7 @@ import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
-import { SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
+import { SHEET_HEAD_GAP, SHEET_HEAD_TOP, SHEET_WIDE_COLUMN } from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { fromNode } from "@/lib/mediaRef";
@@ -37,6 +37,8 @@ import { PagePicker } from "./PagePicker";
 import { CARD_GAP, CARD_PX, PageCard, PageCardWaiting } from "./PageCard";
 import { PageQuiet } from "./PageQuiet";
 import { PageReleases } from "./PageReleases";
+import { SheetPanel } from "./SheetPanel";
+import { usePhone } from "./upright";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import {
   keepLibraryView,
@@ -73,7 +75,9 @@ import {
  * its DR where the row has room), each view's choice kept by the screen. Its last view, New
  * releases (0.19.0, display/PageReleases), reads no index: what is out and coming, whose chosen in
  * place of an order. The target beside the search scrolls to the artist, the album or the track
- * playing (0.20.0, display/libraryPlace), and Liner Notes opens it at what it shows.
+ * playing (0.20.0, display/libraryPlace), and Liner Notes opens it at what it shows. On a tablet its
+ * covers sit in a panel as the other screens' lists do, wider than theirs (0.20.0, SheetPanel): it
+ * had taken the whole width, the one screen a tap on the wash beside it didn't close.
  */
 
 const NO_POOLS: LibraryShelf[] = [];
@@ -339,7 +343,8 @@ export function PageLibrary(): React.JSX.Element {
       {/* level with the close at the top right, spaced as every head on the page (lib/pageSheet) */}
       <header
         className={cx(
-          "flex flex-wrap items-center pb-4 pl-[var(--sheet-side)] pr-[4.5rem]",
+          "flex flex-wrap items-center pb-4",
+          SHEET_WIDE_COLUMN,
           SHEET_HEAD_GAP,
           SHEET_HEAD_TOP,
         )}
@@ -450,87 +455,90 @@ export function PageLibrary(): React.JSX.Element {
           Updating your library
         </div>
       )}
-      {tab === "releases" ? (
-        <PageReleases
-          {...releases}
-          span={view.releasesSpan}
-          onSpan={(releasesSpan) => choose({ releasesSpan })}
-        />
-      ) : reading ? (
-        <PageQuiet>Reading your library</PageQuiet>
-      ) : index.albums.length === 0 ? (
-        <PageQuiet>Your albums show here once TastyTunes has read a library.</PageQuiet>
-      ) : count === 0 ? (
-        <PageQuiet>Nothing matches “{shownWords}”.</PageQuiet>
-      ) : (
-        <Grid
-          // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
-          // grid and its cards' pictures, the scroller back at the top
-          key={`${tab}|${shownSort}|${layout}`}
-          top={shownWords}
-          tab={tab}
-          lines={layout === "rows"}
-          count={count}
-          letterStarts={letterStarts}
-          breakAt={breakAt}
-          landing={landing?.tab === tab}
-          landAt={landAt}
-          onLanded={landed}
-          render={(i, wide) =>
-            tab === "albums" ? (
-              layout === "rows" ? (
-                <AlbumLine
-                  key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
-                  tile={tiles[i]}
-                  badge={index.copyBadge(tiles[i].node)}
-                  playing={isPlayingAlbum(tiles[i].node)}
-                  added={view.albums === "added"}
-                  length={tiles[i].node.copy?.secs ?? null}
-                  dr={wide ? (drOf(tiles[i].node)?.dr ?? null) : null}
+      {/* what the view holds, in the wide panel (a phone's whole screen) */}
+      <SheetPanel wide attrs={{ "data-page-library-panel": "" }}>
+        {tab === "releases" ? (
+          <PageReleases
+            {...releases}
+            span={view.releasesSpan}
+            onSpan={(releasesSpan) => choose({ releasesSpan })}
+          />
+        ) : reading ? (
+          <PageQuiet>Reading your library</PageQuiet>
+        ) : index.albums.length === 0 ? (
+          <PageQuiet>Your albums show here once TastyTunes has read a library.</PageQuiet>
+        ) : count === 0 ? (
+          <PageQuiet>Nothing matches “{shownWords}”.</PageQuiet>
+        ) : (
+          <Grid
+            // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
+            // grid and its cards' pictures, the scroller back at the top
+            key={`${tab}|${shownSort}|${layout}`}
+            top={shownWords}
+            tab={tab}
+            lines={layout === "rows"}
+            count={count}
+            letterStarts={letterStarts}
+            breakAt={breakAt}
+            landing={landing?.tab === tab}
+            landAt={landAt}
+            onLanded={landed}
+            render={(i, wide) =>
+              tab === "albums" ? (
+                layout === "rows" ? (
+                  <AlbumLine
+                    key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
+                    tile={tiles[i]}
+                    badge={index.copyBadge(tiles[i].node)}
+                    playing={isPlayingAlbum(tiles[i].node)}
+                    added={view.albums === "added"}
+                    length={tiles[i].node.copy?.secs ?? null}
+                    dr={wide ? (drOf(tiles[i].node)?.dr ?? null) : null}
+                    wide={wide}
+                    onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                  />
+                ) : (
+                  <AlbumCard
+                    key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
+                    tile={tiles[i]}
+                    // which copy it is, only where there is another (the window's badge, useLensIndex)
+                    badge={index.copyBadge(tiles[i].node)}
+                    badged={badged}
+                    playing={isPlayingAlbum(tiles[i].node)}
+                    added={view.albums === "added"}
+                    onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                  />
+                )
+              ) : tab === "tracks" ? (
+                <TrackAt
+                  key={i}
+                  place={i}
+                  node={tracks.at(i)}
+                  need={tracks.need}
+                  rows={layout === "rows"}
                   wide={wide}
-                  onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                  isPlaying={isPlayingTrack}
+                  onOpen={(node) => openLinerNotes({ track: fromNode(node) })}
+                />
+              ) : layout === "rows" ? (
+                <ArtistLine
+                  key={artists[i].key}
+                  artist={artists[i]}
+                  playing={artists[i].key === playingArtist}
+                  onOpen={() => openLinerNotes({ artist: artists[i].name })}
                 />
               ) : (
-                <AlbumCard
-                  key={tiles[i].node.id + (tiles[i].node.serverUdn ?? "")}
-                  tile={tiles[i]}
-                  // which copy it is, only where there is another (the window's badge, useLensIndex)
-                  badge={index.copyBadge(tiles[i].node)}
-                  badged={badged}
-                  playing={isPlayingAlbum(tiles[i].node)}
-                  added={view.albums === "added"}
-                  onOpen={() => openLinerNotes({ album: tiles[i].node })}
+                <ArtistCard
+                  key={artists[i].key}
+                  artist={artists[i]}
+                  playing={artists[i].key === playingArtist}
+                  onOpen={() => openLinerNotes({ artist: artists[i].name })}
                 />
               )
-            ) : tab === "tracks" ? (
-              <TrackAt
-                key={i}
-                place={i}
-                node={tracks.at(i)}
-                need={tracks.need}
-                rows={layout === "rows"}
-                wide={wide}
-                isPlaying={isPlayingTrack}
-                onOpen={(node) => openLinerNotes({ track: fromNode(node) })}
-              />
-            ) : layout === "rows" ? (
-              <ArtistLine
-                key={artists[i].key}
-                artist={artists[i]}
-                playing={artists[i].key === playingArtist}
-                onOpen={() => openLinerNotes({ artist: artists[i].name })}
-              />
-            ) : (
-              <ArtistCard
-                key={artists[i].key}
-                artist={artists[i]}
-                playing={artists[i].key === playingArtist}
-                onOpen={() => openLinerNotes({ artist: artists[i].name })}
-              />
-            )
-          }
-        />
-      )}
+            }
+          />
+        )}
+      </SheetPanel>
     </div>
   );
 }
@@ -567,6 +575,7 @@ function Grid({
   /** Item `i`; `wide`, a row with room for the window's cells. */
   render(i: number, wide: boolean): React.JSX.Element;
 }): React.JSX.Element {
+  const phone = usePhone();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const shownTop = useRef(top);
   useEffect(() => {
@@ -646,8 +655,19 @@ function Grid({
         }}
         style={{ opacity: landed ? 1 : 0 }}
         className={cx(
-          "fade-edges h-full overflow-y-auto overscroll-contain pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px] [--fade-bottom:16px]",
-          letterStarts ? "pr-12 max-sm:pr-9" : "pr-8 max-sm:pr-4",
+          "fade-edges h-full overflow-y-auto overscroll-contain [--fade-bottom:16px]",
+          // inside its panel, the letters' room at the right (28px, 6 from the edge); a phone's
+          // grid, with no panel, from the screen's own margin
+          phone
+            ? "pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px]"
+            : "py-5 pl-5 [--fade-top-solid:16px]",
+          letterStarts
+            ? phone
+              ? "pr-12 max-sm:pr-9"
+              : "pr-9"
+            : phone
+              ? "pr-8 max-sm:pr-4"
+              : "pr-5",
         )}
       >
         <div ref={bodyRef}>
@@ -665,7 +685,12 @@ function Grid({
           current={current}
           letters={[...letterStarts.keys()]}
           onJump={jump}
-          className="absolute top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2 flex flex-col items-center justify-center select-none max-sm:right-1.5"
+          className={cx(
+            "absolute flex flex-col items-center justify-center select-none max-sm:right-1.5",
+            phone
+              ? "top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2"
+              : "inset-y-3 right-1.5",
+          )}
         />
       )}
     </div>

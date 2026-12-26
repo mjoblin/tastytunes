@@ -13,13 +13,7 @@ import { cx, fmtClock, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/fo
 import { useLibraryFound } from "@/lib/libraryFound";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { fromNode, fromRecent } from "@/lib/mediaRef";
-import {
-  PANEL_ON_SHEET,
-  SHEET_COLUMN,
-  SHEET_HEAD_COLUMN,
-  SHEET_HEAD_GAP,
-  SHEET_HEAD_TOP,
-} from "@/lib/pageSheet";
+import { SHEET_HEAD_COLUMN, SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_DEBOUNCE_MS } from "@/lib/radio";
 import { buildBlocks, byDay, songText, type RecentBlock } from "@/lib/recentBlocks";
 import { GROUP_CAP, SEARCH_CATEGORIES } from "@/lib/searchGroups";
@@ -30,6 +24,7 @@ import { MoreLine } from "@/components/liner/MoreLine";
 import { MediaRow } from "@/components/media/MediaRow";
 import { useControl } from "./control";
 import { useLocked } from "./controlSettings";
+import { SheetPanel } from "./SheetPanel";
 import {
   FavoriteLine,
   PlaylistLine,
@@ -105,22 +100,9 @@ export function PageSearch(): React.JSX.Element {
           </div>
         </div>
       </header>
-      <div
-        className={cx(
-          "flex min-h-0 flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
-          SHEET_COLUMN,
-        )}
-      >
-        <div
-          data-page-search-panel
-          className={cx(
-            "flex w-full min-h-0 max-w-[820px] flex-1 flex-col overflow-hidden",
-            PANEL_ON_SHEET,
-          )}
-        >
-          <Body scroller={scroller}>{words ? <Found words={words} /> : <Recent />}</Body>
-        </div>
-      </div>
+      <SheetPanel attrs={{ "data-page-search-panel": "" }}>
+        <Body scroller={scroller}>{words ? <Found words={words} /> : <Recent />}</Body>
+      </SheetPanel>
     </div>
   );
 }

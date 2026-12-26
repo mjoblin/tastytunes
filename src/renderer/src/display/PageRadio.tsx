@@ -3,19 +3,14 @@ import { Loader2 } from "lucide-react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
-import {
-  PANEL_ON_SHEET,
-  SHEET_COLUMN,
-  SHEET_HEAD_COLUMN,
-  SHEET_HEAD_GAP,
-  SHEET_HEAD_TOP,
-} from "@/lib/pageSheet";
+import { SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DECADES, RADIO_DEBOUNCE_MS, RADIO_GENRES } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { STATION_REFUSED, StationLine, useStationTap } from "./pageRows";
 import { PANEL_BODY } from "./PageTabs";
 import { PagePicker } from "./PagePicker";
+import { SheetPanel } from "./SheetPanel";
 import { useWaited } from "@/components/liner/Arriving";
 
 /**
@@ -183,53 +178,38 @@ export function PageRadio(): React.JSX.Element {
           {STATION_REFUSED}
         </div>
       )}
-      {/* the stations in Liner Notes' panel (lib/pageSheet PANEL_ON_SHEET), in its column: a list
-          is read, so it sits in the frame lists and words do, its body scrolling inside and fading
-          at each end as the list panel's does (PageTabs' PANEL_BODY); the Library's wall of covers
-          alone takes the whole width */}
-      <div
-        className={cx(
-          "flex min-h-0 flex-1 flex-col pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
-          SHEET_COLUMN,
-        )}
-      >
-        <div
-          data-page-radio-panel
-          className={cx(
-            "flex w-full min-h-0 max-w-[820px] flex-1 flex-col overflow-hidden",
-            PANEL_ON_SHEET,
-          )}
-        >
-          {stations == null || stations.length === 0 ? (
-            // keyed by what it says, so a new ask after an empty answer waits its moment afresh
-            <RadioState key={stations == null ? "finding" : "none"} waiting={stations == null}>
-              {stations == null
-                ? "Finding stations"
-                : unreached
-                  ? "TastyTunes couldn't reach the station directory."
-                  : query.trim()
-                    ? `No stations for “${query.trim()}”.`
-                    : "No stations here right now."}
-            </RadioState>
-          ) : (
-            <div
-              ref={scrollRef}
-              data-page-radio-list
-              onScroll={(e) => {
-                mem.scroll = e.currentTarget.scrollTop;
-              }}
-              className={cx(PANEL_BODY, "space-y-1.5")}
-            >
-              {stations.map((st) => (
-                <StationLine key={st.uuid} station={st} tap={tap} />
-              ))}
-              <div className="microlabel px-1 pt-4">
-                stations from radio-browser.info{FACT_SEP}community directory
-              </div>
+      {/* the stations in Liner Notes' panel, in its column (display/SheetPanel), its body scrolling
+          inside and fading at each end as the list panel's does (PageTabs' PANEL_BODY) */}
+      <SheetPanel attrs={{ "data-page-radio-panel": "" }}>
+        {stations == null || stations.length === 0 ? (
+          // keyed by what it says, so a new ask after an empty answer waits its moment afresh
+          <RadioState key={stations == null ? "finding" : "none"} waiting={stations == null}>
+            {stations == null
+              ? "Finding stations"
+              : unreached
+                ? "TastyTunes couldn't reach the station directory."
+                : query.trim()
+                  ? `No stations for “${query.trim()}”.`
+                  : "No stations here right now."}
+          </RadioState>
+        ) : (
+          <div
+            ref={scrollRef}
+            data-page-radio-list
+            onScroll={(e) => {
+              mem.scroll = e.currentTarget.scrollTop;
+            }}
+            className={cx(PANEL_BODY, "space-y-1.5")}
+          >
+            {stations.map((st) => (
+              <StationLine key={st.uuid} station={st} tap={tap} />
+            ))}
+            <div className="microlabel px-1 pt-4">
+              stations from radio-browser.info{FACT_SEP}community directory
             </div>
-          )}
-        </div>
-      </div>
+          </div>
+        )}
+      </SheetPanel>
     </div>
   );
 }

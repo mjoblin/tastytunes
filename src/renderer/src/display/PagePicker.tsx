@@ -1,11 +1,12 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
 import { LIST_PX, listShift } from "./pickerPlace";
 
 /**
  * A CHOICE ON A SECOND SCREEN (0.18.0): a finger-sized pill that opens its options as a short list
- * of finger-sized rows under it, the choice ticked, a tap outside closing it. The Library's order
+ * of finger-sized rows under it, the choice ticked, a tap outside closing it (and doing nothing
+ * else, wherever it lands). The Library's order
  * and Radio's genre and decade alike (the window's Radio has its two pickers since fifteen chips
  * wrapped), so a choice on the page looks and behaves one way.
  */
@@ -63,13 +64,28 @@ export function PagePicker<T extends string>({
       setShift(listShift(align, pill.current.getBoundingClientRect(), window.innerWidth));
     setOpen((o) => !o);
   };
+  // A TAP ANYWHERE ELSE CLOSES THE LIST AND NO MORE: the sheet under the list catches it, except in
+  // a panel, whose blur keeps a fixed sheet to the panel's own size (New releases' how far back),
+  // so a tap on the wash beside it closed the screen; taken here before the page hears it
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent): void => {
+      if (root.current?.contains(e.target as Node)) return;
+      e.stopPropagation();
+      e.preventDefault();
+      setOpen(false);
+    };
+    document.addEventListener("click", away, true);
+    return () => document.removeEventListener("click", away, true);
+  }, [open]);
   const row = (selected: boolean): string =>
     cx(
       "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
       selected ? "bg-veil2 text-ink" : "text-dim",
     );
   return (
-    <div className="relative shrink-0">
+    <div ref={root} className="relative shrink-0">
       <button
         ref={pill}
         type="button"
