@@ -22,6 +22,7 @@ import { localOnly } from "../../lookups/fetchGuard";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
 import { bothInLibrary, creditNames } from "@shared/credits";
 import { MCP_CLUSTERS, mcpClusterEnabled } from "@shared/mcpCatalog";
+import { volumeCeiling } from "@shared/volumeCeiling";
 
 // The MCP bridge's TOOLKIT (2026-09-13, the bridge split: 74 tool implementations
 // had sat in one 2,400-line member): the tool result and implementation shapes,
@@ -938,7 +939,8 @@ export const status = (ctx: ToolContext, t?: Target): unknown => {
       percent: s.zoneState?.volume_percent ?? null,
       step: s.zoneState?.volume_step ?? null,
       muted: s.zoneState?.mute ?? null,
-      limit_percent: getSettings().volumeLimitPercent,
+      // the level it stops at: the app's limit or the streamer's own, the lower (0.20.0)
+      limit_percent: volumeTop(s)?.percent ?? null,
     },
     // Tone/EQ — present only on streamers whose firmware has the controls.
     audio: (() => {
@@ -1008,14 +1010,16 @@ export function nowState(s: Snapshot): Record<string, unknown> {
 /**
  * RESULTS AFTER ACTIONS (0.16.0): an action's sentence and the state it leaves, once the streamer
  * says the change happened (`settled`, up to a second and a half, or three while a change of track
- * is under way; past that, the state as it then is), so an agent need not ask get_status next
- * ("turn it down a little" and say the new level was two calls). Before, every action answered
- * with a sentence alone.
+ * is under way), so an agent need not ask get_status next ("turn it down a little" and say the new
+ * level was two calls). Before, every action answered with a sentence alone.
+ * NOT CONFIRMED IS SAID (0.20.0): past the wait the sentence was given all the same, the change
+ * done or not. A streamer can be slow, so that is no failure either: the answer says the change
+ * isn't confirmed yet (`confirmed` false), beside the state as it then is.
  */
 export async function acted(
   t: Target,
   act: () => Promise<unknown>,
-  done: string | ((now: Snapshot) => string),
+  done: string | ((now: Snapshot, confirmed: boolean) => string),
   settled: (before: Snapshot, now: Snapshot) => boolean,
 ): Promise<ToolResult> {
   const before = t.snapshot();
@@ -1027,33 +1031,59 @@ export async function acted(
 export async function settle(
   t: Target,
   before: Snapshot,
-  done: string | ((now: Snapshot) => string),
+  done: string | ((now: Snapshot, confirmed: boolean) => string),
   settled: (before: Snapshot, now: Snapshot) => boolean,
   extra: Record<string, unknown> = {},
 ): Promise<ToolResult> {
   const asked = Date.now();
   let now: Snapshot = t.snapshot();
+  let confirmed = settled(before, now);
   while (
-    !settled(before, now) &&
+    !confirmed &&
     Date.now() - asked < (trackChanged(before, now) && betweenTracks(now) ? 3000 : 1500)
   ) {
     await new Promise((r) => setTimeout(r, 100));
     now = t.snapshot();
+    confirmed = settled(before, now);
   }
+  const said = typeof done === "string" ? done : done(now, confirmed);
   return ok({
-    done: typeof done === "string" ? done : done(now),
+    ...(confirmed
+      ? { done: said }
+      : {
+          done: `${said} The streamer hasn't confirmed that yet: call get_status to check.`,
+          confirmed: false,
+        }),
     now: { ...nowState(now), ...(t.window ? {} : { streamer: t.name }) },
     ...extra,
   });
+}
+
+/** The highest level a streamer will take, and what holds it there: the app's volume limit or the
+ *  streamer's own, the lower (shared/volumeCeiling). Null with neither. */
+export function volumeTop(s: Snapshot): { percent: number; why: string } | null {
+  const app = getSettings().volumeLimitPercent;
+  const percent = volumeCeiling(app, s.zoneAudio?.volume_limit_percent);
+  if (percent == null) return null;
+  return {
+    percent,
+    why: percent === app ? "the app's volume limit" : "the streamer's own volume limit",
+  };
 }
 
 /** The queue's length changed (an add that plays nothing yet). */
 export const queueGrew = (before: Snapshot, now: Snapshot): boolean =>
   (now.queue?.total ?? 0) !== (before.queue?.total ?? 0);
 
-/** Another title, another queue place or another station, said in full or not. */
+/** The queue was cleared, one already empty at once. */
+export const queueCleared = (before: Snapshot, now: Snapshot): boolean =>
+  (now.queue?.total ?? 0) === 0 || queueGrew(before, now);
+
+/** Another title, another queue entry or place, or another station, said in full or not. The entry
+ *  tells a song played again by a new queue from the one that was playing. */
 const trackChanged = (before: Snapshot, now: Snapshot): boolean =>
   now.playState?.metadata?.title !== before.playState?.metadata?.title ||
+  now.playState?.queue_id !== before.playState?.queue_id ||
   now.playState?.queue_index !== before.playState?.queue_index ||
   now.playState?.metadata?.station !== before.playState?.metadata?.station;
 
@@ -1078,6 +1108,18 @@ export const itemReached =
   (id: number) =>
   (before: Snapshot, now: Snapshot): boolean =>
     trackMoved(before, now) || (now.playState?.queue_id === id && !betweenTracks(now));
+
+/** The station asked for is the one named, the one already playing at once. */
+export const tunedTo =
+  (name: string) =>
+  (before: Snapshot, now: Snapshot): boolean =>
+    trackMoved(before, now) ||
+    (now.playState?.metadata?.station != null &&
+      nameKey(now.playState.metadata.station) === nameKey(name));
+
+/** Nothing sounds: paused, or stopped, as a station is when it is paused. */
+export const silenced = (_before: Snapshot, now: Snapshot): boolean =>
+  now.playState != null && now.playState.state !== "play" && !betweenTracks(now);
 
 /** Agent-facing schedule shape: 'wake' instead of the internal 'on'. */
 export function scheduleOut(s: Schedule): Record<string, unknown> {

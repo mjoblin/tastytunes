@@ -92,7 +92,10 @@ export function clampVolume(percent: number, limit: number | null): number {
 }
 
 /** Clamp an integer tone value to the spec's published range (fallback ±15). */
-function clampSpec(value: number, range?: { minimum?: number; maximum?: number }): number {
+export function clampSpec(
+  value: number,
+  range?: { minimum?: number; maximum?: number } | null,
+): number {
   return Math.max(range?.minimum ?? -15, Math.min(range?.maximum ?? 15, Math.round(value)));
 }
 

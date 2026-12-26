@@ -12,6 +12,7 @@ import {
   ok,
   err,
   acted,
+  queueCleared,
   queueGrew,
   guardSlot,
   scheduleOut,
@@ -61,7 +62,7 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
           t,
           () => t.command({ type: "queueClear" }),
           `Queue cleared (${n} items removed).`,
-          queueGrew,
+          queueCleared,
         );
       },
     }),

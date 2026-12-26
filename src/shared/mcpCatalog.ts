@@ -74,7 +74,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         name: "get_status",
         title: "Get status",
         description:
-          "One combined snapshot: the local time and today's date, connection and device, power state, active source, what's playing (title/artist/album/station, format, position/duration), volume and mute, shuffle/repeat, queue position and length, and any armed sleep timer. Call this first. Actions answer with what they did and the same state after it (what plays, volume, queue position).",
+          "One combined snapshot: the local time and today's date, connection and device, power state, active source, what's playing (title/artist/album/station, format, position/duration), volume and mute, shuffle/repeat, queue position and length, and any armed sleep timer. Call this first. Actions answer with what they did and the same state after it (what plays, volume, queue position), and say when the streamer hasn't confirmed the change yet.",
       },
       {
         name: "list_queue",
@@ -182,7 +182,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Set volume",
         hints: { idempotent: true },
         description:
-          "Set volume to an absolute percent (0–100). Respects the volume limit configured in the app. Use only a level the user names.",
+          "Set volume to an absolute percent (0–100), up to the app's volume limit or the streamer's own, the lower. Use only a level the user names. A streamer that only steps its amplifier's volume takes change_volume instead.",
       },
       {
         name: "change_volume",

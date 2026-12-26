@@ -2,6 +2,7 @@ import { z } from "zod";
 import { albumNotesOut, artistNotesOut } from "../../export/notesOut";
 import { EQ_GAIN_MAX, EQ_GAIN_MIN, brightnessOptions } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
+import { clampSpec } from "../../device/commandFrames";
 import { fetchArtistInfoForCredit } from "../../lookups/artistInfo";
 import { fetchAlbumInfo } from "../../lookups/albumInfo";
 import { fetchLyrics } from "../../lookups/lyrics";
@@ -11,6 +12,12 @@ import { nameKey } from "@shared/keys";
 // The MCP bridge's audio tools (audio: tone and EQ, the analysis readouts, the display, the
 // lookups), one of six tool modules split out of mcpServer.ts 2026-09-13; the shapes and helpers
 // they share live in ./toolkit.
+
+/** What a tone write sent, which stops at the end of the streamer's range (commandFrames). */
+const toneSet = (what: string, asked: number, sent: number): string =>
+  Math.round(asked) === sent
+    ? `${what} set to ${sent}.`
+    : `${what} set to ${sent}, as far as it goes on this streamer.`;
 
 export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
   const { dm } = ctx;
@@ -68,7 +75,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
         if (s.zoneAudio?.tilt_eq?.enabled !== true)
           await dm.command({ type: "setTiltEq", enabled: true });
         await dm.command({ type: "setTiltIntensity", intensity: a.intensity });
-        return ok(`Tilt set to ${String(a.intensity)}.`);
+        return ok(toneSet("Tilt", a.intensity, clampSpec(a.intensity, s.audioSpec?.tilt_eq)));
       },
     }),
     set_balance: defineTool({
@@ -78,10 +85,10 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
           .describe("Negative = left, positive = right (range from get_audio_settings)."),
       },
       handler: async (a) => {
-        const { caps } = toneCaps(ctx);
+        const { s, caps } = toneCaps(ctx);
         if (!caps.balance) return err("This streamer has no balance control.");
         await dm.command({ type: "setBalance", balance: a.balance });
-        return ok(`Balance set to ${String(a.balance)}.`);
+        return ok(toneSet("Balance", a.balance, clampSpec(a.balance, s.audioSpec?.balance)));
       },
     }),
     apply_eq_preset: defineTool({

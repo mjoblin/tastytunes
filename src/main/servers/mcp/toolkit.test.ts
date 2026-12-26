@@ -16,10 +16,12 @@ import {
   nearestTitles,
   ok,
   settle,
+  silenced,
   strictInput,
   streamerHostOf,
   titleMatcher,
   trackMoved,
+  tunedTo,
   type Target,
   type Titled,
 } from "./toolkit";
@@ -306,7 +308,7 @@ describe("an answer that waits for the track to change", () => {
   const answered = async (
     steps: [number, Said][],
     settled = trackMoved,
-  ): Promise<{ now: Record<string, unknown>; ms: number }> => {
+  ): Promise<{ done: string; confirmed?: boolean; now: Record<string, unknown>; ms: number }> => {
     const t0 = Date.now();
     const snapshot = (): ReturnType<Target["snapshot"]> =>
       said(steps.filter(([at]) => Date.now() - t0 >= at).at(-1)?.[1] ?? old);
@@ -322,10 +324,12 @@ describe("an answer that waits for the track to change", () => {
     });
     await vi.advanceTimersByTimeAsync(10_000);
     const [content] = (await answer).content;
-    const { now } = JSON.parse(content?.type === "text" ? content.text : "{}") as {
+    const told = JSON.parse(content?.type === "text" ? content.text : "{}") as {
+      done: string;
+      confirmed?: boolean;
       now: Record<string, unknown>;
     };
-    return { now, ms };
+    return { ...told, ms };
   };
 
   it("names the new song, never the one before under the new queue place, nor the new one half said", async () => {
@@ -356,6 +360,28 @@ describe("an answer that waits for the track to change", () => {
     const still = await answered([]);
     expect(still.now).toMatchObject({ title: "Old Song" });
     expect(still.ms).toBeLessThan(1700);
+  });
+
+  it("says a change the streamer hasn't confirmed isn't confirmed, never that it is done or failed", async () => {
+    const late = await answered([[4000, next]]);
+    expect(late).toMatchObject({
+      done: "Playing. The streamer hasn't confirmed that yet: call get_status to check.",
+      confirmed: false,
+      now: { title: "Old Song" },
+    });
+    const there = await answered([[300, next]]);
+    expect(there.done).toBe("Playing.");
+    expect(there).not.toHaveProperty("confirmed");
+  });
+
+  it("confirms what was so already: a pause that stops a station, the station playing, a song a new queue starts with", async () => {
+    const paused = await answered([[200, { ...old, state: "stop" }]], silenced);
+    expect(paused.done).toBe("Playing.");
+    const station: Said = { state: "play", station: "Harbour FM" };
+    const again = await answered([[0, station]], tunedTo("harbour fm"));
+    expect(again.done).toBe("Playing.");
+    const requeued = await answered([[300, { ...old, id: 90 }]]);
+    expect(requeued.done).toBe("Playing.");
   });
 
   it("names the queue item asked for once it plays, and answers at once for the one already playing", async () => {

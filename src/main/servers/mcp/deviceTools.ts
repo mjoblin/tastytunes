@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { sleepActionOf, sleepTrackKey } from "@shared/model";
-import { selectableSources } from "@shared/smoip";
+import type { Snapshot } from "@shared/ipc";
+import { isCbusMode, isPreAmpMode, selectableSources } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
 import { seekLanding } from "../../device/commandFrames";
 import { litFromCache } from "../../device/streamerCache";
@@ -15,7 +16,10 @@ import {
   rowIds,
   acted,
   itemReached,
+  silenced,
+  type Target,
   trackMoved,
+  volumeTop,
   streamerHostOf,
   DEVICE_ARG,
   PRESET_ARG,
@@ -25,8 +29,32 @@ import {
 // presets, sources, power, devices and the sleep timer), one of six tool modules split out of
 // mcpServer.ts 2026-09-13; the shapes and helpers they share live in ./toolkit.
 
+/** Why this streamer has no volume to change, or null: the window's own rule, which shows one in
+ *  Pre-Amp mode and on a Control Bus (playback/VolumeCluster). One asleep, or not heard from yet,
+ *  hasn't said. */
+const noVolume = (s: Snapshot): string | null => {
+  const z = s.zoneState;
+  const asleep = s.systemPower != null && s.systemPower.power !== "ON";
+  return z == null || asleep || isPreAmpMode(z) || isCbusMode(z)
+    ? null
+    : "This streamer's pre-amp is off, so its volume is set on the amplifier.";
+};
+
+/** The volume is an amplifier's on the Control Bus: steps, and no level. */
+const stepsOnly = (s: Snapshot): boolean => isCbusMode(s.zoneState) && !isPreAmpMode(s.zoneState);
+
 export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
   const { dm } = ctx;
+  /** The presets playing now, those the app lights, never the streamer's own flag, which stays on
+   *  for a station left behind and reads false for an album playing (shared/litPresets) (0.20.0). */
+  const litOn = (t: Target): Set<number> =>
+    t.window
+      ? dm.litPresetsNow()
+      : litFromCache(
+          t.snapshot(),
+          { lastRecalled: null, dead: [], waking: false },
+          getSettings().queueSignatures,
+        );
   return {
     // ---- status & lists
     get_status: defineTool({
@@ -88,15 +116,7 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
       handler: async (a) => {
         const t = await ctx.target(a.device);
         const s = t.snapshot();
-        // the presets the app lights, never the streamer's own flag, which stays on for a station
-        // left behind and reads false for an album playing (shared/litPresets) (0.20.0)
-        const lit = t.window
-          ? dm.litPresetsNow()
-          : litFromCache(
-              s,
-              { lastRecalled: null, dead: [], waking: false },
-              getSettings().queueSignatures,
-            );
+        const lit = litOn(t);
         return ok(
           (s.presets?.presets ?? []).map((p) => ({
             id: p.id,
@@ -174,12 +194,7 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
       inputSchema: { device: DEVICE_ARG },
       handler: async (a) => {
         const t = await ctx.target(a.device);
-        return acted(
-          t,
-          () => t.command({ type: "pause" }),
-          "Paused.",
-          (_b, n) => n.playState?.state === "pause",
-        );
+        return acted(t, () => t.command({ type: "pause" }), "Paused.", silenced);
       },
     }),
     stop: defineTool({
@@ -318,16 +333,21 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const t = await ctx.target(a.device);
-        const limit = getSettings().volumeLimitPercent;
+        const s = t.snapshot();
+        const none = noVolume(s);
+        if (none) return err(none);
+        if (stepsOnly(s))
+          return err(
+            "This streamer turns its amplifier up or down by steps and has no level to set. Use change_volume.",
+          );
+        const top = volumeTop(s);
         const asked = a.volume_percent;
-        const capped = limit != null && asked > limit;
-        const target = capped ? limit : asked;
+        const capped = top != null && asked > top.percent;
+        const target = capped ? top.percent : asked;
         return acted(
           t,
           () => t.command({ type: "setVolumePercent", percent: asked }),
-          capped
-            ? `Volume set to ${limit}% (the app's volume limit).`
-            : `Volume set to ${String(asked)}%.`,
+          `Volume set to ${target}%${capped ? ` (${top.why})` : ""}.`,
           (_b, n) => Math.abs((n.zoneState?.volume_percent ?? -99) - target) <= 1,
         );
       },
@@ -344,11 +364,33 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const t = await ctx.target(a.device);
+        const s = t.snapshot();
+        const none = noVolume(s);
+        if (none) return err(none);
+        const up = a.steps > 0;
+        const said = `Volume ${up ? "up" : "down"} ${Math.abs(a.steps)} ${Math.abs(a.steps) === 1 ? "step" : "steps"}`;
+        const send = (): Promise<void> => t.command({ type: "volumeStepChange", delta: a.steps });
+        const atOnce = (): boolean => true;
+        // the amplifier takes the steps and reports no level, so there is none to wait for
+        if (stepsOnly(s)) return acted(t, send, `${said}.`, atOnce);
+        // at the end the steps lead to, nothing changes: said, and no change waited for
+        const top = volumeTop(s) ?? { percent: 100, why: "the loudest it goes" };
+        const level = s.zoneState?.volume_percent;
+        if (level != null && (up ? level >= top.percent : level <= 0 || a.steps === 0))
+          return acted(
+            t,
+            () => Promise.resolve(),
+            `The volume stays at ${level}%${up ? `, ${top.why}` : ""}.`,
+            atOnce,
+          );
         return acted(
           t,
-          () => t.command({ type: "volumeStepChange", delta: a.steps }),
-          (n) =>
-            `Volume ${a.steps < 0 ? "down" : "up"} ${Math.abs(a.steps)} ${Math.abs(a.steps) === 1 ? "step" : "steps"}, now ${n.zoneState?.volume_percent ?? "?"}%.`,
+          send,
+          (n, confirmed) => {
+            const now = n.zoneState?.volume_percent;
+            if (!confirmed) return `${said}.`;
+            return `${said}, now ${now ?? "?"}%${up && now === top.percent ? ` (${top.why})` : ""}.`;
+          },
           (b, n) => n.zoneState?.volume_percent !== b.zoneState?.volume_percent,
         );
       },
@@ -379,11 +421,18 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
         const s = t.snapshot();
         const preset = (s.presets?.presets ?? []).find((p) => p.id === a.preset_id);
         if (!preset) return err(`No preset ${String(a.preset_id)}. Use list_presets.`);
+        const asked = Date.now();
         return acted(
           t,
           () => t.command({ type: "recallPreset", presetId: a.preset_id }),
           `Recalled preset ${String(a.preset_id)}${preset.name ? ` (${preset.name})` : ""}.`,
-          trackMoved,
+          // one already playing may change nothing: given a second to move, it is confirmed by
+          // its playing
+          (b, n) =>
+            trackMoved(b, n) ||
+            (Date.now() - asked > 1000 &&
+              n.playState?.state === "play" &&
+              litOn(t).has(a.preset_id)),
         );
       },
     }),
