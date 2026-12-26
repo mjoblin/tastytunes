@@ -530,7 +530,6 @@ export function TheArtist({
           label={albums?.length ? "Also in your library" : "In your library"}
         />
       )}
-      <TopSongs name={name} subject={subject} />
       <BandChart
         albums={albums}
         facts={info.musicbrainzFacts ?? null}
@@ -547,7 +546,8 @@ export function TheArtist({
       <Influences name={name} subject={subject} />
       {libraryTheirs && <WorkedWith name={name} />}
       <SimilarArtists name={name} subject={subject} />
-      {/* your own listening last: the artist's story first (0.18.0) */}
+      {/* the listening last, the artist's story first (0.18.0): everyone's, then your own */}
+      <TopSongs name={name} subject={subject} />
       {libraryTheirs && <YourListening artist={name} />}
     </Part>
   );
