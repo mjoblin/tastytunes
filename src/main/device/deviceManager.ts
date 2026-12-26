@@ -403,6 +403,13 @@ export class DeviceManager {
     void this.socket?.healthCheck();
   }
 
+  /** Whether the streamer answers now, where "connected" can be the connection from before the
+   *  computer slept: asked unless it spoke in the last seconds, and one found dead is dropped and
+   *  connected again (SmoipSocket.healthCheck). */
+  answers(): Promise<boolean> {
+    return this.socket?.healthCheck() ?? Promise.resolve(false);
+  }
+
   shutdown(): void {
     // the counts still running are written before the app goes
     this.repeats.flush(Date.now());

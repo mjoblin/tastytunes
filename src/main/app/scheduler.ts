@@ -1,7 +1,7 @@
 // Scheduled actions (alarms). A 15s tick matches enabled schedules against
 // the local clock; each fires at most once per minute-instance. Honest scope:
 // alarms fire only while the app is running — the UI says so. A schedule that
-// matches while the streamer is disconnected retries on later ticks within
+// matches while the streamer can't be reached retries on later ticks within
 // its minute (device may reconnect mid-minute) but is never fired late; the
 // log says so once its minute is out.
 //
@@ -106,15 +106,13 @@ async function reachedAt(known: { host: string }, udn: string): Promise<RemoteSt
  * (device/remoteStreamer), found by its udn in the device book or on the network, with a fresh
  * sweep when neither has it (a streamer the window never connected to, missed by the sweep at
  * start-up) or when it isn't where they have it (0.20.0: its address changed, and nothing sweeps
- * while the window is connected). Null when it can't be reached now, said in the app's log.
+ * while the window is connected). A string is the line for the app's log when it can't be reached.
  */
-async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | null> {
+async function reach(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | string> {
   const name = s.streamer?.name ?? "the streamer";
   if (isWindows(dm, s)) {
-    if (dm.connectionNow.phase !== "connected") {
-      dm.log("warn", "schedule", `${name} isn't connected: the schedule at ${s.time} didn't run`);
-      return null;
-    }
+    if (dm.connectionNow.phase !== "connected")
+      return `${name} isn't connected: the schedule at ${s.time} didn't run`;
     return {
       fireable: dm,
       playing: () => dm.streamerNow.playState?.state === "play",
@@ -132,22 +130,9 @@ async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget 
     if (now && now.host !== known?.host) remote = await reachedAt(now, named);
     known = now ?? known;
   }
-  if (!known) {
-    dm.log(
-      "warn",
-      "schedule",
-      `${name} isn't on the network: the schedule at ${s.time} didn't run`,
-    );
-    return null;
-  }
-  if (!remote) {
-    dm.log(
-      "warn",
-      "schedule",
-      `${name} didn't answer at ${known.host}: the schedule at ${s.time} didn't run`,
-    );
-    return null;
-  }
+  if (!known) return `${name} isn't on the network: the schedule at ${s.time} didn't run`;
+  if (!remote)
+    return `${name} didn't answer at ${known.host}: the schedule at ${s.time} didn't run`;
   const { cache } = remote;
   return {
     fireable: remote,
@@ -156,7 +141,15 @@ async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget 
   };
 }
 
-async function fire(dm: DeviceManager, s: Schedule): Promise<void> {
+/** The streamer a schedule acts on, or null with why in the log. */
+async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | null> {
+  const got = await reach(dm, s);
+  if (typeof got !== "string") return got;
+  dm.log("warn", "schedule", got);
+  return null;
+}
+
+async function fire(dm: DeviceManager, s: Schedule, reached?: ScheduleTarget): Promise<void> {
   // only the two actions this version knows: a later version's (stop, mute) read as a wake once,
   // powering the streamer on and recalling a preset at its time
   const action: string = s.action;
@@ -168,7 +161,7 @@ async function fire(dm: DeviceManager, s: Schedule): Promise<void> {
     );
     return;
   }
-  const target = await targetOf(dm, s);
+  const target = reached ?? (await targetOf(dm, s));
   if (!target) return;
   return fireOn(target.fireable, s);
 }
@@ -294,6 +287,11 @@ export function catchUpOnResume(dm: DeviceManager): void {
       setTimeout(() => void attempt(), minuteOut - now);
       return;
     }
+    // the tick is still reaching its streamer: it runs, or it is a miss once that has failed
+    if (reaching.get(pick.schedule.id) === pick.instance) {
+      setTimeout(() => void attempt(), RECONNECT_POLL_MS);
+      return;
+    }
     // the window's streamer waits for the window's reconnect; another is reached on its own
     if (isWindows(dm, pick.schedule) && dm.connectionNow.phase !== "connected") {
       waited += RECONNECT_POLL_MS;
@@ -386,43 +384,69 @@ function offerCatchUp(
   n.show();
 }
 
-/** Instances that matched while the window's streamer was disconnected, by schedule id: said in
- *  the log once their minute is out without a firing. */
-const waiting = new Map<string, { instance: string; schedule: Schedule }>();
+/** Instances that matched while their streamer couldn't be reached, by schedule id: said in the
+ *  log once their minute is out without a firing. */
+const waiting = new Map<string, { instance: string; schedule: Schedule; why?: string }>();
+
+/** Instances whose streamer is being reached now, by schedule id: neither run nor missed yet. */
+const reaching = new Map<string, string>();
+
+/**
+ * A SCHEDULE AT ITS TIME IS CLAIMED ONCE ITS STREAMER ANSWERS (0.20.0). Just after a wake the
+ * window's connection still reads as up for some seconds, the one from before the sleep: a schedule
+ * claimed then sent its commands into it, and was neither run nor offered. One whose streamer
+ * doesn't answer waits for the next tick in its minute, and after a wake is offered like any miss.
+ */
+async function runAtItsTime(dm: DeviceManager, s: Schedule, instance: string): Promise<void> {
+  if (isWindows(dm, s) && !(await dm.answers())) {
+    waiting.set(s.id, { instance, schedule: s });
+    return;
+  }
+  const got = await reach(dm, s);
+  if (typeof got === "string") {
+    waiting.set(s.id, { instance, schedule: s, why: got });
+    return;
+  }
+  lastFired.set(s.id, instance);
+  return fire(dm, s, got);
+}
 
 export function startScheduler(dm: DeviceManager): void {
   const check = (): void => {
     const now = new Date();
     const time = hhmm(now);
     const day = now.getDay();
-    // a schedule that waited for the window's connection all through its minute didn't run (one
-    // claimed meanwhile was acted on: fired later in its minute, or offered after a wake)
+    // a schedule that waited for its streamer all through its minute didn't run (one claimed
+    // meanwhile was acted on: fired later in its minute, or offered after a wake)
     for (const [id, w] of waiting) {
-      if (w.instance === instanceKey(now, time)) continue;
+      if (w.instance === instanceKey(now, time) || reaching.get(id) === w.instance) continue;
       waiting.delete(id);
       if (lastFired.get(id) === w.instance) continue;
       dm.log(
         "warn",
         "schedule",
-        `${w.schedule.streamer?.name ?? "the streamer"} wasn't connected: the schedule at ${w.schedule.time} didn't run`,
+        w.why ??
+          `${w.schedule.streamer?.name ?? "the streamer"} wasn't connected: the schedule at ${w.schedule.time} didn't run`,
       );
     }
     for (const s of getSettings().schedules) {
       if (!s.enabled || s.time !== time || !s.days.includes(day)) continue;
       const instance = instanceKey(now, time);
-      if (lastFired.get(s.id) === instance) continue;
+      if (lastFired.get(s.id) === instance || reaching.get(s.id) === instance) continue;
       // one that names no other streamer waits for the window's connection, as always; one that
-      // does is reached on its own (targetOf)
+      // does is reached on its own (reach)
       if (isWindows(dm, s) && dm.connectionNow.phase !== "connected") {
         waiting.set(s.id, { instance, schedule: s });
         continue;
       }
-      lastFired.set(s.id, instance);
+      reaching.set(s.id, instance);
       // commands throw on a half-dead socket — a missed schedule is a log
       // line, never an unhandled rejection
-      void fire(dm, s).catch((e) =>
-        dm.log("warn", "schedule", `the schedule at ${s.time} failed: ${errorMessage(e)}`),
-      );
+      void runAtItsTime(dm, s, instance)
+        .catch((e) =>
+          dm.log("warn", "schedule", `the schedule at ${s.time} failed: ${errorMessage(e)}`),
+        )
+        .finally(() => reaching.delete(s.id));
     }
   };
   setInterval(check, TICK_MS);

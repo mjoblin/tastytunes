@@ -132,8 +132,11 @@ export class RemoteStreamer {
    *  for up to `ms`. Then, within the same wait, its power, what it is playing and its queue,
    *  which arrive a moment after (0.16.0 answered without them: a first list_queue read an empty
    *  queue for a full one, and a power-on went to a streamer already on); a model that never
-   *  sends one of them is still ready once the wait is up. */
+   *  sends one of them is still ready once the wait is up. A socket open from before is asked
+   *  first whether it is alive (0.20.0: after the computer slept, a schedule's or an agent's command
+   *  went into a dead one, unsaid); found dead, it connects again within the wait. */
   async ready(ms = 6000): Promise<boolean> {
+    await this.socket.healthCheck();
     const until = Date.now() + ms;
     const pause = (): Promise<void> => new Promise((r) => setTimeout(r, 100));
     const isReady = (): boolean =>

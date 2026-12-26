@@ -124,6 +124,7 @@ const on = (h: number, m: number, sec = 0): number => new Date(2026, 0, 5, h, m,
 function windowDm(phase: "connected" | "connecting") {
   return {
     connectionNow: { phase } as { phase: string },
+    answers: () => Promise.resolve(true),
     snapshot: () => ({ systemInfo: { udn: "window-udn" }, devices: [] }),
     streamerNow: { playState: null as { state: string } | null, presets: null },
     discover: async () => {},
@@ -180,9 +181,9 @@ describe("a schedule for another streamer whose address changed", () => {
   const asked: string[] = [];
   /** A streamer that answers with that udn (null: it doesn't say), or an address with none. */
   const home = (udn: string | null | undefined) => ({
-    ready: async () => udn !== undefined,
+    ready: () => Promise.resolve(udn !== undefined),
     cache: { playState: null, presets: null, systemInfo: { udn } },
-    command: async (c: { type: string }) => void asked.push(`${c.type} to ${udn}`),
+    command: (c: { type: string }) => Promise.resolve(void asked.push(`${c.type} to ${udn}`)),
     preAmpVolume: () => null,
     fadeInTo: async () => {},
   });
@@ -190,8 +191,9 @@ describe("a schedule for another streamer whose address changed", () => {
   /** The window's device manager, whose sweep finds the kitchen at `found`. */
   const dmFinding = (found: string | null) => {
     const dm = windowDm("connected");
-    dm.discover = vi.fn(async () => {
+    dm.discover = vi.fn(() => {
       if (found) sys.settings.knownDevices = [{ udn: "kitchen", host: found }];
+      return Promise.resolve();
     });
     return dm;
   };
@@ -232,13 +234,27 @@ describe("a schedule for another streamer whose address changed", () => {
     sys.settings.schedules = [{ ...kitchen, id: "gone-dark" }];
     const dm = dmFinding(null);
     startScheduler(dm as never);
-    await vi.advanceTimersByTimeAsync(70_000);
+    await vi.advanceTimersByTimeAsync(130_000);
     expect(asked).toEqual([]);
+    expect(dm.log).toHaveBeenCalledTimes(1);
     expect(dm.log).toHaveBeenCalledWith(
       "warn",
       "schedule",
       "Kitchen didn't answer at 10.0.0.9: the schedule at 07:00 didn't run",
     );
+  });
+
+  it("runs once when it answers only later in the schedule's minute", async () => {
+    homes.set("10.0.0.9", home(undefined));
+    sys.settings.schedules = [{ ...kitchen, id: "slow" }];
+    const dm = dmFinding(null);
+    startScheduler(dm as never);
+    // the first check at 07:00:08 finds nothing there
+    await vi.advanceTimersByTimeAsync(5_000);
+    homes.set("10.0.0.9", home("kitchen"));
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(asked.filter((a) => a.startsWith("power"))).toEqual(["power to kitchen"]);
+    expect(dm.log).not.toHaveBeenCalled();
   });
 
   it("runs on one that doesn't say its udn, at its address as before, with no sweep", async () => {
@@ -298,6 +314,64 @@ describe("the offer after a wake", () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(dm.setMissedSchedule).not.toHaveBeenCalled();
     expect(dm.log).not.toHaveBeenCalled();
+  });
+
+  /** The window's connection as it is after a wake: up by its word, and dead. It takes five
+   *  seconds to say so, then is connected again after `backMs`. */
+  const deadAfterWake = (backMs: number) => {
+    const dm = windowDm("connected");
+    let alive = false;
+    dm.answers = () =>
+      alive
+        ? Promise.resolve(true)
+        : new Promise((said) =>
+            setTimeout(() => {
+              dm.connectionNow = { phase: "disconnected" };
+              said(false);
+              setTimeout(() => {
+                alive = true;
+                dm.connectionNow = { phase: "connected" };
+              }, backMs);
+            }, 5_000),
+          );
+    return dm;
+  };
+
+  it("runs a schedule woken inside its minute once the connection from before the sleep is replaced", async () => {
+    vi.setSystemTime(on(7, 0, 5));
+    sys.settings.schedules = [sched({ id: "stale" })];
+    const dm = deadAfterWake(2_000);
+    noteSuspend(on(6, 0));
+    startScheduler(dm as never);
+    catchUpOnResume(dm as never);
+    // asked at 07:00:08, given up at :13; nothing is sent into the dead connection
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(dm.command).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(dm.command.mock.calls).toEqual([
+      [{ type: "power", power: "ON" }],
+      [{ type: "recallPreset", presetId: 1, skipVolume: true }],
+      [{ type: "setVolumePercent", percent: 25 }],
+    ]);
+    expect(dm.setMissedSchedule).not.toHaveBeenCalled();
+    expect(dm.log).not.toHaveBeenCalled();
+  });
+
+  it("offers it when the minute is out before the streamer answers again", async () => {
+    // the only check in the minute comes at 07:00:58, and is still waiting as the minute ends
+    vi.setSystemTime(on(7, 0, 55));
+    sys.settings.schedules = [sched({ id: "stale-late" })];
+    const dm = deadAfterWake(2_000);
+    noteSuspend(on(6, 0));
+    startScheduler(dm as never);
+    catchUpOnResume(dm as never);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(dm.command).not.toHaveBeenCalled();
+    expect(dm.setMissedSchedule).toHaveBeenCalledTimes(1);
+    expect(dm.setMissedSchedule).toHaveBeenCalledWith({
+      scheduleId: "stale-late",
+      dueAt: on(7, 0),
+    });
   });
 
   it("offers a schedule woken inside its minute once the minute is out, when no tick ran it", async () => {
