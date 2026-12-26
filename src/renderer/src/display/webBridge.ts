@@ -127,6 +127,7 @@ export const pageLibraryReads: PageLibraryApi = {
   libraryShelf: ofLibrary("libraryShelf"),
   libraryTitleTracks: ofLibrary("libraryTitleTracks"),
   libraryTracks: ofLibrary("libraryTracks"),
+  libraryTrackPlace: ofLibrary("libraryTrackPlace"),
   libraryFind: ofLibrary("libraryFind"),
 };
 

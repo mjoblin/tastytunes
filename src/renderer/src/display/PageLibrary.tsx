@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpDown, LayoutGrid, List } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ArrowUpDown, Crosshair, LayoutGrid, List } from "lucide-react";
 import type { MediaNode } from "@shared/model";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { letterStartsOf } from "@shared/letters";
@@ -47,7 +47,15 @@ import {
   type LibraryTrackSort,
   type ListView,
 } from "./pageSettings";
-import { usePageTracks } from "./usePageTracks";
+import { usePageTracks, useTrackPlace } from "./usePageTracks";
+import {
+  artistAt,
+  type LibraryPlace,
+  placeOf,
+  sameNode,
+  takeAskedPlace,
+  useAskedPlace,
+} from "./libraryPlace";
 
 /**
  * THE LIBRARY ON A SECOND SCREEN (0.18.0):
@@ -64,7 +72,8 @@ import { usePageTracks } from "./usePageTracks";
  * rows, the page's own row with what the window's rows say of an album (its year and length, and
  * its DR where the row has room), each view's choice kept by the screen. Its last view, New
  * releases (0.19.0, display/PageReleases), reads no index: what is out and coming, whose chosen in
- * place of an order.
+ * place of an order. The target beside the search scrolls to the artist, the album or the track
+ * playing (0.20.0, display/libraryPlace), and Liner Notes opens it at what it shows.
  */
 
 const NO_POOLS: LibraryShelf[] = [];
@@ -86,6 +95,16 @@ const ARTIST_SORT_LABEL: Record<LibraryArtistSort, string> = {
   added: "Recently added",
 };
 
+/** What the target says in each view, the list's words (PageList's LOCATE). */
+const LOCATE: Record<Exclude<LibraryTab, "releases">, string> = {
+  artists: "Scroll to the playing artist",
+  albums: "Scroll to the playing album",
+  tracks: "Scroll to the playing track",
+};
+/** A round button of the head. */
+const HEAD_DISC =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100";
+
 /** A row's height (MediaRow's touch size: its 52px picture and the padding round it) and the gap
  *  between rows, as the page's list has them. */
 const LINE_PX = 64;
@@ -96,6 +115,8 @@ const WIDE_LINE_PX = 520;
 /** What follows the tabs in the head (the search and the order, or whose releases): beside them where
  *  there is room for all of it, else a row of its own, whichever tab and choice is showing. */
 const HEAD_REST = "flex min-w-0 flex-1 basis-72 items-center justify-end gap-2";
+/** The frames a landing is placed in: the rows it lands on are measured in the first. */
+const LAND_FRAMES = 3;
 /** The longest a returning grid waits out of sight for its spot. */
 const RESTORE_WAIT_MS = 600;
 
@@ -170,15 +191,11 @@ export function PageLibrary(): React.JSX.Element {
   const { subject, copy } = useLinerSubject();
   const playingCopy = subject?.playing ? (copy?.album ?? null) : null;
   const isPlayingAlbum = (node: MediaNode): boolean =>
-    playingCopy
-      ? node.id === playingCopy.id && (node.serverUdn ?? null) === (playingCopy.serverUdn ?? null)
-      : byTitle(node);
+    playingCopy ? sameNode(node, playingCopy) : byTitle(node);
 
   const playingTrack = subject?.playing ? (copy?.tracks[copy.at] ?? null) : null;
   const isPlayingTrack = (node: MediaNode): boolean =>
-    playingTrack
-      ? node.id === playingTrack.id && (node.serverUdn ?? null) === (playingTrack.serverUdn ?? null)
-      : isCurrentTrack(node);
+    playingTrack ? sameNode(node, playingTrack) : isCurrentTrack(node);
   const tracks = usePageTracks(filter, view.tracks, tab === "tracks");
 
   // ONLY THE SHOWN TAB IS WORKED OUT, and EVERY ALBUM ITS OWN CARD: a box set's volumes folded
@@ -211,6 +228,49 @@ export function PageLibrary(): React.JSX.Element {
           ),
     [tab, index, filter, view.artists],
   );
+
+  // WHAT PLAYS, IN THIS VIEW: the artist's card in gold as the album's and the track's are, and what
+  // the target scrolls to; none where the library hasn't got it
+  const playingArtist = useMemo(() => {
+    const place = subject?.playing ? placeOf("artist", subject, copy) : null;
+    if (place?.tab !== "artists") return null;
+    const listed = index.artists.filter((a) => a.albums.length > 0);
+    return listed[artistAt(listed, place.keys)]?.key ?? null;
+  }, [subject, copy, index]);
+  const playingPlace: LibraryPlace | null =
+    tab === "artists"
+      ? playingArtist
+        ? { tab: "artists", keys: [playingArtist] }
+        : null
+      : tab === "albums"
+        ? playingCopy && { tab: "albums", node: playingCopy }
+        : tab === "tracks"
+          ? playingTrack && { tab: "tracks", node: playingTrack }
+          : null;
+  // WHERE IT HAS BEEN ASKED TO SCROLL (the target; Liner Notes, which opens it at what it shows): in
+  // that place's view, among everything (words typed are cleared), once the list is in
+  const [landing, setLanding] = useState<LibraryPlace | null>(null);
+  const landed = useCallback(() => setLanding(null), []);
+  const goTo = (place: LibraryPlace): void => {
+    if (filter) setFilter("");
+    if (tab !== place.tab) {
+      // the view opens at the place, not at its own old spot first
+      mem.scroll[place.tab] = 0;
+      choose({ tab: place.tab });
+    }
+    setLanding(place);
+  };
+  const go = useRef(goTo);
+  useLayoutEffect(() => {
+    go.current = goTo;
+  });
+  const askedPlace = useAskedPlace();
+  useLayoutEffect(() => {
+    if (!askedPlace) return;
+    takeAskedPlace();
+    go.current(askedPlace);
+  }, [askedPlace]);
+  const trackPlace = useTrackPlace(landing?.tab === "tracks" ? landing.node : null, view.tracks);
 
   // each letter's first card, in a name's order only (another order's letters mean nothing)
   const letterStarts = useMemo(() => {
@@ -258,6 +318,19 @@ export function PageLibrary(): React.JSX.Element {
     pools == null ||
     (updating && index.albums.length === 0) ||
     (tab === "tracks" && tracks.held == null);
+  /** The asked place in the list as it stands: null while there is none or it isn't known yet. */
+  const landAt =
+    landing?.tab !== tab || reading || shownWords !== "" || shownSort !== sortValue
+      ? null
+      : landing.tab === "artists"
+        ? artistAt(artists, landing.keys)
+        : landing.tab === "albums"
+          ? tiles.findIndex((t) => sameNode(t.node, landing.node))
+          : trackPlace;
+  // not in the library after all: nowhere to go
+  useEffect(() => {
+    if (landAt != null && landAt < 0) landed();
+  }, [landAt, landed]);
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
@@ -280,6 +353,7 @@ export function PageLibrary(): React.JSX.Element {
           onChange={(t) => {
             // New releases opens on what is out, as the window's does
             if (t !== tab) openOnOutNow();
+            landed();
             choose({ tab: t });
           }}
           options={[
@@ -320,13 +394,25 @@ export function PageLibrary(): React.JSX.Element {
                 total={total}
               />
             </div>
+            {/* the target, the list's own (display/PageList): dimmed, keeping its place, while
+                nothing of the library's plays */}
+            <button
+              type="button"
+              data-page-library-locate={tab}
+              aria-label={LOCATE[tab]}
+              disabled={!playingPlace}
+              onClick={() => playingPlace && goTo(playingPlace)}
+              className={HEAD_DISC}
+            >
+              <Crosshair size={18} />
+            </button>
             {/* rows or cards, the button showing the other (the list's own, display/PageList) */}
             <button
               type="button"
               data-page-library-view={layout}
               aria-label={layout === "cards" ? "View as rows" : "View as cards"}
               onClick={flip}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+              className={HEAD_DISC}
             >
               {layout === "cards" ? <List size={18} /> : <LayoutGrid size={18} />}
             </button>
@@ -385,6 +471,9 @@ export function PageLibrary(): React.JSX.Element {
           count={count}
           letterStarts={letterStarts}
           breakAt={breakAt}
+          landing={landing?.tab === tab}
+          landAt={landAt}
+          onLanded={landed}
           render={(i, wide) =>
             tab === "albums" ? (
               layout === "rows" ? (
@@ -426,12 +515,14 @@ export function PageLibrary(): React.JSX.Element {
               <ArtistLine
                 key={artists[i].key}
                 artist={artists[i]}
+                playing={artists[i].key === playingArtist}
                 onOpen={() => openLinerNotes({ artist: artists[i].name })}
               />
             ) : (
               <ArtistCard
                 key={artists[i].key}
                 artist={artists[i]}
+                playing={artists[i].key === playingArtist}
                 onOpen={() => openLinerNotes({ artist: artists[i].name })}
               />
             )
@@ -452,6 +543,9 @@ function Grid({
   count,
   letterStarts,
   breakAt,
+  landing,
+  landAt,
+  onLanded,
   render,
 }: {
   tab: Exclude<LibraryTab, "releases">;
@@ -463,6 +557,11 @@ function Grid({
   top: string;
   count: number;
   letterStarts: ReadonlyMap<string, number> | null;
+  /** The grid has been asked to scroll to a card (libraryPlace): which, once it is known, and what
+   *  to call when it is there. */
+  landing: boolean;
+  landAt: number | null;
+  onLanded(): void;
   /** Item `i`; `wide`, a row with room for the window's cells. */
   render(i: number, wide: boolean): React.JSX.Element;
 }): React.JSX.Element {
@@ -476,7 +575,7 @@ function Grid({
   // BACK AT ITS SPOT, NOT THE TOP FIRST: a grid returned to holds its cards out of sight until the
   // scroller reaches where it was left (useCardGrid lands it a few frames in), or a moment passes
   const [target] = useState(() => mem.scroll[tab]);
-  const [landed, setLanded] = useState(target <= 0);
+  const [landed, setLanded] = useState(target <= 0 && !landing);
   useEffect(() => {
     if (landed) return;
     const t = setTimeout(() => setLanded(true), RESTORE_WAIT_MS);
@@ -495,6 +594,27 @@ function Grid({
   });
   const { bodyRef, width } = grid;
   const wide = lines && width >= WIDE_LINE_PX;
+  // SCROLLED TO THE CARD ASKED FOR, once its columns are measured, and again as the rows it lands on
+  // are; the geometry read at that moment, never a reason to land again
+  const jumpTo = useRef(grid.jumpTo);
+  useLayoutEffect(() => {
+    jumpTo.current = grid.jumpTo;
+  });
+  const placed = width > 0;
+  useEffect(() => {
+    if (landAt == null || landAt < 0 || !placed) return;
+    let frames = 0;
+    let raf = requestAnimationFrame(function land() {
+      jumpTo.current(landAt);
+      if (++frames < LAND_FRAMES) {
+        raf = requestAnimationFrame(land);
+        return;
+      }
+      setLanded(true);
+      onLanded();
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [landAt, placed, onLanded]);
   // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls
   const [current, setCurrent] = useState<string | null>(null);
   const placeLetter = (): void => {
@@ -592,14 +712,23 @@ function AlbumCard({
 }
 
 /** An artist's card: their picture as the window picks it (lib/artistPictures), round, their
- *  name and how many albums under it. */
-function ArtistCard({ artist, onOpen }: { artist: LensArtist; onOpen(): void }): React.JSX.Element {
+ *  name and how many albums under it, the name in gold while they play. */
+function ArtistCard({
+  artist,
+  playing,
+  onOpen,
+}: {
+  artist: LensArtist;
+  playing: boolean;
+  onOpen(): void;
+}): React.JSX.Element {
   const picture = useArtistPicture(artist.name) ?? artist.artUrl;
   return (
     <PageCard
       attrs={{ "data-page-library-card": "" }}
       src={artSrc(picture, 240)}
       round
+      playing={playing}
       title={artist.name}
       foot={artistLine(artist)}
       onOpen={onOpen}
@@ -756,7 +885,15 @@ function TrackAt({
 
 /** An artist as a row: their picture as the window picks it (MediaRow's artistName, through
  *  lib/artistPictures), their name and how many albums. */
-function ArtistLine({ artist, onOpen }: { artist: LensArtist; onOpen(): void }): React.JSX.Element {
+function ArtistLine({
+  artist,
+  playing,
+  onOpen,
+}: {
+  artist: LensArtist;
+  playing: boolean;
+  onOpen(): void;
+}): React.JSX.Element {
   return (
     <MediaRow
       touch
@@ -766,6 +903,7 @@ function ArtistLine({ artist, onOpen }: { artist: LensArtist; onOpen(): void }):
       kind="artist"
       artistName={artist.name}
       artUrl={artist.artUrl}
+      playing={playing}
       onClick={onOpen}
     />
   );

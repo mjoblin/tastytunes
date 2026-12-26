@@ -25,6 +25,7 @@ function rig() {
         { udn: "u", tracks: titles.map((t) => track(t, build)) },
       ]),
     libraryTracks: () => Promise.reject(new Error("not asked")),
+    libraryTrackPlace: () => Promise.reject(new Error("not asked")),
     libraryFind: () => Promise.reject(new Error("not asked")),
   };
   const shelves = new PageShelves(reads);

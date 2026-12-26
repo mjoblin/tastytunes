@@ -19,6 +19,8 @@ export interface PageLibraryApi {
   libraryTitleTracks(titles: string[]): Promise<TitleTracks[]>;
   /** A stretch of every track, in an order, narrowed by words. */
   libraryTracks(ask: TracksAsk): Promise<TracksPage>;
+  /** Where a track is among them all in an order, counted from 0; null when it isn't there. */
+  libraryTrackPlace(order: TrackOrder, track: TrackId): Promise<number | null>;
   /** What typed words find, the closest first (shared/libraryFind). */
   libraryFind(typed: string, max?: number | null): Promise<LibraryFound>;
 }
@@ -31,6 +33,12 @@ export type LibraryShelf = Omit<MediaIndexPools, "tracks">;
 export interface TitleTracks {
   udn: string;
   tracks: MediaNode[];
+}
+
+/** A track by its library and its id there. */
+export interface TrackId {
+  serverUdn: string;
+  id: string;
 }
 
 export interface TracksAsk {

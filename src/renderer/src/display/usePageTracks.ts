@@ -51,3 +51,26 @@ export function usePageTracks(
   const need = useCallback((i: number) => tracks?.need(i) ?? Promise.resolve(), [tracks]);
   return { held, at, need };
 }
+
+/** Where a track is in an order of the whole list: null until it is known, -1 when it isn't there. */
+export function useTrackPlace(track: MediaNode | null, order: TrackOrder): number | null {
+  const sig = useReadyIndexSig();
+  const udn = track?.serverUdn;
+  const id = track?.id;
+  const key = udn && id ? `${sig}\n${order}\n${udn}\n${id}` : null;
+  const [found, setFound] = useState<{ key: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!key || !udn || !id) return;
+    let stale = false;
+    const say = (at: number | null): void => {
+      if (!stale) setFound({ key, at: at ?? -1 });
+    };
+    pageShelves()
+      ?.reads.libraryTrackPlace(order, { serverUdn: udn, id })
+      .then(say, () => say(null));
+    return () => {
+      stale = true;
+    };
+  }, [key, order, udn, id]);
+  return key && found?.key === key ? found.at : null;
+}
