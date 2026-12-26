@@ -4,6 +4,7 @@ import { LARGE_QUEUE_TRACKS } from "@shared/model";
 import {
   LargeQueueError,
   ObjectGoneError,
+  audioResUrl,
   presetSave,
   probeObject,
   queueAdd,
@@ -129,6 +130,22 @@ describe("queueAdd: the large-queue guard (S77's static pin, a unit since 0.13.0
     } finally {
       await server.stop();
     }
+  });
+});
+
+describe("audioResUrl: where a track's file is", () => {
+  it("is null for an object with no audio, and undefined when the server couldn't say", async () => {
+    const server = await startFakeStreamer({ artists: 4 });
+    try {
+      await refreshServers(server.host);
+      const found = await search(server.host, "mock-udn-1", "Amber Nights");
+      const album = found.items.find((n) => n.isContainer && n.title === "Amber Nights");
+      expect(await audioResUrl(server.host, "mock-udn-1", album?.id ?? "")).toBeNull();
+      expect(await audioResUrl(server.host, "mock-udn-1", "no-such-track")).toBeUndefined();
+    } finally {
+      await server.stop();
+    }
+    expect(await audioResUrl(server.host, "mock-udn-1", "0")).toBeUndefined();
   });
 });
 

@@ -33,7 +33,8 @@ import { pictureType } from "@shared/pictureType";
  * an ALBUM's: when the track's own file carries none (a WAV in a FLAC album,
  * one untagged rip), the album's other tracks are tried in running order.
  * Cached per album on disk, negatives included: an untagged album is asked
- * once.
+ * once. Only files that were read say there is no picture: a media server that
+ * was asleep, or answered with a failure, is asked again the next time.
  */
 /** Albums kept, A FILE EACH (lookups/entryStore, 0.18.0-rc.4): 80 in one file of 13 MB, rewritten
  *  whole on every album, about 250 KB a picture, each read again from the server (the streamer's
@@ -41,11 +42,10 @@ import { pictureType } from "@shared/pictureType";
  *  cache row counts it and clears it. The old file's pictures and nones move over on the first
  *  read. */
 export const EMBEDDED_ART_MAX = 300;
-/** A picture, or a settled none (the album's files carry none), dated; `mp4` once MP4 files are read,
- *  so an M4A album's none from before is asked again, once. */
-type Kept = EmbeddedArt | { none: number; mp4?: true };
-/** The codecs an M4A file holds, as its server describes them. */
-const IN_MP4 = new Set(["ALAC", "AAC"]);
+/** A picture, or a settled none (the album's files carry none), dated; `read` once every file asked
+ *  was read, MP4 files too (0.20.0). A none without it may be a media server's silence, or an M4A
+ *  album's from before those were read, so it is asked again, once, when its album is shown. */
+type Kept = EmbeddedArt | { none: number; read?: true };
 const cache = new EntryStore<Kept, null>({
   dir: () => join(app.getPath("userData"), "cache"),
   name: "embeddedart",
@@ -62,9 +62,9 @@ const WINDOW = 128 * 1024;
 const PICTURE_MAX = 16 * 1024 * 1024;
 const DISPLAY_MAX_WIDTH = 1200;
 
-/** A ranged read of a track's file, for the art inside it (lookups/audioBlocks). */
-const readRange = (url: string, start: number, end: number): Promise<Uint8Array | null> =>
-  readBlocks("media-art", url, start, end);
+/** A ranged read of a track's file, for the art inside it (lookups/audioBlocks); null when the
+ *  server didn't give it. */
+type Read = (start: number, end: number) => Promise<Uint8Array | null>;
 
 interface PictureAt {
   /** Absolute byte range of the picture DATA in the file. */
@@ -146,38 +146,47 @@ function toDisplay(data: Uint8Array): EmbeddedArt | null {
   };
 }
 
-/** The picture's own bytes, as the file's tags hold them: nothing decoded or re-encoded. */
-async function pictureBytesAt(url: string): Promise<Uint8Array | null> {
-  const head = await readRange(url, 0, WINDOW - 1);
+/** The picture's own bytes, as the file's tags hold them: nothing decoded or re-encoded. Null when
+ *  the file carries none, undefined when part of it couldn't be read. */
+async function pictureBytesAt(url: string): Promise<Uint8Array | null | undefined> {
+  let unread = false;
+  const picture = await pictureIn(async (start, end) => {
+    const got = await readBlocks("media-art", url, start, end);
+    if (!got) unread = true;
+    return got;
+  });
+  return picture ?? (unread ? undefined : null);
+}
+
+async function pictureIn(read: Read): Promise<Uint8Array | null> {
+  const head = await read(0, WINDOW - 1);
   if (!head) return null;
   let pic: PictureAt | null = null;
   if (isFlac(head)) pic = flacPicture(head);
   else if (isId3(head)) {
     const tagSize = id3TagSize(head);
     if (tagSize != null && tagSize > head.length && tagSize <= PICTURE_MAX) {
-      const tag = await readRange(url, 0, tagSize - 1);
+      const tag = await read(0, tagSize - 1);
       pic = tag ? id3Picture(tag) : null;
       if (pic && tag) return tag.subarray(pic.start, pic.start + pic.length);
     } else pic = id3Picture(head);
   } else if (isMp4(head)) {
-    const at = await mp4Index(head, (start, end) => readRange(url, start, end));
+    const at = await mp4Index(head, read);
     if (!at || at.end - at.start > PICTURE_MAX) return null;
     const index =
-      at.end <= head.length
-        ? head.subarray(at.start, at.end)
-        : await readRange(url, at.start, at.end - 1);
+      at.end <= head.length ? head.subarray(at.start, at.end) : await read(at.start, at.end - 1);
     const cover = index && mp4Cover(index);
     return cover ? index.subarray(cover.start, cover.start + cover.length) : null;
   }
   if (!pic || pic.length <= 0 || pic.length > PICTURE_MAX) return null;
   return pic.start + pic.length <= head.length
     ? head.subarray(pic.start, pic.start + pic.length)
-    : await readRange(url, pic.start, pic.start + pic.length - 1);
+    : await read(pic.start, pic.start + pic.length - 1);
 }
 
-async function readEmbedded(url: string): Promise<EmbeddedArt | null> {
+async function readEmbedded(url: string): Promise<EmbeddedArt | null | undefined> {
   const data = await pictureBytesAt(url);
-  return data ? toDisplay(data) : null;
+  return data ? toDisplay(data) : data;
 }
 
 /** The track itself first, then its album's other tracks in running order (a few at most). */
@@ -223,19 +232,21 @@ export async function embeddedArtFor(
     : `obj|${target.serverUdn}|${target.objectId}`;
   const kept = cache.get(key);
   if (kept && !("none" in kept)) return kept;
-  const mp4 = siblings.some((t) => t.format != null && IN_MP4.has(t.format.codec));
-  if (kept && (kept.mp4 || !mp4)) return null;
+  if (kept?.read) return null;
+  let unread = false;
   try {
     for (const objectId of candidatesFor(target.objectId, siblings)) {
       const url = await audioResUrl(host, target.serverUdn, objectId);
+      if (url === undefined) unread = true;
       if (!url) continue;
       const art = await readEmbedded(url);
       if (art) {
         cache.set(key, art);
         return art;
       }
+      if (art === undefined) unread = true;
     }
-    cache.set(key, { none: Date.now(), mp4: true });
+    if (!unread) cache.set(key, { none: Date.now(), read: true });
     return null;
   } catch {
     return null;

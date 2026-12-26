@@ -132,26 +132,26 @@ describe("the radio's song covers, a file each", () => {
 });
 
 describe("the pictures from the audio files, a file each", () => {
-  it("answer from the old file's pictures and nones, moved over, reading no file again", async () => {
+  it("answer from the old file's pictures, moved over with its nones, reading no file again for a picture", async () => {
     expect(await embeddedArtFor("127.0.0.1", { serverUdn: "udn-1", objectId: "track-1" })).toEqual(
       PICTURE,
     );
-    expect(
-      await embeddedArtFor("127.0.0.1", { serverUdn: "udn-1", objectId: "track-2" }),
-    ).toBeNull();
     expect(h.fileReads).toBe(0);
     expect(readdirSync(join(cacheDir(), "embeddedart"))).toHaveLength(4);
     expect(EMBEDDED_ART_MAX).toBeGreaterThan(80);
   });
 
-  it("read an M4A album kept as having none once more, now that its files are read, and no other's", async () => {
+  it("read an album kept as having none once more, as its server may only have been asleep, and then settle it", async () => {
     const ask = (album: string): Promise<unknown> =>
       embeddedArtFor("127.0.0.1", { serverUdn: "udn-2", objectId: `track-${album}` });
-    expect(await ask("Flac")).toBeNull();
-    expect(h.fileReads).toBe(0);
-    expect(await ask("Alac")).toBeNull();
-    expect(h.fileReads).toBe(1);
-    expect(await ask("Alac")).toBeNull();
-    expect(h.fileReads).toBe(1);
+    for (const [album, reads] of [
+      ["Flac", 1],
+      ["Flac", 1],
+      ["Alac", 2],
+      ["Alac", 2],
+    ] as const) {
+      expect(await ask(album)).toBeNull();
+      expect(h.fileReads).toBe(reads);
+    }
   });
 });

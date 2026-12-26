@@ -964,8 +964,9 @@ export async function audioResUrl(
   serverUdn: string,
   objectId: string,
   opts: { analysis?: boolean } = {},
-): Promise<string | null> {
-  return (await audioRes(host, serverUdn, objectId, opts))?.url ?? null;
+): Promise<string | null | undefined> {
+  const res = await audioRes(host, serverUdn, objectId, opts);
+  return res ? res.url : res;
 }
 
 /** What a res element's attributes say of its audio: the length in seconds (duration
@@ -988,25 +989,31 @@ export function resAudioFacts(attrs: string): {
 }
 
 /** A track's audio resource: its address, and what its DIDL says of the audio (the length in
- *  seconds, the sample rate, the channels), each null when the server leaves it out. */
+ *  seconds, the sample rate, the channels), each null when the server leaves it out. Null when the
+ *  server says it has no audio address, undefined when it couldn't say (asleep, silent, or the id
+ *  gone): that is no word about the file. */
 export async function audioRes(
   host: string,
   serverUdn: string,
   objectId: string,
   { analysis = false }: { analysis?: boolean } = {},
-): Promise<{
-  url: string;
-  /** The media server's own host, which its files should come from. */
-  serverHost: string;
-  secs: number | null;
-  rate: number | null;
-  channels: number | null;
-} | null> {
+): Promise<
+  | {
+      url: string;
+      /** The media server's own host, which its files should come from. */
+      serverHost: string;
+      secs: number | null;
+      rate: number | null;
+      channels: number | null;
+    }
+  | null
+  | undefined
+> {
   try {
     const entry = await entryFor(host, serverUdn);
     const serverHost = new URL(entry.controlUrl).hostname;
     const r = await soapBrowse(entry, objectId, "BrowseMetadata", 0, 1);
-    if (typeof r === "string") return null;
+    if (typeof r === "string") return undefined;
     const audio = [...r.didl.matchAll(/<res\b([^>]*audio[^>]*)>\s*(http[^<\s]+)\s*<\/res>/gi)].map(
       (m) => ({ attrs: m[1], url: m[2].replace(/&amp;/g, "&") }),
     );
@@ -1023,7 +1030,7 @@ export async function audioRes(
     }
     return { url: first.url, serverHost, ...info };
   } catch {
-    return null;
+    return undefined;
   }
 }
 

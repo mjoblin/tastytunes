@@ -34,15 +34,23 @@ const SMALL_PX = 600;
  *  megabyte, so the recent ones are kept (the big surfaces ask about the tracks around the one
  *  playing) and the rest let go (0.12.0-rc.2; the map grew for a session). */
 const pending = new Lru<string, Promise<EmbeddedArt | null>>(24);
+/** How long a none is held, for a track's several surfaces to share: past it the next one asks
+ *  again, as the media server may have been asleep (main keeps the nones that are settled). */
+const NONE_HELD_MS = 60_000;
 
-function embedded(query: EmbeddedArtQuery): Promise<EmbeddedArt | null> {
+export function embedded(query: EmbeddedArtQuery): Promise<EmbeddedArt | null> {
   const key = JSON.stringify(query);
-  let p = pending.get(key);
-  if (!p) {
-    p = tt.embeddedArt(query).catch(() => null);
-    pending.set(key, p);
-  }
-  return p;
+  const held = pending.get(key);
+  if (held) return held;
+  const asked = tt.embeddedArt(query).catch(() => null);
+  pending.set(key, asked);
+  void asked.then((art) => {
+    if (art) return;
+    setTimeout(() => {
+      if (pending.peek(key) === asked) pending.delete(key);
+    }, NONE_HELD_MS);
+  });
+  return asked;
 }
 
 function naturalWidth(url: string): Promise<number | null> {
