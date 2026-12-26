@@ -227,7 +227,7 @@ const deps: MatchPassDeps = {
   read: async (release) => {
     const got = await releaseAnswer(release, false, matchDeps(null, { background: true }).ask);
     if (got) keepRelease(got);
-    // one MusicBrainz no longer has (merged away) answered too
+    // one MusicBrainz no longer has answered too
     return got !== undefined;
   },
   sleep,

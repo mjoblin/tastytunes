@@ -128,6 +128,25 @@ describe("the credits index", () => {
     expect(await others()).toEqual(["Someone Else"]);
   });
 
+  it("reads an album's people from the release its own was joined into, once that answers", async () => {
+    const mine = album("a1", "First", "The Artist");
+    const theirs = album("b1", "Other Record", "Someone Else");
+    matched(mine, answer(1, [{ type: "producer", artist: P }]));
+    matches.setMatch(theirs.copy!, { release: rid(9), how: "tags", at: Date.now() });
+    const pools: MediaIndexPools[] = [
+      { udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [mine, theirs] },
+    ];
+    expect(await mod.workedWith("The Artist", pools)).toEqual([]);
+    const two = answer(2, [{ type: "producer", artist: P }]);
+    const got = await answers.releaseAnswer(rid(9), false, () =>
+      Promise.resolve({ kind: "ok", body: two }),
+    );
+    if (got) answers.keepRelease(got);
+    expect((await mod.workedWith("The Artist", pools)).map((r) => r.artist)).toEqual([
+      "Someone Else",
+    ]);
+  });
+
   it("leads to an album's new place after the library is read again under new ids, its release opened once", async () => {
     const mine = album("a1", "First", "The Artist");
     const theirs = album("b1", "Other Record", "Someone Else");

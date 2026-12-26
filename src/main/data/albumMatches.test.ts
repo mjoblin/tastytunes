@@ -44,6 +44,25 @@ describe("the album matches file", () => {
     expect(again.matchOf(green)?.release).toBe(R2);
   });
 
+  it("moves every match of a release joined into another to that one, a choice still a choice", () => {
+    const other = { key: "blur|parklife|16|44100|16", secs: 3160, tracks: 16 };
+    store.setMatch(blue, { release: R1, how: "tags", at: 1, medium: 2 });
+    store.setMatch(green, { release: R2, how: "tags", at: 2 });
+    store.setMatch(other, { release: R1, how: "chosen", at: 3, chosen: true });
+    const R3 = "33333333-3333-4333-8333-333333333333";
+    expect(store.moveRelease(R1, R3)).toBe(true);
+    expect(store.matchOf(blue)).toEqual({
+      release: R3,
+      how: "tags",
+      at: 1,
+      medium: 2,
+      secs: blue.secs,
+    });
+    expect(store.matchOf(green)?.release).toBe(R2);
+    expect(store.matchOf(other)).toMatchObject({ release: R3, how: "chosen", chosen: true });
+    expect(store.moveRelease(R1, R3)).toBe(false);
+  });
+
   it("reads a match made before lengths were kept as any length's", async () => {
     writeFileSync(file(), JSON.stringify({ [blue.key]: { release: R1, how: "tags", at: 1 } }));
     vi.resetModules();

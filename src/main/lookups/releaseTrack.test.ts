@@ -14,6 +14,8 @@ const release = JSON.parse(
     "utf8",
   ),
 ) as MbReleaseAnswer;
+/** An id MusicBrainz had for the release before it was joined into it: answered with the release. */
+const JOINED = "0a0b0c0d-0000-4000-8000-000000000001";
 const RG = release["release-group"]?.id ?? "";
 const SONG_2 = "b39b7227-c271-4ab8-912b-cb1fe2fc0e5e";
 
@@ -76,7 +78,8 @@ let asked: string[] = [];
 const answer = (url: string): Promise<Fetched> => {
   asked.push(url);
   const ok = (body: unknown): Promise<Fetched> => Promise.resolve({ kind: "ok", body });
-  if (url.includes(`/release/${release.id}?`)) return ok(release);
+  if (url.includes(`/release/${release.id}?`) || url.includes(`/release/${JOINED}?`))
+    return ok(release);
   if (url.includes("/release-group?"))
     return ok({ "release-groups": [{ id: RG, title: "Blur: The Best Of", score: 100 }] });
   if (url.includes(`/release?release-group=${RG}`))
@@ -170,6 +173,16 @@ describe("a track read from its copy's release", () => {
     matched();
     expect(await rt.matchedTrackOf(song2, true, null, deps())).not.toBeNull();
     expect(asked).toEqual([expect.stringContaining(`/release/${release.id}?`)]);
+  });
+
+  it("asks once for a release joined into another on MusicBrainz, its copy the other's from then on", async () => {
+    matches.setMatch(album.copy!, { release: JOINED, how: "chosen", at: 1, chosen: true });
+    const got = await rt.matchedTrackOf(song2, false, null, deps());
+    expect(got?.track.recording?.id).toBe(SONG_2);
+    expect(matches.matchOf(album.copy!)).toMatchObject({ release: release.id, chosen: true });
+    expect(answers.matchedGroupOf(album.copy!)).toBe(RG);
+    await rt.matchedTrackOf(song2, false, null, deps());
+    expect(asked).toHaveLength(1);
   });
 
   it("reads the copy the play says is playing, of two that hold the track", async () => {

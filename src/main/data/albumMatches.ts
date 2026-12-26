@@ -212,6 +212,20 @@ export function setMatch(copy: MatchCopy, match: AlbumMatch): boolean {
   return true;
 }
 
+/** Every match of a release MusicBrainz has joined into another, choices too, as that one's: the
+ *  same release under the id it answers with now, the rest of each match as it was. Whether any
+ *  was its. */
+export function moveRelease(was: string, now: string): boolean {
+  if (!isMbid(now)) return false;
+  const all = store.get();
+  const moved = Object.entries(all).filter(([, e]) => listOf(e).some((m) => m.release === was));
+  if (moved.length === 0) return false;
+  const one = (m: AlbumMatch): AlbumMatch => (m.release === was ? { ...m, release: now } : m);
+  const next = moved.map(([k, e]): [string, Entry] => [k, Array.isArray(e) ? e.map(one) : one(e)]);
+  store.set({ ...all, ...Object.fromEntries(next) });
+  return true;
+}
+
 /** Forgets a copy's match, a choice included: its next look matches it again. */
 export function clearMatch(copy: MatchCopy): void {
   if (heldByLater(copy)) return;

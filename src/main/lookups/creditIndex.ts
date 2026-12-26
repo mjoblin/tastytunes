@@ -12,7 +12,7 @@ import {
 import { matchOf } from "../data/albumMatches";
 import { onMatchKept } from "./albumMatch";
 import { registerCache } from "./diskCache";
-import { onReleaseKept, peekRelease } from "./releaseAnswers";
+import { onReleaseKept, onReleaseMerged, peekRelease } from "./releaseAnswers";
 import type { MbReleaseAnswer } from "./releaseMatch";
 import { creditRole } from "./trackInfo";
 
@@ -187,6 +187,16 @@ onReleaseKept((id) => {
   for (const [key, known] of read) if (known.release === id) read.delete(key);
   for (const x of live())
     for (const album of x.byRelease.get(id) ?? []) if (album.copy) place(x, album, album.copy);
+});
+
+// a release joined into another on MusicBrainz: its albums wait for the other's answer
+onReleaseMerged((was, now) => {
+  for (const x of live()) {
+    const theirs = x.byRelease.get(was);
+    if (!theirs) continue;
+    x.byRelease.delete(was);
+    x.byRelease.set(now, [...(x.byRelease.get(now) ?? []), ...theirs]);
+  }
 });
 
 /** Forgets the index (a test, or the notes cleared). */

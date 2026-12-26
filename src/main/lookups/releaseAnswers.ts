@@ -4,7 +4,7 @@ import { EntryStore } from "./entryStore";
 import { registerCache } from "./diskCache";
 import { MB, mbFetch } from "./mb";
 import { RELEASE_INC, RELEASE_READ, releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
-import { matchOf, type MatchCopy } from "../data/albumMatches";
+import { matchOf, moveRelease, type MatchCopy } from "../data/albumMatches";
 
 /**
  * A MATCHED RELEASE'S WHOLE ANSWER (0.18.0, Liner Notes step 1): the one request a release is asked
@@ -158,6 +158,13 @@ export function onReleaseKept(hear: (id: string) => void): void {
   hearers.push(hear);
 }
 
+/** Who hears that a matched release was joined into another (lookups/creditIndex: the albums it
+ *  holds by the one's id are the other's). */
+const mergeHearers: Array<(was: string, now: string) => void> = [];
+export function onReleaseMerged(hear: (was: string, now: string) => void): void {
+  mergeHearers.push(hear);
+}
+
 /** Keeps a matched release's answer. */
 export function keepRelease(answer: MbReleaseAnswer): void {
   recent.delete(answer.id);
@@ -170,6 +177,11 @@ export function keepRelease(answer: MbReleaseAnswer): void {
  * `fresh` asks whatever is kept, the gate's last minute included (a look asked again). null when MusicBrainz knows no such
  * release; undefined when it didn't answer (asked again later). An answer asked here is not
  * kept: whoever takes it keeps it.
+ *
+ * TWO RELEASES JOINED INTO ONE on MusicBrainz (0.20.0): the old id is answered with the one it went
+ * into, under that one's id, where the answer is then kept. A match left on the old id never found
+ * it, so its album showed no release's credits and was asked about at every launch: the matches
+ * move to the id answered with.
  */
 export async function releaseAnswer(
   id: string,
@@ -184,6 +196,8 @@ export async function releaseAnswer(
   if (got.kind !== "ok") return undefined;
   const body = got.body as MbReleaseAnswer;
   if (!body?.id) return null;
+  if (body.id !== id && moveRelease(id, body.id))
+    for (const hear of mergeHearers) hear(id, body.id);
   body.ttRead = RELEASE_READ;
   return body;
 }
