@@ -7,10 +7,11 @@
 // the cache read for the panel's refresh. A credit naming several artists that finds nothing is
 // asked again by its lead artist (byLead).
 import type { AlbumInfo } from "@shared/model";
+import { nameKey } from "@shared/keys";
 import { albumCoreKey } from "@shared/songNotes";
 import { mbIdIn } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
-import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
+import { creditsLead, joinedLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import { missStands } from "./missLife";
 import { notesReport, troubleOf } from "./lookupReport";
 import {
@@ -128,10 +129,38 @@ export function rgRank(rg: MbReleaseGroup): [number, number, string] {
     rg["first-release-date"] || "9999",
   ];
 }
-function pickReleaseGroup(candidates: MbReleaseGroup[]): MbReleaseGroup | undefined {
+/**
+ * HOW NEARLY A RELEASE GROUP IS THE ALBUM NAMED (0.20.0), 0 the nearest: titled as it is and credited
+ * to its artist, then by the title without what an edition adds, then titled so by an artist of
+ * another name (a pen name, another script), then anything else. A search by words brings an
+ * artist's longer titles too ("Love Songs" for "Love"), and another artist whose name holds theirs,
+ * and by type and date alone an earlier one of those stood for the album. It only puts the nearest
+ * first: with none near, the search's best still stands.
+ */
+function apartFrom(rg: MbReleaseGroup, artist: string, album: string): number {
+  const bare = (s: string): string => looseKey(s) || nameKey(s);
+  const title =
+    bare(rg.title) === bare(albumSearchTitle(album))
+      ? 0
+      : albumTitleKey(rg.title) === albumTitleKey(album)
+        ? 1
+        : null;
+  if (title == null) return 6;
+  const credit = rg["artist-credit"] ?? [];
+  const lead = looseKey(leadArtist(artist));
+  const names = credit.flatMap((a) => [a.name, a.artist?.name]).map((n) => looseKey(n ?? ""));
+  if (names.some((n) => n !== "" && (n === lead || n === looseKey(artist)))) return 2 * title;
+  return creditsLead(credit, lead) ? 2 * title + 1 : 4 + title;
+}
+function pickReleaseGroup(
+  candidates: MbReleaseGroup[],
+  artist: string,
+  album: string,
+): MbReleaseGroup | undefined {
+  const rank = (rg: MbReleaseGroup) => [apartFrom(rg, artist, album), ...rgRank(rg)];
   return [...candidates].sort((a, b) => {
-    const ra = rgRank(a);
-    const rb = rgRank(b);
+    const ra = rank(a);
+    const rb = rank(b);
     for (let i = 0; i < ra.length; i++) {
       if (ra[i] !== rb[i]) return ra[i] < rb[i] ? -1 : 1;
     }
@@ -367,6 +396,9 @@ async function searchedFor(
   key: string,
   query: string,
   limit: number,
+  /** Whose album is asked for, and its name: the nearest to them is taken (apartFrom). */
+  artist: string,
+  album: string,
   passes: (rg: MbReleaseGroup) => boolean,
   ask: (url: string) => Promise<Fetched>,
   urgent: boolean,
@@ -384,7 +416,7 @@ async function searchedFor(
   const candidates = (
     (searchGot.body as { "release-groups"?: MbReleaseGroup[] })["release-groups"] ?? []
   ).filter((rg) => (rg.score ?? 0) >= MIN_MATCH_SCORE && passes(rg));
-  const match = pickReleaseGroup(candidates);
+  const match = pickReleaseGroup(candidates, artist, album);
 
   let result: AlbumInfo | null = null;
   // Only a conclusion built purely from real answers goes into the cache.
@@ -446,6 +478,8 @@ async function byLead(
     key,
     query,
     LEAD_LIMIT,
+    lead,
+    album,
     (rg) => looseKey(rg.title) === named && creditsLead(rg["artist-credit"], who),
     ask,
     urgent,
@@ -474,7 +508,8 @@ export async function fetchAlbumInfo(
   }
 
   const query = `releasegroup:${JSON.stringify(albumSearchTitle(album))} AND artist:${JSON.stringify(artist)}`;
-  const whole = await searchedFor(key, query, 5, () => true, ask, urgent, `"${artist} - ${album}"`);
+  const told = `"${artist} - ${album}"`;
+  const whole = await searchedFor(key, query, 5, artist, album, () => true, ask, urgent, told);
   // unanswered, a shared credit stands on its lead artist's album where byLead already found it,
   // asking nothing more: an album whose every track names other guests is one record, and its
   // cover and notes come through while MusicBrainz is busy (the whole credit is asked next time)
