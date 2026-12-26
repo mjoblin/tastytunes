@@ -96,6 +96,9 @@ function useLookup(asked: Asked): {
     setStatus("loading");
     void tt
       .fetchLyrics(asked.query, force)
+      // a question cut off (a second screen's Wi-Fi gone, or the screen locked) got no answer
+      // either, and is asked again the same way (0.20.0): "none" stood until the next track
+      .catch(() => "unreachable" as const)
       .then((res) => {
         if (stale) return;
         if (res === "unreachable") {
@@ -110,11 +113,6 @@ function useLookup(asked: Asked): {
         }
         const has = res && (res.plain || res.synced || res.instrumental);
         setAnswer({ of: asked, status: has ? "ready" : "none", result: res });
-      })
-      // e.g. IPC failure (stale main process without the handler) — anything
-      // unexpected degrades to "no lyrics" instead of an eternal "Looking up…".
-      .catch(() => {
-        if (!stale) setStatus("none");
       });
     return () => {
       stale = true;

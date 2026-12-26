@@ -89,4 +89,35 @@ describe("the playing track's lyrics", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(draw().synced?.[0].text).toBe("words of One");
   });
+
+  it("asks again when the question is cut off, as when LRCLIB doesn't answer", async () => {
+    play("One");
+    const draw = hookOf(useLyrics);
+    draw();
+    lastAsk().cutOff();
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(draw().status).toBe("loading");
+    expect(app.asks).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(200);
+    draw();
+    expect(app.asks).toHaveLength(2);
+    lastAsk().answer(timed("words of One"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draw()).toMatchObject({ status: "ready", synced: [{ text: "words of One" }] });
+  });
+
+  it("says nothing answered, never that there are no lyrics, when every try is cut off", async () => {
+    play("One");
+    const draw = hookOf(useLyrics);
+    for (const wait of [5, 15, 45]) {
+      draw();
+      lastAsk().cutOff();
+      await vi.advanceTimersByTimeAsync(wait * 1000);
+    }
+    draw();
+    expect(app.asks).toHaveLength(4);
+    lastAsk().cutOff();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(draw().status).toBe("unreachable");
+  });
 });
