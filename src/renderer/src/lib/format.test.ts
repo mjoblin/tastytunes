@@ -128,7 +128,7 @@ describe("fmtKHz", () => {
 });
 
 describe("fmtRelative and fmtAgo: how long ago", () => {
-  const now = Date.UTC(2026, 5, 15, 12);
+  const now = new Date(2026, 5, 15, 12).getTime();
 
   it("fmtRelative counts up through minutes, hours and days", () => {
     expect(fmtRelative(now - 44 * SEC, now)).toBe("just now");
@@ -148,6 +148,20 @@ describe("fmtRelative and fmtAgo: how long ago", () => {
     expect(fmtAgo(now - 60 * DAY, now)).toBe("2 months ago");
     expect(fmtAgo(now - 365 * DAY, now)).toBe("a year ago");
     expect(fmtAgo(now - 800 * DAY, now)).toBe("2 years ago");
+  });
+
+  it("both name a day by the local calendar, not by 24-hour spans", () => {
+    const friday = (hour: number): number => new Date(2026, 5, 19, hour).getTime();
+    const wednesdayNight = new Date(2026, 5, 17, 20).getTime();
+    const thursdayNight = new Date(2026, 5, 18, 20).getTime();
+    expect(fmtAgo(thursdayNight, friday(9))).toBe("yesterday");
+    expect(fmtAgo(thursdayNight, friday(23))).toBe("yesterday");
+    expect(fmtAgo(wednesdayNight, friday(9))).toBe("2 days ago");
+    expect(fmtAgo(friday(0), friday(23))).toBe("today");
+    // the log keeps its hours for a day, then names the day
+    expect(fmtRelative(thursdayNight, friday(9))).toBe("13 hr ago");
+    expect(fmtRelative(wednesdayNight, friday(1))).toBe("2 days ago");
+    expect(fmtRelative(friday(0), friday(0) + 23.7 * 3600 * SEC)).toBe("24 hr ago");
   });
 });
 

@@ -34,6 +34,18 @@ export function fmtDuration(secs: number, { coarse = false } = {}): string {
   return m > 0 && !(coarse && h >= 10) ? `${hrs} ${m} min` : hrs;
 }
 
+/** How many days back a moment's day is, by the local calendar and not by 24-hour spans: eight last
+ *  night is yesterday at nine this morning. Rounded, since a day the clocks change in is an hour
+ *  long or short. */
+function daysBack(at: number, now: number): number {
+  const start = (ms: number): number => {
+    const d = new Date(ms);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+  return Math.round((start(now) - start(at)) / 86_400_000);
+}
+
 /** Compact "how long ago" for the recently-played log. */
 export function fmtRelative(at: number, now: number = Date.now()): string {
   const s = Math.max(0, Math.round((now - at) / 1000));
@@ -41,8 +53,8 @@ export function fmtRelative(at: number, now: number = Date.now()): string {
   const m = Math.round(s / 60);
   if (m < 60) return `${m} min ago`;
   const h = Math.round(s / 3600);
-  if (h < 24) return `${h} hr ago`;
-  const d = Math.round(s / 86400);
+  const d = daysBack(at, now);
+  if (h < 24 || d < 1) return `${h} hr ago`;
   if (d === 1) return "yesterday";
   if (d < 7) return `${d} days ago`;
   return new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
@@ -51,7 +63,7 @@ export function fmtRelative(at: number, now: number = Date.now()): string {
 /** Coarse "how long ago" for LAST-PLAYED facts (0.8.0): days, then weeks,
  *  months, years — a fact line reads "last played 3 weeks ago", never a date. */
 export function fmtAgo(at: number, now: number = Date.now()): string {
-  const d = Math.floor((now - at) / 86_400_000);
+  const d = daysBack(at, now);
   if (d <= 0) return "today";
   if (d === 1) return "yesterday";
   if (d < 14) return `${d} days ago`;
@@ -65,12 +77,7 @@ export function fmtAgo(at: number, now: number = Date.now()): string {
 
 /** Day-bucket header for grouping the recently-played log. */
 export function fmtDayBucket(at: number, now: number = Date.now()): string {
-  const start = (ms: number): number => {
-    const d = new Date(ms);
-    d.setHours(0, 0, 0, 0);
-    return d.getTime();
-  };
-  const days = Math.round((start(now) - start(at)) / 86_400_000);
+  const days = daysBack(at, now);
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   if (days < 7) return new Date(at).toLocaleDateString(undefined, { weekday: "long" });
