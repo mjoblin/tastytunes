@@ -18,6 +18,10 @@ import { useStore } from "@/store";
  * or at once when the track changes (a seek into a track's last second goes to
  * the next one: main/device/commandFrames seekLanding), told by the track
  * itself, never its length (two neighbors may share one).
+ *
+ * A DRAG BELONGS TO THE TRACK IT BEGAN IN: let go after that track has given
+ * way to the next, it seeks nothing, since the spot was chosen in the other
+ * (as a second screen's bar does, components/media/Waveform).
  */
 export function useSeekScrub(
   position: number,
@@ -33,7 +37,8 @@ export function useSeekScrub(
     onCommit(v: number): void;
   };
 } {
-  const [scrub, setScrub] = useState<number | null>(null);
+  /** Where the drag is, and the track it began in. */
+  const [scrub, setScrub] = useState<{ at: number; track: string } | null>(null);
   const track = useStore((s) => playingTrackKey(s.playState));
   /** The seek's target, and the track it was made in. */
   const [seekHold, setSeekHold] = useState<{ at: number; track: string } | null>(null);
@@ -52,12 +57,14 @@ export function useSeekScrub(
   const held = seekHold != null && track === seekHold.track ? seekHold.at : null;
 
   return {
-    shownPosition: scrub != null && duration ? scrub * duration : (held ?? position),
+    shownPosition: scrub != null && duration ? scrub.at * duration : (held ?? position),
     slider: {
-      onScrub: setScrub,
+      onScrub: (v: number) => setScrub((s) => ({ at: v, track: s?.track ?? track })),
       onCancel: () => setScrub(null),
       onCommit: (v: number) => {
         setScrub(null);
+        // (a key's step has no drag before it, and seeks the track playing)
+        if (scrub != null && scrub.track !== track) return;
         if (duration) {
           setSeekHold({ at: v * duration, track });
           seek(v * duration);

@@ -85,3 +85,27 @@ describe("a seek bar let go", () => {
     expect(playOn(202.75, 0.5).shownPosition).toBe(203.25);
   });
 });
+
+describe("a drag on a seek bar", () => {
+  it("shows where it is, and seeks there when let go in the same track", () => {
+    draw(200).slider.onScrub(0.5);
+    draw(201).slider.onScrub(0.9);
+    expect(draw(202).shownPosition).toBe(270);
+    draw(202).slider.onCommit(0.9);
+    expect(seeks).toEqual([270]);
+  });
+
+  it("seeks nothing when the track it began in has given way to the next", () => {
+    draw(295).slider.onScrub(0.9);
+    draw(299).slider.onScrub(0.8);
+    h.track = "2|Two";
+    draw(1, 240).slider.onScrub(0.7);
+    draw(1, 240).slider.onCommit(0.7);
+    expect(seeks).toEqual([]);
+    expect(draw(2, 240).shownPosition).toBe(2);
+    // the next drag is the new track's own
+    draw(3, 240).slider.onScrub(0.5);
+    draw(3, 240).slider.onCommit(0.5);
+    expect(seeks).toEqual([120]);
+  });
+});
