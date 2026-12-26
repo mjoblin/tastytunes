@@ -62,7 +62,7 @@ import {
  * the window's Artists, Albums and Tracks views for a finger, opened from its own round button beside
  * Liner Notes and drawn over the page as Liner Notes is (display/PageLiner, one history between
  * them). A tap opens the album, the artist or the track in Liner Notes, where an allowed screen has Play, so
- * the Library itself starts nothing and edits nothing (decisions/0018: view and select). A search
+ * the Library itself starts nothing and has no hearts (decisions/0018: a tap that missed would lose one). A search
  * field narrows it as you type, an order is chosen from the window's own (those a screen has the
  * facts for), and the letters down the side jump in a name's order. What it shows comes from the
  * albums and artists the page holds (useAlbumPools, their covers noted for /api/picture), sorted and
