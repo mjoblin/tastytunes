@@ -660,14 +660,14 @@ function Grid({
           // grid, with no panel, from the screen's own margin
           phone
             ? "pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px]"
-            : "py-5 pl-5 [--fade-top-solid:16px]",
+            : "py-5 pl-4 [--fade-top-solid:16px]",
           letterStarts
             ? phone
               ? "pr-12 max-sm:pr-9"
               : "pr-9"
             : phone
               ? "pr-8 max-sm:pr-4"
-              : "pr-5",
+              : "pr-4",
         )}
       >
         <div ref={bodyRef}>

@@ -92,7 +92,7 @@ export function PageReleases({
   return (
     <div data-page-releases={by} className="flex min-h-0 flex-1 flex-col">
       {!phone && (
-        <div className="flex shrink-0 items-center justify-between gap-3 px-5 pt-4 pb-2">
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-4 pb-2">
           {lists}
           {howFar}
         </div>
@@ -106,7 +106,7 @@ export function PageReleases({
           // inside the Library's panel; a phone's, with no panel, from the screen's own margin
           phone
             ? "pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] pr-8 max-sm:pr-4"
-            : "px-5 pb-5",
+            : "px-4 pb-5",
         )}
       >
         {phone ? (
