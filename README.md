@@ -83,6 +83,9 @@ chmod +x TastyTunes-x86_64.AppImage
 ./TastyTunes-x86_64.AppImage --no-sandbox
 ```
 
+The `tastytunes://` action links in Settings › Integrations open TastyTunes
+only once an AppImage manager has added it to your applications menu.
+
 ## Privacy
 
 No analytics or telemetry. Some features look things up online, such as lyrics, liner notes and album art, and each can be turned off in
