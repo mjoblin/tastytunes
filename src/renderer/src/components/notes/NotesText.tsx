@@ -420,7 +420,8 @@ export function ArtistNotesText({
   return (
     <>
       {top}
-      {links && <div className={cx(arrives && "liner-arrive")}>{links}</div>}
+      {/* a caller's links may all turn out to draw nothing: no gap is left for them then */}
+      {links && <div className={cx("empty:hidden", arrives && "liner-arrive")}>{links}</div>}
       {info.summary ? (
         <p
           className={cx(
