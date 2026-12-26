@@ -23,7 +23,7 @@ import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide"
  * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
  * same-named one), every cover in its colors, the ones the library has saying so under their titles
  * (InLibrary), and the one playing in the Library's own gold ring. ALL, OR THE LIBRARY'S (0.20.0,
- * librarySide): a switch over the kinds, where the library has some of them and not all. Kinds of
+ * librarySide): a switch over the kinds, on the heading's line, where the library has some of them and not all. Kinds of
  * album are toggles with their counts (studio albums at first, the choice kept for every artist in
  * settings, and on a second screen kept by that screen, display/pageSettings), of the albums on the
  * switch's side; on the library's side they choose among yours. On the other, YOUR ALBUMS ALWAYS
@@ -97,19 +97,23 @@ export function ArtistRun({
   const noun = shown.length === 1 ? ` ${NOUN[shown[0]]}` : "";
   return (
     <section className="liner-arrives flex flex-col gap-3 pt-2" data-liner-run={list.length}>
-      <div className="microlabel text-dim">Discography</div>
-      {split && (
-        <Segmented<LibrarySide>
-          className="w-fit"
-          size={touchSized() ? "mid" : "md"}
-          value={side}
-          onChange={setSide}
-          options={[
-            { value: "all", label: "All", attrs: { "data-liner-run-side": "all" } },
-            { value: "mine", label: "In library", attrs: { "data-liner-run-side": "mine" } },
-          ]}
-        />
-      )}
+      {/* the switch at the end of the heading's line, as the lineup's is (BandChart), so it takes no
+          row of its own */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="microlabel text-dim">Discography</div>
+        {split && (
+          <Segmented<LibrarySide>
+            className="w-fit"
+            size={touchSized() ? "mid" : "md"}
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "all", label: "All", attrs: { "data-liner-run-side": "all" } },
+              { value: "mine", label: "In library", attrs: { "data-liner-run-side": "mine" } },
+            ]}
+          />
+        )}
+      </div>
       {/* the app's own toggle chips (chrome/Chip), a chosen kind in the accent; on a second screen
           a step under the tabs (mid: the tabs' own size stood too tall) */}
       {present.length > 1 && (
