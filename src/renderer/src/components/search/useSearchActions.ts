@@ -1,21 +1,33 @@
 // WHAT A SEARCH RESULT'S CLICK DOES (moved out of SearchScreen.tsx as it was, 0.16.0's tidy): a library
 // result and a favorite, each delegating to the helper its own screen uses.
-import type { Favorite, MediaNode } from "@shared/model";
+import type { Favorite, FavoriteMedia, MediaItemAction, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { favoriteAct } from "@/lib/favorites";
+import { libraryWrite } from "@/components/library/libraryWrite";
+import { favoriteAct, type FavoriteOutcome } from "@/lib/favorites";
 import { openArtist } from "@/lib/openArtist";
 import { playStation } from "@/lib/radio";
 import { nodeKind } from "./searchKit";
 
 export function useSearchActions(): {
   playNode(node: MediaNode): void;
+  queueNode(node: MediaNode, action: MediaItemAction): void;
   openFavorite(f: Favorite): void;
+  queueFavorite(f: FavoriteMedia, action: "PLAY_NEXT" | "APPEND" | "REPLACE"): void;
 } {
   const openInLibrary = useStore((s) => s.openInLibrary);
   const showToast = useStore((s) => s.showToast);
 
   // ---- actions. Every one delegates to the same helper its own screen uses.
+
+  /** A library result's write to the queue, whichever verb sent it: as the Library's own, a library
+   *  that is away or a write that didn't land is said (0.20.0). */
+  const queueNode = (node: MediaNode, action: MediaItemAction): void => {
+    const udn = node.serverUdn;
+    if (!udn) return;
+    const say = (text: string): void => showToast({ kind: "error", text });
+    void libraryWrite([udn], say, () => tt.mediaQueueAdd(udn, node.id, action));
+  };
 
   const playNode = (node: MediaNode): void => {
     const udn = node.serverUdn;
@@ -37,8 +49,15 @@ export function useSearchActions(): {
       });
       return;
     }
-    void tt.mediaQueueAdd(udn, node.id, "PLAY_NOW");
+    queueNode(node, "PLAY_NOW");
   };
+
+  const sayMissing = (f: FavoriteMedia, { result }: FavoriteOutcome): void => {
+    if (result === "missing" || result === "no-server")
+      showToast({ kind: "error", text: `Couldn't find “${f.title}”` });
+  };
+  const queueFavorite = (f: FavoriteMedia, action: "PLAY_NEXT" | "APPEND" | "REPLACE"): void =>
+    void favoriteAct(f, { kind: "queue", action }).then((at) => sayMissing(f, at));
 
   const openFavorite = (f: Favorite): void => {
     if (f.kind === "station") {
@@ -48,8 +67,7 @@ export function useSearchActions(): {
     const media = f;
     const album = media.kind === "album";
     void favoriteAct(media, { kind: album ? "find" : "play" }).then((at) => {
-      if (at.result === "missing" || at.result === "no-server")
-        showToast({ kind: "error", text: `Couldn't find “${media.title}”` });
+      sayMissing(media, at);
       if (!album || !("objectId" in at)) return;
       openInLibrary({
         serverUdn: at.serverUdn,
@@ -61,5 +79,5 @@ export function useSearchActions(): {
     });
   };
 
-  return { playNode, openFavorite };
+  return { playNode, queueNode, openFavorite, queueFavorite };
 }

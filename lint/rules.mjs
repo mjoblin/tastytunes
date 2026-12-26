@@ -179,12 +179,12 @@ export const ONE_HOME = [
     },
   },
   {
-    // the Library's writes to the queue say a library that is away, and a write that didn't land,
-    // in one place
+    // the Library's writes to the queue, and its results' in Search, say a library that is away and
+    // a write that didn't land, in one place
     id: "library-guarded-write",
     selector:
       "CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/]:not(CallExpression[callee.name='libraryWrite'] *)",
-    files: [String.raw`^src/renderer/src/components/library/`],
+    files: [String.raw`^src/renderer/src/components/(library|search)/`],
     message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
     bad: {
       file: `${R}components/library/useLibraryPlay.ts`,

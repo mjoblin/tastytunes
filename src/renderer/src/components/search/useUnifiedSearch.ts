@@ -55,7 +55,8 @@ export function useUnifiedSearch(q: string, scope: SearchScope): UnifiedSearch {
     radioPending,
     radioFailed,
   } = useSearchResults(q, hidden, radioDirectory);
-  const { playNode, openFavorite } = useSearchActions();
+  const actions = useSearchActions();
+  const { playNode, queueNode, openFavorite } = actions;
 
   // the library's partition, offered once the library is the scope, and applied only there (0.16.0:
   // a kind chosen under the Library chip still filtered the Library group in Everything, with no
@@ -68,11 +69,7 @@ export function useUnifiedSearch(q: string, scope: SearchScope): UnifiedSearch {
     [libResults, libKind, scope],
   );
 
-  const { openNodeMenu, openFavMenu, setRowMenu, overlays } = useSearchMenus(
-    libShown,
-    playNode,
-    openFavorite,
-  );
+  const { openNodeMenu, openFavMenu, setRowMenu, overlays } = useSearchMenus(libShown, actions);
 
   const built = useSearchGroups({
     libShown,
@@ -85,6 +82,7 @@ export function useUnifiedSearch(q: string, scope: SearchScope): UnifiedSearch {
     hidden,
     radioDirectory,
     playNode,
+    queueNode,
     openFavorite,
     openNodeMenu,
     openFavMenu,

@@ -3,7 +3,7 @@
 // later unified Search will work from.
 import { useMemo } from "react";
 import { MoreHorizontal, Play } from "lucide-react";
-import type { Favorite, MediaNode, Playlist, RadioStation } from "@shared/model";
+import type { Favorite, MediaItemAction, MediaNode, Playlist, RadioStation } from "@shared/model";
 import { favoriteKey, performerLine } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { PresetItem } from "@shared/smoip";
@@ -36,6 +36,7 @@ export function useSearchGroups({
   hidden,
   radioDirectory,
   playNode,
+  queueNode,
   openFavorite,
   openNodeMenu,
   openFavMenu,
@@ -51,6 +52,7 @@ export function useSearchGroups({
   hidden: Set<SearchCategoryId>;
   radioDirectory: boolean;
   playNode(node: MediaNode): void;
+  queueNode(node: MediaNode, action: MediaItemAction): void;
   openFavorite(f: Favorite): void;
   openNodeMenu(node: MediaNode, e: React.MouseEvent): void;
   openFavMenu(f: Favorite, e: React.MouseEvent): void;
@@ -129,10 +131,7 @@ export function useSearchGroups({
                     <RowAction
                       icon={Play}
                       label={`Play ${node.title}`}
-                      onClick={() => {
-                        if (node.serverUdn)
-                          void tt.mediaQueueAdd(node.serverUdn, node.id, "PLAY_NOW");
-                      }}
+                      onClick={() => queueNode(node, "PLAY_NOW")}
                     />
                   )}
                   <RowAction

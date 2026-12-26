@@ -7,7 +7,7 @@ import { tt } from "@/api";
 import { RowMenu } from "@/components/media/RowMenu";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
-import { favoriteAct, favoritePlaylistItems } from "@/lib/favorites";
+import { favoritePlaylistItems } from "@/lib/favorites";
 import { fromFavorite, fromNode, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
@@ -20,14 +20,14 @@ import {
 } from "@/lib/mediaMenus";
 import { menuAt } from "@/lib/menuAt";
 import { nodeKind } from "./searchKit";
+import type { useSearchActions } from "./useSearchActions";
 
 /** The open ⋯ menu: its title, where it opened, and its items. */
 export type SearchRowMenu = { title: string; x: number; y: number; items: MediaMenuItem[] };
 
 export function useSearchMenus(
   libShown: MediaNode[],
-  playNode: (node: MediaNode) => void,
-  openFavorite: (f: Favorite) => void,
+  { playNode, queueNode, openFavorite, queueFavorite }: ReturnType<typeof useSearchActions>,
 ): {
   openNodeMenu(node: MediaNode, e: React.MouseEvent): void;
   openFavMenu(f: Favorite, e: React.MouseEvent): void;
@@ -53,7 +53,7 @@ export function useSearchMenus(
     const udn = node.serverUdn;
     const at = menuAt(e);
     const queueVerb = (action: "PLAY_NOW" | "PLAY_NEXT" | "APPEND" | "REPLACE") =>
-      udn ? () => void tt.mediaQueueAdd(udn, node.id, action) : undefined;
+      udn ? () => queueNode(node, action) : undefined;
     const caps = {
       playNow: queueVerb("PLAY_NOW"),
       playNext: queueVerb("PLAY_NEXT"),
@@ -102,7 +102,7 @@ export function useSearchMenus(
     const ref = fromFavorite(media);
     const at = menuAt(e);
     const favQueue = (action: "PLAY_NEXT" | "APPEND" | "REPLACE") => () =>
-      void favoriteAct(media, { kind: "queue", action });
+      queueFavorite(media, action);
     const caps = {
       playNext: favQueue("PLAY_NEXT"),
       append: favQueue("APPEND"),
