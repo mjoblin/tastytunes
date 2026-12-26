@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   on: new Map<string, (e: unknown) => void>(),
   sent: [] as Record<string, unknown>[],
+  mini: 0,
 }));
 class El {
   matches(): boolean {
@@ -27,6 +28,10 @@ vi.mock("@/api", () => ({
       h.sent.push(c);
       return Promise.resolve();
     },
+    toggleMini: () => {
+      h.mini++;
+      return Promise.resolve();
+    },
   },
 }));
 
@@ -34,7 +39,7 @@ import type { PushMessage } from "@shared/ipc";
 import { useStore } from "@/store";
 import { useShortcuts } from "./useShortcuts";
 
-const press = (key: string): void =>
+const press = (key: string, more: Record<string, boolean> = {}): void =>
   h.on.get("keydown")!({
     key,
     repeat: false,
@@ -44,6 +49,7 @@ const press = (key: string): void =>
     ctrlKey: false,
     altKey: false,
     shiftKey: false,
+    ...more,
   });
 
 beforeEach(() => {
@@ -93,5 +99,24 @@ describe("the command palette open", () => {
     expect(useStore.getState().paletteOpen).toBe(false);
     press("m");
     expect(h.sent).toEqual([{ type: "setMute", mute: true }]);
+  });
+});
+
+describe("the mini player's key", () => {
+  const chord = { metaKey: true, shiftKey: true };
+  beforeEach(() => (h.mini = 0));
+  it("opens or closes it once a press, and mutes nothing", () => {
+    press("M", chord);
+    press("m", { ctrlKey: true, shiftKey: true });
+    press("M", { ...chord, repeat: true });
+    expect(h.mini).toBe(2);
+    expect(h.sent).toEqual([]);
+  });
+  it("leaves M alone to mute, and the mini player's own window has the key too", () => {
+    press("m");
+    expect(h.mini).toBe(0);
+    useShortcuts({ transportOnly: true });
+    press("M", chord);
+    expect(h.mini).toBe(1);
   });
 });

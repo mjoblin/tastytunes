@@ -236,3 +236,6 @@ export function sanitizeNavHiddenTools(raw: readonly string[] | null | undefined
 export const IS_MAC = /mac/i.test(navigator.platform);
 export const IS_WINDOWS = /win/i.test(navigator.platform);
 export const MOD = IS_MAC ? "⌘" : "Ctrl+";
+/** The mini player's key as it shows (hooks/useShortcuts, the View menu's accelerator): the one
+ *  Apple's Music and iTunes give theirs. */
+export const MINI_KEY = `⇧${MOD}M`;

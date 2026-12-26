@@ -1,7 +1,7 @@
 import { CloseButton } from "@/components/controls/CloseButton";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { useStore } from "@/store";
-import { IS_MAC, MOD, SCREENS } from "@/lib/screens";
+import { IS_MAC, MINI_KEY, MOD, SCREENS } from "@/lib/screens";
 
 const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
   {
@@ -60,6 +60,7 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
       ],
       ["[ / ]", "In Liner Notes, the tab before or after"],
       ["F", "Full-screen display mode"],
+      [MINI_KEY, "Mini player, open or closed"],
       ["Tab", "Next scene, in full-screen display mode (⇧Tab steps back)"],
       [
         `${MOD}← / ${MOD}→`,

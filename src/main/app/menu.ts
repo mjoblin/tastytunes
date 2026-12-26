@@ -151,7 +151,12 @@ export function installAppMenu(deps: MenuDeps): void {
       click: () => deps.sendToMain({ id: "info" }),
     },
     { type: "separator" },
-    { id: "menu-mini", label: "Mini Player", click: () => deps.toggleMini() },
+    {
+      id: "menu-mini",
+      label: "Mini Player",
+      accelerator: "CmdOrCtrl+Shift+M",
+      click: () => deps.toggleMini(),
+    },
     {
       id: "menu-display",
       // "Full-Screen Now Playing", not the in-app "display mode" name: this
