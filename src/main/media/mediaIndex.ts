@@ -582,6 +582,11 @@ async function crawl(
   };
 }
 
+/** How an index is refreshed: by Search wherever the server offers it, so one that refused it once
+ *  and was walked that day (Jellyfin mid-scan) is searched again at the next refresh. */
+const refreshBy = (server: MediaServerInfo, held: StoredIndex): "search" | "browse" =>
+  server.searchable ? "search" : held.strategy;
+
 async function build(
   host: string,
   server: MediaServerInfo,
@@ -654,7 +659,7 @@ async function buildNow(
  * A search-built index too, since 0.13.0-rc.6: its ids were taken to stand, and Asset re-minted
  * every id of a library with its counter unmoved (an indexed album answered as a blank,
  * upnpBrowser's namesNoObject), so the id in hand is asked of
- * every index, and a rebuild keeps the index's own strategy.
+ * every index, and a rebuild reads the server the way refreshBy says.
  */
 export async function revalidate(
   host: string,
@@ -703,7 +708,7 @@ export async function revalidate(
     console.log(
       `[mediaIndex] ${server.name}: ${id != null && existing.updateId != null && id !== existing.updateId ? `ids rotated (counter ${existing.updateId} → ${id})` : `the id in hand no longer answers (counter ${id ?? "unread"})`}, rebuilding`,
     );
-    await build(host, server, existing.strategy, "refresh");
+    await build(host, server, refreshBy(server, existing), "refresh");
     return indexes.get(udn)?.builtAt !== existing.builtAt;
   } finally {
     done?.();
@@ -731,7 +736,7 @@ export async function currentIdFor(
     idx?.albums.find((n) => n.id === staleId) ?? idx?.tracks.find((n) => n.id === staleId);
   let was = find(held);
   if (was) {
-    await build(host, server, held.strategy, "refresh");
+    await build(host, server, refreshBy(server, held), "refresh");
     if (indexes.get(udn)?.builtAt === held.builtAt) return null;
   } else {
     was = find(retired.get(udn));
@@ -1173,7 +1178,7 @@ export function ensureFresh(host: string, servers: MediaServerInfo[]): void {
         // and kept its counter (0.13.0-rc.6), so one indexed album is asked too,
         // one request, and an answer of "gone" rebuilds as a moved counter would
         if (!stale && !(await idsGone(host, server, existing))) return;
-        await build(host, server, existing.strategy, "refresh");
+        await build(host, server, refreshBy(server, existing), "refresh");
         return;
       }
       // a schema bump's salvage is a refresh of an index the app had; a server's first index is not

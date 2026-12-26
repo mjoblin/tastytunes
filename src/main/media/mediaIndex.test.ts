@@ -221,6 +221,37 @@ describe("sameNode: the node in a rebuilt index", () => {
   });
 });
 
+describe("a server that offers Search and refused it once", () => {
+  it("is walked that time, and searched again at the next refresh", async () => {
+    const server = await startFakeStreamer({ artists: 3 });
+    const now = (): ReturnType<typeof status>[number] | undefined =>
+      status().find((x) => x.udn === "mock-udn-1");
+    try {
+      const servers = await refreshServers(server.host);
+      const listed = servers.find((x) => x.udn === "mock-udn-1");
+      if (!listed) throw new Error("the fake streamer lists no server");
+      await rebuild(server.host, listed);
+      expect(now()?.strategy).toBe("search");
+      // the library changes while the server refuses Search
+      server.failSearchFrom(0);
+      server.rotate();
+      ensureFresh(server.host, servers);
+      await vi.waitFor(() => expect(now()).toMatchObject({ state: "ready", strategy: "browse" }), {
+        timeout: 5000,
+      });
+      // Search answers again, and the library changes once more
+      server.failSearchFrom(null);
+      server.rotate();
+      ensureFresh(server.host, servers);
+      await vi.waitFor(() => expect(now()).toMatchObject({ state: "ready", strategy: "search" }), {
+        timeout: 5000,
+      });
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
 describe("a crawl the server stops answering partway, and one that can't count", () => {
   const own = (): MediaIndexPools | undefined => pools().find((p) => p.udn === "mock-udn-1");
   const built = async (server: FakeStreamer): Promise<MediaServerInfo> => {
