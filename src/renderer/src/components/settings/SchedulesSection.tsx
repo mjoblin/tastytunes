@@ -159,7 +159,10 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
       </p>
 
       {schedules.map((s) => (
-        <div key={s.id} className="rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-4">
+        <div
+          key={s.id}
+          className="group/schedule rounded-xl ring-1 ring-edge bg-panel/70 p-4 space-y-4"
+        >
           {missed?.scheduleId === s.id && <MissedRow dueAt={missed.dueAt} />}
           <div className="flex items-center gap-3">
             {/* UNCONTROLLED while editing (defaultValue, not value): Chrome's
@@ -238,7 +241,8 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                 <div className="flex items-center gap-2.5 text-[12.5px] text-dim">
-                  Preset
+                  {/* as wide as "Streamer" where that row shows, so the two boxes line up */}
+                  <span className="group-has-[[data-schedule-streamer]]/schedule:w-14">Preset</span>
                   <PresetChoice
                     presetId={s.presetId}
                     presets={presets}
@@ -335,7 +339,7 @@ function StreamerChoice({
   ];
   return (
     <div className="flex items-center gap-2.5 text-[12.5px] text-dim">
-      Streamer
+      <span className="w-14">Streamer</span>
       <button
         type="button"
         data-schedule-streamer={named?.udn ?? "current"}
