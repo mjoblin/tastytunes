@@ -30,7 +30,7 @@ interface Place {
 
 /** The most tracks that hold one place (disc and number): 1 for an album numbered through. A track
  *  without a number holds none. */
-function mostInOnePlace(tracks: readonly MediaNode[]): number {
+export function mostInOnePlace(tracks: readonly MediaNode[]): number {
   const held = new Map<string, number>();
   for (const t of tracks) {
     const n = trackPosition(t);

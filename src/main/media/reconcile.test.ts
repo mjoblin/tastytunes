@@ -330,6 +330,51 @@ describe("POOL RULE duplicate-containers (Gerbera)", () => {
     expect(dedupeAlbums(two, tracks).albums.map((a) => a.id)).toEqual(["x1", "x2"]);
   });
 
+  describe("three artists' albums of one title", () => {
+    const bands = ["Queen", "ABBA", "Eagles"];
+    const hits = (branch: string): MediaNode[] =>
+      bands.map((b) =>
+        album(`${branch}-${b}`, "Greatest Hits", { parentId: `${branch}/${b}`, artist: b }),
+      );
+    const songsOf = (over: (band: string) => Partial<MediaNode>): MediaNode[] =>
+      bands.flatMap((b) =>
+        [1, 2].map((n) =>
+          track(`${b}${n}`, `${b} song ${n}`, {
+            album: "Greatest Hits",
+            artist: b,
+            trackNumber: n,
+            ...over(b),
+          }),
+        ),
+      );
+
+    it("are not copies, told by the album artist or by the container the tracks sit in", () => {
+      const tagged = songsOf((b) => ({ albumArtist: b, parentId: "all tracks" }));
+      const placed = songsOf((b) => ({ parentId: `artists-${b}` }));
+      for (const tracks of [tagged, placed]) {
+        const { albums, collapsed } = dedupeAlbums(hits("artists"), tracks);
+        expect(albums.map((a) => a.artist)).toEqual(bands);
+        expect(collapsed).toBe(0);
+      }
+    });
+
+    it("lose their own mirrors all the same", () => {
+      const both = [...hits("albums"), ...hits("artists")];
+      const { albums, collapsed } = dedupeAlbums(
+        both,
+        songsOf((b) => ({ albumArtist: b })),
+      );
+      expect(albums.map((a) => a.id)).toEqual(bands.map((b) => `albums-${b}`));
+      expect(collapsed).toBe(3);
+    });
+  });
+
+  it("a compilation whose server names each performer as its album artist is still one album", () => {
+    const each = songs.map((t, i) => ({ ...t, albumArtist: t.artist ?? "", trackNumber: i + 1 }));
+    const { albums } = dedupeAlbums(mirrors, each);
+    expect(albums.map((a) => a.artist)).toEqual(["Various Artists"]);
+  });
+
   it("is a no-op on albums that differ by title or year", () => {
     const albums = [
       album("a1", "Record", { year: "2001", parentId: "p1" }),

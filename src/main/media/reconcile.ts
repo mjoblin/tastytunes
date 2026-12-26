@@ -19,6 +19,7 @@
 import type { MediaNode, MediaServerProfile } from "@shared/model";
 import { trackInAlbumOf } from "@shared/model";
 import { nameKey } from "@shared/keys";
+import { mostInOnePlace } from "@shared/trackOrder";
 
 const leafOf = (leaf: string): string => leaf.split(".").pop() as string;
 
@@ -157,7 +158,7 @@ export function discsFromFileNames(tracks: MediaNode[]): { tracks: MediaNode[]; 
  * with art, then first seen), credited to the album artist the tracks
  * agree on, else to the single artist the copies share, else — three or
  * more different performers each claiming it — to Various Artists.
- * Editions (duplicated content) and same-titled albums by two different
+ * Editions (duplicated content) and same-titled albums by different
  * artists (each container's tracks are its own) survive untouched.
  */
 export function dedupeAlbums(
@@ -214,6 +215,32 @@ export function dedupeAlbums(
           }
     if (own.length === 0 || siblings) {
       out.push(...group);
+      continue;
+    }
+    // artists whose albums share a title (three "Greatest Hits"): each has tracks of its own, in its
+    // own container or under its name as album artist, and two of them hold one place, every album
+    // having a track 1 where a compilation is numbered through (Emby and Jellyfin name each
+    // performer on one as its album artist). Each artist's copies are then judged alone (0.20.0:
+    // with three or more, one album was kept, credited to Various Artists)
+    const byArtist = new Map<string, MediaNode[]>();
+    for (const a of group) {
+      const artist = nameKey(a.artist);
+      byArtist.set(artist, [...(byArtist.get(artist) ?? []), a]);
+    }
+    const parts = [...byArtist].map(([artist, copies]) => ({
+      copies,
+      own: own.filter(
+        (t) =>
+          (artist !== "" && nameKey(t.albumArtist) === artist) ||
+          copies.some((a) => a.id === t.parentId),
+      ),
+    }));
+    if (parts.length > 1 && parts.every((p) => p.own.length > 0) && mostInOnePlace(own) > 1) {
+      for (const p of parts) {
+        const judged = dedupeAlbums(p.copies, p.own, parentsOf);
+        out.push(...judged.albums);
+        collapsed += judged.collapsed;
+      }
       continue;
     }
     const artistsOfCopies = new Set(group.map((a) => nameKey(a.artist)).filter(Boolean));
