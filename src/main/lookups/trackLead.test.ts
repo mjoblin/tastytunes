@@ -101,7 +101,7 @@ function seed(key: string): void {
   mkdirSync(cacheDir(), { recursive: true });
   writeFileSync(
     join(cacheDir(), "track.json"),
-    JSON.stringify({ version: 4, entries: [[key, { v: null, at: Date.now() }]] }),
+    JSON.stringify({ version: 4, entries: [[key, { v: null, at: Date.now(), m: Date.now() }]] }),
   );
 }
 

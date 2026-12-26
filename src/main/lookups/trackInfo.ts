@@ -27,6 +27,7 @@ import { onMatchKept } from "./albumMatch";
 import { albumSearchTitle } from "./albumInfo";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import { notesReport, troubleOf } from "./lookupReport";
+import { missStands, standingIn } from "./missLife";
 
 /** The playing track's credits are asked for by the panel's tab: the urgent lane. */
 /** `force` (the refresh) asks past the gate's last minute too, which would hand back what is being
@@ -298,17 +299,19 @@ export function forgetAlbumTracks(album: MediaNode, tracks: readonly MediaNode[]
 // every match made, by the pass or a look, lets the album's name-read answers go
 onMatchKept(forgetAlbumTracks);
 
-/** The cache's verdict without asking anyone: the credits, null for a settled none, or
- *  undefined when nothing is known. A credit of several artists that found nothing is settled
- *  only with its lead artist's answer beside it (byLead). */
+/** The cache's verdict without asking anyone: the credits, null for a settled none within its life
+ *  (lookups/missLife), or undefined when nothing is known. A credit of several artists that found
+ *  nothing is answered by its lead artist's answer beside it (byLead). */
 export function cachedTrackInfo(query: TrackInfoQuery): TrackInfo | null | undefined {
   const key = trackKey(query);
-  if (key == null || !cache.has(key)) return undefined;
-  const hit = cache.get(key) ?? null;
-  const lead = hit == null ? joinedLead(query.artist.trim()) : null;
+  const hit = key != null ? cache.get(key) : undefined;
+  if (key == null || hit !== null) return hit;
+  const whole = standingIn(cache, key);
+  const lead = joinedLead(query.artist.trim());
   const byLeadKey = lead != null ? leadKey(query, lead) : null;
-  if (byLeadKey == null) return hit;
-  return cache.has(byLeadKey) ? (cache.get(byLeadKey) ?? null) : undefined;
+  if (byLeadKey == null) return whole;
+  const theirs = standingIn(cache, byLeadKey);
+  return theirs === null ? whole : theirs;
 }
 
 /** How the recording performs its one song: the attributes MusicBrainz marks on its link to that
@@ -413,12 +416,12 @@ export async function fetchTrackInfo(
   const lead = joinedLead(artist);
   // a held answer is whole (the cache's version 3 set every earlier one aside); a look fills its
   // song's names where they wait
-  if (!force && cache.has(key)) {
-    const hit = cache.get(key) ?? null;
-    // a credit of several artists that found nothing is answered by its lead artist (byLead)
-    if (!hit) return lead != null ? byLead(query, lead, false) : null;
-    return lookedAt(cache, key, hit, readSongFacts);
-  }
+  const hit = force ? undefined : cache.get(key);
+  if (hit) return lookedAt(cache, key, hit, readSongFacts);
+  // a miss is asked again once its life is over (lookups/missLife), but a credit of several artists
+  // that found nothing is answered by its lead artist (byLead), and one found so asks nothing more
+  if (hit === null && (cachedTrackInfo(query) || missStands(cache.missAt(key))))
+    return lead != null ? byLead(query, lead, false) : null;
 
   // a track on a matched copy: read from its release, asking MusicBrainz nothing
   const onRelease = await matchedTrackOf(query, force, host).catch(() => null);
@@ -549,10 +552,8 @@ async function byLead(
 ): Promise<TrackInfo | null | undefined> {
   const key = leadKey(query, lead);
   if (key == null) return null;
-  if (!force && cache.has(key)) {
-    const hit = cache.get(key) ?? null;
-    return hit ? lookedAt(cache, key, hit, readSongFacts) : null;
-  }
+  const kept = force ? undefined : standingIn(cache, key);
+  if (kept !== undefined) return kept && lookedAt(cache, key, kept, readSongFacts);
   const title = query.title.trim();
   const album = query.album?.trim() ? albumSearchTitle(query.album) || null : null;
   const who = looseKey(lead);

@@ -30,6 +30,7 @@ import { mbIdIn } from "@shared/mbid";
 import { albumIsLeads } from "./albumInfo";
 import { creditParts } from "./leadCredit";
 import { artistByAlbums } from "./libraryArtist";
+import { missStands, standingIn } from "./missLife";
 
 // a library's worth of artists keeps its photos: every artist in the libraries is looked up
 // ahead since 0.13.0 (artistPrefetch), so the cap is a large library's artists rather than a
@@ -230,7 +231,11 @@ async function lookUpArtist(
   let asked: Matched | null = null;
   // the saved answer the albums disagree with (null a saved nobody); undefined for none
   let doubted: ArtistInfo | null | undefined;
-  if (!force && cache.has(key)) {
+  if (!force && urgent && cache.get(key) === null && !missStands(cache.missAt(key))) {
+    // nobody by the name when it was last asked, and that miss has had its life (lookups/missLife):
+    // someone looking has it asked again
+    doubted = null;
+  } else if (!force && cache.has(key)) {
     const hit = cache.get(key) ?? null;
     if (byAlbums && !isHeldAs(hit, byAlbums)) {
       asked = byAlbums;
@@ -583,14 +588,12 @@ export function artistCacheHasRoom(): boolean {
  *  name's. Null is a settled none, undefined nothing known (an export without fill reads only
  *  this: an answer from before photos is read as it is, never asked again). */
 export function cachedArtistInfoForCredit(credit: string): ArtistInfo | null | undefined {
-  const held = (name: string): ArtistInfo | null | undefined => {
-    const key = nameKey(name);
-    return key && cache.has(key) ? (cache.get(key) ?? null) : undefined;
-  };
+  const held = (name: string): ArtistInfo | null | undefined => standingIn(cache, nameKey(name));
   const whole = held(credit);
-  if (whole !== null || !FEATURED.test(credit)) return whole;
+  if (whole || !FEATURED.test(credit) || !knowsArtist(credit)) return whole;
   const lead = creditNames(credit)[0];
-  return lead && nameKey(lead) !== nameKey(credit) ? held(lead) : null;
+  const theirs = lead && nameKey(lead) !== nameKey(credit) ? held(lead) : null;
+  return theirs === null ? whole : theirs;
 }
 
 /** Whether the artist has been asked about and answered (a photo or a settled none). */

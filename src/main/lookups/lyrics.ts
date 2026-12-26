@@ -2,7 +2,8 @@
 // for an identifying User-Agent, which is why this lives in the main process
 // (renderer fetch can't set one). Results are cached per track in a bounded
 // disk-persisted LRU (diskCache.ts) — including DEFINITIVE misses ("LRCLIB
-// answered: no lyrics") — but transient failures (unreachable, timeout, 5xx)
+// answered: no lyrics"), which stand a few days (missLife.ts: LRCLIB gains a
+// new song's words after its release) — but transient failures (unreachable, timeout, 5xx)
 // are never cached, so the next request retries cleanly. Such a failure is said
 // as "unreachable", never as "no lyrics": the window asks again, where a null
 // read as a miss left "No lyrics found" on a track until the line was toggled
@@ -12,6 +13,7 @@ import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { DiskCache } from "./diskCache";
 import { songVerdict } from "./lyricsMatch";
+import { standingIn } from "./missLife";
 
 // TASTYTUNES_LYRICS_URL lets test harnesses point lookups at a local server.
 const BASE = process.env["TASTYTUNES_LYRICS_URL"] ?? "https://lrclib.net/api";
@@ -63,8 +65,7 @@ const lyricsKey = (q: LyricsQuery): string =>
 /** The cache's answer without asking anyone: the lyrics, null for LRCLIB's settled none, or
  *  undefined when nothing is known (an export without fill reads only this). */
 export function cachedLyrics(q: LyricsQuery): LyricsResult | null | undefined {
-  const key = lyricsKey(q);
-  return cache.has(key) ? (cache.get(key) ?? null) : undefined;
+  return standingIn(cache, lyricsKey(q));
 }
 
 export function fetchLyrics(
@@ -86,7 +87,8 @@ async function lookUp(
   q: LyricsQuery,
   force: boolean,
 ): Promise<LyricsResult | null | "unreachable"> {
-  if (!force && cache.has(key)) return cache.get(key) ?? null;
+  const kept = force ? undefined : standingIn(cache, key);
+  if (kept !== undefined) return kept;
 
   let result: LyricsResult | null = null;
   // Only a conclusion built purely from real answers goes into the cache.

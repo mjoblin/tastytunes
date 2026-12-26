@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { app } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { LyricsQuery } from "@shared/model";
+import { MISS_LIFE_MS } from "./missLife";
 
 // LRCLIB stood in for: /get answers for the exact names, /search with every record whose title holds
 // the words, in no useful order.
@@ -106,5 +107,22 @@ describe("a song's lyrics", () => {
     );
     exact = rec("Home", 200, true);
     expect(await lyrics.fetchLyrics(song("Home"))).toMatchObject({ plain: "the words of Home" });
+  });
+
+  it("found nowhere are asked for again a few days later, a new song's words arriving after it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      expect(await lyrics.fetchLyrics(song("Home"))).toBeNull();
+      const asks = asked.length;
+      expect(await lyrics.fetchLyrics(song("Home"))).toBeNull();
+      expect(lyrics.cachedLyrics(song("Home"))).toBeNull();
+      expect(asked).toHaveLength(asks);
+      exact = rec("Home", 200, true);
+      vi.setSystemTime(Date.now() + MISS_LIFE_MS + 60_000);
+      expect(lyrics.cachedLyrics(song("Home"))).toBeUndefined();
+      expect(await lyrics.fetchLyrics(song("Home"))).toMatchObject({ plain: "the words of Home" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

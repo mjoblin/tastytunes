@@ -12,7 +12,7 @@ import { albumCoreKey } from "@shared/songNotes";
 import { mbIdIn } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { creditsLead, joinedLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
-import { missStands } from "./missLife";
+import { standingIn } from "./missLife";
 import { notesReport, troubleOf } from "./lookupReport";
 import {
   MB,
@@ -100,11 +100,7 @@ function keptFor(artist: string, album: string): AlbumInfo | null | undefined {
 
 /** A name search's kept answer: the notes; null for a miss within its life (lookups/missLife: a
  *  release MusicBrainz lists days after it plays is asked again); undefined when nothing stands. */
-function standing(key: string): AlbumInfo | null | undefined {
-  const hit = cache.get(key);
-  if (hit !== null) return hit;
-  return missStands(cache.missAt(key)) ? null : undefined;
-}
+const standing = (key: string): AlbumInfo | null | undefined => standingIn(cache, key);
 
 /** Where the answer by a joined credit's lead artist is kept, beside the whole credit's miss. */
 const leadKey = (lead: string, album: string): string => `lead:${albumKey(lead, album)}`;
