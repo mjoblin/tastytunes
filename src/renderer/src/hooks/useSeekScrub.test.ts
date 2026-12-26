@@ -1,59 +1,29 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { hookOf } from "@/lib/__fixtures__/hookRuntime";
 
-// A hook run by hand, there being no DOM here: its state kept by call order, and each effect run
-// again (the last one cleaned up first) only when what it depends on changes, as React does.
-const h = vi.hoisted(() => {
-  type Effect = { deps: unknown[]; clean?: void | (() => void) };
-  let cells: unknown[] = [];
-  let at = 0;
-  let due: (() => void)[] = [];
-  return {
-    track: "",
-    reset: () => void (cells = []),
-    run: <T>(hook: () => T): T => {
-      at = 0;
-      due = [];
-      const got = hook();
-      for (const effect of due) effect();
-      return got;
-    },
-    useState: (init: unknown) => {
-      const i = at++;
-      if (!(i in cells)) cells[i] = init;
-      const set = (v: unknown): void =>
-        void (cells[i] = typeof v === "function" ? (v as (was: unknown) => unknown)(cells[i]) : v);
-      return [cells[i], set];
-    },
-    useEffect: (effect: () => void | (() => void), deps: unknown[]) => {
-      const i = at++;
-      const was = cells[i] as Effect | undefined;
-      if (was?.deps.every((d, n) => Object.is(d, deps[n]))) return;
-      due.push(() => {
-        was?.clean?.();
-        cells[i] = { deps, clean: effect() };
-      });
-    },
-  };
-});
-vi.mock("react", () => ({ useState: h.useState, useEffect: h.useEffect }));
-vi.mock("@/store", () => ({ useStore: () => h.track }));
+vi.mock("react", async () => (await import("@/lib/__fixtures__/hookRuntime")).fakeReact);
+const app = vi.hoisted(() => ({ track: "" }));
+vi.mock("@/store", () => ({ useStore: () => app.track }));
 
 import { useSeekScrub } from "./useSeekScrub";
 
 const seeks: number[] = [];
-/** The bar drawn: drawn again where an effect has just changed what it shows. */
+let at = { position: 0, duration: 300 };
+let bar: () => ReturnType<typeof useSeekScrub>;
 const draw = (position: number, duration = 300): ReturnType<typeof useSeekScrub> => {
-  const once = (): ReturnType<typeof useSeekScrub> =>
-    h.run(() => useSeekScrub(position, duration, (secs) => void seeks.push(secs)));
-  once();
-  return once();
+  at = { position, duration };
+  return bar();
 };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  h.reset();
-  h.track = "1|One";
+  app.track = "1|One";
   seeks.length = 0;
+  bar = hookOf(() =>
+    useSeekScrub(at.position, at.duration, (secs) => {
+      seeks.push(secs);
+    }),
+  );
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -62,12 +32,12 @@ afterEach(() => {
 describe("a seek bar let go", () => {
   /** The track playing on for `secs`, the position drawn four times a second. */
   const playOn = (from: number, secs: number): ReturnType<typeof useSeekScrub> => {
-    let bar = draw(from);
+    let shown = draw(from);
     for (let t = 0.25; t <= secs; t += 0.25) {
       vi.advanceTimersByTime(250);
-      bar = draw(from + t);
+      shown = draw(from + t);
     }
-    return bar;
+    return shown;
   };
 
   it("holds where it was let go until the streamer's playhead arrives", () => {
@@ -98,7 +68,7 @@ describe("a drag on a seek bar", () => {
   it("seeks nothing when the track it began in has given way to the next", () => {
     draw(295).slider.onScrub(0.9);
     draw(299).slider.onScrub(0.8);
-    h.track = "2|Two";
+    app.track = "2|Two";
     draw(1, 240).slider.onScrub(0.7);
     draw(1, 240).slider.onCommit(0.7);
     expect(seeks).toEqual([]);
