@@ -303,8 +303,8 @@ const cleanTails = new Set<string>();
 /**
  * A crash mid-append leaves a torn final line with no newline — appending
  * straight after it would CONCATENATE the new event onto the fragment and
- * corrupt both. Before this process's first append to a file, make sure the
- * tail ends on a newline (writing one if not), so a torn line stays exactly
+ * corrupt both. Before this process's first append to a file, and its first
+ * after an append that failed, make sure the tail ends on a newline (writing one if not), so a torn line stays exactly
  * one skipped line and never spreads.
  */
 function ensureCleanTail(path: string): void {
@@ -329,10 +329,10 @@ function ensureCleanTail(path: string): void {
 
 /** Append one event line, fsynced so a crash can tear at most the tail. */
 function append(event: ListeningEvent): void {
+  const year = new Date(event.at).getFullYear();
+  const file = yearFile(year);
   try {
     mkdirSync(historyDir(), { recursive: true });
-    const year = new Date(event.at).getFullYear();
-    const file = yearFile(year);
     // the year in memory extends in place below only while it is still the file on disk
     const cached = years.get(year);
     let upToDate = false;
@@ -366,6 +366,8 @@ function append(event: ListeningEvent): void {
       } else years.delete(year);
     }
   } catch (err) {
+    // a disk that fills partway leaves a torn line too: the tail is looked at again before the next
+    cleanTails.delete(file);
     writeError = err instanceof Error ? err.message : String(err);
     console.error("listening record append failed", err);
   }

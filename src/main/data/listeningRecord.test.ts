@@ -1,3 +1,4 @@
+import type * as fs from "node:fs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
@@ -5,6 +6,17 @@ import { describe, expect, it, vi } from "vitest";
 import type { ListeningEvent } from "@shared/model";
 import type { ZonePlayState } from "@shared/smoip";
 import { listeningRecord } from "./listeningRecord";
+
+/** The disk fills partway through each line while this is set. */
+let full = false;
+vi.mock("node:fs", async (original) => {
+  const real = await original<typeof fs>();
+  const appendFileSync = (to: fs.PathOrFileDescriptor, data: string): void => {
+    real.appendFileSync(to, full ? data.slice(0, 40) : data);
+    if (full) throw Object.assign(new Error("ENOSPC: no space left on device"), { code: "ENOSPC" });
+  };
+  return { ...real, appendFileSync };
+});
 
 const EVO = "4e2b3cfa";
 // the fields the record reads; a push carries more
@@ -322,5 +334,35 @@ describe("a later version's lines are counted apart, never as plays", () => {
     // the unknown kind and the later version, each counted once, apart from the unreadable
     expect(year.later).toBe(2);
     expect(year.unreadable).toBe(0);
+  });
+});
+
+describe("a disk that fills partway through a line", () => {
+  it("costs that play alone, never the next one written", async () => {
+    vi.useFakeTimers({ now: new Date("2031-06-01T12:00:00Z") });
+    const failing = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      // each track's start closes the one before it, which is when a play is written
+      const listen = (id: number, title: string): void => {
+        listeningRecord.onPlayState(play(id, title), "Media Library", EVO);
+        vi.advanceTimersByTime(120_000);
+      };
+      listen(1, "One");
+      listen(2, "Two");
+      full = true;
+      listen(3, "Three");
+      full = false;
+      listen(4, "Four");
+      listen(5, "Five");
+    } finally {
+      full = false;
+      failing.mockRestore();
+      vi.useRealTimers();
+    }
+    const { events } = await listeningRecord.readAll();
+    const kept = events
+      .filter((e) => new Date(e.at).getUTCFullYear() === 2031)
+      .map((e) => (e.kind === "play" ? e.title : ""));
+    expect(kept).toEqual(["One", "Three", "Four"]);
   });
 });
