@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PushMessage } from "@shared/ipc";
+import type { PushMessage, Snapshot } from "@shared/ipc";
 
 const h = vi.hoisted(() => ({ years: [] as number[] }));
 vi.mock("@/api", () => ({
@@ -59,5 +59,62 @@ describe("a play as it is recorded, in the years History reads", () => {
     useStore.setState({ history: { years: null, loaded: {}, streamers: null } });
     play(new Date(2026, 5, 3));
     expect(history()).toEqual({ years: null, loaded: {}, streamers: null });
+  });
+});
+
+describe("the streamer the state came from", () => {
+  const connection = (state: unknown): void => push({ kind: "connection", state });
+  const connect = (host: string): void => {
+    connection({ phase: "connecting", host, attempt: 1 });
+    connection({ phase: "connected", host });
+  };
+  const queue = { items: [{ id: 1 }, { id: 2 }] };
+  const presets = { presets: [{ id: 1, name: "Evening" }] };
+  const kept = (): unknown => {
+    const s = useStore.getState();
+    return { queue: s.queue, presets: s.presets, undos: s.undoStack.map((e) => e.label) };
+  };
+  const all = { queue, presets, undos: ["Delete Playlist", "Move"] };
+  const cleared = { queue: null, presets: null, undos: ["Delete Playlist"] };
+  /** A streamer's queue and presets, one undo of its queue, one of something of the app's own. */
+  const fill = (): void =>
+    useStore.setState({
+      queue: queue as never,
+      presets: presets as never,
+      undoStack: [
+        { id: 1, label: "Delete Playlist", run: () => {} },
+        { id: 2, label: "Move", run: () => {}, queue: true },
+      ],
+    });
+
+  beforeEach(() => {
+    connect("10.0.0.5");
+    fill();
+  });
+
+  it("goes when another is connected, straight away or after a Disconnect", () => {
+    connect("10.0.0.9");
+    expect(kept()).toEqual(cleared);
+    fill();
+    connection({ phase: "idle" });
+    connect("10.0.0.5");
+    expect(kept()).toEqual(cleared);
+  });
+
+  it("stays when the same one comes back, from a drop or a Disconnect", () => {
+    connection({ phase: "disconnected", host: "10.0.0.5", reason: "gone", reconnecting: true });
+    connect("10.0.0.5");
+    expect(kept()).toEqual(all);
+    connection({ phase: "idle" });
+    connect("10.0.0.5");
+    expect(kept()).toEqual(all);
+  });
+
+  it("is known in a window opened with the streamer already connected", () => {
+    const snap = { connection: { phase: "connected", host: "10.0.0.7" }, queue, presets };
+    useStore.getState().init(snap as unknown as Snapshot);
+    connection({ phase: "idle" });
+    connect("10.0.0.9");
+    expect(kept()).toEqual(cleared);
   });
 });

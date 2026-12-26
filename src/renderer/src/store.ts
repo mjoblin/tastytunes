@@ -285,6 +285,9 @@ interface TTState {
   goForward: () => void;
   clearNavRestore: () => void;
   connection: ConnectionState;
+  /** The streamer the state below came from. Kept through a Disconnect, whose connection names
+   *  none, so the next streamer connected is known for the same one or another. */
+  stateHost: string | null;
   devices: DiscoveredDevice[];
   discovering: boolean;
   settings: AppSettings;
@@ -736,6 +739,7 @@ export const useStore = create<TTState>((set, get) => ({
   },
   clearNavRestore: () => set({ navRestore: null }),
   connection: { phase: "idle" },
+  stateHost: null,
   devices: [],
   discovering: false,
   settings: DEFAULT_SETTINGS,
@@ -1071,6 +1075,7 @@ export const useStore = create<TTState>((set, get) => ({
   init: (snap) =>
     set({
       connection: snap.connection,
+      stateHost: "host" in snap.connection ? snap.connection.host : null,
       devices: snap.devices,
       discovering: snap.discovering,
       settings: snap.settings,
@@ -1125,8 +1130,9 @@ export const useStore = create<TTState>((set, get) => ({
           // Connecting to a DIFFERENT device blanks the previous streamer's
           // state — its queue/presets otherwise linger until the new device's
           // pushes land. Same-host reconnects keep state: brief drops must
-          // not flash the UI empty, and fresh pushes overwrite anyway.
-          const prevHost = "host" in s.connection ? s.connection.host : null;
+          // not flash the UI empty, and fresh pushes overwrite anyway. A Disconnect
+          // between the two changes neither (stateHost).
+          const prevHost = s.stateHost;
           const nextHost = "host" in msg.state ? msg.state.host : null;
           if (msg.state.phase === "connecting" && prevHost != null && nextHost !== prevHost) {
             // the queue's undo entries were the other streamer's
@@ -1136,6 +1142,7 @@ export const useStore = create<TTState>((set, get) => ({
             return {
               undoStack,
               connection: msg.state,
+              stateHost: nextHost,
               playState: null,
               stationTunedAt: null,
               nowPlaying: null,
@@ -1156,9 +1163,10 @@ export const useStore = create<TTState>((set, get) => ({
               playhead: null,
             };
           }
+          const stateHost = nextHost ?? prevHost;
           return msg.state.phase === "connected"
-            ? { connection: msg.state }
-            : { connection: msg.state, systemPowerFresh: false };
+            ? { connection: msg.state, stateHost }
+            : { connection: msg.state, stateHost, systemPowerFresh: false };
         }
         case "devices":
           return { devices: msg.devices, discovering: msg.discovering };
