@@ -123,7 +123,7 @@ function tracksPage(pools: readonly MediaIndexPools[], ask: TracksAsk): TracksPa
   const w = workedFor(pools);
   let all = w.orders.get(ask.order);
   if (!all) {
-    all = pools.flatMap((p) => p.tracks).sort(trackComparator(ask.order));
+    all = pools.flatMap((p) => p.tracks).sort(trackComparator(ask.order, pools));
     w.orders.set(ask.order, all);
   }
   const find = queryWords(ask.find);

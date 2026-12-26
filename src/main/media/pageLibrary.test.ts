@@ -77,12 +77,28 @@ describe("the library as a second screen asks for it", () => {
 
   it("gives a stretch of the tracks in each order, and where each letter starts", () => {
     for (const order of TRACK_ORDERS) {
-      const want = [...pools[0].tracks].sort(trackComparator(order));
+      const want = [...pools[0].tracks].sort(trackComparator(order, pools));
       const page = read.libraryTracks({ find: "", order, from: 100, count: 50 });
       expect(page.tracks).toEqual(want.slice(100, 150));
       expect([page.all, page.total]).toEqual([4000, 4000]);
       expect(page.letters).toEqual(order === "year" ? null : [["S", 0]]);
     }
+  });
+
+  it("gives an album of two discs disc by disc, as the window lists it", () => {
+    const [album] = pools[0].albums;
+    const discs = pools[0].tracks
+      .filter((t) => t.parentId === album.id)
+      .map((t, i) => ({ ...t, discNumber: (i % 2) + 1, trackNumber: (i >> 1) + 1 }));
+    const two = [{ ...pools[0], albums: [album], tracks: discs }];
+    const { tracks } = pageLibrary(() => two).libraryTracks({
+      find: "",
+      order: "album",
+      from: 0,
+      count: 50,
+    });
+    expect(tracks.map((t) => t.discNumber)).toEqual([1, 1, 1, 1, 1, 2, 2, 2, 2, 2]);
+    expect(tracks).toEqual([...discs].sort(trackComparator("album", two)));
   });
 
   it("narrows them by every word typed, over the title, the artist, the album and the year", () => {

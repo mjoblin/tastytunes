@@ -224,7 +224,7 @@ export function TracksLens({
       list = list.filter((t) => matchesFilter(mem.filter, filterFields(t, mem.scope)));
     const byTitle = byTrackTitle;
     // what the library says orders them by itself (shared/trackOrder, a second screen's too)
-    const order = trackComparator(TRACK_ORDERS.find((o) => o === sort) ?? "title");
+    const order = trackComparator(TRACK_ORDERS.find((o) => o === sort) ?? "title", pools);
     const sorted = [...list].sort((a, b) => {
       if (sort === "duration")
         return (b.durationSecs ?? 0) - (a.durationSecs ?? 0) || byTitle(a, b);
@@ -239,7 +239,7 @@ export function TracksLens({
       return order(a, b);
     });
     return { shown: reversed ? sorted.reverse() : sorted, scopeCounts };
-  }, [all, mem, sort, reversed, drOf, lufsOf, tempoOf, record]);
+  }, [all, pools, mem, sort, reversed, drOf, lufsOf, tempoOf, record]);
   const playedOptions = useMemo(
     () => (play.ready ? playedOptionsOf(all.map((t) => play.track(t)?.lastAt ?? null)) : []),
     [all, play],
