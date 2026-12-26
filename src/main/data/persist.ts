@@ -10,7 +10,7 @@ import {
   DISPLAY_SCENE_IDS,
   type AppSettings,
 } from "@shared/model";
-import { atomicWriteFileSync } from "./jsonStore";
+import { saveFile } from "./jsonStore";
 import { checkSettingsKinds } from "./savedChecks";
 import { keepAsFound, noteSaved, readSaved, saveFailed } from "./savedFiles";
 import { readSecret, renewSecret, setSecret } from "./secrets";
@@ -186,19 +186,17 @@ export function updateSettings(patch: Partial<AppSettings>): AppSettings {
   const next = secretsMoved ? withoutSecrets(merged) : merged;
   cached = next;
   if (unreadable) return next;
-  try {
-    // atomic (temp + rename) — a crash mid-write must not truncate settings.
-    // Pretty-printed: this is the one file the user might open or diff.
-    // The ids carried go back in their own places (every one is a key the settings already have).
-    atomicWriteFileSync(settingsPath(), JSON.stringify({ ...next, ...carriedIds }, null, 2));
-  } catch (err) {
+  // atomic (temp + rename) — a crash mid-write must not truncate settings.
+  // Pretty-printed: this is the one file the user might open or diff.
+  // The ids carried go back in their own places (every one is a key the settings already have).
+  saveFile(settingsPath(), JSON.stringify({ ...next, ...carriedIds }, null, 2), (err) => {
     console.error("failed to persist settings", err);
     // said once a session (data/savedFiles saveFailed)
     if (!settingsFailSaid) {
       settingsFailSaid = true;
       saveFailed("your settings", err);
     }
-  }
+  });
   return next;
 }
 let settingsFailSaid = false;

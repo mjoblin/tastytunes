@@ -2,7 +2,7 @@ import { isRecord, kindOf } from "@shared/guards";
 import { join } from "node:path";
 import { app } from "electron";
 import { type RecentTrack, MAX_RECENTS } from "@shared/model";
-import { atomicWriteFileSync } from "./jsonStore";
+import { saveFile } from "./jsonStore";
 import { carriedNone, unwrapList, withCarried } from "./savedChecks";
 import { keepAsFound, readSaved } from "./savedFiles";
 
@@ -149,14 +149,12 @@ export function getRecents(): RecentTrack[] {
 function save(list: RecentTrack[]): void {
   cached = list;
   if (unreadable) return;
-  try {
-    // atomic (temp + rename): a crash mid-write must not truncate the log.
-    // The load side stays local — its upgrade/collapse pass is domain logic,
-    // not persistence (see jsonStore for the stores that fit the factory).
-    atomicWriteFileSync(recentsPath(), JSON.stringify(withCarried(list, carried)));
-  } catch (err) {
-    console.error("failed to persist recents", err);
-  }
+  // atomic (temp + rename): a crash mid-write must not truncate the log.
+  // The load side stays local — its upgrade/collapse pass is domain logic,
+  // not persistence (see jsonStore for the stores that fit the factory).
+  saveFile(recentsPath(), JSON.stringify(withCarried(list, carried)), (err) =>
+    console.error("failed to persist recents", err),
+  );
 }
 
 /**

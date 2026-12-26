@@ -62,6 +62,69 @@ export function atomicWriteFileSync(path: string, data: string, mode?: number): 
   }
 }
 
+/** What a rename meets on Windows while an antivirus, the search indexer or a sync client such as
+ *  OneDrive holds either file. */
+export const HELD: ReadonlySet<string> = new Set(["EPERM", "EACCES", "EBUSY"]);
+
+/** Whether a save failed because something holds the file. A folder that can't be written to fails
+ *  before the rename, with the same codes, and waiting doesn't mend it. */
+function heldByAnother(err: unknown): boolean {
+  const { code, syscall } = err as NodeJS.ErrnoException;
+  return syscall === "rename" && code != null && HELD.has(code);
+}
+
+/** How long a save waits before each new try while something holds its file. */
+export const SAVE_WAITS_MS = [100, 400, 1500, 5000];
+
+/** A save whose file something holds: the newest contents, still to be written. */
+interface Waiting {
+  data: string;
+  tries: number;
+  failed(err: unknown): void;
+  timer?: ReturnType<typeof setTimeout>;
+}
+const waiting = new Map<string, Waiting>();
+
+/**
+ * A SAVE THAT WAITS ITS TURN (0.20.0): atomicWriteFileSync, and while something else holds the file
+ * the contents are kept and tried again after each of SAVE_WAITS_MS, without holding up the app,
+ * and once more at quit (saveWaiting). Saved once only, a change made at that moment stayed in
+ * memory and was gone at quit. A newer save of the same file takes the older one's place. `failed`
+ * is told once it is given up, or at once for any other failure.
+ */
+export function saveFile(path: string, data: string, failed: (err: unknown) => void): void {
+  clearTimeout(waiting.get(path)?.timer);
+  waiting.delete(path);
+  trySave(path, { data, tries: 0, failed });
+}
+
+function trySave(path: string, save: Waiting): void {
+  try {
+    atomicWriteFileSync(path, save.data);
+    waiting.delete(path);
+  } catch (err) {
+    const held = heldByAnother(err);
+    if (held) waiting.set(path, save);
+    else waiting.delete(path);
+    const wait = held ? SAVE_WAITS_MS[save.tries++] : undefined;
+    if (wait === undefined) save.failed(err);
+    else save.timer = setTimeout(() => trySave(path, save), wait);
+  }
+}
+
+/** At quit: every save still waiting for its file, tried a last time. */
+export function saveWaiting(): void {
+  for (const [path, save] of waiting) {
+    clearTimeout(save.timer);
+    try {
+      atomicWriteFileSync(path, save.data);
+    } catch (err) {
+      noteSaved("error", `${basename(path)} couldn't be saved at quit (${String(err)})`);
+    }
+  }
+  waiting.clear();
+}
+
 /**
  * A cached, atomically-persisted JSON file — the load/save half that
  * favorites.ts and playlists.ts used to hand-roll identically. `load` turns
@@ -73,7 +136,7 @@ export function atomicWriteFileSync(path: string, data: string, mode?: number): 
  * session, and when a load sets anything aside the file as it was is copied aside
  * first. Stores whose load is itself domain-heavy (recents' upgrade + collapse
  * pass, settings' nested-default backfill) keep their own flow and take just
- * atomicWriteFileSync (settings reads through savedFiles too).
+ * saveFile (settings reads through savedFiles too).
  */
 export function jsonFileStore<T>(opts: {
   /** Lazy: app.getPath('userData') isn't available at import time. */
@@ -118,16 +181,15 @@ export function jsonFileStore<T>(opts: {
     set(next: T) {
       cached = next;
       if (unreadable) return next;
-      try {
-        atomicWriteFileSync(opts.pathOf(), JSON.stringify(opts.encode ? opts.encode(next) : next));
-      } catch (err) {
+      const json = JSON.stringify(opts.encode ? opts.encode(next) : next);
+      saveFile(opts.pathOf(), json, (err) => {
         console.error(`failed to persist ${opts.scope}`, err);
         if (!failedSaid) {
           failedSaid = true;
           if (opts.said) saveFailed(opts.said, err);
           else noteSaved("error", `${opts.scope} couldn't be saved (${String(err)})`);
         }
-      }
+      });
       return next;
     },
   };

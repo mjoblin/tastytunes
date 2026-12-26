@@ -4,6 +4,7 @@ import { homedir } from "node:os";
 import { join, normalize, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { HELD } from "../data/jsonStore";
 
 /**
  * THE EXPORTS FOLDER, ONE HOME FOR AN AGENT'S WRITES (0.17.0, export for an agent): no agent tool
@@ -64,10 +65,8 @@ export class ExportCapReached extends Error {}
  *  analysis.json ("record"), or the README and the record written last ("final"). */
 export type WriteKind = "media" | "record" | "final";
 
-/** Windows: what a rename meets while an antivirus, the search indexer or a sync client such as
- *  OneDrive holds the file just written. Such a rename is tried again after each of these waits,
- *  about two seconds in all; any other failure fails at once. */
-const HELD = new Set(["EPERM", "EACCES", "EBUSY"]);
+/** A rename that finds the file just written held by something else (HELD) is tried again after
+ *  each of these waits, about two seconds in all; any other failure fails at once. */
 export const RENAME_WAITS_MS = [50, 150, 300, 500, 1000];
 
 /** How long to wait before trying a rename again after its `tries`th failure, or null to give up. */

@@ -42,6 +42,7 @@ import {
   showMainWindow,
   trayDeps,
 } from "./app/windows";
+import { saveWaiting } from "./data/jsonStore";
 import { getSettings, moveSecrets, updateSettings } from "./data/persist";
 import { LOGIN_ARG, openedAtLogin, startsInTray } from "./app/loginItem";
 import { listeningRecord } from "./data/listeningRecord";
@@ -284,6 +285,7 @@ if (!gotLock) {
     // Quitting mid-track: the open play's accumulated time reaches the
     // record (synchronous append; see listeningRecord).
     listeningRecord.flush({ quitting: true });
+    saveWaiting();
   });
   // A TERMINATION SIGNAL IS A QUIT (2026-09-15): a dev restart or a kill ends the process
   // without will-quit, and whatever the caches had not yet written was lost — an AirPlay

@@ -20,7 +20,7 @@ import { app } from "electron";
 import { getSettings } from "../data/persist";
 import { getPlaylists } from "../data/playlists";
 import { getFavorites } from "../data/favorites";
-import { atomicWriteFileSync } from "../data/jsonStore";
+import { saveFile } from "../data/jsonStore";
 import type {
   MediaIndexPools,
   MediaIndexStatus,
@@ -195,12 +195,10 @@ function save(): void {
   try {
     // atomic like the user-data stores — a torn index only costs a rebuild,
     // but a rebuild of a big Asset library is minutes, not milliseconds
-    atomicWriteFileSync(
-      file(),
-      JSON.stringify({ version: VERSION, servers: [...indexes.values()] }),
-    );
+    const json = JSON.stringify({ version: VERSION, servers: [...indexes.values()] });
+    saveFile(file(), json, () => undefined);
   } catch {
-    // disk trouble only costs a rebuild next launch
+    // disk trouble only costs a rebuild next launch, and so does a library too big to write
   }
 }
 

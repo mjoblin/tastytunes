@@ -8,12 +8,28 @@
  * may run. One torn file fails.
  */
 import { fork } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type * as fs from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import ts from "typescript";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { jsonFileStore, SAVE_WAITS_MS, saveWaiting } from "./jsonStore";
+import { onSaveFailedNotice } from "./savedFiles";
+
+/** How many renames from here on find the file held by another program. */
+let held = 0;
+vi.mock("node:fs", async (original) => {
+  const real = await original<typeof fs>();
+  const renameSync = (from: string, to: string): void => {
+    if (held === 0) return real.renameSync(from, to);
+    held--;
+    const words = `EPERM: operation not permitted, rename '${from}' -> '${to}'`;
+    throw Object.assign(new Error(words), { code: "EPERM", syscall: "rename" });
+  };
+  return { ...real, renameSync };
+});
 
 const ROUNDS = 20;
 const WRITER = `const [, , file, moduleUrl] = process.argv;
@@ -75,4 +91,86 @@ describe("atomicWriteFileSync", () => {
     for (let i = 0; i < ROUNDS; i++) if (!(await killMidWrite())) torn++;
     expect(torn).toBe(0);
   }, 60_000);
+});
+
+describe("a save whose file another program holds", () => {
+  let path = "";
+  let said: string[] = [];
+  const onDisk = (): unknown => JSON.parse(readFileSync(path, "utf-8"));
+  const store = () =>
+    jsonFileStore<string[]>({
+      pathOf: () => path,
+      scope: "the list",
+      load: (parsed) => (parsed as string[] | undefined) ?? [],
+      said: "your list",
+    });
+
+  beforeEach(() => {
+    path = join(mkdtempSync(join(dir, "held-")), "list.json");
+    said = [];
+    onSaveFailedNotice((text) => said.push(text));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    held = 0;
+    saveWaiting();
+    onSaveFailedNotice(() => undefined);
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it("is written once the file is let go, without a word", () => {
+    const list = store();
+    list.set(["one"]);
+    held = 2;
+    list.set(["one", "two"]);
+    expect(onDisk()).toEqual(["one"]);
+    vi.advanceTimersByTime(SAVE_WAITS_MS[0] + SAVE_WAITS_MS[1]);
+    expect(onDisk()).toEqual(["one", "two"]);
+    expect(said).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives way to a newer one, which the older never writes over", () => {
+    const list = store();
+    held = 1;
+    list.set(["old"]);
+    list.set(["new"]);
+    expect(onDisk()).toEqual(["new"]);
+    vi.runAllTimers();
+    expect(onDisk()).toEqual(["new"]);
+  });
+
+  it("is said to have failed after the last try, and is tried once more at quit", () => {
+    const list = store();
+    list.set(["one"]);
+    held = SAVE_WAITS_MS.length + 1;
+    list.set(["two"]);
+    vi.runAllTimers();
+    expect(held).toBe(0);
+    expect(onDisk()).toEqual(["one"]);
+    expect(said).toEqual(["Couldn't save your list. The folder can't be written to."]);
+    saveWaiting();
+    expect(onDisk()).toEqual(["two"]);
+    expect(readdirSync(join(path, ".."))).toEqual(["list.json"]);
+  });
+
+  it("is written at quit when the quit comes before the next try", () => {
+    const list = store();
+    held = 1;
+    list.set(["one"]);
+    saveWaiting();
+    expect(onDisk()).toEqual(["one"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("is said at once, and not tried again, where the folder is what refuses", () => {
+    const list = store();
+    path = join(path, "..", "taken", "list.json");
+    writeFileSync(join(path, ".."), "a file where the folder would be");
+    list.set(["one"]);
+    expect(said).toEqual(["Couldn't save your list."]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
