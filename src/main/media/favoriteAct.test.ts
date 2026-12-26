@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Favorite, FavoriteMedia } from "@shared/model";
 import {
   startFakeStreamer,
@@ -7,7 +7,7 @@ import {
 } from "./__fixtures__/fakeStreamer";
 import type { AlbumPlayer } from "./albumPlay";
 import { actOnFavorite } from "./favoriteAct";
-import { ensureFresh, rebuild } from "./mediaIndex";
+import { ensureFresh, healAhead, pools, rebuild } from "./mediaIndex";
 import { LargeQueueError, queueAdd, refreshServers } from "./upnpBrowser";
 
 // One way to find a favorite and act on it, against the fake streamer and its media server.
@@ -47,7 +47,26 @@ const heart = (over: Partial<FavoriteMedia>): FavoriteMedia => ({
   titlePath: null,
   ...over,
 });
-afterEach(() => server.stop());
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await server.stop();
+});
+/** Every request the media server gets from here on, by what it asks; with `renamed`, an object
+ *  asked for alone answers with that before its title. */
+const asked = (renamed = ""): string[] => {
+  const real = globalThis.fetch;
+  const out: string[] = [];
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+    const body = typeof init?.body === "string" ? init.body : "";
+    const ask = /<u:(\w+)/.exec(body)?.[1];
+    if (ask) out.push(/<BrowseFlag>(\w+)/.exec(body)?.[1] ?? ask);
+    const res = await real(url, init);
+    if (!renamed || out.at(-1) !== "BrowseMetadata") return res;
+    const title = "&lt;dc:title&gt;";
+    return new Response((await res.text()).replaceAll(title, title + renamed), res);
+  });
+  return out;
+};
 
 describe("a media favorite, found and acted on", () => {
   it("plays an album from its first track and a track now, by the id its heart holds", async () => {
@@ -84,6 +103,74 @@ describe("a media favorite, found and acted on", () => {
     );
     expect(got).toMatchObject({ result: "healed", by: "id", objectId: "27:alb-1" });
     expect(healed).toEqual([{ objectId: "27:alb-1" }]);
+  });
+
+  it("finds an album and a track on the streamer's own drive once its index has moved to the new ids", async () => {
+    await start({ searchCaps: "", rotatingIds: true });
+    server.rotate();
+    await healAhead(server.host);
+    expect(pools()[0].albums.some((a) => a.id === "27:alb-1")).toBe(true);
+    const album = heart({ objectId: "26:alb-1" });
+    expect(await actOnFavorite(on, album, { kind: "play" }, { heal })).toMatchObject({
+      result: "healed",
+      by: "search",
+      objectId: "27:alb-1",
+    });
+    const song = heart({ kind: "track", title: "Mock Track 2", objectId: "26:alb-1-t2" });
+    expect(await actOnFavorite(on, song, { kind: "play" }, { heal })).toMatchObject({
+      result: "healed",
+      objectId: "27:alb-1-t2",
+    });
+    expect(did).toEqual(["PLAY_FROM_HERE 27:alb-1 27:alb-1-t1", "PLAY_NOW 27:alb-1-t2"]);
+    expect(healed.map((h) => "objectId" in h && h.objectId)).toEqual(["27:alb-1", "27:alb-1-t2"]);
+  });
+
+  it("finds one hearted as it played, which names no server, in the drive's index", async () => {
+    await start({ searchCaps: "", rotatingIds: true });
+    const song = heart({
+      kind: "track",
+      title: "Mock Track 2",
+      album: "Amber Nights",
+      serverUdn: null,
+      serverName: null,
+      objectId: null,
+    });
+    // the drive's ids are new since its index was made, and nothing has moved the index yet
+    server.rotate();
+    const asks = asked();
+    expect(await actOnFavorite(on, song, { kind: "play" }, { heal })).toMatchObject({
+      result: "healed",
+      serverUdn: UDN,
+      objectId: "27:alb-1-t2",
+    });
+    expect(did).toEqual(["PLAY_NOW 27:alb-1-t2"]);
+    // the drive's top level to learn the new ids by, and no walk
+    expect(asks.filter((a) => a === "BrowseDirectChildren")).toHaveLength(1);
+  });
+
+  it("asks the streamer's own drive nothing for one its index doesn't hold", async () => {
+    await start({ searchCaps: "", rotatingIds: true });
+    const asks = asked();
+    const gone = heart({ title: "Never Ripped", serverUdn: null, objectId: null });
+    expect(await actOnFavorite(on, gone, { kind: "play" }, { heal })).toEqual({
+      result: "missing",
+    });
+    expect(asks.filter((a) => a.startsWith("Browse"))).toEqual([]);
+  });
+
+  it("passes over the streamer's own drive rather than walk it when its index can't be moved", async () => {
+    await start({ searchCaps: "", rotatingIds: true });
+    const before = pools()[0];
+    server.rotate();
+    // the drive answers under its new ids, with something else at each of them
+    const asks = asked("Not ");
+    const album = heart({ serverUdn: null, objectId: null });
+    expect(await actOnFavorite(on, album, { kind: "play" }, { heal })).toEqual({
+      result: "missing",
+    });
+    expect(asks.filter((a) => a === "BrowseDirectChildren")).toHaveLength(1);
+    expect(pools()[0]).toBe(before);
+    expect(did).toEqual([]);
   });
 
   it("plays another server's copy while its own is away, its heart left as it is", async () => {

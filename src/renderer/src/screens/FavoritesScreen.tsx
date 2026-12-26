@@ -154,6 +154,7 @@ export function FavoritesScreen(): React.JSX.Element {
   // A failed fetch retries twice before offline is ever declared.
   const copyChip = useCopyChips(displayed);
 
+  const mediaIndex = useStore((s) => s.mediaIndex);
   const [servers, setServers] = useState<MediaServerInfo[] | null>(null);
   useEffect(() => {
     if (!connected) {
@@ -469,7 +470,8 @@ export function FavoritesScreen(): React.JSX.Element {
                 count={shownAlbums.length}
                 onEnter={(i) => {
                   const f = shownAlbums[i];
-                  if (f && (servers == null || favoriteHasRoute(f, servers))) enterAlbum(f);
+                  if (f && (servers == null || favoriteHasRoute(f, servers, mediaIndex)))
+                    enterAlbum(f);
                 }}
                 onMenu={(i, el) => {
                   const f = shownAlbums[i];
@@ -488,7 +490,7 @@ export function FavoritesScreen(): React.JSX.Element {
                   shownAlbums.map((f, ai) => {
                     const key = favoriteKey(f);
                     const active = activeKeys.has(key);
-                    const routed = servers == null || favoriteHasRoute(f, servers);
+                    const routed = servers == null || favoriteHasRoute(f, servers, mediaIndex);
                     return (
                       <div
                         key={key}
@@ -549,7 +551,7 @@ export function FavoritesScreen(): React.JSX.Element {
                   shownTracks.map((f, ti) => {
                     const key = favoriteKey(f);
                     const active = activeKeys.has(key);
-                    const routed = servers == null || favoriteHasRoute(f, servers);
+                    const routed = servers == null || favoriteHasRoute(f, servers, mediaIndex);
                     return (
                       // MediaRow's reserved duration column is what keeps every
                       // heart on one vertical line — a track with no captured

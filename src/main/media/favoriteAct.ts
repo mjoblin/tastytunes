@@ -5,15 +5,17 @@ import {
   favoriteMatchesNode,
   heartFacts,
   nodeFacts,
+  usbServer,
   type Favorite,
   type FavoriteAct,
   type FavoriteActed,
   type FavoriteMedia,
+  type MediaNode,
   type MediaServerInfo,
 } from "@shared/model";
 import { playAlbum, type AlbumPlayer } from "./albumPlay";
 import { idForPlay, withCurrentIds } from "./currentIds";
-import { searchServer } from "./mediaIndex";
+import { searchIndex, searchServer, standsOnDrive } from "./mediaIndex";
 import {
   LargeQueueError,
   listContainer,
@@ -28,10 +30,10 @@ export type FavoriteFound = FavoriteActed & { by?: "id" | "search" };
 
 /**
  * Its own server's stored id first (ids rot, so a failure is expected and falls through; a large
- * queue's question never does). Then each server that can be searched, its own first, by content:
- * the heart's own copy where a server holds two (0.13.0). Found on its own server under another id,
- * the heart is told through `heal`, so the next play takes the short way; found on another server
- * while its own is away, that copy plays and the heart stays on its own.
+ * queue's question never does). Then each server by content, its own first and those that can't be
+ * searched last: the heart's own copy where a server holds two (0.13.0). Found on its own server
+ * under another id, the heart is told through `heal`, so the next play takes the short way; found
+ * on another server while its own is away, that copy plays and the heart stays on its own.
  */
 export async function actOnFavorite(
   on: AlbumPlayer,
@@ -63,16 +65,11 @@ export async function actOnFavorite(
       if (e instanceof LargeQueueError) throw e;
     }
   }
-  const searched = servers.filter((s) => s.searchable);
-  for (const server of [
-    ...searched.filter((s) => s === own),
-    ...searched.filter((s) => s !== own),
-  ]) {
+  const place = (s: MediaServerInfo): number => (s === own ? 0 : s.searchable ? 1 : 2);
+  for (const server of [...servers].sort((a, b) => place(a) - place(b))) {
     try {
-      const { items } = await searchServer(on.host, server.udn, fav.title);
-      const matches = items.filter((n) => favoriteMatchesNode(fav, n));
-      if (matches.length === 0) continue;
-      const found = copiesOf(heartFacts(fav), matches, nodeFacts)[0];
+      const found = await heldBy(on, fav, act, server);
+      if (!found) continue;
       const objectId = await run(server.udn, found.id);
       const at = { serverUdn: server.udn, serverName: server.name, objectId };
       if (fav.serverUdn != null && fav.serverUdn !== server.udn)
@@ -91,6 +88,32 @@ export async function actOnFavorite(
     }
   }
   return { result: "missing" };
+}
+
+/**
+ * The favorite on this server, by its content, or null. On a server that can't be searched (the
+ * streamer's own drive) only its index is looked in (0.20.0), nothing listed or walked, and the
+ * drive itself is asked one thing, when its index holds a match: whether it still has that id.
+ */
+async function heldBy(
+  on: AlbumPlayer,
+  fav: FavoriteMedia,
+  act: FavoriteAct,
+  server: MediaServerInfo,
+): Promise<MediaNode | null> {
+  const among = (items: readonly MediaNode[]): MediaNode | null =>
+    copiesOf(
+      heartFacts(fav),
+      items.filter((n) => favoriteMatchesNode(fav, n)),
+      nodeFacts,
+    )[0] ?? null;
+  if (server.searchable) return among((await searchServer(on.host, server.udn, fav.title)).items);
+  const indexed = (): MediaNode | null => among(searchIndex(server.udn, fav.title)?.items ?? []);
+  const found = indexed();
+  if (!found || !usbServer(server)) return found;
+  // the drive answers only while the streamer is awake, and a wake gives everything on it a new id
+  if (act.kind !== "find") await on.ensureAwake();
+  return (await standsOnDrive(on.host, server, found.id)) ? indexed() : null;
 }
 
 /** The act on the favorite under this id, answering the id it landed on; throws when it didn't. */

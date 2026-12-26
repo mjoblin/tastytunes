@@ -864,6 +864,35 @@ export async function healAhead(host: string): Promise<void> {
   }
 }
 
+/**
+ * WHETHER THE DRIVE'S INDEX HAS THIS THING UNDER ITS CURRENT ID (0.20.0), the index moved onto the
+ * current ids first when they have changed. Where revalidate walks the drive when that can't be
+ * done, this answers no: it is for something looked up in the index, which can be passed over. One
+ * counter and one object asked for when nothing moved.
+ */
+export async function standsOnDrive(
+  host: string,
+  server: MediaServerInfo,
+  id: string,
+): Promise<boolean> {
+  load();
+  const done = waitOn(server.udn);
+  try {
+    const counter = await getSystemUpdateID(host, server.udn);
+    const existing = indexes.get(server.udn);
+    if (counter == null || !existing || building.has(server.udn)) return false;
+    const moved =
+      existing.updateId != null && counter !== existing.updateId && counter !== existing.healedFor;
+    if (!moved) {
+      const there = await probeObject(host, server.udn, id);
+      if (there !== "missing") return there === "present";
+    }
+    return await healOnce(host, server, existing, counter, id);
+  } finally {
+    done();
+  }
+}
+
 /** A wake, or a connect to a streamer already awake: the heal ahead of time, three looks. */
 export function scheduleHealAhead(host: string): void {
   cancelHealAhead();

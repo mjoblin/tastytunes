@@ -1,4 +1,9 @@
-import { type MediaIndexPools, type MediaNode, type MediaServerInfo } from "@shared/model";
+import {
+  type MediaIndexPools,
+  type MediaIndexStatus,
+  type MediaNode,
+  type MediaServerInfo,
+} from "@shared/model";
 import {
   copyMarkOf,
   favoriteKey,
@@ -94,9 +99,19 @@ export async function toggleFavorite(
   return true;
 }
 
-/** Is there ANY route to this favorite right now (own server or a search)? */
-export const favoriteHasRoute = (fav: FavoriteMedia, servers: MediaServerInfo[]): boolean =>
-  servers.some((s) => s.udn === fav.serverUdn) || servers.some((s) => s.searchable);
+/** Is there ANY route to this favorite right now: its own server, a search, or the index of a
+ *  server that can't be searched (the streamer's own drive)? */
+export const favoriteHasRoute = (
+  fav: Pick<FavoriteMedia, "serverUdn">,
+  servers: readonly MediaServerInfo[],
+  indexes: ReadonlyArray<Pick<MediaIndexStatus, "udn" | "state">>,
+): boolean =>
+  servers.some(
+    (s) =>
+      s.udn === fav.serverUdn ||
+      s.searchable ||
+      indexes.some((x) => x.udn === s.udn && x.state === "ready"),
+  );
 
 /** What came of acting on a favorite, the person's no to a large album included. */
 export type FavoriteOutcome = FavoriteActed | { result: "declined" };
