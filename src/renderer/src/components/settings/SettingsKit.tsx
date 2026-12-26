@@ -64,7 +64,7 @@ export function CacheRow(): React.JSX.Element {
   return (
     <SettingRow
       label="Cached lookups"
-      hint="Lookups are kept on this computer, up to a fixed size, so a track played again isn't looked up again."
+      hint="Kept on this computer, so a track played again isn't looked up again."
     >
       {confirmClear.popover}
       <button

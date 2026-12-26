@@ -16,7 +16,7 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   id: "lbToken",
   title: "ListenBrainz token",
   noun: "token",
-  what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can add what you play to it, and Liner Notes lists an artist's most-played songs.",
+  what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can send it what you play and the tracks you heart, and Liner Notes lists an artist's most-played songs.",
   getStep:
     "Sign in with a free MetaBrainz account, or sign up for one there, then copy your user token. If your account is new, verify your email too, or nothing you play will be logged.",
   getLabel: "Open listenbrainz.org",
@@ -40,11 +40,11 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
             },
     ),
   remove: () => tt.setLbToken(null).then(() => {}),
-  removeQuestion: "Remove your ListenBrainz token? Scrobbling stops until you add it again.",
+  removeQuestion:
+    "Remove your ListenBrainz token? Scrobbling and sending your hearts stop until you add it again.",
 });
 
-const TOKEN_FIRST =
-  "Add your ListenBrainz token above first. The switch is enabled once a token is saved.";
+const TOKEN_FIRST = "Add your ListenBrainz token above first.";
 
 export type LbToken = {
   saved: boolean;
@@ -55,7 +55,7 @@ export type LbToken = {
 };
 
 /** The token's state, held once by the tab for its row and the switch it unlocks. */
-export function useLbToken(): LbToken {
+export function useLbToken(scrobbling: boolean): LbToken {
   // THE TOKEN IS WRITE-ONLY HERE (0.13.0 round 10, the secrets store): the window learns only
   // whether one is saved and how it ends; it is pasted in, replaced or removed, never shown
   const [stored, setStored] = useState<{
@@ -96,7 +96,7 @@ export function useLbToken(): LbToken {
   }, [saved, stored?.ends]);
 
   const status = !saved
-    ? "Your user token from listenbrainz.org, for scrobbling what you play to your account and for an artist's most-played songs in Liner Notes."
+    ? "For scrobbling what you play, sending your hearts, and listing an artist's most-played songs in Liner Notes."
     : tokenStatus === "checking" || tokenStatus === "idle"
       ? "Checking token…"
       : tokenStatus === null
@@ -104,7 +104,7 @@ export function useLbToken(): LbToken {
         : tokenStatus.valid
           ? emailNeeded
             ? "ListenBrainz isn't logging what you play because your account's email isn't verified. Verify it at metabrainz.org."
-            : `Token valid, scrobbling as ${tokenStatus.userName ?? "you"}.`
+            : `Token valid, ${scrobbling ? "scrobbling as" : "for"} ${tokenStatus.userName ?? "you"}.`
           : "Token rejected by ListenBrainz.";
   const kept = stored && !stored.encrypted ? ` ${secretKept("token", false)}` : "";
   return { saved, ends: stored?.ends ?? null, hint: status + kept, refresh };
@@ -162,7 +162,7 @@ export function HeartsToggle({
         label="Send your hearts to ListenBrainz"
         hint={
           lb.saved
-            ? "Marks a track as loved at listenbrainz.org when you heart it, and takes that back when you remove the heart. Hearts you already have aren't sent. Sends the track's artist, title and album, or its MusicBrainz ID."
+            ? "Marks a track as loved at listenbrainz.org when you heart it. Sends its artist, title and album, or its MusicBrainz ID. Hearts you already have aren't sent."
             : TOKEN_FIRST
         }
         disabled={!lb.saved}
