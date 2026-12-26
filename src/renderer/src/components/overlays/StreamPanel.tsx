@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, Check, Copy } from "lucide-react";
 import { CloseButton } from "@/components/controls/CloseButton";
 import type { MediaInfoTarget, MediaNode } from "@shared/model";
-import { audioAnalysisKey } from "@shared/model";
+import { audioAnalysisKey, playingFacts } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { deriveNowPlaying, cx } from "@/lib/format";
@@ -57,16 +57,25 @@ export function StreamPanel({ className }: { className?: string }): React.JSX.El
   nowPlayingRef.current = nowPlaying;
   const streamKey = `${meta.title ?? ""}|${meta.subtitle ?? ""}|${meta.album ?? ""}|${playState?.metadata?.station ?? ""}`;
 
+  // which file of those names (usePlayingFileRef's rule): its length, rate and depth land after the
+  // title, and the library is asked again as they do, what is shown staying until it answers
+  const factsKey = JSON.stringify(playingFacts(playState?.metadata));
+  const foundFor = useRef<string | null>(null);
+
   useEffect(() => {
     const built = nowPlayingInfoTarget(playStateRef.current, nowPlayingRef.current);
     if (!built) {
+      foundFor.current = null;
       setStreamTarget(null);
       return;
     }
     // Stream facts land at once; for local media the library node joins when
     // the (local, unmetered) content lookup answers — the modal's pattern.
-    setStreamTarget(built.target);
-    setDiscTwin(null);
+    if (foundFor.current !== streamKey) {
+      foundFor.current = null;
+      setStreamTarget(built.target);
+      setDiscTwin(null);
+    } else if (built.target.node.durationSecs == null) return;
     if (!built.localQuery) return;
     let stale = false;
     const disc = built.localQuery.durationSecs != null;
@@ -74,6 +83,7 @@ export function StreamPanel({ className }: { className?: string }): React.JSX.El
       .mediaNodeInfo(built.localQuery, "show")
       .then((found) => {
         if (stale || !found) return;
+        foundFor.current = streamKey;
         // a disc stays the disc: the library file is not what plays (its format and its server
         // are not the stream's), so only its waveform and measures are borrowed, and said so
         if (disc) {
@@ -90,7 +100,7 @@ export function StreamPanel({ className }: { className?: string }): React.JSX.El
     return () => {
       stale = true;
     };
-  }, [streamKey]);
+  }, [streamKey, factsKey]);
 
   return (
     <aside data-side-panel style={{ width }} className={cx(SIDE_PANEL, className)}>

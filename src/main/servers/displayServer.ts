@@ -25,6 +25,7 @@ import {
 } from "@shared/pageReads";
 import {
   audioAnalysisKey,
+  playingFacts,
   playKey,
   type AudioAnalysis,
   type LyricsQuery,
@@ -843,6 +844,11 @@ export class DisplayServer {
       album: asked.album,
       durationSecs: asked.duration,
       artUrl: art ? this.pictures.lineAddress(art[1]) : null,
+      // which copy plays, as the window asks it, from the app's own play state (a page's picture
+      // addresses are this server's); a disc is asked for by its length instead
+      ...(asked.duration == null
+        ? { facts: playingFacts(this.deps.snapshot().playState?.metadata) }
+        : {}),
     });
     const n = found?.node;
     if (!n || n.isContainer) return this.json(res, null);

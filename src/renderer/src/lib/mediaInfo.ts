@@ -1,4 +1,11 @@
-import type { MediaInfoQuery, MediaInfoTarget, MediaNode, StreamInfo } from "@shared/model";
+import {
+  heartFacts,
+  playingFacts,
+  type MediaInfoQuery,
+  type MediaInfoTarget,
+  type MediaNode,
+  type StreamInfo,
+} from "@shared/model";
 import {
   isCdPlayback,
   isInputPlayback,
@@ -53,6 +60,10 @@ export async function lookupRefInfo(ref: MediaRef, stub = refStub(ref)): Promise
     album: ref.album,
     serverUdn: ref.serverUdn,
     objectId: ref.objectId,
+    // which copy the list holds (0.20.0): a queue row names no server, but its picture does, and
+    // its length tells two tracks of one title apart
+    artUrl: ref.artUrl,
+    facts: heartFacts(ref),
   };
   let found = null;
   try {
@@ -194,7 +205,7 @@ export function nowPlayingInfoTarget(
             artist,
             album,
             artUrl: stub.artUrl,
-            ...(cd ? { durationSecs: cdDuration } : {}),
+            ...(cd ? { durationSecs: cdDuration } : { facts: playingFacts(md) }),
           }
         : null,
   };

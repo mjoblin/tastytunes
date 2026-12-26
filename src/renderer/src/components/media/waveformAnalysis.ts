@@ -19,6 +19,7 @@ import {
   currentFeatures,
   fmtBytes,
   keyName,
+  playingFacts,
   tempoBpm,
   type AnalysisFeatures,
   type AudioAnalysis,
@@ -503,16 +504,21 @@ export function usePeaks(
 type PlayingFile = { serverUdn: string; objectId: string; contentKey: string };
 // the playing file last found, by track: a hook mounted later (the scenes panel opening) starts
 // from it rather than from nothing, then asking again
-let lastFile: { trackKey: string; file: PlayingFile } | null = null;
+let lastFile: { names: string; trackKey: string; file: PlayingFile } | null = null;
 
 export function usePlayingFileRef(): PlayingFile | null {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
   const md = playState?.metadata;
-  const trackKey = `${md?.title ?? ""}|${md?.artist ?? ""}|${md?.album ?? ""}`;
+  const names = `${md?.title ?? ""}|${md?.artist ?? ""}|${md?.album ?? ""}`;
+  // WHICH FILE OF THOSE NAMES (0.20.0): two movements of one title, or a CD rip beside a hi-res
+  // copy, share all three and are told apart by their length, rate and depth. At a track change
+  // those land after the title, the last track's standing until they do, so the file is asked for
+  // again as they change, the one already found staying meanwhile
+  const trackKey = `${names}|${JSON.stringify(playingFacts(md))}`;
   // a hook mounted later for the same track starts from the file already found (lastFile)
   const [ref, setRef] = useState<PlayingFile | null>(() =>
-    lastFile?.trackKey === trackKey ? lastFile.file : null,
+    lastFile?.names === names ? lastFile.file : null,
   );
   const psRef = useRef(playState);
   psRef.current = playState;
@@ -523,11 +529,17 @@ export function usePlayingFileRef(): PlayingFile | null {
   // again once the ready indexes change; a file already found for this track is kept
   const readySig = useReadyIndexSig();
   const heldFor = useRef<string | null>(lastFile?.trackKey === trackKey ? trackKey : null);
+  const foundFor = useRef<string | null>(lastFile?.names === names ? names : null);
   useEffect(() => {
     if (heldFor.current === trackKey) return;
+    // a moment with no length (the streamer buffering) says nothing against the file found
+    if (foundFor.current === names && psRef.current?.metadata?.duration == null) return;
     heldFor.current = null;
     let stale = false;
-    setRef(null);
+    if (foundFor.current !== names) {
+      foundFor.current = null;
+      setRef(null);
+    }
     const built = nowPlayingInfoTarget(psRef.current, npRef.current);
     if (!built?.localQuery) return;
     // a show: this runs on every track change, and must never rebuild the index
@@ -536,19 +548,20 @@ export function usePlayingFileRef(): PlayingFile | null {
       .then((found) => {
         if (stale || !found?.node.serverUdn || !found.node.id) return;
         heldFor.current = trackKey;
+        foundFor.current = names;
         const file = {
           serverUdn: found.node.serverUdn,
           objectId: found.node.id,
           contentKey: audioAnalysisKey(found.node),
         };
-        lastFile = { trackKey, file };
+        lastFile = { names, trackKey, file };
         setRef(file);
       })
       .catch(() => {});
     return () => {
       stale = true;
     };
-  }, [trackKey, readySig]);
+  }, [trackKey, names, readySig]);
   return ref;
 }
 

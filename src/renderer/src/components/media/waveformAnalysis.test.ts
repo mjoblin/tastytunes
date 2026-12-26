@@ -13,6 +13,9 @@ const app = vi.hoisted(() => ({
   up: true,
   /** The files whose opening waits, by id: each opens when called. */
   opening: null as Map<string, () => void> | null,
+  playState: null as { metadata: Record<string, unknown> } | null,
+  /** The library's answers, in the order asked: each file by its id, or none. */
+  lookups: [] as ((id: string | null) => void)[],
 }));
 vi.mock("@/api", () => ({
   tt: {
@@ -25,12 +28,19 @@ vi.mock("@/api", () => ({
         else open();
       }),
     audioStreamClose: () => Promise.resolve(),
+    mediaNodeInfo: () =>
+      new Promise((answer) =>
+        app.lookups.push((id) =>
+          answer(id && { node: { serverUdn: "uuid:server", id, title: "Allegro" } }),
+        ),
+      ),
   },
 }));
 vi.mock("@/store", () => ({
-  useStore: (of: (s: unknown) => unknown) => of({ settings: { waveforms: true } }),
+  useStore: (of: (s: unknown) => unknown) =>
+    of({ settings: { waveforms: true }, playState: app.playState, nowPlaying: null }),
 }));
-vi.mock("@/lib/mediaInfo", () => ({ nowPlayingInfoTarget: () => null }));
+vi.mock("@/lib/mediaInfo", () => ({ nowPlayingInfoTarget: () => ({ localQuery: {} }) }));
 vi.mock("@/hooks/useIndexPools", () => ({ useReadyIndexSig: () => "" }));
 vi.mock("@/lib/measureClient", () => ({
   measureOffThread: () => Promise.resolve(null),
@@ -63,6 +73,7 @@ import {
   stopAnalysis,
   useKnownAnalysis,
   usePeaks,
+  usePlayingFileRef,
   type KnownAnalysis,
 } from "./waveformAnalysis";
 
@@ -77,6 +88,8 @@ beforeEach(() => {
   app.measuring = [];
   app.up = true;
   app.opening = null;
+  app.playState = null;
+  app.lookups = [];
 });
 
 describe("Info's analysis of the track it shows", () => {
@@ -183,5 +196,72 @@ describe("Analyze audio on a track already being measured as it plays", () => {
     await landed();
     stopAnalysis(SRV, "sweep-a");
     expect(app.measuring.map((m) => m.stopped)).toEqual([false, true]);
+  });
+});
+
+describe("the file of the track playing", () => {
+  const play = (title: string, duration: number | null, rate: number | null = 44100): void => {
+    const names = { title, artist: "The Players", album: "Concertos" };
+    app.playState = { metadata: { ...names, duration, sample_rate: rate } };
+  };
+  const answer = async (id: string | null): Promise<void> => {
+    app.lookups[app.lookups.length - 1](id);
+    await landed();
+  };
+
+  it("is asked for again as the length lands after the title, the one found staying until then", async () => {
+    play("Overture", 200);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer("overture");
+    // the title first, the overture's length still with it
+    play("Allegro", 200);
+    expect(draw()).toBe(null);
+    await answer("allegro-1");
+    expect(draw()?.objectId).toBe("allegro-1");
+    play("Allegro", 420);
+    expect(draw()?.objectId).toBe("allegro-1");
+    await answer("allegro-3");
+    expect(draw()?.objectId).toBe("allegro-3");
+    // settled: the same track playing on asks nothing more
+    const asked = app.lookups.length;
+    play("Allegro", 420);
+    draw();
+    expect(app.lookups).toHaveLength(asked);
+  });
+
+  it("changes with the next movement of the same title", async () => {
+    play("Largo", 420);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer("largo-2");
+    play("Largo", 300);
+    draw();
+    await answer("largo-4");
+    expect(draw()?.objectId).toBe("largo-4");
+  });
+
+  it("stays through a moment when the streamer says no length", async () => {
+    play("Vivace", 180);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer("vivace");
+    const asked = app.lookups.length;
+    play("Vivace", null, null);
+    draw();
+    play("Vivace", 180);
+    expect(draw()?.objectId).toBe("vivace");
+    expect(app.lookups).toHaveLength(asked);
+  });
+
+  it("stays through a moment when the library has no answer", async () => {
+    play("Presto", 100);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer("presto");
+    play("Presto", 100, 96000);
+    draw();
+    await answer(null);
+    expect(draw()?.objectId).toBe("presto");
   });
 });

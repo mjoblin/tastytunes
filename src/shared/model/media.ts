@@ -1,5 +1,6 @@
 import { listed } from "@shared/listed";
 import { nameKey } from "@shared/keys";
+import type { CopyFacts } from "./copies";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
 // album summaries, the info lookups and queueing actions, and name and title sorting.
@@ -926,6 +927,9 @@ export interface MediaInfoQuery {
   /** When given, a content match must also last as long (within CONTENT_DURATION_SLACK_SECS,
    *  main/media/mediaInfo): a disc's track finding its twin in the library (0.12.0). */
   durationSecs?: number | null;
+  /** What the asker knows of the copy (0.20.0, shared/model/copies): of the matches alike in their
+   *  names, the one these fit. Never required to: facts that fit none say nothing. */
+  facts?: CopyFacts;
 }
 
 /** One server's slice of a cross-server (all ready indexes) search. */

@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { randomBytes } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Snapshot } from "@shared/ipc";
-import { DEFAULT_SETTINGS, playKey } from "@shared/model";
+import { DEFAULT_SETTINGS, playKey, type MediaInfoQuery } from "@shared/model";
 import { NOT_PLAYING } from "@shared/pageReads";
 import {
   LINE_PICTURES_MAX,
@@ -101,6 +101,7 @@ async function rig(
   const thumbs: string[] = [];
   const asked: string[] = [];
   const covers: string[] = [];
+  const trackAsks: MediaInfoQuery[] = [];
   const logged: string[] = [];
   const steered: Array<{
     screen: string;
@@ -151,8 +152,9 @@ async function rig(
         thumbs.push(`${tier} ${url}`);
         return Promise.resolve({ bytes: Buffer.from(`small ${tier}`), type: "image/jpeg" });
       }),
-    trackInfo: (q) =>
-      Promise.resolve(
+    trackInfo: (q) => {
+      trackAsks.push(q);
+      return Promise.resolve(
         q.title === "Song"
           ? {
               node: {
@@ -172,7 +174,8 @@ async function rig(
               serverName: "Shelf NAS",
             }
           : null,
-      ),
+      );
+    },
     analysis: (key) => (key === "band|record|song|200" ? ({ dr: 9 } as never) : null),
     radioCover: (artist, song) => {
       covers.push(`${artist}|${song}`);
@@ -356,6 +359,7 @@ async function rig(
     thumbs,
     asked,
     covers,
+    trackAsks,
     logged,
     steered,
     control,
@@ -1460,6 +1464,17 @@ describe("the scenes' analysis on a page", () => {
     expect(res.body).not.toMatch(/obj-77|parent-9|uuid:nas-1|Shelf NAS|192\.168/);
     const other = await get("/api/track?title=Anything&artist=Someone", { cookie });
     expect(JSON.parse(other.body)).toBeNull();
+  });
+
+  it("asks for the copy playing by the app's own play state, never the page's words for it", async () => {
+    const { get, trackAsks } = await rig();
+    await get("/api/track?title=Song&artist=Band&album=Record", { cookie });
+    expect(trackAsks[0].durationSecs).toBeNull();
+    expect(trackAsks[0].facts).toMatchObject({ secs: 200, host: "192.168.1.5" });
+    // a disc is asked for by its length
+    await get("/api/track?title=Song&artist=Band&album=Record&duration=200", { cookie });
+    expect(trackAsks[1].durationSecs).toBe(200);
+    expect(trackAsks[1].facts).toBeUndefined();
   });
 
   it("tells every open page when a library index is ready or rebuilding, by an opaque id alone", async () => {

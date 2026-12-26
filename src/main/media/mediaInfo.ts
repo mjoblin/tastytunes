@@ -10,7 +10,9 @@
 import {
   albumTracksOf,
   artistSummary,
+  copiesOf,
   discTrackCount,
+  nodeFacts,
   trackArtists,
   trackInAlbumOf,
   type MediaInfoQuery,
@@ -151,10 +153,14 @@ export async function lookupMediaInfo(
     ).filter((n) => contentMatch(q, n));
     if (candidates.length === 0) continue;
     // prefer the same album (tracks) — a title recorded on several
-    const best =
-      (q.album && candidates.find((n) => nameKey(n.album) === nameKey(q.album))) ||
-      candidates.find((n) => q.artist == null || nameKey(n.artist) === nameKey(q.artist)) ||
-      candidates[0];
+    const onAlbum = q.album ? candidates.filter((n) => nameKey(n.album) === nameKey(q.album)) : [];
+    const byArtist = candidates.filter(
+      (n) => q.artist == null || nameKey(n.artist) === nameKey(q.artist),
+    );
+    const alike = onAlbum.length > 0 ? onAlbum : byArtist.length > 0 ? byArtist : candidates;
+    // of those alike in every name (two movements called Allegro, a CD rip and a hi-res copy), the
+    // one the asker's facts fit; the first when it has none, or none fits (0.20.0)
+    const [best] = q.facts ? copiesOf(q.facts, alike, nodeFacts) : alike;
     return confirm(pool, withAlbum(pool, best));
   }
   // 2b. an artist the index knows only as a credit (guest, composer, or the
