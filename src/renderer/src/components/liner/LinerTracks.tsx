@@ -1,5 +1,12 @@
-import { useMemo } from "react";
-import { audioAnalysisKey, trackPosition, type MediaNode, type TrackOnCopy } from "@shared/model";
+import { Fragment, useMemo } from "react";
+import {
+  audioAnalysisKey,
+  discGroups,
+  trackPosition,
+  type MediaNode,
+  type TrackOnCopy,
+} from "@shared/model";
+import { listHeading } from "@/components/chrome/Chrome";
 import { useStore } from "@/store";
 import { cx, fmtTime, SIGNAL_LABELS, signalQuality } from "@/lib/format";
 import { SignalLamp } from "@/components/device/SignalLamp";
@@ -15,7 +22,9 @@ import type { LinerSubject } from "./useLinerSubject";
  * THE COPY'S TRACKS (0.18.0, Liner Notes step 2), the left leaf's lower half: its dynamic range
  * for each track as a row of bars (the database's bands' colors, the playing one marked), then the
  * track list, a row playing the album from there; and the signal in one line with one lamp, from
- * the file to what the streamer does.
+ * the file to what the streamer does. An album of several discs is parted by them (0.20.0): the
+ * list under the Library's own "Disc N" headings, the bars with a wider gap where a disc starts,
+ * since each disc's tracks are numbered from one.
  */
 export function LinerTracks({
   subject,
@@ -80,7 +89,10 @@ function DrBars({
   playing: number;
 }): React.JSX.Element | null {
   const known = keys.filter((k) => drs[k] != null).length;
+  // a disc's first bar, past the first disc's, stands apart, in all three rows alike
+  const places = useMemo(() => discPlaces(tracks), [tracks]);
   if (known === 0) return null;
+  const apart = (i: number): string | false => i > 0 && places[i] === 0 && "ml-2";
   return (
     <div className="flex flex-col gap-1" data-liner-dr-bars>
       <div className="microlabel text-dim">Dynamic range</div>
@@ -97,6 +109,7 @@ function DrBars({
               }
               className={cx(
                 "tip-top flex-1 min-w-0 rounded-t-[2px] transition-opacity",
+                apart(i),
                 i === playing ? "opacity-100" : "opacity-60 hover:opacity-90",
               )}
               style={{
@@ -113,27 +126,28 @@ function DrBars({
         {tracks.map((t, i) => (
           <span
             key={t.id}
-            className={cx("flex-1 min-w-0 rounded-full", i === playing && "bg-accent")}
+            className={cx("flex-1 min-w-0 rounded-full", apart(i), i === playing && "bg-accent")}
             data-liner-dr-playing={i === playing || undefined}
           />
         ))}
       </div>
       {/* EACH BAR'S TRACK NUMBER UNDER IT (0.18.0), small, the playing one in the accent; past
-          DR_NUMBERS_ALL tracks the first, every fifth, the last and the playing one, so the
-          numbers never crowd; each disc counted from one, as the list counts them */}
+          DR_NUMBERS_ALL tracks each disc's first and every fifth, the last and the playing one,
+          so the numbers never crowd; each disc counted from one, as the list counts them */}
       <div className="flex gap-[3px] mt-1" aria-hidden data-liner-dr-numbers>
         {tracks.map((t, i) => {
           const shown =
             tracks.length <= DR_NUMBERS_ALL ||
-            i === 0 ||
+            places[i] === 0 ||
             i === tracks.length - 1 ||
             i === playing ||
-            (i + 1) % 5 === 0;
+            (places[i] + 1) % 5 === 0;
           return (
             <span
               key={t.id}
               className={cx(
                 "flex-1 min-w-0 text-center font-mono text-[9.5px] leading-none tabular-nums",
+                apart(i),
                 i === playing ? "text-accent" : "text-faint",
               )}
             >
@@ -148,6 +162,10 @@ function DrBars({
 
 /** The most tracks whose bars each carry their number; past it, some do. */
 const DR_NUMBERS_ALL = 20;
+
+/** Each track's place on its own disc, from 0 (one run for an album of one disc). */
+const discPlaces = (tracks: readonly MediaNode[]): number[] =>
+  discGroups([...tracks]).flatMap((g) => g.tracks.map((_, i) => i));
 
 function TrackList({
   copy,
@@ -168,46 +186,65 @@ function TrackList({
   // it steer (its Queue tab's verb); on another album, or a track the queue doesn't hold, a row is
   // only a row, Play album the way to start it
   const jumpOn = useTrackJump();
+  const row = (t: MediaNode, i: number): React.JSX.Element => {
+    // a title the album has more than once is asked for by which of them it is
+    const twins = copy.tracks.filter((o) => nameKey(o.title) === nameKey(t.title));
+    const go =
+      moves && i !== playing ? jumpOn({ ...t, place: twins.indexOf(t), of: twins.length }) : null;
+    return (
+      <li key={t.id}>
+        <button
+          type="button"
+          disabled={!go}
+          onClick={() => go?.()}
+          data-liner-track-row={i}
+          data-playing={i === playing || undefined}
+          // the playing row lit as the sung lyric line is: semibold on a band of the accent
+          className={cx(
+            "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-veil2",
+            i === playing ? "bg-accentdim text-accent font-semibold" : "text-ink",
+          )}
+        >
+          <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+            {trackPosition(t) ?? i + 1}
+          </span>
+          <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
+          {drs[keys[i]] != null && (
+            <span className="shrink-0 font-mono text-[10.5px] text-faint tabular-nums">
+              DR{drs[keys[i]]}
+            </span>
+          )}
+          <span className="w-10 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+            {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
+          </span>
+        </button>
+      </li>
+    );
+  };
+  // one list for each disc, its rows still counted through the whole album
+  let from = 0;
+  const discs = discGroups(copy.tracks).map((g) => {
+    const start = from;
+    from += g.tracks.length;
+    return { ...g, start };
+  });
   return (
-    <ol className="flex flex-col" data-liner-tracks>
-      {copy.tracks.map((t, i) => {
-        // a title the album has more than once is asked for by which of them it is
-        const twins = copy.tracks.filter((o) => nameKey(o.title) === nameKey(t.title));
-        const go =
-          moves && i !== playing
-            ? jumpOn({ ...t, place: twins.indexOf(t), of: twins.length })
-            : null;
-        return (
-          <li key={t.id}>
-            <button
-              type="button"
-              disabled={!go}
-              onClick={() => go?.()}
-              data-liner-track-row={i}
-              data-playing={i === playing || undefined}
-              // the playing row lit as the sung lyric line is: semibold on a band of the accent
-              className={cx(
-                "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-veil2",
-                i === playing ? "bg-accentdim text-accent font-semibold" : "text-ink",
-              )}
+    <div className="flex flex-col" data-liner-tracks>
+      {discs.map((g) => (
+        <Fragment key={g.start}>
+          {g.disc != null && (
+            // as the Library heads them, over the first too
+            <div
+              className={cx(listHeading(g.start === 0 ? "none" : "disc"), "ml-1")}
+              data-disc-divider
             >
-              <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-                {trackPosition(t) ?? i + 1}
-              </span>
-              <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
-              {drs[keys[i]] != null && (
-                <span className="shrink-0 font-mono text-[10.5px] text-faint tabular-nums">
-                  DR{drs[keys[i]]}
-                </span>
-              )}
-              <span className="w-10 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-                {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
-              </span>
-            </button>
-          </li>
-        );
-      })}
-    </ol>
+              Disc {g.disc}
+            </div>
+          )}
+          <ol className="flex flex-col">{g.tracks.map((t, i) => row(t, g.start + i))}</ol>
+        </Fragment>
+      ))}
+    </div>
   );
 }
 

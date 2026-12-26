@@ -1,5 +1,6 @@
 import type { AlbumOfGroup, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
+import { listHeading } from "@/components/chrome/Chrome";
 import { fmtTime } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
@@ -48,10 +49,15 @@ function MissingTracks({ tracks }: { tracks: AlbumOfGroup["tracks"] }): React.JS
       className="liner-arrives flex flex-col gap-2 pt-2"
       data-liner-missing-tracks={tracks.length}
     >
-      <div className="microlabel text-dim">Tracks</div>
-      {discs.map((d) => (
-        <div key={d} className="flex flex-col gap-1">
-          {discs.length > 1 && <div className="text-[11.5px] text-faint">{`Disc ${d}`}</div>}
+      {/* several discs: each one's heading says what its rows are, so none stands over the first */}
+      {discs.length < 2 && <div className="microlabel text-dim">Tracks</div>}
+      {discs.map((d, at) => (
+        <div key={d} className="flex flex-col">
+          {discs.length > 1 && (
+            <div className={listHeading(at === 0 ? "none" : "disc")} data-disc-divider>
+              Disc {d}
+            </div>
+          )}
           <ol className="flex flex-col">
             {tracks
               .filter((t) => t.disc === d)
