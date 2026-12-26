@@ -72,13 +72,22 @@ export function HistorySection({ settings, save }: SectionProps): React.JSX.Elem
           <div className="flex items-center gap-2">
             <HeaderChip
               onClick={() =>
-                void tt.listeningExport().then((res) => {
-                  if (res != null)
+                void tt
+                  .listeningExport()
+                  .then((res) => {
+                    if (res != null)
+                      showToast({
+                        kind: "success",
+                        text: `Exported ${fmtCount(res.events)} events to ${res.file}`,
+                      });
+                  })
+                  // a full disk, or a folder that can't be written to
+                  .catch(() =>
                     showToast({
-                      kind: "success",
-                      text: `Exported ${fmtCount(res.events)} events to ${res.file}`,
-                    });
-                })
+                      kind: "error",
+                      text: "Couldn't export your listening history. Try saving it somewhere else.",
+                    }),
+                  )
               }
               disabled={stats == null || stats.events === 0}
               className="shrink-0 text-[12.5px] px-3 py-1.5 motion-safe:active:scale-90 disabled:opacity-40 disabled:pointer-events-none"
