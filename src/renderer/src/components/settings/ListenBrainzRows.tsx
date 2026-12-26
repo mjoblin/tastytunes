@@ -18,8 +18,8 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   noun: "token",
   what: "ListenBrainz keeps a free, open log of what you listen to. With your token, TastyTunes can send it what you play and the tracks you heart, and Liner Notes lists an artist's most-played songs.",
   getStep:
-    "Sign in with a free MetaBrainz account, or sign up for one there, then copy your user token. If your account is new, verify your email too, or nothing you play will be logged.",
-  getLabel: "Open listenbrainz.org",
+    "Sign in with a MetaBrainz account (an account is free). Your token is on ListenBrainz's Settings page, under “User token”. If your account is new, verify your email too, or nothing you play will be logged.",
+  getLabel: "Open ListenBrainz settings",
   getUrl: "https://listenbrainz.org/settings/",
   placeholder: "user token",
   check: (token) =>
