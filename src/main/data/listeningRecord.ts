@@ -304,8 +304,8 @@ const cleanTails = new Set<string>();
  * A crash mid-append leaves a torn final line with no newline — appending
  * straight after it would CONCATENATE the new event onto the fragment and
  * corrupt both. Before this process's first append to a file, and its first
- * after an append that failed, make sure the tail ends on a newline (writing one if not), so a torn line stays exactly
- * one skipped line and never spreads.
+ * after an append that failed, make sure the tail ends on a newline (writing one
+ * if not), so a torn line stays exactly one skipped line and never spreads.
  */
 function ensureCleanTail(path: string): void {
   if (cleanTails.has(path)) return;
