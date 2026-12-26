@@ -1,6 +1,7 @@
 import type { MediaNode, MediaQueueAction, MediaServerInfo } from "@shared/model";
 import { tt } from "@/api";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
+import { trackCount } from "@/lib/releaseFacts";
 
 /** A folder, not an album or an artist: its ⋯ holds Use as Recently added alone. */
 const plainFolder = (n: MediaNode): boolean =>
@@ -245,7 +246,7 @@ export function LibraryPopovers(
       {ghost}
       {playlistMulti && (
         <AddToPlaylistPanel
-          label={`${playlistMulti.nodes.length} tracks`}
+          label={trackCount(playlistMulti.nodes.length)}
           at={{ x: playlistMulti.x, y: playlistMulti.y }}
           onClose={() => setPlaylistMulti(null)}
           resolve={() => {

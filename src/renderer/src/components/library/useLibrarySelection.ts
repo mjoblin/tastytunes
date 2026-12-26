@@ -5,6 +5,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useNavDrag } from "@/hooks/useNavDrag";
 import { flashNavTarget } from "@/lib/navDrop";
+import { trackCount } from "@/lib/releaseFacts";
 import type { Lens } from "@/components/library/lensNavigation";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { libraryWrite } from "@/components/library/libraryWrite";
@@ -39,6 +40,12 @@ export function tracksOnScreen(d: {
   if (!d.atRoot) return d.tracks;
   return d.searchMode ? d.crossGroups.flatMap((g) => g.tracks) : [];
 }
+
+/** What went to the queue, counted as what it is: tracks, or the albums a tile dragged there. */
+const countOf = (nodes: readonly MediaNode[]): string =>
+  nodes.every((n) => n.isContainer)
+    ? `${nodes.length} ${nodes.length === 1 ? "album" : "albums"}`
+    : trackCount(nodes.length);
 
 /** A row's key: the library it is from (its own, else the one browsed) and its id there. */
 const rowKey = (n: MediaNode, browsed: string | null): string =>
@@ -134,7 +141,7 @@ export function useLibrarySelection(d: {
     });
     if (outcome !== "ok") return false;
     if (mode === "next" || mode === "append") {
-      showToast({ kind: "success", text: `Added ${chosen.length} tracks to the queue` });
+      showToast({ kind: "success", text: `Added ${countOf(chosen)} to the queue` });
       void armQueueAddUndo(beforeIds, chosen.length, mode);
     }
     return true;

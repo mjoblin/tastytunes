@@ -1,6 +1,6 @@
 import { createElement, useRef } from "react";
 import { renderToString } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaNode } from "@shared/model";
 
 vi.stubGlobal("window", globalThis);
@@ -52,9 +52,12 @@ function picked(
 }
 
 beforeEach(() => {
+  // the wait for the queue's own ids, which an undo is made from, never runs on past a test
+  vi.useFakeTimers();
   h.mediaQueueAdd.mockClear();
   said.length = 0;
 });
+afterEach(() => void vi.useRealTimers());
 
 describe("the tracks a selection can hold", () => {
   const [a, b, c] = [track("a", "nas"), track("b", "usb"), track("c", "nas")];
@@ -100,5 +103,22 @@ describe("tracks picked across libraries", () => {
   it("are the browsed library's where a row names none", () => {
     const [one, two] = [track("1"), track("2")];
     expect(picked([one, two], [two], "nas").selectedNodes()).toEqual([two]);
+  });
+});
+
+describe("what an add to the queue says", () => {
+  it("counts one track as one, and an album dropped there as an album", async () => {
+    const { queueNodes } = picked([], [], "nas");
+    const album = (id: string) => ({ ...track(id), isContainer: true });
+    await queueNodes([track("1")], "append");
+    await queueNodes([track("1"), track("2")], "next");
+    await queueNodes([album("a")], "append");
+    await queueNodes([album("a"), album("b")], "append");
+    expect(said).toEqual([
+      "Added 1 track to the queue",
+      "Added 2 tracks to the queue",
+      "Added 1 album to the queue",
+      "Added 2 albums to the queue",
+    ]);
   });
 });
