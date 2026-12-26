@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ListeningEvent } from "@shared/model";
+import type { ListeningEvent, MediaNode } from "@shared/model";
 import {
   cardSources,
   dayStartOf,
+  playedAlbums,
   sourceNameOf,
   statsFor,
   trailingYearDays,
@@ -134,5 +135,92 @@ describe("the trailing year, day by day", () => {
     expect(year).toHaveLength(365);
     expect(year[0].day).toBe(trailingYearStart(now));
     expect(year[364].day).toBe(dayStartOf(now));
+  });
+});
+
+describe("playedAlbums: the album a play counts toward", () => {
+  const on = (title: string, artist: string, album: string): ListeningEvent =>
+    ({ ...play(200, true), title, artist, album }) as ListeningEvent;
+  const node = (title: string, artist: string, album: string | null): MediaNode =>
+    ({ id: `${title}|${artist}`, title, artist, album, serverUdn: "nas" }) as MediaNode;
+  const topAlbums = (
+    events: ListeningEvent[],
+    pools: { albums: MediaNode[]; tracks: MediaNode[] }[] | null,
+  ): string[] =>
+    statsFor(events, null, playedAlbums(events, pools)).topAlbums.map(
+      (r) => `${r.name} / ${r.sub} / ${r.plays}`,
+    );
+  const compilation = [
+    on("Low Tide", "June Vale", "Harbour Nights"),
+    on("Atlas", "Northern Line", "Harbour Nights"),
+  ];
+
+  it("is the library's, for a compilation and for an album with a guest on a song", () => {
+    const pools = [
+      {
+        albums: [
+          node("Harbour Nights", "Various Artists", null),
+          node("Paper Moon", "Dusk Parade", null),
+        ],
+        tracks: [
+          node("Low Tide", "June Vale", "Harbour Nights"),
+          node("Atlas", "Northern Line", "Harbour Nights"),
+          node("Signal", "Dusk Parade", "Paper Moon"),
+          node("Ferry", "Dusk Parade feat. June Vale", "Paper Moon"),
+        ],
+      },
+    ];
+    const events = [
+      ...compilation,
+      on("Signal", "Dusk Parade", "Paper Moon"),
+      on("Signal", "Dusk Parade", "Paper Moon"),
+      on("Ferry", "Dusk Parade feat. June Vale", "Paper Moon"),
+    ];
+    expect(topAlbums(events, pools)).toEqual([
+      "Paper Moon / Dusk Parade / 3",
+      "Harbour Nights / Various Artists / 2",
+    ]);
+    expect(statsFor(events, null, playedAlbums(events, pools)).albums).toBe(2);
+  });
+
+  it("stays its own artist's where the library can't say", () => {
+    const each = ["Harbour Nights / June Vale / 1", "Harbour Nights / Northern Line / 1"];
+    expect(topAlbums(compilation, null).sort()).toEqual(each);
+    // the library has two albums of the title, and the track is on both
+    const both = [
+      {
+        albums: [node("Harbour Nights", "Various Artists", null)],
+        tracks: [
+          node("Low Tide", "June Vale", "Harbour Nights"),
+          node("Atlas", "Northern Line", "Harbour Nights"),
+        ],
+      },
+      {
+        albums: [node("Harbour Nights", "June Vale", null)],
+        tracks: [node("Low Tide", "June Vale", "Harbour Nights")],
+      },
+    ];
+    expect(topAlbums(compilation, both).sort()).toEqual([
+      "Harbour Nights / June Vale / 1",
+      "Harbour Nights / Various Artists / 1",
+    ]);
+  });
+
+  it("keeps two artists' albums of one title two, in the library or not", () => {
+    const events = [
+      on("Signal", "The Lanterns", "Greatest Hits"),
+      on("Harbour Lights", "Dusk Parade", "Greatest Hits"),
+    ];
+    const lanterns = {
+      albums: [node("Greatest Hits", "The Lanterns", null)],
+      tracks: [node("Signal", "The Lanterns", "Greatest Hits")],
+    };
+    const two = ["Greatest Hits / Dusk Parade / 1", "Greatest Hits / The Lanterns / 1"];
+    expect(topAlbums(events, [lanterns]).sort()).toEqual(two);
+    const parade = {
+      albums: [...lanterns.albums, node("Greatest Hits", "Dusk Parade", null)],
+      tracks: [...lanterns.tracks, node("Harbour Lights", "Dusk Parade", "Greatest Hits")],
+    };
+    expect(topAlbums(events, [parade]).sort()).toEqual(two);
   });
 });

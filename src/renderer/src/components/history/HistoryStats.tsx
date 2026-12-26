@@ -8,6 +8,7 @@ import { Chip, HeaderChip } from "@/components/chrome/Chrome";
 import { tt } from "@/api";
 import { errorMessage } from "@shared/guards";
 import { renderStatsCard } from "@/lib/statsCard";
+import { useIndexPools } from "@/hooks/useIndexPools";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { TruncatedPair } from "@/components/media/TruncatedPair";
 import { NameLink } from "@/components/media/NameLine";
@@ -19,6 +20,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import {
   dayStartOf,
   FILES_SCOPE,
+  playedAlbums,
   statsFor,
   trailingYearDays,
   trailingYearStart,
@@ -166,7 +168,9 @@ export function HistoryStats({
     () => (unit === "all" ? null : instanceOf(unit, now, back)),
     [unit, now, back],
   );
-  const stats = useMemo(() => statsFor(all, inst), [all, inst]);
+  const pools = useIndexPools();
+  const albumOf = useMemo(() => playedAlbums(all, pools), [all, pools]);
+  const stats = useMemo(() => statsFor(all, inst, albumOf), [all, inst, albumOf]);
   // the record's first moment: the arrows stop where the record does
   const first = useMemo(() => {
     let f: number | null = null;

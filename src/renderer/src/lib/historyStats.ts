@@ -7,6 +7,7 @@ import type { ListeningStats } from "@shared/historyStats";
 export {
   cardSources,
   FILES_SCOPE,
+  playedAlbums,
   statsFor,
   dayStartOf,
   monthStartOf,

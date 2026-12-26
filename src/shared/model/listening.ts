@@ -210,10 +210,11 @@ export const REDISCOVER_QUIET_DAYS = 90;
 
 /**
  * An album's tallies in the record: its tracks' plays summed, the latest of
- * them, and how many tracks it has, by content (playKey over albumTracksOf).
+ * them, how many tracks it has and how many of those were played, by content
+ * (playKey over albumTracksOf).
  * ONE home for "has this album been played, and when": the History screen's
- * Rediscover shelves, the MCP's history_shelves and list_albums' played filter
- * all read it. Given `peersOf` (the library's tracks by play key), the tally is this
+ * Rediscover shelves, the MCP's history_shelves, history_stats for an album by
+ * its ids and list_albums' played filter all read it. Given `peersOf` (the library's tracks by play key), the tally is this
  * copy's own, as the Albums lens reads it (0.13.0); without, every copy's together,
  * as Rediscover's one row per album wants it.
  */
@@ -225,18 +226,24 @@ export function albumTally(
   },
   stats: Pick<PlayStats, "tracks" | "variants">,
   peersOf?: (key: string) => readonly CopyRow[],
-): { plays: number; lastAt: number; tracks: number } {
+): PlayStat & { tracks: number; played: number } {
   const tracks = albumTracksOf(album, pool);
   let plays = 0;
+  let listens = 0;
+  let seconds = 0;
   let lastAt = 0;
+  let played = 0;
   for (const t of tracks) {
     const k = playKey(t.title, t.artist, t.album);
     const st = peersOf ? copyStat(stats, t, [...peersOf(k), ...tracks]) : stats.tracks[k];
     if (!st) continue;
     plays += st.plays;
+    listens += st.listens;
+    seconds += st.seconds;
     lastAt = Math.max(lastAt, st.lastAt);
+    played += 1;
   }
-  return { plays, lastAt, tracks: tracks.length };
+  return { plays, listens, seconds, lastAt, tracks: tracks.length, played };
 }
 
 /** Library tracks keyed by editionless title: the index "is this in the library" asks. */

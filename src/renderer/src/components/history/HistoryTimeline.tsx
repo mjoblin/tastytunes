@@ -21,6 +21,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { NameLine } from "@/components/media/NameLine";
 import { RowAction } from "@/components/media/RowAction";
 import { RowMenu } from "@/components/media/RowMenu";
+import { useIndexPools } from "@/hooks/useIndexPools";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useWindowedList } from "@/hooks/useWindowedList";
@@ -36,7 +37,7 @@ import { trackMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
 import { cx, fmtCount, fmtDuration, fmtTime, matchesFilter, fmtClock } from "@/lib/format";
 import { scrollToStart } from "@/lib/scroll";
 import { FACT_SEP } from "@/lib/mediaFacts";
-import { monthLine, monthStartOf, statsFor } from "@/lib/historyStats";
+import { monthLine, monthStartOf, playedAlbums, statsFor } from "@/lib/historyStats";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
 
@@ -302,6 +303,8 @@ export function HistoryTimeline({
     });
 
   // a month's figures for its divider, from the shown lines (one home: lib/historyStats)
+  const pools = useIndexPools();
+  const albumOf = useMemo(() => playedAlbums(all, pools), [all, pools]);
   const monthLines = useMemo(() => {
     const byMonth = new Map<number, ListeningEvent[]>();
     for (const e of shown) {
@@ -311,9 +314,9 @@ export function HistoryTimeline({
       else byMonth.set(m, [e]);
     }
     const out = new Map<number, string | null>();
-    for (const [m, list] of byMonth) out.set(m, monthLine(statsFor(list)));
+    for (const [m, list] of byMonth) out.set(m, monthLine(statsFor(list, null, albumOf)));
     return out;
-  }, [shown]);
+  }, [shown, albumOf]);
   const { items, dayOf } = useMemo(() => {
     const items: Item[] = [];
     const dayOf: number[] = [];

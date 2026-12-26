@@ -2,7 +2,16 @@
 // (the MCP round three): the Stats view, the Timeline's month dividers and the
 // bridge's history_summary and history_top all read statsFor — one home for
 // every number, so an agent's answer is the screen's. Pure over the events.
-import { type ListeningEvent, type ListeningPlayEvent, isHiRes, isListen, playKey } from "./model";
+import { nameKey } from "./keys";
+import {
+  type ListeningEvent,
+  type ListeningPlayEvent,
+  type MediaNode,
+  albumsWithOwnTracks,
+  isHiRes,
+  isListen,
+  playKey,
+} from "./model";
 import { radioTrackTitle } from "./smoip";
 
 /**
@@ -141,9 +150,71 @@ function top(map: Map<string, TopEntry>): TopEntry[] {
     .slice(0, TOP);
 }
 
+/** The album a play counts toward: what tells it from another, and whose it is. */
+export interface PlayedAlbum {
+  key: string;
+  artist: string | null;
+}
+export type PlayedAlbumOf = (e: ListeningPlayEvent) => PlayedAlbum;
+
+/** The album as the play itself says it: its title, by the track's own artist. */
+const asPlayed: PlayedAlbumOf = (e) => ({
+  key: playKey(null, e.artist, e.album),
+  artist: e.artist,
+});
+
+/**
+ * WHICH ALBUM EACH PLAY WAS ON (0.20.0), for ranking and counting albums. A play keeps its track's
+ * own artist, so a compilation, or an album with a guest on a song, was an album for each of
+ * them. Where an album's title was played under more than one artist, the library says whose album
+ * a track is on, by the album there that has it (albumTracksOf). A track on no album there, or on
+ * two artists' albums of that title, can't be told and counts under its own artist, so two artists'
+ * "Greatest Hits" stay two. One rule for the Stats view, the Timeline's months and the agent
+ * tools, over the whole record so a period's answer is the same as the year's.
+ */
+export function playedAlbums(
+  events: readonly ListeningEvent[],
+  pools: ReadonlyArray<{
+    albums: ReadonlyArray<MediaNode>;
+    tracks: ReadonlyArray<MediaNode>;
+  }> | null,
+): PlayedAlbumOf {
+  const artistsOf = new Map<string, Set<string>>();
+  for (const e of events) {
+    if (e.kind !== "play" || !e.album) continue;
+    const title = nameKey(e.album);
+    const artists = artistsOf.get(title);
+    if (artists) artists.add(nameKey(e.artist));
+    else artistsOf.set(title, new Set([nameKey(e.artist)]));
+  }
+  const several = (title: string | null): boolean => (artistsOf.get(nameKey(title))?.size ?? 0) > 1;
+  // each track of those titles, and the album it is on: null once two artists' albums have it
+  const owners = new Map<string, { artist: string | null } | null>();
+  for (const pool of pools ?? [])
+    for (const { album, own } of albumsWithOwnTracks({
+      albums: pool.albums.filter((a) => several(a.title)),
+      tracks: pool.tracks.filter((t) => several(t.album)),
+    }))
+      for (const t of own) {
+        const key = playKey(t.title, t.artist, t.album);
+        const had = owners.get(key);
+        if (had === undefined) owners.set(key, { artist: album.artist });
+        else if (had && nameKey(had.artist) !== nameKey(album.artist)) owners.set(key, null);
+      }
+  return (e) => {
+    const owner = owners.get(playKey(e.title, e.artist, e.album));
+    return owner
+      ? { key: playKey(null, owner.artist, e.album), artist: owner.artist }
+      : asPlayed(e);
+  };
+}
+
+/** `albumOf` is playedAlbums over the record and the library; without it a play counts toward the
+ *  album its own artist names. */
 export function statsFor(
   events: readonly ListeningEvent[],
   period?: { from: number; to: number } | null,
+  albumOf: PlayedAlbumOf = asPlayed,
 ): ListeningStats {
   const albums = new Map<string, TopEntry>();
   const artists = new Map<string, TopEntry>();
@@ -258,7 +329,10 @@ export function statsFor(
       row.seconds += secs;
       m.set(key, row);
     };
-    if (ev.album) bump(albums, playKey(null, ev.artist, ev.album), ev.album, ev.artist, ev.album);
+    if (ev.album) {
+      const on = albumOf(ev);
+      bump(albums, on.key, ev.album, on.artist, ev.album);
+    }
     if (ev.artist) bump(artists, playKey(null, ev.artist, null), ev.artist, null, null);
     bump(tracks, playKey(ev.title, ev.artist, ev.album), ev.title, ev.artist, ev.album);
   }

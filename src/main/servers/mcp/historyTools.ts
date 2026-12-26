@@ -1,16 +1,21 @@
 import { z } from "zod";
 import {
+  albumTally,
+  albumTracksOf,
+  copyStat,
   isListen,
   type ListeningEvent,
   type ListeningPlayEvent,
+  peersByPlayKey,
   playKey,
+  type PlayStat,
   REDISCOVER_QUIET_DAYS,
   trackArtists,
 } from "@shared/model";
 import { playStatsFromRecord } from "../../data/playStats";
 import { listeningRecord } from "../../data/listeningRecord";
 import { pools as indexPools } from "../../media/mediaIndex";
-import { statsFor, type TopEntry } from "@shared/historyStats";
+import { playedAlbums, statsFor, type TopEntry } from "@shared/historyStats";
 import { heardElsewhere, mostHeardFirst } from "@shared/elsewhere";
 import { shelvesFor, UNFINISHED_QUIET_DAYS } from "@shared/rediscover";
 import {
@@ -224,18 +229,28 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
         }
         // each rank's fields apart (0.16.0: one joined "title · artist" label an agent had to split
         // before it could search), and the album's or track's ids when the index has it
-        const counts = new Map<string, { e: ListeningPlayEvent; plays: number; listens: number }>();
+        const counts = new Map<
+          string,
+          { e: ListeningPlayEvent; artist: string | null; plays: number; listens: number }
+        >();
+        // a compilation is one album, as the Stats view ranks it (shared/historyStats)
+        const albumOf = a.by === "albums" ? playedAlbums(events, indexPools()) : null;
         for (const e of events) {
           // Library plays only: a count means "played from the library".
           if (e.kind !== "play") continue;
           if ((fromMs != null && e.at < fromMs) || (toMs != null && e.at > toMs)) continue;
+          const on = albumOf?.(e);
           const key =
-            a.by === "artists"
+            on?.key ??
+            (a.by === "artists"
               ? nameKey(e.artist ?? "")
-              : a.by === "albums"
-                ? `${nameKey(e.album ?? "")}|${nameKey(e.artist ?? "")}`
-                : `${nameKey(e.title)}|${nameKey(e.artist ?? "")}`;
-          const row = counts.get(key) ?? { e, plays: 0, listens: 0 };
+              : `${nameKey(e.title)}|${nameKey(e.artist ?? "")}`);
+          const row = counts.get(key) ?? {
+            e,
+            artist: on ? on.artist : e.artist,
+            plays: 0,
+            listens: 0,
+          };
           row.plays += 1;
           if (isListen(e.playedSeconds, e.duration)) row.listens += 1;
           counts.set(key, row);
@@ -244,16 +259,16 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
         const results = [...counts.values()]
           .sort((x, y) => y.listens - x.listens || y.plays - x.plays)
           .slice(0, limit)
-          .map(({ e, plays, listens }) =>
+          .map(({ e, artist, plays, listens }) =>
             a.by === "artists"
               ? { artist: e.artist ?? "Unknown artist", plays, listens }
               : a.by === "albums"
                 ? {
                     album: e.album ?? "Unknown album",
-                    artist: e.artist,
+                    artist,
                     plays,
                     listens,
-                    ...ids.album(e.album, e.artist),
+                    ...ids.album(e.album, artist),
                   }
                 : {
                     title: e.title,
@@ -300,10 +315,11 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
         const range = dayRange(a);
         if ("error" in range) return err(range.error);
         const { from: fromMs, to: toMs } = range;
-        const st = statsFor(events, {
-          from: fromMs ?? 0,
-          to: toMs != null ? toMs + 1 : Number.POSITIVE_INFINITY,
-        });
+        const st = statsFor(
+          events,
+          { from: fromMs ?? 0, to: toMs != null ? toMs + 1 : Number.POSITIVE_INFINITY },
+          playedAlbums(events, indexPools()),
+        );
         const top = a.top ?? 10;
         const list = (rows: TopEntry[]): unknown[] =>
           rows.slice(0, top).map((r) => ({
@@ -555,8 +571,23 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
       },
       handler: async (a) => {
         const stats = await playStatsFromRecord(streamerKeep(a.device, dm.snapshot().devices));
-        // by its ids (0.16.0): a track's or an album's names as the index has them
-        let named = { title: a.title, artist: a.artist, album: a.album };
+        const since = stats.since != null ? localTime(stats.since) : null;
+        const tally = (
+          of: Record<string, unknown>,
+          st: PlayStat | null,
+          more: Record<string, unknown> = {},
+        ): ToolResult =>
+          ok({
+            ...of,
+            plays: st?.plays ?? 0,
+            listens: st?.listens ?? 0,
+            ...more,
+            last_played: st && st.lastAt > 0 ? localTime(st.lastAt) : null,
+            seconds_heard: st?.seconds ?? 0,
+            record_since: since,
+          });
+        // by its ids (0.16.0): that very track or album, counted as list_tracks and list_albums
+        // count it (0.20.0: a compilation had no plays, and a live version had the studio one's)
         if (a.server_udn != null || a.object_id != null) {
           if (a.server_udn == null || a.object_id == null)
             return err("Give server_udn and object_id together, from a listing.");
@@ -564,97 +595,94 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
           const node =
             pool?.tracks.find((n) => n.id === a.object_id) ??
             pool?.albums.find((n) => n.id === a.object_id);
-          if (!node)
+          if (!pool || !node)
             return err(`No track or album '${String(a.object_id)}' in that server's index.`);
-          named = node.isContainer
-            ? { title: undefined, artist: node.artist ?? undefined, album: node.title }
-            : {
-                title: node.title,
-                artist: node.artist ?? undefined,
-                album: node.album ?? undefined,
-              };
+          const peersOf = peersByPlayKey(indexPools());
+          if (node.isContainer) {
+            const st = albumTally(node, pool, stats, peersOf);
+            return tally({ album: { title: node.title, artist: node.artist } }, st, {
+              distinct_tracks_played: st.played,
+            });
+          }
+          return tally(
+            { track: { title: node.title, artist: node.artist, album: node.album } },
+            copyStat(stats, node, peersOf(playKey(node.title, node.artist, node.album))),
+          );
         }
         const md = dm.snapshot().playState?.metadata;
-        const title = named.title ?? (named.album ? undefined : (md?.title ?? undefined));
-        const artist =
-          named.artist ?? (named.title || named.album ? undefined : (md?.artist ?? undefined));
-        const album = named.album ?? (named.title ? undefined : (md?.album ?? undefined));
-        const since = stats.since != null ? localTime(stats.since) : null;
+        const title = a.title ?? (a.album ? undefined : (md?.title ?? undefined));
+        const artist = a.artist ?? (a.title || a.album ? undefined : (md?.artist ?? undefined));
+        const album = a.album ?? (a.title ? undefined : (md?.album ?? undefined));
+        const sum = (list: readonly PlayStat[]): PlayStat | null =>
+          list.length === 0
+            ? null
+            : {
+                plays: list.reduce((n, v) => n + v.plays, 0),
+                listens: list.reduce((n, v) => n + v.listens, 0),
+                lastAt: Math.max(...list.map((v) => v.lastAt)),
+                seconds: list.reduce((n, v) => n + v.seconds, 0),
+              };
         if (title) {
+          const track = { title, artist: artist ?? null, album: album ?? null };
           const exact = stats.tracks[playKey(title, artist ?? null, album ?? null)];
-          let loose = exact ? [exact] : [];
-          if (!exact) {
-            // the agent's title match over the record's keys (title|artist|album)
-            const keyed = Object.entries(stats.tracks).map(([k, v]) => {
-              const [t, ar] = k.split("|");
-              return { t, ar, v };
-            });
-            const hits = titleMatcher(keyed, (x) => ({ title: x.t, credits: [x.ar] }))({
-              title,
-              artist,
-            });
-            if (new Set(hits.map((x) => titleFold(x.t))).size > 1)
-              return severalTitles(
-                { title, artist },
-                hits.map((x) => x.t),
-              );
-            loose = hits.map((x) => x.v);
-          }
+          if (exact) return tally({ track }, exact);
+          // the agent's title match over the record's keys (title|artist|album)
+          const keyed = Object.entries(stats.tracks).map(([k, v]) => {
+            const [t, ar, al] = k.split("|");
+            return { t, ar, al, v };
+          });
+          const hits = titleMatcher(keyed, (x) => ({ title: x.t, credits: [x.ar] }))({
+            title,
+            artist,
+          });
+          // on the album named, when one is: its plays on another are said apart, never as these
+          const on =
+            album == null ? hits : hits.filter((x) => titleFold(x.al) === titleFold(album));
+          if (new Set(on.map((x) => titleFold(x.t))).size > 1)
+            return severalTitles(
+              { title, artist },
+              on.map((x) => x.t),
+            );
           // a title the agent named that the library lacks too is a miss, not zero plays
-          if (loose.length === 0 && a.title != null && !inLibrary({ title, artist })) {
+          if (hits.length === 0 && a.title != null && !inLibrary({ title, artist })) {
             const { events: everyLine } = await listeningRecord.readAll();
             return unknownTitle(
               { title, artist },
               everyLine.filter((e): e is ListeningPlayEvent => e.kind === "play"),
             );
           }
-          if (loose.length === 0)
-            return ok({
-              track: { title, artist: artist ?? null, album: album ?? null },
-              plays: 0,
-              listens: 0,
-              last_played: null,
-              seconds_heard: 0,
-              record_since: since,
-            });
-          const plays = loose.reduce((n, v) => n + v.plays, 0);
-          const listens = loose.reduce((n, v) => n + v.listens, 0);
-          const lastAt = Math.max(...loose.map((v) => v.lastAt));
-          const seconds = loose.reduce((n, v) => n + v.seconds, 0);
-          return ok({
-            track: { title, artist: artist ?? null, album: album ?? null },
-            plays,
-            listens,
-            last_played: localTime(lastAt),
-            seconds_heard: seconds,
-            record_since: since,
-          });
+          const elsewhere = sum(hits.filter((x) => !on.includes(x)).map((x) => x.v));
+          return tally(
+            { track },
+            sum(on.map((x) => x.v)),
+            elsewhere ? { plays_on_other_albums: elsewhere.plays } : {},
+          );
         }
         if (album) {
-          let plays = 0,
-            listens = 0,
-            seconds = 0,
-            lastAt = 0;
-          const titles = new Set<string>();
-          for (const [k, v] of Object.entries(stats.tracks)) {
-            const [t, ar, al] = k.split("|");
-            if (titleFold(al) !== titleFold(album)) continue;
-            if (artist && !matchesQuery(artist, [ar])) continue;
-            plays += v.plays;
-            listens += v.listens;
-            seconds += v.seconds;
-            lastAt = Math.max(lastAt, v.lastAt);
-            titles.add(t);
-          }
-          return ok({
-            album: { title: album, artist: artist ?? null },
-            plays,
-            listens,
-            distinct_tracks_played: titles.size,
-            last_played: lastAt > 0 ? localTime(lastAt) : null,
-            seconds_heard: seconds,
-            record_since: since,
-          });
+          // the album's artist is named, and a compilation's tracks are each by their own: a track
+          // of the library's album by that artist counts whoever it is by
+          const theirs = new Set<string>();
+          if (artist)
+            for (const pool of indexPools())
+              for (const n of pool.albums)
+                if (titleFold(n.title) === titleFold(album) && matchesQuery(artist, [n.artist]))
+                  for (const t of albumTracksOf(n, pool))
+                    theirs.add(playKey(t.title, t.artist, t.album));
+          const on = Object.entries(stats.tracks)
+            .map(([k, v]) => {
+              const [t, ar, al] = k.split("|");
+              return { k, t, ar, al, v };
+            })
+            .filter(
+              (x) =>
+                titleFold(x.al) === titleFold(album) &&
+                (!artist || matchesQuery(artist, [x.ar]) || theirs.has(x.k)),
+            );
+          return tally(
+            { album: { title: album, artist: artist ?? null } },
+            sum(on.map((x) => x.v)),
+            { distinct_tracks_played: new Set(on.map((x) => x.t)).size },
+          );
         }
         return err("Nothing is playing and no track or album was named.");
       },
