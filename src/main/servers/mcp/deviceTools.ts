@@ -3,6 +3,7 @@ import { sleepActionOf, sleepTrackKey } from "@shared/model";
 import { selectableSources } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
 import { seekLanding } from "../../device/commandFrames";
+import { litFromCache } from "../../device/streamerCache";
 import {
   type ToolContext,
   type ToolImpl,
@@ -87,12 +88,21 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
       handler: async (a) => {
         const t = await ctx.target(a.device);
         const s = t.snapshot();
+        // the presets the app lights, never the streamer's own flag, which stays on for a station
+        // left behind and reads false for an album playing (shared/litPresets) (0.20.0)
+        const lit = t.window
+          ? dm.litPresetsNow()
+          : litFromCache(
+              s,
+              { lastRecalled: null, dead: [], waking: false },
+              getSettings().queueSignatures,
+            );
         return ok(
           (s.presets?.presets ?? []).map((p) => ({
             id: p.id,
             name: p.name,
             kind: p.class,
-            is_playing: p.is_playing === true,
+            is_playing: p.id != null && lit.has(p.id),
           })),
         );
       },
