@@ -55,6 +55,7 @@ import { ControlsSetting } from "./ControlsSetting";
 import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
 import { PageLiner, PageLinerButtons } from "./PageLiner";
+import { saidPress } from "./pagePress";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
@@ -265,7 +266,7 @@ function Page(): React.JSX.Element {
       control.state === "allowed" && !locked && rows
         ? (track) => {
             const id = queueRowFor(rows, playing, track);
-            return id == null ? null : () => void steer("playQueue", id);
+            return id == null ? null : () => void saidPress(() => steer("playQueue", id));
           }
         : null,
     );
@@ -274,7 +275,9 @@ function Page(): React.JSX.Element {
   // a lyric line touched goes to where it is sung, where the app lets this screen steer (the seek
   // bar's own verb; lib/pageSeek)
   useEffect(() => {
-    offerSeek(control.state === "allowed" && !locked ? (secs) => void seekTo(secs) : null);
+    offerSeek(
+      control.state === "allowed" && !locked ? (secs) => void saidPress(() => seekTo(secs)) : null,
+    );
     return () => offerSeek(null);
   }, [control.state, locked]);
   // Radio is there only while this screen may play a station: it closes when that ends (the switch

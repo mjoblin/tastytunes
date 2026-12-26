@@ -31,7 +31,7 @@ import {
   type ListView,
   type ViewedTab,
 } from "./pageSettings";
-import { useSaidPress } from "./pagePress";
+import { saidPress } from "./pagePress";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
@@ -310,7 +310,7 @@ function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
           type="button"
           data-page-mode="shuffle"
           aria-pressed={modes.shuffle}
-          onClick={() => void steer("shuffle")}
+          onClick={() => void saidPress(() => steer("shuffle"))}
           className={toggle(modes.shuffle)}
         >
           <Shuffle size={17} />
@@ -322,7 +322,7 @@ function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
           type="button"
           data-page-mode="repeat"
           aria-pressed={modes.repeat !== "off"}
-          onClick={() => void steer("repeat")}
+          onClick={() => void saidPress(() => steer("repeat"))}
           className={toggle(modes.repeat !== "off")}
         >
           <RepeatGlyph size={17} mode={modes.repeat} />
@@ -375,7 +375,6 @@ function QueueRows({
 }): React.JSX.Element {
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
-  const press = useSaidPress();
   if (cards)
     return (
       <div className={cardsBody}>
@@ -388,7 +387,7 @@ function QueueRows({
               title={r.title}
               sub={r.artist}
               playing={r.playing}
-              onPress={() => void press(() => steer("playQueue", r.id))}
+              onPress={() => void saidPress(() => steer("playQueue", r.id))}
             />
           </div>
         ))}
@@ -408,7 +407,7 @@ function QueueRows({
             playing={r.playing}
             parked={r.parked}
             duration={r.duration}
-            onClick={() => void press(() => steer("playQueue", r.id))}
+            onClick={() => void saidPress(() => steer("playQueue", r.id))}
           />
         </div>
       ))}
@@ -422,7 +421,6 @@ function SourceRows({ rows }: { rows: DisplaySourceRow[] }): React.JSX.Element {
   const { tapped, tap } = useTapWait<string>(
     (id) => rows.find((s) => s.id === id)?.active === true,
   );
-  const press = useSaidPress();
   return (
     <div className={rowsBody}>
       {rows.map((s) => (
@@ -433,7 +431,7 @@ function SourceRows({ rows }: { rows: DisplaySourceRow[] }): React.JSX.Element {
           tuning={tapped === s.id && !s.active}
           touch
           onSelect={() =>
-            void tap(s.id, async () => wasDone(await press(() => switchSource(s.id))))
+            void tap(s.id, async () => wasDone(await saidPress(() => switchSource(s.id))))
           }
         />
       ))}

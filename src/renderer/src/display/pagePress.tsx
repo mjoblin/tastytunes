@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import type { DisplayControlAnswer } from "@shared/displayControl";
 import { cx } from "@/lib/format";
@@ -6,9 +6,9 @@ import { pressWord, pressed, steer, wasDone, type ButtonVerb } from "./control";
 
 /**
  * THE PAGE'S ROUND BUTTONS AND WHAT A PRESS SAYS (0.18.0, display/PageTransport's seams): a disc
- * and its face, the hold after a press the app did, the one hook that asks a press's verb (once
- * more after busy) and says what wasn't done, and the line above the buttons that says it. The
- * strip's buttons, the power disc and the list's rows alike.
+ * and its face, the hold after a press the app did, the one way a press's verb is asked (once more
+ * after busy) and what wasn't done is said, and the line above the buttons that says it. The strip's
+ * buttons, the power disc, the list's rows, Search's, the keys and the sleeping screen alike.
  */
 
 /** A disc's button: its touch target a little larger than the disc. */
@@ -51,26 +51,37 @@ export const discFace = (size: DiscSize, lit: boolean, off = false): string =>
     off && "opacity-40 group-active:scale-100",
   );
 
-/** Where a disc's press says what came of it: the line above the buttons (PageTransport's). */
-export const PressSay = createContext<((text: string) => void) | null>(null);
+/** The lines a press's word can be said on, the one in front last: the display's own, and over it a
+ *  screen's (Liner Notes, the Library, Radio, Search) while one is open; the sleeping screen's. */
+const lines: Array<(text: string) => void> = [];
+
+/** A line comes to the front; the returned function takes it away. */
+export function lineInFront(say: (text: string) => void): () => void {
+  lines.push(say);
+  return () => {
+    const at = lines.lastIndexOf(say);
+    if (at >= 0) lines.splice(at, 1);
+  };
+}
+
+/** What a press that wasn't done says (pressWord), on the line in front as its answer comes. */
+export function sayPress(answer: DisplayControlAnswer | null): void {
+  const word = pressWord(answer);
+  if (word) lines.at(-1)?.(word);
+}
 
 /** A PRESS'S ASK AND ITS WORD (0.18.0): asked once more after a busy answer (control's pressed),
- *  and what wasn't done said on the line above the buttons (pressWord). The round buttons and the
- *  list's rows alike: a row's tap refused twice for busy was lost without a word. */
-export function useSaidPress(): (
+ *  and what wasn't done said on the line above the buttons. EVERY PRESS THIS WAY, WHEREVER IT IS
+ *  MADE (0.20.0): the word goes to the line in front, so a row, a key or a line of lyrics needs no
+ *  line of its own around it, and one made where there was none (Search, the sleeping screen) was
+ *  lost without a word. */
+export const saidPress = (
   send: () => Promise<DisplayControlAnswer | null>,
-) => Promise<DisplayControlAnswer | null> {
-  const say = useContext(PressSay);
-  return useCallback(
-    (send) =>
-      pressed(send).then((answer) => {
-        const word = pressWord(answer);
-        if (word) say?.(word);
-        return answer;
-      }),
-    [say],
-  );
-}
+): Promise<DisplayControlAnswer | null> =>
+  pressed(send).then((answer) => {
+    sayPress(answer);
+    return answer;
+  });
 
 /** How long a button holds after the app did what it asked, its next tap taken as nothing: a
  *  double tap on Pause sent two toggles (the music paused and played again), and each tap on Wake
@@ -138,7 +149,6 @@ export function Disc({
  *  display/PageVolume): the verb asked on release, the button taking no other until the app
  *  answers (and PRESS_HOLD_MS after one it did). */
 export function useVerbPress(): { press(v: ButtonVerb): void; busy: boolean } {
-  const sayPress = useSaidPress();
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
@@ -153,7 +163,7 @@ export function useVerbPress(): { press(v: ButtonVerb): void; busy: boolean } {
     pending.current = true;
     setBusy(true);
     const since = Date.now();
-    void sayPress(() => steer(v)).then((answer) => {
+    void saidPress(() => steer(v)).then((answer) => {
       const hold = wasDone(answer) ? (PRESS_HOLD_MS[v] ?? 0) : 0;
       setTimeout(
         () => {
@@ -190,6 +200,13 @@ export function useLine(): [string | null, Say] {
     },
     [],
   );
+  return [line, say];
+}
+
+/** The same, a press's word said on it while it is the line in front (lineInFront). */
+export function usePressLine(): [string | null, Say] {
+  const [line, say] = useLine();
+  useEffect(() => lineInFront((text) => say(text, PASSING_LINE_MS)), [say]);
   return [line, say];
 }
 

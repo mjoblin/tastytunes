@@ -142,4 +142,38 @@ describe("the screens over the page", () => {
     // the list's own disc is the tiles' in the remote
     expect(html).not.toContain("data-page-queue-button");
   });
+
+  it("have a line for a press the app didn't do, with the controls bar under them or without it", async () => {
+    const { useStore } = await import("@/store");
+    const { PageLiner } = await import("./PageLiner");
+    const first = useStore.getInitialState();
+    const was = { ...first };
+    const drawn = (screen: string): string => {
+      Object.assign(first, { screen, navBackStack: [{ screen: "library" }] });
+      const html = renderToString(
+        createElement(PageLiner, { onClose: () => {}, onFail: () => {} }),
+      );
+      Object.assign(first, was);
+      return html;
+    };
+    // one, the front screen's: the Library kept under it has none
+    const line = /data-page-sheet-line/g;
+    expect(drawn("search").match(line)).toHaveLength(1);
+    expect(drawn("liner-notes").match(line)).toHaveLength(1);
+    // a phone, with no room for the bar
+    const media = globalThis.matchMedia;
+    vi.stubGlobal("matchMedia", () => ({ ...media(""), matches: false }));
+    const phone = drawn("search");
+    vi.stubGlobal("matchMedia", media);
+    expect(phone).not.toContain('data-page-sheet-bar="');
+    expect(phone.match(line)).toHaveLength(1);
+  });
+
+  it("draw the sleeping screen with its own line for one", async () => {
+    const { SleepControls } = await import("./PageTransport");
+    const html = renderToString(
+      createElement(SleepControls, { heard: true, shown: true, listOpen: false, onList: () => {} }),
+    );
+    expect(html).toContain("data-page-sleep-line");
+  });
 });

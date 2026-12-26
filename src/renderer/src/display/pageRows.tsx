@@ -15,7 +15,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { useTapWait } from "@/hooks/useTapWait";
 import { playFavorite, playPlaylist, playStation, steer, wasDone } from "./control";
 import { markStillStands, presetAnswered } from "./presetWait";
-import { useSaidPress } from "./pagePress";
+import { saidPress } from "./pagePress";
 
 /**
  * WHAT A SECOND SCREEN PLAYS WITH A TAP (0.20.0, from the list and Radio, for Search too): a preset, a
@@ -46,10 +46,9 @@ export function usePresetTap(rows: readonly DisplayPresetRow[]): {
     )
       setMarkStood(null);
   }, [markStood, rows]);
-  const press = useSaidPress();
   const play = (id: number): void => {
     setMarkStood(rowOf(id)?.dead ? id : null);
-    void tap(id, async () => wasDone(await press(() => steer("playPreset", id))));
+    void tap(id, async () => wasDone(await saidPress(() => steer("playPreset", id))));
   };
   return { tuning, play };
 }
@@ -89,9 +88,8 @@ export function useFavoriteTap(rows: readonly DisplayFavoriteRow[]): {
   const { tapped: tuning, tap } = useTapWait<string>(
     (key) => rows.find((f) => f.key === key)?.playing === true,
   );
-  const press = useSaidPress();
   const play = (key: string): void => {
-    void tap(key, async () => wasDone(await press(() => playFavorite(key))));
+    void tap(key, async () => wasDone(await saidPress(() => playFavorite(key))));
   };
   return { tuning, play };
 }
@@ -132,11 +130,10 @@ export function usePlaylistTap(rows: readonly DisplayPlaylistRow[]): {
 } {
   const running = rows.find((r) => r.loading != null)?.id ?? null;
   const { tapped: asked, tap } = useTapWait<string>(() => running != null);
-  const press = useSaidPress();
   return {
     loadingId: running ?? asked,
-    play: (id) => void tap(id, async () => wasDone(await press(() => playPlaylist(id)))),
-    stop: () => void steer("stopPlaylist"),
+    play: (id) => void tap(id, async () => wasDone(await saidPress(() => playPlaylist(id)))),
+    stop: () => void saidPress(() => steer("stopPlaylist")),
   };
 }
 

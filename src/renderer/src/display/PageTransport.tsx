@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Hand, Moon, Pause, Play, Power, SkipBack, SkipForward, Square } from "lucide-react";
 import { transportAbilities, type TransportAbilities } from "@shared/transport";
 import { cx } from "@/lib/format";
@@ -21,8 +21,10 @@ import {
   HINT_PILL,
   MuteDisc,
   PASSING_LINE_MS,
-  PressSay,
+  saidPress,
   useLine,
+  usePressLine,
+  useVerbPress,
   type DiscSize,
 } from "./pagePress";
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
@@ -213,16 +215,16 @@ export function PageTransport({
   const keptBottom = faderScreen && !sideVolume;
   // the sleep timer's sheet over the moon beside power in the corner, growing toward the middle
   const overSideAt = useSheetOverSide(moon, sleepOpen && faderScreen, "right");
-  // the line above the buttons: what a press on power is doing, and a standby or a sleep timer
-  // choice the app didn't do
-  const [hint, say] = useLine();
+  // the line above the buttons: what a press on power is doing, and a press, a standby or a sleep
+  // timer choice the app didn't do
+  const [hint, say] = usePressLine();
   // power's own line where it stands in the corner (PowerCorner), said beside it where there is
   // the room (POWER_NOTE_ROOM), else over the buttons as every other line is
   const [powerHint, sayPower] = useLine();
-  const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
   const overSheet = queueOpen || sleepOpen;
   // the phone remote laid out top to bottom while nothing is open over its buttons
   const remoteFull = remote && !queueOpen && !sleepOpen;
+  const hintH = useHeightWhile(strip, hint != null && !remoteFull);
   const hintLine = hint && (
     <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
       {hint}
@@ -243,7 +245,7 @@ export function PageTransport({
       if (!clear && (verb === "previous" || verb === "next")) return;
       e.preventDefault();
       if (e.repeat) return;
-      void steer(verb);
+      void saidPress(() => steer(verb));
     });
   }, [usable, clear]);
   if (lockedHere || control.state === "off" || control.state === "declined") return null;
@@ -273,7 +275,7 @@ export function PageTransport({
       </Disc>
     );
   return (
-    <PressSay.Provider value={sayPress}>
+    <>
       {/* the picture dims while the buttons show, deepest under them; black in either theme (a
           light page dimmed toward its paper only washed out). Above Display mode's own layer (its
           root is fixed at z-40; drawn after it, the dim sits over it and under the buttons). The
@@ -344,15 +346,16 @@ export function PageTransport({
           onRefused={(text) => say(text, PASSING_LINE_MS)}
         />
       )}
-      {/* THE LINE OVER AN OPEN LIST OR SHEET (0.18.0): the strip sits under them, and the list's
-          bottom edge is 12 px above it, so the line drawn in the strip was hidden behind the list
-          (a row's tap that wasn't done, a sleep choice refused); over their edge instead */}
+      {/* THE LINE JUST ABOVE THE BUTTONS, out of their flow, so nothing moves for it, and out of the
+          strip: over the edge of an open list or sheet, which hid it (0.18.0), and seen when the
+          buttons have gone (0.20.0), since a press the app never answers is given up as they go
+          (control's POST_MS, touch's SHOWN_MS), and a key is pressed with them hidden */}
       <div
         aria-live="polite"
         className="pointer-events-none absolute left-1/2 z-[51] -translate-x-1/2"
-        style={{ bottom: `calc(${bottom} + ${stripH + 8}px)` }}
+        style={{ bottom: `calc(${bottom} + ${(overSheet ? stripH : hintH) + 8}px)` }}
       >
-        {overSheet && hintLine}
+        {!remoteFull && hintLine}
       </div>
       <div
         ref={strip}
@@ -385,14 +388,12 @@ export function PageTransport({
           remoteFull ? { bottom, top: "calc(env(safe-area-inset-top, 0px) + 1rem)" } : { bottom }
         }
       >
-        {/* what a press on power is doing, or a choice the app didn't do, just above the buttons
-            and out of their flow, so the list above them never moves for it */}
+        {/* power's line where there isn't the room beside it (a narrow screen held upright), just
+            above the buttons and out of their flow */}
         <div
           aria-live="polite"
           className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
         >
-          {!overSheet && hintLine}
-          {/* power's line where there isn't the room beside it: a narrow screen held upright */}
           {!overSheet && faderScreen && powerHint && (
             <div
               data-page-hold-hint
@@ -419,6 +420,13 @@ export function PageTransport({
             volume to turn (RemoteDial) */}
         {remoteFull &&
           (vol ? <RemoteDial vol={vol} /> : <div className="min-h-2 flex-1" aria-hidden />)}
+        {remoteFull && (
+          // the line's place here, just above the buttons too: the strip reaches the top of the
+          // screen, so above the strip was off it. No height of its own, the column's gap taken back
+          <div aria-live="polite" className="pointer-events-none relative -mt-1.5 h-0 w-full">
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2">{hintLine}</div>
+          </div>
+        )}
         {asking ? (
           <div
             data-page-transport-asking
@@ -435,7 +443,7 @@ export function PageTransport({
               <button
                 type="button"
                 data-page-transport-allow
-                onClick={() => void steer("ask")}
+                onClick={() => void saidPress(() => steer("ask"))}
                 className="mb-1.5 inline-flex min-h-11 items-center gap-2 rounded-full bg-panel/90 px-4 text-[14px] text-ink ring-1 ring-accent/60 backdrop-blur transition-transform [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-95"
               >
                 <Hand size={16} className="text-accent" />
@@ -463,7 +471,10 @@ export function PageTransport({
               // the finger. Above them, not below: low on an iPad a sideways drag is the system's
               // (it switches apps, and the page never hears the finger lift), while the buttons
               // only take taps, which reach the page there
-              <PageSeekBar live={shown} onSeek={async (secs) => wasDone(await seekTo(secs))} />
+              <PageSeekBar
+                live={shown}
+                onSeek={async (secs) => wasDone(await saidPress(() => seekTo(secs)))}
+              />
             )}
             {remote ? (
               <RemoteControls
@@ -576,7 +587,7 @@ export function PageTransport({
           </>
         )}
       </div>
-    </PressSay.Provider>
+    </>
   );
 }
 
@@ -586,7 +597,8 @@ export function PageTransport({
  *  shrank under the finger). */
 function useHeightWhile(ref: React.RefObject<HTMLDivElement | null>, on: boolean): number {
   const [h, setH] = useState(112);
-  useEffect(() => {
+  // before it is painted, so what stands on it never shows a moment at the height before
+  useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !on) return;
     setH(el.offsetHeight);
@@ -626,7 +638,11 @@ export function SleepControls({
   const [lockedHere] = useLocked();
   const connected = useStore((s) => s.connection.phase === "connected");
   const group = useRef<HTMLDivElement | null>(null);
-  const groupH = useHeightWhile(group, listOpen);
+  // a press the app didn't do (Wake, a preset, picking up), said just above the buttons, over the
+  // list's edge while it is open, and seen when the buttons have gone
+  const [word] = usePressLine();
+  const groupH = useHeightWhile(group, listOpen || word != null);
+  const { press } = useVerbPress();
   // this screen's own Wake, where it has one
   const wake = heard && !lockedHere && control.state === "allowed" ? control.wake : null;
   const { cause, line } = whyDark({ heard, connected, wake });
@@ -676,6 +692,18 @@ export function SleepControls({
         />
       )}
       <div
+        aria-live="polite"
+        data-page-sleep-line
+        className="pointer-events-none absolute left-1/2 z-[51] -translate-x-1/2"
+        style={{ bottom: `calc(${bottom} + ${groupH + 8}px)` }}
+      >
+        {word && (
+          <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
+            {word}
+          </div>
+        )}
+      </div>
+      <div
         ref={group}
         data-page-sleep={wake ?? undefined}
         data-page-dark={cause}
@@ -689,7 +717,7 @@ export function SleepControls({
           <button
             type="button"
             data-page-resume
-            onClick={() => void steer("resume")}
+            onClick={() => press("resume")}
             className="flex max-w-[min(36rem,90vw)] items-center gap-2.5 rounded-full bg-panel/85 py-2.5 pr-5 pl-3.5 text-[14px] text-ink shadow-lg ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] transition-transform active:scale-95"
           >
             <Play size={15} fill="currentColor" className="shrink-0" />

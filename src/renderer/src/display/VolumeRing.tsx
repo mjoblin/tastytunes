@@ -1,10 +1,10 @@
-import { useContext, useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState } from "react";
 import { cx } from "@/lib/format";
 import { volumeRatio } from "@/components/playback/VolumeDial";
 import { CloseButton } from "@/components/controls/CloseButton";
-import { pressWord, stepVolume } from "./control";
+import { stepVolume } from "./control";
 import { useOneFinger } from "./oneFinger";
-import { PressSay } from "./pagePress";
+import { sayPress } from "./pagePress";
 import { outOfCenter, STEP_DEG, turnBetween } from "./volumeTurn";
 import { volumeAsk, type VolumeAsk } from "./volumeAsk";
 
@@ -32,16 +32,11 @@ const angleOf = (ratio: number): number => START + SWEEP * ratio;
  *  answer is asked again by the ask itself, and says nothing). */
 export function useVolumeAsk(level: number | null, limit: number | null, live: boolean): VolumeAsk {
   const [, drew] = useReducer((n: number) => n + 1, 0);
-  const say = useContext(PressSay);
-  const saying = useRef(say);
-  useEffect(() => {
-    saying.current = say;
-  });
   const [ask] = useState(() =>
     volumeAsk(level, limit, {
       send: (up, count) =>
         stepVolume(up, count).then((answer) => {
-          if (answer == null) saying.current?.(pressWord(null) ?? "");
+          if (answer == null) sayPress(null);
           return answer;
         }),
       heard: drew,

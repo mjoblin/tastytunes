@@ -19,7 +19,7 @@ import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
-import { CORNER_ROUND } from "./pagePress";
+import { CORNER_ROUND, HINT_PILL, usePressLine } from "./pagePress";
 
 /**
  * THE LINER NOTES SCREEN ON A SECOND SCREEN (0.18.0, step 6): the window's own screen, whole, over
@@ -271,6 +271,7 @@ function SheetSlot({
             {screen === "radio" && <PageRadio />}
             {screen === "search" && <PageSearch />}
           </SurfaceBoundary>
+          {front && <SheetLine />}
         </div>
         {/* drawn underneath too (inert there), so a swipe's step lands still, the bar not
             popping in and shortening the screen above it */}
@@ -284,6 +285,26 @@ function SheetSlot({
           onClick={onClose}
           className={cx("absolute right-4 z-10", SHEET_CLOSE_TOP)}
         />
+      )}
+    </div>
+  );
+}
+
+/** THE SCREEN'S LINE FOR A PRESS THE APP DIDN'T DO, made on it or on the bar under it: over its foot,
+ *  just above the bar where there is one, as the display says it above its buttons, and out of the
+ *  flow, so nothing moves for it. A piece of its own, so a word doesn't draw the screen again. */
+function SheetLine(): React.JSX.Element {
+  const [line] = usePressLine();
+  return (
+    <div
+      aria-live="polite"
+      data-page-sheet-line
+      className="pointer-events-none absolute bottom-2 left-1/2 z-[51] -translate-x-1/2"
+    >
+      {line && (
+        <div data-page-sheet-bar-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
+          {line}
+        </div>
       )}
     </div>
   );

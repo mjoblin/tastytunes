@@ -1,10 +1,8 @@
-import { useCallback } from "react";
 import { Pause, Play, SkipBack, SkipForward, Square } from "lucide-react";
-import { cx } from "@/lib/format";
 import { useStore } from "@/store";
 import { useControl, useVolume } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
-import { Disc, HINT_PILL, MuteDisc, PASSING_LINE_MS, PressSay, useLine } from "./pagePress";
+import { Disc, MuteDisc } from "./pagePress";
 import { PageBarNow } from "./PageBarNow";
 import { VolumeCapsule } from "./PageVolume";
 import { useAbilities } from "./PageTransport";
@@ -17,7 +15,7 @@ import { barShows, useBarRoom } from "./sheetBar";
  * mute at the end, each the display's own disc at a bar's size and on the same rules (a disc the
  * source can't use now dimmed in its place, Stop in pause's place for a station, the volume only
  * where the streamer has one to change and its switch is on). A press the app didn't do is said over
- * the bar, as the display says it over its buttons.
+ * the bar, on the screen's own line (PageLiner's SheetLine).
  */
 export function PageSheetBar(): React.JSX.Element | null {
   const control = useControl();
@@ -28,74 +26,58 @@ export function PageSheetBar(): React.JSX.Element | null {
   const playing = useStore((s) => musicGoing(s.playState?.state));
   // the volume on its own line (display/control): the bar drawn again at a step, the page not
   const vol = useVolume();
-  const [line, say] = useLine();
-  const sayPress = useCallback((text: string) => say(text, PASSING_LINE_MS), [say]);
   if (!barShows({ room, on, locked, state: control.state })) return null;
   return (
-    <PressSay.Provider value={sayPress}>
-      <div
-        data-page-sheet-bar
-        // on the screen's own wash, as the screen above it is (the art showing through), its rule
-        // the line between them. THE HOME BAR'S ROOM IS THE BAR'S OWN (0.19.0): shared over and
-        // under it (less the 4px each disc's target adds), where all of it stood under the bar and
-        // its content sat high; the column over it keeps none while the bar shows (PageLiner)
-        className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
-      >
-        {line && (
-          <div
-            role="status"
-            data-page-sheet-bar-hint
-            className={cx(
-              HINT_PILL,
-              "pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2 whitespace-nowrap",
-            )}
-          >
-            {line}
-          </div>
-        )}
-        <div className="flex min-w-0">
-          <PageBarNow />
-        </div>
-        <div className="flex items-center gap-[var(--bar-gap,8px)]">
-          <Disc verb="previous" label="Previous" size="bar" disabled={!can.canPrev}>
-            <SkipBack size={18} fill="currentColor" />
-          </Disc>
-          {!can.canToggle && can.canStop ? (
-            <Disc verb="stop" label="Stop" size="barMain">
-              <Square size={20} fill="currentColor" />
-            </Disc>
-          ) : (
-            <Disc
-              verb="toggle"
-              label={playing ? "Pause" : "Play"}
-              size="barMain"
-              disabled={!can.canToggle}
-            >
-              {playing ? (
-                <Pause size={24} fill="currentColor" />
-              ) : (
-                <Play size={24} fill="currentColor" className="translate-x-0.5" />
-              )}
-            </Disc>
-          )}
-          <Disc verb="next" label="Next" size="bar" disabled={!can.canNext}>
-            <SkipForward size={18} fill="currentColor" />
-          </Disc>
-        </div>
-        <div
-          className="flex items-center justify-end gap-[var(--bar-gap,8px)]"
-          data-page-sheet-bar-volume
-        >
-          {vol && (
-            <>
-              <MuteDisc muted={vol.muted === true} size="bar" />
-              {/* minus, the level and plus in one capsule, as beside the transport; the level here
-                says it and opens nothing (display/PageVolume) */}
-              <VolumeCapsule vol={vol} size="bar" />
-            </>
-          )}
-        </div>
+    <div
+      data-page-sheet-bar
+      // on the screen's own wash, as the screen above it is (the art showing through), its rule
+      // the line between them. THE HOME BAR'S ROOM IS THE BAR'S OWN (0.19.0): shared over and
+      // under it (less the 4px each disc's target adds), where all of it stood under the bar and
+      // its content sat high; the column over it keeps none while the bar shows (PageLiner)
+      className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
+    >
+      <div className="flex min-w-0">
+        <PageBarNow />
       </div>
-    </PressSay.Provider>
+      <div className="flex items-center gap-[var(--bar-gap,8px)]">
+        <Disc verb="previous" label="Previous" size="bar" disabled={!can.canPrev}>
+          <SkipBack size={18} fill="currentColor" />
+        </Disc>
+        {!can.canToggle && can.canStop ? (
+          <Disc verb="stop" label="Stop" size="barMain">
+            <Square size={20} fill="currentColor" />
+          </Disc>
+        ) : (
+          <Disc
+            verb="toggle"
+            label={playing ? "Pause" : "Play"}
+            size="barMain"
+            disabled={!can.canToggle}
+          >
+            {playing ? (
+              <Pause size={24} fill="currentColor" />
+            ) : (
+              <Play size={24} fill="currentColor" className="translate-x-0.5" />
+            )}
+          </Disc>
+        )}
+        <Disc verb="next" label="Next" size="bar" disabled={!can.canNext}>
+          <SkipForward size={18} fill="currentColor" />
+        </Disc>
+      </div>
+      <div
+        className="flex items-center justify-end gap-[var(--bar-gap,8px)]"
+        data-page-sheet-bar-volume
+      >
+        {vol && (
+          <>
+            <MuteDisc muted={vol.muted === true} size="bar" />
+            {/* minus, the level and plus in one capsule, as beside the transport; the level here
+                says it and opens nothing (display/PageVolume) */}
+            <VolumeCapsule vol={vol} size="bar" />
+          </>
+        )}
+      </div>
+    </div>
   );
 }
