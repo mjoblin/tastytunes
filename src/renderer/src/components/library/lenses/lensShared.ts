@@ -6,7 +6,7 @@ import {
   type MediaNode,
 } from "@shared/model";
 import { compareRecentlyAdded, knownRecent } from "@shared/recentlyAdded";
-import { nameKey } from "@shared/keys";
+import { matchesWords, nameKey, queryWords, searchFold } from "@shared/keys";
 
 // The library lenses: OUR views over the union of every ready index —
 // alternative paths to the same leaf views the native flow uses, never a
@@ -302,23 +302,29 @@ export const filterFields = (
         : [t.title, t.artist, t.album, t.year];
 
 /** How many of these tracks the filter finds in each scope (all fields, then each one): the
- *  scope menu's counts. One pass, each field read once (matchesFilter's rule: every word of the
- *  filter somewhere in the fields). */
+ *  scope menu's counts, by the filter's own match (shared/keys matchesWords, accents and
+ *  punctuation folded; 0.20.0). One pass, a name many tracks share folded once. */
 export function filterScopeCounts(
   tracks: readonly Pick<MediaNode, "title" | "artist" | "album" | "year">[],
   filter: string,
 ): Record<"all" | FilterScope, number> {
-  const words = nameKey(filter).split(/\s+/).filter(Boolean);
+  const words = queryWords(filter);
   const counts = { all: 0, title: 0, artist: 0, album: 0 };
-  const has = (text: string): boolean => words.every((w) => text.includes(w));
+  const folds = new Map<string, string>();
+  const fold = (name: string | null | undefined): string => {
+    if (!name) return "";
+    let folded = folds.get(name);
+    if (folded == null) folds.set(name, (folded = searchFold(name)));
+    return folded;
+  };
   for (const t of tracks) {
-    const title = (t.title ?? "").toLowerCase();
-    const artist = (t.artist ?? "").toLowerCase();
-    const album = (t.album ?? "").toLowerCase();
-    if (has(`${title} ${artist} ${album} ${(t.year ?? "").toLowerCase()}`)) counts.all++;
-    if (has(title)) counts.title++;
-    if (has(artist)) counts.artist++;
-    if (has(album)) counts.album++;
+    const has = (scope: FilterScope | null, folded: string): boolean =>
+      matchesWords(words, filterFields(t, scope), folded);
+    const [title, artist, album] = [fold(t.title), fold(t.artist), fold(t.album)];
+    if (has(null, `${title} ${artist} ${album} ${fold(t.year)}`)) counts.all++;
+    if (has("title", title)) counts.title++;
+    if (has("artist", artist)) counts.artist++;
+    if (has("album", album)) counts.album++;
   }
   return counts;
 }

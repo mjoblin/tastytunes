@@ -130,6 +130,28 @@ describe("the Tracks filter's scope", () => {
       expect(shown).toBe(filterScopeCounts(tracks, "magic")[scope ?? "all"]);
     }
   });
+  it("counts a name typed without its accents or punctuation, as the filter finds it", () => {
+    const marked = [
+      { title: "Déjà Vu", artist: "Beyoncé", album: "B'Day", year: "2006" },
+      { title: "Ace of Spades", artist: "Motörhead", album: "Ace of Spades", year: "1980" },
+      { title: "Me and Giuliani", artist: "!!!", album: "Louden Up Now", year: "2004" },
+    ];
+    const found: Array<[string, string, number]> = [
+      ["beyonce", "artist", 1],
+      ["motorhead", "artist", 1],
+      ["deja", "title", 1],
+      ["bday", "album", 1],
+      ["!!!", "artist", 1],
+      ["beyonce bday 2006", "all", 1],
+    ];
+    for (const [typed, scope, count] of found) {
+      const field = scope === "all" ? null : (scope as "title" | "artist" | "album");
+      expect(marked.filter((t) => matchesFilter(typed, filterFields(t, field)))).toHaveLength(
+        count,
+      );
+      expect(filterScopeCounts(marked, typed)).toMatchObject({ [scope]: count, all: 1 });
+    }
+  });
 });
 
 describe("the artist page's album order", () => {

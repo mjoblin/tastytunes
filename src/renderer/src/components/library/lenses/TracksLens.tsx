@@ -219,8 +219,10 @@ export function TracksLens({
     const fmt = mem.format;
     if (fmt) list = list.filter((t) => formatTags(t.format).includes(fmt));
     // the scope menu counts what each field would find among what the facets leave
+    // (what one field finds, all fields do: only the tracks they find are read field by field)
+    if (mem.filter) list = list.filter((t) => matchesFilter(mem.filter, filterFields(t, null)));
     const scopeCounts = mem.filter ? filterScopeCounts(list, mem.filter) : null;
-    if (mem.filter)
+    if (mem.filter && mem.scope)
       list = list.filter((t) => matchesFilter(mem.filter, filterFields(t, mem.scope)));
     const byTitle = byTrackTitle;
     // what the library says orders them by itself (shared/trackOrder, a second screen's too)
