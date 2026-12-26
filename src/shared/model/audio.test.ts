@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   analysisOutdated,
+  drWithheld,
   FEATURES_VERSION,
   measuredWaveformOnly,
   type AnalysisFeatures,
@@ -48,5 +49,13 @@ describe("whether a stored analysis is current", () => {
     expect(analysisOutdated(waveform)).toBe(false);
     expect(measuredWaveformOnly(waveform)).toBe(true);
     expect(measuredWaveformOnly(whole())).toBe(false);
+  });
+
+  it("tells a DR withheld from silence's DR of 0, which has a histogram", () => {
+    expect(drWithheld(whole({ dr: 0, loudHist: null }))).toBe(true);
+    expect(drWithheld(whole({ dr: 0, loudHist: [0, 0] }))).toBe(false);
+    // measured before loudness was: nothing says which of the two it is
+    expect(drWithheld({ dr: 0 })).toBe(false);
+    expect(drWithheld(whole({ loudHist: null }))).toBe(false);
   });
 });

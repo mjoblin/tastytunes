@@ -155,6 +155,11 @@ export function albumDr14(trackDrs: readonly number[]): number {
   return roundHalfEven(trackDrs.reduce((s, v) => s + v, 0) / trackDrs.length);
 }
 
+/** A DR WITHHELD, not a DR of 0 (0.20.0): the file couldn't be read at its own rate, so only its
+ *  waveform was measured. Silence is a measured 0, and has its histogram to show for it. */
+export const drWithheld = (a: { dr: number; loudHist?: readonly number[] | null }): boolean =>
+  a.dr <= 0 && a.loudHist === null;
+
 /** An album's recorded DR — written ONLY when every track measured (the TT
  *  album value is the mean of ALL its tracks; a partial read has no honest
  *  number). `tracks` lets surfaces retire a stale entry when the album's

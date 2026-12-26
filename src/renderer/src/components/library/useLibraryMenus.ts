@@ -209,6 +209,10 @@ export function useLibraryMenus(d: {
     );
     if (r === "busy") return; // the running sweep's own toast will land
     if (r == null) showNotice(`Couldn't read “${node.title}” from the server.`);
+    else if (r.dr == null && r.analyzed === r.tracks)
+      showNotice(
+        `“${node.title}” analyzed. Not every track can be measured for DR, so the album has none.`,
+      );
     else if (r.dr == null)
       showNotice(`Read ${r.analyzed} of ${r.tracks} tracks. An album DR needs all of them.`);
     else

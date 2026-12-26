@@ -3,6 +3,7 @@ import {
   albumDr14,
   albumsWithOwnTracks,
   audioAnalysisKey,
+  drWithheld,
   integrateLoudnessHistograms,
   sameCopyLength,
   type AlbumCopy,
@@ -17,7 +18,7 @@ export interface AlbumDrSources {
   recorded: ReadonlyMap<string, AlbumDr>;
   /** A track's measured DR by its content key; undefined when it has not been analysed. */
   dr(trackKey: string): number | undefined;
-  /** A track's loudness histogram, read only for an album found complete. */
+  /** A track's loudness histogram, read only for an album found complete, and for a DR of 0. */
   hist(trackKey: string): readonly number[] | null | undefined;
 }
 
@@ -53,6 +54,12 @@ function copiesIn(pool: MediaIndexPools): PoolCopies {
   return made;
 }
 
+/** Whether a measured track's DR was withheld (its histogram opened only for a DR of 0). */
+function withheld(src: AlbumDrSources, trackKey: string): boolean {
+  const dr = src.dr(trackKey);
+  return dr != null && dr <= 0 && drWithheld({ dr, loudHist: src.hist(trackKey) });
+}
+
 /**
  * AN ALBUM'S DR FROM ITS TRACKS (an album page showed no DR for an album nine-tenths measured by
  * play). The album value used to be written by the album sweep alone, so tracks measured
@@ -60,7 +67,7 @@ function copiesIn(pool: MediaIndexPools): PoolCopies {
  * album. Every album in the ready indexes whose every track is measured gets the sweep's own
  * number: albumDr14 of the track DRs (the reference's mean of every track, a DR0 interlude
  * included), and the loudness integrated across their histograms when every track carries
- * one. An album already recorded at its track count is left as it is; one recorded at another
+ * one. An album with a track whose DR was withheld gets none. An album already recorded at its track count is left as it is; one recorded at another
  * count (tracks added or removed) is recorded again. Kept per copy since 0.18.0
  * (shared/model/copies albumCopyOf): a CD rip and a hi-res copy of one album are two entries,
  * each album's own tracks found by its folder where the server gives one. Copies alike in every
@@ -93,7 +100,7 @@ export function albumDrsFromTracks(
         if (dr == null) break;
         drs.push(dr);
       }
-      if (drs.length !== keys.length) continue;
+      if (drs.length !== keys.length || keys.some((k) => withheld(src, k))) continue;
       const hists: (readonly number[])[] = [];
       for (const k of keys) {
         const h = src.hist(k);
@@ -108,6 +115,26 @@ export function albumDrsFromTracks(
     }
   }
   return out;
+}
+
+/**
+ * ALBUM DRS KEPT WITH A WITHHELD TRACK COUNTED AS A 0 (before 0.20.0), by album key: read from the
+ * tracks' own results, so nothing is measured again to find them. A track measured with a DR since
+ * completes its album as any other does (albumDrsFromTracks).
+ */
+export function misreadAlbumDrs(pools: readonly MediaIndexPools[], src: AlbumDrSources): string[] {
+  const out = new Set<string>();
+  for (const pool of pools)
+    for (const [key, same] of copiesIn(pool).copies) {
+      const kept = src.recorded.get(key);
+      if (!kept) continue;
+      const ofKept = same.filter(
+        ({ own, copy }) => kept.tracks === own.length && sameCopyLength(kept.secs, copy),
+      );
+      if (ofKept.some(({ own }) => own.some((t) => withheld(src, audioAnalysisKey(t)))))
+        out.add(key);
+    }
+  return [...out];
 }
 
 /** A key the DR map has kept per copy since 0.18.0: artist|title|tracks|rate|bits. */

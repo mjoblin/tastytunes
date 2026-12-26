@@ -22,7 +22,12 @@ import { isRecord } from "@shared/guards";
 import { storedWidth, toneOf, unb64 } from "@shared/analysisCodec";
 import { DiskCache, registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
-import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
+import {
+  albumDrsFromTracks,
+  legacyDrMoves,
+  misreadAlbumDrs,
+  type AlbumDrSources,
+} from "./albumDrFromTracks";
 
 /** Tracks kept with their whole analysis (about 63 KB each): a large library's worth (0.18.0; it was
  *  2,000, some 167 albums, past which the oldest lost their DR, loudness, tempo and key unsaid, and
@@ -167,21 +172,21 @@ export function recordAlbumDrsFromTracks(
   pools: readonly MediaIndexPools[],
   onlyTrackKey?: string,
 ): { key: string; entry: AlbumDr }[] {
-  // the values kept per artist and title before 0.18.0, moved to their copies once (the full pass)
-  if (onlyTrackKey == null)
+  const sources = (): AlbumDrSources => ({
+    recorded: new Map(albums.snapshot()),
+    dr: (k) => tracks.peekSummary(k)?.dr,
+    hist: (k) => tracks.get(k)?.loudHist,
+  });
+  // the full pass, before the map is handed out: the values kept per artist and title before
+  // 0.18.0, moved to their copies once, and those that counted a DR never read, taken out
+  if (onlyTrackKey == null) {
     for (const { from, to, entry } of legacyDrMoves(pools, new Map(albums.snapshot()))) {
       if (to) albums.set(to, entry);
       albums.delete(from);
     }
-  const found = albumDrsFromTracks(
-    pools,
-    {
-      recorded: new Map(albums.snapshot()),
-      dr: (k) => tracks.peekSummary(k)?.dr,
-      hist: (k) => tracks.get(k)?.loudHist,
-    },
-    onlyTrackKey,
-  );
+    for (const key of misreadAlbumDrs(pools, sources())) albums.delete(key);
+  }
+  const found = albumDrsFromTracks(pools, sources(), onlyTrackKey);
   for (const { key, entry } of found) albums.set(key, entry);
   return found;
 }

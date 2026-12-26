@@ -6,7 +6,7 @@ import {
   type MediaIndexPools,
   type MediaNode,
 } from "@shared/model";
-import { albumDrsFromTracks, legacyDrMoves } from "./albumDrFromTracks";
+import { albumDrsFromTracks, legacyDrMoves, misreadAlbumDrs } from "./albumDrFromTracks";
 
 const node = (over: Partial<MediaNode>): MediaNode => ({
   id: over.id ?? over.title ?? "x",
@@ -40,7 +40,7 @@ const pools = (albums: MediaNode[], tracks: MediaNode[]): MediaIndexPools[] => [
 const sources = (
   drs: Record<string, number>,
   recorded: Record<string, AlbumDr> = {},
-  hists: Record<string, number[]> = {},
+  hists: Record<string, number[] | null> = {},
 ) => ({
   recorded: new Map(Object.entries(recorded)),
   dr: (k: string) => drs[k],
@@ -64,6 +64,27 @@ describe("albumDrsFromTracks: an album's DR once its every track is measured", (
         entry: { dr: albumDr14([9, 13, 0]), tracks: 3, analyzedAt: 7, lufs: null, secs: 1002 },
       },
     ]);
+  });
+  it("records nothing for an album with a track whose DR was withheld", () => {
+    const drs = { [k[0]]: 9, [k[1]]: 13, [k[2]]: 0 };
+    expect(albumDrsFromTracks(p, sources(drs, {}, { [k[2]]: null }))).toEqual([]);
+    // silence is measured as 0, with a histogram that has nothing in it
+    const silent = albumDrsFromTracks(p, sources(drs, {}, { [k[2]]: [0, 0] }));
+    expect(silent[0]?.entry.dr).toBe(albumDr14([9, 13, 0]));
+  });
+  it("finds a DR kept with a withheld track counted as 0, and no other", () => {
+    const key = "bill callahan|my days of 58|3||";
+    const drs = { [k[0]]: 9, [k[1]]: 13, [k[2]]: 0 };
+    const kept = (tracks: number): Record<string, AlbumDr> => ({
+      [key]: { dr: 7, tracks, analyzedAt: 1 },
+    });
+    const found = (hist: number[] | null, tracks = 3): string[] =>
+      misreadAlbumDrs(p, sources(drs, kept(tracks), { [k[2]]: hist }));
+    expect(found(null)).toEqual([key]);
+    expect(found([0, 0])).toEqual([]);
+    // an album recorded at another track count is recorded again anyway
+    expect(found(null, 12)).toEqual([]);
+    expect(misreadAlbumDrs(p, sources(drs, {}, { [k[2]]: null }))).toEqual([]);
   });
   it("records nothing while a track is unmeasured", () => {
     expect(albumDrsFromTracks(p, sources({ [k[0]]: 9, [k[1]]: 13 }))).toEqual([]);

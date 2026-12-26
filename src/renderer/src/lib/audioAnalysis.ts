@@ -15,6 +15,7 @@ import {
   albumNameKey,
   keptForCopy,
   audioAnalysisKey,
+  drWithheld,
   type AlbumDr,
   type MediaNode,
   integrateLoudnessHistograms,
@@ -36,7 +37,7 @@ const tellMain = (): void => {
 export interface AnalyzeAlbumResult {
   tracks: number;
   analyzed: number;
-  /** The recorded album DR; null when any track failed to read. */
+  /** The recorded album DR; null when any track failed to read, or had its DR withheld. */
   dr: number | null;
   /** Every track was already current, so every one was measured again (againIfDone). */
   again: boolean;
@@ -127,7 +128,8 @@ async function sweep(
     if (tracks.length === 0) return null;
     const again = await againIfDone(tracks);
     const drs = await sweepTracks(tracks, serverUdn, progress, again);
-    if (drs.length !== tracks.length)
+    const read = drs.filter((dr): dr is number => dr != null);
+    if (read.length !== tracks.length)
       return { tracks: tracks.length, analyzed: drs.length, dr: null, again };
     // the album's loudness integrates across every track's gated blocks (the
     // standard's album measurement), read back from the cache just written
@@ -141,7 +143,7 @@ async function sweep(
     // album browsed on a server no index has)
     const copy = album.copy ?? albumCopyOf(album, tracks);
     const entry: AlbumDr = {
-      dr: albumDr14(drs),
+      dr: albumDr14(read),
       tracks: tracks.length,
       analyzedAt: Date.now(),
       lufs,
@@ -157,14 +159,14 @@ async function sweep(
 }
 
 /** The per-track loop every sweep shares: sequential, progress at each step,
- *  the DRs of the tracks that read. */
+ *  the DRs of the tracks that read (null for one withheld: drWithheld). */
 async function sweepTracks(
   tracks: readonly MediaNode[],
   serverUdn: string,
   progress: (at: number, total: number) => void,
   force = false,
-): Promise<number[]> {
-  const drs: number[] = [];
+): Promise<(number | null)[]> {
+  const drs: (number | null)[] = [];
   for (let i = 0; i < tracks.length; i++) {
     progress(i + 1, tracks.length);
     const t = tracks[i];
@@ -173,7 +175,7 @@ async function sweepTracks(
       force,
       keep: true,
     });
-    if (a) drs.push(a.dr);
+    if (a) drs.push(drWithheld(a) ? null : a.dr);
   }
   return drs;
 }
