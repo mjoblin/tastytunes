@@ -1036,16 +1036,25 @@ function buildDemo(host: string): {
     const then = (ms: number, run: () => void): void => {
       skip = { to: nextItem.id, controls, timer: setTimeout(run, ms) };
     };
+    // whatever else was asked for on the way (a pause, a seek, another track) stands, and the
+    // controls come back with it, unless what plays now set its own
+    const giveBack = (): void => {
+      const shown = DATA["/zone/now_playing"];
+      if (shown.controls !== trimmed) return;
+      DATA["/zone/now_playing"] = { ...shown, controls };
+      push("/zone/now_playing");
+    };
     then(150, () => {
       const now = DATA["/zone/play_state"];
       skip = null;
-      if (now.queue_id !== ps.queue_id) return; // another play since, which wins
+      if (now.queue_id !== ps.queue_id) return giveBack(); // another play since, which wins
       if (now.state !== "buffering") return land(now.state, controls); // a pause on the way
       land("buffering", trimmed);
       then(300, () => {
         const at = DATA["/zone/play_state"];
         skip = null;
         if (at.state === "buffering" && at.queue_id === nextItem.id) land("play", controls);
+        else giveBack();
       });
     });
   }

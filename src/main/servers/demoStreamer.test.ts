@@ -130,6 +130,43 @@ describe("startDemoStreamer: a skip while playing", () => {
     ws.close();
     stopDemoStreamer();
   });
+
+  it("gives the controls back when it is paused, or another track picked, on the way", async () => {
+    const host = await startDemoStreamer();
+    const { ws, seen } = await openSocket(host);
+    const send = (path: string, params: object): void => ws.send(JSON.stringify({ path, params }));
+    const play = (): PlayState | undefined => seen.get("/zone/play_state") as PlayState | undefined;
+    const controls = (): string[] =>
+      (seen.get("/zone/now_playing") as { controls?: string[] } | undefined)?.controls ?? [];
+    send("/zone/play_state", { update: 1 });
+    send("/zone/now_playing", { update: 1 });
+    send("/queue/list", {});
+    const whole = await until(controls, (c) => c.length > 0);
+    expect(whole).toEqual(expect.arrayContaining(["play_pause", "seek"]));
+    await until(play, (p) => p?.state === "play");
+    // the new title is up and still buffering
+    const midSkip = async (): Promise<void> => {
+      const was = play()?.metadata?.title;
+      send("/zone/play_control", { skip_track: 1 });
+      await until(play, (p) => p?.state === "buffering" && p.metadata?.title !== was);
+      expect(play()?.state).toBe("buffering");
+      expect(controls()).not.toContain("play_pause");
+    };
+    await midSkip();
+    send("/zone/play_control", { action: "pause" });
+    expect(await until(controls, (c) => c.includes("play_pause"))).toEqual(whole);
+    expect(play()?.state).toBe("pause");
+
+    send("/zone/play_control", { action: "play" });
+    await until(play, (p) => p?.state === "play");
+    await midSkip();
+    const items = (seen.get("/queue/list") as { items: { id: number }[] }).items;
+    send("/zone/play_control", { queue_id: items[0].id });
+    expect(await until(controls, (c) => c.includes("play_pause"))).toEqual(whole);
+    expect(play()?.state).toBe("play");
+    ws.close();
+    stopDemoStreamer();
+  });
 });
 
 describe("startDemoStreamer: music started from paused", () => {
