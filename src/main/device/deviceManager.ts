@@ -26,7 +26,9 @@ import {
   bookAfterSweep,
   RECONNECT_GRACE_MS,
   type HeldState,
+  savedSlotFacts,
 } from "@shared/model";
+import { queueContentHash } from "@shared/smoip";
 import type {
   Presets,
   QueueList,
@@ -739,14 +741,26 @@ export class DeviceManager {
           },
         );
       }
-      case "queueSavePreset":
-        return this.presetWrite(socket, () => smoipHttp.queueSavePreset(host, cmd.slot, cmd.name));
+      case "queueSavePreset": {
+        // the queue as it is saved, by which its preset lights when it plays again
+        const items = this.cache.queue?.items ?? [];
+        const queue = items.length > 0 ? queueContentHash(items) : null;
+        return this.presetWrite(
+          socket,
+          () => smoipHttp.queueSavePreset(host, cmd.slot, cmd.name),
+          () => this.slotSaved(cmd.slot, { queue }),
+        );
+      }
       case "streamRadio":
         await smoipHttp.streamRadio(host, cmd.url, cmd.name);
         // the logo the app showed for it, which the streamer takes no part of
         return this.keepLogos(withLogo(getSettings().stationLogos, cmd.name, cmd.art));
       case "zoneSavePreset":
-        return this.presetWrite(socket, () => smoipHttp.zoneSavePreset(host, cmd.slot));
+        return this.presetWrite(
+          socket,
+          () => smoipHttp.zoneSavePreset(host, cmd.slot),
+          () => this.slotSaved(cmd.slot, {}),
+        );
       case "presetMove": {
         const moved = slotsAfterMove(this.cache.presets?.presets ?? [], cmd.from, cmd.to);
         return this.presetWrite(
@@ -1015,6 +1029,12 @@ export class DeviceManager {
       this.presetWrites--;
     }
     return this.refreshPresets(socket);
+  }
+
+  /** A save to `slot` landed (none named: the streamer chose the slot and doesn't say which). */
+  private slotSaved(slot: number | null, saved: Parameters<typeof savedSlotFacts>[2]): void {
+    if (slot == null) return;
+    this.saveSlotFacts(savedSlotFacts(this.cache.systemInfo?.udn, slot, saved, getSettings()));
   }
 
   /** The slot-keyed settings, written and pushed to the windows. */

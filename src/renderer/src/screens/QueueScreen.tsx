@@ -49,8 +49,8 @@ import {
   X,
   BookmarkPlus,
 } from "lucide-react";
-import { queueContentHash, type QueueListItem } from "@shared/smoip";
-import { audioAnalysisKey, playlistFullSentence, presetVolumeKey } from "@shared/model";
+import type { QueueListItem } from "@shared/smoip";
+import { audioAnalysisKey, playlistFullSentence } from "@shared/model";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { type ContentRef, type QueueRestoreResult } from "@shared/model";
 import { tt } from "@/api";
@@ -104,8 +104,9 @@ import { ArtActions } from "@/components/library/LibraryCards";
 
 /**
  * Queue → preset: the shared PresetSavePanel in a centered modal. The device
- * stores the whole queue as a MediaQueue preset (recallable anywhere); we also
- * record its exact track signature so the Presets screen can recognize it.
+ * stores the whole queue as a MediaQueue preset (recallable anywhere), and main
+ * records its exact tracks so the Presets screen can recognize it
+ * (deviceManager's queueSavePreset).
  */
 function SaveQueueDialog({
   open,
@@ -117,22 +118,9 @@ function SaveQueueDialog({
   const trackCount = useStore((s) => s.queue?.items?.length ?? 0);
   const showToast = useStore((s) => s.showToast);
 
-  const saveSettings = useStore((s) => s.saveSettings);
-
   const onSave = async (slot: number, name: string | null): Promise<void> => {
     // throws on failure (already toasted by the api layer) → panel stays open
     await tt.command({ type: "queueSavePreset", slot, name });
-    // Remember exactly what this slot holds (all tracks, in order) so the
-    // Presets screen recognizes this queue coming back from any controller.
-    const { queue, systemInfo, settings } = useStore.getState();
-    if (queue?.items?.length) {
-      void saveSettings({
-        queueSignatures: {
-          ...settings.queueSignatures,
-          [presetVolumeKey(systemInfo?.udn, slot)]: queueContentHash(queue.items),
-        },
-      });
-    }
     showToast({
       kind: "success",
       text: `Saved “${name ?? `Queue Preset ${slot}`}” to preset ${slot}`,

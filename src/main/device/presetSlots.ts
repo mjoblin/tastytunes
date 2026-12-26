@@ -7,7 +7,8 @@
 // music), so it carries its preset's name (presetVolumeNames) and holds only while the names agree
 // (presetVolumeHolds); when the presets list arrives, a level whose preset now sits in another slot
 // moves there, and one whose preset no slot holds is dropped. A move or a delete made here moves or
-// drops all three at once. Pure, so the rules are unit-tested; DeviceManager applies them.
+// drops all three at once, and a save says its artist or queue anew (savedSlotFacts, shared/model).
+// Pure, so the rules are unit-tested; DeviceManager applies them.
 
 import { type AppSettings, presetVolumeKey } from "@shared/model";
 import { nameKey } from "@shared/keys";

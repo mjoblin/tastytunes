@@ -4,7 +4,7 @@
 // it. Every write goes through libraryWrite, which says a library that is away. The album shown is derived after the screen calls this; it arrives late-bound.
 import {
   albumOfTrack,
-  presetVolumeKey,
+  savedSlotFacts,
   type AlbumStart,
   type MediaIndexPools,
   type MediaItemAction,
@@ -121,14 +121,9 @@ export function useLibraryPlay(d: {
     // back-to-back saves can't clobber each other's keys.
     const { albumNode, albumArtist } = d.late.current;
     const artist = node === albumNode ? (albumArtist ?? node.artist) : node.artist;
-    if (artist) {
-      void saveSettings({
-        presetArtists: {
-          ...useStore.getState().settings.presetArtists,
-          [presetVolumeKey(systemInfo?.udn, slot)]: artist,
-        },
-      });
-    }
+    void saveSettings(
+      savedSlotFacts(systemInfo?.udn, slot, { artist }, useStore.getState().settings),
+    );
     setPresetPicker(null);
     // unlike queue-adds there's no in-place flash — the effect lives on Presets
     showToast({

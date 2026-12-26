@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type MediaNode } from "@shared/model";
+import { type AppSettings, DEFAULT_SETTINGS, type MediaNode, presetVolumeKey } from "@shared/model";
 import type { ResumeOffer, Target, ToolContext } from "./toolkit";
 
 // resume_album over a stand-in context: the window's streamer disconnected, another streamer
@@ -7,7 +7,10 @@ import type { ResumeOffer, Target, ToolContext } from "./toolkit";
 // recording which streamer they went through.
 const through = vi.hoisted(() => ({ browsed: [] as string[], revalidated: [] as string[] }));
 const tracks = vi.hoisted(() => [] as MediaNode[]);
-vi.mock("../../data/persist", () => ({ getSettings: () => DEFAULT_SETTINGS }));
+const settings = vi.hoisted((): { kept: Partial<AppSettings> } => ({ kept: {} }));
+vi.mock("../../data/persist", () => ({
+  getSettings: () => ({ ...DEFAULT_SETTINGS, ...settings.kept }),
+}));
 vi.mock("../../media/upnpBrowser", async (importActual) => ({
   ...(await importActual<typeof import("../../media/upnpBrowser")>()),
   listContainer: (host: string) => {
@@ -115,6 +118,37 @@ describe("resume_album on another streamer", () => {
     expect(through.browsed).toEqual(["10.0.0.9"]);
     expect(other.queueAdd).toHaveBeenCalledWith("uuid:nas", "album-1", "PLAY_FROM_HERE", "t3", {
       confirmLarge: false,
+    });
+  });
+});
+
+describe("save_media_to_preset", () => {
+  it("leaves nothing of the preset it saves over, when the item names no artist", async () => {
+    const at = (slot: number): string => presetVolumeKey("uuid:evo", slot);
+    settings.kept = {
+      presetArtists: { [at(4)]: "The Cure", [at(5)]: "Dusk Parade" },
+      queueSignatures: { [at(4)]: "2:older" },
+    };
+    const saved = vi.fn();
+    const ctx = {
+      ...context(kitchen()),
+      connected: () => ({
+        connection: { phase: "connected", host: "10.0.0.8" },
+        systemInfo: { udn: "uuid:evo" },
+        presets: { presets: [{ id: 4, name: "Disintegration" }] },
+      }),
+      saveSettings: saved,
+    } as unknown as ToolContext;
+    const r = await editTools(ctx).save_media_to_preset.handler({
+      preset_id: 4,
+      server_udn: "uuid:nas",
+      object_id: "folder-1",
+      overwrite: true,
+    });
+    expect(r.isError).toBeUndefined();
+    expect(saved).toHaveBeenCalledWith({
+      presetArtists: { [at(5)]: "Dusk Parade" },
+      queueSignatures: {},
     });
   });
 });

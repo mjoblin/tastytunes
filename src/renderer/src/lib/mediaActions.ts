@@ -1,4 +1,4 @@
-import { COPY_SECS_SLACK, presetVolumeKey, type MediaNode } from "@shared/model";
+import { COPY_SECS_SLACK, savedSlotFacts, type MediaNode } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
@@ -306,14 +306,7 @@ export async function recordPresetSaved(
 ): Promise<void> {
   if (name) await tt.command({ type: "presetRename", slot, name });
   const s = useStore.getState();
-  if (ref.artist) {
-    void s.saveSettings({
-      presetArtists: {
-        ...s.settings.presetArtists,
-        [presetVolumeKey(s.systemInfo?.udn, slot)]: ref.artist,
-      },
-    });
-  }
+  void s.saveSettings(savedSlotFacts(s.systemInfo?.udn, slot, { artist: ref.artist }, s.settings));
   s.showToast({
     kind: "success",
     text: `Saved “${name ?? ref.title}” to preset ${slot}`,

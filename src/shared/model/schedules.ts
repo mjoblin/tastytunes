@@ -68,6 +68,32 @@ export function presetVolumeHolds(
   return recorded == null || (presetName != null && nameKey(recorded) === nameKey(presetName));
 }
 
+/**
+ * What the app keeps of a slot once something is saved to it (0.20.0): the artist of the album or
+ * track saved, or the exact queue (queueContentHash). Whatever isn't said goes, so the preset saved
+ * over leaves nothing behind: a queue saved over another by an agent kept the old one's tracks and
+ * never lit, and a station kept an album's artist in the Presets filter. One rule for every save the
+ * app makes. A level needs none, since it holds by its preset's name (presetVolumeHolds).
+ */
+export function savedSlotFacts(
+  udn: string | null | undefined,
+  slot: number,
+  saved: { artist?: string | null; queue?: string | null },
+  maps: {
+    presetArtists: Readonly<Record<string, string>>;
+    queueSignatures: Readonly<Record<string, string>>;
+  },
+): { presetArtists: Record<string, string>; queueSignatures: Record<string, string> } {
+  const key = presetVolumeKey(udn, slot);
+  const presetArtists = { ...maps.presetArtists };
+  const queueSignatures = { ...maps.queueSignatures };
+  delete presetArtists[key];
+  delete queueSignatures[key];
+  if (saved.artist) presetArtists[key] = saved.artist;
+  if (saved.queue) queueSignatures[key] = saved.queue;
+  return { presetArtists, queueSignatures };
+}
+
 // ------------------------------------------------------------------- sleep timer
 
 /** What the sleep timer does when it expires. */

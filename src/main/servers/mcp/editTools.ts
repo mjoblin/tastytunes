@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Schedule, presetVolumeKey } from "@shared/model";
+import { type Schedule, savedSlotFacts } from "@shared/model";
 import { resumeTarget } from "@shared/model";
 import { getSettings } from "../../data/persist";
 import { randomUUID } from "node:crypto";
@@ -232,13 +232,14 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         await presetSave(s.connection.host, a.server_udn, fresh.id, a.preset_id);
         if (typeof a.name === "string" && a.name.length > 0)
           await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
-        if (node?.artist)
-          ctx.saveSettings({
-            presetArtists: {
-              ...getSettings().presetArtists,
-              [presetVolumeKey(s.systemInfo?.udn, a.preset_id)]: node.artist,
-            },
-          });
+        ctx.saveSettings(
+          savedSlotFacts(
+            s.systemInfo?.udn,
+            a.preset_id,
+            { artist: node?.artist ?? null },
+            getSettings(),
+          ),
+        );
         return ok(
           `Saved ${node ? `"${a.name || node.title}"` : "it"} to preset ${String(a.preset_id)}, without playing it.`,
         );
