@@ -7,6 +7,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import {
   choiceIn,
   choicesOf,
+  inRow,
   listOptions,
   listShown,
   outNowAsked,
@@ -84,6 +85,13 @@ describe("a new release's card", () => {
       artistMbid: "a",
     });
   });
+});
+
+it("the front page's row is Out now and then Coming up, each as its own list has it", () => {
+  const out = [release({ id: "new", out: true, place: 7 }), release({ id: "old", out: true })];
+  const coming = [release({ id: "soon", place: 9 }), release({ id: "later", place: 1 })];
+  const row = inRow({ by: "most", out, coming });
+  expect(row.map((r) => r.id)).toEqual(["new", "old", "soon", "later"]);
 });
 
 describe("the two lists, one shown at a time", () => {

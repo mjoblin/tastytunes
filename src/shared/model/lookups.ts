@@ -584,7 +584,7 @@ export interface NewRelease {
   /** The library's copy, when it has one. */
   copy: ArtistAlbum["copy"];
   /** Its place by its artist, the most played (or most popular) first, the ones out and the ones
-   *  coming counted together. */
+   *  coming counted together: which of one day's stands first. */
   place: number;
 }
 

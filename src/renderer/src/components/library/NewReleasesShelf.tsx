@@ -3,8 +3,8 @@ import { Chip } from "@/components/chrome/Chrome";
 import { ReleaseCards, ReleaseCardsAsked } from "@/components/library/ReleaseCards";
 import { cx, fmtCount } from "@/lib/format";
 import {
-  byPlace,
   choiceIn,
+  inRow,
   noneLine,
   openOnOutNow,
   useNewReleases,
@@ -14,8 +14,8 @@ import {
 
 /**
  * NEW RELEASES ON THE LIBRARY'S FRONT PAGE (0.19.0), under Recently added: what has arrived here,
- * then what is new out there. One row, out and coming together with the most played artist's first,
- * each card saying which; See all opens the view, with its choices of whose and how far back (the row
+ * then what is new out there. One row, the view's lists in their own order: what is out, newest first,
+ * then what is coming, soonest first, each card saying which; See all opens the view, with its choices of whose and how far back (the row
  * is always the last 30 days', being what is new now). It needs no library, so
  * it stands under the empty Library's own words too. Not there with its switch off, or with no
  * answer.
@@ -35,7 +35,7 @@ export function NewReleasesShelf({
   const playsRead = usePlaysRead();
   const { value } = useNewReleases(by, "month");
   if (value === null) return null;
-  const releases = value ? byPlace(value) : [];
+  const releases = value ? inRow(value) : [];
   return (
     <section data-new-releases-shelf={value ? releases.length : "asked"} className={cx(className)}>
       <div className="flex items-center gap-2 mb-0.5 px-1">

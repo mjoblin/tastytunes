@@ -170,9 +170,10 @@ export function releaseHold(r: NewRelease): LinerHold {
   );
 }
 
-/** Both groups as one row, the most played (or most popular) artist's first. */
-export const byPlace = (n: NewReleases): NewRelease[] =>
-  [...n.out, ...n.coming].sort((a, b) => a.place - b.place);
+/** The front page's row: the view's two lists one after the other, each in its own order, so See all
+ *  opens on the albums the row began with. It had led with the most played artist's, out and coming
+ *  mixed, an order nothing there said and the view hadn't. */
+export const inRow = (n: NewReleases): NewRelease[] => [...n.out, ...n.coming];
 
 /** The last answers, by what was asked: a return shows them at once, and is asked again behind. */
 const held = new Map<string, NewReleases>();

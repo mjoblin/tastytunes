@@ -138,7 +138,7 @@ describe("new releases", () => {
     // two artists' album is both of theirs, and says no one id; soonest first
     expect(titles(got!.coming)).toEqual(["Record 10", "Record 9"]);
     expect(got!.coming.map((r) => r.artistId)).toEqual([null, id(1009)]);
-    // counted together by their artist, for a row of both
+    // their places by their artist, the ones out and the ones coming counted together
     const together = [...got!.out, ...got!.coming].sort((a, b) => a.place - b.place);
     expect(titles(together)).toEqual(["Record 1", "Record 9", "Record 2", "Record 4", "Record 10"]);
   });
