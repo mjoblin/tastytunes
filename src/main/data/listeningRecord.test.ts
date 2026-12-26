@@ -131,6 +131,21 @@ describe("a play's time is the music's, never the clock's", () => {
     expect(seen.at(-1)).toMatchObject({ title: "Lantern Hours", playedSeconds: 300 });
   });
 
+  it("keeps a play with its own length when the last track's came with its title first", () => {
+    /** A song played whole, its title pushed with `first` seconds and its own length 400 ms on. */
+    const played = (queueId: number, first: number, own: number): ListeningEvent | undefined =>
+      appended(() => {
+        listeningRecord.onPlayState(track(queueId, "Paper Boats", first), "Media Library", EVO);
+        vi.advanceTimersByTime(400);
+        listeningRecord.onPlayState(track(queueId, "Paper Boats", own), "Media Library", EVO);
+        vi.advanceTimersByTime(own * 1000 - 400);
+        listeningRecord.flush();
+      }).at(-1);
+    // a short track's length would cut it, a long one's leave it no listen
+    expect(played(8300001, 120, 300)).toMatchObject({ duration: 300, playedSeconds: 300 });
+    expect(played(8300002, 540, 200)).toMatchObject({ duration: 200, playedSeconds: 200 });
+  });
+
   it("counts a track on repeat as a play each time round, from where the preset left it", () => {
     recall(12, "Paper Moons");
     listeningRecord.onQueue([8200001]);

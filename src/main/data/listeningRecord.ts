@@ -539,6 +539,11 @@ export const listeningRecord = {
       if (!isRadio) lastRadioTrackKey = null;
       // A new open play: push so the truth row can name what it is timing.
       notify?.();
+    } else if (!isRadio && payload.duration) {
+      // a track change comes in stages: the new title with the last track's length, or none, and
+      // its own a moment later (0.20.0). The length that stands is the play's, since a shorter one
+      // would cut the time it is written with, and a longer one leave a whole play no listen
+      current.payload = { ...current.payload, duration: payload.duration };
     }
 
     // Announced radio tracks are sightings, appended as the title changes —

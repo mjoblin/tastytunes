@@ -173,6 +173,12 @@ export const scrobbler = {
         submitted: false,
       };
       announce(current.meta);
+    } else if (md?.duration) {
+      // A TRACK CHANGE COMES IN STAGES (0.20.0): the new title with the last track's length, or none,
+      // and its own length a moment later. What counts as a listen is judged by the length that
+      // stands, so a song after a long track is not held to half of that one's. A listen already
+      // sent stays as it was sent.
+      current.meta.durationSecs = md.duration;
     }
 
     if (ps.state === "play") {

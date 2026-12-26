@@ -5,7 +5,10 @@ import type { ZonePlayState } from "@shared/smoip";
 // however long it goes on, never radio, and one it couldn't be told of when it next answers.
 interface Sent {
   listen_type: "single" | "import" | "playing_now";
-  payload: Array<{ listened_at?: number; track_metadata: { track_name: string } }>;
+  payload: Array<{
+    listened_at?: number;
+    track_metadata: { track_name: string; additional_info?: { duration_ms?: number } };
+  }>;
 }
 let sent: Sent[] = [];
 let up = true;
@@ -101,6 +104,42 @@ describe("what ListenBrainz is told", () => {
     scrobbler.onPlayState(playing("Song"));
     await pass(1_000);
     expect(sent).toEqual([]);
+  });
+
+  it("is a song played whole, whatever length came with its title before its own", async () => {
+    // the title first, with the last track's nine minutes or no length, and its own a moment later
+    for (const [title, first] of [
+      ["Behind a long one", 540],
+      ["With none", null],
+    ] as const) {
+      scrobbler.onPlayState(playing(title, { duration: first }));
+      await pass(1);
+      scrobbler.onPlayState(playing(title));
+      await pass(199);
+    }
+    expect(listens()).toEqual(["single Behind a long one", "single With none"]);
+    expect(
+      sent
+        .filter((s) => s.listen_type === "single")
+        .map((s) => s.payload[0].track_metadata.additional_info?.duration_ms),
+    ).toEqual([200_000, 200_000]);
+  });
+
+  it("stays one listen as it was sent when a length comes after it", async () => {
+    scrobbler.onPlayState(playing("Song"));
+    await pass(105);
+    expect(listens()).toEqual(["single Song"]);
+    scrobbler.onPlayState(playing("Song", { duration: 400 }));
+    await pass(250);
+    expect(listens()).toEqual(["single Song"]);
+  });
+
+  it("keeps a song's length through a push that names none", async () => {
+    scrobbler.onPlayState(playing("Song"));
+    await pass(50);
+    scrobbler.onPlayState(playing("Song", { duration: null }));
+    await pass(55);
+    expect(listens()).toEqual(["single Song"]);
   });
 
   it("is a second listen for a track that plays again on repeat", async () => {
