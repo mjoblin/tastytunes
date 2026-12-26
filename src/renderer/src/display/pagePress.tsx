@@ -30,7 +30,6 @@ const DISC_SIZE: Record<DiscSize, string> = {
   bar: "h-[var(--bar-disc,44px)] w-[var(--bar-disc,44px)]",
 };
 
-/** A disc's face, lit while what it opens is open. */
 /** The page's passing line (what a press on power is doing, a choice the app didn't do): a small
  *  pill, one look wherever it is said (over the buttons, beside power at the side). */
 export const HINT_PILL =
@@ -58,10 +57,15 @@ export function HoldHint({
 export const CORNER_ROUND =
   "grid h-[var(--page-corner)] w-[var(--page-corner)] place-items-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [&_svg]:size-[var(--page-corner-icon)]";
 
+/** A disc's face, lit while what it opens is open or what it does is on. The accent's tint lies on the
+ *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash. */
 export const discFace = (size: DiscSize, lit: boolean, off = false): string =>
   cx(
     "relative grid place-items-center rounded-full shadow-lg ring-1 backdrop-blur transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",
-    lit ? "bg-accentdim text-accent ring-accent/50" : "bg-panel/85 text-ink ring-edge",
+    "bg-panel/85",
+    lit
+      ? "bg-[linear-gradient(var(--color-accentdim),var(--color-accentdim))] text-accent ring-accent/50"
+      : "text-ink ring-edge",
     DISC_SIZE[size],
     // a disc that can't act now keeps its place, dimmed, so the others never move round it
     off && "opacity-40 group-active:scale-100",
