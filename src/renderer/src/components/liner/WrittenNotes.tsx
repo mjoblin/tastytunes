@@ -402,7 +402,7 @@ export function TheArtist({
       )?.id ?? null)
     : null;
   // held by id, a namesake's library albums, connections and plays never show under them
-  const libraryTheirs = useLibraryTheirs(subject, name, mbid);
+  const { theirs: libraryTheirs, sure } = useLibraryTheirs(subject, name, mbid);
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -430,11 +430,12 @@ export function TheArtist({
     ) : null;
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
+  const byId = mbid ? { image: info?.image ?? null, theirs: sure } : null;
   // their name at once, the line under it while what is known of them is asked (Arriving)
   if (status !== "ready" || !info)
     return (
       <div className={LINER_LEAF} data-liner-artist-asking>
-        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
+        <ArtistPortrait name={name} byId={byId} />
         <div className="flex flex-col gap-3 min-w-0">
           <div className={LINER_TITLE}>{name}</div>
           <AskingLine />
@@ -450,7 +451,7 @@ export function TheArtist({
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
           of them beside it */}
       <div className={LINER_LEAF}>
-        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
+        <ArtistPortrait name={name} byId={byId} />
         <div className="flex flex-col gap-3 min-w-0">
           <ArtistNotesText
             info={info}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal, UserRound } from "lucide-react";
+import { UserRound } from "lucide-react";
 import type { MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -13,7 +13,7 @@ import {
 } from "@/components/media/ArtistAbout";
 import { ArtImage } from "@/components/media/ArtImage";
 import { HeaderArt } from "@/components/library/HeaderArt";
-import { RowMenu } from "@/components/media/RowMenu";
+import { useArtistPictureMenu } from "@/components/library/ArtistPictureMenu";
 import { HEADER_ART_PX, useHeaderArtSize } from "@/hooks/useHeaderArtSize";
 import { artSrc } from "@/lib/artSrc";
 import { wikiThumbAt } from "@shared/artUrl";
@@ -23,9 +23,7 @@ import {
   useArtistChoice,
   useArtistPictureAnswer,
 } from "@/lib/artistPictures";
-import { artistPictureItems } from "@/lib/mediaMenus";
 import { cx, fmtCount } from "@/lib/format";
-import { menuAt } from "@/lib/menuAt";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
 
@@ -50,9 +48,8 @@ import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
  * the cover behind it while it is retried. Once a name's picture has settled, a later answer
  * (Refresh details, main asked again) changes it in place without waiting again.
  * A PICTURE CHOSEN FOR THE ARTIST (0.13.0 round 7) comes before all of them, and the page waits
- * only for the window's map of chosen pictures: the picture's menu (its ⋯ on hover or keyboard
- * focus, or a right-click on it) holds the artist's picture verbs, Choose a picture and, once one
- * is chosen, the reset (mediaMenus artistPictureItems, as every artist's menu has them).
+ * only for the window's map of chosen pictures: the picture's menu is where one is chosen
+ * (ArtistPictureMenu).
  */
 /** How long the page waits for a photo lookup before it shows what it has. */
 const LOOKUP_WAIT_MS = 6000;
@@ -79,7 +76,8 @@ export function ArtistHeader({
     answer !== undefined ? answer : held.current?.name === name ? held.current.value : undefined;
   // the picture chosen for the artist (the last answer held while the map is read again)
   const chosen = useArtistChoice(name);
-  const [menuPoint, setMenuPoint] = useState<{ x: number; y: number } | null>(null);
+  // the chooser offers the page's own albums' covers
+  const pictureMenu = useArtistPictureMenu(name, coverOffers(folders));
   const { status, info } = useArtistAbout(name, true);
   const logo = useShownLogo(name);
   const photo = lookups ? (info?.image ?? null) : null;
@@ -136,11 +134,6 @@ export function ArtistHeader({
   const icon = (px: number): React.ReactNode => (
     <UserRound size={px} strokeWidth={1} className="text-faint" />
   );
-  const openMenu = (e: React.MouseEvent): void => {
-    e.preventDefault();
-    e.stopPropagation();
-    setMenuPoint(menuAt(e));
-  };
   return (
     <div className="flex items-start gap-6 pb-6 pt-2" data-artist-header ref={art.attachRow}>
       <HeaderArt
@@ -169,36 +162,10 @@ export function ArtistHeader({
         onGiveUp={() => {
           if (picture) setFailed({ name, urls: [...gaveUp, picture] });
         }}
-        onContextMenu={openMenu}
-        overlay={
-          <button
-            // bottom right, as a card's ⋯ is and exactly as Now Playing's picture has it (round,
-            // in the top chips' glass, the grip compact beyond it, for consistency); no tip,
-            // the well clips to its rounded corners
-            aria-label="More actions"
-            data-artist-picture-menu
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={openMenu}
-            className={cx(
-              "absolute bottom-2 right-2 z-10 p-2 rounded-full bg-panel/60 backdrop-blur ring-1 ring-edge transition-all motion-safe:active:scale-90",
-              menuPoint
-                ? "text-ink opacity-100"
-                : "text-dim hover:text-ink opacity-0 group-hover:opacity-100 group-kbd:opacity-100",
-            )}
-          >
-            <MoreHorizontal size={16} />
-          </button>
-        }
+        onContextMenu={pictureMenu.onContextMenu}
+        overlay={pictureMenu.button}
       />
-      {menuPoint && (
-        <RowMenu
-          title={name}
-          at={menuPoint}
-          onClose={() => setMenuPoint(null)}
-          // the chooser offers the page's own albums' covers
-          items={artistPictureItems(name, coverOffers(folders))}
-        />
-      )}
+      {pictureMenu.menu}
       {/* a set width, the summary's measure (max-w-xl), so the links on the name's line keep one
           edge from artist to artist and end where the words do; a long name wraps before it
           reaches them */}
