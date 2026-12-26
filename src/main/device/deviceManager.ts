@@ -314,6 +314,11 @@ export class DeviceManager {
     // what one streamer was doing is no offer for another's standby (0.20.0)
     this.live = null;
     this.liveKey = null;
+    // nor is a wake under way on one a wake of the other: the next intent there starts its own
+    if (this.wakePromise) {
+      this.wakePromise = null;
+      this.push({ kind: "waking", waking: false });
+    }
     this.trackNotifier.reset();
     this.lastSourceId = null;
     this.wireNoted.clear();
@@ -542,7 +547,8 @@ export class DeviceManager {
   async ensureAwake(asked: string | null = null): Promise<void> {
     if (this.cache.systemPower == null || this.cache.systemPower.power === "ON") return;
     if (this.wakePromise) return this.wakePromise;
-    this.wakePromise = (async () => {
+    let wake: Promise<void> | null = null;
+    wake = (async () => {
       this.push({ kind: "waking", waking: true, asked });
       try {
         await this.command({ type: "power", power: "ON" });
@@ -554,11 +560,15 @@ export class DeviceManager {
         }
         await new Promise((r) => setTimeout(r, 2500));
       } finally {
-        this.push({ kind: "waking", waking: false });
-        this.wakePromise = null;
+        // one left behind by a switch ends unsaid: another streamer's wake may be running (0.20.0)
+        if (this.wakePromise === wake) {
+          this.push({ kind: "waking", waking: false });
+          this.wakePromise = null;
+        }
       }
     })();
-    return this.wakePromise;
+    this.wakePromise = wake;
+    return wake;
   }
 
   /** A passing cover (AirPlay, a cast) asked for once, the moment its address arrives, and held

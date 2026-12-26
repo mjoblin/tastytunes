@@ -165,3 +165,51 @@ describe("the offer to resume on a streamer's standby", () => {
     expect(offered).not.toContain("One");
   });
 });
+
+describe("play on a sleeping streamer", () => {
+  const asleep = (udn: string) => {
+    FakeSocket.last.up(udn, "NETWORK");
+    return FakeSocket.last;
+  };
+  const wakings = (dm: InstanceType<typeof DeviceManager>) => {
+    const said: boolean[] = [];
+    dm.onPush = (m: PushMessage) => {
+      if (m.kind === "waking") said.push(m.waking);
+    };
+    return said;
+  };
+  const powerOns = (socket: FakeSocket) =>
+    socket.sent.filter(([path, params]) => path === "/system/power" && params?.power === "ON");
+
+  it("wakes it once, however often it is asked", async () => {
+    const dm = new DeviceManager();
+    dm.connect("10.0.0.5");
+    const lounge = asleep("lounge");
+    const said = wakings(dm);
+    void dm.command({ type: "play" }).catch(() => {});
+    void dm.command({ type: "play" }).catch(() => {});
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(powerOns(lounge)).toHaveLength(1);
+    expect(said).toEqual([true, false]);
+  });
+
+  it("wakes the one switched to while the first is still being woken, and says so to its end", async () => {
+    const dm = new DeviceManager();
+    dm.connect("10.0.0.5");
+    asleep("lounge");
+    const said = wakings(dm);
+    void dm.command({ type: "play" }).catch(() => {});
+    await vi.advanceTimersByTimeAsync(5_000);
+    dm.connect("10.0.0.6");
+    expect(said).toEqual([true, false]);
+    const bedroom = asleep("bedroom");
+    void dm.command({ type: "play" }).catch(() => {});
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(powerOns(bedroom)).toHaveLength(1);
+    // the first wake's time is up at 10.5 s; the second's is not
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(said).toEqual([true, false, true]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(said).toEqual([true, false, true, false]);
+  });
+});
