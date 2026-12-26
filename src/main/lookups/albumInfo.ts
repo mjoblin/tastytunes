@@ -79,6 +79,11 @@ export function cachedAlbumInfo(artist: string, album: string): AlbumInfo | null
   return kept && groupAlone(kept) ? undefined : kept;
 }
 
+/** The release group kept for an album, by its notes or by its cover alone, asking nothing; null with
+ *  none. */
+export const knownAlbumGroup = (artist: string, album: string): string | null =>
+  mbIdIn(keptFor(artist, album)?.musicbrainzUrl, "release-group");
+
 /**
  * A COVER NEEDS THE RELEASE GROUP ALONE (0.20.0): which album it is, for the archive to be asked by.
  * Reading that album's notes for it asked Wikidata and Wikipedia with Liner notes off, though

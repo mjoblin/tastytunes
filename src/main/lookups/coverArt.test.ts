@@ -87,9 +87,11 @@ describe("a missing cover", () => {
 
   it("leaves the album's notes unread, for whoever looks to read them without another search", async () => {
     const { fetchCoverArt } = await import("./coverArt");
-    const { cachedAlbumInfo, fetchAlbumInfo } = await import("./albumInfo");
+    const { cachedAlbumInfo, fetchAlbumInfo, knownAlbumGroup } = await import("./albumInfo");
     await settle(fetchCoverArt("A Band", "Record"));
     expect(cachedAlbumInfo("A Band", "Record")).toBeUndefined();
+    // the matcher starts from the group the cover found
+    expect(knownAlbumGroup("A Band", "Record")).toBe(RG);
     asked = [];
     const notes = await settle(fetchAlbumInfo("A Band", "Record", false, true));
     expect(notes).toMatchObject({ genres: ["rock"], summary: "Record is an album." });

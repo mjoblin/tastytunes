@@ -1,5 +1,4 @@
 import { albumCopyOf, copyOfNode, type AlbumCopy, type MediaNode } from "@shared/model";
-import { mbIdIn } from "@shared/mbid";
 import {
   heldByLater,
   keptMatchFor,
@@ -15,7 +14,7 @@ import {
   albumSearchTitle,
   albumTitleKey,
   albumTitleQuery,
-  cachedAlbumInfo,
+  knownAlbumGroup,
   rgRank,
   type MbReleaseGroup,
 } from "./albumInfo";
@@ -423,11 +422,10 @@ export function namedQuery(
   return `(${titles.join(" OR ")}) AND (${artists.join(" OR ")}) AND (tracks:${tracks} OR tracksmedium:${tracks})`;
 }
 
-/** The release group an album's kept notes were read from, asking nothing; null with none. */
+/** The release group an album's kept notes were read from, or its cover, asking nothing; null with
+ *  none. */
 export const notedGroupOf = (album: MediaNode): string | null =>
-  album.artist
-    ? mbIdIn(cachedAlbumInfo(album.artist, album.title)?.musicbrainzUrl, "release-group")
-    : null;
+  album.artist ? knownAlbumGroup(album.artist, album.title) : null;
 
 /**
  * The release groups titled as the album, best first: the copy's own spelling of the title before
