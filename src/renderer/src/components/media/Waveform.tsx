@@ -5,7 +5,9 @@ import { useStore } from "@/store";
 import { playingTrackKey } from "@shared/smoip";
 import { AudioLines } from "lucide-react";
 import { drTone } from "@/lib/drTone";
+import { KEYBOARD_NAV_ATTR } from "@/lib/inputModality";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { keyedValue } from "@/lib/sliderKeys";
 import {
   absentLine,
   type Analysis,
@@ -353,6 +355,11 @@ export function DisplayWaveform({
   );
 }
 
+/** The seek bar's keys, in shares of the track: the steps of the window's own playhead. */
+const SEEK_KEYS = { min: 0, max: 1, step: 0.02 };
+/** The keys at rest this long send their seek. */
+const KEYS_REST_MS = 400;
+
 /**
  * THE PAGE'S SEEK BAR (0.17.0, Display on other screens, step four): Display mode's strip, raised
  * above the page's buttons and grown to a finger's height while they show (display/PageTransport).
@@ -372,6 +379,10 @@ export function DisplayWaveform({
  *   with them, so the bar never shows it at the next touch.
  * - A seek is for the track the finger went down in: one that changed before the lift (the track
  *   ended under the finger, or was skipped elsewhere) sends nothing, never a point in the next.
+ * - FROM THE KEYBOARD (0.20.0): Tab reaches it while it is live, and a slider's keys
+ *   (lib/sliderKeys) move the same mark, one seek once they rest, however many presses or however
+ *   long a hold. As with the window's playhead, only when Tab brought someone there: after a click
+ *   the arrows stay the page's own, the next track and the one before.
  */
 export function PageSeekBar({
   live,
@@ -401,8 +412,10 @@ export function PageSeekBar({
   /** Where the finger is, as a share of the track, while one is down. */
   const [at, setAt] = useState<number | null>(null);
   const finger = useRef<number | null>(null);
-  /** The track playing when the finger went down (playingTrackKey). */
+  /** The track playing when the finger went down, or the first key (playingTrackKey). */
   const fingerOn = useRef("");
+  /** The keys' seek, waiting for them to rest. */
+  const keysRest = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const track = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ready = analysis != null && analysis !== "loading";
@@ -415,9 +428,11 @@ export function PageSeekBar({
   // the buttons gone with a finger still down: its lift would send nothing, and its mark goes
   useEffect(() => {
     if (live) return;
+    clearTimeout(keysRest.current);
     finger.current = null;
     setAt(null);
   }, [live]);
+  useEffect(() => () => clearTimeout(keysRest.current), []);
 
   if (duration == null || duration <= 0) return null;
   const shareAt = (x: number): number | null => {
@@ -426,8 +441,19 @@ export function PageSeekBar({
     return Math.max(0, Math.min(1, (x - r.left) / r.width));
   };
   const letGo = (): void => {
+    clearTimeout(keysRest.current);
     finger.current = null;
     setAt(null);
+  };
+  /** The finger lifted, or the keys at rest, at this share of the track. */
+  const seekThere = (pct: number | null): void => {
+    letGo();
+    if (pct == null || !live) return;
+    if (playingTrackKey(useStore.getState().playState) !== fingerOn.current) return;
+    holdSeek(pct);
+    void onSeek(pct * duration).then((done) => {
+      if (!done) seekHold = null;
+    });
   };
   return (
     <div
@@ -451,10 +477,24 @@ export function PageSeekBar({
         aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(shown * duration)}
         aria-valuetext={fmtTime(shown * duration)}
+        tabIndex={live ? 0 : -1}
         className="relative h-full min-w-0 flex-1 cursor-pointer touch-none"
+        onKeyDown={(e) => {
+          if (!live || finger.current != null || e.metaKey || e.ctrlKey || e.altKey) return;
+          if (!document.documentElement.hasAttribute(KEYBOARD_NAV_ATTR)) return;
+          const next = keyedValue(e.key, shown, SEEK_KEYS);
+          if (next == null) return;
+          // used here, so not the page's own arrow too (display/PageTransport keyVerb)
+          e.preventDefault();
+          if (at == null) fingerOn.current = playingTrackKey(useStore.getState().playState);
+          setAt(next);
+          clearTimeout(keysRest.current);
+          keysRest.current = setTimeout(() => seekThere(next), KEYS_REST_MS);
+        }}
         onPointerDown={(e) => {
           if (!live) return;
           if (e.pointerType === "mouse" && e.button !== 0) return;
+          clearTimeout(keysRest.current);
           e.currentTarget.setPointerCapture(e.pointerId);
           finger.current = e.pointerId;
           fingerOn.current = playingTrackKey(useStore.getState().playState);
@@ -465,14 +505,7 @@ export function PageSeekBar({
         }}
         onPointerUp={(e) => {
           if (finger.current !== e.pointerId) return;
-          const pct = shareAt(e.clientX) ?? at;
-          letGo();
-          if (pct == null || !live) return;
-          if (playingTrackKey(useStore.getState().playState) !== fingerOn.current) return;
-          holdSeek(pct);
-          void onSeek(pct * duration).then((done) => {
-            if (!done) seekHold = null;
-          });
+          seekThere(shareAt(e.clientX) ?? at);
         }}
         onPointerCancel={letGo}
         onLostPointerCapture={(e) => {
