@@ -437,6 +437,7 @@ export class DeviceManager {
   shutdown(): void {
     // the counts still running are written before the app goes
     this.repeats.flush(Date.now());
+    this.fader.finish();
     this.sleeper.stop();
     this.socket?.close();
     this.socket = null;

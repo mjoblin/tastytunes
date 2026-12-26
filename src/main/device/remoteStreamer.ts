@@ -256,6 +256,7 @@ export class RemoteStreamer {
   }
 
   close(): void {
+    this.fader.finish();
     this.sleeper.stop();
     this.presetLevel.cancel();
     this.socket.close();
@@ -375,6 +376,14 @@ export class RemoteStreamers {
       clearInterval(this.sweeper);
       this.sweeper = null;
     }
+  }
+
+  /** The app is quitting: every connection closes, a sleep timer's with it. */
+  shutdown(): void {
+    for (const remote of this.open.values()) remote.close();
+    this.open.clear();
+    if (this.sweeper) clearInterval(this.sweeper);
+    this.sweeper = null;
   }
 }
 

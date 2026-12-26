@@ -278,6 +278,7 @@ if (!gotLock) {
   app.on("will-quit", () => {
     globalShortcut.unregisterAll();
     mcpBridge.stop();
+    remoteStreamers.shutdown();
     deviceManager.shutdown();
     stopDemoStreamer();
     flushLookupCaches();

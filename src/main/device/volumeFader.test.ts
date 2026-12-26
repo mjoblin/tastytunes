@@ -128,3 +128,55 @@ describe("a fade-out still waiting to begin", () => {
     expect(r.fader.stopTakingRestore()).toBeNull();
   });
 });
+
+describe("a connection that closes while a fade runs", () => {
+  it("leaves the streamer at the level a fade-out was to put back", () => {
+    const r = rig(40);
+    r.fader.armFadeOut(61_000);
+    vi.advanceTimersByTime(50_500);
+    expect(r.streamer.level).toBeLessThan(10);
+    r.fader.finish();
+    // set as it is asked, with nothing to wait for, and no step after it
+    expect(r.streamer.level).toBe(40);
+    vi.advanceTimersByTime(60_000);
+    expect(r.wrote.at(-1)).toBe(40);
+  });
+
+  it("leaves it at the level a fade-in was going up to", async () => {
+    const r = rig(1);
+    const over = r.fader.fadeInTo(40);
+    vi.advanceTimersByTime(10_500);
+    expect(r.streamer.level).toBeLessThan(10);
+    r.fader.finish();
+    expect(r.streamer.level).toBe(40);
+    vi.advanceTimersByTime(60_000);
+    expect(r.wrote.at(-1)).toBe(40);
+    await over;
+  });
+
+  it("sets nothing with no fade running: one waiting to begin, one done, one a person ended", async () => {
+    const waiting = rig(40);
+    waiting.fader.armFadeOut(600_000);
+    waiting.fader.finish();
+    vi.advanceTimersByTime(600_000);
+    expect(waiting.wrote).toEqual([]);
+
+    const done = rig(1);
+    void done.fader.fadeInTo(40);
+    vi.advanceTimersByTime(61_000);
+    const steps = done.wrote.length;
+    done.set(25);
+    vi.advanceTimersByTime(REPORT_MS);
+    done.fader.finish();
+    expect(done.wrote).toHaveLength(steps);
+
+    const ended = rig(1);
+    const over = ended.fader.fadeInTo(40);
+    vi.advanceTimersByTime(30_500);
+    ended.set(8);
+    vi.advanceTimersByTime(REPORT_MS);
+    ended.fader.finish();
+    expect(ended.streamer.level).toBe(8);
+    await over;
+  });
+});

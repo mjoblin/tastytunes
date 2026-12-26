@@ -213,3 +213,29 @@ describe("play on a sleeping streamer", () => {
     expect(said).toEqual([true, false, true, false]);
   });
 });
+
+describe("quitting in the last minute of a sleep timer", () => {
+  it("puts the level back before the connection closes", async () => {
+    const dm = inTheLounge();
+    const lounge = FakeSocket.last;
+    lounge.hear("/zone/state", {
+      source: "MEDIA_PLAYER",
+      power: true,
+      pre_amp_mode: true,
+      volume_percent: 40,
+    });
+    dm.setSleep({
+      action: "pause",
+      minutes: 15,
+      firesAt: Date.now() + 15 * MIN,
+      trackKey: null,
+    });
+    await vi.advanceTimersByTimeAsync(15 * MIN - 10_000);
+    const levels = () =>
+      lounge.sent.flatMap(([path, p]) => (path === "/zone/state" ? [p?.volume_percent] : []));
+    expect(levels().at(-1)).toBeLessThan(10);
+    dm.shutdown();
+    expect(levels().at(-1)).toBe(40);
+    expect(lounge.open).toBe(false);
+  });
+});

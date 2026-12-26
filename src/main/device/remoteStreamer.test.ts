@@ -49,7 +49,7 @@ vi.mock("./smoipHttp", () => ({
   getPowerSpec: () => Promise.resolve(null),
   getPresets: () => Promise.resolve(null),
 }));
-const { RemoteStreamer } = await import("./remoteStreamer");
+const { RemoteStreamer, RemoteStreamers } = await import("./remoteStreamer");
 
 /** A connection to a streamer that is on and playing at 40. */
 const connected = () => {
@@ -89,5 +89,32 @@ describe("a connection open from before the computer slept", () => {
     void remote.ready().then((is) => (ready = is));
     await vi.advanceTimersByTimeAsync(0);
     expect(ready).toBe(true);
+  });
+});
+
+describe("the app quitting", () => {
+  it("closes every connection, one with a sleep timer too, its level put back first", async () => {
+    const pool = new RemoteStreamers();
+    const remote = pool.get("10.0.0.9");
+    const socket = FakeSocket.last;
+    socket.up();
+    socket.hear("/system/power", { power: "ON" });
+    socket.hear("/zone/state", {
+      source: "MEDIA_PLAYER",
+      power: true,
+      pre_amp_mode: true,
+      volume_percent: 40,
+    });
+    remote.setSleep({
+      action: "pause",
+      minutes: 15,
+      firesAt: Date.now() + 15 * 60_000,
+      trackKey: null,
+    });
+    await vi.advanceTimersByTimeAsync(15 * 60_000 - 10_000);
+    expect(socket.sent.at(-1)).not.toEqual(["/zone/state", { volume_percent: 40 }]);
+    pool.shutdown();
+    expect(socket.sent.at(-1)).toEqual(["/zone/state", { volume_percent: 40 }]);
+    expect(socket.open).toBe(false);
   });
 });

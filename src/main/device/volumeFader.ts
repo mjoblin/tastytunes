@@ -30,6 +30,8 @@ export class VolumeFader {
   private fadeStartTimeout: NodeJS.Timeout | null = null;
   /** The level to put back after a sleep fade's action fires (null = no fade ran). */
   private fadeRestore: number | null = null;
+  /** The level a running fade-in is on its way to. */
+  private fadeTarget: number | null = null;
   /** True while the fade engine itself is writing volume — its own commands must not cancel it. */
   private fadeWriting = false;
   /** The levels the running fade wrote and hasn't heard back, oldest first. */
@@ -98,6 +100,18 @@ export class VolumeFader {
     return level;
   }
 
+  /**
+   * THE CONNECTION IS CLOSING UNDER A FADE (0.20.0; the app quits, or another takes over): the level
+   * it was to end at goes out at once, the one a fade-out puts back or the one a fade-in goes up to.
+   * Closed without it, the streamer stayed at whatever step the fade had come to. The write is on
+   * its way when this returns, so nothing has to wait for it.
+   */
+  finish(): void {
+    const target = this.fadeTarget;
+    const level = this.stopTakingRestore() ?? target;
+    if (level != null && this.deps.connected()) void this.fadeVolumeWrite(level).catch(() => {});
+  }
+
   async fadeVolumeWrite(percent: number): Promise<void> {
     this.fadeWriting = true;
     try {
@@ -110,6 +124,7 @@ export class VolumeFader {
   private endRamp(): void {
     if (this.fadeTick) clearInterval(this.fadeTick);
     this.fadeTick = null;
+    this.fadeTarget = null;
     this.rampOver?.();
     this.rampOver = null;
   }
@@ -147,7 +162,9 @@ export class VolumeFader {
   /** A wake schedule's fade-in: ramp from the pre-set low level (FADE_FLOOR) up to `target`. */
   async fadeInTo(target: number): Promise<void> {
     this.fadeRestore = null;
-    await this.rampVolume(target, this.fadeMs(), [FADE_FLOOR]);
+    const over = this.rampVolume(target, this.fadeMs(), [FADE_FLOOR]);
+    if (this.fadeTick) this.fadeTarget = target;
+    await over;
   }
 
   /**
