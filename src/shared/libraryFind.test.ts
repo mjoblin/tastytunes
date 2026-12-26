@@ -70,6 +70,19 @@ describe("finding in the library", () => {
     ]);
   });
 
+  it("counts an album two libraries hold once, as the albums under the artist list it", () => {
+    const copies = [
+      album("Wish", "The Cure"),
+      album("Wish", "The Cure"),
+      album("Faith", "The Cure"),
+    ];
+    const songs = [track("Lost", "The Cure", "Wish"), track("Lost", "The Cure", "Wish")];
+    const artists = [{ ...artist("The Cure"), albums: copies, tracks: songs }];
+    const found = findInLibrary({ artists, albums: copies, tracks: songs }, "cure");
+    expect(found.albums).toHaveLength(2);
+    expect(found.artists[0]).toMatchObject({ albums: 2, tracks: 1 });
+  });
+
   it("searches the libraries laid out once, an artist with nothing of theirs left out", () => {
     const pools = [
       {

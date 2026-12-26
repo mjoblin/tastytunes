@@ -18,7 +18,7 @@ export interface LibraryFound {
 }
 
 /** An artist found: the picture the libraries have of them (a real one, else a cover), and how many
- *  albums and tracks. */
+ *  albums and tracks, a second copy counted no more than it is listed. */
 export interface FoundArtist {
   key: string;
   name: string;
@@ -27,12 +27,15 @@ export interface FoundArtist {
   tracks: number;
 }
 
+/** The names an album is listed once by. */
+const albumNames = (a: MediaNode): string => `${nameKey(a.title)}|${nameKey(a.artist)}`;
+
 const foundArtist = (g: ArtistGroup): FoundArtist => ({
   key: g.key,
   name: g.name,
   artUrl: g.own ?? g.cover,
-  albums: g.albums.length,
-  tracks: g.tracks.length,
+  albums: new Set(g.albums.map(albumNames)).size,
+  tracks: new Set(g.tracks.map(trackNames)).size,
 });
 
 /** How close a name is to what is typed: 0 it starts with it, 1 a word of it does, 2 otherwise. */
@@ -127,7 +130,7 @@ export function findInLibrary(library: Searched, typed: string, max = 5): Librar
       }))
       .sort((x, y) => x.c - y.c || byName.compare(x.a.title, y.a.title))
       .map((x) => x.a),
-    (a) => `${nameKey(a.title)}|${nameKey(a.artist)}`,
+    albumNames,
     max,
   );
   // A TRACK BY ITS TITLE, OR ITS TITLE AND ITS ARTIST TOGETHER ("alone cure"), never by its artist
