@@ -36,6 +36,7 @@ import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
 import { PageAlbumPlay } from "./PageAlbumPlay";
+import { PageHeart } from "./PageHeart";
 import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
@@ -163,7 +164,7 @@ function TrackHead({
           }
         />
       </div>
-      <div className="flex flex-col gap-1.5 min-w-0">
+      <div className="flex flex-1 flex-col gap-1.5 min-w-0">
         <div className={LINER_TITLE}>{subject.title}</div>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
@@ -176,6 +177,9 @@ function TrackHead({
         )}
         {links}
       </div>
+      {/* a second screen's heart, at the end of the head whether the track plays or is held (the
+          window's is beside the song in its playback bar, always there); renders nothing here */}
+      {subject.playing ? <PageHeart of="playing" /> : track && <PageHeart of={track} />}
     </div>
   );
 }

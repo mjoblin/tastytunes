@@ -29,6 +29,7 @@ import {
 } from "./pagePress";
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
+import { HeartBeside } from "./PageHeartDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
 import { ListPanel, askListTab, listTabs, PresetsIcon } from "./PageList";
@@ -512,6 +513,7 @@ export function PageTransport({
                     keptBottom && "justify-center max-[744px]:basis-full",
                   )}
                 >
+                  {!keptBottom && <HeartBeside />}
                   <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
                     <SkipBack size={24} fill="currentColor" />
                   </Disc>
@@ -537,7 +539,10 @@ export function PageTransport({
                   <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
                     <SkipForward size={24} fill="currentColor" />
                   </Disc>
+                  {!keptBottom && <HeartBeside room />}
                 </div>
+                {/* kept to the bottom, the third column has the room for it, the first the volume */}
+                {keptBottom && <HeartBeside className="justify-self-start max-[744px]:order-3" />}
                 {phone ? (
                   // A PHONE HELD UPRIGHT (0.18.0): under the transport, one row at the controls
                   // bar's size, minus, the level and plus a capsule (display/PageVolume), every

@@ -43,6 +43,9 @@ export interface Follow {
   /** The volume, on a line of its own (display/control hearVolume), at every connection and when
    *  it changes. */
   volume?(volume: DisplayControl["volume"]): void;
+  /** The library's favorites, on a line of their own (display/control hearHearts), at every
+   *  connection and when they change. */
+  hearts?(hearts: DisplayControl["hearts"]): void;
   /** The app stored the analysis under this key (a track the page asked about). */
   measured?(contentKey: string): void;
   /** Whether the app is heard: false after LOST_MS of silence, true at the next word. */
@@ -97,6 +100,10 @@ export function followApp(follow: Follow): () => void {
     live.addEventListener("volume", (e: MessageEvent<string>) => {
       hear();
       follow.volume?.(JSON.parse(e.data) as DisplayControl["volume"]);
+    });
+    live.addEventListener("hearts", (e: MessageEvent<string>) => {
+      hear();
+      follow.hearts?.(JSON.parse(e.data) as DisplayControl["hearts"]);
     });
     live.addEventListener("measured", (e: MessageEvent<string>) => {
       hear();

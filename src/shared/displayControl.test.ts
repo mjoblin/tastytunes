@@ -220,12 +220,15 @@ describe("each verb's rules", () => {
     station: "ab-12",
     source: "TV",
     count: 3,
+    heart: { kind: "album", server: "s", id: "a", title: "made up" },
     touch: true,
   };
   const taken = {
     seek: { secs: 12.5 },
     volumeUp: { count: 3 },
     volumeDown: { count: 3 },
+    favorite: { heart: { kind: "album", server: "s", id: "a" } },
+    unfavorite: { heart: { kind: "album", server: "s", id: "a" } },
     playQueue: { id: 7 },
     playPreset: { id: 7 },
     playAlbum: { album: { server: "s", id: "a", from: 2 } },
@@ -253,6 +256,19 @@ describe("each verb's rules", () => {
     expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
     expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
     expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: 7 })).toBeNull();
+    for (const heart of [
+      "a",
+      null,
+      { playing: "" },
+      { playing: "a\nb" },
+      { kind: "artist", server: "s", id: "a" },
+      { kind: "track", server: "s" },
+    ])
+      expect(DISPLAY_VERB_RULES.favorite.takes({ heart }), JSON.stringify(heart)).toBeNull();
+    // what plays, by its key alone
+    expect(DISPLAY_VERB_RULES.unfavorite.takes({ heart: { playing: "k", id: "a" } })).toEqual({
+      heart: { playing: "k" },
+    });
     for (const source of [7, "", "T\nV", "a".repeat(65)])
       expect(DISPLAY_VERB_RULES.switchSource.takes({ source }), String(source)).toBeNull();
   });
@@ -277,6 +293,8 @@ describe("each verb's rules", () => {
       "seek",
       "shuffle",
       "repeat",
+      "favorite",
+      "unfavorite",
       "playQueue",
     ]);
   });

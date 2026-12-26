@@ -2,7 +2,23 @@ import { useEffect, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { playingIsAlbum, type TrackOnCopy } from "@shared/model";
 import { useAlbumPlayHere, type AlbumPlayHeard } from "@/lib/pageAlbumPlay";
+import { useHeartsHere } from "@/lib/pageHeart";
 import { useStore } from "@/store";
+import { PageHeart } from "./PageHeart";
+
+/** A second screen's verbs for an album, under its cover: Play where the app lets it start music, and
+ *  the heart where it lets it control. Nothing, and no room kept, where it may do neither. */
+export function PageAlbumVerbs({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
+  const play = useAlbumPlayHere();
+  const hearts = useHeartsHere();
+  if (!play && !hearts) return null;
+  return (
+    <div className="flex items-start gap-2.5" data-liner-page-verbs>
+      <PageAlbumPlay copy={copy} />
+      <PageHeart of={copy.album} />
+    </div>
+  );
+}
 
 /** How long a Play the app took waits for its album to play before it says it didn't: the
  *  streamer's wake, the server's browse and the queue's write come after the app's "done". */

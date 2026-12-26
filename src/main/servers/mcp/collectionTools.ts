@@ -4,7 +4,9 @@ import {
   favoriteKey,
   heartOf,
   heartPeersFrom,
+  nodeFavorite,
   type Favorite,
+  type FavoriteMedia,
   LARGE_QUEUE_TRACKS,
   type PlaylistItem,
 } from "@shared/model";
@@ -466,20 +468,11 @@ export function collectionTools(ctx: ToolContext): Record<string, ToolImpl> {
             return err(
               `No album or track '${a.object_id}' in that server's index. Use list_albums or list_tracks.`,
             );
-          const media: Favorite = {
-            kind: node.isContainer ? "album" : "track",
+          const media: FavoriteMedia = {
+            ...nodeFavorite(node),
             addedAt: Date.now(),
-            title: node.title,
-            artist: node.artist,
-            album: node.isContainer ? null : node.album,
-            artUrl: node.artUrl,
             serverUdn: pool.udn,
             serverName: pool.serverName,
-            objectId: node.id,
-            titlePath: node.titlePath ?? null,
-            durationSecs: node.isContainer ? null : node.durationSecs,
-            rate: node.format?.rate ?? null,
-            bits: node.format?.bits ?? null,
           };
           const favorites = dm.snapshot().favorites;
           if (heartOf(media, favorites, heartPeersFrom(indexPools())(media)))

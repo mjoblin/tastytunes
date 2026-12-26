@@ -27,7 +27,7 @@ export function pageOffer<T>(): {
       for (const l of heard) l();
     },
     useHere(): T | null {
-      return useSyncExternalStore(subscribe, now);
+      return useSyncExternalStore(subscribe, now, now);
     },
   };
 }

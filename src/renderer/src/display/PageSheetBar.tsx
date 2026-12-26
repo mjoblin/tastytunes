@@ -3,6 +3,7 @@ import { useStore } from "@/store";
 import { useControl, useVolume } from "./control";
 import { useLocked, useSheetBarSetting } from "./controlSettings";
 import { Disc, MuteDisc } from "./pagePress";
+import { PageHeartDisc } from "./PageHeartDisc";
 import { PageBarNow } from "./PageBarNow";
 import { VolumeCapsule } from "./PageVolume";
 import { useAbilities } from "./PageTransport";
@@ -11,7 +12,7 @@ import { barShows, useBarRoom } from "./sheetBar";
 
 /**
  * The bar along the foot of Liner Notes, the Library and Radio on a second screen (display/sheetBar):
- * what plays at the start (PageBarNow, the way to its album), previous, play or pause and next in the middle, and the volume with
+ * what plays at the start (PageBarNow, the way to its album) and its heart, previous, play or pause and next in the middle, and the volume with
  * mute at the end, each the display's own disc at a bar's size and on the same rules (a disc the
  * source can't use now dimmed in its place, Stop in pause's place for a station, the volume only
  * where the streamer has one to change and its switch is on). A press the app didn't do is said over
@@ -36,8 +37,9 @@ export function PageSheetBar(): React.JSX.Element | null {
       // its content sat high; the column over it keeps none while the bar shows (PageLiner)
       className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-4 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
     >
-      <div className="flex min-w-0">
+      <div className="flex min-w-0 items-center gap-2">
         <PageBarNow />
+        <PageHeartDisc />
       </div>
       <div className="flex items-center gap-[var(--bar-gap,8px)]">
         <Disc verb="previous" label="Previous" size="bar" disabled={!can.canPrev}>

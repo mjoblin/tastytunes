@@ -16,6 +16,7 @@ import {
   QUEUE_BEFORE,
   VOLUME_COUNT_MAX,
   type DisplayControl,
+  type DisplayHeartAsk,
   type DisplayVerb,
 } from "@shared/displayControl";
 import {
@@ -116,6 +117,7 @@ async function rig(
     station?: string;
     source?: string;
     count?: number;
+    heart?: DisplayHeartAsk;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -204,7 +206,7 @@ async function rig(
       screen,
       name,
       verb,
-      { id, secs, playlist, minutes, album, favorite, station, source, count },
+      { id, secs, playlist, minutes, album, favorite, station, source, count, heart },
     ) => {
       steered.push({
         screen,
@@ -219,6 +221,7 @@ async function rig(
         ...(station !== undefined ? { station } : {}),
         ...(source !== undefined ? { source } : {}),
         ...(count !== undefined ? { count } : {}),
+        ...(heart !== undefined ? { heart } : {}),
       });
       return { done: true };
     },
@@ -278,6 +281,7 @@ async function rig(
       station?: unknown;
       source?: unknown;
       count?: unknown;
+      heart?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -302,6 +306,7 @@ async function rig(
         ...("station" in opts ? { station: opts.station } : {}),
         ...("source" in opts ? { source: opts.source } : {}),
         ...("count" in opts ? { count: opts.count } : {}),
+        ...("heart" in opts ? { heart: opts.heart } : {}),
       }),
     });
   /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
@@ -721,6 +726,20 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
+  it("takes a heart with what it is for, and no other verb with one", async () => {
+    const { steer, steered } = await rig();
+    const album = { kind: "album", server: "nas", id: "al1" } as const;
+    expect((await steer("favorite", { heart: album })).status).toBe(200);
+    expect((await steer("unfavorite", { heart: { playing: "track:song" } })).status).toBe(200);
+    expect((await steer("favorite")).status).toBe(400);
+    expect((await steer("next", { heart: album })).status).toBe(200);
+    expect(steered.map((x) => [x.verb, x.heart])).toEqual([
+      ["favorite", album],
+      ["unfavorite", { playing: "track:song" }],
+      ["next", undefined],
+    ]);
+  });
+
   it("caps one screen's commands, and its volume posts by a budget of their own, up and down alike", async () => {
     const { steer, steered } = await rig();
     for (let i = 0; i < VOLUME_RATE.count; i++)
@@ -899,6 +918,31 @@ describe("Display on other screens' server", () => {
     server.pushControl();
     await new Promise((r) => setTimeout(r, 50));
     expect(opened.more().length).toBe(sent);
+  });
+
+  it("sends the library's hearts on a line of their own, again only for another list", async () => {
+    const { live, control, server } = await rig();
+    const at = (hearts: readonly string[] | null): DisplayControl => ({
+      ...control.now,
+      heart: { key: "track:song", on: false },
+      hearts,
+    });
+    const first = ["nas|al1"];
+    control.now = at(first);
+    const opened = await live(`${cookie}; tt_screen=${SCREEN}`);
+    await vi.waitFor(() => expect(opened.more()).toContain('event: hearts\ndata: ["nas|al1"]\n\n'));
+    // what plays' heart is the control line's, which carries no list
+    expect(opened.more()).toMatch(/event: control\ndata: \{[^\n]*"heart":\{"key":"track:song"/);
+    expect(opened.more()).not.toMatch(/event: control\ndata: [^\n]*"hearts"/);
+    const sent = opened.more().length;
+    control.now = at(first);
+    server.pushControl();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opened.more().length).toBe(sent);
+    // a screen no longer allowed is left with none
+    control.now = { ...at(null), heart: null };
+    server.pushControl();
+    await vi.waitFor(() => expect(opened.more()).toContain("event: hearts\ndata: null\n\n"));
   });
 
   it("tells an open screen of the sleep timer as it is armed", async () => {

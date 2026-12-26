@@ -13,6 +13,7 @@ import {
   type DisplayControlAnswer,
   type DisplayScreen,
   type DisplayVerb,
+  type DisplayHeartAsk,
   type DisplayVerbArgs,
   type PowerFacts,
 } from "@shared/displayControl";
@@ -26,6 +27,7 @@ import {
   albumStart,
   favoriteKey,
   playlistTotalSecs,
+  nodeFavorite,
   queuedFavorite,
   type AppSettings,
   type Favorite,
@@ -68,6 +70,8 @@ import { poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
+import { carriedHeart, libraryHearts, libraryNode, madeNow } from "../media/hearts";
+import { playingHeart, type PlayingHeart } from "@shared/playingHeart";
 import { actOnFavorite } from "../media/favoriteAct";
 import { announceAsk } from "./askNotice";
 
@@ -270,8 +274,8 @@ function favoritesHere(): DisplayControl["favorites"] {
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there
  *  (the next of its copies from the playing row on) and else played now. A media favorite is found
- *  by the one rule (media/favoriteAct: its own copy, else by content), the heart itself never
- *  changed from a screen; a large album's ask is taken as no, as an album from Liner Notes is. */
+ *  by the one rule (media/favoriteAct: its own copy, else by content); a large album's ask is taken
+ *  as no, as an album from Liner Notes is. */
 async function playFavoriteHere(fav: Favorite): Promise<void> {
   if (fav.kind === "station") {
     await deviceManager.command({
@@ -279,6 +283,7 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
       url: fav.url,
       name: fav.name,
       art: fav.favicon,
+      directoryId: fav.radioBrowserUuid,
     });
     return;
   }
@@ -296,6 +301,44 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
   const got = await actOnFavorite(streamerPlayer(), fav, { kind: "play" });
   if (got.result === "missing" || got.result === "no-server")
     throw new Error("not found on any media server");
+}
+
+/** The heart of what plays, by the window's own rule (shared/playingHeart), or null where there is
+ *  nothing to make a favorite of. */
+function heartHere(): PlayingHeart | null {
+  const v = deviceManager.streamerNow;
+  return playingHeart({
+    playState: v.playState ?? null,
+    nowPlaying: v.nowPlaying ?? null,
+    favorites: getFavorites(),
+    started: deviceManager.startedStation,
+    carried: carriedHeart,
+  });
+}
+
+/** What a screen's heart is for, as the app knows it: its name, the favorite it already is, and
+ *  what one would be made of; null for what no longer plays (the track changed under the tap) and
+ *  for an album or a track the library doesn't have. Nothing of it is the page's word. */
+function heartAsked(ask: DisplayHeartAsk): {
+  name: string;
+  favorite: Favorite | null;
+  make: Parameters<typeof madeNow>[0] | null;
+} | null {
+  if ("playing" in ask) {
+    const h = heartHere();
+    if (h?.key !== ask.playing) return null;
+    const of = h.make ?? h.favorite;
+    return {
+      name: of == null ? "?" : of.kind === "station" ? of.name : of.title,
+      favorite: h.favorite,
+      make: h.make,
+    };
+  }
+  const node = libraryNode(ask.kind, ask.server, ask.id);
+  // a track needs its artist to be found again by, as in the window (lib/mediaRef refToFavorite)
+  if (!node || (ask.kind === "track" && !node.artist)) return null;
+  const make = nodeFavorite(node);
+  return { name: node.title, favorite: carriedHeart(make), make };
 }
 
 /** The stations a directory answer handed a screen (0.18.0, a second screen's Radio), by their id
@@ -364,6 +407,8 @@ function controlFor(screen: string | null): DisplayControl {
       state,
       volume: null,
       next: null,
+      heart: null,
+      hearts: null,
       queue: null,
       modes: null,
       presets: null,
@@ -376,11 +421,14 @@ function controlFor(screen: string | null): DisplayControl {
       code,
     };
   const starts = s.displayControlPresets;
+  const heart = heartHere();
   return {
     state,
     code,
     volume: s.displayControlVolume ? volumeHere() : null,
     next: nextInQueue(),
+    heart: heart && { key: heart.key, on: heart.favorite != null },
+    hearts: libraryHearts(),
     queue: queueHere(),
     modes: modesHere(),
     presets: starts ? presetsHere() : null,
@@ -467,7 +515,7 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite, station, source, count }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite, station, source, count, heart }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -508,6 +556,21 @@ function steer(
       return { refused: "nothing" };
     log(`${verb} from ${name}`);
     deviceManager.fire({ type: "setMute", mute });
+    return { done: true };
+  }
+  // THE HEART (0.20.0): made a favorite or taken off them, never a toggle, so a screen a moment
+  // behind can't do the other; asked for what already is, nothing to do. Through the app's own
+  // favorites, so every window and screen hears it, and ListenBrainz where that is on
+  if (verb === "favorite" || verb === "unfavorite") {
+    const of = heart ? heartAsked(heart) : null;
+    const gone = verb === "unfavorite" ? (of?.favorite ?? null) : null;
+    const made = verb === "favorite" && !of?.favorite ? (of?.make ?? null) : null;
+    log(
+      `${verb} ${of?.name ?? "?"} from ${name}: ${made ? "favoriteAdd" : gone ? "favoriteRemove" : of ? "nothing to do" : "nothing to do (not what plays, or not in the library)"}`,
+    );
+    if (made) deviceManager.collections.favoriteAdd(madeNow(made));
+    else if (gone) deviceManager.collections.favoriteRemove(favoriteKey(gone));
+    else return { refused: "nothing" };
     return { done: true };
   }
   // a track already in the queue: view and select, nothing edited; parked while another source
@@ -603,7 +666,13 @@ function steer(
     log(`station ${st ? st.name : (station ?? "?")} from ${name}: ${why ?? "streamRadio"}`);
     if (why || !st) return { refused: "nothing" };
     void deviceManager
-      .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
+      .command({
+        type: "streamRadio",
+        url: st.url,
+        name: st.name,
+        art: st.favicon,
+        directoryId: station,
+      })
       .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
     return { done: true };
   }

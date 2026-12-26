@@ -36,12 +36,15 @@ export interface PlayableStation {
  * that show their own pending state (the Radio screen's "tuning in…").
  */
 export async function playStation(station: PlayableStation): Promise<boolean> {
+  // radio-browser uses the URL as the uuid for hand-entered stations
+  const directoryId = station.uuid && station.uuid !== station.url ? station.uuid : null;
   try {
     await tt.command({
       type: "streamRadio",
       url: station.url,
       name: station.name,
       art: station.favicon,
+      directoryId,
     });
   } catch {
     return false;
@@ -54,8 +57,7 @@ export async function playStation(station: PlayableStation): Promise<boolean> {
     url: station.url,
     name: station.name,
     favicon: station.favicon,
-    // radio-browser uses the URL as the uuid for hand-entered stations
-    radioBrowserUuid: station.uuid && station.uuid !== station.url ? station.uuid : null,
+    radioBrowserUuid: directoryId,
   });
   return true;
 }

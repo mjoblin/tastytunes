@@ -9,6 +9,7 @@ import type { AlbumReleaseRef } from "@shared/model";
 import { modalHasKeyboard } from "@/lib/keyboardOwner";
 import type { DisplayScreens } from "@shared/displayControl";
 import type { DisplayStatus, MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
+import type { StartedStation } from "@shared/playingHeart";
 import type {
   AppSettings,
   ConnectionState,
@@ -174,12 +175,7 @@ export type LibraryTarget = LibraryNodeTarget | LibraryArtistTarget;
 
 /** The station most recently streamed BY THIS APP this session — the only way
  *  Now Playing can heart a radio stream (play_state carries no URL). */
-export interface LastStation {
-  url: string;
-  name: string;
-  favicon: string | null;
-  radioBrowserUuid: string | null;
-}
+export type LastStation = StartedStation;
 
 /** The album being played, analyzed while it plays (lib/albumOnPlay): told by its queue entry's
  *  album and artist, as the playing album is; the track being measured counted from 1, and how

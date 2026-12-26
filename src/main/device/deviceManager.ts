@@ -3,6 +3,7 @@
 
 import { webContents, type WebContents } from "electron";
 import { type PushMessage, type Snapshot, type StreamerCommand } from "@shared/ipc";
+import type { StartedStation } from "@shared/playingHeart";
 import {
   type ConnectionState,
   type DiscoveredDevice,
@@ -794,6 +795,12 @@ export class DeviceManager {
       }
       case "streamRadio":
         await smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        this.started = {
+          url: cmd.url,
+          name: cmd.name,
+          favicon: cmd.art ?? null,
+          radioBrowserUuid: cmd.directoryId ?? null,
+        };
         // the logo the app showed for it, which the streamer takes no part of
         return this.keepLogos(withLogo(getSettings().stationLogos, cmd.name, cmd.art));
       case "zoneSavePreset":
@@ -1201,6 +1208,13 @@ export class DeviceManager {
 
   get streamerNow(): Readonly<StreamerCache> {
     return this.cache;
+  }
+
+  /** The station last started by the app, from any of its surfaces: what a second screen's heart
+   *  makes a favorite of (shared/playingHeart), since play_state never carries the address. */
+  private started: StartedStation | null = null;
+  get startedStation(): StartedStation | null {
+    return this.started;
   }
 
   /** Live activation state, for the boot snapshot. */

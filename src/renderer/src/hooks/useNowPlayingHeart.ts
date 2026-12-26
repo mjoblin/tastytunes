@@ -1,9 +1,8 @@
-import { favoriteKey, type FavoriteMedia } from "@shared/model";
+import { favoriteKey } from "@shared/model";
+import { playingHeart } from "@shared/playingHeart";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
-import { deriveNowPlaying } from "@/lib/format";
-import { nameKey } from "@shared/keys";
+import { heartOfItem, toggleFavorite } from "@/lib/favorites";
 
 export interface NowPlayingHeart {
   /** Already a favorite — the filled state. */
@@ -15,16 +14,10 @@ export interface NowPlayingHeart {
 
 /**
  * Content-only favoriting of whatever is playing, shared by every surface that
- * shows a now-playing heart (the Now Playing screen, the tray panel).
- *
- * The rules it encodes, which is why it's a hook and not two copies:
- * - A TRACK needs title + artist. play_state carries no object id for what the
- *   streamer is playing, so the favorite is content-shaped and gets resolved
- *   back to a server when it's acted on.
- * - A STATION needs a URL to replay, and play_state never carries one. So a
- *   stream is hearteable only when TastyTunes started it this session
- *   (`lastStation`) or it's already a favorite — in which case the heart is
- *   there to UN-heart it. That asymmetry is the whole subtlety here.
+ * shows a now-playing heart (the Now Playing screen, the playback bar, the tray
+ * panel). What may be hearted is shared/playingHeart's one rule, a second
+ * screen's too; the window's own part is its undo (toggleFavorite) and the
+ * station it last started (`lastStation`).
  */
 export function useNowPlayingHeart(): NowPlayingHeart {
   const playState = useStore((s) => s.playState);
@@ -32,52 +25,21 @@ export function useNowPlayingHeart(): NowPlayingHeart {
   const favorites = useStore((s) => s.favorites);
   const lastStation = useStore((s) => s.lastStation);
 
-  const meta = deriveNowPlaying(playState, nowPlaying);
-  const md = playState?.metadata;
-
-  const stationName = meta.isRadio ? ((md?.station ?? md?.name)?.trim() ?? null) : null;
-  const stationFav = stationName
-    ? (favorites.find((f) => f.kind === "station" && nameKey(f.name) === nameKey(stationName)) ??
-      null)
-    : null;
-  const lastMatches =
-    stationName != null &&
-    lastStation != null &&
-    nameKey(lastStation.name) === nameKey(stationName);
-
-  const trackFav: Omit<FavoriteMedia, "addedAt"> | null = meta.track?.artist
-    ? {
-        kind: "track",
-        title: meta.track.title,
-        artist: meta.track.artist,
-        album: meta.track.album,
-        artUrl: meta.artUrl ?? null,
-        serverUdn: null,
-        serverName: null,
-        objectId: null,
-        titlePath: null,
-        durationSecs: md?.duration ?? null,
-        // which copy is playing (0.13.0): a heart is per copy
-        rate: md?.sample_rate ?? null,
-        bits: md?.bit_depth ?? null,
-      }
-    : null;
+  const heart = playingHeart({
+    playState,
+    nowPlaying,
+    favorites,
+    started: lastStation,
+    carried: (item) => heartOfItem(item, favorites),
+  });
 
   return {
-    active: trackFav ? isFavorited(trackFav, favorites) : stationFav != null,
-    available: trackFav != null || stationFav != null || lastMatches,
+    active: heart?.favorite != null,
+    available: heart != null,
     toggle(): void {
-      if (trackFav) void toggleFavorite(trackFav);
-      else if (stationFav) void tt.favoriteRemove(favoriteKey(stationFav));
-      else if (lastStation && lastMatches)
-        void tt.favoriteAdd({
-          kind: "station",
-          addedAt: Date.now(),
-          name: lastStation.name,
-          url: lastStation.url,
-          favicon: lastStation.favicon,
-          radioBrowserUuid: lastStation.radioBrowserUuid,
-        });
+      if (heart?.kind === "track") void toggleFavorite(heart.make);
+      else if (heart?.favorite) void tt.favoriteRemove(favoriteKey(heart.favorite));
+      else if (heart?.make) void tt.favoriteAdd({ ...heart.make, addedAt: Date.now() });
     },
   };
 }

@@ -186,6 +186,25 @@ export type HeartItem = Pick<
   "kind" | "title" | "artist" | "album" | "artUrl" | "serverUdn" | "durationSecs" | "rate" | "bits"
 >;
 
+/** An album or a track of the library as a favorite keeps it, before the moment it is made and its
+ *  copy's mark: what an agent's heart and a second screen's are made from. */
+export function nodeFavorite(n: MediaNode): Omit<FavoriteMedia, "addedAt" | "copy"> {
+  return {
+    kind: n.isContainer ? "album" : "track",
+    title: n.title,
+    artist: n.artist,
+    album: n.isContainer ? null : n.album,
+    artUrl: n.artUrl,
+    serverUdn: n.serverUdn ?? null,
+    serverName: n.serverName ?? null,
+    objectId: n.id,
+    titlePath: n.titlePath ?? null,
+    durationSecs: n.isContainer ? null : n.durationSecs,
+    rate: n.format?.rate ?? null,
+    bits: n.format?.bits ?? null,
+  };
+}
+
 /** Whether a library node is a media favorite's content: a favorite found again by what it is
  *  rather than by its id. A side that doesn't say an artist or an album doesn't refuse on it. */
 export function favoriteMatchesNode(fav: FavoriteMedia, n: MediaNode): boolean {
