@@ -284,6 +284,38 @@ describe("a crawl the server stops answering partway, and one that can't count",
     }
   });
 
+  it("keeps the index there was when one kind stops answering from its first page", async () => {
+    const server = await startFakeStreamer({ artists: 4 });
+    const real = globalThis.fetch;
+    let refused = "";
+    const fetching = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((url, init) =>
+        refused && typeof init?.body === "string" && init.body.includes(refused)
+          ? Promise.reject(new TypeError("fetch failed"))
+          : real(url, init),
+      );
+    try {
+      const listed = await built(server);
+      await rebuild(server.host, listed);
+      const had = own();
+      expect(had?.tracks.length ?? 0).toBeGreaterThan(20);
+      const kinds = ["object.item.audioItem", "object.container.album", "object.container.person"];
+      for (const kind of kinds) {
+        refused = kind;
+        await rebuild(server.host, listed);
+        expect(own()?.tracks).toEqual(had?.tracks);
+        expect(own()?.albums).toEqual(had?.albums);
+        expect(own()?.artists).toEqual(had?.artists);
+        const kept = status().find((x) => x.udn === "mock-udn-1");
+        expect(kept?.failure).toMatch(/stopped answering partway/);
+      }
+    } finally {
+      fetching.mockRestore();
+      await server.stop();
+    }
+  });
+
   it("keeps a rebuilding index's last build for a second screen, as the window's pools let it go", async () => {
     const server = await startFakeStreamer({ artists: 4 });
     try {

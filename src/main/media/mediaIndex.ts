@@ -376,6 +376,18 @@ async function crawlSearch(host: string, server: MediaServerInfo): Promise<Crawl
   const rawArtists = await collectClass(host, server, ARTIST_BASE, "artists", MAX_CONTAINERS, note);
   const rawTracks = await collectClass(host, server, TRACK_BASE, "tracks", MAX_TRACKS, note);
   if (rawTracks == null && rawAlbums == null) return null; // server refused the crawl entirely
+  // a class refused from its first page is the server's answer, unless the index there is read it
+  // by that same Search: then the server stopped answering between two classes, and an index with
+  // its tracks or its artists gone would stand until the library next changed
+  const had = indexes.get(server.udn);
+  if (had?.strategy === "search") {
+    const from = had.profile?.albumsFrom ?? "search";
+    const lost =
+      (rawTracks == null && had.tracks.length > 0) ||
+      (rawAlbums == null && had.albums.length > 0 && from === "search") ||
+      (rawArtists == null && had.artists.length > 0 && from !== "browse");
+    if (lost) throw new CrawlInterrupted();
+  }
   const interrupted = [rawAlbums, rawArtists, rawTracks].some((r) => r?.interrupted === true);
   if (interrupted) note({ kind: "crawl-interrupted" });
   const albumsSettled = settleClasses(rawAlbums?.nodes ?? [], ALBUM_BASE, ALBUM_LEAF);
