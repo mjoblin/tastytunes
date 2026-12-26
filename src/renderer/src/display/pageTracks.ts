@@ -28,7 +28,9 @@ const AGAIN = 3;
 export class PageTracks {
   private held: TracksHeld | null = null;
   private wanted = "";
-  private readonly asked = new Set<string>();
+  /** Each stretch on its way, by its list and its place: every row that needs it waits for the one
+   *  ask, and hears if it failed. */
+  private readonly asked = new Map<string, Promise<void>>();
   private readonly listeners = new Set<() => void>();
   /** The stretches asked for, the last the latest. */
   private lately: number[] = [];
@@ -71,21 +73,26 @@ export class PageTracks {
   }
 
   /** Has the stretch a place is in; rejects when the read failed. */
-  async need(i: number): Promise<void> {
+  need(i: number): Promise<void> {
     const list = this.held;
-    if (!list) return;
     const n = Math.floor(i / STRETCH);
+    if (!list || list.stretches.has(n)) return Promise.resolve();
     const id = `${list.view}\n${n}`;
-    if (list.stretches.has(n) || this.asked.has(id)) return;
-    this.asked.add(id);
+    const asked = this.asked.get(id);
+    if (asked) return asked;
+    const ask = this.ask(list, n).finally(() => this.asked.delete(id));
+    this.asked.set(id, ask);
+    return ask;
+  }
+
+  private async ask(list: TracksHeld, n: number): Promise<void> {
     this.lately = [...this.lately.filter((x) => x !== n), n];
-    try {
-      const { tracks } = await this.stretch(list.find, list.order, n);
-      if (this.held?.view === list.view)
-        this.hold({ ...this.held, stretches: new Map(this.held.stretches).set(n, tracks) });
-    } finally {
-      this.asked.delete(id);
-    }
+    const { tracks } = await this.stretch(list.find, list.order, n);
+    const now = this.held;
+    if (now?.view === list.view)
+      this.hold({ ...now, stretches: new Map(now.stretches).set(n, tracks) });
+    // the list turned meanwhile (the library rebuilt): the rows still waiting want it of this one
+    else if (now && n * STRETCH < now.total) await this.need(n * STRETCH);
   }
 
   private stretch(
