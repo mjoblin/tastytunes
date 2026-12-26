@@ -40,13 +40,15 @@ export function useSeekScrub(
 
   useEffect(() => {
     if (seekHold == null) return;
-    if (Math.abs(position - seekHold.at) < 2 || track !== seekHold.track) {
-      setSeekHold(null);
-      return;
-    }
+    if (Math.abs(position - seekHold.at) < 2 || track !== seekHold.track) setSeekHold(null);
+  }, [seekHold, position, track]);
+  // timed by the seek alone: the position moves four times a second while a track plays, and a
+  // timer started again with each move would never run out
+  useEffect(() => {
+    if (seekHold == null) return;
     const t = setTimeout(() => setSeekHold(null), 3000);
     return () => clearTimeout(t);
-  }, [seekHold, position, track]);
+  }, [seekHold]);
   const held = seekHold != null && track === seekHold.track ? seekHold.at : null;
 
   return {
