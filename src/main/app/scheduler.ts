@@ -58,6 +58,17 @@ function hhmm(d: Date): string {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
+/**
+ * When a schedule's time comes on that day: at that time, or on the night the clocks go forward past
+ * it, as long after midnight as on any other, which the clock then calls an hour later (0.20.0: a
+ * time in the skipped hour never came). pickCatchUp's dates give it the same moment, so a computer
+ * asleep through the change offers it once, as any miss.
+ */
+function comesAt(day: Date, time: string): string {
+  const [hh, mm] = time.split(":").map(Number);
+  return hhmm(new Date(day.getFullYear(), day.getMonth(), day.getDate(), hh, mm));
+}
+
 /** What a schedule acts on: the window's connection, or a background one to the streamer it
  *  names (both take a command, read the pre-amp level and fade). */
 interface Fireable {
@@ -419,7 +430,9 @@ export function startScheduler(dm: DeviceManager): void {
     // a schedule that waited for its streamer all through its minute didn't run (one claimed
     // meanwhile was acted on: fired later in its minute, or offered after a wake)
     for (const [id, w] of waiting) {
-      if (w.instance === instanceKey(now, time) || reaching.get(id) === w.instance) continue;
+      const itsMinute = comesAt(now, w.schedule.time) === time;
+      if (itsMinute && w.instance === instanceKey(now, w.schedule.time)) continue;
+      if (reaching.get(id) === w.instance) continue;
       waiting.delete(id);
       if (lastFired.get(id) === w.instance) continue;
       dm.log(
@@ -430,8 +443,8 @@ export function startScheduler(dm: DeviceManager): void {
       );
     }
     for (const s of getSettings().schedules) {
-      if (!s.enabled || s.time !== time || !s.days.includes(day)) continue;
-      const instance = instanceKey(now, time);
+      if (!s.enabled || comesAt(now, s.time) !== time || !s.days.includes(day)) continue;
+      const instance = instanceKey(now, s.time);
       if (lastFired.get(s.id) === instance || reaching.get(s.id) === instance) continue;
       // one that names no other streamer waits for the window's connection, as always; one that
       // does is reached on its own (reach)
