@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
+import { LIST_PX, listShift } from "./pickerPlace";
 
 /**
  * A CHOICE ON A SECOND SCREEN (0.18.0): a finger-sized pill that opens its options as a short list
@@ -54,8 +55,12 @@ export function PagePicker<T extends string>({
   // (a phone on its side, a short browser window)
   const pill = useRef<HTMLButtonElement>(null);
   const [foot, setFoot] = useState(0);
+  // and how far it moves sideways to stay whole on the screen (display/pickerPlace)
+  const [shift, setShift] = useState(0);
   const toggle = (): void => {
     if (!open && pill.current) setFoot(Math.round(pill.current.getBoundingClientRect().bottom));
+    if (!open && pill.current)
+      setShift(listShift(align, pill.current.getBoundingClientRect(), window.innerWidth));
     setOpen((o) => !o);
   };
   const row = (selected: boolean): string =>
@@ -91,12 +96,14 @@ export function PagePicker<T extends string>({
             aria-label={listLabel}
             {...listAttrs}
             className={cx(
-              "absolute top-full z-30 mt-2 w-56 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
+              "absolute top-full z-30 mt-2 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
               align === "right" ? "right-0" : "left-0",
             )}
             // the visible height less the pill's foot, the list's 8px gap and 12px clear of the edge
             // and its safe area; three rows at the least
             style={{
+              width: LIST_PX,
+              translate: `${shift}px`,
               maxHeight: `max(144px, calc(100dvh - ${foot + 8}px - 12px - env(safe-area-inset-bottom, 0px)))`,
             }}
           >
