@@ -71,7 +71,7 @@ export const outNowLine = (
   some: boolean,
 ): string =>
   some
-    ? `Albums and EPs from the ${spanWords(span)}, ${whose(by, playsRead)}, most ${by === "popular" ? "popular" : "played"} first.`
+    ? `Albums and EPs from the ${spanWords(span)}, ${whose(by, playsRead)}, newest first.`
     : `No albums or EPs from the ${spanWords(span)} ${whose(by, playsRead)}.`;
 /** What it says while they are asked for: past the last 30 days, a list that takes a while. */
 export const outNowAsked = (span: ReleasesSpan): string =>

@@ -128,13 +128,13 @@ describe("new releases", () => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
   });
 
-  it("are the albums and EPs by artists played ten times, the most played first, the ones coming by their day", async () => {
+  it("are the albums and EPs by artists played ten times, the newest out first and the soonest coming first", async () => {
     const { newReleases } = await load();
     const got = await newReleases("most", deps());
     expect(got?.by).toBe("most");
-    // the artist played 30 times, then the one played 12, their newest first
-    expect(titles(got!.out)).toEqual(["Record 1", "Record 2", "Record 4"]);
-    expect(got!.out.map((r) => r.ep)).toEqual([false, true, false]);
+    // the EP by the artist played 12 times is newer than the album by the one played 30
+    expect(titles(got!.out)).toEqual(["Record 2", "Record 1", "Record 4"]);
+    expect(got!.out.map((r) => r.ep)).toEqual([true, false, false]);
     // two artists' album is both of theirs, and says no one id; soonest first
     expect(titles(got!.coming)).toEqual(["Record 10", "Record 9"]);
     expect(got!.coming.map((r) => r.artistId)).toEqual([null, id(1009)]);
@@ -146,7 +146,7 @@ describe("new releases", () => {
   it("widen to everyone played, by any way but the radio, and to the library's artists", async () => {
     const { newReleases } = await load();
     const all = await newReleases("all", deps());
-    expect(titles(all!.out)).toEqual(["Record 1", "Record 2", "Record 4", "Record 3"]);
+    expect(titles(all!.out)).toEqual(["Record 3", "Record 2", "Record 1", "Record 4"]);
     const cast = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "external")) });
     expect(titles((await newReleases("most", cast))!.out)).toEqual(["Record 3"]);
     const radio = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "radio-track")) });
@@ -195,17 +195,17 @@ describe("new releases", () => {
       album("Record 2", "Ivy Lane", "1998"),
     ]);
     const got = await newReleases("most", deps({ pools: () => [own] }));
-    expect(got!.out[0]).toMatchObject({
+    expect(got!.out[1]).toMatchObject({
       copy: { id: "Record 1" },
       cover: "http://nas/Record 1.jpg",
     });
-    expect(got!.out[1]).toMatchObject({
+    expect(got!.out[0]).toMatchObject({
       copy: null,
       cover: `https://coverartarchive.org/release/${id(2002)}/102-250.jpg`,
     });
     // none in the archive, and none asked with Missing album art off
     expect(got!.out[2].cover).toBeNull();
-    expect((await newReleases("most", deps({ covers: false })))!.out[1].cover).toBeNull();
+    expect((await newReleases("most", deps({ covers: false })))!.out[0].cover).toBeNull();
   });
 
   it("ask once a day, a kept answer shown while it is asked again, and standing when it isn't answered", async () => {
@@ -240,8 +240,8 @@ describe("new releases", () => {
     // September's album came out on the 10th, before the three months began; the 30 days' list has
     // one from November 20 and the month's own list the one from the 10th
     expect(titles(quarter!.out)).toEqual([
-      "Record 1",
       "Record 2",
+      "Record 1",
       "Record 4",
       "Record 8",
       "Ivy 2026-11",

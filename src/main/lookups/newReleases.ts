@@ -380,9 +380,13 @@ export async function newReleases(
   };
   const shown = (which: ReleasesBy, picked: ReturnType<typeof pickReleases>): NewReleases => {
     const all = withCopies(picked, pools, deps.covers);
+    // by date in both, as the cards read: the newest out first, the soonest coming first (0.20.0; the
+    // ones out had stood by their artist's plays, which read as no order at all)
     return {
       by: which,
-      out: all.filter((r) => r.out),
+      out: all
+        .filter((r) => r.out)
+        .sort((a, b) => b.date.localeCompare(a.date) || a.place - b.place),
       coming: all
         .filter((r) => !r.out)
         .sort((a, b) => a.date.localeCompare(b.date) || a.place - b.place),

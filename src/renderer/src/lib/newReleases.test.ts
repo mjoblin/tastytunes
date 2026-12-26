@@ -42,7 +42,7 @@ describe("whose new releases", () => {
 
   it("says whose they are, how far back they reach, and when there are none", () => {
     expect(outNowLine("most", true, "month", true)).toBe(
-      "Albums and EPs from the last 30 days, by artists you've played 10 or more times, most played first.",
+      "Albums and EPs from the last 30 days, by artists you've played 10 or more times, newest first.",
     );
     expect(outNowLine("all", true, "quarter", true)).toContain(
       "from the last 3 months, by artists you've played or have in your library",
@@ -51,7 +51,7 @@ describe("whose new releases", () => {
     expect(outNowLine("all", false, "year", true)).toContain(
       "from the last year, by artists in your library",
     );
-    expect(outNowLine("popular", true, "half", true)).toContain("most popular first");
+    expect(outNowLine("popular", true, "half", true)).toContain("play most, newest first");
     expect(outNowLine("all", false, "half", false)).toBe(
       "No albums or EPs from the last 6 months by artists in your library.",
     );
