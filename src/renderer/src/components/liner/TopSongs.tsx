@@ -47,7 +47,7 @@ export function TopSongs({
       <div className="flex flex-col gap-1">
         <div className="microlabel text-dim">Most-played songs</div>
         <div className="text-[11.5px] leading-snug text-faint">
-          The songs played most on ListenBrainz, and how many times.
+          The songs played most on ListenBrainz.
         </div>
       </div>
       <ol className="flex flex-col -mx-2">
