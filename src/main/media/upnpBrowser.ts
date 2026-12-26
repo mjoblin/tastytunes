@@ -648,10 +648,12 @@ export async function browse(
 ): Promise<MediaNode[]> {
   const id = objectId ?? "0";
   let nodes = await listContainer(host, serverUdn, id);
-  if (nodes === "missing" && objectId != null) {
+  if (nodes === "missing" && objectId != null && titlePath.length > 0) {
     // Stale id (streamer-USB ids rot across standby): the breadcrumb titles
     // walked again from the root. Only for an id the server REFUSED: a server
-    // that is not answering gets no re-walk.
+    // that is not answering gets no re-walk. Nor does an ask that gives no
+    // titles (0.20.0): they lead to the root itself, whose folders were given
+    // for the album asked for, and kept under its id.
     const again = await containerAt(host, serverUdn, titlePath);
     nodes = again == null ? "missing" : await listContainer(host, serverUdn, again);
     if (typeof nodes !== "string") nodeCache.set(`${serverUdn}|${id}`, nodes);

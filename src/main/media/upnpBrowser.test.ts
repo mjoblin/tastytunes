@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { startFakeStreamer, type FakeStreamer } from "./__fixtures__/fakeStreamer";
 import { LARGE_QUEUE_TRACKS } from "@shared/model";
 import {
+  browse,
   LargeQueueError,
   ObjectGoneError,
   audioResUrl,
@@ -101,6 +102,37 @@ describe("a blank is not an object: Asset's answer for an id it no longer has", 
       await expect(presetSave(server.host, "mock-udn-1", album.id, 90)).rejects.toBeInstanceOf(
         ObjectGoneError,
       );
+    } finally {
+      await server.stop();
+    }
+  });
+});
+
+describe("browse: an album whose id has moved", () => {
+  it("fails with no titles to find it by, and with them gives its tracks, never the root's folders", async () => {
+    // the streamer's own drive, every id new after a standby
+    const server = await startFakeStreamer({ searchCaps: "", rotatingIds: true, artists: 4 });
+    try {
+      await refreshServers(server.host);
+      const found = async (): Promise<{ id: string; titles: string[] } | null> => {
+        const into = async (id: string | null, path: string[]): ReturnType<typeof found> => {
+          for (const n of await browse(server.host, "mock-udn-1", id, path)) {
+            if (!n.isContainer) continue;
+            const at = [...path, n.title];
+            if (n.title === "Amber Nights") return { id: n.id, titles: at };
+            const deeper = at.length < 3 ? await into(n.id, at) : null;
+            if (deeper) return deeper;
+          }
+          return null;
+        };
+        return into(null, []);
+      };
+      const album = (await found())!;
+      server.rotate();
+      await expect(browse(server.host, "mock-udn-1", album.id, [])).rejects.toThrow();
+      const tracks = await browse(server.host, "mock-udn-1", album.id, album.titles);
+      expect(tracks.length).toBeGreaterThan(0);
+      expect(tracks.every((n) => !n.isContainer && n.album === "Amber Nights")).toBe(true);
     } finally {
       await server.stop();
     }
