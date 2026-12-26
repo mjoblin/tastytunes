@@ -34,7 +34,7 @@ import {
   useReleaseChoices,
 } from "@/lib/newReleases";
 import { PagePicker } from "./PagePicker";
-import { CARD_GAP, CARD_PX, PageCard } from "./PageCard";
+import { CARD_GAP, CARD_PX, PageCard, PageCardWaiting } from "./PageCard";
 import { PageQuiet } from "./PageQuiet";
 import { PageReleases } from "./PageReleases";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
@@ -195,6 +195,7 @@ export function PageLibrary(): React.JSX.Element {
           ).map((node) => ({ node })),
     [tab, index, filter, view.albums],
   );
+  const badged = useMemo(() => tiles.some((t) => index.copyBadge(t.node) != null), [tiles, index]);
   const artists = useMemo(
     () =>
       tab !== "artists"
@@ -404,6 +405,7 @@ export function PageLibrary(): React.JSX.Element {
                   tile={tiles[i]}
                   // which copy it is, only where there is another (the window's badge, useLensIndex)
                   badge={index.copyBadge(tiles[i].node)}
+                  badged={badged}
                   playing={isPlayingAlbum(tiles[i].node)}
                   added={view.albums === "added"}
                   onOpen={() => openLinerNotes({ album: tiles[i].node })}
@@ -553,6 +555,7 @@ function Grid({
 function AlbumCard({
   tile,
   badge,
+  badged,
   playing,
   added,
   onOpen,
@@ -560,6 +563,8 @@ function AlbumCard({
   tile: AlbumTile;
   /** Which copy it is, where the library holds another. */
   badge?: string;
+  /** Some card of the grid says which copy it is, so each keeps the line (PageCard). */
+  badged: boolean;
   playing: boolean;
   added: boolean;
   onOpen(): void;
@@ -579,7 +584,7 @@ function AlbumCard({
       playing={playing}
       title={set ? set.base : node.title}
       line={line}
-      foot={badge}
+      foot={badge ?? (badged ? "" : undefined)}
       footAttrs={{ "data-page-library-copy": "" }}
       onOpen={onOpen}
     />
@@ -713,10 +718,7 @@ function TrackAt({
         className="rounded-xl bg-panel/40 ring-1 ring-edge"
       />
     ) : (
-      <div data-page-library-waiting className="flex flex-col gap-2">
-        <div className="aspect-square w-full rounded-xl bg-veil ring-1 ring-edge2" />
-        <div className="h-[2.4rem]" />
-      </div>
+      <PageCardWaiting attrs={{ "data-page-library-waiting": "" }} />
     );
   const names = [node.artist, node.album].filter(Boolean).join(FACT_SEP);
   return rows ? (
@@ -744,8 +746,9 @@ function TrackAt({
       fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.album }}
       playing={isPlaying(node)}
       title={node.title}
-      line={node.artist}
-      foot={node.album}
+      // a track that names neither keeps the room, as tall as the rest (PageCard)
+      line={node.artist ?? ""}
+      foot={node.album ?? ""}
       onOpen={() => onOpen(node)}
     />
   );

@@ -39,7 +39,6 @@ import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
-import { openOnOutNow } from "@/lib/newReleases";
 import { useUpright } from "./upright";
 import {
   drawsScenes,
@@ -425,18 +424,22 @@ function Page(): React.JSX.Element {
           <PageLinerButtons
             shown={shown && !panelOpen}
             onLiner={() => layers.openSheet("liner-notes")}
-            onLibrary={() => {
-              // its New releases, where it was left on them, on what is out
-              openOnOutNow();
-              layers.openSheet("library");
-            }}
+            // the phone remote's tiles open these three, so its corner has Liner Notes alone
+            browse={!remote}
+            onLibrary={() => layers.openSheet("library")}
             radio={radioHere}
             onRadio={() => layers.openSheet("radio")}
             onSearch={() => layers.openSheet("search")}
             list={cornerList}
           />
-          {/* with the buttons, while nothing is open over the page */}
-          <HomeScreenHint shown={shown && layer == null && !linerOpen} low={!transport} />
+          {/* with the buttons, while nothing is open over the page; in the phone remote, whose
+              buttons fill the page, it stands among them (display/PageTransport) */}
+          {!remote && (
+            <HomeScreenHint
+              place={transport ? "corners" : "low"}
+              shown={shown && layer == null && !linerOpen}
+            />
+          )}
           {linerOpen && (
             <PageLiner
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner

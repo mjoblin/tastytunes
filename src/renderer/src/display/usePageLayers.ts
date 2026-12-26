@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { openOnOutNow } from "@/lib/newReleases";
 import { useStore } from "@/store";
 import { isPageSheet, layerAfter, type PageLayer, type PageLayers, type PageSheet } from "./layers";
 
@@ -11,6 +12,8 @@ export function usePageLayers(): PageLayers {
   }, []);
   const closeLayers = useCallback((): void => setLayerState(null), []);
   const openSheet = useCallback((s: PageSheet): void => {
+    // the Library's New releases, where it was left on them, opens on what is out
+    if (s === "library") openOnOutNow();
     useStore.getState().setScreen(s);
     setLayerState(null);
   }, []);

@@ -158,7 +158,9 @@ export function PageRadio(): React.JSX.Element {
             attrs={{ "data-page-radio-decade": "" }}
           />
         </div>
-        <div className="flex min-w-0 flex-1 basis-60 justify-end">
+        {/* on a tablet always on this row, on the smallest iPad upright in what the longest genre
+            leaves it; under it on a phone, where it has the whole width */}
+        <div className="flex min-w-0 flex-1 basis-60 justify-end min-[700px]:basis-24">
           <div className="min-w-0 flex-1 max-w-80" data-page-radio-search>
             <FilterInput
               size="touch"

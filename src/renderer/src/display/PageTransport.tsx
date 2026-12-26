@@ -9,6 +9,7 @@ import { useStore } from "@/store";
 import { TtMark } from "@/components/chrome/TtMark";
 import { PageSeekBar } from "@/components/media/Waveform";
 import { seekTo, steer, useControl, useVolume, wasDone, type ButtonVerb } from "./control";
+import { HomeScreenHint } from "./HomeScreenHint";
 import type { PageLayers } from "./layers";
 import { whyDark } from "./dark";
 import { musicGoing } from "./rest";
@@ -413,6 +414,7 @@ export function PageTransport({
             onSheet={(screen) => onSheet?.(screen)}
           />
         )}
+        {remoteFull && <HomeScreenHint place="column" shown={shown} />}
         {/* the open space between the tiles and the buttons: the volume's dial where there is a
             volume to turn (RemoteDial) */}
         {remoteFull &&

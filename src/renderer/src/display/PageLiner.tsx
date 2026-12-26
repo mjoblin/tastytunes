@@ -39,6 +39,7 @@ import { CORNER_ROUND } from "./pagePress";
 export function PageLinerButtons({
   shown,
   onLiner,
+  browse,
   onLibrary,
   radio,
   onRadio,
@@ -48,6 +49,9 @@ export function PageLinerButtons({
   /** The page's buttons show (display/touch). */
   shown: boolean;
   onLiner(): void;
+  /** The Library, Radio and Search are the corner's: on every screen but the phone remote, whose
+   *  tiles they are (PageRemote). */
+  browse: boolean;
   /** The Library (display/PageLibrary), beside Liner Notes on one history. */
   onLibrary(): void;
   /** Radio (display/PageRadio) is offered: this screen may start music and the app's directory is
@@ -94,37 +98,39 @@ export function PageLinerButtons({
       )}
       {/* the Library, Radio and Search a set of their own, a wider step from Liner Notes (24 px, three
           times the pair's own gap): the album playing's notes, then where to find more to play */}
-      <div data-page-browse-buttons className="ml-4 flex gap-2">
-        <button
-          type="button"
-          aria-label="Library"
-          data-page-library-open
-          onClick={onLibrary}
-          className={round}
-        >
-          <LibraryIcon size={19} />
-        </button>
-        {radio && (
+      {browse && (
+        <div data-page-browse-buttons className="ml-4 flex gap-2">
           <button
             type="button"
-            aria-label="Radio"
-            data-page-radio-open
-            onClick={onRadio}
+            aria-label="Library"
+            data-page-library-open
+            onClick={onLibrary}
             className={round}
           >
-            <RadioIcon size={19} />
+            <LibraryIcon size={19} />
           </button>
-        )}
-        <button
-          type="button"
-          aria-label="Search"
-          data-page-search-open
-          onClick={onSearch}
-          className={round}
-        >
-          <SearchIcon size={19} />
-        </button>
-      </div>
+          {radio && (
+            <button
+              type="button"
+              aria-label="Radio"
+              data-page-radio-open
+              onClick={onRadio}
+              className={round}
+            >
+              <RadioIcon size={19} />
+            </button>
+          )}
+          <button
+            type="button"
+            aria-label="Search"
+            data-page-search-open
+            onClick={onSearch}
+            className={round}
+          >
+            <SearchIcon size={19} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

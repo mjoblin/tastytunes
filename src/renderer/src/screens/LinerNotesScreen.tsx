@@ -23,6 +23,7 @@ import type { TrackOnCopy } from "@shared/model";
 import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
+import { linerPageOf, samePage, type LinerPage } from "@/components/liner/linerPage";
 import { MissingAlbum, useMissingAlbum } from "@/components/liner/MissingAlbum";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
@@ -309,6 +310,8 @@ function Pages({
       : `${tab}|following|${nameKey(subject.artist ?? "")}|${nameKey(subject.album ?? "")}${
           tab === "track" ? `|${nameKey(subject.title ?? "")}` : ""
         }`,
+    linerPageOf(tab, subject, copy),
+    hold == null,
   );
   return (
     <div
@@ -483,16 +486,33 @@ const RETURN_MS = 1500;
  * far it was scrolled as it scrolls; arriving by Back or Forward (the window's Command-arrows, a
  * second screen's swipe) it is scrolled there again, as it is when the screen is opened again on
  * the spot it showed last; arriving any other way (a cover, a name, a tab chosen) it starts at its
- * top. What it holds may still be arriving, so it keeps trying for a moment until the page is long
- * enough. Both are layout effects, in this order: the last spot's listener goes before this one is
- * scrolled, so the move never writes over the place it left. Every choice is read again on each run
- * (StrictMode runs an effect twice on mount), never spent by the first.
+ * top. THE MUSIC FOLLOWED STAYS WHERE IT IS WHILE THE PAGE IS THE SAME (0.20.0, liner/linerPage): a
+ * track on the album's other disc, or the first tapped on an album only looked at so far, changes
+ * the spot's name and not the page, which had gone to its top. What it holds may still be arriving,
+ * so it keeps trying for a moment until the page is long enough. Both are layout effects, in this
+ * order: the last spot's listener goes before this one is scrolled, so the move never writes over
+ * the place it left. Every choice is read again on each run (StrictMode runs an effect twice on
+ * mount), never spent by the first.
  */
-function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string): void {
+function useSpotScroll(
+  ref: React.RefObject<HTMLDivElement | null>,
+  spot: string,
+  page: LinerPage,
+  /** The page follows the music; one held was chosen, so it starts at its top. */
+  follows: boolean,
+): void {
   // the spot the screen opened on, the spot shown before it opened, and whether it has moved on
   const openedAt = useRef(spot);
   const shownBefore = useRef(lastSpot);
   const movedOn = useRef(false);
+  // the page as it last stood, by the spot it was; the one drawn now, kept current before the
+  // scroll below compares them; and whether this spot carries the page on
+  const stood = useRef({ spot, page });
+  const drawn = useRef({ page, follows });
+  const carriesOn = useRef(false);
+  useLayoutEffect(() => {
+    drawn.current = { page, follows };
+  });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -504,6 +524,8 @@ function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string
   }, [ref, spot]);
   useLayoutEffect(() => {
     const el = ref.current;
+    if (stood.current.spot !== spot)
+      carriesOn.current = drawn.current.follows && samePage(stood.current.page, drawn.current.page);
     if (!el) return;
     if (spot !== openedAt.current) movedOn.current = true;
     // back where it was by Back or Forward, or opened again on the spot it showed last (the screen
@@ -511,6 +533,10 @@ function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string
     const reopened = !movedOn.current && spot === shownBefore.current;
     const returning = useStore.getState().arrivedByHistory || reopened;
     lastSpot = spot;
+    if (carriesOn.current) {
+      spotScrolls.set(spot, el.scrollTop);
+      return;
+    }
     const want = returning ? (spotScrolls.peek(spot) ?? 0) : 0;
     el.scrollTop = want;
     if (want === 0 || el.scrollTop >= want - 1) return;
@@ -521,4 +547,8 @@ function useSpotScroll(ref: React.RefObject<HTMLDivElement | null>, spot: string
     }, 100);
     return () => window.clearInterval(t);
   }, [ref, spot]);
+  // after the scroll above has compared them: the copy found late, say, is the same spot's
+  useLayoutEffect(() => {
+    stood.current = { spot, page };
+  });
 }

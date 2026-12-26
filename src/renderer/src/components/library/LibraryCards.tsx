@@ -110,7 +110,8 @@ export function ContainerCard({
   badgeTip?: string;
   /** A quiet fact this surface knows about the album, under its names — how far
    *  a listen got, when it last played (History's Rediscover). Inside the card
-   *  so it lifts with it; a line outside is covered by the hover glow. */
+   *  so it lifts with it; a line outside is covered by the hover glow. "" keeps its room, for a
+   *  card with none among cards that have one. */
   note?: string;
   /** The line under the name in place of the artist and year: an artist's card in the Artists
    *  lens says what the row says ("12 albums"; 0.13.0 round 12). */
@@ -232,9 +233,13 @@ export function ContainerCard({
         >
           {node.title}
         </div>
-        {(subtitle || badge) && (
+        {/* an album that names no artist and no year keeps the line's room, as tall as the cards
+            beside it: a long grid is placed by one row's height (hooks/useWindowedList) */}
+        {(subtitle || badge || album) && (
           <div className={badge ? CARD_BADGE_LINE : "flex min-w-0"}>
-            <div className="text-[11.5px] text-faint truncate text-left">{subtitle}</div>
+            <div className="text-[11.5px] text-faint truncate text-left">
+              {subtitle || "\u00a0"}
+            </div>
             {badge && <CardBadge label={badge} tip={badgeTip} />}
           </div>
         )}
@@ -248,6 +253,7 @@ export function ContainerCard({
             {note}
           </div>
         )}
+        {note === "" && <div className="text-[11px]">{"\u00a0"}</div>}
       </button>
       {((album && onPlay) || menuable) && (
         <ArtActions>
@@ -422,7 +428,8 @@ export function TrackCard({
         >
           {node.title}
         </div>
-        {subtitle && <div className="text-[11.5px] text-faint truncate text-left">{subtitle}</div>}
+        {/* its room kept by a track that names neither, as an album's card keeps it */}
+        <div className="text-[11.5px] text-faint truncate text-left">{subtitle || "\u00a0"}</div>
         {details && <CardFormatLine details={details} />}
       </button>
       <ArtActions>

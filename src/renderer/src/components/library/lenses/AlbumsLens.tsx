@@ -416,8 +416,9 @@ export function AlbumsLens({
         item={keys.item(ti)}
         details={detailsOf?.(rawNode, set?.volumes)}
         analyzing={set ? null : analyzingOf(rawNode)}
-        // in Recently added order a card says when its album arrived, where the app knows
-        note={sort === "added" && rawNode.addedAt ? fmtAdded(rawNode.addedAt) : undefined}
+        // in Recently added order a card says when its album arrived, where the app knows; the rest
+        // keep the line's room, so every row stands as tall
+        note={sort === "added" ? (rawNode.addedAt ? fmtAdded(rawNode.addedAt) : "") : undefined}
         selected={selA.has(nodeKey(rawNode))}
         onHeart={() => actions.heartNode(rawNode)}
         onEnter={(e) => {
