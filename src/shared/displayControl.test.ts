@@ -218,6 +218,7 @@ describe("each verb's rules", () => {
     album: { server: "s", id: "a", from: 2, extra: 1 },
     favorite: "album:x",
     station: "ab-12",
+    source: "TV",
     count: 3,
     touch: true,
   };
@@ -230,6 +231,7 @@ describe("each verb's rules", () => {
     playAlbum: { album: { server: "s", id: "a", from: 2 } },
     playFavorite: { favorite: "album:x" },
     playStation: { station: "ab-12" },
+    switchSource: { source: "TV" },
     sleep: { minutes: "track" },
   } as Record<string, unknown>;
 
@@ -251,6 +253,8 @@ describe("each verb's rules", () => {
     expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
     expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
     expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: 7 })).toBeNull();
+    for (const source of [7, "", "T\nV", "a".repeat(65)])
+      expect(DISPLAY_VERB_RULES.switchSource.takes({ source }), String(source)).toBeNull();
   });
 
   it("keep the volume and what starts music behind their own switches, the volume's steps on a budget of their own", () => {

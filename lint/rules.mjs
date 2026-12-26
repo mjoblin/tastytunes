@@ -917,7 +917,7 @@ export const ONE_HOME = [
       "media/(MediaRow|MediaTile|StationRow|Eqbars)\\.tsx$",
       "presets/PresetTiles\\.tsx$",
       "playback/TrayPanelTabs\\.tsx$",
-      "device/(SourcesPanel|DeviceSwitcher)\\.tsx$",
+      "device/(SourceRow|DeviceSwitcher)\\.tsx$",
       // the words being sung
       "playback/(LyricLine|DisplayMode)\\.tsx$",
       "overlays/LyricsPanel\\.tsx$",

@@ -52,6 +52,7 @@ export const DISPLAY_VERBS = [
   "playAlbum",
   "playFavorite",
   "playStation",
+  "switchSource",
   "wake",
   "resume",
   "standby",
@@ -70,7 +71,8 @@ export const VOLUME_COUNT_MAX = 10;
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
  *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
- *  (playFavorite); `station`, a station's id in the directory (playStation); `count`, how many
+ *  (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
+ *  id (switchSource); `count`, how many
  *  steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not said). */
 export interface DisplayVerbArgs {
   id?: number;
@@ -82,6 +84,8 @@ export interface DisplayVerbArgs {
   favorite?: string;
   /** A station of the directory by its id there (playStation). */
   station?: string;
+  /** An input by the streamer's id for it (switchSource). */
+  source?: string;
 }
 
 /** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
@@ -135,6 +139,14 @@ export const isStationId = (v: unknown): v is string =>
 /** A playlist's id as a screen may send it: the app's own (a UUID), letters, digits and dashes. */
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
+
+/** An input's id as a screen may send it: the streamer's own word (MEDIA_PLAYER, TV), plain text of
+ *  a sane length. Main switches only to an input the streamer offers. */
+export const isSourceId = (v: unknown): v is string =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= 64 &&
+  ![...v].some((c) => c.charCodeAt(0) < 32);
 
 /** The switch a verb needs in Settings, past Playback controls: volume and mute their own, the
  *  controls that start music (and end the evening) theirs, none for the rest. */
@@ -208,6 +220,8 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
     takes: ({ favorite }) => (isFavoriteKey(favorite) ? { favorite } : null),
   },
   playStation: { ...starting, takes: ({ station }) => (isStationId(station) ? { station } : null) },
+  // an input can start playing as it is switched to (a TV that is on), so it is with these
+  switchSource: { ...starting, takes: ({ source }) => (isSourceId(source) ? { source } : null) },
   wake: starting,
   resume: starting,
   standby: starting,
@@ -260,6 +274,9 @@ export interface DisplayControl {
   /** The app's favorites (0.18.0), under the same switch, while the app is connected (a play
    *  wakes the streamer, as the window's does); null otherwise. Absent from a line before them. */
   favorites?: DisplayFavoriteRow[] | null;
+  /** The streamer's inputs (0.20.0), under the same switch, while it is on and has more than one to
+   *  choose from; null otherwise. Absent from a line before them. */
+  sources?: DisplaySourceRow[] | null;
   /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
@@ -322,6 +339,19 @@ export interface DisplayPlaylistRow {
   secs: number | null;
   /** On its way into the queue (the app loads a playlist a track at a time), how far. */
   loading: { done: number; total: number } | null;
+}
+
+/** One of the streamer's inputs as a screen sees it (0.20.0): chosen, never renamed. */
+export interface DisplaySourceRow {
+  /** The streamer's id for it: the only thing a screen sends back (switchSource). */
+  id: string;
+  name: string;
+  /** What it is, by the streamer's word (stream.radio, digital.usb): its icon. */
+  class: string;
+  /** Another input has its name, so its id is shown too. */
+  twin: boolean;
+  /** The one the streamer is on. */
+  active: boolean;
 }
 
 /** The queue's shuffle and repeat as a screen sees them (0.18.0): a tap on either steps it the

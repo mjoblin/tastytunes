@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { IPC, type MenuCommand, type PushMessage, type Snapshot } from "@shared/ipc";
 import type { StreamerCommand } from "@shared/ipc";
+import { selectableSources } from "@shared/smoip";
 import { getSettings, updateSettings } from "../data/persist";
 import { anchorToTray, workAreaFor, type Rect } from "./windowPlacement";
 import { reloadOnCrash } from "./crashReload";
@@ -133,7 +134,7 @@ function statusLabel(snap: Snapshot): string {
 }
 
 function sourcesNode(snap: Snapshot): TrayNode {
-  const selectable = (snap.sources?.sources ?? []).filter((s) => s.ui_selectable);
+  const selectable = selectableSources(snap.sources);
   const current = snap.nowPlaying?.source?.id ?? null;
   return {
     id: "tray-sources",

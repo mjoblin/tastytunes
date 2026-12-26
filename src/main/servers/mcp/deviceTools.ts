@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sleepActionOf, sleepTrackKey } from "@shared/model";
+import { selectableSources } from "@shared/smoip";
 import { getSettings } from "../../data/persist";
 import { seekLanding } from "../../device/commandFrames";
 import {
@@ -103,9 +104,12 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
         const s = t.snapshot();
         const active = s.zoneState?.source ?? s.nowPlaying?.source?.id ?? null;
         return ok(
-          (s.sources?.sources ?? [])
-            .filter((x) => x.ui_selectable)
-            .map((x) => ({ id: x.id, name: x.name, kind: x.class, active: x.id === active })),
+          selectableSources(s.sources).map((x) => ({
+            id: x.id,
+            name: x.name,
+            kind: x.class,
+            active: x.id === active,
+          })),
         );
       },
     }),

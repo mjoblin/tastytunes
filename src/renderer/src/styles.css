@@ -1748,9 +1748,48 @@ html [data-text-peek-host]:has([data-text-peek]) {
   padding-inline: 1.25rem;
   font-size: 15px;
 }
+/* THE LIST'S TABS, FOUR OR FIVE OF THEM (display/PageList), by the panel's own width: with the
+   buttons beside them they fit in full from 760px, on a tablet on its side as their words alone, and
+   on one held upright or a phone as the chosen one's word and the others' icons, their names kept
+   for a screen reader */
+@container (min-width: 640px) and (max-width: 759px) {
+  .display-page [data-page-list-head="many"] [role="tab"] > svg {
+    display: none;
+  }
+}
+@container (max-width: 639px) {
+  .display-page [data-page-list-head="many"] [role="tab"][aria-selected="true"] > svg {
+    display: none;
+  }
+  .display-page [data-page-list-head="many"] [role="tab"][aria-selected="false"] > svg {
+    display: block;
+  }
+  .display-page
+    [data-page-list-head="many"]
+    [role="tab"][aria-selected="false"]
+    > [data-tab-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* the narrowest phones: the queue's modes as their signs, named still, so the line holds both */
+@media (max-width: 380px) {
+  .display-page [data-page-list-head="many"] [data-mode-word] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 /* on a phone the panels' tabs are their words alone, a little closer: Queue, Presets and
-   Playlists then all show beside the view and close buttons, none hidden past the edge (four, the
-   chosen one's word and the others' icons, below) */
+   Playlists then all show beside the view and close buttons, none hidden past the edge (four or
+   five, above) */
 @media (max-width: 520px) {
   .display-page [role="tablist"] > [role="tab"] {
     gap: 0;
@@ -1759,29 +1798,13 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [role="tablist"] > [role="tab"] > svg {
     display: none;
   }
-  /* four tabs (the list with Favorites) don't fit as words: the chosen one keeps its word, the
-     others their icon alone, their names kept for a screen reader */
-  .display-page
-    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
-    > [role="tab"][aria-selected="false"]:has(> svg) {
-    padding-inline: 12px;
+  /* the list's many tabs take a line with the close button there (display/PageList), a little closer
+     still, and the queue's modes share the next with the list's other buttons */
+  .display-page [data-page-list-head="many"] [role="tablist"] {
+    gap: 2px;
   }
-  .display-page
-    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
-    > [role="tab"][aria-selected="false"]:has(> svg)
-    > svg {
-    display: block;
-  }
-  .display-page
-    [role="tablist"]:has(> [role="tab"] ~ [role="tab"] ~ [role="tab"] ~ [role="tab"])
-    > [role="tab"][aria-selected="false"]:has(> svg)
-    > [data-tab-label] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
+  .display-page [data-page-list-head="many"] [data-page-queue-modes] {
+    flex-basis: auto;
   }
   /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding
      narrowed a phone's column to 270px */

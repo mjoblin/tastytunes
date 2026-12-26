@@ -234,7 +234,7 @@ const NO_ADDRESS = `<!doctype html><meta charset="utf-8"><meta name="viewport" c
 
 /** The pushes that can change what a screen may do: the switches (settings), the source and its
  *  controls, the volume and the streamer's own limit on it (zone audio), the queue, the connection, and for presets and the sleeping screen the
- *  presets, the playlists and a playlist's loading, the favorites, the power, what is held, a recall's answer and
+ *  presets, the playlists and a playlist's loading, the favorites, the inputs, the power, what is held, a recall's answer and
  *  a wake, and the sleep timer. */
 const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "settings",
@@ -247,6 +247,7 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "presets",
   "playlists",
   "favorites",
+  "sources",
   "playlistActivation",
   "systemPower",
   "held",

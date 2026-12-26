@@ -8,7 +8,9 @@ import {
   isStationLine,
   playKindOf,
   radioTrackTitle,
+  selectableSources,
   trackTitle,
+  type Source,
   type ZonePlayState,
 } from "./smoip";
 
@@ -144,5 +146,39 @@ describe("a station's own line between songs is no song", () => {
       radioTrackTitle({ title: "Galway Girl", station: "The Hits", artist: "Ed Sheeran" }),
     ).toBe("Galway Girl");
     expect(radioTrackTitle({ title: TAG, station: "The Hits", artist: null })).toBe(TAG);
+  });
+});
+
+describe("the inputs a person can switch to", () => {
+  const input = (id: string, name: string, order: number, shown = true): Source => ({
+    id,
+    name,
+    default_name: name,
+    class: "digital.coax",
+    nameable: true,
+    ui_selectable: shown,
+    description: "",
+    description_locale: "",
+    preferred_order: order,
+  });
+
+  it("are the selectable ones, in the streamer's order, a shared name told apart", () => {
+    const sources = [
+      input("D2", "Turntable", 3),
+      input("AIRPLAY", "AirPlay", 1, false),
+      input("TV", "TV", 2),
+      input("D1", "Turntable", 1),
+    ];
+    expect(selectableSources({ sources }).map((s) => [s.id, s.twin])).toEqual([
+      ["D1", true],
+      ["TV", false],
+      ["D2", true],
+    ]);
+    expect(selectableSources(null)).toEqual([]);
+  });
+
+  it("a hidden input's name tells nothing apart", () => {
+    const sources = [input("D1", "TV", 1), input("D2", "TV", 2, false)];
+    expect(selectableSources({ sources }).map((s) => s.twin)).toEqual([false]);
   });
 });

@@ -1,10 +1,20 @@
 import type { RefObject } from "react";
-import { Minus, Moon, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
+import {
+  Minus,
+  Moon,
+  Pause,
+  Play,
+  Plus,
+  Search,
+  SkipBack,
+  SkipForward,
+  Square,
+} from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import type { TransportAbilities } from "@shared/transport";
 import { ArtImage } from "@/components/media/ArtImage";
 import { artSrc } from "@/lib/artSrc";
-import { deriveNowPlaying } from "@/lib/format";
+import { cx, deriveNowPlaying } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
@@ -14,7 +24,7 @@ import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
 import { useVolumeAsk, VolumeTurn } from "./VolumeRing";
 import { type ListTab } from "./pageSettings";
-import { LIST_TABS, TILE_ICON } from "./PageList";
+import { TILE_ICON, listTabs } from "./PageList";
 
 /**
  * THE PHONE REMOTE'S TILES (0.18.0, display/PageTransport's seams): the tiles over the buttons in
@@ -27,8 +37,9 @@ const RadioTileIcon = screenIcon("radio");
 /**
  * THE PHONE REMOTE'S TILES (0.18.0): a phone in the hand is a remote more than a display, so with
  * the remote layout on (upright, an allowed screen) the buttons stay up and over them a grid of
- * large tiles opens what there is to play from, a tap away: the queue, the presets, the playlists
- * and the favorites in the list, each on its own tab, and the Library and Radio over the page.
+ * large tiles opens what there is to play from, a tap away: the queue, the presets, the playlists,
+ * the favorites and the inputs in the list, each on its own tab, and the Library, Radio and Search
+ * over the page.
  * Only what this screen has is drawn.
  */
 export function RemoteTiles({
@@ -38,18 +49,10 @@ export function RemoteTiles({
 }: {
   control: DisplayControl;
   onList(tab: ListTab): void;
-  onSheet(screen: "library" | "radio"): void;
+  onSheet(screen: "library" | "radio" | "search"): void;
 }): React.JSX.Element {
   const tiles: Array<{ key: string; label: string; icon: React.ReactNode; press(): void }> = [
-    ...LIST_TABS.filter(
-      (t) =>
-        ({
-          queue: control.queue,
-          presets: control.presets,
-          playlists: control.playlists,
-          favorites: control.favorites ?? null,
-        })[t.id] != null,
-    ).map((t) => ({
+    ...listTabs(control).map((t) => ({
       key: t.id,
       label: t.label,
       icon: TILE_ICON[t.id],
@@ -71,9 +74,22 @@ export function RemoteTiles({
           },
         ]
       : []),
+    {
+      key: "search",
+      label: "Search",
+      icon: <Search size={22} />,
+      press: () => onSheet("search"),
+    },
   ];
   return (
-    <div data-page-remote-tiles className="mb-3 grid w-full max-w-[32rem] grid-cols-3 gap-2">
+    // two rows whatever there is: three to a row, or four where there are more than six
+    <div
+      data-page-remote-tiles
+      className={cx(
+        "mb-3 grid w-full max-w-[32rem] gap-2",
+        tiles.length > 6 ? "grid-cols-4" : "grid-cols-3",
+      )}
+    >
       {tiles.map((t) => (
         <button
           key={t.key}

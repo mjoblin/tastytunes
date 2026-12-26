@@ -1,7 +1,7 @@
 import { useControl } from "./control";
 import type { PageLayers } from "./layers";
 import { useLocked } from "./controlSettings";
-import { listButton } from "./PageList";
+import { listButton, listTabs } from "./PageList";
 
 /**
  * THE LIST'S BUTTON IN THE CORNER (0.18.0-rc.5): on every screen, a tablet, a computer's window or
@@ -19,17 +19,12 @@ export function useCornerList(
   const control = useControl();
   const [lockedHere] = useLocked();
   const open = layers.layer === "list";
-  const list =
-    control.queue != null ||
-    control.presets != null ||
-    control.playlists != null ||
-    control.favorites != null;
   const usable =
     !lockedHere &&
     control.state !== "off" &&
     control.state !== "declined" &&
     control.state !== "asking";
-  if (remote || !list || !usable) return null;
+  if (remote || !listTabs(control).length || !usable) return null;
   const { label, icon } = listButton(control, open, 22);
   return { label, icon, open, onPress: () => layers.setLayer("list", !open) };
 }

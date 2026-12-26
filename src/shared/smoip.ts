@@ -646,3 +646,18 @@ export interface Source {
 export interface SystemSources {
   sources: Source[];
 }
+
+/** An input as a list offers it: `twin`, another of them has its name, so the streamer's own word
+ *  for it (its id) is shown too, the one thing that tells the two apart. */
+export interface SelectableSource extends Source {
+  twin: boolean;
+}
+
+/** The inputs a person can switch to, in the streamer's order: Device › Sources, the command
+ *  palette, the menu bar's menu, the agents' list and a second screen's Sources tab alike. */
+export function selectableSources(sources: SystemSources | null): SelectableSource[] {
+  const here = (sources?.sources ?? [])
+    .filter((s) => s.ui_selectable)
+    .sort((a, b) => a.preferred_order - b.preferred_order);
+  return here.map((s) => ({ ...s, twin: here.some((x) => x !== s && x.name === s.name) }));
+}

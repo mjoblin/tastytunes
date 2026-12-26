@@ -113,6 +113,7 @@ async function rig(
     album?: { server: string; id: string; from?: number };
     favorite?: string;
     station?: string;
+    source?: string;
     count?: number;
   }> = [];
   const control: { now: DisplayControl } = {
@@ -200,7 +201,7 @@ async function rig(
       screen,
       name,
       verb,
-      { id, secs, playlist, minutes, album, favorite, station, count },
+      { id, secs, playlist, minutes, album, favorite, station, source, count },
     ) => {
       steered.push({
         screen,
@@ -213,6 +214,7 @@ async function rig(
         ...(album !== undefined ? { album } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
         ...(station !== undefined ? { station } : {}),
+        ...(source !== undefined ? { source } : {}),
         ...(count !== undefined ? { count } : {}),
       });
       return { done: true };
@@ -271,6 +273,7 @@ async function rig(
       album?: unknown;
       favorite?: unknown;
       station?: unknown;
+      source?: unknown;
       count?: unknown;
     } = {},
   ) =>
@@ -294,6 +297,7 @@ async function rig(
         ...("album" in opts ? { album: opts.album } : {}),
         ...("favorite" in opts ? { favorite: opts.favorite } : {}),
         ...("station" in opts ? { station: opts.station } : {}),
+        ...("source" in opts ? { source: opts.source } : {}),
         ...("count" in opts ? { count: opts.count } : {}),
       }),
     });
@@ -679,6 +683,19 @@ describe("Display on other screens' server", () => {
     expect(steered.map((x) => [x.verb, x.station])).toEqual([
       ["playStation", station],
       ["playFavorite", undefined],
+    ]);
+  });
+
+  it("switches to an input by the streamer's id for it only; no other verb takes one", async () => {
+    const { steer, steered } = await rig();
+    expect((await steer("switchSource")).status).toBe(400);
+    expect((await steer("switchSource", { source: 3 })).status).toBe(400);
+    expect((await steer("switchSource", { source: "a".repeat(65) })).status).toBe(400);
+    expect((await steer("switchSource", { source: "TV" })).status).toBe(200);
+    await steer("wake", { source: "TV" });
+    expect(steered.map((x) => [x.verb, x.source])).toEqual([
+      ["switchSource", "TV"],
+      ["wake", undefined],
     ]);
   });
 

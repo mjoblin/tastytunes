@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
-import { Crosshair, LayoutGrid, List, Shuffle } from "lucide-react";
+import { Cable, Crosshair, LayoutGrid, List, Shuffle } from "lucide-react";
 import type {
+  DisplayControl,
   DisplayFavoriteRow,
   DisplayModes,
-  DisplayPlaylistRow,
   DisplayPresetRow,
   DisplayQueueRow,
+  DisplaySourceRow,
 } from "@shared/displayControl";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
@@ -16,19 +17,27 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
-import { steer } from "./control";
+import { SourceRow } from "@/components/device/SourceRow";
+import { useTapWait } from "@/hooks/useTapWait";
+import { steer, switchSource, wasDone } from "./control";
 import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
-import { keepListView, listView, type ListTab, type ListView } from "./pageSettings";
+import {
+  keepListView,
+  listView,
+  type ListTab,
+  type ListView,
+  type ViewedTab,
+} from "./pageSettings";
 import { useSaidPress } from "./pagePress";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
  * THE LIST (0.18.0, display/PageTransport's seams): the queue view and its neighbors as tabs in one
- * panel above the buttons, its modes, and its four kinds of row (the queue, the playlists, the
- * presets, the favorites; the last three's taps and rows are display/pageRows).
+ * panel above the buttons, its modes, and its five kinds of row (the queue, the playlists, the
+ * presets, the favorites, the inputs; the middle three's taps and rows are display/pageRows).
  */
 
 /** The tab a remote's tile asked the list to open on, taken as the list opens. */
@@ -79,21 +88,35 @@ export const LIST_TABS: ReadonlyArray<{ id: ListTab; label: string; icon: React.
   { id: "presets", label: "Presets", icon: <PresetsIcon size={16} /> },
   { id: "playlists", label: "Playlists", icon: <PlaylistsIcon size={16} /> },
   { id: "favorites", label: "Favorites", icon: <FavoritesIcon size={16} /> },
+  { id: "sources", label: "Sources", icon: <Cable size={16} /> },
 ];
+
+/** What the control line holds for the tabs. */
+export type ListLines = Pick<
+  DisplayControl,
+  "queue" | "presets" | "playlists" | "favorites" | "sources"
+>;
+/** The tabs a screen has something for: the list is offered while there is one. */
+export const listTabs = (lines: ListLines): typeof LIST_TABS =>
+  LIST_TABS.filter((t) => lines[t.id] != null);
+
 /** The same, at a tile's size. */
 export const TILE_ICON: Record<ListTab, React.ReactNode> = {
   queue: <QueueIcon size={22} />,
   presets: <PresetsIcon size={22} />,
   playlists: <PlaylistsIcon size={22} />,
   favorites: <FavoritesIcon size={22} />,
+  sources: <Cable size={22} />,
 };
 /** THE TARGET, the window's Queue and Presets screens' (their crosshair): what each tab's button
- *  says, on the tabs that have a playing one (a playlist is never marked as playing). */
+ *  says, on the tabs that have a playing one to scroll to (a playlist is never marked as playing, and
+ *  the inputs are few). */
 const LOCATE: Record<ListTab, string | null> = {
   queue: "Scroll to the current track",
   presets: "Scroll to the playing preset",
   playlists: null,
   favorites: "Scroll to the playing favorite",
+  sources: null,
 };
 
 /**
@@ -105,20 +128,14 @@ const LOCATE: Record<ListTab, string | null> = {
  * pause stay in reach; a touch outside closes it.
  */
 export function ListPanel({
-  queue,
-  presets,
-  playlists,
-  favorites,
+  lines,
   modes,
   bottom,
   open,
   faded,
   onClose,
 }: {
-  queue: DisplayQueueRow[] | null;
-  presets: DisplayPresetRow[] | null;
-  playlists: DisplayPlaylistRow[] | null;
-  favorites: DisplayFavoriteRow[] | null;
+  lines: ListLines;
   /** The queue's shuffle and repeat, drawn over the queue's rows. */
   modes: DisplayModes | null;
   /** The top of the buttons: the panel keeps above them. */
@@ -129,22 +146,26 @@ export function ListPanel({
   faded: string;
   onClose(): void;
 }): React.JSX.Element {
-  const here = LIST_TABS.filter((t) => ({ queue, presets, playlists, favorites })[t.id] != null);
+  const { queue, presets, playlists, favorites, sources } = lines;
+  const here = listTabs(lines);
+  const many = here.length > 3;
   const [tab, setTab] = useState<ListTab>(() => takeAskedTab() ?? here[0]?.id ?? "queue");
   // the chosen tab while it has something to show, else the first that does
   const showing: ListTab = here.some((t) => t.id === tab) ? tab : (here[0]?.id ?? "queue");
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
-  const [views, setViews] = useState<Record<ListTab, ListView>>(() => ({
+  const [views, setViews] = useState<Record<ViewedTab, ListView>>(() => ({
     queue: listView("queue"),
     presets: listView("presets"),
     playlists: listView("playlists"),
     favorites: listView("favorites"),
   }));
-  const view = views[showing];
+  const viewed = showing === "sources" ? null : showing;
+  const view = viewed ? views[viewed] : "rows";
   const flip = (): void => {
+    if (!viewed) return;
     const next: ListView = view === "cards" ? "rows" : "cards";
-    keepListView(showing, next);
-    setViews((v) => ({ ...v, [showing]: next }));
+    keepListView(viewed, next);
+    setViews((v) => ({ ...v, [viewed]: next }));
   };
   // the playing one, which each tab's rows land on as they open: the target button takes the list
   // back to it after a finger has scrolled away, gliding there unless motion is reduced; on the
@@ -169,16 +190,27 @@ export function ListPanel({
         data-page-queue={open || undefined}
         data-page-list={showing}
         className={cx(
-          "absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
+          "@container absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
           PANEL_FLOATING,
           faded,
         )}
         style={{ bottom }}
       >
         {/* 8px from the panel's edge all round */}
-        <div className="flex shrink-0 items-center gap-2 p-2 pb-0">
+        {/* with four tabs or five a phone gives them the line with the close button, the queue's
+            modes and the other buttons sharing the one under it; how the tabs are drawn where they
+            don't all fit is styles.css's (data-page-list-head="many") */}
+        <div
+          data-page-list-head={many ? "many" : ""}
+          className="flex shrink-0 flex-wrap items-center gap-2 p-2 pb-0"
+        >
           {here.length > 1 ? (
-            <div className="min-w-0 flex-1 overflow-x-auto">
+            <div
+              className={cx(
+                "min-w-0 flex-1 overflow-x-auto",
+                many && "max-[520px]:basis-[calc(100%-3.25rem)]",
+              )}
+            >
               <PageTabs<ListTab>
                 tabs={here.map((t) => ({ ...t, attrs: { "data-page-list-tab": t.id } }))}
                 value={showing}
@@ -201,23 +233,33 @@ export function ListPanel({
               onClick={() =>
                 scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth")
               }
-              className={cx(PAGE_DISC, "disabled:opacity-40 disabled:active:scale-100")}
+              className={cx(
+                PAGE_DISC,
+                "disabled:opacity-40 disabled:active:scale-100",
+                many && "max-[520px]:order-3 max-[520px]:ml-auto",
+              )}
             >
               <Crosshair size={20} />
             </button>
           )}
-          <button
-            type="button"
-            data-page-list-view={view}
-            aria-label={view === "cards" ? "View as rows" : "View as cards"}
-            onClick={flip}
-            className={PAGE_DISC}
-          >
-            {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
-          </button>
+          {viewed && (
+            <button
+              type="button"
+              data-page-list-view={view}
+              aria-label={view === "cards" ? "View as rows" : "View as cards"}
+              onClick={flip}
+              className={cx(
+                PAGE_DISC,
+                many && "max-[520px]:order-3",
+                many && !locate && "max-[520px]:ml-auto",
+              )}
+            >
+              {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
+            </button>
+          )}
           <CloseButton label="Close the list" onClick={onClose} />
+          {showing === "queue" && modes && <QueueModes modes={modes} />}
         </div>
-        {showing === "queue" && modes && <QueueModes modes={modes} />}
         {showing === "queue" && queue ? (
           <QueueRows
             key={`queue-${view}`}
@@ -234,6 +276,8 @@ export function ListPanel({
             cards={view === "cards"}
             playingRow={playingRow}
           />
+        ) : showing === "sources" && sources ? (
+          <SourceRows rows={sources} />
         ) : (
           <PresetRows
             key={`presets-${view}`}
@@ -256,11 +300,11 @@ export function ListPanel({
 function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
   const toggle = (on: boolean): string =>
     cx(
-      "inline-flex h-11 items-center gap-2 rounded-full px-4 text-[14px] ring-1 motion-safe:active:scale-[0.97] [-webkit-tap-highlight-color:transparent]",
+      "inline-flex h-11 items-center gap-2 rounded-full px-4 max-[520px]:px-3 text-[14px] ring-1 motion-safe:active:scale-[0.97] [-webkit-tap-highlight-color:transparent]",
       on ? "bg-accentdim text-accent ring-accent/50" : "bg-panel/70 text-dim ring-edge",
     );
   return (
-    <div data-page-queue-modes className="flex shrink-0 items-center gap-2 px-3 pt-2">
+    <div data-page-queue-modes className="order-2 flex shrink-0 basis-full items-center gap-2 pl-1">
       {modes.canShuffle && (
         <button
           type="button"
@@ -270,7 +314,7 @@ function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
           className={toggle(modes.shuffle)}
         >
           <Shuffle size={17} />
-          Shuffle
+          <span data-mode-word>Shuffle</span>
         </button>
       )}
       {modes.canRepeat && (
@@ -282,7 +326,7 @@ function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
           className={toggle(modes.repeat !== "off")}
         >
           <RepeatGlyph size={17} mode={modes.repeat} />
-          {REPEAT_TIP[modes.repeat]}
+          <span data-mode-word>{REPEAT_TIP[modes.repeat]}</span>
         </button>
       )}
     </div>
@@ -367,6 +411,31 @@ function QueueRows({
             onClick={() => void press(() => steer("playQueue", r.id))}
           />
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** The streamer's inputs (0.20.0), the window's Device › Sources rows: a tap switches to one, half-lit
+ *  until the streamer is on it. */
+function SourceRows({ rows }: { rows: DisplaySourceRow[] }): React.JSX.Element {
+  const { tapped, tap } = useTapWait<string>(
+    (id) => rows.find((s) => s.id === id)?.active === true,
+  );
+  const press = useSaidPress();
+  return (
+    <div className={rowsBody}>
+      {rows.map((s) => (
+        <SourceRow
+          key={s.id}
+          source={s}
+          active={s.active}
+          tuning={tapped === s.id && !s.active}
+          touch
+          onSelect={() =>
+            void tap(s.id, async () => wasDone(await press(() => switchSource(s.id))))
+          }
+        />
       ))}
     </div>
   );

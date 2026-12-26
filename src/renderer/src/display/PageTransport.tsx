@@ -28,7 +28,7 @@ import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
-import { ListPanel, askListTab, PresetsIcon } from "./PageList";
+import { ListPanel, askListTab, listTabs, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
 import { PowerCorner } from "./PowerCorner";
@@ -228,14 +228,7 @@ export function PageTransport({
     </div>
   );
   // the list fades in rising and out dropping, as a panel seen from across a room does
-  const listFade = useFadePresence(
-    queueOpen &&
-      (control.queue != null ||
-        control.presets != null ||
-        control.playlists != null ||
-        control.favorites != null),
-    { rise: true },
-  );
+  const listFade = useFadePresence(queueOpen && listTabs(control).length > 0, { rise: true });
   // the keys, with the buttons hidden too; the arrows skip tracks only with nothing open over the
   // page (a sheet, the list, the sleep timer, the ring), where they are the open thing's (a skip
   // under an open panel was a key meant for it)
@@ -256,10 +249,7 @@ export function PageTransport({
   const asking = control.state === "asking";
   const showing = shown ? "opacity-100" : "pointer-events-none opacity-0";
   const queue = control.queue;
-  const presets = control.presets;
-  const playlists = control.playlists;
-  const favorites = control.favorites ?? null;
-  const list = queue != null || presets != null || playlists != null || favorites != null;
+  const list = listTabs(control).length > 0;
   const sleep = control.sleep;
   // over a scene a little higher (styles.css, --page-transport-lift)
   const bottom = "calc(env(safe-area-inset-bottom, 0px) + var(--page-transport-lift, 0.75rem))";
@@ -303,10 +293,7 @@ export function PageTransport({
       />
       {list && listFade.mounted && (
         <ListPanel
-          queue={queue}
-          presets={presets}
-          playlists={playlists}
-          favorites={favorites}
+          lines={control}
           modes={control.modes ?? null}
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
           open={queueOpen}
@@ -675,10 +662,7 @@ export function SleepControls({
       </div>
       {presets && presetsFade.mounted && (
         <ListPanel
-          queue={null}
-          presets={presets}
-          playlists={null}
-          favorites={null}
+          lines={{ queue: null, presets, playlists: null }}
           modes={null}
           bottom={`calc(${bottom} + ${groupH + 12}px)`}
           open={listOpen}

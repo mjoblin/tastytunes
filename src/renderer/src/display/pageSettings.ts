@@ -132,16 +132,18 @@ type Here = {
   libraryTracksView?: ListView;
 };
 /** The list's tabs (display/PageTransport). */
-export type ListTab = "queue" | "presets" | "playlists" | "favorites";
+export type ListTab = "queue" | "presets" | "playlists" | "favorites" | "sources";
+/** The tabs shown as rows or cards: all but the inputs, which have no pictures. */
+export type ViewedTab = Exclude<ListTab, "sources">;
 const VIEW_KEY = {
   queue: "queueView",
   presets: "presetsView",
   playlists: "playlistsView",
   favorites: "favoritesView",
-} as const satisfies Record<ListTab, keyof Here>;
+} as const satisfies Record<ViewedTab, keyof Here>;
 /** Each tab's view until this screen chooses: the presets as cards (the window's Presets screen),
  *  the queue and the playlists as rows (the menu bar panel's). */
-const VIEW_FIRST: Record<ListTab, ListView> = {
+const VIEW_FIRST: Record<ViewedTab, ListView> = {
   queue: "rows",
   presets: "cards",
   playlists: "rows",
@@ -223,11 +225,11 @@ export function lockControls(on: boolean): void {
 }
 
 /** How this screen's list shows a tab (VIEW_FIRST until it chooses). */
-export function listView(tab: ListTab): ListView {
+export function listView(tab: ViewedTab): ListView {
   return here()[VIEW_KEY[tab]] ?? VIEW_FIRST[tab];
 }
 
-export function keepListView(tab: ListTab, view: ListView): void {
+export function keepListView(tab: ViewedTab, view: ListView): void {
   const patch: Partial<Here> = {};
   patch[VIEW_KEY[tab]] = view;
   keepHere(patch);

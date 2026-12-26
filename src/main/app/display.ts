@@ -33,6 +33,7 @@ import {
 } from "@shared/model";
 import {
   activeSourceId,
+  selectableSources,
   isCbusMode,
   isPreAmpMode,
   nextRepeatMode,
@@ -227,6 +228,23 @@ function playlistsHere(): DisplayControl["playlists"] {
   });
 }
 
+/** The streamer's inputs, as Device › Sources lists them, while it is on (switching wakes nothing)
+ *  and there is another to switch to. */
+function sourcesHere(): DisplayControl["sources"] {
+  if (!streamerOn()) return null;
+  const v = deviceManager.streamerNow;
+  const here = selectableSources(v.sources);
+  if (here.length < 2) return null;
+  const active = activeSourceId(v.zoneState, v.nowPlaying);
+  return here.map((s) => ({
+    id: s.id,
+    name: s.name,
+    class: s.class,
+    twin: s.twin,
+    active: s.id === active,
+  }));
+}
+
 /** The app's favorites, as its Favorites screen holds them (the newest hearted first): a name, what
  *  else the row says, a picture, and whether it plays by the window's rule (favoriteIsPlaying). */
 function favoritesHere(): DisplayControl["favorites"] {
@@ -370,6 +388,8 @@ function controlFor(screen: string | null): DisplayControl {
     // the favorites, under the same switch, while there is a streamer to play them on (a play wakes
     // it, as the window's does)
     favorites: starts && deviceManager.connectionNow.phase === "connected" ? favoritesHere() : null,
+    // the streamer's inputs, under the same switch
+    sources: starts ? sourcesHere() : null,
     // the station directory, under the same switch, with the window's Radio directory on
     radio:
       starts && deviceManager.connectionNow.phase === "connected" && s.radioDirectory !== false,
@@ -447,7 +467,7 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite, station, count }: DisplayVerbArgs,
+  { id, secs, playlist, minutes, album, favorite, station, source, count }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -585,6 +605,16 @@ function steer(
     void deviceManager
       .command({ type: "streamRadio", url: st.url, name: st.name, art: st.favicon })
       .catch((e: unknown) => log(`station ${st.name} from ${name} stopped: ${errorMessage(e)}`));
+    return { done: true };
+  }
+  if (verb === "switchSource") {
+    // one of the streamer's inputs, as Device › Sources switches to it; only one the streamer
+    // offers, and not the one it is on
+    const to = sourcesHere()?.find((x) => x.id === source) ?? null;
+    const why = !to ? "nothing to do (not a source)" : to.active ? "nothing to do" : null;
+    log(`source ${to ? to.name : (source ?? "?")} from ${name}: ${why ?? "setSource"}`);
+    if (why || !to) return { refused: "nothing" };
+    deviceManager.fire({ type: "setSource", sourceId: to.id });
     return { done: true };
   }
   if (verb === "stopPlaylist") {

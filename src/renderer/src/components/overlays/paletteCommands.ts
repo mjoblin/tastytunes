@@ -3,7 +3,6 @@ import {
   ArrowUpCircle,
   AudioLines,
   BadgeInfo,
-  Bluetooth,
   Cable,
   Disc3,
   Globe,
@@ -24,7 +23,6 @@ import {
   Play,
   Plug,
   Power,
-  Radio,
   RefreshCw,
   Repeat,
   Repeat1,
@@ -38,7 +36,6 @@ import {
   Sun,
   Tablet,
   Terminal,
-  Usb,
   UserRound,
   Volume2,
   VolumeX,
@@ -46,12 +43,19 @@ import {
 import { SCENES } from "@/components/display/scenes";
 import { canSleepAtTrackEnd, SLEEP_DURATIONS, sleepActionOf, sleepTimerFor } from "@shared/model";
 import { activatePlaylist } from "@/lib/playlists";
-import { audioCaps, brightnessOptions, nextRepeatMode, repeatModeOf } from "@shared/smoip";
+import {
+  audioCaps,
+  brightnessOptions,
+  nextRepeatMode,
+  repeatModeOf,
+  selectableSources,
+} from "@shared/smoip";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { systemTheme } from "@/hooks/useTheme";
 import { activeSourceId, controlSet, deriveNowPlaying } from "@/lib/format";
+import { sourceIcon } from "@/lib/sourceIcon";
 import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools, screenIcon } from "@/lib/screens";
 import { toggleInfo } from "@/lib/infoHotkey";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -92,13 +96,6 @@ export const GROUP_ORDER = [
   "Devices",
   "View",
 ];
-
-export function sourceIcon(klass: string): Icon {
-  if (/bluetooth/i.test(klass)) return Bluetooth;
-  if (/radio/i.test(klass)) return Radio;
-  if (/usb/i.test(klass)) return Usb;
-  return Cable;
-}
 
 /**
  * Contiguous-substring or in-order subsequence match. Returns a score (higher =
@@ -326,10 +323,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
   });
   if (connected && !inStandby) {
     const activeId = activeSourceId(zoneState, nowPlaying);
-    const selectable = (sources?.sources ?? [])
-      .filter((s) => s.ui_selectable)
-      .sort((a, b) => a.preferred_order - b.preferred_order);
-    for (const src of selectable) {
+    for (const src of selectableSources(sources)) {
       if (src.id === activeId) continue;
       cmds.push({
         id: `source:${src.id}`,
