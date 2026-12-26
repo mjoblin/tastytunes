@@ -58,6 +58,13 @@ interface Asked {
   query: LyricsQuery | null;
 }
 
+interface Answer {
+  of: Asked;
+  status: LyricsStatus;
+  result: LyricsResult | null;
+}
+const UNANSWERED = { status: "loading", result: null } as const;
+
 /** ONE TRACK'S LYRICS, ASKED AND ASKED AGAIN: the lookup under the playing track's (useLyrics) and
  *  any other's (useTrackLyrics, 0.19.0), its retries and its answer read into lines. */
 function useLookup(asked: Asked): {
@@ -66,8 +73,9 @@ function useLookup(asked: Asked): {
   synced: SyncedLine[] | null;
   refresh(): void;
 } {
-  const [status, setStatus] = useState<LyricsStatus>("loading");
-  const [result, setResult] = useState<LyricsResult | null>(null);
+  // the answer with the track it is of (0.20.0): kept apart, the last track's lines stood under
+  // the next until its own came. The same track asked again (a refresh) keeps its lines meanwhile
+  const [answer, setAnswer] = useState<Answer>({ of: asked, status: "loading", result: null });
   const [fetchNonce, setFetchNonce] = useState(0);
   const forceRef = useRef(false);
   // the retries spent on the query asked; a new track (or a refresh) starts again
@@ -75,10 +83,11 @@ function useLookup(asked: Asked): {
 
   useEffect(() => {
     if (!asked.query) {
-      setStatus("none");
-      setResult(null);
+      setAnswer({ of: asked, status: "none", result: null });
       return;
     }
+    const setStatus = (status: LyricsStatus): void =>
+      setAnswer((a) => ({ of: asked, status, result: a.of === asked ? a.result : null }));
     const force = forceRef.current;
     forceRef.current = false;
     if (retried.current.for !== asked || force) retried.current = { for: asked, n: 0 };
@@ -90,7 +99,6 @@ function useLookup(asked: Asked): {
       .then((res) => {
         if (stale) return;
         if (res === "unreachable") {
-          setResult(null);
           const wait = RETRY_SECS[retried.current.n];
           if (wait == null) {
             setStatus("unreachable");
@@ -100,8 +108,8 @@ function useLookup(asked: Asked): {
           again = setTimeout(() => setFetchNonce((n) => n + 1), wait * 1000);
           return;
         }
-        setResult(res);
-        setStatus(res && (res.plain || res.synced || res.instrumental) ? "ready" : "none");
+        const has = res && (res.plain || res.synced || res.instrumental);
+        setAnswer({ of: asked, status: has ? "ready" : "none", result: res });
       })
       // e.g. IPC failure (stale main process without the handler) — anything
       // unexpected degrades to "no lyrics" instead of an eternal "Looking up…".
@@ -119,6 +127,7 @@ function useLookup(asked: Asked): {
     setFetchNonce((n) => n + 1);
   }, []);
 
+  const { status, result } = answer.of === asked ? answer : UNANSWERED;
   const synced = useMemo(() => (result?.synced ? parseLrc(result.synced) : null), [result]);
   return { status, result, synced, refresh };
 }
