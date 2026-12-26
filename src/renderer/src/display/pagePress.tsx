@@ -36,6 +36,22 @@ const DISC_SIZE: Record<DiscSize, string> = {
 export const HINT_PILL =
   "rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur";
 
+/** That line drawn, while there is one to say. */
+export function HoldHint({
+  text,
+  className,
+}: {
+  text: string | null;
+  className?: string;
+}): React.JSX.Element | null {
+  if (!text) return null;
+  return (
+    <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap", className)}>
+      {text}
+    </div>
+  );
+}
+
 /** A corner button (Liner Notes, the Library, Radio, full screen, the panel's "…"): round, at the
  *  size the page sets (styles.css --page-corner: 44 points, the transport's 56 on a large screen),
  *  its sign at --page-corner-icon whatever size it was drawn at. */

@@ -85,7 +85,7 @@ export interface Command {
   run(): void;
 }
 
-// Empty-query section order — most-reached first. Every group buildCommands names is in it: one
+// Empty-query section order, most-reached first. Every group buildCommands names is in it: one
 // left out would sort above them all.
 export const GROUP_ORDER = [
   "Playback",

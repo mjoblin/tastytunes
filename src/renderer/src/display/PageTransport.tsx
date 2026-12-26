@@ -18,7 +18,7 @@ import { onControl } from "./touch";
 import { useLocked, useVolumeSide } from "./controlSettings";
 import {
   Disc,
-  HINT_PILL,
+  HoldHint,
   MuteDisc,
   PASSING_LINE_MS,
   saidPress,
@@ -225,11 +225,6 @@ export function PageTransport({
   // the phone remote laid out top to bottom while nothing is open over its buttons
   const remoteFull = remote && !queueOpen && !sleepOpen;
   const hintH = useHeightWhile(strip, hint != null && !remoteFull);
-  const hintLine = hint && (
-    <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
-      {hint}
-    </div>
-  );
   // the list fades in rising and out dropping, as a panel seen from across a room does
   const listFade = useFadePresence(queueOpen && listTabs(control).length > 0, { rise: true });
   // the keys, with the buttons hidden too; the arrows skip tracks only with nothing open over the
@@ -355,7 +350,7 @@ export function PageTransport({
         className="pointer-events-none absolute left-1/2 z-[51] -translate-x-1/2"
         style={{ bottom: `calc(${bottom} + ${(overSheet ? stripH : hintH) + 8}px)` }}
       >
-        {!remoteFull && hintLine}
+        {!remoteFull && <HoldHint text={hint} />}
       </div>
       <div
         ref={strip}
@@ -395,12 +390,7 @@ export function PageTransport({
           className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
         >
           {!overSheet && faderScreen && powerHint && (
-            <div
-              data-page-hold-hint
-              className={cx(HINT_PILL, "whitespace-nowrap min-[888px]:hidden")}
-            >
-              {powerHint}
-            </div>
+            <HoldHint text={powerHint} className="min-[888px]:hidden" />
           )}
         </div>
         {remoteFull && <RemoteHead next={control.next} />}
@@ -424,7 +414,9 @@ export function PageTransport({
           // the line's place here, just above the buttons too: the strip reaches the top of the
           // screen, so above the strip was off it. No height of its own, the column's gap taken back
           <div aria-live="polite" className="pointer-events-none relative -mt-1.5 h-0 w-full">
-            <div className="absolute bottom-0 left-1/2 -translate-x-1/2">{hintLine}</div>
+            <div className="absolute bottom-0 left-1/2 -translate-x-1/2">
+              <HoldHint text={hint} />
+            </div>
           </div>
         )}
         {asking ? (
@@ -697,11 +689,7 @@ export function SleepControls({
         className="pointer-events-none absolute left-1/2 z-[51] -translate-x-1/2"
         style={{ bottom: `calc(${bottom} + ${groupH + 8}px)` }}
       >
-        {word && (
-          <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
-            {word}
-          </div>
-        )}
+        <HoldHint text={word} />
       </div>
       <div
         ref={group}
