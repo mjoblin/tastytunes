@@ -197,11 +197,11 @@ export function albumNameKey(a: Pick<MediaNode, "title" | "artist">): string {
 /** The music features' version (lib/features measures them): a stored analysis whose features
  *  carry another is measured again once, on its next play or sweep. In shared/model since 0.12.0,
  *  when the rows' and the agents' tempo and key, read in main, began to need it. */
-export const FEATURES_VERSION = 17; // 17: the upticks kept; 16: a drop needs the song thirty seconds under way; 15: sixteen; 14: a sweep into the lull read as lull (a filter sweep or a fade whose bass falls toward the beat going); 13: beat and drop times stored as gaps (a beat past 10:55 read 10:55) and the strip's loudness its window's own mean (it read 3 to 7 dB low by rate), for analysis with no size limit; 12: the tempo's octave check; 11: the breath and the cut read past a riser before the slam; 9: drops at frame resolution
+export const FEATURES_VERSION = 18; // 18: a drop lands with deep bass, and a band back in after it all but stopped is an uptick; 17: the upticks kept; 16: a drop needs the song thirty seconds under way; 15: sixteen; 14: a sweep into the lull read as lull (a filter sweep or a fade whose bass falls toward the beat going); 13: beat and drop times stored as gaps (a beat past 10:55 read 10:55) and the strip's loudness its window's own mean (it read 3 to 7 dB low by rate), for analysis with no size limit; 12: the tempo's octave check; 11: the breath and the cut read past a riser before the slam; 9: drops at frame resolution
 
 /**
- * THE OLDEST FEATURES WHOSE FACTS STILL STAND (0.18.0): 14 to 17 changed only which drops and
- * upticks are found, so a tempo, a key or a section measured under 13 is what 17 would say, and none goes blank
+ * THE OLDEST FEATURES WHOSE FACTS STILL STAND (0.18.0): 14 to 18 changed only which drops and
+ * upticks are found, so a tempo, a key or a section measured under 13 is what 18 would say, and none goes blank
  * for it at an update. The track is still measured again once (analysisOutdated), for its drops. Raised
  * beside FEATURES_VERSION whenever anything but the drops changes.
  */

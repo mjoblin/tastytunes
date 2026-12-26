@@ -309,7 +309,7 @@ export interface SceneKey {
 
 /** What an uptick means, in every key that says how its scene shows one. */
 export const UPTICK_MEANS =
-  "The music opening up after a quieter start, such as the guitars coming in.";
+  "The music opening up after a quieter moment, such as the guitars coming in.";
 
 export interface Scene {
   kind?: "2d";

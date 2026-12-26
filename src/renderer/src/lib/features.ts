@@ -758,12 +758,27 @@ function assembleSections(
  *  as later in a song, and thinned to the usual rate by 24. */
 export const INTRO_SECONDS = 30;
 
+/** WHAT A DROP LANDS WITH: DEEP BASS (0.20.0). A lull and a sudden return is what a band stopping
+ *  for a bar and coming back in does as well, and neither the lull's length nor how much louder the
+ *  return is tells the two apart. What follows does. Over the eight seconds after a drop the lowest
+ *  band holds at the level of the whole mix or above it; after a band's return it sits well under,
+ *  a bass guitar and a kick drum leaving gaps there. So the median of the lowest band has to come
+ *  within a decibel of the mean level, both of the same seconds, which asks nothing of how loud
+ *  the recording was made. */
+const SLAM_SECONDS = 8;
+const SLAM_BASS_UNDER = 1 / 60;
+/** And it lands at the song's full level, or within seven decibels of it (its 95th percentile): a
+ *  return into a quiet passage or a last note is neither a drop nor an uptick. */
+const FULL_LEVEL_UNDER = 7 / 60;
+/** A return without the bass is an UPTICK when the music had all but stopped for this long. */
+const UPTICK_BREATH = 1;
+
 /** A DROP, as a listener means it: THREE OR MORE SECONDS OF
  *  NOTABLE REDUCTION (chill: the beat gone or the level well down) OR ONE OR MORE SECONDS OF
  *  DEFINITE REDUCTION (a breath: near silence) OR A BRIEF TOTAL CUT after a second and a
  *  half of reduced beat, each followed by a SUDDEN return, with the music present before
- *  the lull (a quiet intro then the beat is not a drop) and the song well under way by then
- *  (INTRO_SECONDS). Everything is read at FRAME
+ *  the lull (a quiet intro then the beat is not a drop), the song well under way by then
+ *  (INTRO_SECONDS) and deep bass in what follows (SLAM_BASS_UNDER). Everything is read at FRAME
  *  resolution (a tenth of a second) around the return, in half-second windows behind it:
  *  a return that lands mid-block was lost when the block's mean was judged instead
  *  (Reconnect, 3:21.1, the cut and the slam in one block). A window is chill when its
@@ -790,8 +805,14 @@ export function findUpticks(strip: Strip, onsets: Onsets, beats: Beats | null): 
   return findArrivals(strip, onsets, beats).upticks;
 }
 
-/** The drops, the UPTICKS (the returns that ended the song's opening, which are no drops), and
- *  every ARRIVAL, the instants of both: where a section starts (findSections). */
+/** The value a share `q` of the way up `values` in order; 0 when there are none. */
+const quantile = (values: Float32Array, q: number): number =>
+  values.length
+    ? values.slice().sort()[Math.min(values.length - 1, Math.floor(q * values.length))]
+    : 0;
+
+/** The drops, the UPTICKS (the returns that ended the song's opening, and the band back in after
+ *  it all but stopped, which are no drops), and every ARRIVAL, the instants of both: where a section starts (findSections). */
 function findArrivals(
   strip: Strip,
   onsets: Onsets,
@@ -1158,17 +1179,33 @@ function findArrivals(
     return mn;
   };
   const arrived = kept.map((c) => ({ ...c, at: instant(c) }));
-  // the opening's own returns are set aside last, so each still holds its six seconds: the band's
-  // next hit, a moment after it comes in, is no more a drop than the first
-  const drops = arrived.filter((c) => c.lullFrom >= INTRO_SECONDS);
-  const upticks = arrived.filter((c) => c.lullFrom < INTRO_SECONDS);
+  // the opening's own returns and the ones without the bass are set aside last, so each still
+  // holds its six seconds: the band's next hit, a moment after it comes in, is no more a drop
+  // than the first
+  const fullLevel = quantile(loud, 0.95);
+  const judged = arrived.map((c) => {
+    const a = Math.round(c.at * fps);
+    const z = Math.min(n, a + SLAM_SECONDS * fps);
+    const level = meanLoud(a, z);
+    /** How far the deep bass sits over (under, below zero) the level it lands with. */
+    const slam = quantile(bass.subarray(a, z), 0.5) - level;
+    const under = fullLevel - level;
+    const full = under <= FULL_LEVEL_UNDER;
+    const fate =
+      c.lullFrom < INTRO_SECONDS
+        ? ("intro" as const)
+        : full && slam >= -SLAM_BASS_UNDER
+          ? ("kept" as const)
+          : full && c.breath >= UPTICK_BREATH - 0.01
+            ? ("uptick" as const)
+            : ("no slam" as const);
+    return { ...c, slam, under, fate };
+  });
+  const drops = judged.filter((c) => c.fate === "kept");
+  const upticks = judged.filter((c) => c.fate === "intro" || c.fate === "uptick");
   if (trace)
-    for (const c of arrived)
-      trace(
-        drops.includes(c)
-          ? { r: c.r, step: "kept", at: c.at }
-          : { r: c.r, step: "intro", at: c.at, lullFrom: c.lullFrom },
-      );
+    for (const { r, fate: step, at, lullFrom, slam, under } of judged)
+      trace({ r, step, at, lullFrom, slam, under });
   return {
     drops: {
       buildFrom: Float32Array.from(drops, (c) => c.buildFrom),
@@ -1203,6 +1240,8 @@ export interface DropTrace {
     | "candidate"
     | "kept"
     | "intro"
+    | "uptick"
+    | "no slam"
     | "displaced"
     | "capped";
   afterLoud?: number;
@@ -1218,10 +1257,14 @@ export interface DropTrace {
   breath?: number;
   cut?: number;
   plain?: boolean;
-  /** Kept, or set aside as the intro's: the instant, in seconds. */
+  /** Kept, or set aside (the intro's, an uptick, no slam): the instant, in seconds. */
   at?: number;
-  /** Set aside as the intro's: where its lull began, in seconds. */
+  /** Then too: where its lull began, in seconds. */
   lullFrom?: number;
+  /** Then too: the deep bass after it over the level (SLAM_BASS_UNDER), and how far that level is
+   *  under the song's full one (FULL_LEVEL_UNDER). */
+  slam?: number;
+  under?: number;
   /** Displaced: the kept return's frame within six seconds. */
   by?: number;
 }

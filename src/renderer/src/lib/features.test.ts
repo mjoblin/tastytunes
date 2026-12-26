@@ -194,7 +194,7 @@ describe("findDrops and dropClears: a riser before the slam", () => {
     for (let i = 0; i < 9; i++) push(0.7, 0.5);
     for (let i = 0; i < 10; i++) push(gasp ? 0.3 : 0.7, gasp ? 0.1 : 0.5);
     for (let i = 0; i < 5; i++) push(0.74, 0.5);
-    for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? 0.95 : 0.5);
+    for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? 0.95 : 0.88);
     return stripOf(frames);
   };
   /** The one drop's readings, rounded as they are reported, and the tiers it clears. */
@@ -238,7 +238,7 @@ describe("findDrops and dropClears: a sweep into the lull", () => {
     for (const under of [12.6, 14.1, 15.6, 17.1, 18.6])
       for (let i = 0; i < 5; i++) push(LEVEL, RETURN_BASS - (falling ? under : 15) / 60);
     for (let i = 0; i < 15; i++) push(LEVEL, RETURN_BASS - 24 / 60);
-    for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? RETURN_BASS : 0.5);
+    for (let i = 0; i < 100; i++) push(0.86, i % 5 === 0 ? RETURN_BASS : 0.88);
     return stripOf(frames);
   };
 
@@ -281,7 +281,7 @@ describe("findDrops: the band coming in after an intro", () => {
     for (let i = 0; i < 45; i++) push(0.55, 0.3);
     for (let i = 0; i < 100; i++)
       if (i === 10 || i === 11) push(0.5, 0.3);
-      else push(0.86, i % 5 === 0 || i === 12 ? 0.95 : 0.5);
+      else push(0.86, i % 5 === 0 || i === 12 ? 0.95 : 0.88);
     return stripOf(frames);
   };
   /** What became of the first return that cleared a tier, and of the ones after it. */
@@ -314,6 +314,59 @@ describe("findDrops: the band coming in after an intro", () => {
     expect(d.at[0]).toBeCloseTo(INTRO_SECONDS + 1 + 4.5, 1);
     expect(dropClears(d, 0, "strict")).toBe(true);
     expect(fates(INTRO_SECONDS + 1)).toEqual({ first: "kept", after: ["displaced"] });
+  });
+});
+
+describe("findDrops: what the return lands with", () => {
+  // forty seconds of a band, three seconds of it all but stopped (or only quieter, with the beat
+  // gone), then the return: the deep bass held between the kicks as a drop's is, or falling away
+  // there as a band's does; at the song's level, or into a quiet passage
+  const strip = (o: { held: boolean; stopped?: boolean; level?: number }): Strip => {
+    const frames: [loud: number, bass: number][] = [];
+    const push = (loud: number, bass: number) => frames.push([loud, bass]);
+    const { held, stopped = true, level = 0.86 } = o;
+    for (let i = 0; i < 400; i++) push(0.86, i % 5 === 0 ? 0.92 : 0.45);
+    for (let i = 0; i < 30; i++) push(level - (stopped ? 0.4 : 0.1), stopped ? 0.1 : 0.5);
+    for (let i = 0; i < 100; i++) push(level, level + (i % 5 === 0 ? 0.09 : held ? 0 : -0.3));
+    return stripOf(frames);
+  };
+  /** The drops and upticks found, in whole seconds, and what the return was judged. */
+  const read = (o: Parameters<typeof strip>[0]) => {
+    const fates: DropTrace["step"][] = [];
+    const drops = findDrops(strip(o), noOnsets, null, (t) => {
+      if (t.slam !== undefined) fates.push(t.step);
+    });
+    const upticks = findUpticks(strip(o), noOnsets, null);
+    const whole = (at: Float32Array) => Array.from(at, (t) => Math.round(t));
+    return { drops: whole(drops.at), upticks: whole(upticks.at), fates };
+  };
+
+  it("is a drop when the deep bass holds at the level of the mix", () => {
+    expect(read({ held: true })).toEqual({ drops: [43], upticks: [], fates: ["kept"] });
+  });
+
+  it("is an uptick when a band comes back in after it all but stopped", () => {
+    expect(read({ held: false })).toEqual({ drops: [], upticks: [43], fates: ["uptick"] });
+  });
+
+  it("is neither when the band had only thinned out", () => {
+    const thinned = read({ held: false, stopped: false });
+    expect(thinned).toEqual({ drops: [], upticks: [], fates: ["no slam"] });
+  });
+
+  it("is neither when it lands well under the song's full level, whatever its bass", () => {
+    for (const held of [true, false])
+      expect(read({ held, level: 0.7 })).toEqual({ drops: [], upticks: [], fates: ["no slam"] });
+  });
+
+  it("reads the same in a recording made quieter", () => {
+    const quieter = (s: Strip): Strip => ({
+      ...s,
+      loud: s.loud.map((v) => Math.max(0, v - 38)),
+      bands: s.bands.map((v) => Math.max(0, v - 38)),
+    });
+    expect(findDrops(quieter(strip({ held: true })), noOnsets, null).at).toHaveLength(1);
+    expect(findDrops(quieter(strip({ held: false })), noOnsets, null).at).toHaveLength(0);
   });
 });
 

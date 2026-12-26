@@ -177,8 +177,9 @@ export interface Drops {
   cut: Float32Array;
 }
 /** THE UPTICKS (0.19.0): where a song's opening gives way and the music opens up, the guitars or
- *  the band coming in. Found with the drops and told from them by when they come (lib/features,
- *  INTRO_SECONDS); a scene answers one more lightly than a drop. */
+ *  the band coming in, and (0.20.0) where the band is back after it all but stopped. Found with the
+ *  drops and told from them by when they come and by the deep bass a drop lands with (lib/features,
+ *  INTRO_SECONDS, SLAM_BASS_UNDER); a scene answers one more lightly than a drop. */
 export interface Upticks {
   at: Float32Array;
   strength: Float32Array;
