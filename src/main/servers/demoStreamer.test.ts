@@ -132,6 +132,34 @@ describe("startDemoStreamer: a skip while playing", () => {
   });
 });
 
+describe("startDemoStreamer: music started from paused", () => {
+  it("plays a paused track from where it is sought, and a queue replaced while paused or stopped from its first track", async () => {
+    const host = await startDemoStreamer();
+    const { ws, seen } = await openSocket(host);
+    const send = (path: string, params: object): void => ws.send(JSON.stringify({ path, params }));
+    const play = (): PlayState | undefined => seen.get("/zone/play_state") as PlayState | undefined;
+    const reads = (state: string): Promise<PlayState | undefined> =>
+      until(play, (p) => p?.state === state);
+    send("/zone/play_state", { update: 1 });
+    send("/zone/play_state/position", { update: 1 });
+    await reads("play");
+    send("/zone/play_control", { action: "pause" });
+    expect((await reads("pause"))?.state).toBe("pause");
+    send("/zone/play_control", { position: 60 });
+    expect((await reads("play"))?.state).toBe("play");
+    for (const how of ["pause", "stop"]) {
+      send("/zone/play_control", { action: how });
+      expect((await reads(how))?.state).toBe(how);
+      const didl = encodeURIComponent('<container id="lib-singles">');
+      const res = await fetch(`http://${host}/smoip/queue/add?action=REPLACE&didl=${didl}`);
+      expect(res.ok).toBe(true);
+      expect((await reads("play"))?.state).toBe("play");
+    }
+    ws.close();
+    stopDemoStreamer();
+  });
+});
+
 describe("startDemoStreamer: the disc", () => {
   let host: string;
   let socket: { ws: WebSocket; seen: Map<string, unknown> };

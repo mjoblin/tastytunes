@@ -372,10 +372,9 @@ function buildDemo(host: string): {
     const curPlayIdx = cur.findIndex((i) => i.id === queueList().play_id);
     const action = params.action;
 
-    // REPLACE with music playing starts the new queue at its first track, as the streamer does;
-    // paused and stopped are unobserved there, so they only swap the queue
-    if (action === "REPLACE")
-      setQueue(newItems, DATA["/zone/play_state"].state === "play" ? newItems[0] : null);
+    // REPLACE starts the new queue at its first track, as the streamer does from playing, paused
+    // or stopped
+    if (action === "REPLACE") setQueue(newItems, newItems[0] ?? null);
     else if (action === "APPEND") setQueue([...cur, ...newItems], null);
     else if (action === "PLAY_NEXT") {
       const at = curPlayIdx >= 0 ? curPlayIdx + 1 : cur.length;
@@ -1242,9 +1241,16 @@ function buildDemo(host: string): {
           const length = (DATA["/zone/play_state"] as { metadata?: { duration?: number | null } })
             .metadata?.duration;
           if (length != null && params.position >= length) return;
-          // echo seek: report the new playhead shortly after
-          DATA["/zone/play_state"] = { ...DATA["/zone/play_state"], position: params.position };
+          // echo seek: report the new playhead shortly after; a paused track plays from where it
+          // is sought, as on the streamer
+          const resumes = DATA["/zone/play_state"].state === "pause";
+          DATA["/zone/play_state"] = {
+            ...DATA["/zone/play_state"],
+            position: params.position,
+            ...(resumes ? { state: "play" } : {}),
+          };
           DATA["/zone/play_state/position"] = { position: params.position };
+          if (resumes) setTimeout(() => push("/zone/play_state"), 120);
           setTimeout(() => push("/zone/play_state/position"), 250);
         } else if (frame.path === "/zone/play_control" && typeof params.mode_shuffle === "string") {
           DATA["/zone/play_state"] = {
