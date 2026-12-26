@@ -89,6 +89,8 @@ export function focusMain(): void {
  *  asks, and the stuck dialog says so (app/bootFailure windowStuck). */
 const READY_MS = 30_000;
 let mainAsked = false;
+/** The main window's page has loaded: what is sent to it before that is lost. */
+let mainLoaded = false;
 
 /** The main window's page asked for the app's state: it is up. */
 export function noteWindowAsked(sender: WebContents): void {
@@ -192,6 +194,7 @@ export function createWindow(): void {
   );
   // the window has a while to come up (its page asks for the app's state, noteWindowAsked)
   mainAsked = false;
+  mainLoaded = false;
   const made = mainWindow;
   setTimeout(() => {
     if (!mainAsked && !made.isDestroyed()) void windowStuck("never-ready");
@@ -199,6 +202,7 @@ export function createWindow(): void {
 
   // A window created (or reloaded) after a state change missed the push.
   mainWindow.webContents.on("did-finish-load", () => {
+    mainLoaded = true;
     const state = currentUpdateState();
     if (state.phase !== "idle") {
       mainWindow?.webContents.send(IPC.push, { kind: "updateState", state });
@@ -385,12 +389,14 @@ export const trayDeps = {
 // Deliver a menu click to the main window's renderer. If the window is gone
 // (closed on macOS while the app lives on), recreate it and send after load —
 // the renderer subscribes to pushes at module scope, so did-finish-load is late
-// enough. Menu commands never go to the mini player.
+// enough. A window still loading waits for it too (0.20.0: a link that opened the
+// app was sent before its page could hear it, and only showed the window). Menu
+// commands never go to the mini player.
 let menuDeliveries = 0;
 
 export function sendMenuCommand(command: MenuCommand): void {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    createWindow();
+  if (!mainWindow || mainWindow.isDestroyed() || !mainLoaded) {
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow();
     const target = mainWindow;
     // both copies carry one delivery mark, so the window applies the click once: a toggle
     // (the palette, Get Info) sent twice would open and close again

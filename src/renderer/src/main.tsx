@@ -16,6 +16,7 @@ import ReactDOM from "react-dom/client";
 import { tt } from "./api";
 import { useStore } from "./store";
 import { trackInputModality } from "./lib/inputModality";
+import { seenDelivery } from "./lib/menuDelivery";
 import { SurfaceBoundary } from "./components/chrome/SurfaceBoundary";
 
 // Split at the one natural seam: the always-on-top mini strip used to parse
@@ -46,16 +47,6 @@ declare global {
     __ttModalityOff?: () => void;
   }
 }
-
-// A menu click sent to a window still loading comes twice with one delivery mark (main/app/windows):
-// the second copy is the first again, never a second click.
-let lastDelivery: number | null = null;
-const seenDelivery = (delivery: number | undefined): boolean => {
-  if (delivery == null) return false;
-  if (delivery === lastDelivery) return true;
-  lastDelivery = delivery;
-  return false;
-};
 
 // Subscribe to pushes before fetching the snapshot so nothing slips between them.
 // Menu clicks carry side effects (settings round-trips) that don't fit
