@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { whyDark } from "./dark";
+import { darkCloses, whyDark } from "./dark";
 
 describe("a dark page says why at a touch", () => {
   it("says the app can't be reached, whatever it last heard of the streamer", () => {
@@ -31,5 +31,29 @@ describe("a dark page says why at a touch", () => {
     expect(whyDark({ heard: true, connected: true, wake: "ready" })).toEqual(asleep);
     // the line agrees with the Wake drawn beside it
     expect(whyDark({ heard: true, connected: false, wake: "ready" })).toEqual(asleep);
+  });
+});
+
+describe("what was open over a page that goes dark", () => {
+  const on = { heard: true, connected: true, powered: true, lost: false };
+
+  it("closes at once when the streamer goes to sleep, whether or not it leaves the network", () => {
+    expect(darkCloses({ ...on, powered: false })).toBe(true);
+    expect(darkCloses({ ...on, connected: false, powered: false })).toBe(true);
+  });
+
+  it("stays open through a break, the app's from the streamer as the page's from the app", () => {
+    for (const broken of [
+      { connected: false },
+      { heard: false },
+      { heard: false, powered: false },
+    ]) {
+      expect(darkCloses({ ...on, ...broken })).toBe(false);
+      expect(darkCloses({ ...on, ...broken, lost: true })).toBe(true);
+    }
+  });
+
+  it("stays open while the streamer plays", () => {
+    expect(darkCloses(on)).toBe(false);
   });
 });

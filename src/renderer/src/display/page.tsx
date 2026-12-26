@@ -63,6 +63,7 @@ import { installTapTip } from "./tapTip";
 import { useSheetInUse } from "./sheetUse";
 import { useTouchShown } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
+import { darkCloses } from "./dark";
 import { useKeepAwake } from "./useKeepAwake";
 import { AwakeCue, AwakeSetting } from "./PageAwake";
 import { HomeScreenHint } from "./HomeScreenHint";
@@ -175,11 +176,12 @@ function Page(): React.JSX.Element {
   const setQueueOpen = useCallback((open: boolean) => setLayer("list", open), [setLayer]);
   const linerOpen = sheet != null;
   // and so does the screen going dark: the sleeping screen has no panel to close, and a list
-  // carried into it would hold the buttons up all night. A SHORT LOSS OF THE APP CLOSES NOTHING (a
-  // phone unlocked, its timers frozen while it slept; the Wi-Fi blinking): what was open is open
-  // again when the app answers. The streamer going to sleep closes at once, a loss that lasts too
-  const lostLong = useLasting(!heard, LOSS_CLOSES_MS);
-  const goneDark = !awake && (heard || lostLong);
+  // carried into it would hold the buttons up all night. A SHORT LOSS CLOSES NOTHING, of the app (a
+  // phone unlocked, its timers frozen while it slept; the Wi-Fi blinking) or of the streamer by the
+  // app: what was open is open again when it answers. The streamer going to sleep closes at once, a
+  // loss that lasts too (display/dark darkCloses)
+  const lostLong = useLasting(!(heard && connected), LOSS_CLOSES_MS);
+  const goneDark = darkCloses({ heard, connected, powered, lost: lostLong });
   useEffect(() => {
     if (goneDark) closeAll();
   }, [goneDark, closeAll]);
@@ -280,12 +282,16 @@ function Page(): React.JSX.Element {
     );
     return () => offerSeek(null);
   }, [control.state, locked]);
+  // What is open closes as this screen is no longer offered it (below), but not for a break between
+  // the app and the streamer: the control line offers next to nothing while it lasts, and comes back
+  // a moment after the streamer does
+  const offering = useLasting(connected, OFFERS_BACK_MS) && connected;
   // Radio is there only while this screen may play a station: it closes when that ends (the switch
   // off, the app's directory off, the screen locked)
   const radioHere = control.radio === true && !locked;
   useEffect(() => {
-    if (!radioHere && useStore.getState().screen === "radio") closeSheet();
-  }, [radioHere, closeSheet]);
+    if (offering && !radioHere && useStore.getState().screen === "radio") closeSheet();
+  }, [offering, radioHere, closeSheet]);
   const transport =
     !locked &&
     (control.state === "ask" || control.state === "asking" || control.state === "allowed");
@@ -310,18 +316,18 @@ function Page(): React.JSX.Element {
       control.playlists != null ||
       control.favorites != null);
   useEffect(() => {
-    if (!listHere) setQueueOpen(false);
-  }, [listHere, setQueueOpen]);
+    if (offering && !listHere) setQueueOpen(false);
+  }, [offering, listHere, setQueueOpen]);
   // and the sleep timer's sheet when the timer isn't offered (the streamer not on, the switch off)
   const sleepHere = transport && control.sleep != null;
   useEffect(() => {
-    if (!sleepHere) setLayer("sleep", false);
-  }, [sleepHere, setLayer]);
+    if (offering && !sleepHere) setLayer("sleep", false);
+  }, [offering, sleepHere, setLayer]);
   // and the volume ring when the volume isn't offered (its switch off, no level to change)
   const volumeHere = transport && hasVolume;
   useEffect(() => {
-    if (!volumeHere) setLayer("volume", false);
-  }, [volumeHere, setLayer]);
+    if (offering && !volumeHere) setLayer("volume", false);
+  }, [offering, volumeHere, setLayer]);
   // the panel in use (a touch in the last few seconds, or open) keeps the page awake, so a
   // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
   // the panel isn't drawn
@@ -484,9 +490,12 @@ function Page(): React.JSX.Element {
   );
 }
 
-/** How long the app may go unheard before what was open closes (a phone's unlock, a blink of the
- *  network, is seconds; an app quit or a laptop asleep, longer). */
+/** How long the app may go unheard, or the streamer unheard by it, before what was open closes (a
+ *  phone's unlock, a blink of the network, is seconds; an app quit or a laptop asleep, longer). */
 const LOSS_CLOSES_MS = 60_000;
+
+/** How long after the app has the streamer again its control line is taken to say what it offers. */
+const OFFERS_BACK_MS = 1_000;
 
 /** How long the page says a screen over it failed. */
 const SHEET_FAILED_MS = 4_000;

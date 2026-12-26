@@ -20,6 +20,18 @@ export interface DarkFacts {
   wake: "ready" | "unreachable" | null;
 }
 
+/** WHETHER THE DARK CLOSES WHAT WAS OPEN over the page (the list, Liner Notes, the Library): the
+ *  streamer asleep, by its last word on its power, at once; the app or the streamer out of reach
+ *  only once that has lasted (`lost`). A break of a few seconds is dark while it lasts and closes
+ *  nothing, whichever line broke: the page's to the app, or the app's own to the streamer (0.20.0). */
+export const darkCloses = (f: {
+  heard: boolean;
+  connected: boolean;
+  powered: boolean;
+  /** The app or the streamer out of reach a while (LOSS_CLOSES_MS). */
+  lost: boolean;
+}): boolean => (f.heard && !f.powered) || (!(f.heard && f.connected) && f.lost);
+
 export type DarkCause = "app" | "streamer" | "asleep";
 
 export function whyDark({ heard, connected, wake }: DarkFacts): { cause: DarkCause; line: string } {
