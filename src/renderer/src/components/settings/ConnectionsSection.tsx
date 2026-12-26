@@ -4,6 +4,7 @@ import { Info } from "lucide-react";
 import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
 import {
+  HeartsToggle,
   ListenBrainzTokenRow,
   ScrobbleToggle,
   useLbToken,
@@ -89,6 +90,8 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
         />
 
         <ScrobbleToggle lb={lb} settings={settings} save={save} />
+
+        <HeartsToggle lb={lb} settings={settings} save={save} />
 
         <CacheRow />
       </SettingsCard>

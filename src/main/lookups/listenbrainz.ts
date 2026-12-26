@@ -1,11 +1,31 @@
 import { isRecord } from "@shared/guards";
 import { mbidOf } from "@shared/mbid";
 import { devOverride } from "../app/devOverride";
+import { getSecret } from "../data/secrets";
+import { loggedFetch } from "../netlog";
 import { getJson, type Fetched } from "./mb";
 
 /** ListenBrainz's service: the scrobbles, and how known an artist is. TASTYTUNES_LB_URL lets the
  *  test harnesses point both at a local server. */
 export const LB = devOverride("TASTYTUNES_LB_URL") ?? "https://api.listenbrainz.org";
+
+/** Tells ListenBrainz something of the listener's own (a listen, a heart), with their token; null
+ *  when there is no token to send it with (one this system could not decrypt counts as none, and
+ *  reads as unsaved from then on) or it couldn't be reached. */
+export async function postWithToken(path: string, body: unknown): Promise<Response | null> {
+  const token = await getSecret("lbToken");
+  if (!token) return null;
+  try {
+    return await loggedFetch("listenbrainz", `${LB}${path}`, {
+      method: "POST",
+      headers: { authorization: `Token ${token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+  } catch {
+    return null;
+  }
+}
 
 /** The most artists one ask names. */
 const LISTENERS_PER_ASK = 500;

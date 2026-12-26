@@ -493,6 +493,9 @@ export interface AppSettings {
   /** Scrobble listens to ListenBrainz (needs a user token; radio is never scrobbled). The token,
    *  from listenbrainz.org/settings, is the secrets store's lbToken since 0.13.0, never here. */
   lbEnabled: boolean;
+  /** Tracks hearted here are marked as loved at ListenBrainz, and a heart taken back is taken back
+   *  there (0.20.0; needs the same token). */
+  lbHearts: boolean;
   /** Artist bio panel on Now Playing (MusicBrainz + Wikipedia, on demand). */
   artistInfo: boolean;
   /** Fill covers the media server doesn't have (MusicBrainz identifies the
@@ -764,6 +767,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recents: true,
   artFromFiles: true,
   lbEnabled: false,
+  lbHearts: false,
   artistInfo: true,
   albumArtLookup: true,
   newReleases: true,

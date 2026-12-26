@@ -43,6 +43,9 @@ const lbToken = (scrobbling: boolean): SecretKeySpec => ({
   removeQuestion: "Remove your ListenBrainz token? Scrobbling stops until you add it again.",
 });
 
+const TOKEN_FIRST =
+  "Add your ListenBrainz token above first. The switch is enabled once a token is saved.";
+
 export type LbToken = {
   saved: boolean;
   ends: string | null;
@@ -138,11 +141,33 @@ export function ScrobbleToggle({
         hint={
           lb.saved
             ? "Logs what you play at listenbrainz.org, sending each track's artist, title and album. Radio is never scrobbled."
-            : "Add your ListenBrainz token above first. The switch is enabled once a token is saved."
+            : TOKEN_FIRST
         }
         disabled={!lb.saved}
         checked={settings.lbEnabled}
         onChange={(lbEnabled) => void save({ lbEnabled })}
+      />
+    </div>
+  );
+}
+
+export function HeartsToggle({
+  lb,
+  settings,
+  save,
+}: SectionProps & { lb: LbToken }): React.JSX.Element {
+  return (
+    <div data-hearts-row>
+      <Toggle
+        label="Send your hearts to ListenBrainz"
+        hint={
+          lb.saved
+            ? "Marks a track as loved at listenbrainz.org when you heart it, and takes that back when you remove the heart. Hearts you already have aren't sent. Sends the track's artist, title and album, or its MusicBrainz ID."
+            : TOKEN_FIRST
+        }
+        disabled={!lb.saved}
+        checked={settings.lbHearts}
+        onChange={(lbHearts) => void save({ lbHearts })}
       />
     </div>
   );
