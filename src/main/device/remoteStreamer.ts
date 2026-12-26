@@ -354,6 +354,12 @@ export class RemoteStreamers {
     return sleep;
   }
 
+  /** The window connected to `host`: a sleep timer armed on an agent's connection to it is handed
+   *  over (drop); with none, the connection is left as it is, a schedule may be acting on it. */
+  takeSleep(host: string): SleepTimer | null {
+    return this.open.get(host)?.sleeper.current ? this.drop(host) : null;
+  }
+
   /** The agent server off: every connection closes but one with a sleep timer armed, which the
    *  sweep closes once its timer has fired and it sits idle (0.16.0: the timer died with it). */
   closeAll(): void {

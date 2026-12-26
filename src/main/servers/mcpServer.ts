@@ -258,10 +258,16 @@ export class McpBridge {
     );
   }
 
-  /** A streamer connected: the address is worked out again. The server switched on at launch
-   *  starts before the app connects, so its first address can't prefer the streamer's network;
-   *  this one can, and Settings hears it when it differs. */
+  /** A streamer connected in the window. A sleep timer an agent armed on it goes over to the
+   *  window's connection now, server on or off (0.20.0: it stayed the agent's until a tool named
+   *  the streamer, so the window showed no timer and cancelling there left it to stop the music).
+   *  And the address is worked out again: the server switched on at launch starts before the app
+   *  connects, so its first address can't prefer the streamer's network; this one can, and
+   *  Settings hears it when it differs. */
   streamerConnected(): void {
+    const conn = this.dm.connectionNow;
+    const sleep = conn.phase === "connected" ? this.remotes.takeSleep(conn.host) : null;
+    if (sleep && this.dm.sleepNow == null) this.dm.setSleep(sleep);
     // nothing said yet: the server is still starting, and says its address once it listens
     if (!this.http || this.active?.bind !== "lan" || this.shownUrl == null) return;
     const url = this.endpoint(this.active.bind, this.active.port);

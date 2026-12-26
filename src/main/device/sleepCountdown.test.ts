@@ -110,6 +110,18 @@ describe("a sleep timer the computer slept through", () => {
     expect(r.sent).toEqual(["pause"]);
   });
 
+  it("fades out though the level wasn't known when it was armed, and not where there is none", () => {
+    const r = rig();
+    r.sleeper.setSleep(inMinutes(30));
+    r.volume.level = 40; // the streamer, just connected, says it a moment later
+    vi.advanceTimersByTime(30 * MIN - 2000);
+    expect(r.volume.level).toBeLessThan(5);
+    const none = rig();
+    none.sleeper.setSleep(inMinutes(30));
+    vi.advanceTimersByTime(31 * MIN);
+    expect(none.sent).toEqual(["pause"]);
+  });
+
   it("never raises the volume a fade had lowered when it lets go", () => {
     const r = rig(40);
     r.sleeper.setSleep(inMinutes(15));

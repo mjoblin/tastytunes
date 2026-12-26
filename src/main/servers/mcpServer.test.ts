@@ -1,5 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_SETTINGS, type ConnectionState, type McpStatus } from "@shared/model";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_SETTINGS,
+  type ConnectionState,
+  type McpStatus,
+  type SleepTimer,
+} from "@shared/model";
 
 // The agents' server over a stand-in HTTP server (it "listens" at once and opens no port), a
 // stand-in address picker: the address on 192.168.1.x once a streamer there is connected, else
@@ -23,17 +28,42 @@ vi.mock("./lanAddress", () => ({
     streamer?.startsWith("192.168.1.") ? "192.168.1.7" : "10.0.0.5",
 }));
 
+// what is sent to a streamer an agent reached, by host
+const sent = vi.hoisted(() => [] as string[]);
+vi.mock("../device/smoipSocket", () => ({
+  SmoipSocket: class {
+    private open = true;
+    constructor(readonly host: string) {}
+    connect(): void {}
+    close(): void {
+      this.open = false;
+    }
+    isOpen(): boolean {
+      return this.open;
+    }
+    send(path: string): void {
+      sent.push(`${this.host} ${path}`);
+    }
+  },
+}));
+
 const { McpBridge } = await import("./mcpServer");
+const { remoteStreamers } = await import("../device/remoteStreamer");
 
 /** A bridge over a device manager that holds only its connection and what Settings was told. */
 function bridge() {
   let connection: ConnectionState = { phase: "idle" };
   const said: McpStatus[] = [];
   const logged: string[] = [];
+  const timer = { now: null as SleepTimer | null };
   const dm = {
     get connectionNow() {
       return connection;
     },
+    get sleepNow() {
+      return timer.now;
+    },
+    setSleep: (s: SleepTimer | null) => void (timer.now = s),
     setMcpStatus: (status: McpStatus | null, text: string, level = "info") => {
       logged.push(`${level}: ${text}`);
       if (status) said.push(status);
@@ -45,6 +75,7 @@ function bridge() {
     b,
     said,
     logged,
+    timer,
     connect: (host: string) => {
       connection = { phase: "connected", host };
       b.streamerConnected();
@@ -103,5 +134,49 @@ describe("the agents' token", () => {
     b.sync(mcp("lan"));
     expect(said.at(-1)).toEqual({ running: true, url: "http://10.0.0.5:8765/mcp", error: null });
     b.stop();
+  });
+});
+
+describe("a sleep timer an agent armed on another streamer", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => {
+    for (const host of remoteStreamers.hosts()) remoteStreamers.drop(host);
+    vi.useRealTimers();
+  });
+  const inMinutes = (minutes: number): SleepTimer => ({
+    action: "pause",
+    minutes,
+    firesAt: Date.now() + minutes * 60_000,
+    trackKey: null,
+  });
+
+  it("is the window's once the window shows that streamer, so cancelling there cancels it", async () => {
+    const { connect, timer } = bridge();
+    connect("192.168.1.20");
+    const armed = inMinutes(30);
+    const kitchen = remoteStreamers.get("192.168.1.30");
+    kitchen.setSleep(armed);
+    connect("192.168.1.20");
+    expect(timer.now).toBeNull();
+    connect("192.168.1.30");
+    expect(timer.now).toEqual(armed);
+    timer.now = null;
+    await vi.advanceTimersByTimeAsync(31 * 60_000);
+    expect(sent).toEqual([]);
+  });
+
+  it("gives way to one the window has already", () => {
+    const { connect, timer } = bridge();
+    const own = inMinutes(10);
+    timer.now = own;
+    remoteStreamers.get("192.168.1.30").setSleep(inMinutes(30));
+    connect("192.168.1.30");
+    expect(timer.now).toEqual(own);
+  });
+
+  it("leaves an agent's connection without one as it is", () => {
+    remoteStreamers.get("192.168.1.30");
+    bridge().connect("192.168.1.30");
+    expect(remoteStreamers.hosts()).toEqual(["192.168.1.30"]);
   });
 });

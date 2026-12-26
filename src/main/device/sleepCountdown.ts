@@ -63,10 +63,10 @@ export class SleepCountdown {
       }
       this.sleepTimeout = setTimeout(() => this.countdownDue(), ms);
       // Countdown fade-out: ramp to near-silence over the last stretch, pre-amp
-      // mode only, honoring the setting. End-of-track timers never fade (no
+      // mode only (the fade reads the level as it begins: a streamer just connected
+      // hasn't said it yet), honoring the setting. End-of-track timers never fade (no
       // advance warning), and a timer shorter than the fade ramps from now.
-      if (getSettings().sleepFade && this.deps.fader.level() != null)
-        this.deps.fader.armFadeOut(ms);
+      if (getSettings().sleepFade) this.deps.fader.armFadeOut(ms);
     }
     this.deps.push({ kind: "sleep", sleep: this.sleep });
   }
