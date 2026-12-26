@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlarmClock, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { type Schedule } from "@shared/model";
 import type { PresetItem } from "@shared/smoip";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { PresetFace } from "@/components/presets/PresetFace";
+import { useStreamerList } from "@/components/device/DeviceSwitcher";
+import { isAnotherStreamer } from "@shared/streamerHost";
+import { streamerPatch, streamersToName, type NamedStreamer } from "@/lib/scheduleStreamers";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Field } from "@/components/controls/Field";
@@ -74,7 +77,7 @@ function describeSchedule(s: Schedule): string {
         : s.days.join(",") === "0,6"
           ? "on weekends"
           : `on ${s.days.map((d) => DAY_NAMES[d]).join(", ")}`;
-  // a schedule an agent set for another streamer names it (0.16.0)
+  // one that names its streamer says so (0.16.0)
   const who = s.streamer?.name ?? "the streamer";
   if (s.action === "standby") return `Puts ${who} in standby at ${s.time} ${days}.`;
   const extras = [
@@ -91,6 +94,9 @@ function describeSchedule(s: Schedule): string {
  */
 export function SchedulesSection({ settings, save }: SectionProps): React.JSX.Element {
   const presets = useStore((s) => s.presets?.presets ?? null);
+  // A HOME WITH MORE THAN ONE STREAMER (0.20.0): each schedule says which it acts on
+  const windowUdn = useStore((s) => s.systemInfo?.udn ?? null);
+  const { listed } = useStreamerList({ includeKnown: true });
   const showToast = useStore((s) => s.showToast);
   const missed = useStore((s) => s.missedSchedule);
   const schedules = settings.schedules;
@@ -222,6 +228,12 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
             {describeSchedule(s)}
           </div>
 
+          <StreamerChoice
+            schedule={s}
+            streamers={streamersToName(listed, s.streamer)}
+            onChoose={(next) => update(s.id, streamerPatch(s, next, windowUdn))}
+          />
+
           {s.action === "on" && (
             <div className="space-y-2">
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -230,6 +242,11 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                   <PresetChoice
                     presetId={s.presetId}
                     presets={presets}
+                    other={
+                      s.streamer && isAnotherStreamer(windowUdn ?? NO_ONE, s.streamer.udn)
+                        ? s.streamer
+                        : null
+                    }
                     onChoose={(presetId) => update(s.id, { presetId })}
                   />
                 </div>
@@ -284,21 +301,131 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
   );
 }
 
+/** No streamer's udn: with the window showing none, a named streamer is another one. */
+const NO_ONE = "none";
+
+/** What a picker's button looks like, the streamer's and the preset's alike. */
+const PICKER =
+  "flex shrink-0 items-center gap-2.5 rounded-lg ring-1 ring-edge bg-bg pr-2.5 text-left hover:ring-edge2";
+const PICKER_ROW =
+  "w-full flex items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-veil2 aria-[current=true]:bg-veil2";
+
+/**
+ * Which streamer a schedule acts on (0.20.0), where there is more than one to choose from, or it
+ * already names one (an agent's schedule): the one TastyTunes is connected to when it fires, as
+ * every schedule had been, or one by name.
+ */
+function StreamerChoice({
+  schedule,
+  streamers,
+  onChoose,
+}: {
+  schedule: Schedule;
+  streamers: NamedStreamer[];
+  onChoose(streamer: NamedStreamer | null): void;
+}): React.JSX.Element | null {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const named = schedule.streamer ?? null;
+  if (streamers.length < 2 && !named) return null;
+  const isNamed = (s: NamedStreamer): boolean =>
+    named != null && !isAnotherStreamer(s.udn, named.udn);
+  const options = [
+    { key: "current", name: CURRENT, detail: "The one TastyTunes is connected to", to: null },
+    ...streamers.map((s) => ({ key: s.udn, name: s.name, detail: s.detail, to: s })),
+  ];
+  return (
+    <div className="flex items-center gap-2.5 text-[12.5px] text-dim">
+      Streamer
+      <button
+        type="button"
+        data-schedule-streamer={named?.udn ?? "current"}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 6 });
+        }}
+        className={cx(PICKER, "w-72 pl-2.5 py-2")}
+      >
+        <span className="flex-1 min-w-0 truncate text-[12.5px] text-dim">
+          {named ? (streamers.find(isNamed)?.name ?? named.name) : CURRENT}
+        </span>
+        <ChevronDown size={13} className="shrink-0 text-faint" />
+      </button>
+      {at && (
+        <PopoverCard at={at} width="w-[300px]" onClose={() => setAt(null)} className="p-1.5">
+          <div data-schedule-streamers className="max-h-[320px] overflow-y-auto space-y-px">
+            {options.map((o) => (
+              <button
+                key={o.key}
+                type="button"
+                data-schedule-streamer-option={o.key}
+                aria-current={o.to ? isNamed(o.to) : named == null}
+                onClick={() => {
+                  onChoose(o.to);
+                  setAt(null);
+                }}
+                className={cx(PICKER_ROW, "py-1.5")}
+              >
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate text-[12.5px] text-dim">{o.name}</span>
+                  {o.detail && (
+                    <span className="block truncate text-[11px] text-faint">{o.detail}</span>
+                  )}
+                </span>
+              </button>
+            ))}
+          </div>
+        </PopoverCard>
+      )}
+    </div>
+  );
+}
+const CURRENT = "Current streamer";
+
+/** The presets a schedule may recall: the window's streamer's, or another's, asked of it. Undefined
+ *  while it is asked, null when there are none to list (not connected, or it doesn't answer). */
+function usePresetsOf(
+  windows: PresetItem[] | null,
+  other: Schedule["streamer"],
+): PresetItem[] | null | undefined {
+  const [got, setGot] = useState<{ udn: string; presets: PresetItem[] | null } | null>(null);
+  const udn = other?.udn ?? null;
+  useEffect(() => {
+    if (!udn) return;
+    let current = true;
+    const settle = (presets: PresetItem[] | null): void => {
+      if (current) setGot({ udn, presets });
+    };
+    tt.streamerPresets(udn).then(settle, () => settle(null));
+    return () => {
+      current = false;
+    };
+  }, [udn]);
+  if (!udn) return windows;
+  return got?.udn === udn ? got.presets : undefined;
+}
+
 /**
  * A schedule's preset (0.17.0), in place of the window's only system dropdown: the chosen preset's
  * own face (presets/PresetFace, the save panel's rows) on a button that opens the presets in slot
- * order, None first. A saved preset that is no longer on the streamer stays chosen and listed.
+ * order, None first. A saved preset that is no longer on the streamer stays chosen and listed. For
+ * a schedule that names another streamer they are that one's (0.20.0).
  */
 function PresetChoice({
   presetId,
-  presets,
+  presets: windows,
+  other,
   onChoose,
 }: {
   presetId: number | null;
+  /** The window's streamer's. */
   presets: PresetItem[] | null;
+  /** The other streamer it acts on, or null. */
+  other: Schedule["streamer"];
   onChoose(presetId: number | null): void;
 }): React.JSX.Element {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const presets = usePresetsOf(windows, other);
   const listed = (presets ?? []).filter((p) => p.id != null);
   const chosen = presetId != null ? listed.find((p) => p.id === presetId) : undefined;
   const nameOf = (p: PresetItem): string => p.name ?? `Preset ${p.id}`;
@@ -307,8 +434,9 @@ function PresetChoice({
     onChoose(id);
     setAt(null);
   };
-  const row =
-    "w-full flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-veil2 aria-[current=true]:bg-veil2";
+  const row = cx(PICKER_ROW, "py-1");
+  // with no list to look in, nothing says the preset is gone
+  const missing = presets ? "Not on the streamer" : `Preset ${presetId}`;
   return (
     <>
       <button
@@ -319,14 +447,14 @@ function PresetChoice({
           const r = e.currentTarget.getBoundingClientRect();
           setAt({ x: r.left, y: r.bottom + 6 });
         }}
-        className="flex w-72 shrink-0 items-center gap-2.5 rounded-lg ring-1 ring-edge bg-bg pl-1.5 pr-2.5 py-1 text-left hover:ring-edge2"
+        className={cx(PICKER, "w-72 pl-1.5 py-1")}
       >
         {presetId == null ? (
           <span className="flex-1 px-1 py-1.5 text-[12.5px] text-faint">None</span>
         ) : (
           <PresetFace
             slot={presetId}
-            name={chosen ? nameOf(chosen) : "Not on the streamer"}
+            name={chosen ? nameOf(chosen) : missing}
             art={chosen ? artOf(chosen) : null}
           />
         )}
@@ -366,8 +494,15 @@ function PresetChoice({
                 onClick={() => pick(presetId)}
                 className={row}
               >
-                <PresetFace slot={presetId} name="Not on the streamer" />
+                <PresetFace slot={presetId} name={missing} />
               </button>
+            )}
+            {other && !presets && (
+              <p data-schedule-presets-none className="px-1.5 py-1.5 text-[11.5px] text-faint">
+                {presets === undefined
+                  ? `Getting ${other.name}'s presets.`
+                  : `Couldn't get ${other.name}'s presets. Check that it's on the network.`}
+              </p>
             )}
           </div>
         </PopoverCard>

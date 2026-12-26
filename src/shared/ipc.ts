@@ -20,6 +20,7 @@
 // (StreamerCommand), the boot snapshot, and the menu relay.
 
 import type {
+  PresetItem,
   Presets,
   QueueList,
   SystemInfo,
@@ -768,6 +769,9 @@ export interface TastyTunesApi {
   setSleep(sleep: SleepTimer | null): Promise<void>;
   /** Act on a wake missed during sleep — runs it exactly as the tick would. */
   scheduleRunMissed(): Promise<void>;
+  /** Another streamer's presets by its udn, for a schedule that names it; null when it can't be
+   *  reached. */
+  streamerPresets(udn: string): Promise<PresetItem[] | null>;
   /** Let it go: clears the offer without running anything. */
   scheduleDismissMissed(): Promise<void>;
   /** The local recently-played log, newest first. */
@@ -1025,6 +1029,7 @@ export const IPC = {
   showLyrics: "tt:showLyrics",
   setSleep: "tt:setSleep",
   scheduleRunMissed: "tt:scheduleRunMissed",
+  streamerPresets: "tt:streamerPresets",
   scheduleDismissMissed: "tt:scheduleDismissMissed",
   getRecents: "tt:getRecents",
   recentCover: "tt:recentCover",
