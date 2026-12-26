@@ -58,6 +58,7 @@ vi.mock("@/lib/measureClient", () => ({
 
 import {
   absentLine,
+  analyzeTrack,
   retryAnalysis,
   stopAnalysis,
   useKnownAnalysis,
@@ -162,5 +163,25 @@ describe("the playing track's waveform", () => {
     app.up = false;
     await waveform("gone-a")();
     expect(hookOf(() => usePeaks(SRV, "gone-a", "key gone-a"))()).toBe(null);
+  });
+});
+
+describe("Analyze audio on a track already being measured as it plays", () => {
+  it("measures it through a skip, and lets go of it once it is done", async () => {
+    void analyzeTrack(SRV, "sweep-a", "key sweep-a");
+    await landed();
+    const swept = analyzeTrack(SRV, "sweep-a", "key sweep-a", { keep: true });
+    stopAnalysis(SRV, "sweep-a");
+    await landed();
+    expect(app.measuring.map((m) => m.stopped)).toEqual([false]);
+    app.measuring[0].finish(9);
+    expect((await swept)?.dr).toBe(9);
+    await landed();
+    // measured again for the next play alone, a skip stops it as before
+    retryAnalysis(SRV, "sweep-a");
+    void analyzeTrack(SRV, "sweep-a", "key sweep-a");
+    await landed();
+    stopAnalysis(SRV, "sweep-a");
+    expect(app.measuring.map((m) => m.stopped)).toEqual([false, true]);
   });
 });

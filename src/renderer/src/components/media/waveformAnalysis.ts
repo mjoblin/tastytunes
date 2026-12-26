@@ -309,7 +309,12 @@ export function analyzeTrack(
 ): Promise<Analysis | null> {
   const key = `${serverUdn}|${objectId}`;
   const hit = force ? undefined : cache.get(key);
-  if (hit) return hit;
+  if (hit) {
+    // one already under way for the playing track is held from here on, or its skip would take
+    // the track out of the sweep that joined it (0.20.0)
+    if (keep) void hit.then(holdAnalysis(serverUdn, objectId));
+    return hit;
+  }
   // a forced measurement: what a peek last found is old news
   if (force) peeked.delete(key);
   const p = (async (): Promise<Analysis | null> => {
