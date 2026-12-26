@@ -5,7 +5,9 @@ import type { SmoipSocketEvents } from "./smoipSocket";
 
 // The window's connection over a stand-in socket, on a network of streamers the test sets.
 const net = vi.hoisted(() => ({ found: [] as unknown[] }));
-vi.mock("./discovery", () => ({ discoverStreamers: () => Promise.resolve(net.found) }));
+vi.mock("./discovery", () => ({
+  discoverStreamers: () => Promise.resolve({ streamers: net.found, others: [], unread: 0 }),
+}));
 class FakeSocket {
   static last: FakeSocket;
   suppressQueueRefetch = false;

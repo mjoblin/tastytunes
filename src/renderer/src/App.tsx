@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert, CircleCheck, Loader2, Moon, Power, Search, Sparkles, X } from "lucide-react";
+import { STREAMER_HELP_URL } from "@shared/ipc";
 import { RECONNECT_GRACE_MS, type KnownDevice } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -14,6 +15,7 @@ import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { Field } from "@/components/controls/Field";
+import { useCopied } from "@/components/settings/SettingsKit";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { forgetDevice, lastSeenLabel } from "@/lib/devices";
 import { connectTrouble, STILL_TRYING_HINT } from "@/lib/connectTrouble";
@@ -662,6 +664,7 @@ function ConnectGate(): React.JSX.Element {
               of connected devices.
             </div>
           )}
+          {(stillLooking || (busy && stuck)) && <StreamerHelp />}
           {!firstRun && (
             <button
               onClick={() => void tt.demoStart()}
@@ -673,6 +676,31 @@ function ConnectGate(): React.JSX.Element {
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/** For a streamer that still isn't found (0.20.0): the site's list of what to check, and what someone
+ *  helping would ask for, copied to paste into a message (main/app/diagnosticsText). */
+function StreamerHelp(): React.JSX.Element {
+  const { copied, copy } = useCopied();
+  const link =
+    "text-dim hover:text-ink underline underline-offset-2 decoration-edge2 hover:decoration-current transition-colors";
+  return (
+    <div data-streamer-help className="flex items-center gap-4 text-[12.5px] text-faint">
+      <span>Need help?</span>
+      <button onClick={() => void tt.openExternal(STREAMER_HELP_URL)} className={link}>
+        What to check
+      </button>
+      <button
+        onClick={() => void tt.diagnosticsText().then((text) => copy("diagnostics", text))}
+        data-copy-diagnostics
+        data-tip="Your app version, system, local network addresses and the latest log lines, to paste into a message. Never your keys or tokens."
+        // as wide as its longer label, so the row stays put when it says Copied
+        className={cx("min-w-[104px] text-left", link)}
+      >
+        {copied ? "Copied" : "Copy diagnostics"}
+      </button>
     </div>
   );
 }

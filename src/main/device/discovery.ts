@@ -114,7 +114,15 @@ async function fetchDescription(location: string): Promise<DeviceDescription | n
   };
 }
 
-export async function discoverStreamers(timeoutMs = 3500): Promise<DiscoveredDevice[]> {
+/** What one search heard: the streamers, the other devices that answered (by maker and model), and
+ *  how many answered without a description that could be read. */
+export interface Sweep {
+  streamers: DiscoveredDevice[];
+  others: string[];
+  unread: number;
+}
+
+export async function discoverStreamers(timeoutMs = 3500): Promise<Sweep> {
   const locations = await ssdpSearch(timeoutMs);
   const described = await Promise.all(
     locations.map(async (location) => {
@@ -128,10 +136,14 @@ export async function discoverStreamers(timeoutMs = 3500): Promise<DiscoveredDev
   );
 
   const devices = new Map<string, DiscoveredDevice>();
+  const others: string[] = [];
   for (const entry of described) {
     if (!entry) continue;
     const { location, desc } = entry;
-    if (!/cambridge audio/i.test(desc.manufacturer)) continue;
+    if (!/cambridge audio/i.test(desc.manufacturer)) {
+      others.push(`${desc.manufacturer} ${desc.model}`.trim() || "unnamed device");
+      continue;
+    }
     // Real streamers serve SMOIP on port 80 while the UPnP description lives
     // on its own port (8050 on the Evo), so the connect target is the bare
     // hostname. The harness override runs mock streamers whose SMOIP shares
@@ -148,5 +160,9 @@ export async function discoverStreamers(timeoutMs = 3500): Promise<DiscoveredDev
       });
     }
   }
-  return [...devices.values()];
+  return {
+    streamers: [...devices.values()],
+    others,
+    unread: described.filter((d) => d == null).length,
+  };
 }

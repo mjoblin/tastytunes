@@ -46,7 +46,8 @@ import type {
   ZonePosition,
   ZoneState,
 } from "@shared/smoip";
-import { discoverStreamers } from "./discovery";
+import type { DiagnosticsFacts } from "../app/diagnosticsText";
+import { discoverStreamers, type Sweep } from "./discovery";
 import { loweredTo } from "@shared/volumeCeiling";
 import { SmoipSocket } from "./smoipSocket";
 import {
@@ -153,6 +154,8 @@ export class DeviceManager {
   /** The streamer connect() is after, by udn: the one last seen at that address, then the one that
    *  answered there. Null when nobody has said, and for the demo. */
   private wantedUdn: string | null = null;
+  /** What the last finished search heard (Copy diagnostics, app/diagnosticsText). */
+  private sweep: Sweep | null = null;
   /** The periodic sweep that runs while not connected — see ensureRediscover. */
   private rediscoverTimer: NodeJS.Timeout | null = null;
 
@@ -173,7 +176,8 @@ export class DeviceManager {
     this.discovering = true;
     this.pushDevices();
     try {
-      this.devices = await discoverStreamers();
+      this.sweep = await discoverStreamers();
+      this.devices = this.sweep.streamers;
       this.log("info", "discovery", `found ${this.devices.length} streamer(s)`, { counted: true });
     } catch (err) {
       this.log("error", "discovery", `discovery failed: ${(err as Error).message}`);
@@ -1375,6 +1379,11 @@ export class DeviceManager {
   }
 
   // ------------------------------------------------------------------- snapshot
+
+  /** The device's side of Copy diagnostics (app/diagnosticsText). */
+  diagnostics(): Pick<DiagnosticsFacts, "connection" | "sweep" | "logs"> {
+    return { connection: this.connection, sweep: this.sweep, logs: this.logs };
+  }
 
   snapshot(): Snapshot {
     return {

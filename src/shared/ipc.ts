@@ -128,6 +128,8 @@ import type {
 export const REPO_URL = "https://github.com/mjoblin/tastytunes";
 /** The connection recipes per client and what an agent can and cannot do, one page on the website. */
 export const AGENTS_GUIDE_URL = "https://tastytunes.app/agents/";
+/** The site's Help page at its section for a streamer that isn't found. */
+export const STREAMER_HELP_URL = "https://tastytunes.app/help/#streamer";
 
 /**
  * How main's large-queue refusal crosses IPC: an invoke rejection arrives as
@@ -455,6 +457,9 @@ export interface TastyTunesApi {
   getLoginItem(): Promise<LoginItemState>;
   /** Show the log file (main/app/logFile) in Finder or Explorer. */
   revealLogFile(): Promise<void>;
+  /** What someone helping with a streamer that isn't found would ask for, as text to copy
+   *  (main/app/diagnosticsText). */
+  diagnosticsText(): Promise<string>;
   setLoginItem(on: boolean): Promise<LoginItemState>;
   /** The media keys as they stand, bound again first if they can be now (main/app/mediaKeys). */
   getMediaKeys(): Promise<MediaKeysState>;
@@ -952,6 +957,7 @@ export const IPC = {
   setSettings: "tt:setSettings",
   getLoginItem: "tt:getLoginItem",
   revealLogFile: "tt:revealLogFile",
+  diagnosticsText: "tt:diagnosticsText",
   setLoginItem: "tt:setLoginItem",
   getMediaKeys: "tt:getMediaKeys",
   openAccessibilitySettings: "tt:openAccessibilitySettings",
