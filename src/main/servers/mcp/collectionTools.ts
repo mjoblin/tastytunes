@@ -96,7 +96,8 @@ export function collectionTools(ctx: ToolContext): Record<string, ToolImpl> {
           order: a.sort === "votes" ? "votes" : a.sort === "bitrate" ? "bitrate" : "clickcount",
           limit,
           offset,
-        });
+        }).catch(() => null);
+        if (!stations) return err("radio-browser.info didn't answer. Try again in a moment.");
         return ok({
           offset,
           returned: stations.length,

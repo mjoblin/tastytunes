@@ -87,6 +87,9 @@ export function RadioScreen(): React.JSX.Element {
   const [results, setResults] = useState<RadioStation[] | null>(lastQuery ? lastResults : null);
   const [searching, setSearching] = useState(false);
   const [topFailed, setTopFailed] = useState(false);
+  // the category's or the search's own ask went unanswered (one of them at a time is on screen)
+  const [askFailed, setAskFailed] = useState(false);
+  const [searchAgain, setSearchAgain] = useState(0);
   const radioDirectory = useStore((s) => s.settings.radioDirectory);
   const jumpToSettingsTab = useStore((s) => s.jumpToSettingsTab);
   const [cat, setCat] = useState<string | null>(lastCat);
@@ -109,8 +112,8 @@ export function RadioScreen(): React.JSX.Element {
   const loadTop = async (): Promise<void> => {
     setTopFailed(false);
     setTop(null);
-    const stations = await tt.radioTop();
-    // an empty answer is the directory not answering: not kept, so coming back to Radio asks again
+    const stations = await tt.radioTop().catch(() => []);
+    // the top list is never empty when the directory answers: not kept, so coming back to Radio asks again
     topCache = stations.length > 0 ? stations : null;
     setTop(stations);
     if (stations.length === 0) setTopFailed(true);
@@ -125,18 +128,26 @@ export function RadioScreen(): React.JSX.Element {
   const loadCat = (label: string): void => {
     const seq = catSeq.current;
     setCatLoading(true);
+    setAskFailed(false);
     const def = RADIO_CATEGORIES.find((c) => c.label === label);
-    void tt.radioByTags(def?.tags ?? []).then((stations) => {
-      // an empty answer is indistinguishable from a directory hiccup — don't
-      // cache it, so choosing it again retries
-      if (stations.length > 0) catCache.set(label, stations);
-      if (seq !== catSeq.current) return; // selection moved on
-      setCatStations(stations);
-      setCatLoading(false);
-    });
+    void tt.radioByTags(def?.tags ?? []).then(
+      (stations) => {
+        // an empty answer isn't kept, so choosing it again asks again
+        if (stations.length > 0) catCache.set(label, stations);
+        if (seq !== catSeq.current) return; // selection moved on
+        setCatStations(stations);
+        setCatLoading(false);
+      },
+      () => {
+        if (seq !== catSeq.current) return;
+        setCatLoading(false);
+        setAskFailed(true);
+      },
+    );
   };
   const chooseCat = (next: string | null): void => {
     catSeq.current++;
+    setAskFailed(false);
     setCat(next);
     lastCat = next;
     setQuery("");
@@ -164,6 +175,7 @@ export function RadioScreen(): React.JSX.Element {
   const dropCat = (): void => {
     if (cat == null) return;
     catSeq.current++;
+    setAskFailed(false);
     setCat(null);
     lastCat = null;
     setCatStations(null);
@@ -176,12 +188,15 @@ export function RadioScreen(): React.JSX.Element {
     lastQuery = query;
     const q = query.trim();
     if (!q) {
+      searchSeq.current++; // an ask still out answers nothing now
+      setAskFailed(false);
       lastResults = null;
       setResults(null);
       setSearching(false);
       return;
     }
     setSearching(true);
+    setAskFailed(false);
     const seq = ++searchSeq.current;
     const t = setTimeout(() => {
       void (async () => {
@@ -191,14 +206,22 @@ export function RadioScreen(): React.JSX.Element {
           lastResults = stations;
           setResults(stations);
         } catch {
-          // the directory didn't answer: keep what was shown, stop searching
+          // the directory didn't answer, which is said, never a list of something else asked for
           if (seq !== searchSeq.current) return;
+          lastResults = null;
+          setResults(null);
+          setAskFailed(true);
         }
         if (seq === searchSeq.current) setSearching(false);
       })();
     }, RADIO_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [query]);
+  }, [query, searchAgain]);
+  const retry = (): void => {
+    if (query.trim()) setSearchAgain((n) => n + 1);
+    else if (cat != null) loadCat(cat);
+    else void loadTop();
+  };
 
   // What's audible and what's on its way both live in shared helpers now
   // (playingStationName, useStationTuning) — unified search lights the same
@@ -308,16 +331,15 @@ export function RadioScreen(): React.JSX.Element {
             Open Settings
           </button>
         </EmptyState>
-      ) : topFailed && cat == null && results == null ? (
-        // the directory didn't answer: its list comes back empty, so this is asked before the list is
-        // drawn (it had waited for no list at all, and an empty one read "No stations here right now.")
+      ) : askFailed || (topFailed && cat == null && !query.trim()) ? (
+        // the directory didn't answer what is on screen: a search, a category or its top list
         <EmptyState
           icon={RadioTower}
           title="Station directory unreachable"
           caption="radio-browser.info didn't answer. Check the connection and try again."
         >
           <button
-            onClick={() => void loadTop()}
+            onClick={retry}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-[12.5px] text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70 transition-all"
           >
             <RotateCw size={13} /> Retry

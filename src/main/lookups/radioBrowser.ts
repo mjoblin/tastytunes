@@ -64,18 +64,17 @@ function directoryAllowed(): boolean {
   return getSettings().radioDirectory !== false;
 }
 
+/** Rejects when the directory didn't answer (no connection, an error, too long): an empty list
+ *  means it answered that it has none, and every screen and tool that asks says which (0.20.0;
+ *  both had come back empty, so a search with the directory away read "No stations"). */
 async function fetchRaw(path: string): Promise<ApiStation[]> {
   if (!directoryAllowed()) return [];
-  try {
-    const res = await loggedFetch("radio-browser", `${BASE}${path}`, {
-      headers: { "user-agent": USER_AGENT, accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!res.ok) return [];
-    return (await res.json()) as ApiStation[];
-  } catch {
-    return [];
-  }
+  const res = await loggedFetch("radio-browser", `${BASE}${path}`, {
+    headers: { "user-agent": USER_AGENT, accept: "application/json" },
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!res.ok) throw new Error(`radio-browser.info answered ${res.status}`);
+  return (await res.json()) as ApiStation[];
 }
 
 /** Map + dedupe (the directory holds many duplicate registrations of one stream). */
@@ -155,10 +154,11 @@ export function radioTop(): Promise<RadioStation[]> {
 /**
  * Stations for a curated category — one popularity query per tag (the
  * directory's tagList means ALL-of, not any-of), merged, deduped, re-ranked
- * by listener count so the union reads as one rail.
+ * by listener count so the union reads as one rail. A tag that didn't answer leaves the others';
+ * none answering is the directory out of reach.
  */
 export async function radioByTags(tags: string[]): Promise<RadioStation[]> {
-  const perTag = await Promise.all(
+  const perTag = await Promise.allSettled(
     tags.map((tag) => {
       const params = new URLSearchParams({
         tag,
@@ -171,6 +171,8 @@ export async function radioByTags(tags: string[]): Promise<RadioStation[]> {
       return fetchRaw(`/stations/search?${params.toString()}`);
     }),
   );
-  const merged = perTag.flat().sort((a, b) => (b.clickcount ?? 0) - (a.clickcount ?? 0));
+  const answered = perTag.flatMap((r) => (r.status === "fulfilled" ? [r.value] : []));
+  if (answered.length === 0 && tags.length > 0) throw new Error("radio-browser.info didn't answer");
+  const merged = answered.flat().sort((a, b) => (b.clickcount ?? 0) - (a.clickcount ?? 0));
   return toStations(merged).slice(0, LIMIT);
 }
