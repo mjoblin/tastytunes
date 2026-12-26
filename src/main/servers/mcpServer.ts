@@ -12,7 +12,14 @@ import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { type AppSettings, type McpSettings, type Schedule, albumTracksOf } from "@shared/model";
+import {
+  type AppSettings,
+  type McpSettings,
+  type MediaNode,
+  type Schedule,
+  albumTracksOf,
+  playKey,
+} from "@shared/model";
 import { playlistFullSentence, resumeRun, resumeTarget } from "@shared/model";
 import { playStatsFromRecord } from "../data/playStats";
 import {
@@ -430,19 +437,43 @@ export class McpBridge {
     const stats = await playStatsFromRecord();
     const run = resumeRun(stats.recent);
     if (!run) return { reason: "No album was left unfinished in the past week." };
-    const groups = indexPools();
-    const albums = groups.flatMap((p) => p.albums);
-    const node =
-      albums.find(
-        (n) =>
-          nameKey(n.title) === nameKey(run.album) &&
-          (!run.artist || nameKey(n.artist) === nameKey(run.artist)),
-      ) ?? albums.find((n) => nameKey(n.title) === nameKey(run.album));
-    if (!node) return { reason: `"${run.album}" is not in any library index.` };
-    const pool = groups.find((p) => p.udn === node.serverUdn);
-    const tracks = pool ? albumTracksOf(node, pool) : []; // in album order, disc by disc
+    // Two artists' albums can share a title, and a play carries its track's artist, not the album's
+    // (a guest, a compilation): of the albums with this title, the one that has the track played
+    // last, then the one by its artist, then the one with most of the run on it.
+    const has = (tracks: MediaNode[], title: string | null): boolean =>
+      tracks.some((t) => playKey(t.title, null, null) === playKey(title, null, null));
+    const [best] = indexPools()
+      .flatMap((pool) =>
+        pool.albums
+          .filter((n) => nameKey(n.title) === nameKey(run.album))
+          // in album order, disc by disc
+          .map((node) => ({ node, tracks: albumTracksOf(node, pool) })),
+      )
+      .map((a) => ({
+        ...a,
+        found: has(a.tracks, run.last.title),
+        byArtist: nameKey(a.node.artist) === nameKey(run.artist),
+        plays: run.plays.filter((p) => has(a.tracks, p.title)).length,
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.found) - Number(a.found) ||
+          Number(b.byArtist) - Number(a.byArtist) ||
+          b.plays - a.plays,
+      );
+    if (!best) return { reason: `"${run.album}" is not in any library index.` };
+    const { node, tracks } = best;
+    if (!best.found)
+      return {
+        reason: `"${run.album}" is in the library, but not with "${run.last.title}", the track played last.`,
+      };
     const target = resumeTarget(run, tracks);
-    if (!target) return { reason: `"${run.album}" was played to the end.` };
+    if (!target)
+      return {
+        reason: run.lastListened
+          ? `"${run.album}" was played to the end.`
+          : `"${run.album}" has one track, so there is no place to resume from.`,
+      };
     return { run, node, target, position: tracks.indexOf(target) + 1, total: tracks.length };
   }
 
