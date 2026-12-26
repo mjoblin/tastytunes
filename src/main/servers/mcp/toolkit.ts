@@ -1143,25 +1143,27 @@ export function scheduleOut(s: Schedule): Record<string, unknown> {
  * host on the internet: a device argument made the app resolve the name, open a socket to it and
  * keep asking, and connect_device made it "the streamer" (its pictures trusted, its media servers
  * called), an agent that had read a hostile station name or lyric being the path. One rule for a
- * tool's device argument and connect_device's host.
+ * tool's device argument and connect_device's host. Named by its name or udn, its udn comes too: the
+ * host is where it was last seen, and whoever reaches it checks that it is still there (0.20.0).
  */
 export function streamerHostOf(
   arg: string,
   devices: ReadonlyArray<{ friendlyName: string; udn: string; host: string }>,
-): { host: string } | { error: string } {
+): { host: string; udn?: string } | { error: string } {
   const key = nameKey(arg);
+  const at = (udn: string, host: string) => (udn ? { host, udn } : { host });
   // by udn or host it is one streamer; by name it can be two (two rooms both called "Evo"), and
   // the first was taken unsaid (0.16.0): two streamers by one name are said, with their hosts
   const exact = devices.find((d) => nameKey(d.udn) === key || nameKey(d.host) === key);
-  if (exact) return { host: exact.host };
+  if (exact) return nameKey(exact.host) === key ? { host: exact.host } : at(exact.udn, exact.host);
   const byName = new Map<string, string>();
   for (const d of devices) if (nameKey(d.friendlyName) === key) byName.set(d.udn, d.host);
   if (byName.size > 1)
     return {
       error: `More than one streamer is called '${arg}' (at ${listed([...byName.values()])}). Pass the host instead.`,
     };
-  const [named] = byName.values();
-  if (named) return { host: named };
+  const [named] = byName;
+  if (named) return at(...named);
   const raw = arg.trim();
   const address = /^([\w.-]+)(?::\d+)?$/.exec(raw);
   if (address && /[.:]/.test(raw)) {

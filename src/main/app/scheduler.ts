@@ -27,8 +27,9 @@
 import { Notification } from "electron";
 import { errorMessage } from "@shared/guards";
 import type { Schedule } from "@shared/model";
+import { isAnotherStreamer } from "@shared/streamerHost";
 import type { DeviceManager } from "../device/deviceManager";
-import { remoteStreamers } from "../device/remoteStreamer";
+import { type RemoteStreamer, remoteStreamers } from "../device/remoteStreamer";
 import { FADE_FLOOR } from "../device/volumeFader";
 import type { StreamerCommand } from "@shared/ipc";
 import { getSettings } from "../data/persist";
@@ -88,12 +89,24 @@ interface ScheduleTarget {
   presetName(id: number): string | null;
 }
 
+/** The streamer with that udn at the address it was last seen at, or null: nothing answers there,
+ *  or another streamer does. */
+async function reachedAt(known: { host: string }, udn: string): Promise<RemoteStreamer | null> {
+  const remote = remoteStreamers.get(known.host);
+  if (!(await remote.ready(8000))) {
+    remoteStreamers.forget(known.host);
+    return null;
+  }
+  return isAnotherStreamer(remote.cache.systemInfo?.udn, udn) ? null : remote;
+}
+
 /**
  * THE STREAMER A SCHEDULE ACTS ON (0.16.0): the one the window shows when it names none or that
  * one, while connected; another it names through the agents' pool of background connections
  * (device/remoteStreamer), found by its udn in the device book or on the network, with a fresh
  * sweep when neither has it (a streamer the window never connected to, missed by the sweep at
- * start-up). Null when it can't be reached now, said in the app's log.
+ * start-up) or when it isn't where they have it (0.20.0: its address changed, and nothing sweeps
+ * while the window is connected). Null when it can't be reached now, said in the app's log.
  */
 async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | null> {
   const name = s.streamer?.name ?? "the streamer";
@@ -108,13 +121,16 @@ async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget 
       presetName: (id) => dm.streamerNow.presets?.presets?.find((p) => p.id === id)?.name ?? null,
     };
   }
-  const named = s.streamer?.udn;
+  const named = s.streamer?.udn ?? "";
   const find = (): { host: string } | undefined =>
     [...dm.snapshot().devices, ...getSettings().knownDevices].find((d) => d.udn === named);
   let known = find();
-  if (!known) {
+  let remote = known ? await reachedAt(known, named) : null;
+  if (!remote) {
     await dm.discover();
-    known = find();
+    const now = find();
+    if (now && now.host !== known?.host) remote = await reachedAt(now, named);
+    known = now ?? known;
   }
   if (!known) {
     dm.log(
@@ -124,9 +140,7 @@ async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget 
     );
     return null;
   }
-  const remote = remoteStreamers.get(known.host);
-  if (!(await remote.ready(8000))) {
-    remoteStreamers.forget(known.host);
+  if (!remote) {
     dm.log(
       "warn",
       "schedule",
@@ -134,10 +148,11 @@ async function targetOf(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget 
     );
     return null;
   }
+  const { cache } = remote;
   return {
     fireable: remote,
-    playing: () => remote.cache.playState?.state === "play",
-    presetName: (id) => remote.cache.presets?.presets?.find((p) => p.id === id)?.name ?? null,
+    playing: () => cache.playState?.state === "play",
+    presetName: (id) => cache.presets?.presets?.find((p) => p.id === id)?.name ?? null,
   };
 }
 

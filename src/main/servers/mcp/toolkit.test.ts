@@ -250,9 +250,10 @@ describe("one title match for an agent's reference", () => {
 
 describe("the streamer an agent names, on this network only", () => {
   const devices = [{ friendlyName: "Living Room", udn: "uuid:evo-1", host: "10.0.0.20" }];
-  it("finds a known streamer by its name, udn or host", () => {
-    for (const arg of ["living room", "uuid:evo-1", "10.0.0.20"])
-      expect(streamerHostOf(arg, devices)).toEqual({ host: "10.0.0.20" });
+  it("finds a known streamer by its name, udn or host, saying which it is unless it was given a host", () => {
+    for (const arg of ["living room", "uuid:evo-1"])
+      expect(streamerHostOf(arg, devices)).toEqual({ host: "10.0.0.20", udn: "uuid:evo-1" });
+    expect(streamerHostOf("10.0.0.20", devices)).toEqual({ host: "10.0.0.20" });
   });
   it("takes an address only the local network has, port and all", () => {
     for (const arg of ["192.168.1.40", "10.0.0.31:80", "169.254.3.4", "evo.local"])
@@ -278,7 +279,10 @@ describe("the streamer an agent names, on this network only", () => {
     );
     expect(streamerHostOf("10.0.0.21", twins)).toEqual({ host: "10.0.0.21" });
     // the device book and the network sweep both list the same streamer
-    expect(streamerHostOf("Living Room", [...devices, ...devices])).toEqual({ host: "10.0.0.20" });
+    expect(streamerHostOf("Living Room", [...devices, ...devices])).toEqual({
+      host: "10.0.0.20",
+      udn: "uuid:evo-1",
+    });
   });
 });
 

@@ -38,10 +38,12 @@ const other = vi.hoisted(() => {
     },
   };
 });
+/** Streamers told apart by the address they answer at. */
+const homes = vi.hoisted(() => new Map<string, unknown>());
 vi.mock("electron", () => ({ Notification: { isSupported: () => false } }));
 vi.mock("../data/persist", () => ({ getSettings: () => sys.settings }));
 vi.mock("../device/remoteStreamer", () => ({
-  remoteStreamers: { get: () => other.remote, forget: () => {} },
+  remoteStreamers: { get: (host: string) => homes.get(host) ?? other.remote, forget: () => {} },
 }));
 
 import {
@@ -171,6 +173,82 @@ describe("the tick", () => {
     expect(dm.command).toHaveBeenCalledWith({ type: "power", power: "ON" });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(dm.log).not.toHaveBeenCalled();
+  });
+});
+
+describe("a schedule for another streamer whose address changed", () => {
+  const asked: string[] = [];
+  /** A streamer that answers with that udn (null: it doesn't say), or an address with none. */
+  const home = (udn: string | null | undefined) => ({
+    ready: async () => udn !== undefined,
+    cache: { playState: null, presets: null, systemInfo: { udn } },
+    command: async (c: { type: string }) => void asked.push(`${c.type} to ${udn}`),
+    preAmpVolume: () => null,
+    fadeInTo: async () => {},
+  });
+  const kitchen = sched({ streamer: { udn: "kitchen", name: "Kitchen" } });
+  /** The window's device manager, whose sweep finds the kitchen at `found`. */
+  const dmFinding = (found: string | null) => {
+    const dm = windowDm("connected");
+    dm.discover = vi.fn(async () => {
+      if (found) sys.settings.knownDevices = [{ udn: "kitchen", host: found }];
+    });
+    return dm;
+  };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(on(7, 0, 5));
+    asked.length = 0;
+    sys.settings.knownDevices = [{ udn: "kitchen", host: "10.0.0.9" }];
+  });
+  afterEach(() => {
+    homes.clear();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it("finds it where it is now, and leaves the streamer at its old address alone", async () => {
+    homes.set("10.0.0.9", home("bedroom")).set("10.0.0.12", home("kitchen"));
+    sys.settings.schedules = [{ ...kitchen, id: "moved" }];
+    startScheduler(dmFinding("10.0.0.12") as never);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(asked).toEqual([
+      "power to kitchen",
+      "recallPreset to kitchen",
+      "setVolumePercent to kitchen",
+    ]);
+  });
+
+  it("finds it where it is now when nothing answers at its old address", async () => {
+    homes.set("10.0.0.9", home(undefined)).set("10.0.0.12", home("kitchen"));
+    sys.settings.schedules = [{ ...kitchen, id: "moved-dark" }];
+    startScheduler(dmFinding("10.0.0.12") as never);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(asked[0]).toBe("power to kitchen");
+  });
+
+  it("asks nothing of another streamer when it isn't found, and says so in the log", async () => {
+    homes.set("10.0.0.9", home("bedroom"));
+    sys.settings.schedules = [{ ...kitchen, id: "gone-dark" }];
+    const dm = dmFinding(null);
+    startScheduler(dm as never);
+    await vi.advanceTimersByTimeAsync(70_000);
+    expect(asked).toEqual([]);
+    expect(dm.log).toHaveBeenCalledWith(
+      "warn",
+      "schedule",
+      "Kitchen didn't answer at 10.0.0.9: the schedule at 07:00 didn't run",
+    );
+  });
+
+  it("runs on one that doesn't say its udn, at its address as before, with no sweep", async () => {
+    homes.set("10.0.0.9", home(null));
+    sys.settings.schedules = [{ ...kitchen, id: "unsaid" }];
+    const dm = dmFinding("10.0.0.12");
+    startScheduler(dm as never);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(asked[0]).toBe("power to null");
+    expect(dm.discover).not.toHaveBeenCalled();
   });
 });
 

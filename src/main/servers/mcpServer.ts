@@ -47,7 +47,7 @@ import {
   streamerHostOf,
   strictInput,
 } from "./mcp/toolkit";
-import { remoteStreamers } from "../device/remoteStreamer";
+import { type RemoteStreamer, remoteStreamers } from "../device/remoteStreamer";
 import { deviceTools } from "./mcp/deviceTools";
 import { libraryTools } from "./mcp/libraryTools";
 import { historyTools } from "./mcp/historyTools";
@@ -57,6 +57,7 @@ import { editTools } from "./mcp/editTools";
 import { sceneTools } from "./mcp/sceneTools";
 import { exportTools } from "./mcp/exportTools";
 import { mediaType, nameKey } from "@shared/keys";
+import { isAnotherStreamer } from "@shared/streamerHost";
 import { acceptBothForSdk } from "./mcp/accept";
 import { withTodaysNames } from "./mcp/earlierNames";
 import { hostAllowed } from "./hostCheck";
@@ -488,13 +489,17 @@ export class McpBridge {
   private async target(device?: string): Promise<Target> {
     const snap = this.dm.snapshot();
     const windowHost = snap.connection.phase === "connected" ? snap.connection.host : null;
+    const windowUdn = snap.systemInfo?.udn;
     let host: string | null = null;
+    let udn: string | undefined;
     if (device != null) {
       const named = streamerHostOf(device, [...snap.devices, ...getSettings().knownDevices]);
       if ("error" in named) throw new Error(named.error);
-      host = named.host;
+      ({ host, udn } = named);
+      // the window's own streamer, wherever it was last seen
+      if (windowHost && udn && udn === windowUdn) host = windowHost;
     }
-    if (host == null || host === windowHost) {
+    if (host == null || (host === windowHost && !isAnotherStreamer(windowUdn, udn))) {
       // the window's streamer: an agent's own connection to it, if it had one, gives way, and a
       // sleep timer armed there goes over to the window's connection unless it has its own
       if (host != null) {
@@ -514,16 +519,10 @@ export class McpBridge {
         setSleep: (sleep) => this.dm.setSleep(sleep),
       };
     }
-    const remote = this.remotes.get(host);
-    if (!(await remote.ready())) {
-      this.remotes.forget(host);
-      throw new Error(
-        `Couldn't reach ${device} at ${host}. It may be off the network, or asleep in eco standby.`,
-      );
-    }
+    const remote = await this.reached(device ?? host, host, udn);
     const snapshotOf = (): ConnectedSnapshot => ({
       ...this.dm.snapshot(),
-      connection: { phase: "connected", host },
+      connection: { phase: "connected", host: remote.host },
       ...remote.cache,
       sleep: remote.sleeper.current,
       lastRecalledPresetId: null,
@@ -532,7 +531,7 @@ export class McpBridge {
     });
     return {
       window: false,
-      host,
+      host: remote.host,
       name: remote.name,
       snapshot: snapshotOf,
       command: (cmd) => remote.command(cmd),
@@ -541,6 +540,34 @@ export class McpBridge {
       ensureAwake: () => remote.ensureAwake(),
       setSleep: (sleep) => remote.setSleep(sleep),
     };
+  }
+
+  /**
+   * Another streamer than the window's, ready to act on. Named by its name or udn, it is that one or
+   * none: its address may have changed since it was last seen, so with nothing there, or another
+   * streamer, the network is looked over once more (0.20.0: whichever streamer had its old address
+   * took the command).
+   */
+  private async reached(device: string, host: string, udn?: string): Promise<RemoteStreamer> {
+    const at = async (host: string): Promise<RemoteStreamer | null> => {
+      const remote = this.remotes.get(host);
+      if (!(await remote.ready())) {
+        this.remotes.forget(host);
+        return null;
+      }
+      return isAnotherStreamer(remote.cache.systemInfo?.udn, udn) ? null : remote;
+    };
+    let remote = await at(host);
+    if (!remote && udn) {
+      await this.dm.discover();
+      const seen = [...this.dm.snapshot().devices, ...getSettings().knownDevices];
+      const now = seen.find((d) => d.udn === udn)?.host;
+      if (now && now !== host) remote = await at((host = now));
+    }
+    if (remote) return remote;
+    throw new Error(
+      `Couldn't reach ${device} at ${host}. It may be off the network, or asleep in eco standby.`,
+    );
   }
 
   private connected(): ConnectedSnapshot {
