@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaIndexPools } from "@shared/model";
 
-const h = vi.hoisted(() => ({
-  pools: [] as unknown[],
-  state: {
-    mediaIndex: [] as Array<{ state: string }>,
-    openArtistInLibrary: vi.fn(),
-    setLinerHold: vi.fn(),
-  },
-}));
-vi.mock("@/store", () => ({ useStore: { getState: () => h.state } }));
+const h = vi.hoisted(() => ({ pools: [] as unknown[] }));
 vi.mock("@/hooks/useIndexPools", () => ({ poolsNow: () => Promise.resolve(h.pools) }));
+vi.stubGlobal("window", globalThis);
+vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+const { useStore } = await import("@/store");
 const { libraryHas, openArtist } = await import("./openArtist");
 
 const pools = [
@@ -22,36 +17,56 @@ const pools = [
   },
 ] as unknown as MediaIndexPools[];
 
+/** Where the app is: its screen, the artist it shows there, and the screens Back retraces. */
+const at = () => {
+  const s = useStore.getState();
+  const shown = s.screen === "library" ? s.libraryTarget : s.linerHold;
+  return [
+    s.screen,
+    shown && "artist" in shown ? shown.artist : null,
+    s.navBackStack.map((e) => e.screen),
+  ];
+};
+
 beforeEach(() => {
   h.pools = pools;
-  h.state.mediaIndex = [{ state: "ready" }];
-  h.state.openArtistInLibrary.mockReset();
-  h.state.setLinerHold.mockReset();
+  useStore.setState({
+    mediaIndex: [{ state: "ready" }] as never,
+    screen: "queue",
+    libraryTarget: null,
+    linerHold: null,
+    linerTab: "track",
+    navBackStack: [],
+    navForwardStack: [],
+  });
 });
 
 describe("where an artist's name leads", () => {
   it("is their Library page where the library has an album or a track of theirs", async () => {
-    for (const name of ["Glass Orchard", "tern vale "]) await openArtist(name);
-    expect(h.state.openArtistInLibrary.mock.calls).toEqual([["Glass Orchard"], ["tern vale "]]);
-    expect(h.state.setLinerHold).not.toHaveBeenCalled();
+    await openArtist("Glass Orchard");
+    expect(at()).toEqual(["library", "Glass Orchard", ["queue"]]);
+    await openArtist("tern vale ");
+    expect(at().slice(0, 2)).toEqual(["library", "tern vale "]);
   });
 
-  it("is their Liner Notes where it has nothing of theirs, or no library at all", async () => {
+  it("is their Liner Notes, opened from any screen, where it has nothing of theirs", async () => {
     await openArtist("Only A Name");
-    h.pools = [];
-    await openArtist("Glass Orchard");
-    expect(h.state.setLinerHold.mock.calls).toEqual([
-      [{ artist: "Only A Name" }],
-      [{ artist: "Glass Orchard" }],
-    ]);
-    expect(h.state.openArtistInLibrary).not.toHaveBeenCalled();
+    expect(at()).toEqual(["liner-notes", "Only A Name", ["queue"]]);
+    expect(useStore.getState().linerTab).toBe("artist");
     expect(libraryHas(pools, "Only A Name")).toBe(false);
   });
 
+  it("is their Liner Notes with no library at all, and a step Back retraces from there", async () => {
+    h.pools = [];
+    useStore.setState({ screen: "liner-notes" });
+    await openArtist("Glass Orchard");
+    expect(at()).toEqual(["liner-notes", "Glass Orchard", ["liner-notes"]]);
+  });
+
   it("is the Library while one is being read, when nobody can say", async () => {
-    h.state.mediaIndex = [{ state: "building" }];
+    useStore.setState({ mediaIndex: [{ state: "building" }] as never });
     h.pools = [];
     await openArtist("Glass Orchard");
-    expect(h.state.openArtistInLibrary).toHaveBeenCalledWith("Glass Orchard");
+    expect(at().slice(0, 2)).toEqual(["library", "Glass Orchard"]);
   });
 });

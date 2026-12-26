@@ -22,5 +22,5 @@ export async function openArtist(name: string): Promise<void> {
   const s = useStore.getState();
   const reading = s.mediaIndex.some((x) => x.state === "building");
   if (pools == null || reading || libraryHas(pools, name)) s.openArtistInLibrary(name);
-  else s.setLinerHold({ artist: name });
+  else s.openLinerNotes({ artist: name });
 }
