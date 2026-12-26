@@ -14,6 +14,7 @@ import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
+import { PageSearch } from "./PageSearch";
 import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
@@ -27,7 +28,8 @@ import { CORNER_ROUND } from "./pagePress";
  * server (display/webBridge's reads), and leaves out what would act on the app (lib/onDisplayPage).
  * Round buttons at a touch, side by side at the top left in steady places, their pictures alone
  * (each named by the screen it opens): Liner Notes, the Library (0.18.0, display/PageLibrary, over
- * the page the same way and on the same history), and Radio where this screen may play. The
+ * the page the same way and on the same history), Radio where this screen may play, and Search
+ * (0.20.0, display/PageSearch). The
  * booklet is the Album tab's cover's (0.18.0: a button of its own came and went with the album,
  * and moved the buttons after it). Over the
  * page the screen sits on the window's wash (hooks/useWashArt, AmbientArt: one path, decisions/
@@ -40,6 +42,7 @@ export function PageLinerButtons({
   onLibrary,
   radio,
   onRadio,
+  onSearch,
   list = null,
 }: {
   /** The page's buttons show (display/touch). */
@@ -51,6 +54,8 @@ export function PageLinerButtons({
    *  on. */
   radio: boolean;
   onRadio(): void;
+  /** Search (display/PageSearch), last of the three that find something to play. */
+  onSearch(): void;
   /** The list's button beside Liner Notes, on every screen but the phone remote (PageCornerList
    *  useCornerList): what plays and what plays next together, then where to find more. */
   list?: { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null;
@@ -87,7 +92,7 @@ export function PageLinerButtons({
           {list.icon}
         </button>
       )}
-      {/* the Library and Radio a pair of their own, a wider step from Liner Notes (24 px, three
+      {/* the Library, Radio and Search a set of their own, a wider step from Liner Notes (24 px, three
           times the pair's own gap): the album playing's notes, then where to find more to play */}
       <div data-page-browse-buttons className="ml-4 flex gap-2">
         <button
@@ -110,6 +115,15 @@ export function PageLinerButtons({
             <RadioIcon size={19} />
           </button>
         )}
+        <button
+          type="button"
+          aria-label="Search"
+          data-page-search-open
+          onClick={onSearch}
+          className={round}
+        >
+          <SearchIcon size={19} />
+        </button>
       </div>
     </div>
   );
@@ -117,10 +131,11 @@ export function PageLinerButtons({
 
 const LibraryIcon = screenIcon("library");
 const RadioIcon = screenIcon("radio");
+const SearchIcon = screenIcon("search");
 
 /** The screens over the page in a steady order, so one kept underneath (the Library or Radio a swipe
  *  goes back to) keeps its place, and with it its state and its scroll, as it comes to the front. */
-const SHEETS = ["library", "radio", "liner-notes"] as const;
+const SHEETS = ["library", "radio", "search", "liner-notes"] as const;
 type Sheet = (typeof SHEETS)[number];
 
 /** Where a swipe that has taken hold goes, and the step it shows underneath (none for a close: the
@@ -248,6 +263,7 @@ function SheetSlot({
             {screen === "liner-notes" && <LinerNotesScreen />}
             {screen === "library" && <PageLibrary />}
             {screen === "radio" && <PageRadio />}
+            {screen === "search" && <PageSearch />}
           </SurfaceBoundary>
         </div>
         {/* drawn underneath too (inert there), so a swipe's step lands still, the bar not

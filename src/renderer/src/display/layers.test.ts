@@ -12,7 +12,7 @@ describe("what is open over the page", () => {
   });
 
   it("knows the screens over the page from the store's", () => {
-    expect(["liner-notes", "library", "radio"].every(isPageSheet)).toBe(true);
+    expect(["liner-notes", "library", "radio", "search"].every(isPageSheet)).toBe(true);
     expect(isPageSheet("now-playing")).toBe(false);
     expect(isPageSheet("settings")).toBe(false);
   });

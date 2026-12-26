@@ -12,7 +12,7 @@ import { quietPlace, useRadioCover } from "@/lib/radioCover";
 import { useFadedText, useLyrics } from "@/hooks/useLyrics";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
 import { switchLook } from "@/lib/switchLook";
-import { cx, deriveNowPlaying } from "@/lib/format";
+import { cx, deriveNowPlaying, fmtClock } from "@/lib/format";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { DISPLAY_STRIP_PX, DisplayWaveform } from "@/components/media/Waveform";
 import { tt } from "@/api";
@@ -801,5 +801,5 @@ function DisplayLyric({
 /** The time of day in the user's own clock form ("1:06 AM" here, "01:06" where the day has
  *  24 hours): the bare "01:06" read as an unexplained number. */
 function timeNow(): string {
-  return new Date().toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return fmtClock(Date.now());
 }

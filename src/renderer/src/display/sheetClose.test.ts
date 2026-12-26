@@ -9,6 +9,7 @@ describe("closing the screens over the page", () => {
       "[data-page-library]",
       "[data-page-radio-panel]",
       "[data-page-radio-chips]",
+      "[data-page-search-panel]",
       "[data-page-sheet-bar]",
       "header",
       "button",
@@ -19,9 +20,10 @@ describe("closing the screens over the page", () => {
       expect(keeps).toContain(k);
   });
 
-  it("closes Liner Notes and Radio at a tap on the wash around their panel, never the Library", () => {
+  it("closes Liner Notes, Radio and Search at a tap on the wash around their panel, never the Library", () => {
     expect(closesOnWash("liner-notes")).toBe(true);
     expect(closesOnWash("radio")).toBe(true);
+    expect(closesOnWash("search")).toBe(true);
     expect(closesOnWash("library")).toBe(false);
   });
 
@@ -29,11 +31,13 @@ describe("closing the screens over the page", () => {
     expect(sheetCloseLabel("liner-notes")).toBe("Close Liner Notes");
     expect(sheetCloseLabel("library")).toBe("Close Library");
     expect(sheetCloseLabel("radio")).toBe("Close Radio");
+    expect(sheetCloseLabel("search")).toBe("Close Search");
   });
 
   it("says which screen failed, in the window's words for a surface that failed", () => {
     expect(sheetFailedLine("liner-notes")).toBe("Couldn't show Liner Notes.");
     expect(sheetFailedLine("library")).toBe("Couldn't show the Library.");
     expect(sheetFailedLine("radio")).toBe("Couldn't show Radio.");
+    expect(sheetFailedLine("search")).toBe("Couldn't show Search.");
   });
 });

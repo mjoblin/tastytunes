@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
-import { playingStationName } from "@shared/smoip";
-import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
-import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import {
   PANEL_ON_SHEET,
@@ -13,18 +10,10 @@ import {
   SHEET_HEAD_GAP,
   SHEET_HEAD_TOP,
 } from "@/lib/pageSheet";
-import {
-  RADIO_CATEGORIES,
-  RADIO_DECADES,
-  RADIO_DEBOUNCE_MS,
-  RADIO_GENRES,
-  stationLines,
-} from "@/lib/radio";
+import { RADIO_CATEGORIES, RADIO_DECADES, RADIO_DEBOUNCE_MS, RADIO_GENRES } from "@/lib/radio";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { MediaRow } from "@/components/media/MediaRow";
-import { playStation, wasDone } from "./control";
-import { useTapWait } from "@/hooks/useTapWait";
+import { STATION_REFUSED, StationLine, useStationTap } from "./pageRows";
 import { PANEL_BODY } from "./PageTabs";
 import { PagePicker } from "./PagePicker";
 import { useWaited } from "@/components/liner/Arriving";
@@ -37,9 +26,6 @@ import { useWaited } from "@/components/liner/Arriving";
  * does, the row tuning until it plays. Main plays only a station a directory answer handed this
  * page (main/app/display), and nothing is saved, hearted or kept as a preset from here.
  */
-
-/** How long a refused station's line stands. */
-const REFUSED_MS = 4_000;
 
 /** What the panel keeps while the page lives: the words typed, the category, where the list was. */
 const mem: { query: string; cat: string | null; scroll: number } = {
@@ -111,27 +97,7 @@ export function PageRadio(): React.JSX.Element {
     if (stations && scrollRef.current && mem.scroll > 0) scrollRef.current.scrollTop = mem.scroll;
   }, [stations]);
 
-  const playing = useStore((s) => playingStationName(s.playState));
-  // a tap's tuning until the station plays, given up after the window's own wait if the stream
-  // never lands (hooks/useTapWait)
-  const { tapped: tuning, tap } = useTapWait<{ id: string; name: string }>(
-    (t) => playing === nameKey(t.name),
-  );
-  // a station the app refused (one a directory answer never named this run, after a relaunch, or
-  // the streamer gone) says so for a moment, rather than its spinner simply stopping
-  const [refused, setRefused] = useState(false);
-  useEffect(() => {
-    if (!refused) return;
-    const t = setTimeout(() => setRefused(false), REFUSED_MS);
-    return () => clearTimeout(t);
-  }, [refused]);
-  const play = (st: RadioStation): void => {
-    setRefused(false);
-    const send = async (): Promise<boolean> => wasDone(await playStation(st.uuid));
-    void tap({ id: st.uuid, name: st.name }, send).then((done) => {
-      if (!done) setRefused(true);
-    });
-  };
+  const tap = useStationTap();
 
   return (
     <div data-page-radio className="relative flex h-full min-h-0 flex-col">
@@ -206,13 +172,13 @@ export function PageRadio(): React.JSX.Element {
           </div>
         </div>
       </header>
-      {refused && (
+      {tap.refused && (
         <div
           role="status"
           data-page-radio-refused
           className={cx("pb-2 text-[14px] text-dim", SHEET_COLUMN)}
         >
-          TastyTunes couldn&apos;t start that station.
+          {STATION_REFUSED}
         </div>
       )}
       {/* the stations in Liner Notes' panel (lib/pageSheet PANEL_ON_SHEET), in its column: a list
@@ -252,32 +218,9 @@ export function PageRadio(): React.JSX.Element {
               }}
               className={cx(PANEL_BODY, "space-y-1.5")}
             >
-              {stations.map((st) => {
-                const { subtitle, quality } = stationLines(st);
-                const on = playing != null && nameKey(st.name) === playing;
-                const isTuning = !on && tuning?.id === st.uuid;
-                return (
-                  <MediaRow
-                    key={st.uuid}
-                    touch
-                    attrs={{ "data-page-radio-row": st.name }}
-                    title={st.name}
-                    subtitle={subtitle || undefined}
-                    artUrl={st.favicon}
-                    kind="station"
-                    playing={on}
-                    tuning={isTuning}
-                    onClick={() => play(st)}
-                    meta={
-                      quality ? (
-                        <span className="font-mono text-[11px] uppercase text-faint">
-                          {quality}
-                        </span>
-                      ) : undefined
-                    }
-                  />
-                );
-              })}
+              {stations.map((st) => (
+                <StationLine key={st.uuid} station={st} tap={tap} />
+              ))}
               <div className="microlabel px-1 pt-4">
                 stations from radio-browser.info{FACT_SEP}community directory
               </div>

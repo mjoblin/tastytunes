@@ -77,6 +77,10 @@ export function fmtDayBucket(at: number, now: number = Date.now()): string {
   return new Date(at).toLocaleDateString(undefined, { month: "long", day: "numeric" });
 }
 
+/** A moment's time of day, in this computer's own form ("8:14 PM", "20:14"). */
+export const fmtClock = (at: number): string =>
+  new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+
 /** A calendar day ("2026-12-25"), as the month and the day; it is that day wherever it is read, so
  *  no time zone moves it. */
 export function fmtCalendarDay(date: string, withYear = false): string {

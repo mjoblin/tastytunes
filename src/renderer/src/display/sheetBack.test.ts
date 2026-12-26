@@ -12,6 +12,7 @@ describe("the way back, named", () => {
     const here = { screen: "liner-notes", linerHold: { album: album("a", "Disintegration") } };
     expect(backLabel({ screen: "library" }, here)).toBe("Library");
     expect(backLabel({ screen: "radio" }, here)).toBe("Radio");
+    expect(backLabel({ screen: "search" }, here)).toBe("Search");
     expect(backLabel({ screen: "now-playing" }, here)).toBeNull();
     expect(backLabel(undefined, here)).toBeNull();
   });

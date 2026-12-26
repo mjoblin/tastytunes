@@ -191,6 +191,8 @@ const ROWS = {
     refresh: 1,
     args: [trackQuery, maybe(flag)],
   },
+  // the Recent list, for a second screen's Search (0.20.0): the plays, so the listening record's gate
+  getRecents: { cost: "held", listening: true, refresh: null, args: [] },
   // whether the fanart.tv key and the Discogs token are saved, two yes-or-nos (never the store's
   // status, which says how each ends), for the Liner Notes hints that ask for one
   keysSaved: { cost: "held", listening: false, refresh: null, args: [] },

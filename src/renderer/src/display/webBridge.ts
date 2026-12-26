@@ -27,7 +27,6 @@ const LISTS = new Set([
   "discover",
   "artistImages",
   "artistCommons",
-  "getRecents",
   "mediaServers",
   "mediaSearchAll",
 ]);

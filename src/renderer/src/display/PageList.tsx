@@ -16,9 +16,8 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
-import { playFavorite, steer, wasDone } from "./control";
-import { useTapWait } from "@/hooks/useTapWait";
-import { markStillStands, presetAnswered } from "./presetWait";
+import { steer } from "./control";
+import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
 import { PANEL_FLOATING } from "@/lib/pageSheet";
@@ -29,8 +28,7 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
 /**
  * THE LIST (0.18.0, display/PageTransport's seams): the queue view and its neighbors as tabs in one
  * panel above the buttons, its modes, and its four kinds of row (the queue, the playlists, the
- * presets, the favorites), each tap through the press hook (display/pagePress) and the tap's wait
- * (hooks/useTapWait).
+ * presets, the favorites; the last three's taps and rows are display/pageRows).
  */
 
 /** The tab a remote's tile asked the list to open on, taken as the list opens. */
@@ -374,8 +372,7 @@ function QueueRows({
   );
 }
 
-/** The presets' rows, as the menu bar panel draws them (their slot numbers, the playing one lit):
- *  a tap recalls at once, the row tuning until it lights, or says it came to nothing. */
+/** The presets' rows, or their cards (display/pageRows the tap and the row). */
 function PresetRows({
   rows,
   cards,
@@ -387,30 +384,7 @@ function PresetRows({
   playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
   useLandOn(playingRow);
-  // tuning until it lights or the app finds it loaded nothing (hooks/useTapWait), a mark that
-  // stood at the tap not counted until the row is seen without it (display/presetWait); as the
-  // favorites' rows, the spinner ends on an answer that isn't "done" (it spun its whole wait for
-  // a tap refused or never heard), and a busy answer is asked once more
-  const [markStood, setMarkStood] = useState<number | null>(null);
-  const rowOf = (id: number): DisplayPresetRow | undefined => rows.find((p) => p.id === id);
-  const { tapped: tuning, tap } = useTapWait<number>((id) =>
-    presetAnswered(rowOf(id), markStood === id),
-  );
-  useEffect(() => {
-    if (markStood == null) return;
-    if (
-      !markStillStands(
-        true,
-        rows.find((p) => p.id === markStood),
-      )
-    )
-      setMarkStood(null);
-  }, [markStood, rows]);
-  const press = useSaidPress();
-  const play = (id: number): void => {
-    setMarkStood(rowOf(id)?.dead ? id : null);
-    void tap(id, async () => wasDone(await press(() => steer("playPreset", id))));
-  };
+  const { tuning, play } = usePresetTap(rows);
   if (cards)
     return (
       <div className={cardsBody}>
@@ -432,25 +406,11 @@ function PresetRows({
     );
   return (
     <div className={rowsBody}>
-      {rows.map((p) => {
-        const isTuning = tuning === p.id;
-        return (
-          <div key={p.id} ref={p.lit ? playingRow : undefined}>
-            <MediaRow
-              touch
-              attrs={{ "data-page-preset-row": String(p.id) }}
-              slot={p.id}
-              title={p.name}
-              subtitle={p.dead && !isTuning ? "Nothing played" : undefined}
-              kind="preset"
-              artUrl={p.art}
-              playing={p.lit}
-              tuning={isTuning && !p.lit}
-              onClick={() => play(p.id)}
-            />
-          </div>
-        );
-      })}
+      {rows.map((p) => (
+        <div key={p.id} ref={p.lit ? playingRow : undefined}>
+          <PresetLine row={p} tuning={tuning === p.id} onPlay={play} />
+        </div>
+      ))}
     </div>
   );
 }
@@ -482,14 +442,7 @@ function FavoriteRows({
   playingRow: React.RefObject<HTMLDivElement | null>;
 }): React.JSX.Element {
   useLandOn(playingRow);
-  // tuning until it plays (hooks/useTapWait)
-  const { tapped: tuning, tap } = useTapWait<string>(
-    (key) => rows.find((f) => f.key === key)?.playing === true,
-  );
-  const press = useSaidPress();
-  const play = (key: string): void => {
-    void tap(key, async () => wasDone(await press(() => playFavorite(key))));
-  };
+  const { tuning, play } = useFavoriteTap(rows);
   // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
   // there is more than one; All shows each kind under its heading, in the window's order
   const present = FAVORITE_KINDS.filter((k) => rows.some((r) => r.kind === k.kind));
@@ -519,17 +472,7 @@ function FavoriteRows({
       </div>
     ) : (
       <div key={f.key} ref={f.playing ? playingRow : undefined}>
-        <MediaRow
-          touch
-          attrs={{ "data-page-favorite-row": f.kind }}
-          title={f.title}
-          subtitle={f.detail ?? undefined}
-          kind={f.kind}
-          artUrl={f.art}
-          playing={f.playing}
-          tuning={tuning === f.key && !f.playing}
-          onClick={() => play(f.key)}
-        />
+        <FavoriteLine row={f} tuning={tuning === f.key} onPlay={play} />
       </div>
     );
   return (

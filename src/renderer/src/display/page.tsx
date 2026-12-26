@@ -432,6 +432,7 @@ function Page(): React.JSX.Element {
             }}
             radio={radioHere}
             onRadio={() => layers.openSheet("radio")}
+            onSearch={() => layers.openSheet("search")}
             list={cornerList}
           />
           {/* with the buttons, while nothing is open over the page */}

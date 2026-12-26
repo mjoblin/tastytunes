@@ -29,8 +29,9 @@ import { playRefNow, openRefInLibrary, saveRefToPreset } from "@/lib/mediaAction
 import { NameLine } from "@/components/media/NameLine";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { trackMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
-import { cx, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/format";
+import { cx, fmtRelative, matchesFilter } from "@/lib/format";
 import { CLEAR_RECENTS } from "@/lib/recents";
+import { buildBlocks, byDay, songText, type RecentBlock } from "@/lib/recentBlocks";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { HeaderChip, listHeading, ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
@@ -42,34 +43,6 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { KeyedList } from "@/components/controls/KeyedList";
 import type { ListItemAttrs } from "@/hooks/useListKeys";
-
-interface Block {
-  session: string | null;
-  /** Newest-first, songless rows already hidden when the block has real songs. */
-  entries: RecentTrack[];
-  id: string;
-}
-
-/** Partition the newest-first log into session blocks, hiding songless noise. */
-function buildBlocks(recents: RecentTrack[]): Block[] {
-  const blocks: Block[] = [];
-  for (const e of recents) {
-    const last = blocks[blocks.length - 1];
-    // Only continuous sessions (non-null session) absorb consecutive entries;
-    // discrete queued tracks (session null) each stand alone.
-    if (last && last.session != null && last.session === e.session) last.entries.push(e);
-    else blocks.push({ session: e.session, entries: [e], id: "" });
-  }
-  for (const b of blocks) {
-    const hasSong = b.entries.some((e) => e.title != null);
-    b.entries = hasSong ? b.entries.filter((e) => e.title != null) : [b.entries[0]];
-    b.id = `${b.session ?? "d"}@${b.entries[b.entries.length - 1].at}`;
-  }
-  return blocks;
-}
-
-const songText = (e: RecentTrack): string | null =>
-  e.isRadio ? e.title : [e.title, e.artist].filter(Boolean).join(" — ") || null;
 
 // its sections, and every pointer to one, in components/history/historyViews
 const VIEWS = HISTORY_VIEWS;
@@ -158,13 +131,7 @@ export function HistoryScreen(): React.JSX.Element {
   const blocks = useMemo(() => buildBlocks(shownRecents), [shownRecents]);
 
   // Day-bucket the blocks by their newest entry.
-  const days: Array<{ label: string; blocks: Block[] }> = [];
-  for (const b of blocks) {
-    const label = fmtDayBucket(b.entries[0].at, now);
-    const last = days[days.length - 1];
-    if (last && last.label === label) last.blocks.push(b);
-    else days.push({ label, blocks: [b] });
-  }
+  const days = byDay(blocks, now);
   // the keyed list's lines (0.14.0): a session as one, else each of its tracks
   const recentLines = days.reduce(
     (n, d) =>
@@ -518,7 +485,7 @@ function SessionRow({
 }: {
   /** In the keyed list: the session's id and index. */
   item?: ListItemAttrs;
-  block: Block;
+  block: RecentBlock;
   now: number;
   live?: boolean;
   expanded: boolean;

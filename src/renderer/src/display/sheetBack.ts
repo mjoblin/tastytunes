@@ -4,7 +4,7 @@ import { overPage } from "./sheetSwipe";
 
 /**
  * THE WAY BACK, NAMED (0.18.0): a step back within the screens over the page (Liner Notes, the
- * Library, Radio, one history) is a button before the screen's title, named for where it goes, as
+ * Library, Radio, Search, one history) is a button before the screen's title, named for where it goes, as
  * the swipe goes there: another screen by its name, the album, the artist or the track Liner Notes
  * held before by theirs, and a tab of the same one by the tab's. Null where back would close the screens
  * (the swipe's close; the X says that).
@@ -25,6 +25,7 @@ const SCREEN_NAMES: Record<string, string> = {
   "liner-notes": "Liner Notes",
   library: "Library",
   radio: "Radio",
+  search: "Search",
 };
 
 const TAB_NAMES: Record<LinerTab, string> = {

@@ -1,20 +1,12 @@
 import { X } from "lucide-react";
 import type { DisplayPlaylistRow } from "@shared/displayControl";
-import { fmtDuration } from "@/lib/format";
-import { MediaRow } from "@/components/media/MediaRow";
 import { MediaTile } from "@/components/media/MediaTile";
-import { useTapWait } from "@/hooks/useTapWait";
-import { playPlaylist, steer, wasDone } from "./control";
 import { PANEL_CARDS, PANEL_ROWS } from "./PageTabs";
-import { useSaidPress } from "./pagePress";
+import { PlaylistLine, playlistLine, usePlaylistTap } from "./pageRows";
 
 /**
- * The app's playlists, as the menu bar panel draws them: the track count (how far, while one is on
- * its way into the queue) and the running time, the first picture. A tap plays it, the window's
- * Play: it replaces the queue a track at a time, the row saying how far, the others dimmed until
- * it is done (two at once would fight for the queue; main refuses a second). Stop loading on the
- * loading row, as the menu bar panel has it (a line across the top as cards): a wrong tap on a
- * long playlist has its remedy here, what is already queued staying.
+ * The app's playlists, as the menu bar panel draws them, as rows or as cards (display/pageRows the
+ * tap and the row). As cards Stop loading is a line across the top.
  */
 export function PlaylistRows({
   rows,
@@ -23,26 +15,8 @@ export function PlaylistRows({
   rows: DisplayPlaylistRow[];
   cards: boolean;
 }): React.JSX.Element {
-  // the tap's own answer, sooner than the line's first word of loading (hooks/useTapWait): it
-  // has landed once any playlist is loading
-  const running = rows.find((r) => r.loading != null)?.id ?? null;
-  const { tapped: asked, tap } = useTapWait<string>(() => running != null);
-  const loadingId = running ?? asked;
-  const press = useSaidPress();
-  const play = (id: string): void => {
-    void tap(id, async () => wasDone(await press(() => playPlaylist(id))));
-  };
+  const { loadingId, play, stop } = usePlaylistTap(rows);
   const loadingRow = rows.find((r) => r.loading != null) ?? null;
-  const stop = (e?: React.MouseEvent): void => {
-    e?.stopPropagation();
-    void steer("stopPlaylist");
-  };
-  const line = (p: DisplayPlaylistRow): string =>
-    p.loading
-      ? `Loading ${p.loading.done} of ${p.loading.total}…`
-      : loadingId === p.id
-        ? "Loading…"
-        : `${p.tracks} ${p.tracks === 1 ? "track" : "tracks"}`;
   if (cards)
     return (
       <div className={PANEL_CARDS}>
@@ -64,7 +38,7 @@ export function PlaylistRows({
               art={p.art}
               kind="album"
               title={p.name}
-              sub={line(p)}
+              sub={playlistLine(p, loadingId)}
               playing={false}
               tuning={loadingId === p.id}
               dimmed={loadingId != null && loadingId !== p.id}
@@ -77,33 +51,7 @@ export function PlaylistRows({
   return (
     <div className={PANEL_ROWS}>
       {rows.map((p) => (
-        <div key={p.id}>
-          <MediaRow
-            touch
-            attrs={{ "data-page-playlist-row": p.id }}
-            title={p.name}
-            subtitle={line(p)}
-            meta={p.secs != null ? fmtDuration(p.secs) : undefined}
-            kind="album"
-            artUrl={p.art}
-            tuning={loadingId === p.id}
-            dimmed={loadingId != null && loadingId !== p.id}
-            actions={
-              p.loading ? (
-                <button
-                  type="button"
-                  data-page-playlist-stop
-                  aria-label="Stop loading"
-                  onClick={stop}
-                  className="grid h-11 w-11 place-items-center rounded-lg text-dim motion-safe:active:scale-90 [-webkit-tap-highlight-color:transparent]"
-                >
-                  <X size={20} />
-                </button>
-              ) : undefined
-            }
-            onClick={loadingId == null ? () => play(p.id) : undefined}
-          />
-        </div>
+        <PlaylistLine key={p.id} row={p} loadingId={loadingId} onPlay={play} onStop={stop} />
       ))}
     </div>
   );

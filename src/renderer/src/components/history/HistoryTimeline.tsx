@@ -33,7 +33,7 @@ import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { refSiblings } from "@/lib/infoSteps";
 import { openRefInLibrary, playRefNow, saveRefToPreset } from "@/lib/mediaActions";
 import { trackMenuItems, type MediaMenuItem } from "@/lib/mediaMenus";
-import { cx, fmtCount, fmtDuration, fmtTime, matchesFilter } from "@/lib/format";
+import { cx, fmtCount, fmtDuration, fmtTime, matchesFilter, fmtClock } from "@/lib/format";
 import { scrollToStart } from "@/lib/scroll";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { monthLine, monthStartOf, statsFor } from "@/lib/historyStats";
@@ -100,9 +100,6 @@ function dayLabel(at: number, now: number): string {
     ...(thisYear ? {} : { year: "numeric" }),
   });
 }
-
-const timeOf = (at: number): string =>
-  new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
 const eventText = (e: ListeningEvent): Array<string | null> => {
   switch (e.kind) {
@@ -778,7 +775,7 @@ export function HistoryTimeline({
                         className="w-full flex items-baseline gap-3 px-1 pt-2 pb-1.5 text-left rounded-lg transition-colors hover:bg-veil"
                       >
                         <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink">
-                          {timeOf(s.startAt)}
+                          {fmtClock(s.startAt)}
                         </span>
                         <span className="min-w-0 flex-1 truncate text-[12.5px] text-dim">
                           {sessionSummary(s)}
@@ -971,7 +968,7 @@ function Meta({
 }): React.JSX.Element {
   return (
     <div className="shrink-0 text-right">
-      <div className="text-[11.5px] tabular-nums text-faint">{timeOf(at)}</div>
+      <div className="text-[11.5px] tabular-nums text-faint">{fmtClock(at)}</div>
       <div
         className={cx(
           "text-[10.5px] mt-0.5 tabular-nums",

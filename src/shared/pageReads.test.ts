@@ -100,6 +100,7 @@ describe("a page read's arguments", () => {
         "fetchArtistInfo",
         "fetchLyrics",
         "fetchTrackInfo",
+        "getRecents",
         "keysSaved",
         "libraryArtByKeys",
         "listeningYear",
@@ -131,6 +132,7 @@ describe("a page read's arguments", () => {
         "artistPictures",
         "audioLoudMany",
         "audioStatsMany",
+        "getRecents",
         "keysSaved",
         "libraryArtByKeys",
         "listeningYear",
@@ -143,6 +145,7 @@ describe("a page read's arguments", () => {
       ].sort(),
     );
     expect([...PAGE_READS_LISTENING].sort()).toEqual([
+      "getRecents",
       "listeningYear",
       "listeningYears",
       // whose new releases they are says who is played; the popular ones' read says nothing

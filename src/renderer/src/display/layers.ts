@@ -1,7 +1,7 @@
 /**
  * WHAT IS OPEN OVER THE PAGE, ONE HOME (0.18.0, Display on other screens): the page's own layers
  * (the scene panel, the list, the sleep timer's sheet, the volume ring), one at a time, opening one
- * closing another; and the screens over it (Liner Notes, the Library, Radio), which are the store's
+ * closing another; and the screens over it (Liner Notes, the Library, Radio, Search), which are the store's
  * screen on the window's one history. Back, the touch rule, the resting screen, the keys and the
  * line above the buttons each ask here whether anything is open, and what. They each spelled it out
  * before (the keys' list without the scene panel, Back's with it), and a new way to leave the page
@@ -9,7 +9,8 @@
  */
 
 export type PageLayer = "panel" | "list" | "sleep" | "volume";
-export type PageSheet = "liner-notes" | "library" | "radio";
+const PAGE_SHEETS = ["liner-notes", "library", "radio", "search"] as const;
+export type PageSheet = (typeof PAGE_SHEETS)[number];
 
 /** The layer after `which` is opened or closed: one at a time, a close leaving another alone. */
 export const layerAfter = (
@@ -20,7 +21,7 @@ export const layerAfter = (
 
 /** Whether a screen of the store is one of those over the page. */
 export const isPageSheet = (screen: string): screen is PageSheet =>
-  screen === "liner-notes" || screen === "library" || screen === "radio";
+  (PAGE_SHEETS as readonly string[]).includes(screen);
 
 export interface PageLayers {
   /** The page's own layer open, or null. */
