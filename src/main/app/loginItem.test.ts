@@ -172,6 +172,16 @@ describe("the app's identity on Windows", () => {
     expect(LEGACY_LOGIN_NAME).toBe("electron.app.TastyTunes");
   });
 
+  it("names the login item an uninstall removes, under both names, and an update leaves", () => {
+    const nsh = readFileSync(join(__dirname, "../../../build/installer.nsh"), "utf8");
+    const uninstall = /!macro customUnInstall\r?\n([\s\S]*?)!macroend/.exec(nsh)?.[1] ?? "";
+    const ifGone = /\$\{ifNot\} \$\{isUpdated\}([\s\S]*?)\$\{endIf\}/.exec(uninstall)?.[1] ?? "";
+    const windows = "Software\\Microsoft\\Windows\\CurrentVersion";
+    for (const name of [APP_USER_MODEL_ID, LEGACY_LOGIN_NAME])
+      for (const key of [`${windows}\\Run`, `${windows}\\Explorer\\StartupApproved\\Run`])
+        expect(ifGone).toContain(`DeleteRegValue HKCU "${key}" "${name}"`);
+  });
+
   it("is set on Windows only", () => {
     onSystem("darwin");
     adoptAppIdentity();

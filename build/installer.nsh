@@ -44,8 +44,17 @@
 ; so a packaged launch registers it under HKCU (app.setAsDefaultProtocolClient), and an uninstall
 ; removes that key here, or Windows would keep offering a scheme whose handler is gone. An update
 ; runs the old version's uninstaller too, and leaves the key: the new version keeps the scheme.
+;
+; OPEN AT LOGIN (0.20.0, src/main/app/loginItem): the app writes its login item itself too, so an
+; uninstall removes it, or Windows would keep a startup entry for a program that is gone. The value
+; is named by the app's identity, or as it was before the app set its own; StartupApproved holds
+; Task Manager's switch for each. An update leaves them as well.
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     DeleteRegKey HKCU "Software\Classes\tastytunes"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "com.redactedcat.tastytunes"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "electron.app.TastyTunes"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "com.redactedcat.tastytunes"
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "electron.app.TastyTunes"
   ${endIf}
 !macroend
