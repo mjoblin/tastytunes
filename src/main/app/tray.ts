@@ -25,6 +25,7 @@ import trayTileIcon from "../../../resources/tray.png?asset";
 import { FACT_SEP } from "@shared/model";
 import type { UpdateState } from "@shared/model";
 import { devOverride } from "./devOverride";
+import { trayHost, type TrayHost } from "./trayHost";
 
 /**
  * The system-tray / menu-bar companion. Phase 1: an icon and a native context
@@ -690,9 +691,46 @@ export function toggleTrayPanel(): void {
 // ------------------------------------------------------------------- lifecycle
 
 /** True while a tray icon exists — the thing that decides whether closing the
- *  last window is a quit or a retreat to the tray. */
+ *  last window is a quit or a retreat to the tray. On Linux an icon can exist
+ *  and be shown nowhere: `trayIconReachable` says. */
 export function hasTray(): boolean {
   return tray != null;
+}
+
+/** Linux: the desktop's tray as the icon was made (trayHost). */
+let madeFor: TrayHost;
+/** How long a tray that isn't there has to come: at a login, or while the desktop's shell starts
+ *  again, it is gone for a moment. */
+const TRAY_WAIT_MS = 10_000;
+let looking: Promise<boolean> | null = null;
+
+/**
+ * Whether the icon can be reached, asked as the last window closes (0.20.0): on macOS and Windows
+ * whenever there is one, on Linux only where the desktop has a tray to show it in. The desktop is
+ * asked then, not at launch, so a tray that came up after the app counts. Quitting wrongly is worse
+ * than staying wrongly: only a plain no, and a second one TRAY_WAIT_MS later, is a no.
+ */
+export function trayIconReachable(): Promise<boolean> {
+  if (process.platform !== "linux") return Promise.resolve(tray != null);
+  looking ??= lookForTray().finally(() => (looking = null));
+  return looking;
+}
+
+async function lookForTray(): Promise<boolean> {
+  let host = await trayHost();
+  if (host === null) {
+    await new Promise((r) => setTimeout(r, TRAY_WAIT_MS));
+    host = await trayHost();
+  }
+  if (host === null || !tray || !deps) return false;
+  // an icon is offered to the tray once, as it is made: one made before this tray was there is
+  // made again for it
+  if (host !== undefined && madeFor !== undefined && host !== madeFor) {
+    const same = deps;
+    syncTray(false, same);
+    syncTray(true, same);
+  }
+  return true;
 }
 
 /** Rebuild the context menu if what it would say has changed. */
@@ -733,6 +771,13 @@ export function syncTray(enabled: boolean, next: TrayDeps): void {
   tray = new Tray(trayIcon());
   tray.setToolTip("TastyTunes");
   refreshTrayMenu();
+  if (process.platform === "linux") {
+    const made = tray;
+    madeFor = undefined;
+    void trayHost().then((host) => {
+      if (tray === made) madeFor = host;
+    });
+  }
   if (HAS_PANEL) {
     // Left-click toggles the panel, right-click pops the menu. `click` also
     // fires on Linux (as "activation"), which is exactly why Linux takes the
@@ -753,10 +798,20 @@ export function syncTray(enabled: boolean, next: TrayDeps): void {
  * The one-shot "we're still here" notice, fired when the last window closes
  * while the tray keeps the app alive. Windows and Linux only: on macOS the app
  * has always outlived its windows, so saying so would be a notification about
- * something that didn't change.
+ * something that didn't change. On Linux it waits to hear that the desktop has
+ * a tray: without one the app quits instead (index's window-all-closed).
  */
 export function noteClosedToTray(): void {
   if (!tray || process.platform === "darwin") return;
+  if (process.platform !== "linux") return sayClosedToTray();
+  void trayIconReachable().then((reachable) => {
+    // a window opened again meanwhile: nothing to tell
+    const inView = BrowserWindow.getAllWindows().some((w) => !w.isDestroyed() && w.isVisible());
+    if (reachable && !inView) sayClosedToTray();
+  });
+}
+
+function sayClosedToTray(): void {
   if (getSettings().trayCloseNoticeShown) return;
   updateSettings({ trayCloseNoticeShown: true });
   if (!Notification.isSupported()) return;

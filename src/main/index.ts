@@ -1,7 +1,7 @@
 // app/boot runs first: the tt-art scheme, the log-pipe guard, the app's name and userData,
 // and the navigation guard, before any other module of main is evaluated.
 import "./app/boot";
-import { app, globalShortcut, powerMonitor } from "electron";
+import { app, BrowserWindow, globalShortcut, powerMonitor } from "electron";
 import { IPC } from "@shared/ipc";
 import { serveArtProtocol } from "./app/artProtocol";
 import { denyPermissionsByDefault, dropWebCache, keepNoCookies } from "./app/permissions";
@@ -18,7 +18,13 @@ import { displayServer, displayStreamerConnected, syncDisplay } from "./app/disp
 import { installAppMenu } from "./app/menu";
 import { connectedHost, deviceManager, mcpBridge } from "./app/runtime";
 import { catchUpOnResume, noteSuspend, startScheduler } from "./app/scheduler";
-import { hasTray, refreshTrayMenu, syncTray, trayWantsRefresh } from "./app/tray";
+import {
+  hasTray,
+  refreshTrayMenu,
+  syncTray,
+  trayIconReachable,
+  trayWantsRefresh,
+} from "./app/tray";
 import { startUpdater } from "./app/updater";
 import { announceUpdate, shouldAnnounce } from "./app/updateNotice";
 import { serveUrlActions } from "./app/urlActions";
@@ -257,7 +263,14 @@ if (!gotLock) {
     // rule stands exactly as it was — an app that can't be quit by closing it
     // and shows nothing anywhere is the thing to never ship. (The notice that
     // goes with this lives on the main window's 'closed'; see the note there.)
-    if (hasTray()) return;
+    if (hasTray()) {
+      // …and on Linux an icon the desktop has no tray to show keeps no promise: the old rule
+      // again, unless a window has opened while the desktop was asked
+      void trayIconReachable().then((reachable) => {
+        if (!reachable && !quitting() && BrowserWindow.getAllWindows().length === 0) app.quit();
+      });
+      return;
+    }
     if (process.platform !== "darwin") app.quit();
   });
 
