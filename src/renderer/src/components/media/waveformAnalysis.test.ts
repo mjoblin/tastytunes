@@ -7,12 +7,23 @@ interface Measuring {
   stopped: boolean;
   finish(dr: number): void;
 }
-const app = vi.hoisted(() => ({ measuring: [] as Measuring[] }));
+const app = vi.hoisted(() => ({
+  measuring: [] as Measuring[],
+  /** The media server answers. */
+  up: true,
+  /** The files whose opening waits, by id: each opens when called. */
+  opening: null as Map<string, () => void> | null,
+}));
 vi.mock("@/api", () => ({
   tt: {
     audioAnalysisGet: () => Promise.resolve(null),
     audioAnalysisPut: () => Promise.resolve(),
-    audioStreamOpen: (_udn: string, id: string) => Promise.resolve({ id }),
+    audioStreamOpen: (_udn: string, id: string) =>
+      new Promise((opened) => {
+        const open = (): void => opened(app.up ? { id } : { error: "unanswered" });
+        if (app.opening) app.opening.set(id, open);
+        else open();
+      }),
     audioStreamClose: () => Promise.resolve(),
   },
 }));
@@ -36,14 +47,23 @@ vi.mock("@/lib/measureClient", () => ({
           resolve({ measured: { dr, peak: new Float32Array(4), rms: new Float32Array(4) } }),
       };
       app.measuring.push(m);
-      signal.addEventListener("abort", () => {
+      const stop = (): void => {
         m.stopped = true;
         resolve({ failed: "cancelled" });
-      });
+      };
+      if (signal.aborted) stop();
+      else signal.addEventListener("abort", stop);
     }),
 }));
 
-import { useKnownAnalysis, type KnownAnalysis } from "./waveformAnalysis";
+import {
+  absentLine,
+  retryAnalysis,
+  stopAnalysis,
+  useKnownAnalysis,
+  usePeaks,
+  type KnownAnalysis,
+} from "./waveformAnalysis";
 
 const SRV = "uuid:server";
 /** The answers under way land. */
@@ -54,6 +74,8 @@ const says = (s: KnownAnalysis): unknown => (s && typeof s === "object" ? `DR${s
 
 beforeEach(() => {
   app.measuring = [];
+  app.up = true;
+  app.opening = null;
 });
 
 describe("Info's analysis of the track it shows", () => {
@@ -76,5 +98,69 @@ describe("Info's analysis of the track it shows", () => {
     draw();
     await landed();
     expect(says(draw().state)).toBe("DR12");
+  });
+});
+
+describe("the playing track's waveform", () => {
+  /** The waveform of the file named, or of none. */
+  const waveform = (first: string | null) => {
+    let id = first;
+    const draw = hookOf(() => usePeaks(id ? SRV : null, id, id && `key ${id}`));
+    return async (next = id): Promise<unknown> => {
+      id = next;
+      draw();
+      await landed();
+      return says(draw());
+    };
+  };
+
+  it("is being measured, not unreadable, when a track skipped while measured plays again", async () => {
+    const at = waveform("again-a");
+    expect(await at()).toBe("loading");
+    await at(null);
+    stopAnalysis(SRV, "again-a");
+    await landed();
+    expect(await at("again-a")).toBe("loading");
+    expect(app.measuring.map((m) => m.stopped)).toEqual([true, false]);
+    app.measuring[1].finish(9);
+    expect(await at()).toBe("DR9");
+  });
+
+  it("is measured afresh when the skipped measuring hasn't closed yet", async () => {
+    app.opening = new Map();
+    const at = waveform("slow-a");
+    await at();
+    const openLate = app.opening.get("slow-a");
+    await at(null);
+    stopAnalysis(SRV, "slow-a");
+    app.opening = null;
+    expect(await at("slow-a")).toBe("loading");
+    openLate?.();
+    await landed();
+    expect(await at()).toBe("loading");
+    app.measuring.find((m) => !m.stopped)?.finish(9);
+    expect(await at()).toBe("DR9");
+    // and stays known, the stopped one's closing having taken nothing with it
+    await at(null);
+    expect(await at("slow-a")).toBe("DR9");
+    expect(app.measuring).toHaveLength(2);
+  });
+
+  it("is being measured, not unreadable, after Try again", async () => {
+    app.up = false;
+    const at = waveform("quiet-a");
+    expect(await at()).toBe(null);
+    expect(absentLine(SRV, "quiet-a")).toBe("No waveform for this file. The server didn't answer.");
+    app.up = true;
+    retryAnalysis(SRV, "quiet-a");
+    expect(await at()).toBe("loading");
+    app.measuring[0].finish(9);
+    expect(await at()).toBe("DR9");
+  });
+
+  it("still says at once that a file couldn't be measured, on a surface opened later", async () => {
+    app.up = false;
+    await waveform("gone-a")();
+    expect(hookOf(() => usePeaks(SRV, "gone-a", "key gone-a"))()).toBe(null);
   });
 });

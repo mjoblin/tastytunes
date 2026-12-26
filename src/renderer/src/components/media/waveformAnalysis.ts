@@ -122,8 +122,12 @@ export function holdAnalysis(serverUdn: string, objectId: string): () => void {
 /** Stop a track's measuring (a skip), unless something holds it; the next play starts afresh. */
 export function stopAnalysis(serverUdn: string, objectId: string): void {
   const key = `${serverUdn}|${objectId}`;
-  if (holds.has(key)) return;
-  controllers.get(key)?.abort();
+  const ac = holds.has(key) ? undefined : controllers.get(key);
+  if (!ac) return;
+  ac.abort();
+  // forgotten as it is stopped, not once it has closed (a server slow to open the file): a play
+  // or a sweep in between joined the stopped one and came away with nothing (0.20.0)
+  cache.delete(key);
 }
 
 /** Try a stalled file again: forget the stall, and every surface drawing it measures it again. */
@@ -133,6 +137,7 @@ export function retryAnalysis(serverUdn: string, objectId: string): void {
   failedAt.delete(key);
   cache.delete(key);
   peeked.delete(key);
+  settled.delete(key);
   retries.set(key, (retries.get(key) ?? 0) + 1);
   for (const l of liveListeners) l();
 }
@@ -314,6 +319,8 @@ export function analyzeTrack(
     }
     const failed = failedAt.get(key);
     if (!force && failed != null && Date.now() - failed < FAILED_MEMO_MS) return null;
+    // tried again: the failure before says nothing of this one
+    failedAt.delete(key);
     // FLAC, WAV and AIFF in pieces (0.14.0): no size limit, the waveform filling in as it goes;
     // a measuring something else wants (a sweep, a forced one) holds itself against a skip
     const ac = new AbortController();
@@ -387,14 +394,17 @@ export function analyzeTrack(
   // every caller gets null for a stopped measuring; the cache forgets it
   const settled = p.catch(() => null);
   cache.set(key, settled);
+  const forget = (): void => {
+    if (cache.get(key) === settled) cache.delete(key);
+  };
   void p.then(
     (a) => {
       if (a != null) return;
-      cache.delete(key);
+      forget();
       failedAt.set(key, Date.now());
     },
     // a skipped track's measuring (cancelled) is no failure: its next play measures it
-    () => cache.delete(key),
+    forget,
   );
   return settled;
 }
@@ -446,7 +456,11 @@ export function usePeaks(
     let stale = false;
     setState(settledAt(`${serverUdn}|${objectId}`));
     void analyzeTrack(serverUdn, objectId, contentKey).then((a) => {
-      settled.set(`${serverUdn}|${objectId}`, a);
+      const key = `${serverUdn}|${objectId}`;
+      // none is an answer only for a file that couldn't be measured: a skip stops a measuring
+      // too, and the track played again says it is being measured (0.20.0)
+      if (a || failedAt.has(key)) settled.set(key, a);
+      else settled.delete(key);
       if (!stale) setState(a);
     });
     return () => {
