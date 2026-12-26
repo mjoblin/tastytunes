@@ -46,13 +46,42 @@ export const SEARCH_SORTS: Array<{
 export const searchMemory: {
   query: string;
   libKind: LibKind;
-  results: {
-    query: string;
-    lib: MediaNode[];
-    libTotal: number;
-    radio: RadioStation[] | null;
-  } | null;
+  results: KeptResults | null;
 } = { query: "", libKind: "all", results: null };
+
+/** A query's results: the library's rows, and the stations (null: not answered yet). */
+interface KeptResults {
+  query: string;
+  lib: MediaNode[];
+  libTotal: number;
+  radio: RadioStation[] | null;
+}
+/** The library's rows on screen and the query they answered (null: none yet). */
+export interface LibraryAnswer {
+  of: string | null;
+  items: MediaNode[];
+  total: number;
+}
+/** The stations on screen and the query they answered. */
+export interface RadioAnswer {
+  of: string;
+  stations: RadioStation[];
+}
+
+/**
+ * What the session keeps for a query: only what answered it (0.20.0). The rows on screen stand
+ * until the next words' own arrive, and kept under those words they came back as their results,
+ * never asked again. Null until the library has answered it.
+ */
+export function resultsToKeep(
+  q: string,
+  lib: LibraryAnswer,
+  radio: RadioAnswer | null,
+): KeptResults | null {
+  if (!q || lib.of !== q) return null;
+  const stations = radio?.of === q ? radio.stations : null;
+  return { query: q, lib: lib.items, libTotal: lib.total, radio: stations };
+}
 /*
  * The scope and the sort are PERSISTED view defaults (settings searchScope and
  * searchSort; the scope replaced the hidden categories in 0.16.0's one Search),

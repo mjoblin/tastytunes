@@ -9,7 +9,15 @@ import { useStore } from "@/store";
 import { matchesFilter } from "@/lib/format";
 import { RADIO_DEBOUNCE_MS } from "@/lib/radio";
 import type { SearchCategoryId } from "@/lib/searchGroups";
-import { MIN_RADIO_CHARS, searchMemory } from "./searchKit";
+import {
+  MIN_RADIO_CHARS,
+  resultsToKeep,
+  searchMemory,
+  type LibraryAnswer,
+  type RadioAnswer,
+} from "./searchKit";
+
+const NO_ROWS: LibraryAnswer = { of: null, items: [], total: 0 };
 
 export function useSearchResults(
   q: string,
@@ -59,13 +67,13 @@ export function useSearchResults(
 
   // ---- library: index-backed, so also instant, but it crosses the IPC bridge
 
-  const [libResults, setLibResults] = useState<MediaNode[]>(() => seed.current?.lib ?? []);
-  const [libTotal, setLibTotal] = useState(() => seed.current?.libTotal ?? 0);
+  const [lib, setLib] = useState<LibraryAnswer>(() =>
+    seed.current ? { of: q, items: seed.current.lib, total: seed.current.libTotal } : NO_ROWS,
+  );
   const libSeq = useRef(0);
   useEffect(() => {
     if (!q) {
-      setLibResults([]);
-      setLibTotal(0);
+      setLib(NO_ROWS);
       return;
     }
     if (seededQuery.current != null && seededQuery.current !== q) seededQuery.current = null; // a different query lifts the skip
@@ -75,12 +83,11 @@ export function useSearchResults(
       try {
         const groups = await tt.mediaSearchAll(q);
         if (seq !== libSeq.current) return; // superseded by a newer keystroke
-        setLibResults(groups.flatMap((g) => g.items));
-        setLibTotal(groups.reduce((n, g) => n + g.total, 0));
+        const total = groups.reduce((n, g) => n + g.total, 0);
+        setLib({ of: q, items: groups.flatMap((g) => g.items), total });
       } catch {
         if (seq !== libSeq.current) return;
-        setLibResults([]);
-        setLibTotal(0);
+        setLib(NO_ROWS);
       }
     })();
   }, [q]);
@@ -88,7 +95,9 @@ export function useSearchResults(
   // ---- radio: the one network call. Debounced, superseded, and allowed to
   // ---- fail without taking the local groups down with it.
 
-  const [radio, setRadio] = useState<RadioStation[] | null>(() => seed.current?.radio ?? null);
+  const [radio, setRadio] = useState<RadioAnswer | null>(() =>
+    seed.current?.radio ? { of: q, stations: seed.current.radio } : null,
+  );
   // The query this mount was SEEDED for: its library and radio effects skip the
   // fetch while q is still that query (the rows are already the answer; the
   // radio lookup is a network call and showed as a fresh search on every
@@ -98,8 +107,9 @@ export function useSearchResults(
   // refetch under `npm run dev` while the built app was fine.
   const seededQuery = useRef<string | null>(seed.current ? q : null);
   useEffect(() => {
-    if (q) searchMemory.results = { query: q, lib: libResults, libTotal, radio };
-  }, [q, libResults, libTotal, radio]);
+    const kept = resultsToKeep(q, lib, radio);
+    if (kept) searchMemory.results = kept;
+  }, [q, lib, radio]);
   const [radioPending, setRadioPending] = useState(false);
   const [radioFailed, setRadioFailed] = useState(false);
   const radioSeq = useRef(0);
@@ -131,7 +141,7 @@ export function useSearchResults(
         try {
           const stations = await tt.radioSearch(q);
           if (seq !== radioSeq.current) return;
-          setRadio(stations);
+          setRadio({ of: q, stations });
         } catch {
           if (seq !== radioSeq.current) return;
           setRadio(null);
@@ -148,9 +158,9 @@ export function useSearchResults(
     favResults,
     playlistResults,
     presetResults,
-    libResults,
-    libTotal,
-    radio,
+    libResults: lib.items,
+    libTotal: lib.total,
+    radio: radio?.stations ?? null,
     radioPending,
     radioFailed,
   };
