@@ -229,3 +229,42 @@ describe("hitsWithoutVideos: a video never sets the scale for the hits kept", ()
     expect(hitsWithoutVideos([video], same)).toEqual([]);
   });
 });
+
+describe("wikipediaFromRels: the article a set of links leads to", () => {
+  const link = (type: string, resource: string) => ({ type, url: { resource } });
+  const german = link("wikipedia", "https://de.wikipedia.org/wiki/Die_Band");
+  const english = link("wikipedia", "https://en.wikipedia.org/wiki/The_Band%20(group)");
+  const entry = link("wikidata", "https://www.wikidata.org/wiki/Q42");
+  let asked: string[] = [];
+  const read = async (...rels: ReturnType<typeof link>[]) => {
+    asked = [];
+    vi.stubGlobal("fetch", (url: string | URL) => {
+      const u = String(url);
+      asked.push(u);
+      const body = u.includes("wikidata.org")
+        ? { entities: { Q42: { sitelinks: { enwiki: { title: "The Band (group)" } } } } }
+        : { extract: `about ${decodeURIComponent(u.split("/summary/")[1] ?? "")}` };
+      return Promise.resolve(
+        new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } }),
+      );
+    });
+    const { wikipediaFromRels } = await import("./mb");
+    const got = wikipediaFromRels(rels);
+    await vi.runAllTimersAsync();
+    return got;
+  };
+
+  it("is the English one, whatever other languages are linked beside it", async () => {
+    expect((await read(german, english)).summary).toBe("about The_Band (group)");
+    expect(asked).toHaveLength(1);
+  });
+
+  it("is found through Wikidata where only another language's is linked", async () => {
+    expect((await read(german, entry)).summary).toBe("about The Band (group)");
+  });
+
+  it("is none, and settled, where another language's is all there is", async () => {
+    expect(await read(german)).toMatchObject({ summary: null, definitive: true });
+    expect(asked).toEqual([]);
+  });
+});

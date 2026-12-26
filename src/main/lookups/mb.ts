@@ -306,9 +306,27 @@ export function wikidataIdIn(rels: readonly MbRelation[]): string | null {
   return /\/wiki\/(Q\d+)(?:[?#/]|$)/.exec(linked ?? "")?.[1] ?? null;
 }
 
+/** The title of the English article a set of MusicBrainz relations links outright, or null. The
+ *  summary is read from the English Wikipedia, where another language's title is no article, or
+ *  another subject's: a link to one of those says nothing here, and the Wikidata entry is asked. */
+function englishArticleIn(rels: readonly MbRelation[]): string | null {
+  for (const r of rels) {
+    if (r.type !== "wikipedia") continue;
+    const [, path] =
+      /^https?:\/\/en\.(?:m\.)?wikipedia\.org\/wiki\/([^?#]+)/i.exec(r.url?.resource ?? "") ?? [];
+    if (!path) continue;
+    try {
+      return decodeURIComponent(path);
+    } catch {
+      return path; // a malformed escape: as it was written
+    }
+  }
+  return null;
+}
+
 /**
- * Resolve a Wikipedia summary from MB url-rels: a direct wikipedia rel
- * (legacy) or wikidata -> enwiki sitelink -> REST summary. `definitive:
+ * Resolve a Wikipedia summary from MB url-rels: a direct link to the English
+ * article (legacy) or wikidata -> enwiki sitelink -> REST summary. `definitive:
  * false` means a transient failure somewhere in the chain — show what we
  * have, but don't cache it.
  *
@@ -333,14 +351,12 @@ export async function wikipediaFromRels(
   entity: WdEntity | null | undefined;
 }> {
   let definitive = true;
-  let title: string | null = null;
+  let title = englishArticleIn(rels);
 
   const qid = wikidataIdIn(rels);
   let entity: WdEntity | null | undefined = undefined;
 
-  const wikipedia = rels.find((r) => r.type === "wikipedia")?.url?.resource;
-  if (wikipedia) {
-    title = decodeURIComponent(wikipedia.split("/wiki/")[1] ?? "");
+  if (title) {
     // the summary is settled by the direct link; an entry that can't be read now is read later
     if (qid && readEntity) entity = await wikidataEntity(qid);
   } else if (qid) {
