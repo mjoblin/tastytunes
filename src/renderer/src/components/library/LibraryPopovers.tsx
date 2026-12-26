@@ -28,6 +28,7 @@ export function LibraryPopovers(
     Sel,
     | "selTracks"
     | "setSelTracks"
+    | "isPicked"
     | "queueSelected"
     | "playlistMulti"
     | "setPlaylistMulti"
@@ -77,6 +78,7 @@ export function LibraryPopovers(
     setMenu,
     selTracks,
     setSelTracks,
+    isPicked,
     queueSelected,
     playlistMulti,
     setPlaylistMulti,
@@ -113,7 +115,7 @@ export function LibraryPopovers(
     <>
       {/* a menu invoked ON a selected track speaks for the whole selection,
           pluralized — the Finder/Spotify convention */}
-      {menu && !menu.node.isContainer && selTracks.has(menu.node.id) && selTracks.size > 1 && (
+      {menu && !menu.node.isContainer && isPicked(menu.node) && selTracks.size > 1 && (
         <RowMenu
           title={`${selTracks.size} tracks`}
           at={{ x: menu.x, y: menu.y }}
@@ -148,7 +150,7 @@ export function LibraryPopovers(
       )}
       {menu &&
         !plainFolder(menu.node) &&
-        !(!menu.node.isContainer && selTracks.has(menu.node.id) && selTracks.size > 1) && (
+        !(!menu.node.isContainer && isPicked(menu.node) && selTracks.size > 1) && (
           <ItemMenu
             // a node browsed on a server carries no server of its own: the menu's derived verbs
             // (Open in Liner Notes names the copy by its server) take the one being browsed

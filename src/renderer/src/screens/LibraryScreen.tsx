@@ -70,7 +70,11 @@ import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { ArtistHeader } from "@/components/library/ArtistHeader";
 import { ArtistPage } from "@/components/library/ArtistPage";
 import { LibrarySearchBar } from "@/components/library/LibrarySearchBar";
-import { useLibrarySelection, type SelectionLate } from "@/components/library/useLibrarySelection";
+import {
+  tracksOnScreen,
+  useLibrarySelection,
+  type SelectionLate,
+} from "@/components/library/useLibrarySelection";
 import {
   matchesKind,
   sortSearch,
@@ -576,45 +580,6 @@ export function LibraryScreen(): React.JSX.Element {
     searchSortReversed,
   ]);
 
-  // the selection and the drag to the nav (after the listing: the selection
-  // reads the visible tracks directly since step two of the lenses round)
-  const {
-    selTracks,
-    setSelTracks,
-    playlistMulti,
-    setPlaylistMulti,
-    trackRowClick,
-    selectedNodes,
-    queueNodes,
-    queueSelected,
-    navDrag,
-    startAlbumDrag,
-    startTrackDrag,
-  } = useLibrarySelection({
-    serverUdn,
-    path,
-    lens,
-    searchMode,
-    atRoot,
-    state,
-    tracks,
-    nodeUdn,
-    showToast,
-    showNotice,
-    setPlaylistPicker,
-    late: selectionLate,
-  });
-  const server = servers?.find((s) => s.udn === serverUdn) ?? null;
-  // Sort/layout affordances key off the UNFILTERED level: filtering down to
-  // one match must not unmount them (the header controls would jump around).
-  const { rawContainerCount, rawTrackCount } = useMemo(
-    () => ({
-      rawContainerCount: nodes.filter((n) => n.isContainer).length,
-      rawTrackCount: nodes.filter((n) => !n.isContainer).length,
-    }),
-    [nodes],
-  );
-
   // Cross-server results, per-server groups: the kind filter and sort apply
   // WITHIN each group (the grouping is the point — provenance at a glance).
   const crossGroups = useMemo(() => {
@@ -642,6 +607,50 @@ export function LibraryScreen(): React.JSX.Element {
       })
       .filter((g) => g.albums.length + g.artists.length + g.folders.length + g.tracks.length > 0);
   }, [crossState, crossServerUdn, searchKind, searchSort, searchSortReversed]);
+
+  const pickable = useMemo(
+    () => tracksOnScreen({ searchMode, searchScope, atRoot, tracks, crossGroups }),
+    [searchMode, searchScope, atRoot, tracks, crossGroups],
+  );
+
+  // the selection and the drag to the nav (after the listing: the selection
+  // reads the visible tracks directly since step two of the lenses round)
+  const {
+    selTracks,
+    setSelTracks,
+    isPicked,
+    playlistMulti,
+    setPlaylistMulti,
+    trackRowClick,
+    selectedNodes,
+    queueNodes,
+    queueSelected,
+    navDrag,
+    startAlbumDrag,
+    startTrackDrag,
+  } = useLibrarySelection({
+    serverUdn,
+    path,
+    lens,
+    searchMode,
+    state,
+    tracks: pickable,
+    nodeUdn,
+    showToast,
+    showNotice,
+    setPlaylistPicker,
+    late: selectionLate,
+  });
+  const server = servers?.find((s) => s.udn === serverUdn) ?? null;
+  // Sort/layout affordances key off the UNFILTERED level: filtering down to
+  // one match must not unmount them (the header controls would jump around).
+  const { rawContainerCount, rawTrackCount } = useMemo(
+    () => ({
+      rawContainerCount: nodes.filter((n) => n.isContainer).length,
+      rawTrackCount: nodes.filter((n) => !n.isContainer).length,
+    }),
+    [nodes],
+  );
 
   const crossItemCount = crossState
     ? crossState.groups.reduce((acc, g) => acc + g.items.length, 0)
@@ -946,9 +955,9 @@ export function LibraryScreen(): React.JSX.Element {
       favorited={nodeFavorited(node)}
       onHeart={() => heartNode(node)}
       onPlayNow={(el) => playTrack(node, el)}
-      selected={selTracks.has(node.id)}
-      selStart={!(ti > 0 && selTracks.has(siblings[ti - 1].id))}
-      selEnd={!(ti < siblings.length - 1 && selTracks.has(siblings[ti + 1].id))}
+      selected={isPicked(node)}
+      selStart={!(ti > 0 && isPicked(siblings[ti - 1]))}
+      selEnd={!(ti < siblings.length - 1 && isPicked(siblings[ti + 1]))}
       onRowClick={(e) => trackRowClick(node, e)}
       onNavDrag={(e) => startTrackDrag(node, e)}
       onMenu={(e) => openMenu(node, e, opts.infoList ?? siblings)}
@@ -1461,7 +1470,7 @@ export function LibraryScreen(): React.JSX.Element {
         {/* floats over the list (toast entrance, popover surface) — in flow
             it pushed the rows being picked; anchored to the screen root, so
             the scroller neither clips nor carries it */}
-        {!atRoot && state === "ready" && selTracks.size > 0 && (
+        {state === "ready" && selTracks.size > 0 && (
           <SelectionBar
             count={selTracks.size}
             onClear={() => setSelTracks(new Set())}
@@ -1531,6 +1540,7 @@ export function LibraryScreen(): React.JSX.Element {
         setMenu={setMenu}
         selTracks={selTracks}
         setSelTracks={setSelTracks}
+        isPicked={isPicked}
         queueSelected={queueSelected}
         playlistMulti={playlistMulti}
         setPlaylistMulti={setPlaylistMulti}

@@ -24,16 +24,35 @@ export interface SelectionLate {
   nodeFavorited(node: MediaNode): boolean;
 }
 
+/** THE TRACK ROWS ON SCREEN, in order: what a selection can hold. A folder's or an album's, one
+ *  library's results, or every library's in a search across them, which the root holds apart from
+ *  its own listing (0.20.0: rows picked there had nothing that could act on them). None under
+ *  Everything's results, which are Search's own rows, nor at the root itself or in a view. */
+export function tracksOnScreen(d: {
+  searchMode: boolean;
+  searchScope: "library" | "everything";
+  atRoot: boolean;
+  tracks: MediaNode[];
+  crossGroups: readonly { tracks: readonly MediaNode[] }[];
+}): MediaNode[] {
+  if (d.searchMode && d.searchScope === "everything") return [];
+  if (!d.atRoot) return d.tracks;
+  return d.searchMode ? d.crossGroups.flatMap((g) => g.tracks) : [];
+}
+
+/** A row's key: the library it is from (its own, else the one browsed) and its id there. */
+const rowKey = (n: MediaNode, browsed: string | null): string =>
+  `${n.serverUdn ?? browsed ?? ""}|${n.id}`;
+
 export function useLibrarySelection(d: {
   serverUdn: string | null;
   path: Crumb[];
   lens: Lens | null;
   searchMode: boolean;
-  atRoot: boolean;
   state: "loading" | "ready" | "error";
-  /** The visible track listing, in order (the screen derives it before the
-   *  hook since step two of the lenses round, so the selection's survivors
-   *  and its ⌘A read it directly). */
+  /** The track rows on screen, in order (tracksOnScreen; the screen derives
+   *  them before the hook since step two of the lenses round, so the
+   *  selection's survivors and its ⌘A read them directly). */
   tracks: MediaNode[];
   nodeUdn(node: MediaNode): string | null;
   showToast: ReturnType<typeof useStore.getState>["showToast"];
@@ -41,17 +60,18 @@ export function useLibrarySelection(d: {
   setPlaylistPicker(picker: { node: MediaNode; x: number; y: number } | null): void;
   late: { current: SelectionLate };
 }) {
-  const { serverUdn, path, lens, searchMode, atRoot, state, tracks, nodeUdn } = d;
+  const { serverUdn, path, lens, searchMode, state, tracks, nodeUdn } = d;
   const { showToast, showNotice, late } = d;
   // Multi-select over the visible track rows (2026-08-24): the row grammar
-  // from useRowSelection (one home since 2026-09-13) over the listing's ids;
-  // ⌘A yields to an open lens, the root and a listing not ready.
-  const keys = useMemo(() => tracks.map((n) => n.id), [tracks]);
+  // from useRowSelection (one home since 2026-09-13) over the rows' library
+  // and id, as two libraries can give one id to two tracks; ⌘A yields to a
+  // listing not ready, and to a screen with no track rows of its own.
+  const keys = useMemo(() => tracks.map((n) => rowKey(n, serverUdn)), [tracks, serverUdn]);
   const {
     selected: selTracks,
     setSelected: setSelTracks,
     rowClick,
-  } = useRowSelection({ keys, canSelectAll: lens == null && !atRoot && state === "ready" });
+  } = useRowSelection({ keys, canSelectAll: state === "ready" });
   const [playlistMulti, setPlaylistMulti] = useState<{
     nodes: MediaNode[];
     x: number;
@@ -71,8 +91,10 @@ export function useLibrarySelection(d: {
   }, [serverUdn, path, lens, searchMode]);
 
   /** True = the click was a selection chord; the caller must not play. */
-  const trackRowClick = (node: MediaNode, e: React.MouseEvent): boolean => rowClick(node.id, e);
-  const selectedNodes = (): MediaNode[] => tracks.filter((n) => selTracks.has(n.id));
+  const trackRowClick = (node: MediaNode, e: React.MouseEvent): boolean =>
+    rowClick(rowKey(node, serverUdn), e);
+  const isPicked = (node: MediaNode): boolean => selTracks.has(rowKey(node, serverUdn));
+  const selectedNodes = (): MediaNode[] => tracks.filter(isPicked);
   /** The selection bar's queue verbs, in the visible order. PLAY_NEXT inserts
    *  after the current track, so batches go in reversed to land in order. */
   /** Queue a batch of track nodes — the ONE implementation behind the main
@@ -243,7 +265,7 @@ export function useLibrarySelection(d: {
     navDrag.start(e);
   };
   const startTrackDrag = (node: MediaNode, e: React.PointerEvent): void => {
-    const fromSelection = selTracks.has(node.id);
+    const fromSelection = isPicked(node);
     dragCargo.current = {
       nodes: fromSelection ? selectedNodes() : [node],
       fromSelection,
@@ -255,6 +277,7 @@ export function useLibrarySelection(d: {
   return {
     selTracks,
     setSelTracks,
+    isPicked,
     playlistMulti,
     setPlaylistMulti,
     trackRowClick,
