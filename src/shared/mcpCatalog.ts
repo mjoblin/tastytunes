@@ -578,7 +578,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Set EQ band",
         hints: { idempotent: true },
         description:
-          "Set one EQ band gain in dB (band index 0–6, low to high frequency; gains clamp to −6..+3). Enables the user EQ when needed.",
+          "Set one EQ band's gain in dB, from −6 to +3 (band index 0–6, low to high frequency). Enables the user EQ when needed.",
       },
       {
         name: "set_tilt",

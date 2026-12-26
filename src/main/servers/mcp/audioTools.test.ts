@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { MCP_CLUSTERS } from "@shared/mcpCatalog";
 import { DEFAULT_SETTINGS } from "@shared/model";
+import { EQ_GAIN_MAX, EQ_GAIN_MIN } from "@shared/smoip";
 import type { ToolContext, ToolResult } from "./toolkit";
 
 // The lookups' tools with no streamer connected, over stand-in lookups that say what they were
@@ -53,5 +56,18 @@ describe("liner notes for an agent, with no streamer connected", () => {
     await expect(call("get_artist_info", {})).rejects.toThrow(NOT_CONNECTED);
     await expect(call("get_album_info", { artist: "The Cure" })).rejects.toThrow(NOT_CONNECTED);
     expect(asked).toEqual({ artists: [], albums: [] });
+  });
+});
+
+describe("an EQ band's gain", () => {
+  it("is described by the range it takes, a gain outside it refused, never brought inside", () => {
+    const takes = z.object(tools.set_eq_band.inputSchema);
+    for (const gain_db of [EQ_GAIN_MIN, 0, EQ_GAIN_MAX])
+      expect(takes.safeParse({ band: 0, gain_db }).success).toBe(true);
+    for (const gain_db of [EQ_GAIN_MIN - 0.5, EQ_GAIN_MAX + 0.5])
+      expect(takes.safeParse({ band: 0, gain_db }).success).toBe(false);
+    const said = MCP_CLUSTERS.flatMap((c) => c.tools).find((t) => t.name === "set_eq_band");
+    expect(said?.description).toContain(`from −${-EQ_GAIN_MIN} to +${EQ_GAIN_MAX}`);
+    expect(said?.description).not.toContain("clamp");
   });
 });
