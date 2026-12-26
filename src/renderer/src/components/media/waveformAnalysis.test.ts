@@ -13,7 +13,9 @@ const app = vi.hoisted(() => ({
   up: true,
   /** The files whose opening waits, by id: each opens when called. */
   opening: null as Map<string, () => void> | null,
-  playState: null as { metadata: Record<string, unknown> } | null,
+  playState: null as { state?: string; metadata: Record<string, unknown> } | null,
+  /** Which indexes are ready, and when each was built. */
+  ready: "",
   /** The library's answers, in the order asked: each file by its id, or none. */
   lookups: [] as ((id: string | null) => void)[],
 }));
@@ -41,7 +43,7 @@ vi.mock("@/store", () => ({
     of({ settings: { waveforms: true }, playState: app.playState, nowPlaying: null }),
 }));
 vi.mock("@/lib/mediaInfo", () => ({ nowPlayingInfoTarget: () => ({ localQuery: {} }) }));
-vi.mock("@/hooks/useIndexPools", () => ({ useReadyIndexSig: () => "" }));
+vi.mock("@/hooks/useIndexPools", () => ({ useReadyIndexSig: () => app.ready }));
 vi.mock("@/lib/measureClient", () => ({
   measureOffThread: () => Promise.resolve(null),
   measureStreamOffThread: (
@@ -89,6 +91,7 @@ beforeEach(() => {
   app.up = true;
   app.opening = null;
   app.playState = null;
+  app.ready = "";
   app.lookups = [];
 });
 
@@ -230,6 +233,36 @@ describe("the file of the track playing", () => {
     expect(app.lookups).toHaveLength(asked);
   });
 
+  it("is asked for once the artist and album have followed the title", async () => {
+    play("Finale", 240);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer("finale");
+    const asked = app.lookups.length;
+    const title = { title: "Prelude", artist: null, album: null, duration: 90 };
+    app.playState = { state: "buffering", metadata: title };
+    expect(draw()).toBe(null);
+    expect(app.lookups).toHaveLength(asked);
+    play("Prelude", 90);
+    draw();
+    await answer("prelude");
+    expect(draw()?.objectId).toBe("prelude");
+    expect(app.lookups).toHaveLength(asked + 1);
+  });
+
+  it("is asked for by the title alone once a file with no artist or album plays", async () => {
+    const title = { title: "Untitled demo", artist: null, album: null, duration: 61 };
+    app.playState = { state: "buffering", metadata: title };
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    const asked = app.lookups.length;
+    app.playState = { state: "play", metadata: title };
+    draw();
+    expect(app.lookups).toHaveLength(asked + 1);
+    await answer("demo");
+    expect(draw()?.objectId).toBe("demo");
+  });
+
   it("changes with the next movement of the same title", async () => {
     play("Largo", 420);
     const draw = hookOf(usePlayingFileRef);
@@ -252,6 +285,25 @@ describe("the file of the track playing", () => {
     play("Vivace", 180);
     expect(draw()?.objectId).toBe("vivace");
     expect(app.lookups).toHaveLength(asked);
+  });
+
+  it("is asked for again once an index is ready, and stays through a later rebuild", async () => {
+    play("Rondo", 150);
+    const draw = hookOf(usePlayingFileRef);
+    draw();
+    await answer(null);
+    expect(draw()).toBe(null);
+    const asked = app.lookups.length;
+    app.ready = "server:1";
+    draw();
+    expect(app.lookups).toHaveLength(asked + 1);
+    await answer("rondo");
+    expect(draw()?.objectId).toBe("rondo");
+    for (const ready of ["", "server:2"]) {
+      app.ready = ready;
+      expect(draw()?.objectId).toBe("rondo");
+    }
+    expect(app.lookups).toHaveLength(asked + 1);
   });
 
   it("stays through a moment when the library has no answer", async () => {
