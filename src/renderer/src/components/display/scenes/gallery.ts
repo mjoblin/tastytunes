@@ -76,8 +76,10 @@ function shows(m: Moment, l: SceneLiner | null): boolean {
 export class Gallery implements Scene {
   private at = 0;
   private held = 0;
-  /** The moment fading out, and how far the fade has got (1: done). */
+  /** The moment fading out, how long it had held (the booklet stays at its pages), and how far the
+   *  fade has got (1: done). */
   private from: number | null = null;
+  private fromHeld = 0;
   private fade = 1;
   private title: string | null = null;
   private step: number | null = null;
@@ -98,6 +100,7 @@ export class Gallery implements Scene {
   private go(to: number, f: SceneFrame): void {
     if (to === this.at) return;
     this.from = f.reduced ? null : this.at;
+    this.fromHeld = this.held;
     this.fade = f.reduced ? 1 : 0;
     this.at = to;
     this.held = 0;
@@ -134,7 +137,7 @@ export class Gallery implements Scene {
     if (this.from !== null && this.fade < 1) {
       ctx.save();
       ctx.globalAlpha = 1 - this.fade;
-      this.paint(ctx, f, MOMENTS[this.from], l);
+      this.paint(ctx, f, MOMENTS[this.from], l, this.fromHeld);
       ctx.restore();
       ctx.save();
       ctx.globalAlpha = this.fade;
@@ -166,6 +169,7 @@ export class Gallery implements Scene {
     f: SceneFrame,
     m: Moment,
     l: SceneLiner | null,
+    held = this.held,
   ): void {
     switch (m) {
       case "sleeve":
@@ -173,7 +177,7 @@ export class Gallery implements Scene {
       case "poster":
         return l ? this.poster(ctx, f, l) : undefined;
       case "booklet":
-        return l ? this.booklet(ctx, f, l) : undefined;
+        return l ? this.booklet(ctx, f, l, held) : undefined;
       case "artist":
         return l ? this.artist(ctx, f, l) : undefined;
       case "wall":
@@ -353,12 +357,12 @@ export class Gallery implements Scene {
     }
   }
 
-  private booklet(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner): void {
+  private booklet(ctx: CanvasRenderingContext2D, f: SceneFrame, l: SceneLiner, held: number): void {
     const P = f.palette;
     const { w } = f;
     const h = heightFor(f, 0.94);
     const pairs = Math.max(1, Math.ceil(l.scans.length / 2));
-    const pair = Math.floor(this.held / TURN) % pairs;
+    const pair = Math.floor(held / TURN) % pairs;
     const pages = l.scans.slice(pair * 2, pair * 2 + 2);
     const gap = w * 0.012;
     const maxH = h * 0.76;

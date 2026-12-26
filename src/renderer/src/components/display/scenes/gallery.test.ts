@@ -159,6 +159,56 @@ describe("the Gallery in full-screen display", () => {
       if (k !== credit) expect(k.bottom, k.what).toBeLessThanOrEqual(h - FOOT.corners);
   });
 
+  it("fades the booklet out at the pages it was showing", () => {
+    const pages = ["p1", "p2", "p3", "p4", "p5", "p6"];
+    const liner = {
+      ...LINER,
+      scans: pages.map(() => picture(800, 800)),
+      scanNames: pages,
+      lines: [],
+      about: null,
+      wall: [],
+    };
+    const rgb = [120, 120, 120];
+    const scene = new Gallery();
+    const shown: string[] = [];
+    // the sleeve, the booklet, and the sleeve again
+    for (let t = 0; t < 30; t += 0.1) {
+      const { ctx, marks } = standInCanvas();
+      scene.draw(ctx, {
+        now: t * 1000,
+        dt: 0.1,
+        w: 1180,
+        h: 820,
+        foot: NO_FOOT,
+        position: 60,
+        duration: 300,
+        playing: true,
+        loudAt: () => 1,
+        lyric: null,
+        title: liner.title,
+        subtitle: liner.artist,
+        deck: { album: liner.album, art: null, artKey: null },
+        liner,
+        palette: {
+          light: false,
+          bg: rgb,
+          ink: rgb,
+          dim: rgb,
+          faint: rgb,
+          gold: rgb,
+          accent: [rgb],
+        },
+        font: "x",
+        reduced: false,
+        mini: false,
+      } as unknown as SceneFrame);
+      const caption = marks.find((m) => m.what.endsWith("OF 6"))?.what;
+      if (caption && caption !== shown.at(-1)) shown.push(caption);
+    }
+    expect(shown.map((c) => c.slice(-6))).toEqual(["2 OF 6", "4 OF 6", "6 OF 6"]);
+  });
+
   it("has the whole stage with nothing at the foot", () => {
     const caption = drawn("booklet", 1600, 1000, NO_FOOT).find((m) => m.what.includes("2 OF 2"));
     expect(caption?.bottom).toBeCloseTo(940);
