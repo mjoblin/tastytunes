@@ -117,6 +117,8 @@ const WIDE_LINE_PX = 520;
 const HEAD_REST = "flex min-w-0 flex-1 basis-72 items-center justify-end gap-2";
 /** The frames a landing is placed in: the rows it lands on are measured in the first. */
 const LAND_FRAMES = 3;
+/** What a landing leaves over the card: clear of the scroller's fade at its top. */
+const LAND_ROOM = 16;
 /** The longest a returning grid waits out of sight for its spot. */
 const RESTORE_WAIT_MS = 600;
 
@@ -596,16 +598,16 @@ function Grid({
   const wide = lines && width >= WIDE_LINE_PX;
   // SCROLLED TO THE CARD ASKED FOR, once its columns are measured, and again as the rows it lands on
   // are; the geometry read at that moment, never a reason to land again
-  const jumpTo = useRef(grid.jumpTo);
+  const topOf = useRef(grid.topOf);
   useLayoutEffect(() => {
-    jumpTo.current = grid.jumpTo;
+    topOf.current = grid.topOf;
   });
   const placed = width > 0;
   useEffect(() => {
     if (landAt == null || landAt < 0 || !placed) return;
     let frames = 0;
     let raf = requestAnimationFrame(function land() {
-      jumpTo.current(landAt);
+      scrollRef.current?.scrollTo({ top: Math.max(0, (topOf.current(landAt) ?? 0) - LAND_ROOM) });
       if (++frames < LAND_FRAMES) {
         raf = requestAnimationFrame(land);
         return;
