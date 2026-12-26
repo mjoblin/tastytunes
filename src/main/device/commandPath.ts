@@ -30,24 +30,72 @@ export const FADE_TAKEOVER: ReadonlySet<StreamerCommand["type"]> = new Set([
 /**
  * THE ASKED LEVEL, PER CONNECTION (commandFrames' AskedVolume): kept beside the connection's cache,
  * so a new connection (a new cache) starts with none, and every caller of the one path (the window,
- * the menu, a link, an agent, another screen) raises the same one. It stands until the streamer's
- * next zone state replaces the one it was raised over: the streamer has reported its level again.
+ * the menu, a link, an agent, another screen) raises the same one. It stands until the streamer
+ * has reported it. A held raise sends its next step before the last one is reported, so a report is
+ * often that of an earlier step, and the level asked is above it still (0.20.0: any report ended it,
+ * and on a slow network each step after was held to a level already passed, over the limit). A
+ * report that isn't on the way there is someone else's level, and ends it.
  */
-const asked = new WeakMap<
-  StreamerCache,
-  { level: AskedVolume; over: StreamerCache["zoneState"] }
->();
-
-function askedNow(cache: StreamerCache): AskedVolume | null {
-  const a = asked.get(cache);
-  if (a && a.over === cache.zoneState) return a.level;
-  asked.delete(cache);
-  return null;
+interface Asked {
+  level: AskedVolume;
+  /** The level last reported, then each asked since that hasn't been. */
+  way: AskedVolume[];
+  /** The zone state last read, and when the last write went out. */
+  over: StreamerCache["zoneState"];
+  at: number;
 }
+const asked = new WeakMap<StreamerCache, Asked>();
+
+/** How long after the last write the level asked may still be on its way: as long as a living
+ *  connection may take to answer (SmoipSocket's liveness check). Past it the streamer has passed
+ *  over a step, or someone turned it there, and its own word is the level: a raise is never stuck. */
+const ASKED_MS = 5000;
+
+const reportedLevel = (cache: StreamerCache): AskedVolume => ({
+  percent: cache.zoneState?.volume_percent ?? null,
+  step: cache.zoneState?.volume_step ?? null,
+});
+
+const between = (level: number | null, a: number | null, b: number | null): boolean =>
+  level != null && a != null && b != null && level >= Math.min(a, b) && level <= Math.max(a, b);
+
+/** What is left of the way once `now` is reported: the first stretch that has it, so in doubt the
+ *  level asked stands. Null when it isn't on the way, or is its end. */
+function wayFrom(way: AskedVolume[], now: AskedVolume): AskedVolume[] | null {
+  const i = way.findIndex(
+    (to, i) =>
+      i > 0 &&
+      (between(now.percent, way[i - 1].percent, to.percent) ||
+        between(now.step, way[i - 1].step, to.step)),
+  );
+  if (i < 0) return null;
+  const there = way[i].percent != null ? now.percent === way[i].percent : now.step === way[i].step;
+  const left = way.slice(there ? i + 1 : i);
+  return left.length ? [now, ...left] : null;
+}
+
+function askedNow(cache: StreamerCache): Asked | null {
+  const a = asked.get(cache);
+  if (!a) return null;
+  if (a.over !== cache.zoneState) {
+    const way = wayFrom(a.way, reportedLevel(cache));
+    if (!way) {
+      asked.delete(cache);
+      return null;
+    }
+    a.way = way;
+    a.over = cache.zoneState;
+  }
+  return a;
+}
+
+const isLate = (a: Asked | null): boolean => a != null && Date.now() - a.at > ASKED_MS;
 
 /** What a command's frames are built from: what the streamer is doing, the volume limit, and the
  *  level asked and not yet heard back. */
 function commandStateOf(cache: StreamerCache): CommandState {
+  const a = askedNow(cache);
+  const late = isLate(a);
   return {
     nowPlaying: cache.nowPlaying,
     playState: cache.playState,
@@ -56,7 +104,8 @@ function commandStateOf(cache: StreamerCache): CommandState {
     audioSpec: cache.audioSpec,
     powerSpec: cache.powerSpec,
     volumeLimitPercent: getSettings().volumeLimitPercent,
-    askedVolume: askedNow(cache),
+    askedVolume: late ? null : (a?.level ?? null),
+    askedLate: late,
   };
 }
 
@@ -137,7 +186,14 @@ export async function sendCommand(
   if (frames) {
     // a volume write raises the asked level as it goes, before the streamer answers
     const level = askedAfter(frames, state);
-    if (level) asked.set(cache, { level, over: cache.zoneState });
+    const before = state.askedVolume ? asked.get(cache)?.way : null;
+    if (level)
+      asked.set(cache, {
+        level,
+        way: [...(before ?? [reportedLevel(cache)]), level],
+        over: cache.zoneState,
+        at: Date.now(),
+      });
     for (const f of frames) socket.send(f.path, f.params);
     return null;
   }

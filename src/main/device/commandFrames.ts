@@ -21,16 +21,18 @@ export interface CommandState {
   audioSpec: ZoneAudioSpec | null;
   powerSpec: SystemPowerSpec | null;
   volumeLimitPercent: number | null;
-  /** The level the volume writes sent since the streamer last reported one ask for (askedAfter). */
+  /** The level the volume writes sent and not yet reported ask for (askedAfter). */
   askedVolume?: AskedVolume | null;
+  /** One was asked so long ago that the reported level counts again (commandPath). */
+  askedLate?: boolean;
 }
 
 /**
- * THE ASKED LEVEL: what the volume writes sent on a connection since the streamer last reported a
- * level ask for, in percent and in steps (null where it isn't known). A burst of steps goes out
+ * THE ASKED LEVEL: what the volume writes sent on a connection and not yet reported by the streamer
+ * ask for, in percent and in steps (null where it isn't known). A burst of steps goes out
  * before the first answer, so a ceiling held against the reported level alone let each step of
  * the burst pass it; the ceiling reads the higher of the two. The command path keeps it per
- * connection and drops it when the next zone state arrives.
+ * connection until the streamer has reported it.
  */
 export interface AskedVolume {
   percent: number | null;
@@ -224,6 +226,8 @@ export function commandFrames(cmd: StreamerCommand, s: CommandState): SocketFram
       // own step. Without a known level (Control Bus, a model not yet heard from) there is nothing
       // to hold it to, so the step goes as sent. The level is the higher of the reported and the
       // asked (AskedVolume), so steps sent before the streamer answers the first stop there too.
+      // After one it never reported, a raise goes as the level it reaches: should the earlier write
+      // still land, this one doesn't add to it (0.20.0).
       const limit = s.volumeLimitPercent;
       // A LOWERING NOT YET REPORTED (the slider, a fade, a preset's level, below the reported
       // level): where the streamer is headed is the asked level, so a raise steps from it, sent as
@@ -249,12 +253,15 @@ export function commandFrames(cmd: StreamerCommand, s: CommandState): SocketFram
       if (cmd.delta > 0 && limit != null) {
         if (percent != null) {
           if (percent >= limit) return [];
-          if (percent + cmd.delta >= limit)
-            return frame("/zone/state", { volume_percent: clampVolume(limit, limit) });
+          if (s.askedLate || percent + cmd.delta >= limit)
+            return frame("/zone/state", {
+              volume_percent: clampVolume(Math.min(percent + cmd.delta, limit), limit),
+            });
         } else if (step != null) {
           const top = stepLimit(limit);
           if (step >= top) return [];
-          if (step + cmd.delta >= top) return frame("/zone/state", { volume_step: top });
+          if (s.askedLate || step + cmd.delta >= top)
+            return frame("/zone/state", { volume_step: Math.min(step + cmd.delta, top) });
         }
       }
       return frame("/zone/state", { volume_step_change: cmd.delta });

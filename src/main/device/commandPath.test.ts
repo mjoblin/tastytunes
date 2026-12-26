@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StreamerCommand } from "@shared/ipc";
 
 const settings = vi.hoisted(() => ({ volumeLimitPercent: null as number | null }));
@@ -171,6 +171,115 @@ describe("one command path for every connection", () => {
     } finally {
       settings.volumeLimitPercent = null;
     }
+  });
+
+  describe("a raise held while the streamer's reports come late", () => {
+    const up = (delta: number): StreamerCommand => ({ type: "volumeStepChange", delta });
+    /** A streamer at `from` that does each write as it comes, but for those `drops` names, and
+     *  reports its level `lag` ms later. */
+    const streamer = (from: number, lag: number, drops: number[] = []) => {
+      const { conn, socket } = connection();
+      const cache = conn.cache();
+      const report = (level: number, muted = false) =>
+        void (cache.zoneState = {
+          volume_percent: level,
+          mute: muted,
+        } as StreamerCache["zoneState"]);
+      report(from);
+      const at = { level: from, loudest: from, writes: 0 };
+      socket.send = (_path, params) => {
+        if (drops.includes(++at.writes)) return;
+        const p = params as { volume_percent?: number; volume_step_change?: number };
+        at.level = p.volume_percent ?? at.level + (p.volume_step_change ?? 0);
+        at.loudest = Math.max(at.loudest, at.level);
+        const { level } = at;
+        setTimeout(() => report(level), lag);
+      };
+      const stall = (wait: (write: () => void) => void) => {
+        const { send } = socket;
+        socket.send = (path, params) => wait(() => send(path, params));
+      };
+      return { at, conn, report, stall };
+    };
+    /** Held at the pace the app sends at. */
+    const hold = async (conn: CommandConnection, delta: number, presses: number) => {
+      for (let i = 0; i < presses; i++) {
+        await sendCommand(conn, up(delta));
+        await vi.advanceTimersByTimeAsync(200);
+      }
+    };
+    beforeEach(() => {
+      vi.useFakeTimers();
+      settings.volumeLimitPercent = 40;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      settings.volumeLimitPercent = null;
+    });
+
+    it("stops at the limit, however late they are, and gets there", async () => {
+      for (const lag of [0, 100, 250, 450, 700, 2500])
+        for (const [from, delta] of [
+          [29, 5],
+          [30, 1],
+          [33, 3],
+        ]) {
+          const s = streamer(from, lag);
+          await hold(s.conn, delta, 15);
+          expect([lag, delta, s.at.loudest]).toEqual([lag, delta, 40]);
+        }
+    });
+
+    it("stops there after a level set lower on the way, and with other news of the zone between", async () => {
+      const s = streamer(38, 450);
+      await sendCommand(s.conn, { type: "setVolumePercent", percent: 20 });
+      await sendCommand(s.conn, { type: "setVolumePercent", percent: 39 });
+      await vi.advanceTimersByTimeAsync(100);
+      s.report(38, true); // muted by the remote: the level in it is the old one
+      await hold(s.conn, 5, 10);
+      expect(s.at.loudest).toBe(40);
+    });
+
+    it("goes on from the level reported once a step the streamer passed over is given up", async () => {
+      for (const lost of [[2], [1], [1, 2]]) {
+        const s = streamer(38, 100, lost);
+        await hold(s.conn, 1, 5);
+        // held to the level asked for some seconds, as it could still come
+        await vi.advanceTimersByTimeAsync(5_000);
+        await hold(s.conn, 1, 5);
+        expect([lost, s.at.level, s.at.loudest]).toEqual([lost, 40, 40]);
+      }
+    });
+
+    it("goes up by its own step, long after the streamer was turned to a level on the way", async () => {
+      const s = streamer(20, 100, [1]);
+      await sendCommand(s.conn, { type: "setVolumePercent", percent: 40 });
+      s.at.level = 30;
+      s.report(30);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await hold(s.conn, 1, 1);
+      expect(s.at.level).toBe(31);
+    });
+
+    it("never passes the limit when a stalled network lets every step through at once", async () => {
+      const s = streamer(30, 100);
+      const waiting: Array<() => void> = [];
+      s.stall((write) => void waiting.push(write));
+      await hold(s.conn, 1, 8);
+      await vi.advanceTimersByTimeAsync(6_000);
+      await hold(s.conn, 1, 8);
+      for (const go of waiting) go();
+      expect(s.at.loudest).toBeLessThanOrEqual(40);
+    });
+
+    it("goes on from a level turned down on the streamer meanwhile", async () => {
+      const s = streamer(39, 100);
+      await hold(s.conn, 1, 2);
+      s.at.level = 25;
+      s.report(25);
+      await hold(s.conn, 1, 3);
+      expect(s.at.level).toBe(28);
+    });
   });
 
   it("openAgain waits for the socket, and gives up once another has taken its place", async () => {
