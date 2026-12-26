@@ -172,7 +172,10 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         const match = hits[0];
         if (!match.serverUdn)
           return err("The matched album has no server — index may be mid-build.");
-        await presetSave(s.connection.host, match.serverUdn, match.id, slot);
+        // the index's id may be from before a re-mint, which is often what broke the preset
+        const fresh = await freshId(s.connection.host, match.serverUdn, match.id);
+        if ("error" in fresh) return err(fresh.error);
+        await presetSave(s.connection.host, match.serverUdn, fresh.id, slot);
         return ok({
           preset_id: slot,
           repaired_to: match.title,

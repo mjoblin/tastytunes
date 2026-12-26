@@ -5,7 +5,13 @@ import type { ResumeOffer, Target, ToolContext } from "./toolkit";
 // resume_album over a stand-in context: the window's streamer disconnected, another streamer
 // reached by the device argument, and the media server's browse and the index's revalidation
 // recording which streamer they went through.
-const through = vi.hoisted(() => ({ browsed: [] as string[], revalidated: [] as string[] }));
+const through = vi.hoisted(() => ({
+  browsed: [] as string[],
+  revalidated: [] as string[],
+  presets: [] as unknown[],
+}));
+// the index as it is, and as it is once its server's ids are found to have moved
+const index = vi.hoisted(() => ({ now: [] as unknown[], moved: null as unknown[] | null }));
 const tracks = vi.hoisted(() => [] as MediaNode[]);
 const settings = vi.hoisted((): { kept: Partial<AppSettings> } => ({ kept: {} }));
 vi.mock("../../data/persist", () => ({
@@ -17,14 +23,16 @@ vi.mock("../../media/upnpBrowser", async (importActual) => ({
     through.browsed.push(host);
     return Promise.resolve(tracks);
   },
-  presetSave: async () => {},
+  presetSave: (...args: unknown[]) => Promise.resolve(void through.presets.push(args)),
 }));
 vi.mock("../../media/mediaIndex", () => ({
-  pools: () => [],
-  poolsKept: () => [],
+  pools: () => index.now,
+  poolsKept: () => index.now,
   revalidate: (host: string) => {
     through.revalidated.push(host);
-    return Promise.resolve(false);
+    if (!index.moved) return Promise.resolve(false);
+    index.now = index.moved;
+    return Promise.resolve(true);
   },
   serverKnown: () => null,
 }));
@@ -150,5 +158,30 @@ describe("save_media_to_preset", () => {
       presetArtists: { [at(5)]: "Dusk Parade" },
       queueSignatures: {},
     });
+  });
+});
+
+describe("repair_preset", () => {
+  it("saves the album under the id its server gives it now", async () => {
+    const art = "http://10.0.0.8/art/1.jpg";
+    const pool = (id: string): unknown => ({
+      udn: "uuid:nas",
+      albums: [{ ...album, id, artUrl: art }],
+      artists: [],
+      tracks: [],
+    });
+    through.presets.length = 0;
+    index.now = [pool("26:1")];
+    index.moved = [pool("28:1")];
+    const ctx = {
+      ...context(kitchen()),
+      connected: () => ({
+        connection: { phase: "connected", host: "10.0.0.8" },
+        presets: { presets: [{ id: 7, name: "Disintegration", art_url: art }] },
+      }),
+    } as unknown as ToolContext;
+    const r = await editTools(ctx).repair_preset.handler({ preset_id: 7 });
+    expect(r.isError).toBeUndefined();
+    expect(through.presets).toEqual([["10.0.0.8", "uuid:nas", "28:1", 7]]);
   });
 });
