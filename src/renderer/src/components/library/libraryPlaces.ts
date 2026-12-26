@@ -4,10 +4,12 @@
 // other hooks share.
 import type { MediaNode } from "@shared/model";
 import { Lru } from "@/lib/lru";
+import type { Lens } from "@/components/library/lensNavigation";
 
 // Crumbs keep the entered node so an album level can render its header
-// (art, artist, year) without re-fetching metadata.
-export type Crumb = { id: string; title: string; node?: MediaNode };
+// (art, artist, year) without re-fetching metadata, and a view's crumb keeps
+// the view it returns to (lensNavigation's lensCrumb).
+export type Crumb = { id: string; title: string; node?: MediaNode; lens?: Lens };
 
 // Returning to the Library RESTORES where the last visit left off
 // (positionMemory below) — the old "always the front door" rule was reversed;

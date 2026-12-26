@@ -23,8 +23,15 @@ export const LENS_LABEL: Record<Lens, string> = {
 // Synthetic crumb planted when a LENS result is opened: the trail reads
 // Library › server › Albums › <album>, and the lens crumb (or Backspace)
 // restores the lens exactly as it was left. Same contract as the search
-// crumb; titlePaths strip it the same way.
+// crumb; titlePaths strip it the same way. The crumb itself holds its lens
+// (0.20.0), so a trail Back restores returns to its own view, whatever was
+// opened since.
 export const LENS_CRUMB_ID = "__lens__";
+export const lensCrumb = (lens: Lens): Crumb => ({
+  id: LENS_CRUMB_ID,
+  title: LENS_LABEL[lens],
+  lens,
+});
 /** The artist between the Artists lens crumb and an album opened from it —
  *  the trail says the path you took; clicking it returns to the lens focused
  *  on that artist (2026-09-01: "<server> > Artists > <album>" read as a
@@ -34,19 +41,11 @@ export const LENS_ARTIST_CRUMB_ID = "__lens-artist__";
  *  crumb returns to the page, where LENS_ARTIST_CRUMB_ID returns to the lens's columns. */
 export const ARTIST_PAGE_CRUMB_ID = "__artist-page__";
 
-// Which lens the crumb leads back to (module scope — survives the scoped
-// album detour, like the lens components' own selection memories).
-let lensReturnTo: Lens | null = null;
-/** A history restore hands a lens back: the crumb returns to it. */
-export const setLensReturn = (lens: Lens): void => {
-  lensReturnTo = lens;
-};
-
 /**
  * Where an arrival lands. An ARTIST: the Artists lens at the root, focused and
  * revealed on them. An ALBUM: its trail, the track to land on (scrolled to and
- * washed once its listing arrives), the lens its crumb returns to, and a crumb
- * that leads the trail off this screen (the unified search's way back).
+ * washed once its listing arrives), and a crumb that leads the trail off this
+ * screen (the unified search's way back).
  */
 export type Landing =
   /** An artist by name: their page (since 2026-10-11, every way to an artist). */
@@ -55,7 +54,6 @@ export type Landing =
       udn: string | null;
       path: Crumb[];
       track?: LandingTrack | null;
-      returnTo?: Lens;
       lead?: Crumb;
     };
 
@@ -80,7 +78,6 @@ export function lensNavigation(d: {
 }) {
   const openLens = (which: Lens): void => {
     d.pushSpot();
-    lensReturnTo = which;
     d.setLens(which);
     d.setArtistPage(null);
   };
@@ -109,7 +106,6 @@ export function lensNavigation(d: {
   const openArtistPage = (asked: string): void => {
     const name = knownArtist(asked);
     focusArtistsLens(name);
-    lensReturnTo = "artists";
     // the root's lens switch records the spot; an arrival, a folder or a search re-seats the
     // root (moveTo's one history entry, none while arriving), as the artist landing does
     if (!d.restoring.current && d.atRoot && !d.searchMode) d.pushSpot();
@@ -126,15 +122,13 @@ export function lensNavigation(d: {
   /** THE ONE LANDING (filed 2026-09-02, folded 2026-09-10). An arrival from
    *  another screen (a LibraryTarget) and a link inside the Library (the Tracks
    *  lens's names and Go-to verbs, the album rows' and the header's artist)
-   *  decide here, once, the crumbs, the lens the crumb returns to and the track
-   *  to land on. The landing used to be a side effect each caller remembered,
-   *  and the Tracks lens once forgot it. */
+   *  decide here, once, the crumbs and the track to land on. The landing used to
+   *  be a side effect each caller remembered, and the Tracks lens once forgot it. */
   const landOn = (to: Landing): void => {
     // AN ARTIST LANDS ON THEIR PAGE (an album's name opens the album, so an artist's opens
     // the artist; the navigator is the page's Artists crumb, the artist selected there). It
     // used to land on the Artists lens focused on the name.
     if ("artist" in to) return openArtistPage(to.artist);
-    if (to.returnTo) lensReturnTo = to.returnTo;
     d.pendingTrack.current = to.track ?? null;
     d.moveTo(to.udn, to.path);
     const lead = to.lead;
@@ -155,19 +149,15 @@ export function lensNavigation(d: {
       d.lens === "artists" && node.artist ? [{ id: LENS_ARTIST_CRUMB_ID, title: node.artist }] : [];
     landOn({
       udn: node.serverUdn,
-      path: [
-        { id: LENS_CRUMB_ID, title: LENS_LABEL[d.lens] },
-        ...via,
-        { id: node.id, title: node.title, node },
-      ],
+      path: [lensCrumb(d.lens), ...via, { id: node.id, title: node.title, node }],
       track: track ?? null,
-      returnTo: d.lens,
     });
   };
 
-  const returnToLens = (): void => {
+  /** The lens crumb of this trail: back to its view, as it was left. */
+  const returnToLens = (path: readonly Crumb[]): void => {
     d.moveTo(null, []);
-    d.setLens(lensReturnTo);
+    d.setLens(path.find((c) => c.id === LENS_CRUMB_ID)?.lens ?? null);
   };
 
   /** An album opened from the artist page: the trail is Library › Artists › <artist> ›
@@ -177,18 +167,16 @@ export function lensNavigation(d: {
     landOn({
       udn: node.serverUdn,
       path: [
-        { id: LENS_CRUMB_ID, title: LENS_LABEL.artists },
+        lensCrumb("artists"),
         { id: ARTIST_PAGE_CRUMB_ID, title: artist },
         { id: node.id, title: node.title, node },
       ],
       track: track ?? null,
-      returnTo: "artists",
     });
   };
   /** The artist crumb of an album opened from the page: back to the page. */
   const returnToArtistPage = (name: string): void => {
     d.moveTo(null, []);
-    lensReturnTo = "artists";
     focusArtistsLens(name);
     d.setLens("artists");
     d.setArtistPage(name);

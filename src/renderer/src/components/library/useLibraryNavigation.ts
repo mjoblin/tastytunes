@@ -16,9 +16,8 @@ import {
   ARTIST_PAGE_CRUMB_ID,
   LENS_ARTIST_CRUMB_ID,
   LENS_CRUMB_ID,
-  LENS_LABEL,
+  lensCrumb,
   lensNavigation,
-  setLensReturn,
   type Lens,
 } from "@/components/library/lensNavigation";
 import type { SearchLate, useLibrarySearch } from "@/components/library/useLibrarySearch";
@@ -313,11 +312,10 @@ export function useLibraryNavigation(d: {
         landOn({
           udn: target.serverUdn,
           path: inAlbums
-            ? [{ id: LENS_CRUMB_ID, title: LENS_LABEL.albums }, leaf(target.titlePath[last])]
+            ? [lensCrumb("albums"), leaf(target.titlePath[last])]
             : target.titlePath.map((title, i) =>
                 i === last ? leaf(title) : { id: `__fav-crumb-${i}__`, title },
               ),
-          ...(inAlbums ? { returnTo: "albums" as const } : {}),
           track: target.track
             ? { title: target.track, id: target.trackId ?? null, secs: target.trackSecs ?? null }
             : null,
@@ -420,9 +418,9 @@ export function useLibraryNavigation(d: {
     if (last?.id === ARTIST_PAGE_CRUMB_ID) return returnToArtistPage(last.title);
     if (last?.id === LENS_ARTIST_CRUMB_ID) {
       focusArtistsLens(last.title);
-      return returnToLens();
+      return returnToLens(path);
     }
-    if (last?.id === LENS_CRUMB_ID) return returnToLens();
+    if (last?.id === LENS_CRUMB_ID) return returnToLens(path);
     moveTo(serverUdn, newPath);
   };
   const goUp = (): void => {
@@ -434,7 +432,7 @@ export function useLibraryNavigation(d: {
       if (path[path.length - 2]?.id === SEARCH_CRUMB_ID) return returnToSearch();
       const parent = path[path.length - 2]?.id;
       if (parent === ARTIST_PAGE_CRUMB_ID) return returnToArtistPage(path[path.length - 2].title);
-      if (parent === LENS_CRUMB_ID || parent === LENS_ARTIST_CRUMB_ID) return returnToLens();
+      if (parent === LENS_CRUMB_ID || parent === LENS_ARTIST_CRUMB_ID) return returnToLens(path);
       moveTo(serverUdn, path.slice(0, -1));
     } else if (serverUdn) moveTo(null, []);
     else if (artistPage)
@@ -456,10 +454,7 @@ export function useLibraryNavigation(d: {
         setSearchState(snap.searchNow);
         setCrossState(snap.crossNow);
       }
-      if (snap.lens) {
-        setLensReturn(snap.lens);
-        setLens(snap.lens);
-      }
+      if (snap.lens) setLens(snap.lens);
       setArtistPage(snap.lens === "artists" ? (snap.artist ?? null) : null);
     } finally {
       restoring.current = false;
