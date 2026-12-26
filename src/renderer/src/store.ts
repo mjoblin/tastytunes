@@ -1278,16 +1278,22 @@ export const useStore = create<TTState>((set, get) => ({
           // the Timeline: a new line lands in its year when that year is loaded
           const y = new Date(msg.event.at).getFullYear();
           const loadedYear = s.history.loaded[y];
-          const history = loadedYear
-            ? {
-                years: s.history.years?.includes(y)
-                  ? s.history.years
-                  : [...(s.history.years ?? []), y].sort((a, b) => a - b),
-                loaded: { ...s.history.loaded, [y]: [...loadedYear, msg.event] },
-                // the census re-reads on the listening push that follows every append
-                streamers: s.history.streamers,
-              }
-            : s.history;
+          // a year the list hasn't (the record's first play, or the first past New Year with the
+          // app left running) joins it, and the views read its file as they do any other; a list
+          // nobody has asked for stays unasked
+          const years = s.history.years;
+          const newYear = years != null && !years.includes(y);
+          const history =
+            loadedYear || newYear
+              ? {
+                  years: newYear ? [...years, y].sort((a, b) => a - b) : years,
+                  loaded: loadedYear
+                    ? { ...s.history.loaded, [y]: [...loadedYear, msg.event] }
+                    : s.history.loaded,
+                  // the census re-reads on the listening push that follows every append
+                  streamers: s.history.streamers,
+                }
+              : s.history;
           const cur = s.playStats;
           if (!cur) return { history };
           // fold into a copy: the surfaces select by reference
