@@ -220,7 +220,10 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         offset: z.number().int().min(0).optional().describe("For paging; default 0."),
       },
       handler: async (a) => {
-        const s = ctx.connected();
+        // A SAVED INDEX NEEDS NO STREAMER (0.20.0), as with list_albums: with none connected it is
+        // what is searched
+        const at = dm.connectionNow;
+        const host = at.phase === "connected" ? at.host : null;
         const ready = new Set(
           indexStatus()
             .filter((x) => x.state === "ready")
@@ -229,9 +232,13 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         // Eligible = answers live Search OR has a ready local index (the
         // app's own rule) — a Browse-only USB stick with a built index
         // is searchable here too.
-        let servers = (await refreshServers(s.connection.host)).filter(
-          (x) => x.searchable || ready.has(x.udn),
-        );
+        let servers: Array<{ udn: string; name: string }> =
+          host == null
+            ? indexPools().map((p) => ({ udn: p.udn, name: p.serverName }))
+            : (await refreshServers(host)).filter((x) => x.searchable || ready.has(x.udn));
+        // nothing saved to search either: it is the streamer that's missing, said as ever
+        if (host == null && !servers.some((x) => a.server_udn == null || x.udn === a.server_udn))
+          ctx.connected();
         if (typeof a.server_udn === "string") {
           servers = servers.filter((x) => x.udn === a.server_udn);
           if (servers.length === 0) {
@@ -253,7 +260,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         const collected: unknown[] = [];
         let sourceCapped = false;
         for (const server of fleet) {
-          const { items, total } = await librarySearch(s.connection.host, server.udn, a.query);
+          const { items, total } = await librarySearch(host ?? "", server.udn, a.query);
           if (total > items.length) sourceCapped = true;
           for (const n of items) {
             const kind = kindOf(n);
@@ -291,7 +298,11 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
             ? {
                 note: "A source hit its internal retrieval cap — total covers only what it returned.",
               }
-            : {}),
+            : host == null
+              ? {
+                  note: "No streamer is connected, so only the saved library indexes were searched.",
+                }
+              : {}),
           // nothing found: the closest artist and album names the index holds (0.16.0)
           ...(collected.length === 0
             ? {

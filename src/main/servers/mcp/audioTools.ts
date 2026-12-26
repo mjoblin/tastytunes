@@ -150,8 +150,8 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
             "Liner notes are switched off in Settings › Connections (off means no requests, ever).",
           );
         }
-        const s = ctx.connected();
-        const name = a.artist ?? s.playState?.metadata?.artist ?? null;
+        // only what is playing takes a streamer: a named artist is looked up without one
+        const name = a.artist ?? ctx.connected().playState?.metadata?.artist ?? null;
         if (!name) return err("No artist playing — pass artist explicitly.");
         // the whole credit, then its lead name (artistInfo's fetchArtistInfoForCredit)
         const info = await fetchArtistInfoForCredit(name);
@@ -173,9 +173,9 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
             "Liner notes are switched off in Settings › Connections (off means no requests, ever).",
           );
         }
-        const s = ctx.connected();
-        const artist = a.artist ?? s.playState?.metadata?.artist ?? null;
-        const album = a.album ?? s.playState?.metadata?.album ?? null;
+        // as with an artist: a named album takes no streamer
+        const artist = a.artist ?? ctx.connected().playState?.metadata?.artist ?? null;
+        const album = a.album ?? ctx.connected().playState?.metadata?.album ?? null;
         if (!artist || !album) return err("No album playing — pass artist and album explicitly.");
         const info = await fetchAlbumInfo(artist, album, false, true);
         if (info === undefined) return err("MusicBrainz didn't answer. Try again in a moment.");
