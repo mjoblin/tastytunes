@@ -194,14 +194,17 @@ const NO_ALBUMS: readonly ArtistAlbum[] = [];
 /** The shelf's covers, each with its year above it and its title under it. One easing in on its own
  *  as it lands: the albums already there (the library's, while the rest were asked for) stay as they
  *  are, each known by its copy whichever list it comes in. */
-function Covers({
+export function Covers({
   albums,
   playing,
   kindNamed,
+  shelved = false,
   onOpen,
 }: {
   albums: readonly ArtistAlbum[];
   playing: string | null;
+  /** On the library's own shelf (ArtistShelf), whose heading says they are its: not said again. */
+  shelved?: boolean;
   /** An album's kind, where it is to be named. */
   kindNamed?: (a: ArtistAlbum) => string | null;
   onOpen(a: ArtistAlbum): void;
@@ -217,7 +220,7 @@ function Covers({
           <li
             key={cellKey(a)}
             className="liner-arrive flex flex-col gap-1.5 min-w-0"
-            data-liner-run-album={a.title}
+            data-liner-run-album={shelved ? undefined : a.title}
             data-owned={owned || undefined}
             data-playing={lit || undefined}
           >
@@ -228,7 +231,10 @@ function Covers({
               type="button"
               onClick={() => onOpen(a)}
               aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
-              data-tip={owned ? "In your library" : "Not found in your library"}
+              data-liner-sleeve-of={shelved ? a.title : undefined}
+              data-tip={
+                shelved ? undefined : owned ? "In your library" : "Not found in your library"
+              }
               className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
             >
               <span
@@ -268,7 +274,7 @@ function Covers({
               {a.note && (
                 <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
               )}
-              {owned && <InLibrary />}
+              {owned && !shelved && <InLibrary />}
             </div>
           </li>
         );

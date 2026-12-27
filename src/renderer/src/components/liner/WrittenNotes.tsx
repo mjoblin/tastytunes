@@ -554,6 +554,7 @@ export function TheArtist({
           exclude={shown}
           excludeTitles={shownTitles}
           label={albums?.length ? "Also in your library" : "In your library"}
+          now={playing ? undefined : now}
         />
       )}
       <BandChart

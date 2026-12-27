@@ -1,16 +1,16 @@
 import { useMemo } from "react";
-import { Disc3 } from "lucide-react";
 import { albumCoreKey } from "@shared/songNotes";
 import { useStore } from "@/store";
-import { artSrc } from "@/lib/artSrc";
 import { useAlbumPools } from "@/hooks/useIndexPools";
-import { ArtImage } from "@/components/media/ArtImage";
 import { ArtistLogoMark } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
-import { albumsUnder } from "./heldAlbums";
+import { Covers } from "./ArtistRun";
+import { albumsUnder, asListed } from "./heldAlbums";
+import { playingAlbum } from "./playingAlbum";
+import type { NowOn } from "./useLinerSubject";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -18,8 +18,8 @@ import { albumsUnder } from "./heldAlbums";
  * its album artist, in every ready index (a copy on two servers is two sleeves, as it is two
  * copies). What they made that the library lacks is step 4's. On the Artist tab under the
  * discography, the albums it doesn't already show, another copy of one it lights left off too
- * ("Also in your library"), or every one when
- * MusicBrainz lists none; its own head only when nothing else is known of them.
+ * ("Also in your library"), or every one when MusicBrainz lists none, each drawn as the discography
+ * draws its own, at one size (Covers; larger here until 0.20.0), the one playing in gold; its own head only when nothing else is known of them.
  */
 export function ArtistShelf({
   name,
@@ -27,6 +27,7 @@ export function ArtistShelf({
   exclude,
   excludeTitles,
   label = "In your library",
+  now,
 }: {
   name: string;
   /** Their mark and name above the sleeves (the Artist tab's own head, with nothing else known). */
@@ -36,6 +37,8 @@ export function ArtistShelf({
   /** Albums already shown by title (albumCoreKey): their other copies aren't sleeves here either. */
   excludeTitles?: ReadonlySet<string>;
   label?: string;
+  /** What plays, where one of these may be it. */
+  now?: NowOn;
 }): React.JSX.Element | null {
   const pools = useAlbumPools();
   const setLinerHold = useStore((s) => s.setLinerHold);
@@ -49,6 +52,7 @@ export function ArtistShelf({
     [pools, name, exclude, excludeTitles],
   );
   if (!head && albums.length === 0) return null;
+  const playing = now ? (playingAlbum(albums.map(asListed), now, name)?.id ?? null) : null;
   return (
     <>
       {head && (
@@ -72,36 +76,15 @@ export function ArtistShelf({
       {albums.length > 0 && (
         <section className="liner-arrives flex flex-col gap-3" data-liner-shelf={albums.length}>
           <div className="microlabel text-dim">{label}</div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-x-3 gap-y-4">
-            {albums.map((a) => (
-              <button
-                key={`${a.serverUdn ?? ""}|${a.id}`}
-                type="button"
-                onClick={() => setLinerHold({ album: a })}
-                className="group flex flex-col gap-1.5 text-left min-w-0"
-                data-liner-sleeve-of={a.title}
-              >
-                <div className="aspect-square w-full rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_8px_22px_rgb(0_0_0/0.32)] page-lift-card group-hover:ring-accent/60 transition-shadow">
-                  <ArtImage
-                    src={artSrc(a.artUrl, 160)}
-                    lazy
-                    className="w-full h-full object-cover"
-                    fallback={
-                      <div className="w-full h-full grid place-items-center">
-                        <Disc3 size={30} strokeWidth={1} className="text-faint" />
-                      </div>
-                    }
-                  />
-                </div>
-                <div className="text-[12.5px] leading-snug text-ink truncate">{a.title}</div>
-                {a.year && (
-                  <div className="text-[11.5px] text-faint -mt-1 tabular-nums">
-                    {a.year.slice(0, 4)}
-                  </div>
-                )}
-              </button>
-            ))}
-          </div>
+          <Covers
+            albums={albums.map(asListed)}
+            playing={playing}
+            shelved
+            onOpen={(a) => {
+              const album = albums.find((x) => asListed(x).id === a.id);
+              if (album) setLinerHold({ album });
+            }}
+          />
         </section>
       )}
     </>

@@ -32,25 +32,26 @@ export function asDiscography(albums: readonly MediaNode[]): ArtistAlbum[] {
     const title = albumCoreKey(a.title);
     if (!a.serverUdn || titles.has(title)) return [];
     titles.add(title);
-    return [
-      {
-        id: `${a.serverUdn}|${a.id}`,
-        title: a.title,
-        year: yearIn(a),
-        kind: "other" as const,
-        note: null,
-        cover: a.artUrl ?? null,
-        copy: {
-          serverUdn: a.serverUdn,
-          id: a.id,
-          title: a.title,
-          artist: a.artist ?? null,
-          artUrl: a.artUrl ?? null,
-        },
-      },
-    ];
+    return [asListed(a)];
   });
 }
+
+/** One of the library's albums as an artist's albums are drawn (ArtistRun Covers), by its copy. */
+export const asListed = (a: MediaNode): ArtistAlbum => ({
+  id: `${a.serverUdn ?? ""}|${a.id}`,
+  title: a.title,
+  year: yearIn(a),
+  kind: "other",
+  note: null,
+  cover: a.artUrl ?? null,
+  copy: {
+    serverUdn: a.serverUdn ?? "",
+    id: a.id,
+    title: a.title,
+    artist: a.artist ?? null,
+    artUrl: a.artUrl ?? null,
+  },
+});
 
 const NONE: ArtistAlbum[] = [];
 
