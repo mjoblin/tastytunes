@@ -143,25 +143,34 @@ describe("new releases", () => {
     expect(titles(together)).toEqual(["Record 1", "Record 9", "Record 2", "Record 4", "Record 10"]);
   });
 
-  it("widen to everyone played, by any way but the radio, and to the library's artists", async () => {
+  it("are the artists' the library has albums by, played or not, no guest's and no one's merely played", async () => {
     const { newReleases } = await load();
-    const all = await newReleases("all", deps());
-    expect(titles(all!.out)).toEqual(["Record 3", "Record 2", "Record 1", "Record 4"]);
+    const shelf = pool([album("Harbor Lights", "Paper Harbor", "2011")], ["Ivy Lane"]);
+    const own = (await newReleases("library", deps({ pools: () => [shelf] })))!;
+    expect(own.by).toBe("library");
+    // Ivy Lane, played twelve times, is only named in the library: a guest on a compilation
+    expect(titles(own.out)).toEqual(["Record 3"]);
+    // two artists' album is in by the one the library has
+    expect(titles(own.coming)).toEqual(["Record 10"]);
+    const unplayed = deps({ events: () => Promise.resolve([]), pools: () => [shelf] });
+    expect(titles((await newReleases("library", unplayed))!.out)).toEqual(["Record 3"]);
+    expect((await newReleases("library", deps()))!.out).toEqual([]);
+  });
+
+  it("count a play by any way but the radio", async () => {
+    const { newReleases } = await load();
     const cast = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "external")) });
     expect(titles((await newReleases("most", cast))!.out)).toEqual(["Record 3"]);
     const radio = deps({ events: () => Promise.resolve(plays("Paper Harbor", 10, "radio-track")) });
     expect((await newReleases("most", radio))!.out).toEqual([]);
-    const shelf = deps({
-      events: () => Promise.resolve([]),
-      pools: () => [pool([], ["Paper Harbor", "Various Artists"])],
-    });
-    expect(titles((await newReleases("all", shelf))!.out)).toEqual(["Record 3"]);
   });
 
   it("leave a namesake out where the app knows which artist the name is", async () => {
     const { newReleases } = await load();
     const knownId = (name: string) => (name === "Paper Harbor" ? id(9999) : null);
-    expect(titles((await newReleases("all", deps({ knownId })))!.out)).not.toContain("Record 3");
+    const shelf = pool([album("Harbor Lights", "Paper Harbor", "2011")]);
+    const own = await newReleases("library", deps({ knownId, pools: () => [shelf] }));
+    expect(own!.out).toEqual([]);
   });
 
   it("are the popular artists' by their place, and ask for those only then", async () => {
@@ -183,9 +192,11 @@ describe("new releases", () => {
     // the plays not to be read: the library's artists where they have a few
     const shelf = deps({
       events: () => Promise.resolve([]),
-      pools: () => [pool([], ["Ivy Lane", "The Neon Collective"])],
+      pools: () => [
+        pool([album("One", "Ivy Lane", "2011"), album("Two", "The Neon Collective", "2012")]),
+      ],
     });
-    expect((await newReleases(null, shelf))?.by).toBe("all");
+    expect((await newReleases(null, shelf))?.by).toBe("library");
   });
 
   it("show the library's copy and its cover, a same-named older album no copy of it", async () => {
@@ -210,7 +221,7 @@ describe("new releases", () => {
 
   it("ask once a day, a kept answer shown while it is asked again, and standing when it isn't answered", async () => {
     const { newReleases } = await load();
-    await Promise.all([newReleases("most", deps()), newReleases("all", deps())]);
+    await Promise.all([newReleases("most", deps()), newReleases("library", deps())]);
     expect(asked).toHaveLength(2);
     // nothing about the listener is in what is asked
     expect(asked.join(" ")).not.toMatch(/ivy|neon|paper/i);
@@ -252,7 +263,8 @@ describe("new releases", () => {
     expect(months().sort()).toEqual(["2026-09", "2026-10", "2026-11"]);
     expect(asked.find((u) => u.includes("2026-11"))).toContain("release_date=2026-11-30&days=29&");
     // a year asks for the months it lacks, and the whole of it is kept for the next look
-    const year = await newReleases("all", deps({ span: "year" }));
+    const shelf = pool([album("Harbor Lights", "Paper Harbor", "2011")]);
+    const year = await newReleases("library", deps({ span: "year", pools: () => [shelf] }));
     expect(titles(year!.out)).toContain("Paper 2025-12");
     expect(titles(year!.out)).not.toContain("Ivy 2025-12");
     expect(months()).toHaveLength(12);

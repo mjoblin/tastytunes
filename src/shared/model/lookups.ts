@@ -559,9 +559,9 @@ export interface ArtistAlbum {
   } | null;
 }
 
-/** Whose new releases the Library shows (0.19.0): the artists played most, every artist played or in
- *  the library, or the ones ListenBrainz's listeners play most. */
-export const RELEASES_BY = ["most", "all", "popular"] as const;
+/** Whose new releases the Library shows (0.19.0): the artists played most, the ones the library has
+ *  albums by, or the ones ListenBrainz's listeners play most. */
+export const RELEASES_BY = ["most", "library", "popular"] as const;
 export type ReleasesBy = (typeof RELEASES_BY)[number];
 /** How far back the ones already out reach: 30 days, three months, six or a year. */
 export const RELEASES_SPANS = ["month", "quarter", "half", "year"] as const;

@@ -633,7 +633,7 @@ export interface TastyTunesApi {
    *  NotesUnanswered when MusicBrainz didn't answer. */
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
   /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
-   *  artists played most, by every artist played or in the library, or by the most popular ones;
+   *  artists played most, by the ones the library has albums by, or by the most popular ones;
    *  null leaves it to main, which picks the ones that suit. The ones out reach back `span`, 30
    *  days unsaid. Null with New releases off, NotesUnanswered when ListenBrainz didn't answer. */
   newReleases(

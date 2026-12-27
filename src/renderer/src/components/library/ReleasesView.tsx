@@ -18,7 +18,6 @@ import {
   RELEASES_LABEL,
   SPAN_LABEL,
   useNewReleases,
-  usePlaysRead,
   useReleaseChoices,
   useReleasesList,
   type ReleasesList,
@@ -34,7 +33,7 @@ const rowsMem: Record<ReleasesList, number> = { out: FIRST_ROWS, coming: FIRST_R
 /**
  * THE LIBRARY'S NEW RELEASES (0.19.0): the albums and EPs out lately, or the ones on their way, a
  * switch between the two with how many each holds, by the artists chosen at the top: the most
- * played, everyone played, or the popular ones. A view beside Albums, Artists and Tracks, its
+ * played, the library's own, or the popular ones. A view beside Albums, Artists and Tracks, its
  * toolbar staying put over its own scroller as theirs do, though what it shows comes from outside
  * the library. How far back they reach is Out now's alone, so it leaves with it.
  */
@@ -47,7 +46,6 @@ export function ReleasesView(): React.JSX.Element {
     useStore((s) => s.settings.newReleasesBy),
     offered,
   );
-  const playsRead = usePlaysRead();
   const span = useStore((s) => s.settings.newReleasesSpan);
   const answer = useNewReleases(by, span);
   const { value, near, unanswered, again } = answer;
@@ -83,7 +81,7 @@ export function ReleasesView(): React.JSX.Element {
         </button>
       </EmptyState>
     );
-  const { releases, line, failed } = listShown(list, answer, span, playsRead);
+  const { releases, line, failed } = listShown(list, answer, span);
   return (
     <div data-new-releases={value?.by ?? "asked"} className="h-full min-h-0 flex flex-col">
       <div className="flex items-start pb-3 shrink-0">

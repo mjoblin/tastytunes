@@ -33,28 +33,24 @@ const copy = { serverUdn: "uuid:nas", id: "5", title: "Record", artist: "Ivy Lan
 
 describe("whose new releases", () => {
   it("offers a screen not allowed the plays the popular ones alone, and the window its library's", () => {
-    expect(choicesOf(true, true)).toEqual(["most", "all", "popular"]);
+    expect(choicesOf(true, true)).toEqual(["most", "library", "popular"]);
     expect(choicesOf(false, true)).toEqual(["popular"]);
-    expect(choicesOf(false, false)).toEqual(["all", "popular"]);
+    expect(choicesOf(false, false)).toEqual(["library", "popular"]);
     // a choice no longer offered is no choice
-    expect(choiceIn("most", ["all", "popular"])).toBeNull();
+    expect(choiceIn("most", ["library", "popular"])).toBeNull();
     expect(choiceIn("popular", ["popular"])).toBe("popular");
   });
 
   it("says whose they are, how far back they reach, and when there are none", () => {
-    expect(outNowLine("most", true, "month", true)).toBe(
+    expect(outNowLine("most", "month", true)).toBe(
       "Albums and EPs from the last 30 days, by artists you've played 10 or more times, newest first.",
     );
-    expect(outNowLine("all", true, "quarter", true)).toContain(
-      "from the last 3 months, by artists you've played or have in your library",
+    expect(outNowLine("library", "quarter", true)).toContain(
+      "from the last 3 months, by artists with albums in your library, newest first",
     );
-    // the plays not to be read, they are the library's alone
-    expect(outNowLine("all", false, "year", true)).toContain(
-      "from the last year, by artists in your library",
-    );
-    expect(outNowLine("popular", true, "half", true)).toContain("play most, newest first");
-    expect(outNowLine("all", false, "half", false)).toBe(
-      "No albums or EPs from the last 6 months by artists in your library.",
+    expect(outNowLine("popular", "half", true)).toContain("play most, newest first");
+    expect(outNowLine("library", "half", false)).toBe(
+      "No albums or EPs from the last 6 months by artists with albums in your library.",
     );
     expect(outNowAsked("year")).toContain("a minute");
     expect(outNowAsked("month")).not.toContain("a minute");
@@ -121,22 +117,22 @@ describe("the two lists, one shown at a time", () => {
 
   it("waits or fails for what is out alone while another span is asked for", () => {
     const asking = { value: undefined, near: answer(3, 2), unanswered: false };
-    expect(listShown("out", asking, "year", true)).toEqual({
+    expect(listShown("out", asking, "year")).toEqual({
       releases: null,
       line: outNowAsked("year"),
       failed: false,
     });
-    expect(listShown("coming", asking, "year", true).releases).toHaveLength(2);
+    expect(listShown("coming", asking, "year").releases).toHaveLength(2);
     const failed = { ...asking, value: null, unanswered: true };
-    expect(listShown("out", failed, "year", true)).toMatchObject({ releases: null, failed: true });
-    expect(listShown("coming", failed, "year", true).failed).toBe(false);
+    expect(listShown("out", failed, "year")).toMatchObject({ releases: null, failed: true });
+    expect(listShown("coming", failed, "year").failed).toBe(false);
   });
 
   it("says there are none, or that they are being found", () => {
     const none = { value: answer(1, 0), near: null, unanswered: false };
-    expect(listShown("coming", none, "month", true).line).toBe("None announced yet.");
+    expect(listShown("coming", none, "month").line).toBe("None announced yet.");
     const first = { value: undefined, near: null, unanswered: false };
-    expect(listShown("coming", first, "year", true)).toMatchObject({
+    expect(listShown("coming", first, "year")).toMatchObject({
       releases: null,
       line: outNowAsked("month"),
     });

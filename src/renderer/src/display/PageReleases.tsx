@@ -17,7 +17,6 @@ import {
   releaseHold,
   releaseNote,
   SPAN_LABEL,
-  usePlaysRead,
   useReleasesList,
   type ReleasesAnswer,
   type ReleasesList,
@@ -47,7 +46,6 @@ export function PageReleases({
   onSpan(span: ReleasesSpan): void;
 }): React.JSX.Element {
   const { value, near, unanswered, again } = answer;
-  const playsRead = usePlaysRead();
   const [list, setList] = useReleasesList();
   const phone = usePhone();
   const shown = value ?? near;
@@ -66,7 +64,7 @@ export function PageReleases({
       </PageQuiet>
     );
   if (!shown) return <PageQuiet>{outNowAsked(span)}</PageQuiet>;
-  const { releases, line, failed } = listShown(list, answer, span, playsRead);
+  const { releases, line, failed } = listShown(list, answer, span);
   const lists = (
     <Segmented<ReleasesList>
       className={cx(phone && "max-[520px]:w-full max-[520px]:*:flex-1")}
