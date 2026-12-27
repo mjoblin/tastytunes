@@ -622,7 +622,7 @@ function Tiles({
               className={cx(
                 "relative block overflow-hidden rounded-lg bg-veil focus-kbd:outline-none",
                 on
-                  ? "ring-2 ring-accent"
+                  ? "picture-ring picture-chosen"
                   : "ring-1 ring-edge hover:ring-edge2 focus-kbd:ring-2 focus-kbd:ring-edge2",
               )}
               style={{ width: TILE_PX, height: TILE_PX }}

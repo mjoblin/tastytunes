@@ -85,6 +85,15 @@ describe("the library as a second screen asks for it", () => {
     }
   });
 
+  it("says where a track is in each order, and nothing of one it doesn't have", () => {
+    for (const order of TRACK_ORDERS) {
+      const [track] = read.libraryTracks({ find: "", order, from: 321, count: 1 }).tracks;
+      const id = { serverUdn: track.serverUdn!, id: track.id };
+      expect(read.libraryTrackPlace(order, id)).toBe(321);
+      expect(read.libraryTrackPlace(order, { ...id, serverUdn: "another" })).toBeNull();
+    }
+  });
+
   it("gives an album of two discs disc by disc, as the window lists it", () => {
     const [album] = pools[0].albums;
     const discs = pools[0].tracks

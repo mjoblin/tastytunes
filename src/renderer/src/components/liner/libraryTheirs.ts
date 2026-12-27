@@ -8,18 +8,23 @@ import type { LinerSubject } from "./useLinerSubject";
  * lineup) could have a namesake there. Main measures the name's matched library albums against
  * theirs (lookups/artistAlbums libraryArtistIs): not theirs when those are all someone else's.
  * Held by name, always theirs. Held by id, not until main has answered, so a namesake's albums,
- * connections and plays never show for a moment.
+ * connections and plays never show for a moment. `sure` is the stricter answer, theirs by an album
+ * of theirs and not only for want of an answer: what the library keeps for the name (the picture
+ * chosen for it) is changed from here only then.
  */
 export function useLibraryTheirs(
   subject: LinerSubject,
   name: string | null,
   mbid: string | null,
-): boolean {
+): { theirs: boolean; sure: boolean } {
   const verdict = useSettledAsk(
     "library-artist-is",
     subject,
     mbid && name ? `${name}\u0000${mbid}` : null,
     () => tt.libraryArtistIs(name ?? "", mbid ?? ""),
   );
-  return !mbid || (verdict !== undefined && verdict !== "another");
+  return {
+    theirs: !mbid || (verdict !== undefined && verdict !== "another"),
+    sure: !mbid || verdict === "theirs",
+  };
 }

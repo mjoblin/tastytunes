@@ -27,6 +27,7 @@
 import { Notification } from "electron";
 import { errorMessage } from "@shared/guards";
 import type { Schedule } from "@shared/model";
+import type { PresetItem } from "@shared/smoip";
 import { isAnotherStreamer } from "@shared/streamerHost";
 import type { DeviceManager } from "../device/deviceManager";
 import { type RemoteStreamer, remoteStreamers } from "../device/remoteStreamer";
@@ -111,6 +112,38 @@ async function reachedAt(known: { host: string }, udn: string): Promise<RemoteSt
   return isAnotherStreamer(remote.cache.systemInfo?.udn, udn) ? null : remote;
 }
 
+/** The streamer with that udn, wherever it is now: where the device book or the network last had it,
+ *  else after a fresh sweep; `known` alone is one that was seen and doesn't answer. */
+async function reachNamed(
+  dm: DeviceManager,
+  named: string,
+): Promise<{ known: { host: string } | undefined; remote: RemoteStreamer | null }> {
+  const find = (): { host: string } | undefined =>
+    [...dm.snapshot().devices, ...getSettings().knownDevices].find((d) => d.udn === named);
+  let known = find();
+  let remote = known ? await reachedAt(known, named) : null;
+  if (!remote) {
+    await dm.discover();
+    const now = find();
+    if (now && now.host !== known?.host) remote = await reachedAt(now, named);
+    known = now ?? known;
+  }
+  return { known, remote };
+}
+
+/** Another streamer's presets, for a schedule that names it (0.20.0, Settings › Schedules): read over
+ *  the background connection the schedule itself would use, the streamer left as it is (a sleeping
+ *  one isn't woken). Null when it can't be reached or doesn't say. */
+export async function presetsOfStreamer(
+  dm: DeviceManager,
+  udn: string,
+): Promise<PresetItem[] | null> {
+  const { remote } = await reachNamed(dm, udn);
+  if (!remote) return null;
+  if (!remote.cache.presets) await remote.refreshPresets();
+  return remote.cache.presets?.presets ?? null;
+}
+
 /**
  * THE STREAMER A SCHEDULE ACTS ON (0.16.0): the one the window shows when it names none or that
  * one, while connected; another it names through the agents' pool of background connections
@@ -130,17 +163,7 @@ async function reach(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | s
       presetName: (id) => dm.streamerNow.presets?.presets?.find((p) => p.id === id)?.name ?? null,
     };
   }
-  const named = s.streamer?.udn ?? "";
-  const find = (): { host: string } | undefined =>
-    [...dm.snapshot().devices, ...getSettings().knownDevices].find((d) => d.udn === named);
-  let known = find();
-  let remote = known ? await reachedAt(known, named) : null;
-  if (!remote) {
-    await dm.discover();
-    const now = find();
-    if (now && now.host !== known?.host) remote = await reachedAt(now, named);
-    known = now ?? known;
-  }
+  const { known, remote } = await reachNamed(dm, s.streamer?.udn ?? "");
   if (!known) return `${name} isn't on the network: the schedule at ${s.time} didn't run`;
   if (!remote)
     return `${name} didn't answer at ${known.host}: the schedule at ${s.time} didn't run`;

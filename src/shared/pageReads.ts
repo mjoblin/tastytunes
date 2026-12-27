@@ -84,9 +84,10 @@ const upTo =
   (max: number): Check =>
   (v) =>
     Number.isInteger(v) && (v as number) >= 0 && (v as number) <= max;
+const trackOrder: Check = (v) => TRACK_ORDERS.some((o) => o === v);
 const tracksAsk = record({
   find: text,
-  order: (v) => TRACK_ORDERS.some((o) => o === v),
+  order: trackOrder,
   from: upTo(10_000_000),
   count: upTo(TRACKS_ASK_MAX),
 });
@@ -166,6 +167,8 @@ const ROWS = {
   artistPictures: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   artistWorkedWith: { cost: "counted", listening: false, refresh: null, args: [text] },
   similarArtists: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  artistTopSongs: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
+  artistReleases: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   memberBands: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   songCovers: { cost: "counted", listening: false, refresh: null, args: [text] },
   creditArtist: { cost: "counted", listening: false, refresh: null, args: [text, maybe(text)] },
@@ -220,6 +223,13 @@ const ROWS = {
     listening: false,
     refresh: null,
     args: [tracksAsk],
+    library: true,
+  },
+  libraryTrackPlace: {
+    cost: "held",
+    listening: false,
+    refresh: null,
+    args: [trackOrder, record({ serverUdn: text, id: text })],
     library: true,
   },
   // the new releases by the artists played are the listening record's; the popular ones anyone's

@@ -63,7 +63,7 @@ beforeEach(async () => {
   });
   vi.resetModules();
   ({ creditArtist } = await import("./artistInfo"));
-  ({ creditParts } = await import("./leadCredit"));
+  ({ creditParts } = await import("@shared/credits"));
 });
 
 afterEach(() => {

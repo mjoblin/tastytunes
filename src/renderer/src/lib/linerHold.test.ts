@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaNode } from "@shared/model";
-import { sameHold } from "./linerHold";
+import type { ZonePlayState } from "@shared/smoip";
+import { heldUnlessPlaying, sameHold } from "./linerHold";
 import type { MediaRef } from "./mediaRef";
 
 vi.stubGlobal("window", globalThis);
@@ -33,6 +34,29 @@ describe("two holds of Liner Notes", () => {
   });
 });
 
+const plays = (metadata: object): ZonePlayState =>
+  ({ state: "play", queue_id: 1, metadata: { duration: 100, ...metadata } }) as ZonePlayState;
+const isola = plays({ title: "One", artist: "Isola", album: "Slow" });
+
+describe("an artist opened", () => {
+  it("is followed when they are who is playing, however their name is written", () => {
+    expect(heldUnlessPlaying({ artist: "isola" }, [isola, null])).toBeNull();
+    expect(heldUnlessPlaying(null, [isola, null])).toBeNull();
+  });
+
+  it("is held when it is another, when nothing plays, on a station, and by their id", () => {
+    const held = { artist: "Isola" };
+    const other = plays({ title: "One", artist: "Saltmarsh" });
+    const station = plays({ title: "Isola - One", artist: "Isola", station: "Harbour FM" });
+    for (const now of [other, station, null])
+      expect(heldUnlessPlaying(held, [now, null])).toBe(held);
+    const byId = { artist: "Isola", mbid: "1" };
+    expect(heldUnlessPlaying(byId, [isola, null])).toBe(byId);
+    // an album and a track are weighed with their copies, on the screen itself
+    expect(heldUnlessPlaying(album("a"), [isola, null])).toEqual(album("a"));
+  });
+});
+
 describe("opening Liner Notes, and Back", () => {
   beforeEach(() =>
     useStore.setState({
@@ -41,8 +65,19 @@ describe("opening Liner Notes, and Back", () => {
       linerTab: "track",
       navBackStack: [],
       navForwardStack: [],
+      playState: null,
     }),
   );
+
+  it("follows the artist playing, on their tab, and a song by them later moves no page", () => {
+    at().openLinerNotes({ artist: "Isola" });
+    expect([at().linerTab, at().linerHold]).toEqual(["artist", { artist: "Isola" }]);
+    useStore.setState({ playState: isola });
+    expect(at().linerHold).toEqual({ artist: "Isola" });
+    at().setScreen("library");
+    at().openLinerNotes({ artist: "Isola" });
+    expect([at().linerTab, at().linerHold]).toEqual(["artist", null]);
+  });
 
   it("steps from another screen, and Back returns there", () => {
     at().openLinerNotes(null, "album");

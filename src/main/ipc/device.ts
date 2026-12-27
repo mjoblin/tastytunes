@@ -1,7 +1,7 @@
 import { IPC } from "@shared/ipc";
 import type { StreamerCommand } from "@shared/ipc";
 import type { SleepTimer } from "@shared/model";
-import { dismissMissedSchedule, runMissedSchedule } from "../app/scheduler";
+import { dismissMissedSchedule, presetsOfStreamer, runMissedSchedule } from "../app/scheduler";
 import { deviceManager } from "../app/runtime";
 import { noteWindowAsked } from "../app/windows";
 import { startDemoStreamer } from "../servers/demoStreamer";
@@ -31,4 +31,7 @@ export function registerDeviceIpc(): void {
   handle(IPC.setSleep, (_e, sleep: SleepTimer | null) => deviceManager.setSleep(sleep));
   handle(IPC.scheduleRunMissed, () => runMissedSchedule(deviceManager));
   handle(IPC.scheduleDismissMissed, () => dismissMissedSchedule(deviceManager));
+  handle(IPC.streamerPresets, (_e, udn: unknown) =>
+    typeof udn === "string" && udn ? presetsOfStreamer(deviceManager, udn) : null,
+  );
 }

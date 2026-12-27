@@ -18,7 +18,7 @@ export const SHEET_HEAD_TOP = "pt-4";
  *  toolbars stack theirs closer, Chrome's GAP_BETWEEN). */
 export const SHEET_HEAD_GAP = "gap-3";
 
-/** The column a screen over the page reads in (Liner Notes, Radio): 820px at most, centered, the
+/** The column a screen over the page reads in (Liner Notes, Radio, Search): 820px at most, centered, the
  *  screens' one margin at the left at least (the way back hangs in it) and 2rem at the right. A
  *  phone's is narrower (styles.css). */
 export const SHEET_COLUMN =
@@ -26,13 +26,16 @@ export const SHEET_COLUMN =
 /** Its head's: the column's, with room at the right for the page's close. */
 export const SHEET_HEAD_COLUMN =
   "pl-[max(var(--sheet-side),calc((100%_-_820px)/2))] pr-[max(4.5rem,calc((100%_-_820px)/2))]";
+/** The Library's column, its head's and its panel's alike (0.20.0): the screen's width less the way
+ *  back's margin and the close's, so its covers keep nearly as many to a row, and the wash either
+ *  side is still wide enough to tap (display/sheetClose). */
+export const SHEET_WIDE_COLUMN = "pl-[var(--sheet-side)] pr-[4.5rem]";
 
 /** A panel's frame on a second screen, one look for them all: a border and a deep shadow
  *  (styles.css page-lift-panel) over a blur, its ground by where it sits. */
 const PANEL_FRAME = "rounded-2xl border border-edge backdrop-blur-md page-lift-panel";
-/** On a screen's own dark ground (Liner Notes, Radio, and Liner Notes in the window): the ground's
- *  wash shows through the glass. Lists and words sit in it; the Library's wall of covers takes the
- *  whole width. */
+/** On a screen's own dark ground (Liner Notes, Radio, Search, the Library, and Liner Notes in the
+ *  window): the ground's wash shows through the glass. */
 export const PANEL_ON_SHEET = `${PANEL_FRAME} bg-panel/60`;
 /** Floating over the display (the list, the sleep timer, the scene panel): nearly solid, so the
  *  cover or a scene doesn't show through. */

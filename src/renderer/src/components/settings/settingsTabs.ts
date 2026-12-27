@@ -1,5 +1,6 @@
 import {
   AlarmClock,
+  Archive,
   ArrowUpCircle,
   Globe,
   History,
@@ -29,6 +30,7 @@ export const SETTINGS_TABS = [
   { id: "second-screen", label: "Second screen", icon: Tablet },
   { id: "connections", label: "Connections", icon: Globe },
   { id: "integrations", label: "Integrations", icon: Plug },
+  { id: "backup", label: "Backup", icon: Archive },
   { id: "updates", label: "Updates", icon: ArrowUpCircle },
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["id"];

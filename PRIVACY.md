@@ -29,6 +29,7 @@ company running it.
 | Album matching | musicbrainz.org | artist and album names, and the codes in your files' tags (such as a barcode) | with Liner notes on, for every album in your library |
 | Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org · thumb.wikimedia.org | artist names | with Liner notes on, for every artist in your library |
 | Related artists | listenbrainz.org · wikidata.org · commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | artists' MusicBrainz and Wikidata IDs | with Liner notes on, when you open the Artist tab or the Track tab |
+| Most-played songs | listenbrainz.org | the artist's MusicBrainz ID, with your token | with Liner notes on, when you open the Artist tab; off until you add your token |
 | Picture suggestions | commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | the artist's name | with Liner notes on, when you look for an artist's picture |
 | Artist logos | commons.wikimedia.org · thumb.wikimedia.org, and fanart.tv with your key | the logo's file name, and the artist's MusicBrainz ID to fanart.tv | with Liner notes on, when you open an artist's page or the Artist tab |
 | Photo credits | commons.wikimedia.org | the photo's file name | with Liner notes on, when the Gallery shows an artist's photo |
@@ -40,6 +41,7 @@ company running it.
 | Station logos | each station's own website or image host | a request for the picture | when a station is shown |
 | Streaming album art | the streaming service's image host | a request for the picture | while a streaming source such as Spotify or TIDAL plays |
 | Update check | github.com | a request for the latest release | on by default; toggleable |
+| Hearts | listenbrainz.org | each track's artist, title and album, or its MusicBrainz ID, when you add or remove its heart, with your token | off until you turn it on |
 | Scrobbles | listenbrainz.org | each track's artist, title, album and length, and when it played, with your token | off until you add your token |
 
 Missing album art is looked up for:

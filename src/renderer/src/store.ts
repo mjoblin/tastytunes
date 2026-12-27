@@ -1,6 +1,6 @@
 import type { SearchScope } from "@/lib/searchGroups";
 import { create } from "zustand";
-import { sameHold } from "@/lib/linerHold";
+import { heldUnlessPlaying, sameHold } from "@/lib/linerHold";
 import type { MediaRef } from "@/lib/mediaRef";
 import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
@@ -9,6 +9,7 @@ import type { AlbumReleaseRef } from "@shared/model";
 import { modalHasKeyboard } from "@/lib/keyboardOwner";
 import type { DisplayScreens } from "@shared/displayControl";
 import type { DisplayStatus, MenuCommand, PushMessage, Snapshot } from "@shared/ipc";
+import type { StartedStation } from "@shared/playingHeart";
 import type {
   AppSettings,
   ConnectionState,
@@ -18,6 +19,7 @@ import type {
   LogEntry,
   McpStatus,
   MediaIndexStatus,
+  MediaServerInfo,
   MissedSchedule,
   NetRequestEntry,
   UpdateState,
@@ -174,12 +176,7 @@ export type LibraryTarget = LibraryNodeTarget | LibraryArtistTarget;
 
 /** The station most recently streamed BY THIS APP this session — the only way
  *  Now Playing can heart a radio stream (play_state carries no URL). */
-export interface LastStation {
-  url: string;
-  name: string;
-  favicon: string | null;
-  radioBrowserUuid: string | null;
-}
+export type LastStation = StartedStation;
 
 /** The album being played, analyzed while it plays (lib/albumOnPlay): told by its queue entry's
  *  album and artist, as the playing album is; the track being measured counted from 1, and how
@@ -470,6 +467,8 @@ interface TTState {
   missedSchedule: MissedSchedule | null;
   /** Local media-index state per known server (Settings + Library UI). */
   mediaIndex: MediaIndexStatus[];
+  /** The media servers as main last listed them (null until it has). */
+  mediaServers: MediaServerInfo[] | null;
   /** Self-update consent-flow state, mirrored from the main process. */
   update: UpdateState | null;
   /** One-shot deep link into a Settings tab (e.g. the nav update dot →
@@ -820,6 +819,7 @@ export const useStore = create<TTState>((set, get) => ({
   displayScreens: null,
   missedSchedule: null,
   mediaIndex: [],
+  mediaServers: null,
   update: null,
   settingsJump: null,
   jumpToSettingsTab: (tab) => {
@@ -972,9 +972,10 @@ export const useStore = create<TTState>((set, get) => ({
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too
-  openLinerNotes: (linerHold, tab) =>
+  openLinerNotes: (asked, tab) =>
     set((s) => {
-      const linerTab = tab ?? linerTabOf(linerHold);
+      const linerTab = tab ?? linerTabOf(asked);
+      const linerHold = heldUnlessPlaying(asked, [s.playState, s.nowPlaying]);
       // already here, another hold or tab is a step as setLinerHold's is, and the same one is none
       const same = sameHold(s.linerHold, linerHold) && s.linerTab === linerTab;
       return {
@@ -985,11 +986,11 @@ export const useStore = create<TTState>((set, get) => ({
       };
     }),
   // a change of tab or of what the screen holds is a step Back retraces, as a screen is
-  setLinerHold: (linerHold) =>
+  setLinerHold: (asked) =>
     set((s) => ({
       ...linerStep(s),
-      linerHold,
-      linerTab: linerTabOf(linerHold),
+      linerHold: heldUnlessPlaying(asked, [s.playState, s.nowPlaying]),
+      linerTab: linerTabOf(asked),
     })),
   setLinerTab: (linerTab) =>
     set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),
@@ -1325,6 +1326,8 @@ export const useStore = create<TTState>((set, get) => ({
           return { missedSchedule: msg.missed };
         case "mediaIndex":
           return { mediaIndex: msg.statuses };
+        case "mediaServers":
+          return { mediaServers: msg.servers };
         case "updateState":
           return { update: msg.state.phase === "idle" ? null : msg.state };
         case "netRequest": {

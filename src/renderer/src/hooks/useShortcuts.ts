@@ -51,6 +51,14 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
   const transportOnly = opts?.transportOnly === true;
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
+      // The mini player: ⇧⌘M / Ctrl+Shift+M opens and closes it (0.20.0), from anywhere, inputs
+      // included, and from the mini player itself. The View menu's key is the same one, for a
+      // window that has lost the keyboard; taken here, it never reaches the menu too
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.key === "m" || e.key === "M")) {
+        e.preventDefault();
+        if (!e.repeat) void tt.toggleMini();
+        return;
+      }
       // Command palette: ⌘K / Ctrl+K toggles from anywhere, inputs included.
       if (
         !transportOnly &&

@@ -6,7 +6,7 @@
 // 5xx) return the best partial answer for the moment but are never cached, so
 // the next request retries. `force` bypasses the cache read for a
 // user-driven refresh.
-import { creditNames } from "@shared/credits";
+import { creditNames, creditParts } from "@shared/credits";
 import { type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
 import {
@@ -28,7 +28,6 @@ import { nameKey } from "@shared/keys";
 import type { CreditArtist } from "@shared/model";
 import { mbIdIn } from "@shared/mbid";
 import { albumIsLeads } from "./albumInfo";
-import { creditParts } from "./leadCredit";
 import { artistByAlbums } from "./libraryArtist";
 import { missStands, standingIn } from "./missLife";
 

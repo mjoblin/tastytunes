@@ -238,7 +238,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
     <div data-display-control className="space-y-3 border-t border-edge/60 pt-3">
       <Toggle
         label="Playback controls"
-        hint="Show play, pause and skip buttons on each second screen. You will be asked here in TastyTunes to confirm each screen's request to enable these buttons."
+        hint="Show play, pause, skip and favorite buttons on each second screen. You will be asked here in TastyTunes to confirm each screen's request to enable these buttons."
         checked={control}
         onChange={(displayControl) => void save({ displayControl })}
       />

@@ -433,14 +433,14 @@ export function PresetsTab({
             // THE MAIN GRID'S CARD TREATMENT, not an approximation of it. It
             // grows slightly on hover (scale is layout-free, so an edge card
             // just clips at the scrollport) and picks up the shared
-            // `card-hover-glow` outline; a playing card wears `tile-playing`,
-            // the same gold ring and bloom it has on the Presets screen. This
-            // was a raise plus a ring change, which is a different gesture and
-            // a nearly invisible one over album art.
+            // `card-hover-glow` outline; a playing card, its art out to its
+            // edges, wears the ring a picture wears (`picture-ring`), gold as
+            // on the Presets screen. This was a raise plus a ring change, which
+            // is a different gesture and a nearly invisible one over album art.
             "group relative rounded-lg overflow-hidden text-left",
             CARD_TRANSITION,
             CARD_HOVER,
-            isPlaying(p.id) ? "tile-playing" : "ring-1 ring-edge card-hover-glow",
+            isPlaying(p.id) ? "picture-ring picture-playing" : "ring-1 ring-edge card-hover-glow",
           )}
         >
           <div className="aspect-square bg-raised">

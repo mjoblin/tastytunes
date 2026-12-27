@@ -10,7 +10,7 @@ import {
   DISPLAY_SCENE_IDS,
   type AppSettings,
 } from "@shared/model";
-import { saveFile } from "./jsonStore";
+import { saveFile, writeNow, type SavedPart } from "./jsonStore";
 import { checkSettingsKinds } from "./savedChecks";
 import { keepAsFound, noteSaved, readSaved, saveFailed } from "./savedFiles";
 import { readSecret, renewSecret, setSecret } from "./secrets";
@@ -200,3 +200,21 @@ export function updateSettings(patch: Partial<AppSettings>): AppSettings {
   return next;
 }
 let settingsFailSaid = false;
+
+/** settings.json for a backup (data/backup): never with a token a move to the secrets store hasn't
+ *  yet taken out of it, which a restore leaves where it is. */
+export const savedSettings: SavedPart = {
+  raw: () => ({ ...withoutSecrets(getSettings()), ...carriedIds }),
+  reread: (change) => {
+    const now = getSettings() as Legacy;
+    if (unreadable) throw new Error("settings couldn't be read this session");
+    const next = change(savedSettings.raw()) as Legacy;
+    if (!secretsMoved) {
+      if (now.lbToken !== undefined) next.lbToken = now.lbToken;
+      if (now.mcp.token !== undefined) next.mcp = { ...next.mcp, token: now.mcp.token };
+    }
+    writeNow(settingsPath(), JSON.stringify(next, null, 2));
+    cached = null;
+    getSettings();
+  },
+};

@@ -18,9 +18,10 @@ import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
+import { openLibraryAt, placeOf } from "@/display/libraryPlace";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
-import { useLinerSubject, type LinerSubject } from "@/components/liner/useLinerSubject";
+import { useLinerSubject, type LinerSubject, type NowOn } from "@/components/liner/useLinerSubject";
 import { useLinerRecord } from "@/components/liner/useLinerRecord";
 import { RecordLeaf } from "@/components/liner/RecordLeaf";
 import { linerPageOf, samePage, type LinerPage } from "@/components/liner/linerPage";
@@ -97,7 +98,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
-  const { subject, copy, finding } = useLinerSubject();
+  const { subject, copy, finding, now } = useLinerSubject();
   const wanted = useStore((s) => s.linerTab);
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
@@ -170,13 +171,25 @@ export function LinerNotesScreen(): React.JSX.Element {
           )}
         >
           <LinerFind className={cx("flex-1", touch ? "max-w-80" : "max-w-60")} />
+          {/* a second screen's way to the Library, which the window's rail is: at what the tab shows */}
+          {onDisplayPage() && (
+            <button
+              type="button"
+              data-liner-library
+              aria-label="Show in the Library"
+              onClick={() => openLibraryAt(placeOf(tab, subject, copy))}
+              className={cx(markShape(true), "text-dim ring-edge2 motion-safe:active:scale-90")}
+            >
+              <Library size={19} />
+            </button>
+          )}
           {subject && <FollowMark subject={subject} />}
         </div>
       </header>
       {subject && tab === "gallery" ? (
         <GalleryTab />
       ) : finding ? null : subject && tab !== "gallery" ? (
-        <Pages subject={subject} copy={copy} tab={tab} />
+        <Pages subject={subject} copy={copy} now={now} tab={tab} />
       ) : (
         <NothingToFollow />
       )}
@@ -213,6 +226,14 @@ function NothingToFollow(): React.JSX.Element {
   );
 }
 
+/** A small round mark beside the find, its height and corners the find's: a finger's on a second
+ *  screen. */
+const markShape = (touch: boolean): string =>
+  cx(
+    "grid shrink-0 place-items-center ring-1",
+    touch ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
+  );
+
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
  *  artist from their page, the way back to following. One small mark beside the find, a map's
  *  follow button: following, the filled mark in gold, as what's playing is (and the open tab's
@@ -221,11 +242,7 @@ function NothingToFollow(): React.JSX.Element {
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
-  // the find's height and corners beside it: a finger's size and round on a second screen
-  const mark = cx(
-    "grid shrink-0 place-items-center ring-1 tip-bottom tip-end",
-    touch ? "h-11 w-11 rounded-full" : "h-8 w-8 rounded-lg",
-  );
+  const mark = cx(markShape(touch), "tip-bottom tip-end");
   const size = touch ? 19 : 15;
   if (subject.held)
     return (
@@ -265,10 +282,13 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
 function Pages({
   subject,
   copy,
+  now,
   tab,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** What the music is on, whatever the screen holds. */
+  now: NowOn;
   tab: Exclude<LinerTab, "gallery">;
 }): React.JSX.Element {
   // one settle for everything the screen asks the world (useSubjectSettled)
@@ -400,7 +420,7 @@ function Pages({
             (notesOn ? (
               <TheArtist
                 subject={subject}
-                copy={copy}
+                now={now}
                 settled={settled}
                 fallback={(name, unanswered) =>
                   name ? (

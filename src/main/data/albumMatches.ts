@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { app } from "electron";
 import { sameCopyLength, type AlbumCopy, type MatchHow } from "@shared/model";
 import { isMbid } from "@shared/mbid";
-import { jsonFileStore } from "./jsonStore";
+import { jsonFileStore, type SavedPart } from "./jsonStore";
 
 /**
  * EACH COPY'S RELEASE, KEPT FOR GOOD (0.18.0, Liner Notes step 1): which MusicBrainz release a copy
@@ -141,6 +141,9 @@ const store = jsonFileStore<Record<string, Entry>>({
     return out;
   },
 });
+
+/** The file, for a backup (data/backup). */
+export const savedMatches: SavedPart = store;
 
 /** A key's match for this copy: the one whose length agrees with the copy's (an older match
  *  with no length agrees with any). */

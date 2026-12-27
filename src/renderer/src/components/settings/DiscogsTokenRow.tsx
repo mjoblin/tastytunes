@@ -46,7 +46,7 @@ export function DiscogsTokenRow({ lookups }: { lookups: boolean }): React.JSX.El
     <ServiceKeyRow
       spec={DISCOGS}
       lookups={lookups}
-      hint="Adds each edition's details from Discogs to the Liner Notes screen, for an album matched to its exact release. Sends its barcode or catalog number to Discogs."
+      hint="Adds an edition's details to Liner Notes. Sends the album's barcode or catalog number to Discogs."
       note="This application uses Discogs’ API but is not affiliated with, sponsored or endorsed by Discogs. ‘Discogs’ is a trademark of Zink Media, LLC."
       row="data-discogs-row"
     />

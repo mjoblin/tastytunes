@@ -1,18 +1,14 @@
 /**
  * CLOSING THE SCREENS OVER THE PAGE (0.18.0): Liner Notes, the Library, Radio and Search share one host
- * (display/PageLiner), each closed by its X, the close named by what it closes; and the screens in
- * the panel (Liner Notes, Radio, Search) by a tap on the wash around it too, never one on the panel, its
- * head, Radio's categories and their open list, the bar below or a control. The full-width Library
- * has no wash around it.
+ * (display/PageLiner), each closed by its X, the close named by what it closes, and by a tap on the
+ * wash around its panel too, never one on the panel, its head, Radio's categories and their open
+ * list, the bar below or a control. A phone's Library is a panel the screen's whole width
+ * (display/SheetPanel), so it has no wash to tap.
  */
-
-/** The screens a tap on the wash around their panel closes, as their X does. */
-const WASHED: ReadonlySet<string> = new Set(["liner-notes", "radio", "search"]);
-export const closesOnWash = (screen: string): boolean => WASHED.has(screen);
 
 /** What a tap inside the host keeps the screen open on (an element within any of these). */
 export const SHEET_KEEPS =
-  "[data-liner-panel], [data-page-library], [data-page-radio-panel], [data-page-radio-chips], [data-page-search-panel], [data-page-sheet-bar], header, button, a, input, [role=slider]";
+  "[data-liner-panel], [data-page-library-panel], [data-page-radio-panel], [data-page-radio-chips], [data-page-search-panel], [data-page-sheet-bar], header, button, a, input, [role=slider]";
 
 /** Each screen by the name a sentence gives it. */
 const NAMES: Record<string, string> = {

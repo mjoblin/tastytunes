@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { app } from "electron";
-import { jsonFileStore } from "./jsonStore";
+import { jsonFileStore, type SavedPart } from "./jsonStore";
 import { checkPlaylists, playlistsCarriedNone, withCarriedPlaylists } from "./savedChecks";
 import {
   MAX_PLAYLISTS,
@@ -40,6 +40,9 @@ const store = jsonFileStore<Playlist[]>({
   encode: (list) => withCarriedPlaylists(list, carried),
   kept: () => carried.lists.notes,
 });
+
+/** The file, for a backup (data/backup). */
+export const savedPlaylists: SavedPart = store;
 
 export function getPlaylists(): Playlist[] {
   return store.get();

@@ -12,6 +12,7 @@ import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds, useArtistAlbums } from "./ArtistRun";
 import { useAlbumOpen } from "./AlbumCard";
+import { LibraryMark } from "./LibraryMark";
 import { coverAt, layCovers, OPEN_PX, ROW_PX, tapGoes, walked } from "./spines";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -325,7 +326,12 @@ function Handle({ x }: { x: number }): React.JSX.Element {
   );
 }
 
-/** One cover in the row, at the place and the size laid for it. */
+/** How wide a cover stands before it has room for the library mark: a whole one, and the open one
+ *  among spines, never a spine. */
+const MARKED_FROM_PX = 44;
+
+/** One cover in the row, at the place and the size laid for it, with the library mark where it has
+ *  room for one. */
 function Cover({
   album: a,
   box,
@@ -365,16 +371,14 @@ function Cover({
           src={artSrc(a.cover, OPEN_PX)}
           lazy
           standIn
-          className={cx(
-            "w-full h-full object-cover transition-[opacity,filter]",
-            !a.copy && !mine && (open ? "grayscale opacity-70" : "grayscale opacity-[0.38]"),
-          )}
+          className="w-full h-full object-cover"
           fallback={
             <span className="w-full h-full grid place-items-center">
               <Disc3 size={14} strokeWidth={1} className="text-faint" />
             </span>
           }
         />
+        {a.copy && box.w >= MARKED_FROM_PX && <LibraryMark />}
       </span>
       {mine && (
         <span
@@ -388,9 +392,9 @@ function Cover({
 
 /** This album in the run: by its release group, else the library copy the run names, else its
  *  title as the run spells it: the one album of that title, or of several the one of its year, and
- *  none when neither tells (the first of Weezer's "Weezer" was marked whichever was playing). The
- *  Artist tab asks it too (WrittenNotes TheArtist), with no notes of the album, by the copy, the
- *  title and the year the screen has. */
+ *  none when neither tells (the first of Weezer's "Weezer" was marked whichever was playing). Which
+ *  album is playing asks it too (playingAlbum), with no notes of the album, by the title and the
+ *  year the copy playing has. */
 export function thisOne(
   albums: readonly ArtistAlbum[],
   info: AlbumInfo | null,

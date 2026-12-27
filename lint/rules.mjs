@@ -909,6 +909,8 @@ export const ONE_HOME = [
       // Liner Notes while it follows the music: its follow mark and the open tab's line
       "screens/LinerNotesScreen\\.tsx$",
       "liner/ContentsTabs\\.tsx$",
+      // and the album playing on its timeline
+      "liner/BandChart\\.tsx$",
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",

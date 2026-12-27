@@ -19,6 +19,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
 import { Disc, MuteDisc, type Say } from "./pagePress";
+import { PageHeartDisc } from "./PageHeartDisc";
 import { DialStep, VolumeCapsule } from "./PageVolume";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
@@ -108,7 +109,7 @@ export function RemoteTiles({
 
 /**
  * THE PHONE REMOTE'S HEAD (0.18.0): what plays, small, at the top of the remote: the cover, the
- * title and the artist, and the next track under them. The display's own cover and words step
+ * title and the artist, the next track under them, and its heart at the end. The display's own cover and words step
  * aside in the remote layout (styles.css), so nothing shows through the buttons and nothing
  * meets the next track's line, which had landed on the artist's name.
  */
@@ -133,6 +134,7 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
           </div>
         )}
       </div>
+      <PageHeartDisc />
     </div>
   );
 }

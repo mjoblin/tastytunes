@@ -20,6 +20,7 @@
 // (StreamerCommand), the boot snapshot, and the menu relay.
 
 import type {
+  PresetItem,
   Presets,
   QueueList,
   SystemInfo,
@@ -37,6 +38,8 @@ import type {
 } from "./smoip";
 import type { DisplayScreens } from "./displayControl";
 import type {
+  BackupOpened,
+  AlbumKind,
   AlbumInfo,
   NotesUnanswered,
   AppSettings,
@@ -84,6 +87,7 @@ import type {
   RecentTrack,
   SleepTimer,
   TrackInfo,
+  TopSong,
   TrackInfoQuery,
   AlbumRecord,
   DiscogsPressing,
@@ -93,6 +97,7 @@ import type {
   AlbumVersions,
   AlbumOfGroup,
   ArtistAlbum,
+  NewRelease,
   NewReleases,
   ReleasesBy,
   ReleasesSpan,
@@ -123,6 +128,8 @@ import type {
 export const REPO_URL = "https://github.com/mjoblin/tastytunes";
 /** The connection recipes per client and what an agent can and cannot do, one page on the website. */
 export const AGENTS_GUIDE_URL = "https://tastytunes.app/agents/";
+/** The site's Help page at its section for a streamer that isn't found. */
+export const STREAMER_HELP_URL = "https://tastytunes.app/help/#streamer";
 
 /**
  * How main's large-queue refusal crosses IPC: an invoke rejection arrives as
@@ -243,6 +250,8 @@ export type PushMessage =
   | { kind: "displayScreens"; screens: DisplayScreens }
   | { kind: "scheduleMissed"; missed: MissedSchedule | null }
   | { kind: "mediaIndex"; statuses: MediaIndexStatus[] }
+  /** The media servers each time the app lists them (main/media/serverListing); windows only. */
+  | { kind: "mediaServers"; servers: MediaServerInfo[] }
   /** A menu command; `delivery` marks the copies of one click sent to a window still loading
    *  (main/app/windows), which applies it once. */
   | { kind: "menu"; command: MenuCommand; delivery?: number }
@@ -300,6 +309,9 @@ export type StreamerCommand =
       /** The station's logo as the app showed it (the directory's or a favorite's): the streamer
        *  takes none with a stream, so main keeps it by the name (device/stationLogos). */
       art?: string | null;
+      /** Its id in the directory, where it came from there: main keeps it with the station, for a
+       *  second screen's heart (shared/playingHeart StartedStation). */
+      directoryId?: string | null;
     }
   /** Save the CURRENT playback to a preset slot (/zone/save_preset — the
    *  "save what's playing" verb; track-level for media, the natural verb for radio). */
@@ -450,6 +462,9 @@ export interface TastyTunesApi {
   getLoginItem(): Promise<LoginItemState>;
   /** Show the log file (main/app/logFile) in Finder or Explorer. */
   revealLogFile(): Promise<void>;
+  /** What someone helping with a streamer that isn't found would ask for, as text to copy
+   *  (main/app/diagnosticsText). */
+  diagnosticsText(): Promise<string>;
   setLoginItem(on: boolean): Promise<LoginItemState>;
   /** The media keys as they stand, bound again first if they can be now (main/app/mediaKeys). */
   getMediaKeys(): Promise<MediaKeysState>;
@@ -628,12 +643,23 @@ export interface TastyTunesApi {
   /** The popular artists' alone, which say nothing of who is asking: what a second screen the owner
    *  hasn't allowed is shown. */
   popularReleases(span?: ReleasesSpan | null): Promise<NewReleases | NotesUnanswered | null>;
+  /** What kind each of an artist's albums in the library is, by its copy's key, from what is already
+   *  known (their matched releases, the artist's kept listing), asking nothing; empty with Liner
+   *  notes off, and without the ones nothing is known of. */
+  albumKinds(artist: string, copies: string[]): Promise<Record<string, AlbumKind>>;
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
+  /** The artist's most-played songs as ListenBrainz counts everyone's plays (by their MusicBrainz
+   *  id, with the listener's own token), each with the library's copy; null with Liner notes off, no
+   *  token saved, no id or no answer. */
+  artistTopSongs(name: string, mbid?: string | null): Promise<TopSong[] | null>;
+  /** The artist's own new releases: what is out in the last 30 days and what is coming, the soonest
+   *  first; null with New releases or Liner notes off, or none answered. */
+  artistReleases(name: string, mbid?: string | null): Promise<NewRelease[] | null>;
   /** The other bands a band's members are or were in, or a person's own (MusicBrainz, a request a
    *  member), the library's first, with their pictures; incomplete where a member went unanswered.
    *  Null with Liner notes off, or none on record. */
@@ -754,6 +780,9 @@ export interface TastyTunesApi {
   setSleep(sleep: SleepTimer | null): Promise<void>;
   /** Act on a wake missed during sleep — runs it exactly as the tick would. */
   scheduleRunMissed(): Promise<void>;
+  /** Another streamer's presets by its udn, for a schedule that names it; null when it can't be
+   *  reached. */
+  streamerPresets(udn: string): Promise<PresetItem[] | null>;
   /** Let it go: clears the offer without running anything. */
   scheduleDismissMissed(): Promise<void>;
   /** The local recently-played log, newest first. */
@@ -879,6 +908,14 @@ export interface TastyTunesApi {
    *  per-line envelope makes that safe). Resolves to the written file's name
    *  and event count, or null if the save dialog was cancelled. */
   listeningExport(): Promise<{ file: string; events: number } | null>;
+  /** A backup of the person's own things, saved where they say (main/data/backup); its file's name,
+   *  or null when they cancelled. */
+  backupSave(): Promise<string | null>;
+  /** A backup file chosen and read: what it holds, or why it can't be restored; null when they
+   *  cancelled. */
+  backupOpen(): Promise<BackupOpened | null>;
+  /** The backup last opened, restored. */
+  backupRestore(): Promise<void>;
   /** The stats card's PNG to a file of the user's choosing (a save dialog; the harness's
    *  TASTYTUNES_TEST_SAVE_DIR writes without one); null when they cancel. */
   statsCardSave(png: Uint8Array, name: string): Promise<{ file: string } | null>;
@@ -925,6 +962,7 @@ export const IPC = {
   setSettings: "tt:setSettings",
   getLoginItem: "tt:getLoginItem",
   revealLogFile: "tt:revealLogFile",
+  diagnosticsText: "tt:diagnosticsText",
   setLoginItem: "tt:setLoginItem",
   getMediaKeys: "tt:getMediaKeys",
   openAccessibilitySettings: "tt:openAccessibilitySettings",
@@ -978,8 +1016,11 @@ export const IPC = {
   artistAlbums: "tt:artistAlbums",
   newReleases: "tt:newReleases",
   popularReleases: "tt:popularReleases",
+  albumKinds: "tt:albumKinds",
   artistWorkedWith: "tt:artistWorkedWith",
   similarArtists: "tt:similarArtists",
+  artistTopSongs: "tt:artistTopSongs",
+  artistReleases: "tt:artistReleases",
   memberBands: "tt:memberBands",
   songCovers: "tt:songCovers",
   creditArtist: "tt:creditArtist",
@@ -1008,6 +1049,7 @@ export const IPC = {
   showLyrics: "tt:showLyrics",
   setSleep: "tt:setSleep",
   scheduleRunMissed: "tt:scheduleRunMissed",
+  streamerPresets: "tt:streamerPresets",
   scheduleDismissMissed: "tt:scheduleDismissMissed",
   getRecents: "tt:getRecents",
   recentCover: "tt:recentCover",
@@ -1028,6 +1070,9 @@ export const IPC = {
   listeningStats: "tt:listeningStats",
   listeningClear: "tt:listeningClear",
   listeningExport: "tt:listeningExport",
+  backupSave: "tt:backupSave",
+  backupOpen: "tt:backupOpen",
+  backupRestore: "tt:backupRestore",
   statsCardSave: "tt:statsCardSave",
   playStats: "tt:playStats",
   listeningYears: "tt:listeningYears",

@@ -28,7 +28,7 @@ import {
 import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
-import { AlbumRun, thisOne } from "./AlbumRun";
+import { AlbumRun } from "./AlbumRun";
 import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
@@ -36,22 +36,27 @@ import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
 import { PageAlbumPlay } from "./PageAlbumPlay";
+import { PageHeart } from "./PageHeart";
 import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
 import { WorkedWith } from "./WorkedWith";
 import { SimilarArtists } from "./SimilarArtists";
+import { TopSongs } from "./TopSongs";
+import { ArtistReleases } from "./ArtistReleases";
 import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { CoveredBy } from "./CoveredBy";
 import { MemberBands } from "./MemberBands";
 import { useLinerCover } from "./useLinerCover";
-import type { LinerSubject } from "./useLinerSubject";
+import { playingAlbum } from "./playingAlbum";
+import type { LinerSubject, NowOn } from "./useLinerSubject";
 import { AskingLine } from "./Arriving";
 import { useArtistGo } from "./useArtistGo";
 import { shownPersonName } from "./personName";
 import { showsAlbumFacts } from "./albumFacts";
 import { AlongsideLine, useCreditArtist } from "./CreditArtist";
 import { useLibraryTheirs } from "./libraryTheirs";
+import { useHeldAlbums } from "./heldAlbums";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -161,7 +166,7 @@ function TrackHead({
           }
         />
       </div>
-      <div className="flex flex-col gap-1.5 min-w-0">
+      <div className="flex flex-1 flex-col gap-1.5 min-w-0">
         <div className={LINER_TITLE}>{subject.title}</div>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
@@ -174,6 +179,9 @@ function TrackHead({
         )}
         {links}
       </div>
+      {/* a second screen's heart, at the end of the head whether the track plays or is held (the
+          window's is beside the song in its playback bar, always there); renders nothing here */}
+      {subject.playing ? <PageHeart of="playing" /> : track && <PageHeart of={track} />}
     </div>
   );
 }
@@ -356,13 +364,13 @@ export function AlbumLoudness({
 
 export function TheArtist({
   subject,
-  copy,
+  now,
   settled,
   fallback,
 }: {
   subject: LinerSubject;
-  /** The library's copy of the subject's album, which says which of the run's it is. */
-  copy: TrackOnCopy | null;
+  /** What the music is on, which says which of their albums is playing. */
+  now: NowOn;
   /** The subject has stood long enough to ask about (useSubjectSettled). */
   settled: boolean;
   /** Shown when nothing is known of the artist (MusicBrainz names no one, or couldn't be asked):
@@ -383,29 +391,27 @@ export function TheArtist({
   const about = useArtistAbout(name ?? "", settled && !!name && !resolving, mbid);
   const { status, info } = about;
   const [refreshing, setRefreshing] = useState(false);
-  const { value: albums, unanswered: albumsUnanswered } = useArtistDiscography(
-    subject,
-    resolving ? null : name,
-  );
-  // the album the Album tab is about, in their run: drawn in its colors on the shelf and the
-  // timeline though the library lacks it (what plays is never dimmed as missing)
-  const here = albums
-    ? (thisOne(
-        albums,
-        null,
-        copy ? { serverUdn: copy.album.serverUdn ?? null, id: copy.album.id } : null,
-        copy ? null : (subject.group ?? null),
-        subject.album,
-        copy?.album.year ?? subject.year ?? null,
-      )?.id ?? null)
-    : null;
+  const discography = useArtistDiscography(subject, resolving ? null : name);
+  // still on its way while the credit's artist is found, never none: the library's own albums alone
+  // stood in for it until then
+  const albums = resolving ? undefined : discography.value;
+  const albumsUnanswered = discography.unanswered;
   // held by id, a namesake's library albums, connections and plays never show under them
-  const libraryTheirs = useLibraryTheirs(subject, name, mbid);
+  const { theirs: libraryTheirs, sure } = useLibraryTheirs(subject, name, mbid);
+  // THE LIBRARY'S OWN, AT ONCE (0.20.0): what it has of theirs stands in the discography while
+  // MusicBrainz is asked, or where it never answered; none while the credit's artist is still being
+  // found, nor of a namesake's
+  const held = useHeldAlbums(
+    libraryTheirs && !resolving && (albums === undefined || albumsUnanswered) ? name : null,
+  );
+  // the album of theirs that is playing, in gold on the shelf and the timeline, whether the library
+  // has it or not
+  const playing = playingAlbum(albums ?? held, now, name ?? "", !libraryTheirs)?.id ?? null;
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
-  // and the titles it lights where no unlit album of the list shares one: another copy of an album
-  // shown lit isn't "also" in the library (a second server's copy), while a title several of
+  // and the titles it marks where no unmarked album of the list shares one: another copy of an album
+  // shown marked isn't "also" in the library (a second server's copy), while a title several of
   // the list's albums have keeps its copies on the shelf (Weezer's)
   const shown = useMemo(
     () =>
@@ -413,31 +419,52 @@ export function TheArtist({
     [albums],
   );
   const shownTitles = useMemo(() => {
-    const unlit = new Set((albums ?? []).filter((a) => !a.copy).map((a) => albumCoreKey(a.title)));
+    const unmarked = new Set(
+      (albums ?? []).filter((a) => !a.copy).map((a) => albumCoreKey(a.title)),
+    );
     return new Set(
       (albums ?? [])
         .filter((a) => a.copy)
         .map((a) => albumCoreKey(a.title))
-        .filter((k) => !unlit.has(k)),
+        .filter((k) => !unmarked.has(k)),
     );
   }, [albums]);
-  if (!name || status === "none") {
-    // never answered: said, never left blank as if nothing were on record
-    const unanswered = about.unanswered ? (
-      <UnansweredNote again={about.unanswered === "again"} />
-    ) : null;
+  // never answered: said, never left blank as if nothing were on record
+  const unanswered = about.unanswered ? (
+    <UnansweredNote again={about.unanswered === "again"} />
+  ) : null;
+  // whether their albums can show before anything is known of them: the library's, or all of them
+  const early = held.length > 0 || !!albums?.length;
+  if (!name || (status === "none" && !(unanswered && early))) {
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
-  // their name at once, the line under it while what is known of them is asked (Arriving)
+  const byId = mbid ? { image: info?.image ?? null, theirs: sure } : null;
+  // their name at once, the line under it while what is known of them is asked (Arriving), and the
+  // albums that need no waiting for; the same parts in the same places as below, so what is drawn
+  // here stays as the rest lands
   if (status !== "ready" || !info)
     return (
-      <div className={LINER_LEAF} data-liner-artist-asking>
-        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
-        <div className="flex flex-col gap-3 min-w-0">
-          <div className={LINER_TITLE}>{name}</div>
-          <AskingLine />
+      <Part data-liner-artist-asking>
+        <div className={LINER_LEAF}>
+          <ArtistPortrait name={name} byId={byId} />
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className={LINER_TITLE}>{name}</div>
+            {unanswered ?? <AskingLine key={name} />}
+          </div>
         </div>
-      </div>
+        {early && (
+          <ArtistRun
+            albums={albums}
+            unanswered={albumsUnanswered}
+            held={held}
+            saidAbove
+            artist={name}
+            artistId={mbid}
+            playing={playing}
+          />
+        )}
+        {unanswered && libraryTheirs && <YourListening artist={name} />}
+      </Part>
     );
   const own = artistNotes(info);
   // held by id, their answer's name for what is opened from here (shownPersonName): a missing
@@ -448,7 +475,7 @@ export function TheArtist({
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
           of them beside it */}
       <div className={LINER_LEAF}>
-        <ArtistPortrait name={name} byId={mbid ? { image: info?.image ?? null } : null} />
+        <ArtistPortrait name={name} byId={byId} />
         <div className="flex flex-col gap-3 min-w-0">
           <ArtistNotesText
             info={info}
@@ -484,26 +511,29 @@ export function TheArtist({
             // its links between the facts and the summary, near the top as on every tab, and parting
             // the two runs of text
             links={
-              (!onDisplayPage() ||
-                info.wikipediaUrl ||
-                info.musicbrainzUrl ||
-                own.website ||
-                own.bandcamp) && (
-                <LinkRow>
-                  <NotesLinkChips
-                    links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-                  >
-                    <OwnLinkChips info={info} />
-                  </NotesLinkChips>
-                  <RefreshDetails
-                    busy={refreshing}
-                    onRefresh={() => {
-                      setRefreshing(true);
-                      void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
-                    }}
-                  />
-                </LinkRow>
-              )
+              <>
+                <ArtistReleases name={name} subject={subject} />
+                {(!onDisplayPage() ||
+                  info.wikipediaUrl ||
+                  info.musicbrainzUrl ||
+                  own.website ||
+                  own.bandcamp) && (
+                  <LinkRow>
+                    <NotesLinkChips
+                      links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                    >
+                      <OwnLinkChips info={info} />
+                    </NotesLinkChips>
+                    <RefreshDetails
+                      busy={refreshing}
+                      onRefresh={() => {
+                        setRefreshing(true);
+                        void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
+                      }}
+                    />
+                  </LinkRow>
+                )}
+              </>
             }
           />
           {about.partial && <PartialNote />}
@@ -512,17 +542,19 @@ export function TheArtist({
       <ArtistRun
         albums={albums}
         unanswered={albumsUnanswered}
+        held={held}
         artist={shownName}
         artistId={mbid}
-        here={here}
+        playing={playing}
       />
-      {albums !== undefined && libraryTheirs && (
+      {albums !== undefined && !albumsUnanswered && libraryTheirs && (
         <ArtistShelf
           name={name}
           head={false}
           exclude={shown}
           excludeTitles={shownTitles}
           label={albums?.length ? "Also in your library" : "In your library"}
+          now={playing ? undefined : now}
         />
       )}
       <BandChart
@@ -530,7 +562,7 @@ export function TheArtist({
         facts={info.musicbrainzFacts ?? null}
         artist={shownName}
         artistId={mbid}
-        here={here}
+        playing={playing}
       />
       <MemberBands
         name={name}
@@ -541,7 +573,8 @@ export function TheArtist({
       <Influences name={name} subject={subject} />
       {libraryTheirs && <WorkedWith name={name} />}
       <SimilarArtists name={name} subject={subject} />
-      {/* your own listening last: the artist's story first (0.18.0) */}
+      {/* the listening last, the artist's story first (0.18.0): everyone's, then your own */}
+      <TopSongs name={name} subject={subject} />
       {libraryTheirs && <YourListening artist={name} />}
     </Part>
   );

@@ -302,6 +302,15 @@ export function LibraryScreen(): React.JSX.Element {
   }, []);
 
   useEffect(() => loadServers(), [loadServers]);
+  // a listing made while the Library is open (a server back on the network, main's serverListing)
+  // is what it shows: it had kept the one it opened with
+  useEffect(
+    () =>
+      useStore.subscribe((s, was) => {
+        if (s.mediaServers && s.mediaServers !== was.mediaServers) setServers(s.mediaServers);
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!serverUdn) {

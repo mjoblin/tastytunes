@@ -387,10 +387,13 @@ const KEYS_REST_MS = 400;
 export function PageSeekBar({
   live,
   onSeek,
+  end,
 }: {
   live: boolean;
   /** Seek to this many seconds from the track's start; resolves whether it was done. */
   onSeek(secs: number): Promise<boolean>;
+  /** What stands at the bar's end, past the track's length (the page's heart). */
+  end?: React.ReactNode;
 }): React.JSX.Element | null {
   const enabled = useStore(
     (s) => s.settings.waveforms && s.settings.displayWaveform && s.settings.waveformSeen,
@@ -536,9 +539,15 @@ export function PageSeekBar({
           </>
         )}
       </div>
-      <span className="w-12 shrink-0 font-mono text-[13px] tabular-nums text-dim">
+      <span
+        className={cx(
+          "shrink-0 font-mono text-[13px] tabular-nums text-dim",
+          end ? "min-w-9" : "w-12",
+        )}
+      >
         {fmtTime(duration)}
       </span>
+      {end}
     </div>
   );
 }

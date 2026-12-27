@@ -248,6 +248,8 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "presets",
   "playlists",
   "favorites",
+  // an album's or a track's heart is by its id in the library, which a rebuild can change
+  "mediaIndex",
   "sources",
   "playlistActivation",
   "systemPower",
@@ -258,6 +260,9 @@ const CONTROL_KINDS: ReadonlySet<PushMessage["kind"]> = new Set([
   "waking",
   "sleep",
 ]);
+
+const heartsLine = (hearts: readonly string[] | null): string =>
+  `event: hearts\ndata: ${JSON.stringify(hearts)}\n\n`;
 
 const newScreenId = (): string => randomBytes(16).toString("hex");
 
@@ -368,11 +373,17 @@ export function playingCoverKey(snap: Snapshot): string | null {
 
 export class DisplayServer {
   private http: Server | null = null;
-  /** Each open screen: the token it was let in under, its id, and the control line and the volume
-   *  it last heard. */
+  /** Each open screen: the token it was let in under, its id, and the control line, the volume and
+   *  the library's hearts it last heard. */
   private readonly clients = new Map<
     ServerResponse,
-    { token: string; screen: string | null; control: string | null; volume: string | null }
+    {
+      token: string;
+      screen: string | null;
+      control: string | null;
+      volume: string | null;
+      hearts: readonly string[] | null;
+    }
   >();
   /** Each screen's last few commands, for the rate cap. */
   private readonly sent = new Map<string, number[]>();
@@ -485,11 +496,11 @@ export class DisplayServer {
   }
 
   /** Each open screen hears where it stands, when that changed since it last heard; and its volume
-   *  on a line of its own, when that changed, so a step neither sends the queue again nor draws the
-   *  page again from its root. */
+   *  and the library's hearts on lines of their own, when those changed, so a step neither sends the
+   *  queue again nor draws the page again from its root. */
   pushControl(): void {
     for (const [c, client] of this.clients) {
-      const { line, volume } = this.controlLines(client.screen);
+      const { line, volume, hearts } = this.controlLines(client.screen);
       if (line !== client.control) {
         client.control = line;
         if (!this.write(c, `event: control\ndata: ${clockedLine(line, Date.now())}\n\n`)) {
@@ -499,7 +510,14 @@ export class DisplayServer {
       }
       if (volume !== client.volume) {
         client.volume = volume;
-        if (!this.write(c, `event: volume\ndata: ${volume}\n\n`)) this.clients.delete(c);
+        if (!this.write(c, `event: volume\ndata: ${volume}\n\n`)) {
+          this.clients.delete(c);
+          continue;
+        }
+      }
+      if (hearts !== client.hearts) {
+        client.hearts = hearts;
+        if (!this.write(c, heartsLine(hearts))) this.clients.delete(c);
       }
     }
   }
@@ -525,13 +543,24 @@ export class DisplayServer {
    *  with the app's clock (clockedLine), which this leaves out so a line is compared without it;
    *  and THE VOLUME ON A LINE OF ITS OWN (0.18.0): a step changes the streamer's level, and inside
    *  the line it sent the whole of it again (the queue up to its rows, the presets, the playlists)
-   *  and drew the page again from its root, at every step. The line carries none. */
-  private controlLines(screen: string | null): { line: string; volume: string } {
-    const { volume, ...rest } = displayControlLine(
-      this.deps.controlFor(screen),
-      this.pictures.line,
-    );
-    return { line: JSON.stringify({ ...rest, volume: null }), volume: JSON.stringify(volume) };
+   *  and drew the page again from its root, at every step. The line carries none; nor the library's
+   *  hearts (0.20.0), which can be thousands and change only as a favorite does: the list itself, the
+   *  same one until then (media/hearts), so it is told from the last by which list it is. */
+  private controlLines(screen: string | null): {
+    line: string;
+    volume: string;
+    hearts: readonly string[] | null;
+  } {
+    const {
+      volume,
+      hearts = null,
+      ...rest
+    } = displayControlLine(this.deps.controlFor(screen), this.pictures.line);
+    return {
+      line: JSON.stringify({ ...rest, volume: null }),
+      volume: JSON.stringify(volume),
+      hearts,
+    };
   }
 
   /** One screen's line, or false for a screen that stopped reading (it is let go). */
@@ -796,10 +825,11 @@ export class DisplayServer {
     const snap = displaySnapshot(this.deps.snapshot(), this.pictures.line);
     res.write(`event: snapshot\ndata: ${JSON.stringify(snap)}\n\n`);
     const screen = screenOf(req);
-    const { line: control, volume } = this.controlLines(screen);
+    const { line: control, volume, hearts } = this.controlLines(screen);
     res.write(`event: control\ndata: ${clockedLine(control, Date.now())}\n\n`);
     res.write(`event: volume\ndata: ${volume}\n\n`);
-    this.clients.set(res, { token, screen, control, volume });
+    res.write(heartsLine(hearts));
+    this.clients.set(res, { token, screen, control, volume, hearts });
     req.on("close", () => this.clients.delete(res));
   }
 

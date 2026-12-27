@@ -6,18 +6,21 @@ import { hitsWithoutVideos, type Fetched } from "./mb";
 let mbFetch: typeof import("./mb").mbFetch;
 let log: { url: string; at: number }[] = [];
 let plan: (url: string) => number = () => 200;
+/** What a refusal's headers say: nothing, or whose limit it is and how soon to ask again. */
+let said: Record<string, string> = {};
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   log = [];
   plan = () => 200;
+  said = {};
   vi.stubGlobal("fetch", (url: string | URL) => {
     log.push({ url: String(url), at: Date.now() });
     const status = plan(String(url));
     return Promise.resolve(
       new Response(status === 200 ? "{}" : "no", {
         status,
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", ...(status === 503 ? said : {}) },
       }),
     );
   });
@@ -203,6 +206,74 @@ describe("mbFetch's background lane", () => {
     expect((await bg).kind).toBe("ok");
     expect(at("/bg") - at("/u2")).toBeGreaterThanOrEqual(10_000);
     expect(at("/bg") - at("/u2")).toBeLessThan(11_000);
+  });
+});
+
+describe("mbFetch while MusicBrainz is busy with everyone", () => {
+  const BUSY = { "x-ratelimit-who": "global", "retry-after": "1" };
+  const times = (end: string): number[] => log.filter((l) => l.url.endsWith(end)).map((l) => l.at);
+  const gaps = (end: string): number[] =>
+    times(end)
+      .slice(1)
+      .map((at, i) => at - times(end)[i]);
+  /** Refuses an address's first `n` requests. */
+  const refuse = (n: number): void => {
+    plan = (u) => (log.filter((l) => l.url === u).length <= n ? 503 : 200);
+  };
+  const ask = async (lane: boolean | "background"): Promise<Fetched> => {
+    const got = mbFetch("http://mb/x", lane);
+    await vi.runAllTimersAsync();
+    return got;
+  };
+
+  it("asks again after its own one second, at the plain pace, for a lookup someone waits on", async () => {
+    said = BUSY;
+    refuse(3);
+    expect((await ask(true)).kind).toBe("ok");
+    expect(gaps("/x")).toEqual([1100, 1100, 1100]);
+  });
+
+  it("stops at the fourth refusal", async () => {
+    said = BUSY;
+    refuse(99);
+    expect(await ask(true)).toMatchObject({ kind: "error", status: 503 });
+    expect(times("/x")).toHaveLength(4);
+  });
+
+  it("waits as long as it says", async () => {
+    said = { ...BUSY, "retry-after": "5" };
+    refuse(1);
+    expect((await ask(true)).kind).toBe("ok");
+    expect(gaps("/x")).toEqual([5000]);
+  });
+
+  it("keeps the long pause and the one retry for what no one waits on", async () => {
+    said = BUSY;
+    refuse(99);
+    expect((await ask(false)).kind).toBe("error");
+    expect(gaps("/x")).toEqual([2000]);
+  });
+
+  it("keeps them for every lookup when the refusal is of our own pace", async () => {
+    said = { "x-ratelimit-who": "ip", "retry-after": "1" };
+    refuse(99);
+    expect((await ask(true)).kind).toBe("error");
+    expect(gaps("/x")).toEqual([2000]);
+  });
+
+  it("never holds up a lookup someone waits on through a background one's pause", async () => {
+    said = BUSY;
+    plan = (u) => (u.endsWith("/pass") && times("/pass").length <= 1 ? 503 : 200);
+    // the wait before the first background request, then its refusal
+    const pass = mbFetch("http://mb/pass", "background");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(times("/pass")).toHaveLength(1);
+    const looked = mbFetch("http://mb/looked", true);
+    await vi.runAllTimersAsync();
+    expect((await looked).kind).toBe("ok");
+    expect((await pass).kind).toBe("ok");
+    expect(times("/looked")[0] - times("/pass")[0]).toBe(1100);
+    expect(times("/pass")[1] - times("/looked")[0]).toBeGreaterThanOrEqual(10_000);
   });
 });
 

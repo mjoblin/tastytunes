@@ -1,4 +1,5 @@
 import type { CopyFacts } from "./copies";
+import type { MediaNode } from "./media";
 
 // What the app looks up about the music on the internet: artist, album and track context
 // (MusicBrainz, Wikipedia), a disc's track list, and lyrics.
@@ -586,6 +587,18 @@ export interface NewRelease {
   /** Its place by its artist, the most played (or most popular) first, the ones out and the ones
    *  coming counted together: which of one day's stands first. */
   place: number;
+}
+
+/** One of an artist's most-played songs (0.20.0, Liner Notes' Artist tab), as ListenBrainz counts
+ *  them: how often everyone there has played it, and the library's copy where it has one. */
+export interface TopSong {
+  title: string;
+  /** Its artist credit, as ListenBrainz has it. */
+  artist: string;
+  album: string | null;
+  seconds: number | null;
+  plays: number;
+  copy: MediaNode | null;
 }
 
 export interface NewReleases {

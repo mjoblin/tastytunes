@@ -58,7 +58,7 @@ export interface MbReleaseAnswer {
   country?: string | null;
   barcode?: string | null;
   "label-info"?: Array<{ "catalog-number"?: string | null; label?: { name?: string } | null }>;
-  "release-group"?: { id: string; "first-release-date"?: string };
+  "release-group"?: { id: string; "first-release-date"?: string; "secondary-types"?: string[] };
   media?: Array<{ position?: number; format?: string | null; tracks?: MbReleaseTrack[] }>;
   /** What the Cover Art Archive holds for it. */
   "cover-art-archive"?: { artwork?: boolean; count?: number; back?: boolean };

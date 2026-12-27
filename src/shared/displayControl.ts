@@ -10,7 +10,7 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
 
 /**
  * CONTROLS ON THE OTHER SCREENS (0.17.0, Display on other screens): what a screen may ask of the
- * streamer, and what it is told it may do. Shared by the display server (main/servers/
+ * streamer and the app, and what it is told it may do. Shared by the display server (main/servers/
  * displayServer, the one write route) and the page (display/PageTransport).
  *
  * - A FIXED LIST OF VERBS, the system's media commands (shared/transport MediaCommand) with a
@@ -22,6 +22,8 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
  *   it left off;
  *   and under that switch, standby and the app's own sleep timer (one of the window's lengths or
  *   the end of the track, the action and the fade the app's own settings).
+ * - AND THE HEART (0.20.0): what plays, or an album or a track of the library, made a favorite of the
+ *   app's or taken off its favorites, from any screen allowed to control.
  *   Nothing else is reachable: no level, no queue, preset or playlist edits, no settings.
  * - Each screen is told where it stands (DisplayControl), over its own line of the live channel,
  *   so it draws only what it may do.
@@ -45,6 +47,8 @@ export const DISPLAY_VERBS = [
   "volumeDown",
   "mute",
   "unmute",
+  "favorite",
+  "unfavorite",
   "playQueue",
   "playPreset",
   "playPlaylist",
@@ -72,8 +76,9 @@ export const VOLUME_COUNT_MAX = 10;
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
  *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
  *  (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
- *  id (switchSource); `count`, how many
- *  steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not said). */
+ *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
+ *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
+ *  said). */
 export interface DisplayVerbArgs {
   id?: number;
   count?: number;
@@ -86,7 +91,17 @@ export interface DisplayVerbArgs {
   station?: string;
   /** An input by the streamer's id for it (switchSource). */
   source?: string;
+  heart?: DisplayHeartAsk;
 }
+
+/** What a screen's heart is for: what plays, by the key its line gave it (DisplayControl heart), so
+ *  a tap made as the track changes never lands on the next one; or an album or a track of the
+ *  library, by its server and its index id. */
+export type DisplayHeartAsk =
+  { playing: string } | { kind: "album" | "track"; server: string; id: string };
+
+/** A library copy's key among a screen's hearts (the display server's hearts line). */
+export const libraryHeartKey = (server: string, id: string): string => `${server}|${id}`;
 
 /** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
  *  holds it, and `from`, the track to start at by its place on the album (1 the first), else the
@@ -97,23 +112,35 @@ export interface DisplayAlbumAsk {
   from?: number;
 }
 
+/** Plain text of a sane length: something in it, no line break or other control character. */
+const isPlain = (v: unknown, max: number): v is string =>
+  typeof v === "string" &&
+  v.length > 0 &&
+  v.length <= max &&
+  ![...v].some((c) => c.charCodeAt(0) < 32);
+
 /** An album ask as a screen may send it: a server and an id of plain text of a sane length, and a
  *  place a whole number from 1. */
 export const isAlbumAsk = (v: unknown): v is DisplayAlbumAsk => {
   if (typeof v !== "object" || v == null) return false;
   const a = v as Record<string, unknown>;
-  const text = (x: unknown, max: number): boolean =>
-    typeof x === "string" &&
-    x.length > 0 &&
-    x.length <= max &&
-    ![...x].some((c) => c.charCodeAt(0) < 32);
   return (
-    text(a.server, 256) &&
-    text(a.id, 1024) &&
+    isPlain(a.server, 256) &&
+    isPlain(a.id, 1024) &&
     (a.from === undefined ||
       (typeof a.from === "number" && Number.isSafeInteger(a.from) && a.from >= 1 && a.from <= 999))
   );
 };
+
+/** What a heart is for out of a page's post, only its own fields, or null for anything else. */
+export function heartAsk(v: unknown): DisplayHeartAsk | null {
+  if (typeof v !== "object" || v == null) return null;
+  const { playing, kind, server, id } = v as Record<string, unknown>;
+  if (isPlain(playing, 2048)) return { playing };
+  return (kind === "album" || kind === "track") && isPlain(server, 256) && isPlain(id, 1024)
+    ? { kind, server, id }
+    : null;
+}
 
 /** A sleep timer's length as a screen may ask for it: one of the window's (SLEEP_DURATIONS), in
  *  minutes, or "track" for the end of the playing track. */
@@ -125,11 +152,7 @@ export const isSleepChoice = (v: unknown): v is SleepChoice =>
 /** A favorite's key as a screen may send it (shared/model favoriteKey: its kind and its content,
  *  a station's address or an album's names, and its copy): plain text of a sane length. Main plays
  *  only a favorite it holds under that key. */
-export const isFavoriteKey = (v: unknown): v is string =>
-  typeof v === "string" &&
-  v.length > 0 &&
-  v.length <= 2048 &&
-  ![...v].some((c) => c.charCodeAt(0) < 32);
+export const isFavoriteKey = (v: unknown): v is string => isPlain(v, 2048);
 
 /** A station's id as a screen may send it: the directory's (a UUID), letters, digits and dashes.
  *  Main plays only a station a directory answer handed a screen. */
@@ -142,11 +165,7 @@ export const isPlaylistId = (v: unknown): v is string =>
 
 /** An input's id as a screen may send it: the streamer's own word (MEDIA_PLAYER, TV), plain text of
  *  a sane length. Main switches only to an input the streamer offers. */
-export const isSourceId = (v: unknown): v is string =>
-  typeof v === "string" &&
-  v.length > 0 &&
-  v.length <= 64 &&
-  ![...v].some((c) => c.charCodeAt(0) < 32);
+export const isSourceId = (v: unknown): v is string => isPlain(v, 64);
 
 /** The switch a verb needs in Settings, past Playback controls: volume and mute their own, the
  *  controls that start music (and end the evening) theirs, none for the rest. */
@@ -180,6 +199,15 @@ const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
 const steering: DisplayVerbRule = { takes: nothing, rate: "control", needs: null };
 const starting: DisplayVerbRule = { takes: nothing, rate: "control", needs: "presets" };
 const volume: DisplayVerbRule = { takes: steps, rate: "volume", needs: "volume" };
+/** Made a favorite or taken off them, never a toggle, so a screen a moment behind can't do the
+ *  other. No switch past Playback controls: it neither starts music nor changes the volume. */
+const hearting: DisplayVerbRule = {
+  ...steering,
+  takes: ({ heart }) => {
+    const ask = heartAsk(heart);
+    return ask && { heart: ask };
+  },
+};
 
 /** EVERY VERB'S RULES, ONE LINE EACH: what it takes, its budget and its switch, so a new verb
  *  can't be written without all three. The display server reads the first two at the door and
@@ -204,6 +232,8 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   volumeDown: volume,
   mute: { ...steering, needs: "volume" },
   unmute: { ...steering, needs: "volume" },
+  favorite: hearting,
+  unfavorite: hearting,
   playQueue: { ...steering, takes: row },
   playPreset: { ...starting, takes: row },
   playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
@@ -254,6 +284,15 @@ export interface DisplayControl {
   /** The next track in the queue, by name, for a screen allowed to control; null otherwise or
    *  when the queue doesn't know it. */
   next: { title: string; artist: string | null } | null;
+  /** What plays as a favorite (0.20.0, shared/playingHeart), for a screen allowed to control: its
+   *  key, which the heart sends back, whether it is one, and the library's copy of its album that
+   *  plays (libraryHeartKey), null where the library hasn't it; null otherwise, and for what can't
+   *  be one. Absent from a line before it. */
+  heart?: { key: string; on: boolean; album: string | null } | null;
+  /** The library's favorites (0.20.0), each copy by its key (libraryHeartKey), for a screen allowed
+   *  to control: what Liner Notes lights its hearts by. Sent on a line of its own (the display
+   *  server's hearts event), never in the control line. */
+  hearts?: readonly string[] | null;
   /** The queue around the playing track (queueWindow), for a screen allowed to control while the
    *  queue has anything, parked while another source plays (a row's play takes the streamer back
    *  to it, as the window's Queue does); null otherwise. Pictures by the display server's id,
@@ -363,8 +402,8 @@ export interface DisplayModes {
   canRepeat: boolean;
 }
 
-/** One of the app's favorites as a screen sees it (0.18.0): view and select, no heart taken away
- *  or given. */
+/** One of the app's favorites as a screen sees it (0.18.0): view and select. No heart to take away
+ *  on its row, on purpose: a tap that missed its Play would lose a favorite, and the row with it. */
 export interface DisplayFavoriteRow {
   /** Its key (favoriteKey): the only thing a screen sends back (playFavorite). */
   key: string;

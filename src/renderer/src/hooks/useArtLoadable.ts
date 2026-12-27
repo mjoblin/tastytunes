@@ -21,6 +21,11 @@ export function useArtLoadable(url: string | null): boolean {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const probe = (attempt: number): void => {
       const img = new Image();
+      // an address that loads now is no longer dead: an AirPlay session's comes back to life, and
+      // is every song's
+      img.onload = () => {
+        if (!cancelled) setFailedUrl((failed) => (failed === url ? null : failed));
+      };
       img.onerror = () => {
         if (cancelled) return;
         if (attempt < ART_RETRY_MS.length && artRetriable(src)) {

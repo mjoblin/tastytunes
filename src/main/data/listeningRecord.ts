@@ -1,6 +1,7 @@
 import {
   appendFileSync,
   closeSync,
+  existsSync,
   fsyncSync,
   mkdirSync,
   openSync,
@@ -25,6 +26,8 @@ import {
   boundedPlayedSeconds,
 } from "@shared/model";
 import { playKindOf, radioTrackTitle, trackTitle, type ZonePlayState } from "@shared/smoip";
+import { mergeYear } from "./backupMerge";
+import { atomicWriteFileSync } from "./jsonStore";
 import { getSettings } from "./persist";
 import { nameKey } from "@shared/keys";
 
@@ -770,6 +773,29 @@ export const listeningRecord = {
       pending,
       pendingEligible: pendingSecs >= LISTEN_FLOOR_SECS,
     };
+  },
+
+  /** Each year's lines as the file holds them, for a backup. */
+  async files(): Promise<Record<string, string>> {
+    const out: Record<string, string> = {};
+    for (const year of await listYears()) out[year] = readFileSync(yearFile(year), "utf-8");
+    return out;
+  },
+
+  /** A backup's years added to the record (data/backupMerge mergeYear): how many lines were. The
+   *  one time a year's file is written whole: every line it had is in it, as it was. */
+  addFrom(files: Readonly<Record<string, string>>): number {
+    let added = 0;
+    for (const [year, theirs] of Object.entries(files)) {
+      if (!/^\d{4}$/.test(year)) continue;
+      const file = yearFile(Number(year));
+      const merged = mergeYear(existsSync(file) ? readFileSync(file, "utf-8") : "", theirs);
+      if (!merged) continue;
+      atomicWriteFileSync(file, merged.file);
+      years.delete(Number(year));
+      added += merged.added;
+    }
+    return added;
   },
 
   /** Delete the record (the UI confirms first — this cannot be undone). */

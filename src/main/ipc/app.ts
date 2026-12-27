@@ -1,12 +1,17 @@
+import { networkInterfaces } from "node:os";
 import { IPC } from "@shared/ipc";
 import { BrowserWindow, shell } from "electron";
+// as the log file reads it (app/appLog)
+import { version as appVersion } from "../../../package.json";
 import { hasLocalNetworkPrivacy } from "../app/localNetwork";
 import { revealLog } from "../app/appLog";
+import { diagnosticsText } from "../app/diagnosticsText";
 import { loginItemState, setOpenAtLogin } from "../app/loginItem";
 import { openAccessibilitySettings, refreshMediaKeys } from "../app/mediaKeys";
 import { displayStatus, newDisplayAddress, screenBook } from "../app/display";
 import { chooseExportFolder, exportFolderStatus, revealExportFolder } from "../app/exportsFolder";
 import { deviceManager, mcpBridge } from "../app/runtime";
+import { getSettings } from "../data/persist";
 import { checkUpdatesOnDemand, downloadUpdate, installUpdate } from "../app/updater";
 import {
   getMainWindow,
@@ -58,6 +63,18 @@ export function registerAppIpc(): void {
     revealLog();
     return Promise.resolve();
   });
+  handle(IPC.diagnosticsText, () =>
+    Promise.resolve(
+      diagnosticsText({
+        app: appVersion,
+        system: `${process.platform === "darwin" ? "macOS" : process.platform === "win32" ? "Windows" : "Linux"} ${process.getSystemVersion()} (${process.arch})`,
+        at: new Date(),
+        interfaces: networkInterfaces(),
+        known: getSettings().knownDevices,
+        ...deviceManager.diagnostics(),
+      }),
+    ),
+  );
   handle(IPC.setLoginItem, (_e, on: boolean) => Promise.resolve(setOpenAtLogin(on === true)));
   handle(IPC.localNetworkPrivacy, () =>
     Promise.resolve(hasLocalNetworkPrivacy(process.platform, process.getSystemVersion())),

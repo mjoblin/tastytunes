@@ -16,7 +16,7 @@ import { PageLibrary } from "./PageLibrary";
 import { PageRadio } from "./PageRadio";
 import { PageSearch } from "./PageSearch";
 import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
-import { SHEET_KEEPS, closesOnWash, sheetCloseLabel } from "./sheetClose";
+import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
 import { CORNER_ROUND, HINT_PILL, usePressLine } from "./pagePress";
@@ -234,12 +234,11 @@ function SheetSlot({
     <div
       data-sheet-slot={role}
       inert={!front}
-      // A TAP OUTSIDE THE PANEL CLOSES IT, as its X does (Liner Notes, Radio: sheetClose's
-      // closesOnWash): on the wash around the panel, never on the panel, its head, Radio's
-      // categories, the bar below, a control, or what opens over the page (a card, the reader: not
-      // within this element); the Library fills the width
+      // A TAP OUTSIDE THE PANEL CLOSES IT, as its X does (sheetClose): on the wash around the
+      // panel, never on the panel, its head, Radio's categories, the bar below, a control, or what
+      // opens over the page (a card, the reader: not within this element)
       onClick={
-        front && closesOnWash(screen)
+        front
           ? (e) => {
               const t = e.target as Element;
               if (!e.currentTarget.contains(t) || t.closest(SHEET_KEEPS)) return;

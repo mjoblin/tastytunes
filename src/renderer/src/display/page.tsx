@@ -27,15 +27,20 @@ import { holdStages } from "@/components/display/SceneCanvas";
 import { askAgainForStored, storedNow } from "@/components/media/waveformAnalysis";
 import {
   hearControl,
+  hearHearts,
   hearVolume,
   playAlbum,
   seekTo,
+  setHeart,
   steer,
   touchScreen,
   useControl,
+  useLibraryHearts,
   useVolumeHere,
+  wasDone,
 } from "./control";
 import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
+import { offerHearts } from "@/lib/pageHeart";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
 import { followApp } from "./live";
@@ -153,6 +158,7 @@ function Page(): React.JSX.Element {
         reachable: setHeard,
         control: hearControl,
         volume: hearVolume,
+        hearts: hearHearts,
         measured: storedNow,
       }),
     [],
@@ -259,6 +265,24 @@ function Page(): React.JSX.Element {
     );
     return () => offerAlbumPlay(null);
   }, [control.albums, locked]);
+  // what plays, and the album or track Liner Notes shows, made favorites or taken off them, where
+  // the app lets this screen control (lib/pageHeart: the controls' heart and Liner Notes' read it)
+  const libraryHearts = useLibraryHearts();
+  const heartKey = control.heart?.key ?? null;
+  const heartOn = control.heart?.on === true;
+  const heartAlbum = control.heart?.album ?? null;
+  useEffect(() => {
+    offerHearts(
+      control.state === "allowed" && !locked
+        ? {
+            playing: heartKey == null ? null : { key: heartKey, on: heartOn, album: heartAlbum },
+            library: libraryHearts,
+            give: (on, ask) => saidPress(() => setHeart(on, ask)).then(wasDone),
+          }
+        : null,
+    );
+  }, [control.state, heartKey, heartOn, heartAlbum, libraryHearts, locked]);
+  useEffect(() => () => offerHearts(null), []);
   // a track of the playing album moves to its row in the queue, where the app lets this screen
   // steer (the Queue tab's own verb; lib/queueJump): Liner Notes' track rows
   useEffect(() => {

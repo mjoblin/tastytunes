@@ -15,6 +15,12 @@ import { nameKey } from "@shared/keys";
  * what gets stored — the index never bakes a size in.
  */
 
+/** The largest cover any surface takes, one limit for the app's own copy, the window, a second
+ *  screen and the track notification. A service can send a cover of several MB, and a surface that
+ *  took less than the rest went without what it draws from one (the wash, the accent) while the
+ *  cover itself showed. */
+export const ART_MAX_BYTES = 16 * 1024 * 1024;
+
 // Asset UPnP: http://host:port/aa/<numeric id>/cover.jpg[?size=N]
 const ASSET_ART = /^(https?:\/\/[^/]+\/aa\/\d+\/cover\.jpg)(?:\?size=\d+)?$/i;
 

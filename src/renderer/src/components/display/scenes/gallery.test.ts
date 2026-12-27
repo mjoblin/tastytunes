@@ -33,10 +33,13 @@ function standInCanvas(): { ctx: CanvasRenderingContext2D; marks: Mark[] } {
       marks.push({ what: "rect", left: x, right: x + w, bottom: y + h }),
     drawImage: (_: unknown, x: number, y: number, w: number, h: number) =>
       marks.push({ what: "picture", left: x, right: x + w, bottom: y + h }),
+    // a disc's place: the library mark's on the wall
+    arc: (x: number, y: number, r: number) =>
+      marks.push({ what: "disc", left: x - r, right: x + r, bottom: y + r }),
     createRadialGradient: () => ({ addColorStop: nothing }),
     createLinearGradient: () => ({ addColorStop: nothing }),
     ...Object.fromEntries(
-      "save restore beginPath moveTo lineTo closePath fill stroke arc setLineDash strokeRect translate rotate"
+      "save restore beginPath moveTo lineTo closePath fill stroke setLineDash strokeRect translate rotate"
         .split(" ")
         .map((k) => [k, nothing]),
     ),
@@ -157,6 +160,21 @@ describe("the Gallery in full-screen display", () => {
     expect(credit?.right).toBeLessThan(w - FOOT.clock);
     for (const k of marks)
       if (k !== credit) expect(k.bottom, k.what).toBeLessThanOrEqual(h - FOOT.corners);
+  });
+
+  it("draws every album of the wall in full color, the library's marked inside their covers", () => {
+    const wall = LINER.wall.slice(0, 12).map((a, i) => ({ ...a, owned: i % 3 === 0 }));
+    const marks = drawn("wall", 1728, 1084, NO_FOOT, { ...LINER, wall });
+    const covers = marks.filter((m) => m.what === "picture");
+    const discs = marks.filter((m) => m.what === "disc");
+    expect(covers).toHaveLength(12);
+    expect(discs).toHaveLength(4);
+    discs.forEach((d, i) => {
+      const cover = covers[i * 3];
+      expect(d.left).toBeGreaterThan((cover.left + cover.right) / 2);
+      expect(d.right).toBeLessThan(cover.right);
+      expect(d.bottom).toBeLessThan(cover.bottom);
+    });
   });
 
   it("fades the booklet out at the pages it was showing", () => {

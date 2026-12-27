@@ -4,7 +4,8 @@ import { matchedGroupOf } from "../lookups/releaseAnswers";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
-import { newReleases } from "../lookups/newReleases";
+import { newReleases, releasesOfArtist } from "../lookups/newReleases";
+import { topSongsOf, withSongCopies } from "../lookups/topSongs";
 import { listeningRecord } from "../data/listeningRecord";
 import { BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc";
@@ -73,7 +74,14 @@ import { radioByTags, radioSearch, radioTop } from "../lookups/radioBrowser";
 import { scrobbler } from "../lookups/scrobbler";
 import { fetchTrackInfo } from "../lookups/trackInfo";
 import { copyOfRef, matchedGroupOfRef, releaseChooser } from "../lookups/releaseChoices";
-import { albumSingles, artistAlbums, libraryArtistIs, singlesQuery } from "../lookups/artistAlbums";
+import {
+  albumSingles,
+  artistAlbums,
+  keptRows,
+  libraryArtistIs,
+  libraryKinds,
+  singlesQuery,
+} from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
 import { recordingLineage } from "../lookups/lineage";
 import { songCovers } from "../lookups/covers";
@@ -83,6 +91,7 @@ import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
+import { artistByAlbums } from "../lookups/libraryArtist";
 import { relatedTies } from "../lookups/relatedTies";
 import { setNotesReport } from "../lookups/lookupReport";
 import { demoHost } from "../servers/demoStreamer";
@@ -116,6 +125,10 @@ const idOf = (v: unknown): string | null => (isMbid(v) ? v : null);
  *  namesake), else by the credit as written. */
 const artistFor = (name: string, mbid: string | null): Promise<ArtistInfo | null | undefined> =>
   mbid ? fetchArtistInfo(name, false, "urgent", mbid) : fetchArtistInfoForCredit(name, false);
+
+/** Their MusicBrainz id: the asker's where it has it, else their notes' match; null without one. */
+const artistIdFor = async (name: string, mbid: unknown): Promise<string | null> =>
+  idOf(mbid) ?? mbIdIn((await artistFor(name, null))?.musicbrainzUrl, "artist");
 
 export function registerLookupsIpc(): void {
   // each radio cover lookup's outcome in the app's log, so a slow or missing cover says why
@@ -441,11 +454,32 @@ export function registerLookupsIpc(): void {
   // the shown ones given a picture from Wikidata, one query for them all
   handle(IPC.similarArtists, async (_e, name: unknown, mbid?: unknown) => {
     if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
-    const id = idOf(mbid) ?? mbIdIn((await artistFor(name, null))?.musicbrainzUrl, "artist");
+    const id = await artistIdFor(name, mbid);
     if (!id) return null;
     const similar = await similarArtistsOf(id);
     if (!similar) return null;
     return pictured(similar);
+  });
+  // THEIR MOST-PLAYED SONGS (0.20.0, lookups/topSongs): ListenBrainz's count of everyone's plays, by
+  // the artist's MusicBrainz id and with the listener's token; nothing is asked without one saved
+  handle(IPC.artistTopSongs, async (_e, name: unknown, mbid?: unknown) => {
+    if (typeof name !== "string" || !name.trim() || !getSettings().artistInfo) return null;
+    const token = hasSecret("lbToken") ? await getSecret("lbToken") : null;
+    const id = token ? await artistIdFor(name, mbid) : null;
+    if (!id || !token) return null;
+    const songs = await topSongsOf(id, token);
+    return songs && withSongCopies(songs, name, mediaIndex.pools());
+  });
+  // THEIR OWN NEW RELEASES (0.20.0, lookups/newReleases): read from the Library's lists, so nothing
+  // is asked about them; behind the same switch
+  handle(IPC.artistReleases, async (_e, name: unknown, mbid?: unknown) => {
+    const s = getSettings();
+    if (typeof name !== "string" || !name.trim() || !s.artistInfo || !s.newReleases) return null;
+    const theirs = await releasesOfArtist(name, await artistIdFor(name, mbid), {
+      pools: () => mediaIndex.pools(),
+      covers: s.albumArtLookup,
+    });
+    return theirs ?? null;
   });
   // NEW RELEASES (0.19.0, lookups/newReleases): the Library's, each choice of artists; and the
   // popular ones by a name of their own, the one a second screen not yet allowed may ask
@@ -506,7 +540,17 @@ export function registerLookupsIpc(): void {
   handle(IPC.libraryArtistIs, async (_e, name: unknown, mbid: unknown) => {
     const id = idOf(mbid);
     if (typeof name !== "string" || !name.trim() || !id || !getSettings().artistInfo) return null;
+    // the library's own matched albums say so first, asking no one: their albums show at once
+    if (artistByAlbums(name)?.id === id) return "theirs";
     return libraryArtistIs(name, id, { pools: () => mediaIndex.pools() });
+  });
+  // WHAT KIND THEIR ALBUMS ARE (0.20.0, the Library's artist page, lookups/artistAlbums
+  // libraryKinds): from what is kept, asking nothing
+  handle(IPC.albumKinds, (_e, name: unknown, copies: unknown) => {
+    if (typeof name !== "string" || !Array.isArray(copies) || !getSettings().artistInfo) return {};
+    const keys = new Set(copies.filter((k): k is string => typeof k === "string"));
+    const id = knownArtistId(name);
+    return libraryKinds(keys, mediaIndex.pools(), id ? keptRows(id) : []);
   });
   // WHO ELSE THEY'VE WORKED WITH (0.18.0, Liner Notes step 4, lookups/creditIndex): read from the
   // library's matched albums' kept answers, asking nothing
@@ -691,9 +735,16 @@ function askReleases(
   );
 }
 
-/** The names of the artists in the libraries (the related artists' marks). */
+/** The names of the artists in the libraries (the related artists' marks): a server's own list of
+ *  them, and whoever its albums are by, since a drive may list none. */
 function libraryNames(): Set<string> {
-  return new Set(mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))));
+  return new Set(
+    mediaIndex
+      .pools()
+      .flatMap((p) => [...p.artists.map((a) => a.title), ...p.albums.map((a) => a.artist)])
+      .map(nameKey)
+      .filter(Boolean),
+  );
 }
 
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the

@@ -3,6 +3,7 @@
 
 import { webContents, type WebContents } from "electron";
 import { type PushMessage, type Snapshot, type StreamerCommand } from "@shared/ipc";
+import type { StartedStation } from "@shared/playingHeart";
 import {
   type ConnectionState,
   type DiscoveredDevice,
@@ -10,6 +11,7 @@ import {
   type LogEntry,
   type McpStatus,
   type MediaIndexStatus,
+  type MediaServerInfo,
   type MissedSchedule,
   type SleepTimer,
   FRAME_RING_SIZE,
@@ -46,7 +48,8 @@ import type {
   ZonePosition,
   ZoneState,
 } from "@shared/smoip";
-import { discoverStreamers } from "./discovery";
+import type { DiagnosticsFacts } from "../app/diagnosticsText";
+import { discoverStreamers, type Sweep } from "./discovery";
 import { loweredTo } from "@shared/volumeCeiling";
 import { SmoipSocket } from "./smoipSocket";
 import {
@@ -153,6 +156,8 @@ export class DeviceManager {
   /** The streamer connect() is after, by udn: the one last seen at that address, then the one that
    *  answered there. Null when nobody has said, and for the demo. */
   private wantedUdn: string | null = null;
+  /** What the last finished search heard (Copy diagnostics, app/diagnosticsText). */
+  private sweep: Sweep | null = null;
   /** The periodic sweep that runs while not connected — see ensureRediscover. */
   private rediscoverTimer: NodeJS.Timeout | null = null;
 
@@ -173,7 +178,8 @@ export class DeviceManager {
     this.discovering = true;
     this.pushDevices();
     try {
-      this.devices = await discoverStreamers();
+      this.sweep = await discoverStreamers();
+      this.devices = this.sweep.streamers;
       this.log("info", "discovery", `found ${this.devices.length} streamer(s)`, { counted: true });
     } catch (err) {
       this.log("error", "discovery", `discovery failed: ${(err as Error).message}`);
@@ -790,6 +796,12 @@ export class DeviceManager {
       }
       case "streamRadio":
         await smoipHttp.streamRadio(host, cmd.url, cmd.name);
+        this.started = {
+          url: cmd.url,
+          name: cmd.name,
+          favicon: cmd.art ?? null,
+          radioBrowserUuid: cmd.directoryId ?? null,
+        };
         // the logo the app showed for it, which the streamer takes no part of
         return this.keepLogos(withLogo(getSettings().stationLogos, cmd.name, cmd.art));
       case "zoneSavePreset":
@@ -1122,6 +1134,11 @@ export class DeviceManager {
     this.push({ kind: "mediaIndex", statuses });
   }
 
+  /** The media servers as they are listed (media/serverListing), said to the windows. */
+  setMediaServers(servers: MediaServerInfo[]): void {
+    this.push({ kind: "mediaServers", servers });
+  }
+
   /**
    * A wake schedule missed while the machine slept, mirrored to the renderer so
    * the Schedules tab can offer it too. The OS notification is the loud
@@ -1197,6 +1214,13 @@ export class DeviceManager {
 
   get streamerNow(): Readonly<StreamerCache> {
     return this.cache;
+  }
+
+  /** The station last started by the app, from any of its surfaces: what a second screen's heart
+   *  makes a favorite of (shared/playingHeart), since play_state never carries the address. */
+  private started: StartedStation | null = null;
+  get startedStation(): StartedStation | null {
+    return this.started;
   }
 
   /** Live activation state, for the boot snapshot. */
@@ -1375,6 +1399,11 @@ export class DeviceManager {
   }
 
   // ------------------------------------------------------------------- snapshot
+
+  /** The device's side of Copy diagnostics (app/diagnosticsText). */
+  diagnostics(): Pick<DiagnosticsFacts, "connection" | "sweep" | "logs"> {
+    return { connection: this.connection, sweep: this.sweep, logs: this.logs };
+  }
 
   snapshot(): Snapshot {
     return {

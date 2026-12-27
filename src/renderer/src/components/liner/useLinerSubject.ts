@@ -5,17 +5,20 @@ import {
   heartFacts,
   isCompilation,
   type MediaIndexPools,
+  type MediaNode,
   playingCopyOf,
   playingIsAlbum,
   readoutDisc,
   type TrackOnCopy,
 } from "@shared/model";
+import { libraryHeartKey } from "@shared/displayControl";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore, type LinerHold } from "@/store";
 import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { useHeartsHere } from "@/lib/pageHeart";
 import {
   playFactsOf,
   playingNotesNames,
@@ -34,7 +37,8 @@ import {
  *
  * HELD (step 3): opened from an album's or an artist's page, or from a track's menu (0.19.0), the
  * screen holds there (the store's linerHold) until its chip, or any plain way to the screen, follows
- * the music again; an album or a track held that turns out to be the one playing is simply followed.
+ * the music again; an album or a track held that turns out to be the one playing is simply followed,
+ * and an artist opened while they are the one playing (lib/linerHold heldUnlessPlaying).
  */
 export interface LinerSubject {
   title: string;
@@ -147,6 +151,10 @@ interface Found {
   copy: TrackOnCopy | null;
 }
 
+/** What the music is on, whatever the screen holds: the track playing, or the last one played (its
+ *  `playing` says which), and the library's copy of its album. */
+export type NowOn = Found;
+
 /** The titles the albums of these names may be under in a library: each as it is, and without the
  *  disc a playing file's own tags add (copiesOfTrack asks for both). */
 const titlesOf = (albums: ReadonlyArray<string | null | undefined>): string[] =>
@@ -195,6 +203,7 @@ export function useLinerSubject(
 ): Found & {
   /** A second screen's app is still being asked for the album's tracks, and nothing showed before. */
   finding: boolean;
+  now: NowOn;
 } {
   const playState = useStore((s) => s.playState);
   const nowPlaying = useStore((s) => s.nowPlaying);
@@ -249,7 +258,9 @@ export function useLinerSubject(
     [subject, hold, libraries],
   );
   const { pools, ready } = usePoolsWith(titles, wanted);
-  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf)
+  // the copy playing, by the play's facts: the rule main reads its release by (playingCopyOf); on a
+  // second screen by what the app says, where it may control
+  const told = useHeartsHere()?.playing?.album ?? null;
   const foundCopy = useMemo(() => {
     if (!subject || subject.isRadio || !subject.artist || !pools) return null;
     const query = {
@@ -258,8 +269,14 @@ export function useLinerSubject(
       album: subject.album,
       duration: subject.duration,
     };
-    return playingCopyOf({ ...query, facts: subject.notes.facts }, pools);
-  }, [subject, pools]);
+    const said = (a: MediaNode): boolean =>
+      a.serverUdn != null && libraryHeartKey(a.serverUdn, a.id) === told;
+    return playingCopyOf(
+      { ...query, facts: subject.notes.facts },
+      pools,
+      told == null ? null : said,
+    );
+  }, [subject, pools, told]);
   // A TRACK CHANGE ARRIVES IN STAGES (the new title a beat before its length, the old length
   // riding with it): for that beat the track is on no copy, and everything the copy carries would
   // go and come back. While the album is the same, the copy last found stands, the track's place
@@ -292,7 +309,8 @@ export function useLinerSubject(
       held && !heldPlaying ? { subject: held, copy: heldCopy } : { subject, copy: playingCopy },
     [held, heldPlaying, heldCopy, subject, playingCopy],
   );
-  return useOnceFound(found, ready);
+  const nowOn = useMemo((): NowOn => ({ subject, copy: playingCopy }), [subject, playingCopy]);
+  return { ...useOnceFound(found, ready), now: nowOn };
 }
 
 /** The library's copy of what the screen holds on: an album by its page's node, a track on the copy

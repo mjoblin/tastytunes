@@ -1,5 +1,5 @@
 import type { PushMessage } from "@shared/ipc";
-import type { Playlist, RecentTrack } from "@shared/model";
+import { favoriteKey, type Playlist, type RecentTrack } from "@shared/model";
 import type { ZoneNowPlaying, ZonePlayState } from "@shared/smoip";
 import { isRadioMetadata, radioTrackTitle, trackTitle } from "@shared/smoip";
 import { getSettings } from "../data/persist";
@@ -21,6 +21,7 @@ import {
   decorateRecents,
 } from "../lookups/recentArt";
 import { artHostTrust } from "../lookups/artFetch";
+import { heartChanged } from "../lookups/lbHearts";
 
 /** What the recents log reads off the device besides the play_state: the source and the streamer. */
 export interface PlayContext {
@@ -144,11 +145,19 @@ export class Collections {
     this.push({ kind: "recents", data: decorateRecents(restoreRecents(list)) });
   }
 
+  /** The favorites and playlists changed on disk (a backup restored): every window hears both. A
+   *  restored heart isn't one just given, so ListenBrainz isn't told of it (favoriteAdd). */
+  restored(): void {
+    this.push({ kind: "favorites", data: getFavorites() });
+    this.push({ kind: "playlists", data: getPlaylists() });
+  }
+
   // ------------------------------------------------------------------ favorites
 
   /** Favorites mutations live here so every window sees the push. */
   favoriteAdd(fav: Parameters<typeof addFavorite>[0]): ReturnType<typeof getFavorites> {
     const list = addFavorite(fav);
+    heartChanged(fav, list);
     this.push({ kind: "favorites", data: list });
     return list;
   }
@@ -196,7 +205,9 @@ export class Collections {
   }
 
   favoriteRemove(key: string): ReturnType<typeof getFavorites> {
+    const gone = getFavorites().find((f) => favoriteKey(f) === key);
     const list = removeFavorite(key);
+    heartChanged(gone, list);
     this.push({ kind: "favorites", data: list });
     return list;
   }

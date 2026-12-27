@@ -313,6 +313,15 @@ function classify(status: number, body: string, device: boolean): Miss {
 
 // ------------------------------------------------------------ server registry
 
+/** A device in the streamer's own list. */
+interface ListedDevice {
+  model?: string;
+  name?: string;
+  manufacturer?: string;
+  udn?: string;
+  description_url?: string;
+}
+
 // One listing per burst: the connect hook, the Library's mount and a
 // reconnect's remount all ask within the same second, and each listing is a
 // description fetch plus a capability call per server — into the device's own
@@ -376,26 +385,32 @@ export function serverUdnForArt(artUrl: string | null | undefined): string | nul
   );
 }
 
-async function listServers(host: string): Promise<MediaServerInfo[]> {
+/** Every UPnP device the streamer knows of, as it lists them: one small read. */
+async function listedDevices(host: string): Promise<ListedDevice[]> {
   const res = await fetch(`http://${host}/smoip/system/upnp`, {
     signal: AbortSignal.timeout(8000),
   });
   if (!res.ok) throw new Error(`system/upnp -> HTTP ${res.status}`);
-  const body = (await res.json()) as {
-    data?: {
-      devices?: Array<{
-        model?: string;
-        name?: string;
-        manufacturer?: string;
-        udn?: string;
-        description_url?: string;
-      }>;
-    };
-  };
+  const body = (await res.json()) as { data?: { devices?: ListedDevice[] } };
+  return body.data?.devices ?? [];
+}
+
+/** Whether any of these servers is there again: the streamer lists it and it answers for itself
+ *  (the streamer goes on naming one that left for a while). Asks nothing of the others. */
+export async function answersAgain(host: string, udns: readonly string[]): Promise<boolean> {
+  if (udns.length === 0) return false;
+  for (const dev of await listedDevices(host))
+    if (dev.udn && dev.description_url && udns.includes(dev.udn))
+      if (await contentDirectoryControlUrl(dev.description_url)) return true;
+  return false;
+}
+
+async function listServers(host: string): Promise<MediaServerInfo[]> {
+  const devices = await listedDevices(host);
 
   const streamerIp = host.split(":")[0];
   const next = new Map<string, ServerEntry>();
-  for (const dev of body.data?.devices ?? []) {
+  for (const dev of devices) {
     if (!dev.udn || !dev.description_url) continue;
     let where: URL;
     try {

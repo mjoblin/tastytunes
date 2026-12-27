@@ -68,7 +68,7 @@ const pad = (n: number): string => String(n).padStart(2, "0");
 const day = (now: Date): string =>
   `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 /** And the local time beside it, colons left out for Windows: 2026-11-11T09-30-05. */
-const stamp = (now: Date): string =>
+export const stamp = (now: Date): string =>
   `${day(now)}T${pad(now.getHours())}-${pad(now.getMinutes())}-${pad(now.getSeconds())}`;
 
 /** "favorites.unreadable-2026-11-11T09-30-05.json", beside the file. */

@@ -7,6 +7,7 @@ import { useDiscCount } from "@/hooks/useDisc";
 import { cx, fmtCount } from "@/lib/format";
 import { KEYBOARD_NAV_ATTR } from "@/lib/inputModality";
 import {
+  MINI_KEY,
   MOD,
   orderedNavScreens,
   NAV_UNHIDEABLE,
@@ -308,7 +309,7 @@ export function Nav(): React.JSX.Element {
             <button
               onClick={() => void tt.toggleMini()}
               onContextMenu={openToolMenu("mini-player", "Mini player")}
-              {...navTipHandlers("Mini player")}
+              {...navTipHandlers(`Mini player (${MINI_KEY})`)}
               aria-label="Mini player"
               className={cx(
                 "w-full flex items-center rounded-lg h-9 text-[13.5px] text-dim hover:text-ink hover:bg-veil transition-colors",
@@ -317,8 +318,9 @@ export function Nav(): React.JSX.Element {
             >
               <PictureInPicture2 size={16} strokeWidth={1.8} className="shrink-0" />
               {!collapsed && (
-                <span className="flex-1 min-w-0 overflow-hidden whitespace-nowrap text-left">
-                  Mini player
+                <span className="flex-1 min-w-0 flex items-center gap-3 overflow-hidden whitespace-nowrap">
+                  <span className="flex-1 text-left">Mini player</span>
+                  <span className="nav-key font-mono text-[9px] text-faint/60">{MINI_KEY}</span>
                 </span>
               )}
             </button>

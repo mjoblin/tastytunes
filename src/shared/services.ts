@@ -93,8 +93,8 @@ export const SERVICES = {
   listenbrainz: {
     where: "internet",
     hosts: ["listenbrainz.org"],
-    uses: ["Related artists", "New releases", "Scrobbles"],
-    sent: "your listens, with your token, artists' MusicBrainz identifiers, when the Liner Notes screen shows related artists or who covered a song, and the dates of the new releases to list",
+    uses: ["Related artists", "Most-played songs", "New releases", "Hearts", "Scrobbles"],
+    sent: "your listens and hearts, with your token, artists' MusicBrainz identifiers, when the Liner Notes screen shows related artists, an artist's most-played songs or who covered a song, and the dates of the new releases to list",
   },
   github: {
     where: "internet",

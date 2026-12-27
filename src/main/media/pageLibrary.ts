@@ -12,6 +12,7 @@ import {
   type LibraryShelf,
   type PageLibraryApi,
   type TitleTracks,
+  type TrackId,
   type TracksAsk,
   type TracksPage,
   TRACKS_ASK_MAX,
@@ -119,13 +120,29 @@ const LETTERS: Record<TrackOrder, ((tracks: MediaNode[]) => ReadonlyMap<string, 
   year: null,
 };
 
+/** Every track in an order. */
+function ordered(pools: readonly MediaIndexPools[], order: TrackOrder): MediaNode[] {
+  const { orders } = workedFor(pools);
+  let all = orders.get(order);
+  if (!all) {
+    all = pools.flatMap((p) => p.tracks).sort(trackComparator(order, pools));
+    orders.set(order, all);
+  }
+  return all;
+}
+
+function trackPlace(
+  pools: readonly MediaIndexPools[],
+  order: TrackOrder,
+  { serverUdn, id }: TrackId,
+): number | null {
+  const at = ordered(pools, order).findIndex((t) => t.id === id && t.serverUdn === serverUdn);
+  return at < 0 ? null : at;
+}
+
 function tracksPage(pools: readonly MediaIndexPools[], ask: TracksAsk): TracksPage {
   const w = workedFor(pools);
-  let all = w.orders.get(ask.order);
-  if (!all) {
-    all = pools.flatMap((p) => p.tracks).sort(trackComparator(ask.order, pools));
-    w.orders.set(ask.order, all);
-  }
+  const all = ordered(pools, ask.order);
   const find = queryWords(ask.find);
   let tracks = all;
   if (find.length > 0) {
@@ -173,6 +190,7 @@ export function pageLibrary(kept: () => MediaIndexPools[]): Answers {
     },
     libraryTitleTracks: (titles) => titleTracks(kept(), titles),
     libraryTracks: (ask) => tracksPage(kept(), ask),
+    libraryTrackPlace: (order, track) => trackPlace(kept(), order, track),
     libraryFind: (typed, max) => found(kept(), typed, max),
   };
 }

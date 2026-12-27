@@ -4,6 +4,7 @@ import { Info } from "lucide-react";
 import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
 import {
+  HeartsToggle,
   ListenBrainzTokenRow,
   ScrobbleToggle,
   useLbToken,
@@ -17,7 +18,7 @@ import {
 
 export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.Element {
   // one state for the ListenBrainz token's row in the first card and the switch it unlocks in the second
-  const lb = useLbToken();
+  const lb = useLbToken(settings.lbEnabled);
   return (
     <section className="space-y-3">
       {/* THE KEYS FIRST, TOGETHER (0.18.0-rc.2): the three a reader makes at a service's site,
@@ -34,10 +35,8 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
             <Info size={12} strokeWidth={2} />
           </span>
           <span>
-            Keys from these services add many more artist logos and photos, an edition&apos;s
-            details on the Liner Notes screen, and scrobbling to ListenBrainz. If you add only one,
-            make it fanart.tv&apos;s, since its pictures are shown in the most places. An account at
-            each is free.
+            Keys from these services add artist pictures, album details and scrobbling. An account
+            at each is free. If you add only one, fanart.tv&apos;s adds the most.
           </span>
         </p>
         <FanartKeyRow lookups={settings.artistInfo} />
@@ -55,40 +54,42 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
         </p>
         <Toggle
           label="Lyrics"
-          hint="Displays lyrics on Now Playing and in Liner Notes, and the current lyric line wherever it's switched on in Settings › Appearance. Sends the title, artist, album and length of each track that plays, or that you open in Liner Notes, to lrclib.net."
+          hint="Displays lyrics on Now Playing and in Liner Notes. Sends each track's title, artist, album and length to lrclib.net."
           checked={settings.lyrics}
           onChange={(lyrics) => void save({ lyrics })}
         />
 
         <Toggle
           label="Liner notes"
-          hint="Displays the Liner Notes screen, a CD's track names, and artists' photos in the Library. Sends artist, album and track names (every artist and album in your library), the codes in your files' tags, and a CD's MusicBrainz ID to MusicBrainz, Wikidata, Wikipedia and Wikimedia Commons, and artists' MusicBrainz IDs to ListenBrainz."
+          hint="Displays the Liner Notes screen, artists' photos and a CD's track names. Sends artist, album and track names and IDs (every artist and album in your library) to MusicBrainz, ListenBrainz, Wikipedia and its sister sites."
           checked={settings.artistInfo}
           onChange={(artistInfo) => void save({ artistInfo })}
         />
 
         <Toggle
           label="Missing album art"
-          hint="Fills in album art your media server doesn't have, and shows an album's booklet and the covers of an artist's other albums on the Liner Notes screen, and the covers of new releases. For internet radio, it also finds the song's cover, and for AirPlay and other apps, a cover that doesn't come through. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
+          hint="Finds album art your media server doesn't have, and covers for internet radio, AirPlay and other apps. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
           checked={settings.albumArtLookup}
           onChange={(albumArtLookup) => void save({ albumArtLookup })}
         />
 
         <Toggle
           label="New releases"
-          hint="Displays new and upcoming albums in the Library, by the artists you play or the most popular ones. Gets the lists from ListenBrainz and compares them on your computer, so what you play isn't sent."
+          hint="Displays new and upcoming albums in the Library and in Liner Notes. Gets the lists from ListenBrainz, and what you play isn't sent."
           checked={settings.newReleases}
           onChange={(newReleases) => void save({ newReleases })}
         />
 
         <Toggle
           label="Internet radio directory"
-          hint="Finds stations on the Radio screen and in Search. Sends what you type to radio-browser.info. Favorite stations play either way."
+          hint="Finds stations on the Radio screen and in Search. Sends what you type to radio-browser.info."
           checked={settings.radioDirectory}
           onChange={(radioDirectory) => void save({ radioDirectory })}
         />
 
         <ScrobbleToggle lb={lb} settings={settings} save={save} />
+
+        <HeartsToggle lb={lb} settings={settings} save={save} />
 
         <CacheRow />
       </SettingsCard>

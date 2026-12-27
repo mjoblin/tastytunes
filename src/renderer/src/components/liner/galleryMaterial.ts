@@ -16,6 +16,7 @@ import { useLinerRecord } from "./useLinerRecord";
 import { useSubjectSettled } from "./useSubjectSettled";
 import { useAlbumLoudness } from "./AlbumRidge";
 import { useArtistAlbums } from "./ArtistRun";
+import { playingAlbum } from "./playingAlbum";
 import { useArtistBackdrop, useDiscArt } from "./useDiscArt";
 import { shownPersonName } from "./personName";
 
@@ -59,7 +60,7 @@ function usePictureCredit(url: string | null): PictureCredit | null {
  * only while `enabled` (a host showing the Gallery). Pictures arrive as they decode.
  */
 export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> | null {
-  const { subject, copy, finding } = useLinerSubject(enabled);
+  const { subject, copy, finding, now } = useLinerSubject(enabled);
   const on = enabled && !finding && subject != null && !subject.isRadio;
   const settled = useSubjectSettled(on ? subject : null);
   const record = useLinerRecord(on ? subject : null, on ? copy : null, settled);
@@ -141,12 +142,13 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
   return useMemo(() => {
     if (!on || !subject) return null;
     const scanNames = booklet.map(scanName);
+    const lit = playingAlbum(albums, now, name ?? "");
     const wall = (albums ?? []).map((a, i) => ({
       title: a.title,
       year: a.year,
       cover: covers[i] ?? null,
       owned: a.copy != null,
-      playing: a.copy != null && copy != null && a.copy.id === copy.album.id,
+      playing: a === lit,
     }));
     const present = (p: ScenePicture | null): number => (p ? 1 : 0);
     // a person held by id named as their answer names them (shownPersonName), and keyed so: the
@@ -169,6 +171,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
       present(backdropPicture ?? null),
       present(disc ?? null),
       wall.map((w) => present(w.cover)).join(""),
+      lit?.id,
     ].join("|");
     return {
       key,
@@ -205,6 +208,7 @@ export function useGalleryMaterial(enabled: boolean): Omit<SceneLiner, "step"> |
     scans,
     lines,
     copy,
+    now,
     name,
     mbid,
     about.info,

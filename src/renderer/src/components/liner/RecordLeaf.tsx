@@ -37,7 +37,7 @@ import { releaseRefOf } from "./useLinerRecord";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_LEAF, LINER_SLEEVE, LINER_TITLE } from "./titles";
-import { PageAlbumPlay } from "./PageAlbumPlay";
+import { PageAlbumVerbs } from "./PageAlbumPlay";
 import { useArtistGo } from "./useArtistGo";
 
 /**
@@ -106,8 +106,8 @@ export function RecordLeaf({
             disc={disc}
           />
           {/* its verbs under the cover, the scans under them: the column beside holds the words,
-              which run long (a second screen only looks, but for Play where the app lets it start
-              music: no heart, playlist, preset or chooser there). ABOVE THE COVER'S SHADOW: the
+              which run long (a second screen's are Play and the heart, where the app lets it: no
+              playlist, preset or chooser there). ABOVE THE COVER'S SHADOW: the
               cover is positioned (its disc, its button), so it paints after a plain block below
               it, and its shadow lay over the Play button like a gradient */}
           <div className="relative z-[1] flex flex-col gap-3 empty:hidden">
@@ -115,7 +115,10 @@ export function RecordLeaf({
               copy &&
               (onDisplayPage() ? (
                 // remade for each album: its spinner and its word belong to the album asked for
-                <PageAlbumPlay key={`${copy.album.serverUdn ?? ""}|${copy.album.id}`} copy={copy} />
+                <PageAlbumVerbs
+                  key={`${copy.album.serverUdn ?? ""}|${copy.album.id}`}
+                  copy={copy}
+                />
               ) : (
                 <AlbumActions copy={copy} subject={subject} />
               ))}

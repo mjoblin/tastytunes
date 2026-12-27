@@ -4,8 +4,8 @@ import { MediaArt, type MediaArtKind } from "@/components/media/MediaArt";
 
 /**
  * A TILE of a list shown as cards (another screen's queue, presets and playlists, display/
- * PageTransport): the art square, then the name and a second line, the playing one wearing the
- * tiles' gold ring (tile-playing) and its name in gold, as on the Presets screen; one on its way to
+ * PageTransport): the art square, then the name and a second line, the playing one wearing the gold
+ * ring a picture wears (styles.css .picture-ring) and its name in gold; one on its way to
  * playing half-lit, as MediaRow's tuning; one that can't be pressed now dimmed, as MediaRow's.
  * Sized for a finger: a press shows at once.
  */
@@ -41,7 +41,11 @@ export function MediaTile({
         // tile grew to each cover's pixels (a library's covers differ; the mock's don't)
         "group relative block w-full min-w-0 overflow-hidden rounded-lg text-left [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
         CARD_TRANSITION,
-        playing ? "tile-playing" : tuning ? "ring-1 ring-gold/40" : "ring-1 ring-edge",
+        playing
+          ? "picture-ring picture-playing"
+          : tuning
+            ? "ring-1 ring-gold/40"
+            : "ring-1 ring-edge",
         dimmed && "opacity-50",
       )}
     >

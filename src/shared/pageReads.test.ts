@@ -34,6 +34,10 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("libraryTracks", [{ ...ask, count: TRACKS_ASK_MAX + 1 }])).toBe(false);
     expect(pageReadArgsOk("libraryTracks", [{ ...ask, order: "plays" }])).toBe(false);
     expect(pageReadArgsOk("libraryTracks", [{ ...ask, from: -1 }])).toBe(false);
+    const track = { serverUdn: "u", id: "t" };
+    expect(pageReadArgsOk("libraryTrackPlace", ["title", track])).toBe(true);
+    expect(pageReadArgsOk("libraryTrackPlace", ["plays", track])).toBe(false);
+    expect(pageReadArgsOk("libraryTrackPlace", ["title", { id: "t" }])).toBe(false);
     expect(pageReadArgsOk("listeningYear", [2026])).toBe(true);
     expect(pageReadArgsOk("audioStatsMany", [["k1", "k2"]])).toBe(true);
   });
@@ -109,6 +113,7 @@ describe("a page read's arguments", () => {
         "libraryShelf",
         "libraryTitleTracks",
         "libraryTracks",
+        "libraryTrackPlace",
         "newReleases",
         "pictureCredit",
         "playStats",
@@ -118,6 +123,8 @@ describe("a page read's arguments", () => {
         "radioTop",
         "memberBands",
         "similarArtists",
+        "artistTopSongs",
+        "artistReleases",
         "songCovers",
         "soundsLike",
         "trackLineage",
@@ -141,6 +148,7 @@ describe("a page read's arguments", () => {
         "libraryShelf",
         "libraryTitleTracks",
         "libraryTracks",
+        "libraryTrackPlace",
         "playStats",
       ].sort(),
     );
@@ -168,6 +176,7 @@ describe("a page read's arguments", () => {
       "libraryFind",
       "libraryShelf",
       "libraryTitleTracks",
+      "libraryTrackPlace",
       "libraryTracks",
     ]);
     // the window's own whole library is never a page's to read

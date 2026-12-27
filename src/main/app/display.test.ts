@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { app } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplayStatus } from "@shared/ipc";
+import type { DisplayHeartAsk } from "@shared/displayControl";
+import { favoriteKey, type Favorite } from "@shared/model";
 import type { DisplayDeps } from "../servers/displayServer";
 
 // Second screen's wiring over stand-ins: a server that "listens" at once and opens no port, an
@@ -27,6 +29,10 @@ const h = vi.hoisted(() => ({
   kept: [] as unknown[],
   ready: [] as unknown[],
   queued: [] as unknown[][],
+  /** What the streamer says it plays, the station the app started, and the app's favorites. */
+  playState: null as object | null,
+  started: null as object | null,
+  favorites: [] as Favorite[],
 }));
 
 vi.mock("./runtime", () => ({
@@ -41,7 +47,17 @@ vi.mock("./runtime", () => ({
   }),
   deviceManager: {
     log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
-    streamerNow: {},
+    get streamerNow() {
+      return { playState: h.playState };
+    },
+    get startedStation() {
+      return h.started;
+    },
+    collections: {
+      favoriteAdd: (f: Favorite) => (h.favorites = [f, ...h.favorites]),
+      favoriteRemove: (key: string) =>
+        (h.favorites = h.favorites.filter((f) => favoriteKey(f) !== key)),
+    },
     get connectionNow() {
       return h.connection;
     },
@@ -85,6 +101,7 @@ vi.mock("../data/persist", () => ({
   newDisplayToken: () => h.renew(),
 }));
 vi.mock("../data/playlists", () => ({ getPlaylists: () => [] }));
+vi.mock("../data/favorites", () => ({ getFavorites: () => h.favorites }));
 vi.mock("../lookups/artFetch", () => ({ artHostTrust: () => null, fetchPicture: () => null }));
 vi.mock("../lookups/artThumbs", () => ({ artThumb: () => null }));
 vi.mock("../lookups/lyrics", () => ({ fetchLyrics: () => null }));
@@ -223,6 +240,143 @@ describe("an album played from a screen", () => {
     // an id no index has is refused as ever
     expect(play("made-up")).toEqual({ refused: "nothing" });
     h.settings.displayControlPresets = false;
+  });
+});
+
+describe("a heart from a screen", () => {
+  const A = "a".repeat(32);
+  const allowed = (is: boolean): void =>
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: is }]),
+    );
+  const copy = (id: string, more: object): object => ({
+    id,
+    title: "Record",
+    artist: "Band",
+    album: null,
+    isContainer: true,
+    serverUdn: "nas",
+    serverName: "Shelf",
+    artUrl: `http://nas/${id}.jpg`,
+    durationSecs: null,
+    ...more,
+  });
+  const steer = (verb: "favorite" | "unfavorite", heart: DisplayHeartAsk) =>
+    h.deps!.steer(A, "iPad", verb, { heart });
+  const line = () => h.deps!.controlFor(A);
+  const song = { title: "Song", artist: "Band", album: "Record", duration: 200 };
+
+  beforeEach(() => {
+    allowed(true);
+    h.favorites = [];
+    h.started = null;
+    h.playState = { state: "play", queue_id: 1, metadata: song };
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [
+          copy("al1", { format: { rate: 44100, bits: 16 } }),
+          copy("al2", { format: { rate: 96000, bits: 24 } }),
+        ],
+        tracks: [copy("t9", { title: "Untitled", artist: null, isContainer: false })],
+      },
+    ];
+  });
+
+  it("is given to what plays and taken away, and the line says so", async () => {
+    await fresh();
+    const { key } = line().heart!;
+    expect(line().heart).toEqual({ key, on: false, album: null });
+    expect(steer("unfavorite", { playing: key })).toEqual({ refused: "nothing" });
+    expect(steer("favorite", { playing: key })).toEqual({ done: true });
+    expect(h.favorites).toMatchObject([{ kind: "track", ...{ title: "Song", artist: "Band" } }]);
+    expect(line().heart).toEqual({ key, on: true, album: null });
+    // twice is once: a screen a moment behind never takes it away again
+    expect(steer("favorite", { playing: key })).toEqual({ refused: "nothing" });
+    expect(h.favorites).toHaveLength(1);
+    expect(steer("unfavorite", { playing: key })).toEqual({ done: true });
+    expect(h.favorites).toEqual([]);
+  });
+
+  it("says which copy of its album plays, by the picture a page never has the address of", async () => {
+    await fresh();
+    const track = (id: string): object =>
+      copy(`${id}-t1`, {
+        title: "Song",
+        album: "Record",
+        isContainer: false,
+        artUrl: `http://nas/${id}.jpg`,
+        durationSecs: 200,
+      });
+    // two copies alike in length and format
+    const [shelf] = h.kept as { tracks: object[] }[];
+    h.kept = [{ ...shelf, tracks: [track("al1"), track("al2")] }];
+    for (const id of ["al2", "al1"]) {
+      h.playState = {
+        state: "play",
+        queue_id: 1,
+        metadata: { ...song, art_url: `http://nas/${id}.jpg?w=500` },
+      };
+      expect(line().heart?.album).toBe(`nas|${id}`);
+    }
+    h.playState = { state: "play", queue_id: 1, metadata: { ...song, album: "Elsewhere" } };
+    expect(line().heart?.album).toBeNull();
+  });
+
+  it("never lands on the next track", async () => {
+    await fresh();
+    const { key } = line().heart!;
+    h.playState = { state: "play", queue_id: 2, metadata: { ...song, title: "Next" } };
+    expect(steer("favorite", { playing: key })).toEqual({ refused: "nothing" });
+    expect(h.favorites).toEqual([]);
+  });
+
+  it("is the one copy's of an album the library has twice, and only the library's", async () => {
+    await fresh();
+    expect(line().hearts).toEqual([]);
+    expect(steer("favorite", { kind: "album", server: "nas", id: "al2" })).toEqual({ done: true });
+    expect(line().hearts).toEqual(["nas|al2"]);
+    // the same list until something changes, so no screen is sent it again
+    expect(line().hearts).toBe(line().hearts);
+    expect(steer("unfavorite", { kind: "album", server: "nas", id: "al1" })).toEqual({
+      refused: "nothing",
+    });
+    for (const [kind, id] of [
+      ["album", "made-up"],
+      ["track", "t9"],
+      ["track", "al1"],
+    ] as const)
+      expect(steer("favorite", { kind, server: "nas", id }), id).toEqual({ refused: "nothing" });
+    expect(steer("unfavorite", { kind: "album", server: "nas", id: "al2" })).toEqual({
+      done: true,
+    });
+    expect(h.favorites).toEqual([]);
+  });
+
+  it("is a station's the app started, kept with its address", async () => {
+    await fresh();
+    h.playState = { state: "play", metadata: { class: "stream.radio", station: "Harbour FM" } };
+    expect(line().heart).toBeNull();
+    h.started = { url: "http://r/h", name: "Harbour FM", favicon: null, radioBrowserUuid: "st-1" };
+    expect(steer("favorite", { playing: line().heart!.key })).toEqual({ done: true });
+    expect(h.favorites).toMatchObject([{ kind: "station", url: "http://r/h" }]);
+    // started by something else since: still there to be taken away
+    h.started = null;
+    expect(line().heart?.on).toBe(true);
+  });
+
+  it("is nothing for a screen not allowed", async () => {
+    allowed(false);
+    await fresh();
+    expect(line().heart).toBeNull();
+    expect(line().hearts).toBeNull();
+    expect(steer("favorite", { kind: "album", server: "nas", id: "al1" })).toHaveProperty(
+      "refused",
+    );
+    expect(h.favorites).toEqual([]);
   });
 });
 

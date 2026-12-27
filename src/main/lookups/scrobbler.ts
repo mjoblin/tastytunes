@@ -10,7 +10,7 @@ import { isListen } from "@shared/model";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
 import { loggedFetch } from "../netlog";
-import { LB } from "./listenbrainz";
+import { LB, postWithToken } from "./listenbrainz";
 
 const PENDING_MAX = 100;
 
@@ -78,25 +78,11 @@ async function refusedForEmail(res: Response): Promise<boolean> {
 }
 
 async function post(body: unknown): Promise<boolean> {
-  const token = (await getSecret("lbToken")) ?? "";
-  // a token this system could not decrypt sends nothing (and reads as unsaved from now on)
-  if (!token) return false;
-  try {
-    const res = await loggedFetch("listenbrainz", `${LB}/1/submit-listens`, {
-      method: "POST",
-      headers: {
-        authorization: `Token ${token}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (res.ok) setEmailNeeded(false);
-    else if (await refusedForEmail(res)) setEmailNeeded(true);
-    return res.ok;
-  } catch {
-    return false;
-  }
+  const res = await postWithToken("/1/submit-listens", body);
+  if (!res) return false;
+  if (res.ok) setEmailNeeded(false);
+  else if (await refusedForEmail(res)) setEmailNeeded(true);
+  return res.ok;
 }
 
 async function submitListen(listen: Listen): Promise<void> {

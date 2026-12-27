@@ -56,7 +56,14 @@ import { useStore } from "@/store";
 import { systemTheme } from "@/hooks/useTheme";
 import { activeSourceId, controlSet, deriveNowPlaying } from "@/lib/format";
 import { sourceIcon } from "@/lib/sourceIcon";
-import { MOD, SCREENS, sanitizeNavHidden, sanitizeNavHiddenTools, screenIcon } from "@/lib/screens";
+import {
+  MINI_KEY,
+  MOD,
+  SCREENS,
+  sanitizeNavHidden,
+  sanitizeNavHiddenTools,
+  screenIcon,
+} from "@/lib/screens";
 import { toggleInfo } from "@/lib/infoHotkey";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
@@ -461,6 +468,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     id: "view:mini",
     label: "Toggle mini player",
     group: "View",
+    hint: MINI_KEY,
     icon: PictureInPicture2,
     keywords: miniHiddenFromNav ? "miniplayer window hidden sidebar" : "miniplayer window",
     hidden: miniHiddenFromNav,

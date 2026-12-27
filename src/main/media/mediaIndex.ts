@@ -137,6 +137,12 @@ export const serverKnown = (udn: string): MediaServerInfo | null => known.get(ud
 /** The servers in the streamer's last whole list (ensureFresh): an index whose server isn't is
  *  gone, and can be removed (null until the first list, so nothing reads as gone at launch). */
 let listed: Set<string> | null = null;
+/** The servers missing from that list: one with an index kept, or one listed earlier this session. */
+export const unlistedServers = (): string[] => {
+  const last = listed;
+  if (!last) return [];
+  return [...new Set([...indexes.keys(), ...known.keys()])].filter((udn) => !last.has(udn));
+};
 const building = new Set<string>();
 /** The build under way per server, so a second asker waits for the same walk. */
 const inflight = new Map<string, Promise<void>>();
@@ -1372,6 +1378,17 @@ function poolMadeFrom(idx: StoredIndex): MediaIndexPools {
     tracks: idx.tracks.map(stamp),
     ...(idx.profile ? { profile: idx.profile } : {}),
   };
+}
+
+/** The days albums arrived changed under the indexes (a backup restored): every album is given its
+ *  day again, and the Library follows. */
+export function arrivalsChanged(): void {
+  load();
+  // a stored index is only ever replaced, which is what makes its albums again (pools); its list's
+  // time moves too, which is what tells a window to read them
+  for (const [udn, idx] of indexes)
+    indexes.set(udn, { ...idx, ...(idx.recentAt == null ? {} : { recentAt: Date.now() }) });
+  announce(status());
 }
 
 /** Index-first server search with the live ContentDirectory search as fallback. */

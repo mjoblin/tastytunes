@@ -3,7 +3,7 @@ import { app } from "electron";
 import { isRecord, kindOf } from "@shared/guards";
 import type { MediaNode } from "@shared/model";
 import { arrivalKey } from "@shared/recentlyAdded";
-import { jsonFileStore } from "./jsonStore";
+import { jsonFileStore, type SavedPart } from "./jsonStore";
 
 // WHEN EACH ALBUM ARRIVED (0.13.0 round 9; shared/recentlyAdded says what Recently added is). Per
 // server, every album the indexes have held, by its arrival key, with the day it first appeared;
@@ -79,6 +79,9 @@ const store = jsonFileStore<Record<string, ServerArrivals>>({
     return out;
   },
 });
+
+/** The file, for a backup (data/backup). */
+export const savedArrivals: SavedPart = store;
 
 /**
  * An index of the server was built (or is held from before this shipped): its albums are noted.

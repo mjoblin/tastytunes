@@ -2,7 +2,7 @@ import { Disc3, UserRound } from "lucide-react";
 import { ArtImage } from "@/components/media/ArtImage";
 import { cx } from "@/lib/format";
 
-/** A card's least width and the gap between: six across an iPad on its side, two on a phone. */
+/** A card's least width and the gap between: five or six across an iPad on its side, seven on a 13-inch, two on a phone. */
 export const CARD_PX = 150;
 export const CARD_GAP = 20;
 
@@ -71,9 +71,7 @@ export function PageCard({
           // lifted off the page by the shadow Liner Notes' pictures of this size share (styles.css)
           "page-lift-card relative flex aspect-square w-full items-center justify-center overflow-hidden bg-veil",
           round ? "rounded-full" : "rounded-xl",
-          // the playing album's ring the window's playing card and row wear (styles.css
-          // .tile-playing): 1.5px at 0.55
-          playing ? "ring-[1.5px] ring-gold/55" : "ring-1 ring-edge2",
+          playing ? "picture-ring picture-playing" : "ring-1 ring-edge2",
         )}
       >
         <ArtImage

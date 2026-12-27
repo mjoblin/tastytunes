@@ -5,7 +5,7 @@
 import { loggedFetch, USER_AGENT } from "../netlog";
 import type { ServiceId } from "@shared/services";
 import { enwikiTitleOf, entityIn, type WdEntity } from "./wikidataFacts";
-import { askPaused, pauseOfService } from "./servicePause";
+import { askPaused, pauseOfService, retryAfterMs } from "./servicePause";
 
 // Env overrides let test harnesses point each hop at a local server.
 export const MB = process.env["TASTYTUNES_MB_URL"] ?? "https://musicbrainz.org";
@@ -14,11 +14,12 @@ export const WIKI = process.env["TASTYTUNES_WIKI_URL"] ?? "https://en.wikipedia.
 
 /** ok = an answer; missing = authoritative 404; error = we never really asked
  *  (status when the server said so — 503 is MusicBrainz refusing the pace;
- *  dropped when the gate discarded a speculative request unsent). */
+ *  dropped when the gate discarded a speculative request unsent; againMs when MusicBrainz is busy
+ *  with everyone, not refusing us, and said how soon to ask again). */
 export type Fetched =
   | { kind: "ok"; body: unknown }
   | { kind: "missing" }
-  | { kind: "error"; status?: number; dropped?: boolean };
+  | { kind: "error"; status?: number; dropped?: boolean; againMs?: number };
 
 /** A JSON answer from one of the lookups' services. Wikimedia's and the Cover Art Archive's 429s
  *  hold their services' requests until the Retry-After (lookups/servicePause), the refused one
@@ -31,6 +32,8 @@ export async function getJson(
   body?: unknown,
   /** How long its answer may take: longer for the few that are lists of everything. */
   timeoutMs = 10_000,
+  /** The listener's own token, for an answer the service keeps for its members. */
+  token?: string,
 ): Promise<Fetched> {
   try {
     const res = await askPaused(pauseOfService(service), () =>
@@ -40,17 +43,30 @@ export async function getJson(
           "user-agent": USER_AGENT,
           accept: "application/json",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
+          ...(token ? { authorization: `Token ${token}` } : {}),
         },
         signal: AbortSignal.timeout(timeoutMs),
       }),
     );
     if (!res) return { kind: "error", status: 429 };
     if (res.status === 404) return { kind: "missing" };
-    if (!res.ok) return { kind: "error", status: res.status };
+    if (!res.ok) {
+      const againMs = busyWithAll(res);
+      return { kind: "error", status: res.status, ...(againMs === null ? {} : { againMs }) };
+    }
     return { kind: "ok", body: await res.json() };
   } catch {
     return { kind: "error" };
   }
+}
+
+/** How soon MusicBrainz asks to be asked again when it is turning everyone away: its 503 names whose
+ *  limit was reached, "global" for its own (measured: half of all requests on a busy day, asked two
+ *  seconds apart, each with "Retry-After: 1"). Null for any other refusal, our own pace included. */
+function busyWithAll(res: Response): number | null {
+  return res.status === 503 && res.headers.get("x-ratelimit-who")?.trim() === "global"
+    ? retryAfterMs(res.headers.get("retry-after"))
+    : null;
 }
 
 /** A Wikidata entry, downloaded whole: the entry, null when Wikidata has no such entry, undefined
@@ -86,6 +102,11 @@ export async function wikidataEntity(qid: string): Promise<WdEntity | null | und
 // seconds after the last lookup someone asked for was answered, so a run of them (the chooser's
 // three, a screen opening) has MusicBrainz to itself. The pump looks at the queue again whenever
 // an ask arrives, so a background request waiting its turn never holds up one someone asked for.
+// BUSY WITH EVERYONE (0.20.0): MusicBrainz overloaded turns half of all requests away whatever their
+// pace, and says to ask again in a second. A lookup someone waits on does, up to four times in all,
+// never faster than the plain pace; the other lanes keep the long pause and the one retry, and so
+// does every lane when the refusal is of our own pace. A refused request goes back in the queue to
+// wait, so one no one waits on never holds up, through its pause, one someone does.
 export type MbLane = "urgent" | "speculative" | "background";
 const LANE_RANK: Record<MbLane, number> = { urgent: 0, speculative: 1, background: 2 };
 interface MbJob {
@@ -93,6 +114,8 @@ interface MbJob {
   lane: MbLane;
   /** Its place in the order asked: the waiting cap drops the oldest. */
   seq: number;
+  /** How many times it was sent and refused. */
+  refused: number;
   /** Everyone waiting on this address, the first ask's first. */
   resolvers: Array<(got: Fetched) => void>;
 }
@@ -102,6 +125,10 @@ const MB_BACKGROUND_SPACING_MS = 2000;
 const MB_BACKGROUND_QUIET_MS = 10_000;
 const MB_BACKOFF_MIN_MS = 2000;
 const MB_BACKOFF_MAX_MS = 30_000;
+/** How many times a request is sent before a refusal is its answer: one someone waits on while
+ *  MusicBrainz is busy with everyone, and any other. */
+const MB_TRIES_WAITED_ON = 4;
+const MB_TRIES = 2;
 const MB_SPECULATIVE_MAX = 8;
 /** How long a real answer is shared with an identical ask after it, and how many are kept. */
 const MB_SHARED_MS = 60_000;
@@ -127,6 +154,8 @@ let mbPumping = false;
 let mbLastAt = 0;
 let mbBackoff = 0;
 let mbNotBefore = 0;
+/** The same for a lookup someone waits on: sooner, when MusicBrainz is busy with everyone. */
+let mbUrgentNotBefore = 0;
 let mbSeq = 0;
 /** When the last lookup someone asked for was answered. */
 let mbUrgentAt = 0;
@@ -137,9 +166,14 @@ let mbWake: (() => void) | null = null;
 const shared = (got: Fetched): Fetched =>
   got.kind === "ok" ? { kind: "ok", body: structuredClone(got.body) } : got;
 
-/** Puts a job behind every waiting one of its lane or a more pressing one, ahead of the rest. */
+/** Puts a job behind every waiting one of its lane or a more pressing one, ahead of the rest; one
+ *  already sent and refused goes ahead of its lane, being next in it. */
 function queueJob(job: MbJob): void {
-  const behind = mbQueue.findIndex((j) => LANE_RANK[j.lane] > LANE_RANK[job.lane]);
+  const behind = mbQueue.findIndex((j) =>
+    job.refused > 0
+      ? LANE_RANK[j.lane] >= LANE_RANK[job.lane]
+      : LANE_RANK[j.lane] > LANE_RANK[job.lane],
+  );
   if (behind < 0) mbQueue.push(job);
   else mbQueue.splice(behind, 0, job);
 }
@@ -173,7 +207,7 @@ export function mbFetch(
       mbWake?.();
       return;
     }
-    const job: MbJob = { url, lane, seq: mbSeq++, resolvers: [resolve] };
+    const job: MbJob = { url, lane, seq: mbSeq++, refused: 0, resolvers: [resolve] };
     mbAsking.set(url, job);
     queueJob(job);
     // the covers on screen are capped, the oldest dropped; the album pass's background requests
@@ -191,7 +225,6 @@ export function mbFetch(
     void pumpMb();
   });
 }
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** When a job may go out: at its lane's pace, after a 503's pause, and a background one only once
  *  the last lookup someone asked for is the quiet time behind. */
@@ -202,7 +235,7 @@ const sendAt = (job: MbJob): number =>
         mbNotBefore,
         mbUrgentAt + MB_BACKGROUND_QUIET_MS,
       )
-    : Math.max(mbLastAt + MB_SPACING_MS, mbNotBefore);
+    : Math.max(mbLastAt + MB_SPACING_MS, job.lane === "urgent" ? mbUrgentNotBefore : mbNotBefore);
 
 /** The pump's wait for the queue's head, cut short by an arriving ask. */
 const nap = (ms: number): Promise<void> =>
@@ -218,16 +251,19 @@ const nap = (ms: number): Promise<void> =>
     };
   });
 
-/** One request: a 503 pauses the gate, two seconds doubling to thirty; a success forgets it. */
+/** One request: a 503 pauses the gate, two seconds doubling to thirty (for a lookup someone waits
+ *  on, as long as MusicBrainz says when it is busy with everyone); a success forgets it. */
 async function send(url: string): Promise<Fetched> {
   mbLastAt = Date.now();
   const got = await getJson("musicbrainz", url);
   if (got.kind === "error" && got.status === 503) {
     mbBackoff = mbBackoff === 0 ? MB_BACKOFF_MIN_MS : Math.min(mbBackoff * 2, MB_BACKOFF_MAX_MS);
     mbNotBefore = Date.now() + mbBackoff;
+    mbUrgentNotBefore = Date.now() + Math.min(got.againMs ?? mbBackoff, MB_BACKOFF_MAX_MS);
   } else if (got.kind !== "error") {
     mbBackoff = 0;
     mbNotBefore = 0;
+    mbUrgentNotBefore = 0;
   }
   return got;
 }
@@ -245,11 +281,16 @@ async function pumpMb(): Promise<void> {
         continue;
       }
       mbQueue.shift();
-      let got = await send(job.url);
-      // one retry after the pause; a second refusal is the answer for now
+      const got = await send(job.url);
+      // refused: back in the queue for its next try after the pause, until a refusal is the answer
       if (got.kind === "error" && got.status === 503) {
-        await sleep(Math.max(mbLastAt + MB_SPACING_MS, mbNotBefore) - Date.now());
-        got = await send(job.url);
+        job.refused++;
+        const tries =
+          job.lane === "urgent" && got.againMs !== undefined ? MB_TRIES_WAITED_ON : MB_TRIES;
+        if (job.refused < tries) {
+          queueJob(job);
+          continue;
+        }
       }
       if (job.lane === "urgent") mbUrgentAt = Date.now();
       mbAsking.delete(job.url);

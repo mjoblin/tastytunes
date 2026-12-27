@@ -3,6 +3,7 @@ import type {
   DisplayAlbumAsk,
   DisplayControl,
   DisplayControlAnswer,
+  DisplayHeartAsk,
   DisplayVerb,
   SleepChoice,
 } from "@shared/displayControl";
@@ -87,6 +88,26 @@ export const useVolumeHere = (): boolean =>
     () => volume != null,
   );
 
+/** THE LIBRARY'S FAVORITES ON A LINE OF THEIR OWN (0.20.0, display/live's hearts event): what Liner
+ *  Notes' hearts are lit by, the same set until the app says another. */
+const NO_HEARTS: ReadonlySet<string> = new Set();
+let hearts = NO_HEARTS;
+const heartsHeard = new Set<() => void>();
+
+export function hearHearts(next: DisplayControl["hearts"]): void {
+  hearts = next?.length ? new Set(next) : NO_HEARTS;
+  for (const l of heartsHeard) l();
+}
+
+export const useLibraryHearts = (): ReadonlySet<string> =>
+  useSyncExternalStore(
+    (l) => {
+      heartsHeard.add(l);
+      return () => heartsHeard.delete(l);
+    },
+    () => hearts,
+  );
+
 export function useControl(): DisplayControl {
   return useSyncExternalStore(
     (l) => {
@@ -109,10 +130,19 @@ export const POST_MS = 4_000;
  *  answer says whether it was done, or why not (the screen asked the app, the app said not now,
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
- *  playlist, which carries its own id (playPlaylist), and the sleep timer, its length (sleepIn). */
+ *  playlist, which carries its own id (playPlaylist), the sleep timer, its length (sleepIn), and a
+ *  heart, what it is on (setHeart). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
-  "seek" | "playPlaylist" | "playAlbum" | "playFavorite" | "playStation" | "switchSource" | "sleep"
+  | "seek"
+  | "favorite"
+  | "unfavorite"
+  | "playPlaylist"
+  | "playAlbum"
+  | "playFavorite"
+  | "playStation"
+  | "switchSource"
+  | "sleep"
 >;
 
 export const steer = (verb: ButtonVerb, id?: number): Promise<DisplayControlAnswer | null> =>
@@ -127,6 +157,13 @@ export const stepVolume = (up: boolean, count: number): Promise<DisplayControlAn
  *  lift of a finger, never a stream during a drag (components/media/Waveform's PageSeekBar). */
 export const seekTo = (secs: number): Promise<DisplayControlAnswer | null> =>
   post({ verb: "seek", secs });
+
+/** What plays, or an album or a track of the library, made one of the app's favorites (`on`) or
+ *  taken off them: which of the two is said, never a toggle. */
+export const setHeart = (
+  on: boolean,
+  heart: DisplayHeartAsk,
+): Promise<DisplayControlAnswer | null> => post({ verb: on ? "favorite" : "unfavorite", heart });
 
 /** One of the app's playlists, by its id: the window's Play, which replaces the queue. */
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
@@ -192,6 +229,7 @@ async function post(what: {
   station?: string;
   source?: string;
   count?: number;
+  heart?: DisplayHeartAsk;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

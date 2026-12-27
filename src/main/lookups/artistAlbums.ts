@@ -15,7 +15,7 @@ import { DiskCache } from "./diskCache";
 import { CAA } from "./servicePause";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchOf } from "../data/albumMatches";
-import { keptRelease, matchedGroupOf } from "./releaseAnswers";
+import { albumKind, keptRelease, matchedGroupOf, matchedKindOf } from "./releaseAnswers";
 import { copyTracksOf, titleCore } from "./releaseMatch";
 
 /**
@@ -40,17 +40,6 @@ interface GroupRow {
   kind: AlbumKind;
   /** MusicBrainz's note telling it from a same-named one, or null. */
   note: string | null;
-}
-
-/** An album's kind by MusicBrainz's secondary types: none is a studio album, and live counts
- *  first (a live compilation is live), then a compilation, then a demo. */
-export function albumKind(secondary: readonly string[] | null | undefined): AlbumKind {
-  const types = (secondary ?? []).map((t) => t.toLowerCase());
-  if (types.length === 0) return "studio";
-  if (types.includes("live")) return "live";
-  if (types.includes("compilation")) return "compilation";
-  if (types.includes("demo")) return "demo";
-  return "other";
 }
 
 /** An artist's listing as kept: its rows and when it was asked. */
@@ -280,6 +269,37 @@ export function libraryNameOf(
   if (byGroup.size === 0) return null;
   const theirs = new Set(rows.map((r) => r.id));
   return [...byGroup.keys()].some((g) => theirs.has(g)) ? "theirs" : "another";
+}
+
+/** An artist's kept listing, asking nothing; empty when none is kept. */
+export const keptRows = (id: string): readonly GroupRow[] => cache.get(id)?.rows ?? [];
+
+/**
+ * WHAT KIND EACH OF AN ARTIST'S ALBUMS IN THE LIBRARY IS (0.20.0, the Library's artist page, which
+ * splits them): by the album's matched release, else by its title in the artist's listing, where
+ * every album of that title is one kind. Only what the app already knows: nothing is asked for a
+ * page that is there to browse, and an album nothing is known of has no kind. By the copies' keys.
+ */
+export function libraryKinds(
+  keys: ReadonlySet<string>,
+  pools: readonly MediaIndexPools[],
+  rows: readonly GroupRow[],
+  kindOf: (copy: AlbumCopy) => AlbumKind | null = matchedKindOf,
+): Record<string, AlbumKind> {
+  const titled = new Map<string, AlbumKind | null>();
+  for (const r of rows) {
+    const core = albumCoreKey(r.title);
+    const had = titled.get(core);
+    titled.set(core, had === undefined || had === r.kind ? r.kind : null);
+  }
+  const kinds: Record<string, AlbumKind> = {};
+  for (const pool of pools)
+    for (const { copy, title } of pool.albums) {
+      if (!copy || !keys.has(copy.key) || kinds[copy.key]) continue;
+      const kind = kindOf(copy) ?? titled.get(albumCoreKey(title));
+      if (kind) kinds[copy.key] = kind;
+    }
+  return kinds;
 }
 
 /** The library's artist of `name` measured against the artist of `id` (libraryNameOf), their

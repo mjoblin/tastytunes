@@ -286,3 +286,34 @@ describe("new releases", () => {
     expect((await newReleases("most", deps()))!.out).toHaveLength(3);
   });
 });
+
+describe("one artist's own new releases", () => {
+  beforeEach(() => {
+    rmSync(join(dir, "cache"), { recursive: true, force: true });
+  });
+
+  it("are theirs alone, out in the last 30 days then coming, by their id where it is known", async () => {
+    const { releasesOfArtist } = await load();
+    const byId = await releasesOfArtist("Ivy Lane", id(1002), deps());
+    // record 2 is by the id and record 10 a credit it shares; record 4, the name by another id, isn't
+    expect(byId?.map((r) => [r.title, r.out, r.ep])).toEqual([
+      ["Record 2", true, true],
+      ["Record 10", false, false],
+    ]);
+    const byName = await releasesOfArtist("The Neon Collective", null, deps());
+    expect(byName?.map((r) => r.date)).toEqual(["2026-12-04", "2027-01-15"]);
+    expect(await releasesOfArtist("Nobody New", null, deps())).toEqual([]);
+    // the Library's two lists, asked once each, and nothing about the artist
+    expect(asked).toHaveLength(2);
+  });
+
+  it("leave out one the library has, and are undefined with nothing answered", async () => {
+    const { releasesOfArtist } = await load();
+    expect(
+      await releasesOfArtist("The Neon Collective", null, deps({ ask: down })),
+    ).toBeUndefined();
+    const own = pool([album("Record 1", "The Neon Collective", "2026")]);
+    const got = await releasesOfArtist("The Neon Collective", null, deps({ pools: () => [own] }));
+    expect(got?.map((r) => r.title)).toEqual(["Record 9"]);
+  });
+});
