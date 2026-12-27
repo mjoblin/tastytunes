@@ -91,6 +91,7 @@ import { artistIndex } from "../media/artistIndex";
 import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
+import { artistByAlbums } from "../lookups/libraryArtist";
 import { relatedTies } from "../lookups/relatedTies";
 import { setNotesReport } from "../lookups/lookupReport";
 import { demoHost } from "../servers/demoStreamer";
@@ -539,6 +540,8 @@ export function registerLookupsIpc(): void {
   handle(IPC.libraryArtistIs, async (_e, name: unknown, mbid: unknown) => {
     const id = idOf(mbid);
     if (typeof name !== "string" || !name.trim() || !id || !getSettings().artistInfo) return null;
+    // the library's own matched albums say so first, asking no one: their albums show at once
+    if (artistByAlbums(name)?.id === id) return "theirs";
     return libraryArtistIs(name, id, { pools: () => mediaIndex.pools() });
   });
   // WHAT KIND THEIR ALBUMS ARE (0.20.0, the Library's artist page, lookups/artistAlbums
@@ -732,9 +735,16 @@ function askReleases(
   );
 }
 
-/** The names of the artists in the libraries (the related artists' marks). */
+/** The names of the artists in the libraries (the related artists' marks): a server's own list of
+ *  them, and whoever its albums are by, since a drive may list none. */
 function libraryNames(): Set<string> {
-  return new Set(mediaIndex.pools().flatMap((p) => p.artists.map((a) => nameKey(a.title))));
+  return new Set(
+    mediaIndex
+      .pools()
+      .flatMap((p) => [...p.artists.map((a) => a.title), ...p.albums.map((a) => a.artist)])
+      .map(nameKey)
+      .filter(Boolean),
+  );
 }
 
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
