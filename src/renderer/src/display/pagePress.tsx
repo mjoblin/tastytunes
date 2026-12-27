@@ -122,8 +122,8 @@ const PRESS_HOLD_MS: Partial<Record<ButtonVerb, number>> = {
 export function Disc({
   verb,
   onPress,
-  active = false,
-  lit = active,
+  active,
+  lit = active ?? false,
   attrs,
   buttonRef,
   label,
@@ -134,7 +134,7 @@ export function Disc({
   /** What it asks of the app; or `onPress`, for a button that acts on the page (the queue). */
   verb?: ButtonVerb;
   onPress?(): void;
-  /** What it opens is open (the list's button, the moon's). */
+  /** What it opens is open (the list's button, the moon's), or what it turns on is on (shuffle's). */
   active?: boolean;
   /** Drawn lit: while open, and for the moon while the timer is armed too. */
   lit?: boolean;
@@ -154,7 +154,7 @@ export function Disc({
       {...attrs}
       data-page-verb={verb}
       aria-label={label}
-      aria-pressed={onPress ? active : undefined}
+      aria-pressed={onPress ? (active ?? false) : active}
       aria-busy={busy || undefined}
       disabled={disabled}
       onClick={() => (onPress ? onPress() : verb && press(verb))}

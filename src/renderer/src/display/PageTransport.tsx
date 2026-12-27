@@ -30,6 +30,7 @@ import {
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
 import { HeartBeside } from "./PageHeartDisc";
+import { PageModeDisc } from "./PageModeDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
 import { ListPanel, askListTab, listTabs, PresetsIcon } from "./PageList";
@@ -211,8 +212,7 @@ export function PageTransport({
   const faderSide = side === "left" ? "left" : "right";
   const sideVolume = useSideVolume(remote ?? false);
   const faderScreen = useFaderScreen(remote ?? false);
-  // kept to the bottom on a fader's screen: the volume at the left edge, play in the middle under
-  // the seek bar (BOTTOM_ROW)
+  // kept to the bottom on a fader's screen: the volume at the row's left edge (BOTTOM_ROW)
   const keptBottom = faderScreen && !sideVolume;
   // the sleep timer's sheet over the moon beside power in the corner, growing toward the middle
   const overSideAt = useSheetOverSide(moon, sleepOpen && faderScreen, "right");
@@ -230,8 +230,7 @@ export function PageTransport({
   const listFade = useFadePresence(queueOpen && listTabs(control).length > 0, { rise: true });
   // the keys, with the buttons hidden too; the arrows skip tracks only with nothing open over the
   // page (a sheet, the list, the sleep timer, the ring), where they are the open thing's (a skip
-  // under an open panel was a key meant for it)
-  // the arrows only with nothing over the page (display/layers; the scene panel, as ever, aside)
+  // under an open panel was a key meant for it; display/layers, the scene panel aside)
   const clear = layers.arrowsFree;
   useEffect(() => {
     if (!usable) return;
@@ -514,6 +513,7 @@ export function PageTransport({
                   )}
                 >
                   {!keptBottom && <HeartBeside />}
+                  <PageModeDisc mode="shuffle" can={can} place={keptBottom ? "columns" : "row"} />
                   <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
                     <SkipBack size={24} fill="currentColor" />
                   </Disc>
@@ -539,6 +539,7 @@ export function PageTransport({
                   <Disc verb="next" label="Next" size="side" disabled={!can.canNext}>
                     <SkipForward size={24} fill="currentColor" />
                   </Disc>
+                  <PageModeDisc mode="repeat" can={can} place={keptBottom ? "columns" : "row"} />
                   {!keptBottom && <HeartBeside room />}
                 </div>
                 {/* kept to the bottom, the third column has the room for it, the first the volume */}
