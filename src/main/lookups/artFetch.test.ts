@@ -349,6 +349,17 @@ describe("a held cover", () => {
     expect(sent).toBe(1);
   });
 
+  it("hands the window a cover of several MB, as a service sends one", async () => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(new Uint8Array(4_000_000), { headers: { "content-type": "image/jpeg" } }),
+      ),
+    );
+    holdPicture(cover, streamer);
+    const { fetchArtDataUrl } = await import("./artFetch");
+    expect((await fetchArtDataUrl(cover, streamer))?.dataUrl.length).toBeGreaterThan(5_000_000);
+  });
+
   it("keeps the last four", async () => {
     answers = [200];
     const ids = [1, 2, 3, 4, 5].map((n) => cover.replace("5:323", `5:${n}`));

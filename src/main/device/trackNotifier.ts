@@ -1,4 +1,5 @@
 import { BrowserWindow, Notification, nativeImage } from "electron";
+import { ART_MAX_BYTES } from "@shared/artUrl";
 import type { ZonePlayState } from "@shared/smoip";
 import { trackTitle } from "@shared/smoip";
 import { getSettings } from "../data/persist";
@@ -42,7 +43,7 @@ export class TrackNotifier {
         // unbounded body)
         const got = md?.art_url
           ? await fetchPicture(md.art_url, artHostTrust(this.host()), {
-              maxBytes: 3_000_000,
+              maxBytes: ART_MAX_BYTES,
               timeoutMs: 2000,
               logged: true,
             })

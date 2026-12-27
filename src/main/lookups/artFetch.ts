@@ -2,6 +2,7 @@ import { knownServerHost, serversListed } from "../media/upnpBrowser";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { allowed, localOnly, streamerCommand } from "./fetchGuard";
 import { askPaused, pauseOfUrl } from "./servicePause";
+import { ART_MAX_BYTES } from "@shared/artUrl";
 import { mediaType } from "@shared/keys";
 import { pictureType } from "@shared/pictureType";
 
@@ -179,7 +180,7 @@ const HELD_MAX = 4;
 export const HOLD_RETRY_MS = [700, 1_500, 2_500, 4_000, 5_000, 6_000] as const;
 /** How long after its first refusal a held cover is waited for by whoever would show it. */
 export const HOLD_WAIT_MS = 3_000;
-const HOLD_LIMITS: PictureLimits = { maxBytes: 16 * 1024 * 1024, timeoutMs: 8_000, logged: false };
+const HOLD_LIMITS: PictureLimits = { maxBytes: ART_MAX_BYTES, timeoutMs: 8_000, logged: false };
 interface Held {
   answer: Promise<Picture | null>;
   /** Settles HOLD_WAIT_MS after the streamer first refused it; never while it hasn't. */
@@ -391,13 +392,13 @@ async function fetchHops(
   return miss("other");
 }
 
-/** The renderer's ask: a picture as a data URL, small and quick, a scan given its own time. */
+/** The renderer's ask: a picture as a data URL, quick, a scan given its own time. */
 export async function fetchArtDataUrl(
   raw: string,
   trusted: (hostname: string) => boolean,
 ): Promise<{ dataUrl: string } | null> {
   const got = await fetchPicture(raw, trusted, {
-    maxBytes: 3_000_000,
+    maxBytes: ART_MAX_BYTES,
     timeoutMs: pictureTimeMs(raw, 5000),
     logged: true,
   });

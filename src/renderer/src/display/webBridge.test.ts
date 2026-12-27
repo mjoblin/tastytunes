@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ART_MAX_BYTES } from "@shared/artUrl";
 import { NOT_PLAYING } from "@shared/pageReads";
-import { ART_MAX_BYTES, READ_BUSY_WAITS_MS, pageArt, pageRead, webBridge } from "./webBridge";
+import { READ_BUSY_WAITS_MS, pageArt, pageRead, webBridge } from "./webBridge";
 
 const ID = "/art/0123456789abcdef01234567";
 
@@ -40,6 +41,11 @@ describe("the page's cover, for the scenes' colors", () => {
     expect(asked).toEqual([
       `/api/picture?u=${encodeURIComponent("http://10.0.0.5:9790/aa/1/cover.jpg")}`,
     ]);
+  });
+
+  it("takes a cover of several MB, as a service sends one", async () => {
+    serve(new Uint8Array(4_000_000), "image/jpeg");
+    expect((await pageArt(ID))?.dataUrl.length).toBeGreaterThan(5_000_000);
   });
 
   it("refuses what isn't a picture, and a picture past the window's cap", async () => {

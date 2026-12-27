@@ -1,3 +1,4 @@
+import { ART_MAX_BYTES } from "@shared/artUrl";
 import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
 import { NOT_PLAYING, PAGE_READS } from "@shared/pageReads";
 import type {
@@ -31,8 +32,6 @@ const LISTS = new Set([
   "mediaSearchAll",
 ]);
 
-/** The largest picture handed back as a data URL: the window's own cap (main/lookups/artFetch). */
-export const ART_MAX_BYTES = 3_000_000;
 /** The only pictures a page asks for: the server's own, by the id it handed out. */
 const OWN_ART = /^\/art\/[0-9a-f]{24}$/;
 
