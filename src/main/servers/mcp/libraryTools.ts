@@ -41,13 +41,13 @@ import {
 import { audioAnalysisGet, albumDrMap, audioStatsMany } from "../../lookups/audioAnalysis";
 import { playStatsFromRecord } from "../../data/playStats";
 import { getSettings } from "../../data/persist";
+import { listServers } from "../../media/serverListing";
 import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
 import { playAlbum } from "../../media/albumPlay";
 import {
   searchServer as librarySearch,
   status as indexStatus,
   pools as indexPools,
-  ensureFresh as indexEnsureFresh,
   rebuild as indexRebuild,
 } from "../../media/mediaIndex";
 import {
@@ -156,11 +156,9 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
     list_media_servers: defineTool({
       handler: async () => {
         const s = ctx.connected();
-        const servers = await refreshServers(s.connection.host);
-        // same freshness semantics as the app's Library screen: listing
-        // servers nudges Tier A index builds in the background (gated on
-        // the user's auto-index setting inside ensureFresh)
-        indexEnsureFresh(s.connection.host, servers);
+        // the app's own listing, as its Library screen makes: Tier A index builds are nudged in
+        // the background (gated on the user's auto-index setting)
+        const servers = await listServers(s.connection.host);
         const stats = new Map(indexStatus().map((x) => [x.udn, x]));
         return ok(
           servers.map((x) => {

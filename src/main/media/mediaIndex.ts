@@ -137,6 +137,12 @@ export const serverKnown = (udn: string): MediaServerInfo | null => known.get(ud
 /** The servers in the streamer's last whole list (ensureFresh): an index whose server isn't is
  *  gone, and can be removed (null until the first list, so nothing reads as gone at launch). */
 let listed: Set<string> | null = null;
+/** The servers missing from that list: one with an index kept, or one listed earlier this session. */
+export const unlistedServers = (): string[] => {
+  const last = listed;
+  if (!last) return [];
+  return [...new Set([...indexes.keys(), ...known.keys()])].filter((udn) => !last.has(udn));
+};
 const building = new Set<string>();
 /** The build under way per server, so a second asker waits for the same walk. */
 const inflight = new Map<string, Promise<void>>();

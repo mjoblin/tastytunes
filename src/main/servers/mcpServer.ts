@@ -35,8 +35,8 @@ import type { DeviceManager } from "../device/deviceManager";
 import { ensureMcpToken, getSettings, updateSettings } from "../data/persist";
 import { getSecret } from "../data/secrets";
 
-import { refreshServers } from "../media/upnpBrowser";
-import { pools as indexPools, ensureFresh as indexEnsureFresh } from "../media/mediaIndex";
+import { listServers } from "../media/serverListing";
+import { pools as indexPools } from "../media/mediaIndex";
 import {
   type ConnectedSnapshot,
   type ResumeOffer,
@@ -594,9 +594,7 @@ export class McpBridge {
       return "No library index is ready yet, and the streamer is not connected (the server list comes from it) — connect, or the user can build one in Settings › Libraries.";
     }
     const host = snap.connection.host;
-    void refreshServers(host)
-      .then((servers) => indexEnsureFresh(host, servers))
-      .catch(() => {});
+    void listServers(host).catch(() => {});
     return "No library index is ready yet — a build has been started (searchable servers index themselves in seconds; a Browse-only server needs rebuild_library_index). Ask again in a moment, or check list_media_servers.";
   }
 

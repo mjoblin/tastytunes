@@ -18,19 +18,16 @@ import { actOnFavorite } from "../media/favoriteAct";
 import * as mediaIndex from "../media/mediaIndex";
 import { lookupMediaInfo } from "../media/mediaInfo";
 import { listRecentCandidates } from "../media/recentList";
+import { listServers } from "../media/serverListing";
 import { browse as mediaBrowse, presetSave, refreshServers } from "../media/upnpBrowser";
 import { handle } from "../app/guard";
 
 /** The media browser: servers, the indexes, browse, search, queueing, presets from the library, content resolve and the info lookups. (Split out of index.ts's registerIpc in the 0.11.0 sweep.) */
 export function registerMediaIpc(): void {
   // Media browser — every call needs the connected streamer's host.
-  handle(IPC.mediaServers, async () => {
-    const servers = await refreshServers(streamerHost());
-    // Fire-and-forget freshness: Tier A indexes build/rebuild in the
-    // background whenever the Library lists servers; statuses push as they go.
-    mediaIndex.ensureFresh(streamerHost(), servers);
-    return servers;
-  });
+  // the indexes build or rebuild behind the answer whenever the Library lists servers; their
+  // statuses push as they go
+  handle(IPC.mediaServers, () => listServers(streamerHost()));
   handle(IPC.mediaIndexRebuild, async (_e, serverUdn: string) => {
     const servers = await refreshServers(streamerHost());
     const server = servers.find((x) => x.udn === serverUdn);

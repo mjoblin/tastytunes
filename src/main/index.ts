@@ -58,7 +58,8 @@ import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
 import * as mediaIndex from "./media/mediaIndex";
-import { deviceLaneReset, refreshServers } from "./media/upnpBrowser";
+import { initServerListing, listServersAnew } from "./media/serverListing";
+import { deviceLaneReset } from "./media/upnpBrowser";
 import { demoHost, stopDemoStreamer } from "./servers/demoStreamer";
 
 // The main process's lifecycle: the single-instance lock, startup in whenReady, the device's
@@ -183,9 +184,7 @@ if (!gotLock) {
           // the device announced itself: its media server's cool-off ends and the
           // listing memo drops, so this session's first listing is a fresh one
           deviceLaneReset();
-          void refreshServers(host)
-            .then((servers) => mediaIndex.ensureFresh(host, servers))
-            .catch(() => {});
+          listServersAnew(host);
         }
       };
       // and every preset recall the app sends, the same preset again included (app/nowPlaying)
@@ -195,6 +194,10 @@ if (!gotLock) {
       // icon up, a step that throws costs itself, never the steps after it
       lateStep("the agents' server", () => mcpBridge.sync(getSettings()));
       lateStep("Second screen", () => void syncDisplay(getSettings()));
+      initServerListing({
+        host: connectedHost,
+        tell: (servers) => deviceManager.setMediaServers(servers),
+      });
       lateStep("connecting", () => deviceManager.startup());
       // tastytunes:// URLs, those that arrived before ready first (app/urlInbox)
       lateStep("links", () => serveUrlActions());

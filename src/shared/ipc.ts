@@ -250,6 +250,8 @@ export type PushMessage =
   | { kind: "displayScreens"; screens: DisplayScreens }
   | { kind: "scheduleMissed"; missed: MissedSchedule | null }
   | { kind: "mediaIndex"; statuses: MediaIndexStatus[] }
+  /** The media servers each time the app lists them (main/media/serverListing); windows only. */
+  | { kind: "mediaServers"; servers: MediaServerInfo[] }
   /** A menu command; `delivery` marks the copies of one click sent to a window still loading
    *  (main/app/windows), which applies it once. */
   | { kind: "menu"; command: MenuCommand; delivery?: number }

@@ -11,6 +11,7 @@ import {
   type LogEntry,
   type McpStatus,
   type MediaIndexStatus,
+  type MediaServerInfo,
   type MissedSchedule,
   type SleepTimer,
   FRAME_RING_SIZE,
@@ -1131,6 +1132,11 @@ export class DeviceManager {
   setMediaIndex(statuses: MediaIndexStatus[]): void {
     this.mediaIndexStatuses = statuses;
     this.push({ kind: "mediaIndex", statuses });
+  }
+
+  /** The media servers as they are listed (media/serverListing), said to the windows. */
+  setMediaServers(servers: MediaServerInfo[]): void {
+    this.push({ kind: "mediaServers", servers });
   }
 
   /**

@@ -19,6 +19,7 @@ import type {
   LogEntry,
   McpStatus,
   MediaIndexStatus,
+  MediaServerInfo,
   MissedSchedule,
   NetRequestEntry,
   UpdateState,
@@ -466,6 +467,8 @@ interface TTState {
   missedSchedule: MissedSchedule | null;
   /** Local media-index state per known server (Settings + Library UI). */
   mediaIndex: MediaIndexStatus[];
+  /** The media servers as main last listed them (null until it has). */
+  mediaServers: MediaServerInfo[] | null;
   /** Self-update consent-flow state, mirrored from the main process. */
   update: UpdateState | null;
   /** One-shot deep link into a Settings tab (e.g. the nav update dot →
@@ -816,6 +819,7 @@ export const useStore = create<TTState>((set, get) => ({
   displayScreens: null,
   missedSchedule: null,
   mediaIndex: [],
+  mediaServers: null,
   update: null,
   settingsJump: null,
   jumpToSettingsTab: (tab) => {
@@ -1322,6 +1326,8 @@ export const useStore = create<TTState>((set, get) => ({
           return { missedSchedule: msg.missed };
         case "mediaIndex":
           return { mediaIndex: msg.statuses };
+        case "mediaServers":
+          return { mediaServers: msg.servers };
         case "updateState":
           return { update: msg.state.phase === "idle" ? null : msg.state };
         case "netRequest": {
