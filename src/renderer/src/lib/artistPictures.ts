@@ -54,7 +54,8 @@ function flush(): void {
         const k = nameKey(n);
         if ((failures.get(k) ?? 0) >= 1) {
           failures.delete(k);
-          cache.set(k, null);
+          // a picture asked again (refreshArtistPicture) stays the one it was
+          if (!cache.has(k)) cache.set(k, null);
         } else {
           failures.set(k, 1);
           again.push(n);
@@ -62,7 +63,8 @@ function flush(): void {
       }
       if (again.length)
         setTimeout(() => {
-          for (const n of again) if (!cache.has(nameKey(n))) pending.set(nameKey(n), n);
+          // (one answered since by another ask has no failure left)
+          for (const n of again) if (failures.has(nameKey(n))) pending.set(nameKey(n), n);
           flushTimer ??= setTimeout(flush, 0);
         }, RETRY_MS);
       emit();
@@ -79,11 +81,16 @@ function want(name: string): void {
 }
 
 /** Main knows more now (the artist page's lookup found a photo, a picture was chosen or reset):
- *  every row showing the artist asks again, and takes main's answer (a real server picture still
- *  outranks the photo), and the window's chosen pictures are read again. */
+ *  the artist is asked for again, every row showing them takes main's answer as it lands (a real
+ *  server picture still outranks the photo), and the window's chosen pictures are read again. The
+ *  picture had stands until then: let go as the ask began, it gave way to an empty box, then the
+ *  new one (0.20.0). */
 export function refreshArtistPicture(name: string): void {
-  cache.delete(nameKey(name));
-  emit();
+  const k = nameKey(name);
+  if (k) {
+    pending.set(k, name);
+    flushTimer ??= setTimeout(flush, 0);
+  }
   loadArtistChoices();
 }
 
