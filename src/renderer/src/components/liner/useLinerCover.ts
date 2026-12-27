@@ -24,9 +24,11 @@ const SLEEVE_PX = 240;
  * played, the subject's.
  *
  * WHOSE IT IS (0.20.0, `of`, for LinerPicture): the last cover is held until the next has decoded only
- * while the music moves on from one track to the next, as the hero's is, or while the album is the same
- * one by another address (held, then played). Turned to another album or track, nothing of the last
- * one's is held: its cover had stood under the new name for as long as the new one took to come. An
+ * while the music moves on from one track to the next, as the hero's is. Turned to another album or
+ * track, nothing of the last one's is held: its cover had stood under the new name for as long as the
+ * new one took to come. AN ALBUM HELD AND THEN PLAYED KEEPS THE COVER IT HAS until the music moves on to
+ * another: what plays names its new song a beat before its picture, and the last song's cover had come
+ * and gone on the page of an album that never changed. An
  * album or a track held asks for its cover at the size it is drawn, which the card pressed has as a
  * rule already brought (main/lookups/artThumbs makes every size from one fetch), not for the whole
  * picture; a second screen's sleeve can be a phone's whole width, so there the whole one follows.
@@ -42,23 +44,28 @@ export function useLinerCover(
   const heroQuery = playingQuery(meta);
   const playingArt = useRadioCover(meta, useBestArt(meta.artUrl, heroQuery, queueSourceActive));
   const { playing } = subject;
-  const album = albumIdentity(subject, copy);
-  const key = album?.key ?? `title:${nameKey(subject.title)}`;
-  const [turned, setTurned] = useState({ key, album, playing, of: 0 });
-  let of = turned.of;
-  // settled as it is drawn, so no frame of the new page has the last one's
-  if (turned.key !== key || turned.playing !== playing) {
-    if (!(turned.playing && playing) && !sameAlbum(turned.album, album)) of++;
-    setTurned({ key, album, playing, of });
-  }
   const held = subject.held != null;
-  const art = playing ? playingArt : subject.artUrl;
+  const page = onDisplayPage();
   // on a second screen, a library picture comes through the app's display server (lib/artSrc), as
   // every other cover there does: the library's own address may not be one the tablet can reach
-  const src = onDisplayPage() ? artSrc(art, 480) : held ? artSrc(art, SLEEVE_PX) : art;
+  const heldArt = held ? artSrc(subject.artUrl, page ? 480 : SLEEVE_PX) : null;
+  const album = albumIdentity(subject, copy);
+  const key = album?.key ?? `title:${nameKey(subject.title)}`;
+  const [turned, setTurned] = useState({ key, album, playing, of: 0, heldArt });
+  let of = turned.of;
+  let own = heldArt ?? turned.heldArt;
+  // settled as it is drawn, so no frame of the new page has the last one's
+  if (turned.key !== key || turned.playing !== playing) {
+    const same = sameAlbum(turned.album, album);
+    if (!same) own = heldArt;
+    if (!same && !(turned.playing && playing)) of++;
+    setTurned({ key, album, playing, of, heldArt: own });
+  }
+  const art = playing ? playingArt : subject.artUrl;
+  const src = own ?? (page ? artSrc(art, 480) : art);
   return {
     of,
     src: useDecodedArt(src, undefined, of).art,
-    small: held ? artSrc(art, ROW_PX) : null,
+    small: held ? artSrc(subject.artUrl, ROW_PX) : null,
   };
 }
