@@ -13,7 +13,7 @@ export function AwakeSetting({ how }: { how: AwakeHow | null }): React.JSX.Eleme
   const [on, setOn] = useKeepAwakeSetting();
   const now = awakeWords(on, how, touchScreen());
   return (
-    <div data-page-awake-setting className="border-t border-edge text-[14px] text-dim">
+    <div data-page-awake-setting className="@container border-t border-edge text-[14px] text-dim">
       <SettingLine
         touch
         label="Screen"

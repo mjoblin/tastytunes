@@ -61,6 +61,9 @@ let artistsMem: {
   /** An artist to scroll into a comfortable spot on the next render (set by
    *  focusArtistsLens; consumed once). */
   reveal: string | null;
+  /** An artist opened by the cards, or by a link that landed there, since the columns last
+   *  showed: they open on that row, not the spot from before. */
+  unseen: string | null;
   /** The narrow view's two columns (0.16.0-rc.8): Artists and Albums, or Albums and Tracks, kept
    *  like the rest so a trip to an artist's page and back returns to the same level. */
   pair: "artists" | "tracks";
@@ -70,6 +73,7 @@ let artistsMem: {
   filter: "",
   scroll: { artists: 0, albums: 0, tracks: 0, cards: 0 },
   reveal: null,
+  unseen: null,
   pair: "artists",
 };
 
@@ -86,6 +90,7 @@ export function focusArtistsLens(name: string): void {
     artist: key,
     album: same ? artistsMem.album : null,
     reveal: key,
+    unseen: key,
     pair: same ? artistsMem.pair : "artists",
   };
 }
@@ -394,6 +399,9 @@ export function ArtistsLens({
   });
   // Restore each column's remembered spot once, after first paint.
   useEffect(() => {
+    // (the cards have no columns, and reveal on their own)
+    if (!artistsColRef.current) return;
+    artistsMem.reveal ??= artistsMem.unseen;
     requestAnimationFrame(() => {
       // the artists column defers to a pending reveal (below): under
       // StrictMode's double mount a second restore used to land AFTER the
@@ -418,7 +426,7 @@ export function ArtistsLens({
       // (StrictMode) schedules the same landing again, harmlessly
       if (artistsMem.reveal !== key) return;
       artistsMem.scroll.artists = scrollColTo(at, REVEAL_PAD);
-      artistsMem.reveal = null;
+      artistsMem.reveal = artistsMem.unseen = null;
     });
     // a reveal is asked once and lands when the list it names has rendered; the window's
     // geometry (scrollColTo) is read at that moment, never a reason to land again
@@ -802,6 +810,12 @@ export function ArtistsLens({
                         if (!(narrow && pair === "artists" && selected))
                           setMem({ album: selected ? null : nodeKey(alb) });
                         slideTo("tracks");
+                      }}
+                      // right-click = the ⋯, as on the artist's row and the tracks'
+                      onContextMenu={(e) => {
+                        if (!isAlbumClass(alb.upnpClass)) return;
+                        e.preventDefault();
+                        actions.openMenu(alb, e);
                       }}
                       onPointerDown={(e) => {
                         if ((e.target as HTMLElement).closest("button")) return;

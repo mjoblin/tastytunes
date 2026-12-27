@@ -246,7 +246,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
   const openLinerNotes = useStore((s) => s.openLinerNotes);
   const control = useControl();
   const [locked] = useLocked();
-  const library = useLibraryFound(words, FOUND_MAX);
+  const { found: library, of } = useLibraryFound(words, FOUND_MAX);
   const presets = (!locked && control.presets) || NO_ROWS;
   const favorites = (!locked && control.favorites) || NO_ROWS;
   const playlists = (!locked && control.playlists) || NO_ROWS;
@@ -268,7 +268,8 @@ function Found({ words }: { words: string }): React.JSX.Element {
       foundFavorites.length +
       (stations?.length ?? 0) >
     0;
-  if (!any && library && !asking && !unreached) return <Quiet>Nothing found for “{words}”.</Quiet>;
+  if (!any && library && of === words.trim() && !asking && !unreached)
+    return <Quiet>Nothing found for “{words}”.</Quiet>;
   return (
     <div data-page-search-found>
       <Group

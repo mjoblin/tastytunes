@@ -102,6 +102,10 @@ export function LinerNotesScreen(): React.JSX.Element {
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
+  // the Gallery is no spot: a tab chosen from it starts at its top, as one chosen from any other does
+  useEffect(() => {
+    if (tab === "gallery") lastSpot = null;
+  }, [tab]);
   // [ and ] step through the tabs, as a reader turns pages
   useEffect(
     () =>

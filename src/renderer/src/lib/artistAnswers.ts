@@ -2,7 +2,7 @@ import { isUnanswered, type ArtistInfo, type NotesUnanswered } from "@shared/mod
 import { tt } from "@/api";
 import { Lru } from "@/lib/lru";
 import { askOnce, wentUnanswered } from "@/lib/askAgain";
-import { recall } from "@/lib/rememberedAnswers";
+import { hadNothing, recall } from "@/lib/rememberedAnswers";
 
 /**
  * AN ARTIST'S NOTES AS ASKED (0.18.0): one ask of main shared by every view of an artist, and kept
@@ -31,6 +31,9 @@ export const artistKey = (name: string, mbid: string | null | undefined): string
 
 /** The notes had before for an artist, asking nothing. */
 export const artistHad = (key: string): ArtistInfo | undefined => recall<ArtistInfo>(KIND, key);
+
+/** Whether there was nothing on record the last time an artist was asked about. */
+export const artistUnknown = (key: string): boolean => hadNothing(KIND, key);
 
 /** Whether MusicBrainz didn't answer the last time an artist was asked about (lib/askAgain). */
 export const artistUnanswered = (key: string): boolean => wentUnanswered(KIND, key);

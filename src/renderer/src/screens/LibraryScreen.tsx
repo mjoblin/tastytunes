@@ -229,13 +229,15 @@ export function LibraryScreen(): React.JSX.Element {
   // scroll memory records only for that node, so a fresh mount (scroller at
   // 0, listing not yet fetched) can't clobber a remembered spot.
   const loadedKey = useRef<string | null>(null);
+  /** The node `nodes` are of: a level just opened draws once before its listing is asked for. */
+  const [listedFor, setListedFor] = useState<string | null>(null);
   const pendingScroll = useRef<number | null>(null);
   /** The track a destination asked to land on (LibraryTarget.track and its id and length). */
   const pendingTrack = useRef<LandingTrack | null>(null);
   const atRoot = serverUdn == null;
 
   // what the indexes offer: the doors' state, cross-server search (useIndexDoors)
-  const { readyIndexes, crossAvailable, crossPending } = useIndexDoors();
+  const { readyIndexes, buildingCount, crossAvailable, crossPending } = useIndexDoors();
   // a library off the network with its index kept: the empty state names it (below)
   const awayNames = useAwayLibraries();
   const [lens, setLens] = useState<Lens | null>(null);
@@ -253,6 +255,12 @@ export function LibraryScreen(): React.JSX.Element {
   const tailNode = path.at(-1)?.node;
   const arrived = tailNode != null && standIns.has(tailNode);
   const lensPools = useIndexPools(lens != null || tailVol != null || arrived);
+  // no library to show for a moment (its index is being built again, or the one just built is on
+  // its way here): the views wait and come back where they were, never saying nothing matches
+  const readingIndex =
+    lensPools == null ||
+    (lensPools.every((g) => g.albums.length === 0 && g.tracks.length === 0) &&
+      (buildingCount > 0 || readyIndexes.some((x) => x.albums + x.tracks > 0)));
   // a server's album cards take the format line too (0.14.0: every album card,
   // behind the same switch): the index's tracks give each its format, asked only while shown
   const formatLine = useStore((s) => s.settings.albumCardFormat);
@@ -316,6 +324,7 @@ export function LibraryScreen(): React.JSX.Element {
     if (!serverUdn) {
       setNodes([]);
       setState("ready");
+      setListedFor(nodeKey(null, path));
       // THE ROOT KEEPS ITS OWN SPOT (2026-10-11, found checking the sweep): it records as it
       // scrolls and comes back to it like every other level; it never did (no loadedKey), so
       // the page stayed wherever the level before it was. The front door clears the spot
@@ -346,6 +355,7 @@ export function LibraryScreen(): React.JSX.Element {
         if (stale) return;
         setNodes(stripFurniture(list));
         setState("ready");
+        setListedFor(nodeKey(serverUdn, path));
         loadedKey.current = nodeKey(serverUdn, path);
         // applied by the layout effect below, AFTER these rows commit — a rAF
         // here could run against the previous listing and clamp to 0
@@ -396,6 +406,7 @@ export function LibraryScreen(): React.JSX.Element {
     searchLate,
     readyIndexes,
     lensPools,
+    readingIndex,
     showNotice,
   });
   /** Bring the search back exactly as it was left (no refetch). */
@@ -1224,6 +1235,7 @@ export function LibraryScreen(): React.JSX.Element {
           // another screen UNMOUNTS this one, and the album you were halfway
           // down came back at the top.
           if (artistPage && atRoot && !searchMode) {
+            if (readingIndex) return;
             artistPageScroll.set(artistPage.toLowerCase(), e.currentTarget.scrollTop);
             return;
           }
@@ -1282,7 +1294,7 @@ export function LibraryScreen(): React.JSX.Element {
           !searchMode &&
           lens != null &&
           lens !== "releases" &&
-          (lensPools == null ? (
+          (readingIndex ? (
             <div className="text-[13px] text-dim pt-4 motion-safe:animate-pulse">
               Reading the library index…
             </div>
@@ -1299,6 +1311,7 @@ export function LibraryScreen(): React.JSX.Element {
             <ArtistPage
               name={artistPage}
               pools={lensPools}
+              building={buildingCount > 0}
               actions={lensActions}
               cards={artistPageCards}
               cardSize={presetCardSize}
@@ -1418,11 +1431,15 @@ export function LibraryScreen(): React.JSX.Element {
               No results for “{crossState.query}”
             </div>
           )}
-        {!searchMode && !atRoot && state === "ready" && shown.length === 0 && (
-          <div className="text-[15px] text-faint pt-4 px-1">
-            {effFilter ? `No matches for “${effFilter}”` : "Nothing here"}
-          </div>
-        )}
+        {!searchMode &&
+          !atRoot &&
+          state === "ready" &&
+          listedFor === nodeKey(serverUdn, path) &&
+          shown.length === 0 && (
+            <div className="text-[15px] text-faint pt-4 px-1">
+              {effFilter ? `No matches for “${effFilter}”` : "Nothing here"}
+            </div>
+          )}
 
         {!atRoot && state === "ready" && containers.length > 0 && !searchMode && (
           <LibraryFolders

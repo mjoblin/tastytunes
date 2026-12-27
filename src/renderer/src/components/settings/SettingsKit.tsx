@@ -161,9 +161,9 @@ export function SettingRow({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between gap-6">
-      {/* the words give way in a narrow window, never the control */}
-      <div className="min-w-32">
+    // in the narrowest window the control goes under the words, never past the card's edge
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0 flex-1 basis-52">
         <div className="text-[13.5px]">{label}</div>
         <div className="text-[11.5px] text-faint max-w-sm">{hint}</div>
       </div>

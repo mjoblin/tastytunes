@@ -12,9 +12,13 @@ const AGAIN_MS = 3_000;
 /**
  * WHAT TYPED WORDS FIND IN THE LIBRARY (shared/libraryFind), `max` of each kind: found here in the
  * window, which holds every library, and by the app for a second screen, which doesn't (0.20.0). The
- * last answer stands while the next is on its way; null until there is one.
+ * last answer stands while the next is on its way (`of` is the words it answers), and
+ * goes with the words, so a new search never starts on the last one's; null until there is one.
  */
-export function useLibraryFound(typed: string, max = 5): LibraryFound | null {
+export function useLibraryFound(
+  typed: string,
+  max = 5,
+): { found: LibraryFound | null; of: string | null } {
   const words = typed.trim();
   const pools = useIndexPools(words.length > 0);
   const inWindow = useMemo(
@@ -22,15 +26,19 @@ export function useLibraryFound(typed: string, max = 5): LibraryFound | null {
     [pools, words, max],
   );
   const page = pageShelves();
-  const [got, setGot] = useState<LibraryFound | null>(null);
+  const [got, setGot] = useState<{ words: string; found: LibraryFound } | null>(null);
   useEffect(() => {
-    if (!page || !words) return;
+    if (!page) return;
+    if (!words) {
+      setGot(null);
+      return;
+    }
     let stale = false;
     let t: ReturnType<typeof setTimeout>;
     const ask = (): void => {
       page.reads.libraryFind(words, max).then(
         (found) => {
-          if (!stale) setGot(found);
+          if (!stale) setGot({ words, found });
         },
         () => {
           if (!stale) t = setTimeout(ask, AGAIN_MS);
@@ -43,6 +51,7 @@ export function useLibraryFound(typed: string, max = 5): LibraryFound | null {
       clearTimeout(t);
     };
   }, [page, words, max]);
-  if (!words) return NOTHING;
-  return page ? got : inWindow;
+  if (!words) return { found: NOTHING, of: words };
+  if (!page) return { found: inWindow, of: words };
+  return { found: got?.found ?? null, of: got?.words ?? null };
 }

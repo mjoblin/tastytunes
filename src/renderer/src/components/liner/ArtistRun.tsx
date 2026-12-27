@@ -200,12 +200,15 @@ export function Covers({
   playing,
   kindNamed,
   shelved = false,
+  eased = true,
   onOpen,
 }: {
   albums: readonly ArtistAlbum[];
   playing: string | null;
   /** On the library's own shelf (ArtistShelf), whose heading says they are its: not said again. */
   shelved?: boolean;
+  /** Each cover eases in as it lands; false where they stood a moment ago. */
+  eased?: boolean;
   /** An album's kind, where it is to be named. */
   kindNamed?: (a: ArtistAlbum) => string | null;
   onOpen(a: ArtistAlbum): void;
@@ -220,7 +223,7 @@ export function Covers({
         return (
           <li
             key={cellKey(a)}
-            className="liner-arrive flex flex-col gap-1.5 min-w-0"
+            className={cx(eased && "liner-arrive", "flex flex-col gap-1.5 min-w-0")}
             data-liner-run-album={shelved ? undefined : a.title}
             data-owned={owned || undefined}
             data-playing={lit || undefined}

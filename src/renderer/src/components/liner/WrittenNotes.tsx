@@ -436,6 +436,7 @@ export function TheArtist({
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
   const byId = mbid ? { id: mbid, image: info?.image ?? null, theirs: sure } : null;
+  const portraitNotes = { asking: status === "loading", image: info?.image ?? null };
   // their name at once, the line under it while what is known of them is asked (Arriving), and the
   // albums that need no waiting for; the same parts in the same places as below, so what is drawn
   // here stays as the rest lands
@@ -443,7 +444,7 @@ export function TheArtist({
     return (
       <Part data-liner-artist-asking>
         <div className={LINER_LEAF}>
-          <ArtistPortrait name={name} byId={byId} />
+          <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
           <div className="flex flex-col gap-3 min-w-0">
             <div className={LINER_TITLE}>{name}</div>
             {unanswered ?? <AskingLine key={name} />}
@@ -472,7 +473,7 @@ export function TheArtist({
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
           of them beside it */}
       <div className={LINER_LEAF}>
-        <ArtistPortrait name={name} byId={byId} />
+        <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
         <div className="flex flex-col gap-3 min-w-0">
           <ArtistNotesText
             info={info}

@@ -250,6 +250,7 @@ export function usePressLine(): [string | null, Say] {
 /** MUTE (0.18.0): the speaker before the minus, lit while muted (the level dims beside it), as the
  *  window's playback bar has it; it sends mute or unmute for what it shows, never a toggle. */
 export function MuteDisc({ muted, size }: { muted: boolean; size: DiscSize }): React.JSX.Element {
+  const sign = size === "bar" ? 18 : 22;
   return (
     <Disc
       verb={muted ? "unmute" : "mute"}
@@ -258,7 +259,7 @@ export function MuteDisc({ muted, size }: { muted: boolean; size: DiscSize }): R
       lit={muted}
       attrs={{ "data-page-mute": muted ? "on" : "off" }}
     >
-      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
+      {muted ? <VolumeX size={sign} /> : <Volume2 size={sign} />}
     </Disc>
   );
 }

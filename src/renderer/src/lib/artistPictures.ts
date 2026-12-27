@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore, useState } from "react";
 import type { ChosenPicture, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -92,6 +92,26 @@ export function refreshArtistPicture(name: string): void {
     flushTimer ??= setTimeout(flush, 0);
   }
   loadArtistChoices();
+}
+
+/** How long a page waits for the lookup that may bring an artist's photo (MusicBrainz takes one
+ *  request a second), rather than draw one of their covers and swap it a moment later. */
+const LOOKUP_WAIT_MS = 6000;
+
+/** THE PHOTO A PAGE'S OWN LOOKUP BRINGS (the artist's page in the Library, Liner Notes' Artist
+ *  tab): main learns of it there, so every row showing the artist asks again; and whether the page
+ *  still waits for it before settling on a cover. */
+export function usePhotoLookup(name: string, looking: boolean, photo: string | null): boolean {
+  const [waitedOut, setWaitedOut] = useState<string | null>(null);
+  useEffect(() => {
+    if (!looking) return;
+    const t = setTimeout(() => setWaitedOut(name), LOOKUP_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [looking, name]);
+  useEffect(() => {
+    if (photo) refreshArtistPicture(name);
+  }, [photo, name]);
+  return looking && waitedOut !== name;
 }
 
 // ------------------------------------------------------------------ chosen pictures

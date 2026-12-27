@@ -199,6 +199,10 @@
 .band-peek {
   animation: art-fade-in 0.12s ease 0.45s both;
 }
+/* what is said only of a wait that lasts (LinerFind's "Reading your library") */
+.late-in {
+  animation: art-fade-in 0.12s ease 0.3s both;
+}
 /* the album page's compact bar arriving in its trail (AlbumHeader's AlbumCompactVerbs) */
 .compact-in {
   animation: art-fade-in 0.15s ease-out;
@@ -2066,11 +2070,12 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-page-panel-open] :is([data-page-transport-next], [data-page-seek]) {
     display: none;
   }
-  /* and the list rises over the top buttons, which step back while it is open */
+  /* and the list rises over the top buttons, which step back while it is open, or the sleep
+     sheet, whose X stood under one of them */
   .display-page [data-page-list] {
     top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
   }
-  .display-page:has([data-page-queue])
+  .display-page:has([data-page-queue], [data-page-sleep-sheet])
     :is([data-page-liner-buttons], [data-page-fullscreen], [data-page-scene-button]) {
     opacity: 0;
     pointer-events: none;

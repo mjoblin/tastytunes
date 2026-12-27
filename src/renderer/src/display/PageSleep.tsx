@@ -121,6 +121,7 @@ export function SleepSheet({
   open,
   faded,
   onClose,
+  onChosen,
   onRefused,
 }: {
   sleep: DisplaySleep;
@@ -130,7 +131,10 @@ export function SleepSheet({
   at: { left: number; width: number } | null;
   open: boolean;
   faded: string;
+  /** Closed without a choice. */
   onClose(): void;
+  /** A choice made: closed too, its moon left in sight. */
+  onChosen(): void;
   /** A choice the app didn't do, in words. */
   onRefused(text: string): void;
 }): React.JSX.Element {
@@ -156,7 +160,7 @@ export function SleepSheet({
       const refused = sleepRefused(verb, answer);
       if (refused) onRefused(refused);
     });
-    onClose();
+    onChosen();
   };
   return (
     <>
@@ -164,9 +168,11 @@ export function SleepSheet({
       <div
         data-page-sleep-sheet={open || undefined}
         data-page-sleep-armed={sleep.armed ? "" : undefined}
-        className={cx("absolute z-50 p-4 select-none", PANEL_FLOATING, faded)}
+        className={cx("absolute z-50 overflow-y-auto p-4 select-none", PANEL_FLOATING, faded)}
         style={{
           bottom,
+          // within a phone on its side, whose top it had run past
+          maxHeight: `calc(100dvh - ${bottom} - env(safe-area-inset-top, 0px) - 12px)`,
           left: at?.left ?? 16,
           width: at?.width ?? "min(340px, calc(100% - 32px))",
         }}

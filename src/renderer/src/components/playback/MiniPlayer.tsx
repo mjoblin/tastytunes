@@ -284,7 +284,7 @@ export function MiniPlayer(): React.JSX.Element {
               column's justify-between so this row gets visibly more air above
               it than the evenly-split gaps would give (mt-1 was imperceptible
               against the line box's own descender space). */}
-          <div className="microlabel microlabel-sm truncate min-h-[12px] mt-2">
+          <div className="microlabel microlabel-sm truncate min-h-[13.5px] mt-2">
             {active && next ? `next · ${next}` : ""}
           </div>
         </div>

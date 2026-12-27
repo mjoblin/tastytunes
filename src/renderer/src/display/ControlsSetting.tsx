@@ -36,7 +36,10 @@ export function ControlsSetting(): React.JSX.Element | null {
           ? "Tap any button to ask TastyTunes to allow this screen."
           : "Lock hides the playback buttons on this screen.";
   return (
-    <div data-page-controls-setting className="border-t border-edge text-[14px] text-dim">
+    <div
+      data-page-controls-setting
+      className="@container divide-y divide-edge border-t border-edge text-[14px] text-dim"
+    >
       {/* the controls bar's switch beside Lock, in the one Controls row (a row of its own, "Screens",
           stood over the keep-awake row's "Screen", one letter apart) */}
       <SettingLine

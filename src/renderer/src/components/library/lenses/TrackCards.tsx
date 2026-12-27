@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import type { MediaNode } from "@shared/model";
 import { TrackCard } from "@/components/library/LibraryCards";
 import type { CardDetails } from "@/components/library/useCardDetails";
@@ -23,6 +22,7 @@ export function TrackCards({
   cardSize,
   cardGap,
   fillRows,
+  scrollRef,
   scrollTop,
   onScrolled,
   onCardClick,
@@ -42,6 +42,8 @@ export function TrackCards({
   cardSize: number;
   cardGap: number;
   fillRows: boolean;
+  /** The grid's scroller, the lens's to send back to its top. */
+  scrollRef: React.RefObject<HTMLDivElement | null>;
   /** The grid's spot when the lens was last left, and its record as it scrolls. */
   scrollTop: number;
   onScrolled(top: number): void;
@@ -52,7 +54,6 @@ export function TrackCards({
   /** The selection bar is up: room under the last row so it never covers a card. */
   roomBelow: boolean;
 }): React.JSX.Element {
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const grid = useCardGrid({
     scrollRef,
     count: tracks.length,

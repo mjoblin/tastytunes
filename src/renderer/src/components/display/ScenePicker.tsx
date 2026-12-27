@@ -413,9 +413,9 @@ export function SyncRow({
   part,
 }: {
   host: PickerHost;
-  /** Whether the Sleeve's words are drawn where these settings act: the Gallery tab and the phone's
-   *  remote layout draw their own words, so the words' size and the facts under the title (the
-   *  source, the format) are left out there, where they changed nothing. */
+  /** Whether the Sleeve's words are drawn where these settings act: the Gallery tab draws its own
+   *  words, so the words' size and the facts under the title (the source, the format) are left out
+   *  there, where they changed nothing (a phone's remote layout leaves out the whole part). */
   sleeve?: boolean;
   /** A page's two parts, its own rows between them (display/ScenePanel): what is shown (the lyric
    *  line, the text, the progress strip, the corners), and the scenes' look (the glass, the drops,

@@ -49,11 +49,11 @@ export function PowerCorner({
         {power ? <div className={takes}>{power}</div> : <div aria-hidden className="h-16 w-16" />}
         <div className="absolute top-1/2 right-full mr-3 flex -translate-y-1/2 flex-row-reverse items-center gap-3">
           {sleep && <div className={takes}>{sleep}</div>}
-          {/* POWER'S LINE, where there is the room between the transport (224 points, centred)
-              and the sleep timer (a screen 888 points wide or more: both iPads sideways, the
-              13-inch upright); else said over the buttons (PageTransport) */}
+          {/* POWER'S LINE, where there is the room between the transport (368 points with shuffle
+              and repeat, centred) and the sleep timer (a screen 1180 points wide or more: an iPad
+              sideways, all but the mini); else said over the buttons (PageTransport) */}
           {power && (
-            <div aria-live="polite" className="pointer-events-none hidden min-[888px]:block">
+            <div aria-live="polite" className="pointer-events-none hidden min-[1180px]:block">
               {powerNote && (
                 <div
                   data-page-hold-hint

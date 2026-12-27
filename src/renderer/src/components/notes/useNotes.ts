@@ -11,7 +11,7 @@ import {
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
-import { recall } from "@/lib/rememberedAnswers";
+import { hadNothing, recall } from "@/lib/rememberedAnswers";
 import { askOnce, saidUnanswered, wentUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
 import { sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
@@ -225,7 +225,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
   const had = recall<T>(kind, key);
   const silent = had === undefined && wentUnanswered(kind, key);
   return {
-    status: had !== undefined ? "ready" : silent ? "none" : "loading",
+    status: had !== undefined ? "ready" : silent || hadNothing(kind, key) ? "none" : "loading",
     info: had ?? null,
     partial: false,
     unanswered: silent ? "again" : null,

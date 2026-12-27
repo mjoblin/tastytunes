@@ -246,6 +246,11 @@ export function AlbumsLens({
   // History screens' lesson). The scroller spans the page's padding, so the cards' hover glow
   // keeps the room it had when the page scrolled them.
   const gridRef = useRef<HTMLDivElement | null>(null);
+  // a new order starts at its top (ArtistsLens)
+  const toTop = (): void => {
+    albumsMem.scroll = 0;
+    gridRef.current?.scrollTo({ top: 0 });
+  };
   // an album asked for (focusAlbumsLens) that this view shows: its index, read as it mounts; a
   // pending reveal owns the first scroll, so the remembered spot isn't restored under it (the
   // Artists view's rule), and one the filters hide leaves the view as it was
@@ -556,10 +561,14 @@ export function AlbumsLens({
             neutral={DEFAULT_SETTINGS.lensAlbumsSort}
             value={sort}
             reversed={reversed}
-            onChange={(v) =>
-              void saveSettings({ lensAlbumsSort: v, lensAlbumsSortReversed: false })
-            }
-            onToggleReverse={() => void saveSettings({ lensAlbumsSortReversed: !reversed })}
+            onChange={(v) => {
+              toTop();
+              void saveSettings({ lensAlbumsSort: v, lensAlbumsSortReversed: false });
+            }}
+            onToggleReverse={() => {
+              toTop();
+              void saveSettings({ lensAlbumsSortReversed: !reversed });
+            }}
           />
         </div>
       </div>

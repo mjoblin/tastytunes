@@ -13,6 +13,7 @@ import {
   artistHad,
   artistKey,
   artistUnanswered,
+  artistUnknown,
   askArtist,
   refreshArtist,
 } from "@/lib/artistAnswers";
@@ -123,9 +124,10 @@ export function useArtistAbout(
     const had = artistHad(key);
     if (had) return { status: "ready", info: had, ...quiet };
     // what MusicBrainz last left unanswered says so at once (lib/askAgain)
-    return artistUnanswered(key)
-      ? { status: "none", info: null, partial: false, unanswered: "again" }
-      : { status: "loading", info: null, ...quiet };
+    if (artistUnanswered(key))
+      return { status: "none", info: null, partial: false, unanswered: "again" };
+    // and nothing on record, as it was, while it is asked again
+    return { status: artistUnknown(key) ? "none" : "loading", info: null, ...quiet };
   }
   return {
     status: got.info ? "ready" : "none",

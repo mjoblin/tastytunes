@@ -29,7 +29,7 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement | null>(null);
-  const found = useLibraryFound(typed);
+  const { found, of } = useLibraryFound(typed);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
   // a press outside closes the list (the field keeps what was typed)
@@ -84,7 +84,8 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
           setTyped(v);
           setOpen(true);
         }}
-        onSubmit={() => first && pick(first)}
+        // Return opens the first of what these words find, never of the words before them
+        onSubmit={() => first && of === typed.trim() && pick(first)}
         shown={0}
         total={0}
       />
@@ -98,11 +99,13 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
             // a screen's the field's own width (a phone's field wraps to the left, and a list
             // hung from its right edge ran off the screen); the window's under the field's right
             touch ? "inset-x-0" : "right-0 w-80",
+            // the library read in a moment says nothing of it
+            found == null && "late-in",
           )}
         >
           {!first ? (
             <div className="px-3 py-2.5 text-[13px] text-dim">
-              {found == null ? "Reading your library" : `Nothing in your library for “${typed}”.`}
+              {found == null ? "Reading your library" : `Nothing in your library for “${of}”.`}
             </div>
           ) : (
             <>

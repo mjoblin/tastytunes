@@ -74,12 +74,17 @@ export function ArtistShelf({
         </div>
       )}
       {albums.length > 0 && (
-        <section className="liner-arrives flex flex-col gap-3" data-liner-shelf={albums.length}>
+        <section
+          // under the discography these stood in it while the rest was asked for: no easing in
+          className={cx(head && "liner-arrives", "flex flex-col gap-3")}
+          data-liner-shelf={albums.length}
+        >
           <div className="microlabel text-dim">{label}</div>
           <Covers
             albums={albums.map(asListed)}
             playing={playing}
             shelved
+            eased={head}
             onOpen={(a) => {
               const album = albums.find((x) => asListed(x).id === a.id);
               if (album) setLinerHold({ album });

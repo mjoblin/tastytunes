@@ -4,7 +4,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { albumIdentity, copyId, sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { answeredOrHad, hadNothing, recall } from "@/lib/rememberedAnswers";
 
 /**
  * THE RECORD IN HAND (0.18.0, Liner Notes step 2): the subject's album copy as main knows it, its
@@ -56,6 +56,7 @@ export function useLinerRecord(
   if (got?.key === key) return got.record;
   const had = recall<AlbumRecord>("album-record", key);
   if (had !== undefined) return had;
+  if (hadNothing("album-record", key)) return null;
   return got != null && sameAlbum(got.album, album) ? got.record : undefined;
 }
 

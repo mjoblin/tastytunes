@@ -7,7 +7,7 @@ import { PageHeartDisc } from "./PageHeartDisc";
 import { PageBarNow } from "./PageBarNow";
 import { PageModeDisc } from "./PageModeDisc";
 import { VolumeCapsule } from "./PageVolume";
-import { useAbilities } from "./PageTransport";
+import { useAbilities } from "./abilities";
 import { musicGoing } from "./rest";
 import { barShows, useBarRoom } from "./sheetBar";
 

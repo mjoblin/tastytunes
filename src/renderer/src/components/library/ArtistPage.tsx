@@ -58,6 +58,7 @@ const NO_ALBUMS: MediaNode[] = [];
 export function ArtistPage({
   name,
   pools,
+  building,
   actions,
   cards,
   cardSize,
@@ -67,6 +68,8 @@ export function ArtistPage({
 }: {
   name: string;
   pools: MediaIndexPools[];
+  /** A library's index is being built: an artist not found may be in it. */
+  building: boolean;
   actions: LensActions;
   cards: boolean;
   cardSize: number;
@@ -276,7 +279,9 @@ export function ArtistPage({
       )}
       {!artist && (
         <div className="text-[13px] text-faint pt-2 px-1">
-          No albums or tracks by {name} in your indexed libraries.
+          {building
+            ? "Reading the library index…"
+            : `No albums or tracks by ${name} in your indexed libraries.`}
         </div>
       )}
       {sel.dragGhost}
