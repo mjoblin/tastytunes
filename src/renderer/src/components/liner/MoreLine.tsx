@@ -25,7 +25,7 @@ export function MoreLine({
       {...attrs}
       className={cx(
         "self-start text-faint hover:text-ink transition-colors",
-        touchSized() ? "py-2 text-[13px]" : "text-[11.5px]",
+        touchSized() ? "min-h-11 text-[13px]" : "text-[11.5px]",
       )}
     >
       {open ? less : more}

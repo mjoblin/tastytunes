@@ -237,7 +237,7 @@ export function PlaybackBar(): React.JSX.Element {
           </span>
           <div className="flex-1">
             <Slider
-              value={duration ? shownPosition / duration : 0}
+              value={active && duration ? shownPosition / duration : 0}
               disabled={!active || !t.canSeek}
               ariaLabel="Playhead"
               keysAfterTab
@@ -289,7 +289,7 @@ export function PlaybackBar(): React.JSX.Element {
           onClick={() => void tt.command({ type: "power", power: "toggle" })}
           className={cx(
             "tip-top p-2 rounded-full flex items-center justify-center transition-all",
-            powered
+            powered && connected
               ? "bg-golddim text-gold shadow-[0_0_12px_rgb(var(--gold-rgb)_/_0.15)] motion-safe:hover:scale-110 hover:bg-gold/25"
               : connected
                 ? "bg-veil2 text-faint hover:text-gold motion-safe:hover:scale-110"

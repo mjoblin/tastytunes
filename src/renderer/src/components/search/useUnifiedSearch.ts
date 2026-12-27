@@ -27,10 +27,10 @@ export interface UnifiedSearch {
   cap: number;
   anyResults: boolean;
   anyPending: boolean;
+  anyFailed: boolean;
   hidden: Set<SearchCategoryId>;
   libKind: LibKind;
   setLibKind(kind: LibKind): void;
-  radioFailed: boolean;
   /** The ⋯ menus and confirms the results open, rendered beside them. */
   overlays: React.ReactNode;
 }
@@ -79,6 +79,7 @@ export function useUnifiedSearch(q: string, scope: SearchScope): UnifiedSearch {
     favResults,
     radio,
     radioPending,
+    radioFailed,
     hidden,
     radioDirectory,
     playNode,
@@ -99,10 +100,10 @@ export function useUnifiedSearch(q: string, scope: SearchScope): UnifiedSearch {
     cap: layout.cap,
     anyResults: layout.anyResults,
     anyPending: layout.anyPending,
+    anyFailed: layout.anyFailed,
     hidden,
     libKind,
     setLibKind,
-    radioFailed,
     overlays,
   };
 }

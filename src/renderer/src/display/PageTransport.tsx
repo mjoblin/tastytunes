@@ -68,12 +68,10 @@ import { PowerCorner } from "./PowerCorner";
  *   recall came to nothing. While the streamer sleeps the page is black, and a touch brings up,
  *   low where the buttons always are, a line saying why, Wake, the presets, and "Pick up where
  *   you left off" when there is something to return to, with the TastyTunes mark faint in the
- *   middle (SleepControls). Wake only where a wake can work; in Eco standby, the line says the
- *   streamer is out of reach.
+ *   middle (SleepControls). Wake only where a wake can work; in Eco standby the line says so.
  * - SEEK (step four), on an allowed screen where the source can seek: above the buttons, Display's
  *   strip raised from the bottom edge to a finger's height (components/media/Waveform's
- *   PageSeekBar), one seek for each lift of a finger. At rest the strip at the edge stays a
- *   picture.
+ *   PageSeekBar), one seek for each lift of a finger; at rest it is a picture.
  * - STANDBY AND THE SLEEP TIMER (with Presets, playlists and power, while the streamer is on): a
  *   moon and a power disc at the end of the row, as in the window's playback bar. Power puts the
  *   streamer in standby only for a press held STANDBY_HOLD_MS (display/hold), a ring filling round
@@ -142,10 +140,12 @@ const ABILITIES = [
 
 /** What the buttons are for this source, from its controls list, steady through a change: a button
  *  the source starts offering shows at once, one it stops offering goes only once that has lasted
- *  ABILITY_SETTLE_MS (a lost one past it is gone; main refuses a verb the source can't do). */
+ *  ABILITY_SETTLE_MS from the last track to come, so several quick skips are one change (a lost one
+ *  past it is gone; main refuses a verb the source can't do). */
 export function useAbilities(): TransportAbilities {
   const controls = useStore((s) => s.nowPlaying?.controls);
   const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
+  const track = useStore((s) => `${s.playState?.queue_index}|${s.playState?.metadata?.title}`);
   const now = transportAbilities(controls, duration);
   const nowKey = ABILITIES.map((k) => (now[k] ? "1" : "0")).join("");
   const [heldKey, setHeldKey] = useState(nowKey);
@@ -154,7 +154,7 @@ export function useAbilities(): TransportAbilities {
     setHeldKey((h) => [...nowKey].map((c, i) => (c === "1" || h[i] === "1" ? "1" : "0")).join(""));
     const t = setTimeout(() => setHeldKey(nowKey), ABILITY_SETTLE_MS);
     return () => clearTimeout(t);
-  }, [nowKey]);
+  }, [nowKey, track]);
   return Object.fromEntries(
     ABILITIES.map((k, i) => [k, heldKey[i] === "1"]),
   ) as unknown as TransportAbilities;
@@ -712,7 +712,7 @@ export function SleepControls({
             type="button"
             data-page-resume
             onClick={() => press("resume")}
-            className="flex max-w-[min(36rem,90vw)] items-center gap-2.5 rounded-full bg-panel/85 py-2.5 pr-5 pl-3.5 text-[14px] text-ink shadow-lg ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] transition-transform active:scale-95"
+            className="flex max-w-[min(36rem,90vw)] items-center gap-2.5 min-h-11 rounded-full bg-panel/85 py-2.5 pr-5 pl-3.5 text-[14px] text-ink shadow-lg ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] transition-transform active:scale-95"
           >
             <Play size={15} fill="currentColor" className="shrink-0" />
             <span className="truncate">

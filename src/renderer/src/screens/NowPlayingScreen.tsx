@@ -253,7 +253,13 @@ export function NowPlayingScreen(): React.JSX.Element {
   // is under way (the group fading out on the old track, or not yet back) the place holds with
   // the title above it: live, it named the next track's place under the last track's title.
   const place = queuePlace(playState, nowPlaying);
-  const placeSettled = trackVisible && liveTrackSig === shownTrack.sig;
+  // The streamer names the next place before the next title, buffering in between, so a place that
+  // comes while it does waits for the title too.
+  const placeSettled =
+    trackVisible &&
+    liveTrackSig === shownTrack.sig &&
+    state !== "buffering" &&
+    state !== "connecting";
   const placeIndex = place?.index ?? null;
   const placeLength = place?.length ?? null;
   const [heldPlace, setHeldPlace] = useState(place);
@@ -773,7 +779,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                       // display type: a lift to ink and a hairline accent underline set
                       // well below the baseline — the row treatment's underline would
                       // read heavy at this size; nothing at rest
-                      className="hover:text-ink hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                      className="max-w-full truncate align-bottom hover:text-ink hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
                     >
                       {shownTrack.subtitle}
                     </NameLink>
@@ -792,7 +798,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                       // the same quiet grammar as the artist line, scaled to 14px: a hairline
                       // accent underline at low alpha, a half step up in tone (the ink lift and
                       // an ink underline read too dramatic here)
-                      className="hover:text-ink/80 hover:underline decoration-1 decoration-accent/40 underline-offset-[4px]"
+                      className="max-w-full truncate align-bottom hover:text-ink/80 hover:underline decoration-1 decoration-accent/40 underline-offset-[4px]"
                     >
                       {shownTrack.album}
                     </NameLink>

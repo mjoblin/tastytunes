@@ -345,11 +345,13 @@ export function HistoryElsewhere({
   const summary =
     n === 0
       ? ""
-      : `${times(n, "artist", "artists")} heard ${via}. ${
-          owned === 0
-            ? "None of them are in your library."
-            : `${owned === n ? "All" : fmtCount(owned)} of them ${owned === 1 ? "is" : "are"} in your library.`
-        }`;
+      : n === 1
+        ? `1 artist heard ${via}, and ${owned === 0 ? "not " : ""}in your library.`
+        : `${times(n, "artist", "artists")} heard ${via}. ${
+            owned === 0
+              ? "None of them are in your library."
+              : `${owned === n ? "All" : fmtCount(owned)} of them ${owned === 1 ? "is" : "are"} in your library.`
+          }`;
 
   return (
     <div className="h-full flex flex-col">
@@ -408,7 +410,7 @@ export function HistoryElsewhere({
               {summary}
             </div>
           )}
-          {artists.length === 0 ? (
+          {artists.length === 0 && (!allLoaded || pools == null) ? null : artists.length === 0 ? (
             <div className="text-[15px] text-faint pt-3 px-1">
               {filter
                 ? `No matches for “${filter}”`

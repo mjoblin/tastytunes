@@ -320,6 +320,8 @@ export function HistoryRediscover({
       />
     );
   }
+  // the sections are what the whole record says of the whole library: nothing until both are read
+  if (!allLoaded || pools == null) return <></>;
   if (!shelves) {
     return (
       <EmptyState

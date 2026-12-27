@@ -1,8 +1,10 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef } from "react";
 
 // Session-scoped scroll positions per screen. Screens unmount when you switch
 // pages, so their scrollTop is remembered here and restored on return.
 const scrollMemory = new Map<string, number>();
+/** Each mounted scroller's way back to its top. */
+const toTops = new Map<string, () => void>();
 
 /** How long a mount keeps re-applying a remembered spot while content lands. */
 const SETTLE_MS = 4000;
@@ -76,11 +78,29 @@ export function useScrollMemory(
         scrollMemory.set(key, node.scrollTop);
       };
       node.addEventListener("scroll", onScroll, { passive: true });
+      const toTop = (): void => {
+        stop?.();
+        node.scrollTop = 0;
+      };
+      toTops.set(key, toTop);
       detach.current = () => {
         stop?.();
+        if (toTops.get(key) === toTop) toTops.delete(key);
         node.removeEventListener("scroll", onScroll);
       };
     },
     [key],
   );
+}
+
+/** THE LIST STARTS AT ITS TOP FOR A NEW QUESTION (0.20.0): other words, another genre. What it was
+ *  asked is `asked`; the same question come back to keeps its spot (useScrollMemory, by `key`). */
+export function useTopForNew(key: string, asked: string): void {
+  const last = useRef(asked);
+  useEffect(() => {
+    if (last.current === asked) return;
+    last.current = asked;
+    scrollMemory.set(key, 0);
+    toTops.get(key)?.();
+  }, [key, asked]);
 }

@@ -1,7 +1,8 @@
-import { favoriteKey } from "@shared/model";
+import { favoriteContentKey, favoriteKey } from "@shared/model";
 import { playingHeart } from "@shared/playingHeart";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { useIndexPools } from "@/hooks/useIndexPools";
 import { heartOfItem, toggleFavorite } from "@/lib/favorites";
 
 export interface NowPlayingHeart {
@@ -32,6 +33,12 @@ export function useNowPlayingHeart(): NowPlayingHeart {
     started: lastStation,
     carried: (item) => heartOfItem(item, favorites),
   });
+  // which copy a heart is on is told by the library's other copies: read here when this track has
+  // a favorite to tell apart, or another copy's lit it until a screen that reads them was opened
+  const asked = heart?.kind === "track" ? favoriteContentKey(heart.make) : null;
+  useIndexPools(
+    asked != null && favorites.some((f) => f.kind !== "station" && favoriteContentKey(f) === asked),
+  );
 
   return {
     active: heart?.favorite != null,

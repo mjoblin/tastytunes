@@ -170,7 +170,7 @@ function TrackHead({
             {subject.isRadio ? (
               [subject.artist, subject.album].filter(Boolean).join(FACT_SEP)
             ) : (
-              <NameLine artist={subject.artist} album={subject.album} ref={ref} />
+              <NameLine artist={subject.artist} album={subject.album} ref={ref} wraps />
             )}
           </div>
         )}

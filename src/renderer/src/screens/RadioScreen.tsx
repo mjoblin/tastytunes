@@ -21,7 +21,7 @@ import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { PresetSavePanel } from "@/components/library/LibraryMenus";
 import { PopoverCard } from "@/components/chrome/Overlay";
-import { useScrollMemory } from "@/hooks/useScrollMemory";
+import { useScrollMemory, useTopForNew } from "@/hooks/useScrollMemory";
 import { Chip, ScreenTitle, GAP_WITHIN, pageEdges } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { PickerPill } from "@/components/controls/PickerPill";
@@ -101,6 +101,7 @@ export function RadioScreen(): React.JSX.Element {
     null,
   );
   const scrollRef = useScrollMemory("radio");
+  useTopForNew("radio", `${cat ?? ""}|${query.trim()}`);
   const [menu, setMenu] = useState<{
     title: string;
     x: number;
@@ -241,8 +242,13 @@ export function RadioScreen(): React.JSX.Element {
     });
   };
 
-  const shown =
-    results ?? (cat === FAV_CAT ? favStations.map(favAsStation) : cat != null ? catStations : top);
+  const listed = cat === FAV_CAT ? favStations.map(favAsStation) : cat != null ? catStations : top;
+  const listedAs = cat === FAV_CAT ? "Favorites" : (cat ?? "Popular stations");
+  // THE LIST BEING SEARCHED FROM STAYS until the stations found take its place: typing takes over
+  // from the category at once, and its list had given way to the popular stations meanwhile
+  const [left, setLeft] = useState<{ rows: RadioStation[]; as: string } | null>(null);
+  const waiting = results == null && query.trim() !== "" ? left : null;
+  const shown = results ?? waiting?.rows ?? listed;
   // FROM THE KEYBOARD (0.14.0): the stations one Tab stop, Enter plays one as its
   // click does, "." its More menu (its heart, and Save to preset on the playing one)
   const keys = useListKeys({
@@ -251,12 +257,7 @@ export function RadioScreen(): React.JSX.Element {
     onMenu: (_i, el) => openMenuOn(el),
   });
 
-  const heading =
-    results != null
-      ? "Search results"
-      : cat === FAV_CAT
-        ? "Favorites"
-        : (cat ?? "Popular stations");
+  const heading = results != null ? "Search results" : (waiting?.as ?? listedAs);
 
   return (
     <div className="h-full flex flex-col">
@@ -269,7 +270,9 @@ export function RadioScreen(): React.JSX.Element {
           value={query}
           onChange={(v) => {
             setQuery(v);
-            if (v.trim()) dropCat();
+            if (!v.trim()) return;
+            if (!query.trim()) setLeft(listed && { rows: listed, as: listedAs });
+            dropCat();
           }}
           shown={0}
           total={0}

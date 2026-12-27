@@ -58,6 +58,8 @@ export interface SearchGroup<R extends { sortKey: string }> {
   pending?: boolean;
   /** Not asked (a hidden lookup) — show no count rather than a false zero. */
   unknown?: boolean;
+  /** Asked, and nothing answered: shown to say so, never as a category with nothing in it. */
+  failed?: boolean;
   rows: R[];
   owner?: SearchGroupOwner;
 }
@@ -88,7 +90,8 @@ export function orderByNav<G extends { id: SearchCategoryId }>(
 
 /** What shows and how much of it. An empty category is never "shown" — it has
  *  nothing to show, and counting it would make the isolation arithmetic wrong
- *  (chips vs one result set); a pending one shows, it is still arriving.
+ *  (chips vs one result set); a pending one shows, it is still arriving, and so does one that
+ *  couldn't be reached, to say so.
  *  ISOLATED = narrowed to one category, so it owns the screen and can show far
  *  more of itself than it could as one group among five. */
 export function layoutGroups<R extends { sortKey: string }>(
@@ -100,8 +103,9 @@ export function layoutGroups<R extends { sortKey: string }>(
   cap: number;
   anyResults: boolean;
   anyPending: boolean;
+  anyFailed: boolean;
 } {
-  const shown = groups.filter((c) => !hidden.has(c.id) && (c.total > 0 || c.pending));
+  const shown = groups.filter((c) => !hidden.has(c.id) && (c.total > 0 || c.pending || c.failed));
   const isolated = shown.length === 1;
   return {
     shown,
@@ -109,6 +113,7 @@ export function layoutGroups<R extends { sortKey: string }>(
     cap: isolated ? ISOLATED_CAP : GROUP_CAP,
     anyResults: shown.some((c) => c.rows.length > 0),
     anyPending: shown.some((c) => c.pending),
+    anyFailed: shown.some((c) => c.failed),
   };
 }
 

@@ -162,7 +162,8 @@ export function SettingRow({
 }): React.JSX.Element {
   return (
     <div className="flex items-center justify-between gap-6">
-      <div>
+      {/* the words give way in a narrow window, never the control */}
+      <div className="min-w-32">
         <div className="text-[13.5px]">{label}</div>
         <div className="text-[11.5px] text-faint max-w-sm">{hint}</div>
       </div>

@@ -116,7 +116,8 @@ export function SettingsScreen(): React.JSX.Element {
 
       {/* pinned header + tab rail; only the per-tab panel scrolls */}
       <div className="flex-1 min-h-0 flex gap-5 px-8 pb-8 pt-1">
-        <nav className="w-44 shrink-0 space-y-0.5" data-settings-rail>
+        {/* scrolls by itself in a window too short for it, its rings with room at the edges */}
+        <nav className="-m-1 w-46 shrink-0 space-y-0.5 overflow-y-auto p-1" data-settings-rail>
           {TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}

@@ -54,9 +54,13 @@ import { SettingsScreen } from "@/screens/SettingsScreen";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useWashArt } from "@/hooks/useWashArt";
 import { usePrefetchNextArt } from "@/hooks/usePrefetchNextArt";
+import { closePopovers } from "@/hooks/usePopover";
 import { useFontScaleGuard } from "@/hooks/useFontScaleGuard";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { FACT_SEP } from "@/lib/mediaFacts";
+
+/** The store's word on each card opened over the whole app from a key or the menu bar. */
+const OVER_ALL = ["paletteOpen", "shortcutsOpen", "infoOpen", "tipsOpen"] as const;
 
 export default function App(): React.JSX.Element {
   useShortcuts();
@@ -118,6 +122,16 @@ export default function App(): React.JSX.Element {
   usePrefetchNextArt();
   // Dev tripwire: nested .font-display would compound the optical zoom.
   useFontScaleGuard(screen);
+
+  // A CARD OVER THE WHOLE APP (the command palette, the shortcuts) closes the menu or confirm it
+  // opens over, which had stayed on top of it and taken its first Escape
+  useEffect(
+    () =>
+      useStore.subscribe((s, was) => {
+        if (OVER_ALL.some((k) => s[k] && !was[k])) closePopovers();
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!connected && displayMode) setDisplayMode(false);

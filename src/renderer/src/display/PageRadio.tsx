@@ -37,8 +37,12 @@ export function PageRadio(): React.JSX.Element {
   const [query, setQueryState] = useState(mem.query);
   const [cat, setCatState] = useState<string | null>(mem.cat);
   const [stations, setStations] = useState<RadioStation[] | null>(null);
-  /** The directory couldn't be read: the empty list says so. */
+  /** The directory couldn't be read: the empty list says so, with a way to ask again. */
   const [unreached, setUnreached] = useState(false);
+  const [again, setAgain] = useState(0);
+  /** Another list is on its way. The one there stands until it comes, dimmed once that has taken a
+   *  moment: it had given way to an empty panel at every pause in the typing. */
+  const [asking, setAsking] = useState(false);
   const asked = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const setQuery = (q: string): void => {
@@ -67,11 +71,15 @@ export function PageRadio(): React.JSX.Element {
       q ? tt.radioSearch(q) : tags ? tt.radioByTags(tags) : tt.radioTop();
     const t = setTimeout(
       () => {
-        setStations(null);
-        setUnreached(false);
+        setAsking(true);
+        // nothing to stand meanwhile: finding, never the last answer's "none"
+        setStations((s) => (s?.length ? s : null));
         void ask().then(
           (got) => {
-            if (seq === asked.current) setStations(got);
+            if (seq !== asked.current) return;
+            setStations(got);
+            setUnreached(false);
+            setAsking(false);
           },
           // a read that failed (the app restarting, the network blinking) says so, never a list
           // that stays "Finding stations"
@@ -79,17 +87,21 @@ export function PageRadio(): React.JSX.Element {
             if (seq !== asked.current) return;
             setStations([]);
             setUnreached(true);
+            setAsking(false);
           },
         );
       },
       q ? RADIO_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(t);
-  }, [query, cat]);
+  }, [query, cat, again]);
 
-  // back to where the list was, once it is there
+  // back to where the list was, once it is there; one asked for since starts at its top
+  const cameBack = useRef(false);
   useEffect(() => {
-    if (stations && scrollRef.current && mem.scroll > 0) scrollRef.current.scrollTop = mem.scroll;
+    if (!stations || !scrollRef.current) return;
+    scrollRef.current.scrollTop = cameBack.current ? 0 : mem.scroll;
+    cameBack.current = true;
   }, [stations]);
 
   const tap = useStationTap();
@@ -160,11 +172,12 @@ export function PageRadio(): React.JSX.Element {
             <FilterInput
               size="touch"
               fill
+              counted={false}
               placeholder="Search stations"
               value={query}
               onChange={setQuery}
-              shown={stations?.length ?? 0}
-              total={stations?.length ?? 0}
+              shown={0}
+              total={0}
             />
           </div>
         </div>
@@ -191,15 +204,30 @@ export function PageRadio(): React.JSX.Element {
                 : query.trim()
                   ? `No stations for “${query.trim()}”.`
                   : "No stations here right now."}
+            {unreached && stations != null && (
+              <button
+                type="button"
+                data-page-radio-retry
+                onClick={() => setAgain((n) => n + 1)}
+                className="h-11 shrink-0 rounded-full bg-panel/70 px-4 text-[14px] text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+              >
+                Retry
+              </button>
+            )}
           </RadioState>
         ) : (
           <div
             ref={scrollRef}
             data-page-radio-list
+            aria-busy={asking || undefined}
             onScroll={(e) => {
               mem.scroll = e.currentTarget.scrollTop;
             }}
-            className={cx(PANEL_BODY, "space-y-1.5")}
+            className={cx(
+              PANEL_BODY,
+              "space-y-1.5",
+              asking && "opacity-50 transition-opacity delay-300 duration-300",
+            )}
           >
             {stations.map((st) => (
               <StationLine key={st.uuid} station={st} tap={tap} />
@@ -232,7 +260,7 @@ function RadioState({
     <div
       data-page-radio-state={waiting ? "finding" : "none"}
       aria-busy={waiting || undefined}
-      className="liner-arrive flex flex-1 items-center justify-center gap-2.5 px-6 text-center text-[15px] text-dim"
+      className="liner-arrive flex flex-1 flex-wrap content-center items-center justify-center gap-2.5 px-6 text-center text-[15px] text-dim"
     >
       {waiting && <Loader2 size={16} className="spin shrink-0 text-faint motion-reduce:hidden" />}
       <span>{children}</span>

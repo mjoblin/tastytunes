@@ -33,6 +33,7 @@ export function useSearchGroups({
   favResults,
   radio,
   radioPending,
+  radioFailed,
   hidden,
   radioDirectory,
   playNode,
@@ -49,6 +50,7 @@ export function useSearchGroups({
   favResults: Favorite[];
   radio: RadioStation[] | null;
   radioPending: boolean;
+  radioFailed: boolean;
   hidden: Set<SearchCategoryId>;
   radioDirectory: boolean;
   playNode(node: MediaNode): void;
@@ -262,9 +264,10 @@ export function useSearchGroups({
       ...SEARCH_CATEGORIES.radio,
       total: radio?.length ?? 0,
       pending: radioPending,
-      // Hidden and never asked: we don't KNOW the count, and printing 0 would
-      // claim we looked. The chip stays live so it can be switched back on.
-      unknown: hidden.has("radio") && radio === null,
+      // Hidden and never asked, or asked and not answered: we don't KNOW the count, and printing
+      // 0 would claim we looked. The chip stays live so it can be switched back on.
+      unknown: radioFailed || (hidden.has("radio") && radio === null),
+      failed: radioFailed,
       rows: (radio ?? []).map((st) => {
         const playing = radioPlayingName != null && nameKey(st.name) === radioPlayingName;
         const favorited = favStationUrls.has(st.url);

@@ -101,6 +101,18 @@ describe("layoutGroups", () => {
     expect(lay.anyPending).toBe(true);
   });
 
+  it("shows a category that couldn't be reached, to say so", () => {
+    const empty = five().map((g) => ({ ...g, total: 0, pending: false, rows: [] }));
+    const none = layoutGroups(empty, new Set());
+    expect(none.shown).toEqual([]);
+    expect(none.anyFailed).toBe(false);
+    const failed = empty.map((g) => (g.id === "radio" ? { ...g, failed: true } : g));
+    const lay = layoutGroups(failed, new Set());
+    expect(lay.shown.map((g) => g.id)).toEqual(["radio"]);
+    expect(lay.anyFailed).toBe(true);
+    expect(layoutGroups(failed, new Set(["radio"])).anyFailed).toBe(false);
+  });
+
   it("isolates one category showing and caps it at fifty", () => {
     const iso = layoutGroups(five(), new Set(["presets", "favorites", "radio"]));
     expect(iso.shown.map((g) => g.id)).toEqual(["library"]);
