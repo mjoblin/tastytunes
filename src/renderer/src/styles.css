@@ -169,6 +169,15 @@
 .art-in {
   animation: art-fade-in 0.15s ease-out;
 }
+/* the mark in a head picture's place (liner/LinerPicture): it waits as the shimmer does, so a picture
+   quick to come never shows it first, and goes once the picture is there (one with see-through parts
+   had it showing through) */
+.liner-mark {
+  animation: art-fade-in 0.2s ease-out 0.3s both;
+}
+.liner-mark:has(~ * > img:not([data-art-pending])) {
+  visibility: hidden;
+}
 /* What arrives on the Liner Notes screen (components/liner/Arriving): a placeholder eases in as a
    whole, and a part that lands eases in its body, every child after its heading, so a heading
    that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. Its own

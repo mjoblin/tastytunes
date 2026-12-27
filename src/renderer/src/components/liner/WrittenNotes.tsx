@@ -7,7 +7,6 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
 import { albumIdentity } from "@/lib/albumIdentity";
 import { fromNode } from "@/lib/mediaRef";
-import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
 import { HeaderChip } from "@/components/chrome/Chrome";
@@ -47,6 +46,7 @@ import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { CoveredBy } from "./CoveredBy";
 import { MemberBands } from "./MemberBands";
+import { LinerPicture } from "./LinerPicture";
 import { useLinerCover } from "./useLinerCover";
 import { playingAlbum } from "./playingAlbum";
 import type { LinerSubject, NowOn } from "./useLinerSubject";
@@ -143,26 +143,23 @@ function TrackHead({
   /** Its links out, under the names: to hand at the top, and a line's height. */
   links?: React.ReactNode;
 }): React.JSX.Element {
-  const cover = useLinerCover(subject);
+  const cover = useLinerCover(subject, copy);
   const track = copy?.tracks[copy.at];
   const ref = useMemo(() => (track ? fromNode(track) : null), [track]);
   return (
     <div className="flex items-start gap-5 min-w-0">
       <div
-        className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
+        className="relative shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
         data-liner-track-cover
       >
-        <ArtImage
-          src={cover}
-          className="w-full h-full object-cover"
-          fallback={
-            <div className="w-full h-full grid place-items-center">
-              {subject.isRadio ? (
-                <RadioTower size={34} strokeWidth={1} className="text-faint" />
-              ) : (
-                <Disc3 size={34} strokeWidth={1} className="text-faint" />
-              )}
-            </div>
+        <LinerPicture
+          {...cover}
+          mark={
+            subject.isRadio ? (
+              <RadioTower size={34} strokeWidth={1} className="text-faint" />
+            ) : (
+              <Disc3 size={34} strokeWidth={1} className="text-faint" />
+            )
           }
         />
       </div>
@@ -438,7 +435,7 @@ export function TheArtist({
   if (!name || (status === "none" && !(unanswered && early))) {
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
-  const byId = mbid ? { image: info?.image ?? null, theirs: sure } : null;
+  const byId = mbid ? { id: mbid, image: info?.image ?? null, theirs: sure } : null;
   // their name at once, the line under it while what is known of them is asked (Arriving), and the
   // albums that need no waiting for; the same parts in the same places as below, so what is drawn
   // here stays as the rest lands

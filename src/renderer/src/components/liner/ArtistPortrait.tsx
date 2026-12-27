@@ -4,7 +4,8 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useArtistPictureMenu } from "@/components/library/ArtistPictureMenu";
 import { cx } from "@/lib/format";
 import { artSrc } from "@/lib/artSrc";
-import { ArtImage } from "@/components/media/ArtImage";
+import { nameKey } from "@shared/keys";
+import { LinerPicture } from "./LinerPicture";
 import { LINER_SLEEVE } from "./titles";
 
 /**
@@ -12,7 +13,8 @@ import { LINER_SLEEVE } from "./titles";
  * and at its size (LINER_LEAF's column, LINER_SLEEVE's box): the picture their page in the Library
  * shows (lib/artistPictures: the one chosen, else a known photo, else one of their covers), a photo
  * taller than wide shown from its top. The box stands while it is asked and with none, the artist's
- * mark in it, so what is beside it never moves. In the window it carries the picture's menu, as
+ * mark in it (LinerPicture: past a moment, and never the last artist's picture), so what is beside it
+ * never moves. In the window it carries the picture's menu, as
  * their page in the Library does (0.20.0, ArtistPictureMenu); a second screen changes nothing.
  */
 export function ArtistPortrait({
@@ -23,7 +25,7 @@ export function ArtistPortrait({
   /** An artist held by their MusicBrainz id (S338): their notes' own photo, never the picture the
    *  library or a lookup keeps for whoever else has the name. `theirs`, once the library's artist
    *  of the name is known to be this one: the picture chosen for them shows, and can be chosen. */
-  byId?: { image: string | null; theirs: boolean } | null;
+  byId?: { id: string; image: string | null; theirs: boolean } | null;
 }): React.JSX.Element {
   const libraryPicture = useArtistPictureAnswer(byId ? "" : name);
   const chosen = useArtistChoice(name)?.url ?? null;
@@ -37,17 +39,15 @@ export function ArtistPortrait({
         data-liner-artist-picture={picture ? "" : undefined}
         onContextMenu={canChoose ? pictureMenu.onContextMenu : undefined}
       >
-        <ArtImage
+        <LinerPicture
+          of={byId ? `id:${byId.id}` : nameKey(name)}
           // the app's 480 px copy (lib/artSrc's card tier): a photo from Wikimedia can be an
           // original of many megabytes, more than a second screen is sent as it is
           src={picture ? artSrc(picture, 240) : null}
-          className="w-full h-full object-cover"
+          // the copy their card among the related artists draws
+          small={picture ? artSrc(picture, 76) : null}
           portraitTop
-          fallback={
-            <div className="w-full h-full grid place-items-center">
-              <UserRound size={56} strokeWidth={1} className="text-faint" />
-            </div>
-          }
+          mark={<UserRound size={56} strokeWidth={1} className="text-faint" />}
         />
         {canChoose && pictureMenu.button}
       </div>

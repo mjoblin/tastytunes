@@ -19,23 +19,31 @@ import { drawSrc } from "@/lib/artSrc";
  * surfaces show whatever the URL yields (usually the fallback panel), rather
  * than pinning the previous track's cover forever. `pending` is true while a
  * newer URL is still in flight.
+ *
+ * `of` names what the art is of, where that can change by a press rather than by the music moving on
+ * (Liner Notes turned to another album): the hold is within one of them, so another's art is handed
+ * over at once, never the last one's for a while.
  */
 export function useDecodedArt(
   url: string | null | undefined,
   capMs = 2500,
+  of: string | number | null = null,
 ): { art: string | null | undefined; pending: boolean } {
-  const [shown, setShown] = useState<string | null | undefined>(url);
+  const [shown, setShown] = useState({ url, of });
+  const art = shown.of === of ? shown.url : url;
   useEffect(() => {
+    const show = (): void =>
+      setShown((was) => (was.url === url && was.of === of ? was : { url, of }));
     // Nothing to wait for — an absent URL resolves to the fallback at once.
     if (!url) {
-      setShown(url);
+      show();
       return;
     }
     let done = false;
     const settle = (): void => {
       if (!done) {
         done = true;
-        setShown(url);
+        show();
       }
     };
     const probe = new Image();
@@ -48,6 +56,6 @@ export function useDecodedArt(
       done = true;
       clearTimeout(cap);
     };
-  }, [url, capMs]);
-  return { art: shown, pending: shown !== url };
+  }, [url, capMs, of]);
+  return { art, pending: art !== url };
 }

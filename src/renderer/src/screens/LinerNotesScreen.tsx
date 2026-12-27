@@ -98,8 +98,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
-  const { subject, copy, finding, now } = useLinerSubject();
-  const wanted = useStore((s) => s.linerTab);
+  const { subject, copy, hold, tab: wanted, finding, now } = useLinerSubject();
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
@@ -189,7 +188,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       {subject && tab === "gallery" ? (
         <GalleryTab />
       ) : finding ? null : subject && tab !== "gallery" ? (
-        <Pages subject={subject} copy={copy} now={now} tab={tab} />
+        <Pages subject={subject} copy={copy} hold={hold} now={now} tab={tab} />
       ) : (
         <NothingToFollow />
       )}
@@ -282,11 +281,14 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
 function Pages({
   subject,
   copy,
+  hold,
   now,
   tab,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** What the page drawn is held on (useLinerSubject). */
+  hold: LinerHold | null;
   /** What the music is on, whatever the screen holds. */
   now: NowOn;
   tab: Exclude<LinerTab, "gallery">;
@@ -320,7 +322,6 @@ function Pages({
   // where each spot was left, the page back there on Back and Forward (useSpotScroll): the
   // window's screen scrolls as a whole, a second screen's panel inside its own edges
   const panel = useRef<HTMLDivElement>(null);
-  const hold = useStore((s) => s.linerHold);
   // a spot followed is keyed by what it shows (one key for every album followed landed a swipe back
   // at another album's offset)
   useSpotScroll(
