@@ -26,6 +26,7 @@ import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
 import { sortAlbums, tilesBreak, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
 import { CardGrid } from "@/components/library/lenses/CardGrid";
+import { letterAtTop, type PressedLetter } from "@/components/library/lenses/railMarks";
 import {
   choiceIn,
   openOnOutNow,
@@ -577,10 +578,13 @@ function Grid({
 }): React.JSX.Element {
   const phone = usePhone();
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  // the letter last pressed on the rail, lit while the grid stands where it landed (letterAtTop)
+  const pressed = useRef<PressedLetter | null>(null);
   const shownTop = useRef(top);
   useEffect(() => {
     if (shownTop.current === top) return;
     shownTop.current = top;
+    pressed.current = null;
     scrollRef.current?.scrollTo({ top: 0 });
   }, [top]);
   // BACK AT ITS SPOT, NOT THE TOP FIRST: a grid returned to holds its cards out of sight until the
@@ -629,11 +633,7 @@ function Grid({
   // THE LETTER THE TOP IS AT, lit on the rail as the grid scrolls
   const [current, setCurrent] = useState<string | null>(null);
   const placeLetter = (): void => {
-    if (!letterStarts) return;
-    const top = grid.cardAtTop();
-    let letter: string | null = null;
-    for (const [l, at] of letterStarts) if (at <= top) letter = l;
-    setCurrent(letter);
+    if (letterStarts) setCurrent(letterAtTop(letterStarts, grid.cardAtTop(), pressed.current));
   };
   // and where it lands as it opens (its spot restored, its width measured)
   useEffect(() => {
@@ -641,7 +641,10 @@ function Grid({
   });
   const jump = (letter: string): void => {
     const at = letterStarts?.get(letter);
-    if (at != null) grid.jumpTo(at);
+    if (at == null) return;
+    grid.jumpTo(at);
+    pressed.current = { letter, top: grid.cardAtTop() };
+    placeLetter();
   };
   return (
     <div className="relative min-h-0 flex-1">
@@ -660,7 +663,8 @@ function Grid({
           // grid, with no panel, from the screen's own margin
           phone
             ? "pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px]"
-            : "py-5 pl-4 [--fade-top-solid:16px]",
+            : // the fade short, a letter's jump putting its row right at the top
+              "py-5 pl-4 [--fade-top-solid:8px]",
           letterStarts
             ? phone
               ? "pr-12 max-sm:pr-9"

@@ -51,3 +51,24 @@ export function litMark(
   });
   return lit;
 }
+
+/** A letter pressed on the rail, and the card at the grid's top once its jump had landed. */
+export interface PressedLetter {
+  letter: string;
+  top: number;
+}
+
+/** The letter to light for the card at the grid's top: the one pressed for as long as the grid
+ *  stands where its press landed, else the top card's own. A letter begins partway along a row more
+ *  often than not, so the row a press lands on opens with the letter before's last cards, and the
+ *  letter above the finger lit; and the last letters' rows can't reach the top at all. */
+export function letterAtTop(
+  starts: ReadonlyMap<string, number>,
+  top: number,
+  pressed: PressedLetter | null,
+): string | null {
+  if (pressed?.top === top && starts.has(pressed.letter)) return pressed.letter;
+  let letter: string | null = null;
+  for (const [l, at] of starts) if (at <= top) letter = l;
+  return letter;
+}
