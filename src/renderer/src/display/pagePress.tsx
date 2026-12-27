@@ -57,19 +57,33 @@ export function HoldHint({
 export const CORNER_ROUND =
   "grid h-[var(--page-corner)] w-[var(--page-corner)] place-items-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [&_svg]:size-[var(--page-corner-icon)]";
 
+/** What a small button beside the transport is drawn on, where it is a bare sign and no disc (the
+ *  heart, shuffle and repeat): the picture, dimmed while the buttons show (black in either theme, so
+ *  the sign is white in both); a panel, in its ink; or another's pill, which is its ground lit too. */
+export type BareOn = "picture" | "panel" | "pill";
+
 /** A disc's face, lit while what it opens is open or what it does is on. The accent's tint lies on the
- *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash. */
-export const discFace = (size: DiscSize, lit: boolean, off = false): string =>
-  cx(
-    "relative grid place-items-center rounded-full shadow-lg ring-1 backdrop-blur transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",
-    "bg-panel/85",
+ *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash,
+ *  so a BARE one (0.20.0) has its disc while it is lit, and at the same size. */
+export const discFace = (size: DiscSize, lit: boolean, off = false, bare?: BareOn): string => {
+  const ground = !bare || (lit && bare !== "pill");
+  return cx(
+    "relative grid place-items-center rounded-full ring-1 transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",
+    ground ? "bg-panel/85 shadow-lg backdrop-blur" : "ring-transparent",
     lit
-      ? "bg-[linear-gradient(var(--color-accentdim),var(--color-accentdim))] text-accent ring-accent/50"
-      : "text-ink ring-edge",
+      ? cx(
+          "text-accent",
+          ground &&
+            "bg-[linear-gradient(var(--color-accentdim),var(--color-accentdim))] ring-accent/50",
+        )
+      : bare === "picture"
+        ? "text-white drop-shadow-[0_1px_3px_rgb(0_0_0/0.55)]"
+        : cx("text-ink", ground && "ring-edge"),
     DISC_SIZE[size],
     // a disc that can't act now keeps its place, dimmed, so the others never move round it
     off && "opacity-40 group-active:scale-100",
   );
+};
 
 /** The lines a press's word can be said on, the one in front last: the display's own, and over it a
  *  screen's (Liner Notes, the Library, Radio, Search) while one is open; the sleeping screen's. */
@@ -128,6 +142,7 @@ export function Disc({
   buttonRef,
   label,
   size,
+  bare,
   disabled = false,
   children,
 }: {
@@ -142,6 +157,8 @@ export function Disc({
   buttonRef?: React.Ref<HTMLButtonElement>;
   label: string;
   size: DiscSize;
+  /** A bare sign with no disc under it but while lit, and what it stands on (discFace). */
+  bare?: BareOn;
   /** It can't act now (the source offers no previous track, say): drawn dimmed in its place. */
   disabled?: boolean;
   children: React.ReactNode;
@@ -160,7 +177,7 @@ export function Disc({
       onClick={() => (onPress ? onPress() : verb && press(verb))}
       className={DISC_BUTTON}
     >
-      <span className={discFace(size, lit, disabled)}>{children}</span>
+      <span className={discFace(size, lit, disabled, bare)}>{children}</span>
     </button>
   );
 }

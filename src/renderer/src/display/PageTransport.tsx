@@ -29,7 +29,7 @@ import {
 } from "./pagePress";
 import { VolumeCapsule, VolumeRow } from "./PageVolume";
 import { useUpright } from "./upright";
-import { HeartBeside } from "./PageHeartDisc";
+import { HeartBeside, useHeartPlace } from "./PageHeartDisc";
 import { PageModeDisc } from "./PageModeDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
@@ -204,16 +204,16 @@ export function PageTransport({
   const vol = useVolume();
   const volumeFade = useFadePresence(volumeOpen && vol != null, { rise: true });
   // ON A SCREEN TALL ENOUGH (0.18.0-rc.5, display/VolumeFader useSideVolume): the volume stands
-  // at one side as a fader on the side this screen keeps, mute under it; the list's button in the
-  // corner beside Liner Notes (useCornerList); the row the transport alone. Kept to the bottom, the
-  // volume and mute are the row's, at its left edge. Either way power and the sleep timer stand in
-  // the bottom-right corner (PowerCorner); the list's button is in its corner on every screen
+  // at one side as a fader on the side this screen keeps, mute under it; the row the transport alone.
+  // Kept to the bottom, the volume and mute are the row's, at its left edge. Either way power and the
+  // sleep timer stand in the bottom-right corner (PowerCorner)
   const [side] = useVolumeSide();
   const faderSide = side === "left" ? "left" : "right";
   const sideVolume = useSideVolume(remote ?? false);
   const faderScreen = useFaderScreen(remote ?? false);
   // kept to the bottom on a fader's screen: the volume at the row's left edge (BOTTOM_ROW)
   const keptBottom = faderScreen && !sideVolume;
+  const heartAt = useHeartPlace(control.state === "allowed" && can.canSeek, keptBottom);
   // the sleep timer's sheet over the moon beside power in the corner, growing toward the middle
   const overSideAt = useSheetOverSide(moon, sleepOpen && faderScreen, "right");
   // the line above the buttons: what a press on power is doing, and a press, a standby or a sleep
@@ -466,6 +466,7 @@ export function PageTransport({
               <PageSeekBar
                 live={shown}
                 onSeek={async (secs) => wasDone(await saidPress(() => seekTo(secs)))}
+                end={heartAt === "seek" && <HeartBeside bare="pill" className="-mr-3 -ml-3.5" />}
               />
             )}
             {remote ? (
@@ -492,10 +493,8 @@ export function PageTransport({
                     : "flex flex-wrap items-center justify-center gap-x-10 gap-y-2"
                 }
               >
-                {/* the list's button is in the corner beside Liner Notes on every screen
-                    (display/PageCornerList) */}
-                {/* kept to the bottom, the volume and mute at the left edge, mute's face centred
-                    under Liner Notes (its button's padding of 4 drawn back past the strip's 16) */}
+                {/* the list's button is in the corner on every screen (PageCornerList) */}
+                {/* mute's face centred under Liner Notes (its padding of 4 drawn back past the strip's 16) */}
                 {vol && keptBottom && (
                   <VolumeRow
                     vol={vol}
@@ -512,7 +511,7 @@ export function PageTransport({
                     keptBottom && "justify-center max-[744px]:basis-full",
                   )}
                 >
-                  {!keptBottom && <HeartBeside />}
+                  {heartAt === "row" && <HeartBeside />}
                   <PageModeDisc mode="shuffle" can={can} place={keptBottom ? "columns" : "row"} />
                   <Disc verb="previous" label="Previous" size="side" disabled={!can.canPrev}>
                     <SkipBack size={24} fill="currentColor" />
@@ -540,10 +539,11 @@ export function PageTransport({
                     <SkipForward size={24} fill="currentColor" />
                   </Disc>
                   <PageModeDisc mode="repeat" can={can} place={keptBottom ? "columns" : "row"} />
-                  {!keptBottom && <HeartBeside room />}
+                  {heartAt === "row" && <HeartBeside room />}
                 </div>
-                {/* kept to the bottom, the third column has the room for it, the first the volume */}
-                {keptBottom && <HeartBeside className="justify-self-start max-[744px]:order-3" />}
+                {heartAt === "column" && (
+                  <HeartBeside className="justify-self-start max-[744px]:order-3" />
+                )}
                 {phone ? (
                   // A PHONE HELD UPRIGHT (0.18.0): under the transport, one row at the controls
                   // bar's size, minus, the level and plus a capsule (display/PageVolume), every

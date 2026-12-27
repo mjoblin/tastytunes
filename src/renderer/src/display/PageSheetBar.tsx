@@ -41,7 +41,7 @@ export function PageSheetBar(): React.JSX.Element | null {
     >
       <div className="flex min-w-0 items-center gap-2">
         <PageBarNow />
-        <PageHeartDisc />
+        <PageHeartDisc bare="panel" />
       </div>
       <div className="flex items-center gap-[var(--bar-gap,8px)]">
         <PageModeDisc mode="shuffle" can={can} place="bar" />
