@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Disc3, UserRound } from "lucide-react";
 import type { FoundArtist, LibraryFound } from "@shared/libraryFind";
 import type { MediaNode } from "@shared/model";
@@ -28,6 +28,8 @@ const NOTHING: LibraryFound = { artists: [], albums: [], tracks: [] };
 export function LinerFind({ className }: { className?: string }): React.JSX.Element {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
+  /** Return pressed on words whose answer wasn't in yet. */
+  const [entered, setEntered] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
   const { found, of } = useLibraryFound(typed);
   const setLinerHold = useStore((s) => s.setLinerHold);
@@ -55,6 +57,15 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       : tracks[0]
         ? { track: fromNode(tracks[0]) }
         : null;
+  // Return opens the first of what the words typed find, once that is known: a second screen's
+  // answer comes a moment after the letters, and what stands until then is the words before's
+  const enter = useEffectEvent(() => {
+    setEntered(null);
+    if (first) pick(first);
+  });
+  useEffect(() => {
+    if (entered && entered === of) enter();
+  }, [entered, of]);
   return (
     <div
       ref={wrap}
@@ -82,10 +93,10 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
         value={typed}
         onChange={(v) => {
           setTyped(v);
+          setEntered(null);
           setOpen(true);
         }}
-        // Return opens the first of what these words find, never of the words before them
-        onSubmit={() => first && of === typed.trim() && pick(first)}
+        onSubmit={() => setEntered(typed.trim())}
         shown={0}
         total={0}
       />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { answeredOrHad, recall } from "./rememberedAnswers";
+import { answeredOrHad, hadNothing, recall } from "./rememberedAnswers";
 
 describe("the answers a view has had", () => {
   it("keeps an answer, and nothing found lets the one held go", async () => {
@@ -15,5 +15,16 @@ describe("the answers a view has had", () => {
     expect(recall("t-fail", "a")).toEqual({ n: 2 });
     expect(await answeredOrHad("t-fail", "b", Promise.reject(new Error("gone")))).toBeNull();
     expect(recall("t-fail", "b")).toBeUndefined();
+  });
+
+  it("nothing found is remembered as that until something is, and a failed ask never counts", async () => {
+    expect(hadNothing("t-none", "a")).toBe(false);
+    await answeredOrHad("t-none", "a", Promise.reject(new Error("busy")));
+    expect(hadNothing("t-none", "a")).toBe(false);
+    await answeredOrHad("t-none", "a", Promise.resolve(null));
+    expect(hadNothing("t-none", "a")).toBe(true);
+    await answeredOrHad("t-none", "a", Promise.resolve({ n: 3 }));
+    expect(hadNothing("t-none", "a")).toBe(false);
+    expect(hadNothing("t-none", null)).toBe(false);
   });
 });
