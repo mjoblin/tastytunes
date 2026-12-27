@@ -1,8 +1,6 @@
 import { useMemo } from "react";
 import { Disc3 } from "lucide-react";
-import { nameKey } from "@shared/keys";
 import { albumCoreKey } from "@shared/songNotes";
-import type { MediaNode } from "@shared/model";
 import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
 import { useAlbumPools } from "@/hooks/useIndexPools";
@@ -12,6 +10,7 @@ import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
+import { albumsUnder } from "./heldAlbums";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -40,20 +39,15 @@ export function ArtistShelf({
 }): React.JSX.Element | null {
   const pools = useAlbumPools();
   const setLinerHold = useStore((s) => s.setLinerHold);
-  const albums = useMemo(() => {
-    const want = nameKey(name);
-    const out: MediaNode[] = [];
-    for (const p of pools ?? [])
-      for (const a of p.albums)
-        if (
-          nameKey(a.artist) === want &&
+  const albums = useMemo(
+    () =>
+      albumsUnder(name, pools).filter(
+        (a) =>
           !exclude?.has(`${a.serverUdn ?? ""}|${a.id}`) &&
-          !excludeTitles?.has(albumCoreKey(a.title))
-        )
-          out.push(a);
-    const year = (a: MediaNode): number => Number(a.year?.slice(0, 4)) || 9999;
-    return out.sort((a, b) => year(a) - year(b) || a.title.localeCompare(b.title));
-  }, [pools, name, exclude, excludeTitles]);
+          !excludeTitles?.has(albumCoreKey(a.title)),
+      ),
+    [pools, name, exclude, excludeTitles],
+  );
   if (!head && albums.length === 0) return null;
   return (
     <>

@@ -12,7 +12,7 @@ import { UnansweredNote } from "@/components/notes/NotesText";
 import { touchSized } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
-import { Asking } from "./Arriving";
+import { Asking, AskingLine } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
 import { InLibrary } from "./LibraryMark";
 import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide";
@@ -34,11 +34,13 @@ import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide"
  * was matched to, so a title spelled otherwise is still yours), and a missing one holds it on that
  * album's own page, with nothing to play (useAlbumOpen). Covers (main's, ArtistAlbum.cover): yours from the library, asking nothing; a
  * missing one's from the Cover Art Archive by its release group, only with Missing album art on,
- * else a plain sleeve.
+ * else a plain sleeve. Until MusicBrainz answers, the library's own stand here alone (`held`).
  */
 export function ArtistRun({
   albums,
   unanswered = null,
+  held = NO_ALBUMS,
+  saidAbove = false,
   artist,
   artistId = null,
   playing = null,
@@ -48,6 +50,11 @@ export function ArtistRun({
   /** MusicBrainz never answered for them: said under the heading, never left out as if they had
    *  none (useArtistDiscography). */
   unanswered?: SettledAnswer<ArtistAlbum[]>["unanswered"];
+  /** The library's own albums of theirs (useHeldAlbums), shown while MusicBrainz is asked for the
+   *  rest, and where it never answered. */
+  held?: readonly ArtistAlbum[];
+  /** The tab's head already says MusicBrainz is slow, or never answered. */
+  saidAbove?: boolean;
   /** Whose they are (a missing album's page is held under them). */
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
@@ -62,6 +69,26 @@ export function ArtistRun({
   const mine = split && side === "mine";
   const pool = useMemo(() => (mine ? albums?.filter((a) => a.copy) : albums), [albums, mine]);
   const { present, shown, toggle } = useAlbumKinds(pool);
+  // THE LIBRARY'S FIRST (0.20.0): MusicBrainz can take a minute to answer, and the albums the
+  // library has need no asking, so they stand here at once, the line saying more are on their way
+  if ((albums === undefined || unanswered) && held.length > 0)
+    return (
+      <section
+        className="liner-arrives flex flex-col gap-3 pt-2"
+        data-liner-run-held={held.length}
+        data-liner-asking={unanswered ? undefined : "Discography"}
+        data-liner-run-unanswered={unanswered ? "" : undefined}
+        aria-busy={!unanswered}
+      >
+        <div className="microlabel text-dim">Discography</div>
+        {!unanswered ? (
+          <AskingLine key={artist} wordless={saidAbove} />
+        ) : saidAbove ? null : (
+          <UnansweredNote again={unanswered === "again"} what="The rest of the discography" />
+        )}
+        <Covers albums={held} playing={playing} onOpen={openAlbum} />
+      </section>
+    );
   if (albums === undefined)
     return <Asking label="Discography" className="flex flex-col gap-3 pt-2" />;
   if (unanswered)
@@ -140,74 +167,13 @@ export function ArtistRun({
           })}
         </div>
       )}
-      <ol className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3.5 gap-y-5 pt-1">
-        {list.map((a) => {
-          const owned = a.copy != null;
-          const lit = a.id === playing;
-          const named = a.note ? `${a.title} (${a.note})` : a.title;
-          // one of yours of a kind not chosen says which, so it's plain why it's here
-          const kindNamed = shown.includes(a.kind) ? null : TAG[a.kind];
-          return (
-            <li
-              key={a.id}
-              className="flex flex-col gap-1.5 min-w-0"
-              data-liner-run-album={a.title}
-              data-owned={owned || undefined}
-              data-playing={lit || undefined}
-            >
-              <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
-                {a.year ?? "\u00a0"}
-              </em>
-              <button
-                type="button"
-                onClick={() => openAlbum(a)}
-                aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
-                data-tip={owned ? "In your library" : "Not found in your library"}
-                className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
-              >
-                <span
-                  className={cx(
-                    "relative block aspect-square w-full rounded-[6px] overflow-hidden bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow",
-                    lit
-                      ? "picture-ring picture-playing"
-                      : "ring-1 ring-edge2 group-hover:ring-accent/60",
-                  )}
-                >
-                  <ArtImage
-                    src={artSrc(a.cover, 92)}
-                    lazy
-                    standIn
-                    className="w-full h-full object-cover"
-                    fallback={<PlainSleeve title={a.title} />}
-                  />
-                </span>
-              </button>
-              <div className="flex flex-col min-w-0">
-                <span
-                  className={cx(
-                    "text-[12px] leading-snug line-clamp-2",
-                    owned || lit ? "text-ink" : "text-dim",
-                  )}
-                >
-                  {a.title}
-                </span>
-                {kindNamed && (
-                  <span
-                    className="text-[11px] leading-snug text-faint truncate"
-                    data-liner-run-kind-named={a.kind}
-                  >
-                    {kindNamed}
-                  </span>
-                )}
-                {a.note && (
-                  <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
-                )}
-                {owned && <InLibrary />}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
+      <Covers
+        albums={list}
+        playing={playing}
+        // one of yours of a kind not chosen says which, so it's plain why it's here
+        kindNamed={(a) => (shown.includes(a.kind) ? null : TAG[a.kind])}
+        onOpen={openAlbum}
+      />
       <div className="text-[12px] text-faint">
         <span
           data-liner-run-have={have}
@@ -222,6 +188,97 @@ export function ArtistRun({
     </section>
   );
 }
+
+const NO_ALBUMS: readonly ArtistAlbum[] = [];
+
+/** The shelf's covers, each with its year above it and its title under it. One easing in on its own
+ *  as it lands: the albums already there (the library's, while the rest were asked for) stay as they
+ *  are, each known by its copy whichever list it comes in. */
+function Covers({
+  albums,
+  playing,
+  kindNamed,
+  onOpen,
+}: {
+  albums: readonly ArtistAlbum[];
+  playing: string | null;
+  /** An album's kind, where it is to be named. */
+  kindNamed?: (a: ArtistAlbum) => string | null;
+  onOpen(a: ArtistAlbum): void;
+}): React.JSX.Element {
+  return (
+    <ol className="grid grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-x-3.5 gap-y-5 pt-1">
+      {albums.map((a) => {
+        const owned = a.copy != null;
+        const lit = a.id === playing;
+        const named = a.note ? `${a.title} (${a.note})` : a.title;
+        const kind = kindNamed?.(a);
+        return (
+          <li
+            key={cellKey(a)}
+            className="liner-arrive flex flex-col gap-1.5 min-w-0"
+            data-liner-run-album={a.title}
+            data-owned={owned || undefined}
+            data-playing={lit || undefined}
+          >
+            <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
+              {a.year ?? "\u00a0"}
+            </em>
+            <button
+              type="button"
+              onClick={() => onOpen(a)}
+              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
+              data-tip={owned ? "In your library" : "Not found in your library"}
+              className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
+            >
+              <span
+                className={cx(
+                  "relative block aspect-square w-full rounded-[6px] overflow-hidden bg-raised shadow-[0_6px_16px_rgb(0_0_0/0.28)] page-lift-small transition-shadow",
+                  lit
+                    ? "picture-ring picture-playing"
+                    : "ring-1 ring-edge2 group-hover:ring-accent/60",
+                )}
+              >
+                <ArtImage
+                  src={artSrc(a.cover, 92)}
+                  lazy
+                  standIn
+                  className="w-full h-full object-cover"
+                  fallback={<PlainSleeve title={a.title} />}
+                />
+              </span>
+            </button>
+            <div className="flex flex-col min-w-0">
+              <span
+                className={cx(
+                  "text-[12px] leading-snug line-clamp-2",
+                  owned || lit ? "text-ink" : "text-dim",
+                )}
+              >
+                {a.title}
+              </span>
+              {kind && (
+                <span
+                  className="text-[11px] leading-snug text-faint truncate"
+                  data-liner-run-kind-named={a.kind}
+                >
+                  {kind}
+                </span>
+              )}
+              {a.note && (
+                <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
+              )}
+              {owned && <InLibrary />}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** What an album's cell is known by: its copy in the library, else its release group. */
+const cellKey = (a: ArtistAlbum): string => (a.copy ? `${a.copy.serverUdn}|${a.copy.id}` : a.id);
 
 /** The kinds as toggles, in this order, and how the count names one alone. */
 const KINDS: ReadonlyArray<readonly [AlbumKind, string]> = [

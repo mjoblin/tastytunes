@@ -56,6 +56,7 @@ import { shownPersonName } from "./personName";
 import { showsAlbumFacts } from "./albumFacts";
 import { AlongsideLine, useCreditArtist } from "./CreditArtist";
 import { useLibraryTheirs } from "./libraryTheirs";
+import { useHeldAlbums } from "./heldAlbums";
 
 /**
  * WHAT IS WRITTEN ABOUT IT (0.18.0, Liner Notes step 3; a tab each since the architecture calls):
@@ -397,9 +398,15 @@ export function TheArtist({
   const albumsUnanswered = discography.unanswered;
   // held by id, a namesake's library albums, connections and plays never show under them
   const { theirs: libraryTheirs, sure } = useLibraryTheirs(subject, name, mbid);
+  // THE LIBRARY'S OWN, AT ONCE (0.20.0): what it has of theirs stands in the discography while
+  // MusicBrainz is asked, or where it never answered; none while the credit's artist is still being
+  // found, nor of a namesake's
+  const held = useHeldAlbums(
+    libraryTheirs && !resolving && (albums === undefined || albumsUnanswered) ? name : null,
+  );
   // the album of theirs that is playing, in gold on the shelf and the timeline, whether the library
   // has it or not
-  const playing = playingAlbum(albums, now, name ?? "", !libraryTheirs)?.id ?? null;
+  const playing = playingAlbum(albums ?? held, now, name ?? "", !libraryTheirs)?.id ?? null;
   // whether the library has a page for them, for where their name leads (useArtistGo)
   const artistGo = useArtistGo();
   // the library's copies the discography already shows (by server and id), left off the shelf,
@@ -422,24 +429,42 @@ export function TheArtist({
         .filter((k) => !unmarked.has(k)),
     );
   }, [albums]);
-  if (!name || status === "none") {
-    // never answered: said, never left blank as if nothing were on record
-    const unanswered = about.unanswered ? (
-      <UnansweredNote again={about.unanswered === "again"} />
-    ) : null;
+  // never answered: said, never left blank as if nothing were on record
+  const unanswered = about.unanswered ? (
+    <UnansweredNote again={about.unanswered === "again"} />
+  ) : null;
+  // whether their albums can show before anything is known of them: the library's, or all of them
+  const early = held.length > 0 || !!albums?.length;
+  if (!name || (status === "none" && !(unanswered && early))) {
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
   const byId = mbid ? { image: info?.image ?? null, theirs: sure } : null;
-  // their name at once, the line under it while what is known of them is asked (Arriving)
+  // their name at once, the line under it while what is known of them is asked (Arriving), and the
+  // albums that need no waiting for; the same parts in the same places as below, so what is drawn
+  // here stays as the rest lands
   if (status !== "ready" || !info)
     return (
-      <div className={LINER_LEAF} data-liner-artist-asking>
-        <ArtistPortrait name={name} byId={byId} />
-        <div className="flex flex-col gap-3 min-w-0">
-          <div className={LINER_TITLE}>{name}</div>
-          <AskingLine />
+      <Part data-liner-artist-asking>
+        <div className={LINER_LEAF}>
+          <ArtistPortrait name={name} byId={byId} />
+          <div className="flex flex-col gap-3 min-w-0">
+            <div className={LINER_TITLE}>{name}</div>
+            {unanswered ?? <AskingLine key={name} />}
+          </div>
         </div>
-      </div>
+        {early && (
+          <ArtistRun
+            albums={albums}
+            unanswered={albumsUnanswered}
+            held={held}
+            saidAbove
+            artist={name}
+            artistId={mbid}
+            playing={playing}
+          />
+        )}
+        {unanswered && libraryTheirs && <YourListening artist={name} />}
+      </Part>
     );
   const own = artistNotes(info);
   // held by id, their answer's name for what is opened from here (shownPersonName): a missing
@@ -517,11 +542,12 @@ export function TheArtist({
       <ArtistRun
         albums={albums}
         unanswered={albumsUnanswered}
+        held={held}
         artist={shownName}
         artistId={mbid}
         playing={playing}
       />
-      {albums !== undefined && libraryTheirs && (
+      {albums !== undefined && !albumsUnanswered && libraryTheirs && (
         <ArtistShelf
           name={name}
           head={false}
