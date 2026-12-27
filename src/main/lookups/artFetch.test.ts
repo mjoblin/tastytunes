@@ -44,6 +44,30 @@ describe("a picture's request", () => {
   });
 });
 
+describe("a picture's type", () => {
+  const typed = async (type: string | null, bytes: number[]): Promise<string | undefined> => {
+    vi.stubGlobal("fetch", () =>
+      Promise.resolve(
+        new Response(new Uint8Array(bytes), { headers: type ? { "content-type": type } : {} }),
+      ),
+    );
+    return (await fetchPicture("http://192.168.1.45/album-art-1?id=1:1", trusted, limits))?.type;
+  };
+  const JPEG = [0xff, 0xd8, 0xff, 0xe0];
+
+  it("is the one sent when it names a kind, else what the bytes say", async () => {
+    expect(await typed("image/webp", JPEG)).toBe("image/webp");
+    expect(await typed("image/*", JPEG)).toBe("image/jpeg");
+    expect(await typed("application/octet-stream", JPEG)).toBe("image/jpeg");
+    expect(await typed(null, JPEG)).toBe("image/jpeg");
+  });
+
+  it("stays as sent for a picture whose bytes aren't known, and is none for anything else", async () => {
+    expect(await typed("image/*", [1, 2, 3, 4])).toBe("image/*");
+    expect(await typed("text/html", [1, 2, 3, 4])).toBeUndefined();
+  });
+});
+
 describe("a picture that isn't there", () => {
   it("is asked once a while: the archive's not-there answers its retries", async () => {
     const cover = "https://coverartarchive.org/release-group/x/front-250";

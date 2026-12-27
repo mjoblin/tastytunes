@@ -381,7 +381,10 @@ async function fetchHops(
     }
     const bytes = Buffer.concat(chunks);
     const declared = mediaType(res.headers.get("content-type"));
-    const type = declared.startsWith("image/") ? declared : pictureType(bytes);
+    // the type as sent when it names a kind; else ("image/*", none at all) what the bytes say
+    const named = /^image\/[\w.+-]+$/.test(declared);
+    const said = declared.startsWith("image/") ? declared : null;
+    const type = named ? declared : (pictureType(bytes) ?? said);
     if (!type) return miss("not a picture");
     return { bytes, type, keepMs: outside && lasting ? keepMs(res.headers) : 0 };
   }

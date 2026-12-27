@@ -32,7 +32,7 @@ import { blurPixels, saturatePixels } from "@/lib/washBlur";
  * all. One canvas pass per track change replaces a filter pass per frame,
  * and it helps EVERY machine rather than only the ones we could detect.
  */
-const cache = new Lru<string, string | null>(60);
+const cache = new Lru<string, string>(60);
 
 export function useBlurredArt(src: string | null | undefined): string | null {
   const [out, setOut] = useState<string | null>(() => (src ? (cache.get(src) ?? null) : null));
@@ -48,21 +48,16 @@ export function useBlurredArt(src: string | null | undefined): string | null {
     }
     let cancelled = false;
     void (async () => {
-      let blurred: string | null = null;
       // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon)
       const art = await fetchArtSoon(src, () => !cancelled);
       if (!art) {
         if (!cancelled) setOut(null);
         return;
       }
-      try {
-        blurred = await bake(art.dataUrl);
-      } catch {
-        blurred = null;
-      }
-      cache.set(src, blurred);
+      const blurred = await bakeSoon(art.dataUrl, () => !cancelled);
       // Bounded like the accent cache — a long listening session must not
       // accumulate a bitmap per track forever.
+      if (blurred) cache.set(src, blurred);
       if (!cancelled) setOut(blurred);
     })();
     return () => {
@@ -71,6 +66,22 @@ export function useBlurredArt(src: string | null | undefined): string | null {
   }, [src]);
 
   return out;
+}
+
+/** The waits before a bake that failed is tried again. */
+const BAKE_AGAIN_MS = [500, 3000];
+
+/** The bake, tried again when the browser wouldn't decode the picture or give a canvas (Safari
+ *  refuses either under pressure), and a failure never kept: it says nothing about the cover, and
+ *  an AirPlay session gives every song one address, so one kept left them all without a wash. */
+async function bakeSoon(dataUrl: string, live: () => boolean): Promise<string | null> {
+  for (let i = 0; i <= BAKE_AGAIN_MS.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, BAKE_AGAIN_MS[i - 1]));
+    if (!live()) return null;
+    const baked = await bake(dataUrl).catch(() => null);
+    if (baked) return baked;
+  }
+  return null;
 }
 
 /**
