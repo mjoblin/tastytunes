@@ -35,6 +35,7 @@ Also included:
 - **Mini player** and a **menu bar / system tray** controller
 - **Tone and EQ** controls (based on streamer model)
 - **Sleep timers** and schedules
+- **Backup and restore** for playlists, favorites, history, and settings
 - Optional ListenBrainz **scrobbling**
 - Optional local **[MCP server](https://tastytunes.app/agents/)** for AI agents and Home Assistant
 
@@ -44,7 +45,7 @@ It all runs on your computer and connects to the streamer over your local
 network. There's no account and no cloud service required.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/library.webp" alt="The Library with its Albums, Artists and Tracks cards, and recently added albums below">
+  <img src="https://raw.githubusercontent.com/mjoblin/media/main/tastytunes/images/library.webp" alt="The Library with its Albums, Artists and Tracks cards, with recently added albums and new releases below">
 </p>
 
 <table>
