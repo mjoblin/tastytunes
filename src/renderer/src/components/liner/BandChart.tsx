@@ -10,6 +10,7 @@ import { useWidth } from "@/hooks/useWidth";
 import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
+import { comingLine } from "./releaseLine";
 import { ROLES, at, byInstrument, byMember, until, yearsOf, type Row } from "./bandLayout";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 import { PersonLink } from "./PersonLink";
@@ -62,13 +63,16 @@ export function BandChart({
   );
   const now = yearsOf(new Date());
   // the years: from the band's first stint or first album to today (or the last of either, for
-  // a band whose members have all left)
+  // a band whose members have all left), and on to an album still to come
   const starts = [...dated.map((m) => at(m.begin)), ...list.map((a) => a.year as number)];
   const current = dated.some((m) => !m.ended);
   const ends = [...dated.map((m) => until(m, now)), ...list.map((a) => (a.year as number) + 1)];
   if (starts.length === 0 || (dated.length === 0 && list.length < 2)) return null;
   const t0 = Math.floor(Math.min(...starts));
-  const t1 = current ? now : Math.min(now, Math.max(...ends) + 0.5);
+  const t1 = Math.max(
+    current ? now : Math.min(now, Math.max(...ends) + 0.5),
+    ...list.map((a) => a.year as number),
+  );
   const x = (t: number): number => ((t - t0) / Math.max(t1 - t0, 1)) * 100;
 
   const rows =
@@ -306,7 +310,7 @@ export function BandChart({
                       if (document.documentElement.hasAttribute("data-keyboard-nav")) setPeek(a.id);
                     }}
                     onBlur={() => setPeek((p) => (p === a.id ? null : p))}
-                    aria-label={`${named}, ${a.year}${lit ? ", playing" : ""}${own ? ", in your library" : ", not in your library"}`}
+                    aria-label={`${named}, ${a.coming ? comingLine(a.coming) : a.year}${lit ? ", playing" : ""}${own ? ", in your library" : a.coming ? "" : ", not in your library"}`}
                     className={cx(
                       "absolute -translate-x-1/2 rounded-[3px] overflow-hidden bg-raised",
                       lit ? "ring-2 ring-gold" : "ring-1 ring-edge2 hover:ring-accent/70",
@@ -409,11 +413,15 @@ function AlbumPeek({
       <span className="flex flex-col gap-0.5">
         <span className="text-[12.5px] font-semibold leading-snug text-ink">{named}</span>
         <span className="text-[11px] text-dim">
-          {[album.year, kind].filter((p) => p != null).join(FACT_SEP)}
+          {[album.coming ? comingLine(album.coming) : album.year, kind]
+            .filter((p) => p != null)
+            .join(FACT_SEP)}
         </span>
-        <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
-          {own ? "In your library" : "Not found in your library"}
-        </span>
+        {!album.coming && (
+          <span className={cx("text-[11px]", own ? "text-accent" : "text-faint")}>
+            {own ? "In your library" : "Not found in your library"}
+          </span>
+        )}
       </span>
     </div>
   );
