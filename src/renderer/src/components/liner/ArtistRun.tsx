@@ -15,13 +15,14 @@ import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking, AskingLine } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
 import { InLibrary } from "./LibraryMark";
+import { comingLine } from "./releaseLine";
 import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
  * discography calls), under the artist's notes: their albums as MusicBrainz lists them, oldest
- * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
- * same-named one), every cover in its colors, the ones the library has saying so under their titles
+ * first, each with its year above its cover (for one still to come the day it is out, in the
+ * accent) and its title under it (and MusicBrainz's note for a same-named one), every cover in its colors, the ones the library has saying so under their titles
  * (InLibrary), and the one playing in the Library's own gold ring. ALL, OR THE LIBRARY'S (0.20.0,
  * librarySide): a switch over the kinds, on the heading's line, where the library has some of them and not all. Kinds of
  * album are toggles with their counts (studio albums at first, the choice kept for every artist in
@@ -224,16 +225,28 @@ export function Covers({
             data-owned={owned || undefined}
             data-playing={lit || undefined}
           >
-            <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
-              {a.year ?? "\u00a0"}
+            <em
+              className={cx(
+                "not-italic font-mono text-[10.5px] leading-none tabular-nums whitespace-nowrap",
+                a.coming ? "text-accent" : "text-faint",
+              )}
+              data-liner-run-coming={a.coming}
+            >
+              {a.coming ? comingLine(a.coming) : (a.year ?? "\u00a0")}
             </em>
             <button
               type="button"
               onClick={() => onOpen(a)}
-              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
+              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : a.coming ? ", not out yet" : ", not in your library"}`}
               data-liner-sleeve-of={shelved ? a.title : undefined}
               data-tip={
-                shelved ? undefined : owned ? "In your library" : "Not found in your library"
+                shelved
+                  ? undefined
+                  : owned
+                    ? "In your library"
+                    : a.coming
+                      ? "Not out yet"
+                      : "Not found in your library"
               }
               className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
             >

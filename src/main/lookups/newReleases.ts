@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import { creditNames } from "@shared/credits";
+import { dayOf } from "@shared/dates";
 import { isRecord } from "@shared/guards";
 import { nameKey } from "@shared/keys";
 import { isMbid, mbidOf } from "@shared/mbid";
@@ -122,13 +123,6 @@ export function popularIn(body: unknown): string[] {
     const id = isRecord(r) ? mbidOf(r.artist_mbid) : null;
     return id ? [id] : [];
   });
-}
-
-/** A day as the lists name it, on this computer's calendar. */
-export function dayOf(at: number): string {
-  const d = new Date(at);
-  const two = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
 }
 
 /** The first day a span takes in, today at `now`. */

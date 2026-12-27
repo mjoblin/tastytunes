@@ -539,6 +539,9 @@ export interface ArtistAlbum {
   title: string;
   /** Its first release's year, when MusicBrainz knows it. */
   year: number | null;
+  /** When it comes out, as exactly as MusicBrainz knows ("2027-01-15", "2027-01", "2027"), while
+   *  that is still to come and the library has no copy. */
+  coming?: string;
   kind: AlbumKind;
   /** MusicBrainz's note telling it from a same-named album ("Blue Album"), or null. */
   note: string | null;
