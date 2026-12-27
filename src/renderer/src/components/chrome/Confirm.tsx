@@ -14,7 +14,8 @@ import { cx } from "@/lib/format";
  * and the repair popovers had a lone button and no Cancel, unlike Delete): Cancel and the verb,
  * right-aligned, Cancel focused so Enter and Escape are both safe. The verb is red when it
  * destroys (alert, the default) and the accent when it doesn't; `start` holds a different action on
- * the left (the preset volume's Clear); `busy` holds the verb while it runs.
+ * the left (the preset volume's Clear), or a line of words, which gives way to the two buttons: they
+ * keep their width and one line each; `busy` holds the verb while it runs.
  */
 export function ConfirmActions({
   verb,
@@ -52,7 +53,7 @@ export function ConfirmActions({
         autoFocus={focusCancel}
         onClick={onCancel}
         className={cx(
-          "px-2.5 py-1 rounded-lg text-[12px] ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
+          "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[12px] ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 hover:bg-raised/70",
           !modal && "transition-colors",
         )}
       >
@@ -63,7 +64,7 @@ export function ConfirmActions({
         disabled={busy}
         data-widest={widest}
         className={cx(
-          "px-2.5 py-1 rounded-lg text-[12px] hover:brightness-110 disabled:opacity-50",
+          "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg text-[12px] hover:brightness-110 disabled:opacity-50",
           tone === "accent" ? "bg-accent text-bg font-medium" : "bg-alert text-white",
           !modal && "motion-safe:active:scale-95 transition-all",
           widest &&
