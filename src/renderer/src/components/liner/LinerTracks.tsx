@@ -48,17 +48,18 @@ export function LinerTracks({
   );
   return (
     <>
-      {measuring && (
-        <div
-          className="text-[12px] text-faint motion-safe:animate-pulse"
-          data-liner-measuring-album
-        >
-          {measuring.at > 0 && measuring.of > 0
+      <DrBars
+        tracks={copy.tracks}
+        keys={keys}
+        drs={drs}
+        playing={playing}
+        measuring={
+          measuring &&
+          (measuring.at > 0 && measuring.of > 0
             ? `Analyzing ${measuring.at} of ${measuring.of} tracks…`
-            : "Analyzing the album…"}
-        </div>
-      )}
-      <DrBars tracks={copy.tracks} keys={keys} drs={drs} playing={playing} />
+            : "Analyzing the album…")
+        }
+      />
       <TrackList
         copy={copy}
         drs={drs}
@@ -82,20 +83,36 @@ function DrBars({
   keys,
   drs,
   playing,
+  measuring,
 }: {
   tracks: readonly MediaNode[];
   keys: readonly string[];
   drs: Record<string, number>;
   playing: number;
+  /** How far the measuring has got, in words, or null while there is none. */
+  measuring: string | null;
 }): React.JSX.Element | null {
   const known = keys.filter((k) => drs[k] != null).length;
   // a disc's first bar, past the first disc's, stands apart, in all three rows alike
   const places = useMemo(() => discPlaces(tracks), [tracks]);
-  if (known === 0) return null;
+  // the whole of it from the first word of measuring, its bars flat until each track's comes, and
+  // the words beside its name: a line of their own over it, then the bars as the first was known,
+  // moved the track list under the pointer twice, and back as they ended (0.20.0)
+  if (known === 0 && !measuring) return null;
   const apart = (i: number): string | false => i > 0 && places[i] === 0 && "ml-2";
   return (
     <div className="flex flex-col gap-1" data-liner-dr-bars>
-      <div className="microlabel text-dim">Dynamic range</div>
+      <div className="flex items-baseline gap-3">
+        <div className="microlabel text-dim">Dynamic range</div>
+        {measuring && (
+          <div
+            className="-my-1 min-w-0 truncate text-[12px] text-faint motion-safe:animate-pulse"
+            data-liner-measuring-album
+          >
+            {measuring}
+          </div>
+        )}
+      </div>
       <div className="flex items-end gap-[3px] h-[46px]">
         {tracks.map((t, i) => {
           const dr = drs[keys[i]];
