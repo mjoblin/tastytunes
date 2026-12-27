@@ -607,19 +607,29 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
 
   if (allItems.length === 0) {
     return (
-      <EmptyState
-        className="h-full"
-        icon={ListMusic}
-        title="Queue is empty"
-        caption="Queue tracks from the Library, Search or Playlists and they'll show up here."
-      >
-        <EmptyActions
-          actions={[
-            { label: "Library", icon: Library, keyHint: "I", onClick: () => setScreen("library") },
-            { label: "Search", icon: Search, keyHint: "S", onClick: () => setScreen("search") },
-          ]}
-        />
-      </EmptyState>
+      <div className="h-full flex flex-col">
+        {/* its title stays, as Playlists' and Favorites' do with nothing in them */}
+        <header className="drag-region px-8 pt-8 pb-4">
+          <ScreenTitle>Queue</ScreenTitle>
+        </header>
+        <EmptyState
+          icon={ListMusic}
+          title="Queue is empty"
+          caption="Queue tracks from the Library, Search or Playlists and they'll show up here."
+        >
+          <EmptyActions
+            actions={[
+              {
+                label: "Library",
+                icon: Library,
+                keyHint: "I",
+                onClick: () => setScreen("library"),
+              },
+              { label: "Search", icon: Search, keyHint: "S", onClick: () => setScreen("search") },
+            ]}
+          />
+        </EmptyState>
+      </div>
     );
   }
 

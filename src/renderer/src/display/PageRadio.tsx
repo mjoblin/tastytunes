@@ -125,7 +125,10 @@ export function PageRadio(): React.JSX.Element {
             stations a chip, lit while nothing else is chosen, then Genre and Decade, each a pill
             opening its list (display/PagePicker), choosing one clearing the other; in the head with
             the title and the search, as Liner Notes' tabs and the Library's are */}
-        <div data-page-radio-chips className="flex flex-wrap items-center gap-2">
+        <div
+          data-page-radio-chips
+          className="flex min-w-0 items-center gap-2 max-sm:w-full sm:flex-wrap"
+        >
           <button
             type="button"
             aria-pressed={!query.trim() && cat == null}

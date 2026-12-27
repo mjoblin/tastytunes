@@ -34,6 +34,7 @@ import {
   playKey,
   playlistContentHash,
   playlistItemKey,
+  playlistsInOrder,
   playlistTotalSecs,
   type FavoriteMedia,
   type Playlist,
@@ -155,16 +156,7 @@ export function PlaylistsScreen(): React.JSX.Element {
 
   const shown = useMemo(() => {
     const list = playlists.filter((p) => matchesFilter(filter, [p.name]));
-    const by: Record<PlaylistSort, (a: Playlist, b: Playlist) => number> = {
-      updated: (a, b) => b.updatedAt - a.updatedAt,
-      created: (a, b) => b.createdAt - a.createdAt,
-      // never-played sorts last rather than pretending to be oldest
-      played: (a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0),
-      name: (a, b) => a.name.localeCompare(b.name),
-      length: (a, b) => totalSecs(b) - totalSecs(a),
-    };
-    const sorted = [...list].sort(by[sort]);
-    return reversed ? sorted.reverse() : sorted;
+    return playlistsInOrder(list, sort, reversed);
   }, [playlists, filter, sort, reversed]);
   const selected = playlists.find((p) => p.id === selectedId) ?? shown[0] ?? null;
   // DR wherever a track row is (2026-09-02): the open playlist's known integers

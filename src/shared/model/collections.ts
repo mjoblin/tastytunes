@@ -5,6 +5,7 @@
 import type { ZonePlayState } from "../smoip";
 import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle } from "../smoip";
 import type { MediaItemAction, MediaNode } from "./media";
+import type { AppSettings } from "./settings";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
 import { nameKey } from "@shared/keys";
 
@@ -501,4 +502,24 @@ export function withoutAppended(
  */
 export function playlistTotalSecs(p: Playlist): number {
   return p.items.reduce((n, i) => n + (i.durationSecs ?? 0), 0);
+}
+
+/** THE PLAYLISTS IN THE ORDER CHOSEN on the Playlists screen: that screen's, the menu bar panel's and
+ *  a second screen's, which had listed the last changed first whatever was chosen (0.20.0). */
+export function playlistsInOrder(
+  playlists: readonly Playlist[],
+  sort: AppSettings["playlistsSort"],
+  reversed: boolean,
+): Playlist[] {
+  const by: Record<AppSettings["playlistsSort"], (a: Playlist, b: Playlist) => number> = {
+    updated: (a, b) => b.updatedAt - a.updatedAt,
+    created: (a, b) => b.createdAt - a.createdAt,
+    // never-played sorts last rather than pretending to be oldest
+    played: (a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0),
+    name: (a, b) => a.name.localeCompare(b.name),
+    length: (a, b) => playlistTotalSecs(b) - playlistTotalSecs(a),
+  };
+  // an order this version doesn't have (a later one's settings) is the usual one
+  const sorted = [...playlists].sort(by[sort] ?? by.updated);
+  return reversed ? sorted.reverse() : sorted;
 }

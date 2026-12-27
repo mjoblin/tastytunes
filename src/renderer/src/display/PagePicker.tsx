@@ -85,7 +85,8 @@ export function PagePicker<T extends string>({
       selected ? "bg-veil2 text-ink" : "text-dim",
     );
   return (
-    <div ref={root} className="relative shrink-0">
+    // (a filter's pill gives way on a phone, its words shortened, rather than wrap the row)
+    <div ref={root} className={cx("relative", chevron ? "min-w-0 sm:shrink-0" : "shrink-0")}>
       <button
         ref={pill}
         type="button"
@@ -94,14 +95,17 @@ export function PagePicker<T extends string>({
         aria-expanded={open}
         onClick={toggle}
         className={cx(
-          "flex h-11 items-center gap-2 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
+          "flex h-11 max-w-full items-center gap-2 rounded-full px-4 text-[14px] ring-1 [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]",
           lit ? "bg-veil2 text-ink ring-edge2" : "bg-panel/70 text-dim ring-edge",
         )}
       >
         {icon}
-        <span className={labelOnPhone ? undefined : "max-sm:sr-only"}>{label}</span>
+        <span className={labelOnPhone ? "min-w-0 truncate" : "max-sm:sr-only"}>{label}</span>
         {chevron && (
-          <ChevronDown size={14} className={cx("-mr-1", lit ? "text-accent/70" : "text-faint")} />
+          <ChevronDown
+            size={14}
+            className={cx("-mr-1 shrink-0", lit ? "text-accent/70" : "text-faint")}
+          />
         )}
       </button>
       {open && (

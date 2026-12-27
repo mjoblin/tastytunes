@@ -26,6 +26,7 @@ import {
   favoriteIsPlaying,
   albumStart,
   favoriteKey,
+  playlistsInOrder,
   playlistTotalSecs,
   nodeFavorite,
   playingFacts,
@@ -227,10 +228,11 @@ function streamerOn(): boolean {
   );
 }
 
-/** The app's playlists, as the menu bar panel lists them: the first picture, the track count, the
+/** The app's playlists, as the menu bar panel lists them, in the order chosen: the first picture, the track count, the
  *  running time, and how far one on its way into the queue has got. */
 function playlistsHere(): DisplayControl["playlists"] {
-  const lists = getPlaylists();
+  const { playlistsSort, playlistsSortReversed } = getSettings();
+  const lists = playlistsInOrder(getPlaylists(), playlistsSort, playlistsSortReversed);
   if (lists.length === 0 || !streamerOn()) return null;
   const run = deviceManager.playlistActivation;
   const loading = run && !run.finished ? run : null;

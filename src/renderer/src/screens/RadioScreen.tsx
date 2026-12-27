@@ -44,6 +44,8 @@ let lastQuery = "";
 let lastResults: RadioStation[] | null = null;
 let topCache: RadioStation[] | null = null;
 let lastCat: string | null = null;
+/** The category the words typed took over from, gone back to as they are cleared. */
+let catLeft: string | null = null;
 // a category's stations for the session, the last 50 categories (lib/lru)
 const catCache = new Lru<string, RadioStation[]>(50);
 
@@ -147,6 +149,7 @@ export function RadioScreen(): React.JSX.Element {
     );
   };
   const chooseCat = (next: string | null): void => {
+    catLeft = null;
     catSeq.current++;
     setAskFailed(false);
     setCat(next);
@@ -269,9 +272,18 @@ export function RadioScreen(): React.JSX.Element {
         <FilterInput
           value={query}
           onChange={(v) => {
+            if (!v.trim()) {
+              // the words cleared: back to the category they took over from, as a second screen's
+              // Radio goes back to its own
+              if (query.trim() && catLeft != null) chooseCat(catLeft);
+              else setQuery(v);
+              return;
+            }
             setQuery(v);
-            if (!v.trim()) return;
-            if (!query.trim()) setLeft(listed && { rows: listed, as: listedAs });
+            if (!query.trim()) {
+              setLeft(listed && { rows: listed, as: listedAs });
+              catLeft = cat;
+            }
             dropCat();
           }}
           shown={0}

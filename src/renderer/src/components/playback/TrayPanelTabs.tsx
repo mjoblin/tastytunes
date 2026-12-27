@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Disc3, RadioTower, X } from "lucide-react";
-import { playKey, playlistTotalSecs, type ScreenLayout } from "@shared/model";
+import { playKey, playlistsInOrder, playlistTotalSecs, type ScreenLayout } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -481,7 +481,10 @@ export function PlaylistsTab({
   density: TrayDensity;
   onActivate(playlist: { id: string; name: string }): void;
 }): React.JSX.Element {
-  const playlists = useStore((s) => s.playlists);
+  const saved = useStore((s) => s.playlists);
+  const sort = useStore((s) => s.settings.playlistsSort);
+  const reversed = useStore((s) => s.settings.playlistsSortReversed);
+  const playlists = useMemo(() => playlistsInOrder(saved, sort, reversed), [saved, sort, reversed]);
   const activation = useStore((s) => s.playlistActivation);
   const running = activation && !activation.finished;
 
