@@ -656,7 +656,7 @@ function Grid({
         style={{ opacity: landed ? 1 : 0 }}
         className={cx(
           "fade-edges h-full overflow-y-auto overscroll-contain [--fade-bottom:16px]",
-          // inside its panel, the letters' room at the right (28px, 6 from the edge); a phone's
+          // inside its panel, the letters' room at the right (28px, 4 from the edge, 8 clear of the covers); a phone's
           // grid, with no panel, from the screen's own margin
           phone
             ? "pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2rem)] pl-[var(--sheet-side)] [--fade-top-solid:8px]"
@@ -664,7 +664,7 @@ function Grid({
           letterStarts
             ? phone
               ? "pr-12 max-sm:pr-9"
-              : "pr-9"
+              : "pr-10"
             : phone
               ? "pr-8 max-sm:pr-4"
               : "pr-4",
@@ -689,7 +689,7 @@ function Grid({
             "absolute flex flex-col items-center justify-center select-none max-sm:right-1.5",
             phone
               ? "top-2 bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-2"
-              : "inset-y-3 right-1.5",
+              : "inset-y-3 right-1",
           )}
         />
       )}
