@@ -27,7 +27,11 @@ export interface PageLibraryApi {
 
 /** A library with its tracks left out: its albums say what a list says of their tracks (`copy`:
  *  how many, how long, and in what format where another copy is told from it by that). */
-export type LibraryShelf = Omit<MediaIndexPools, "tracks">;
+export type LibraryShelf = Omit<MediaIndexPools, "tracks"> & {
+  /** The id its status goes to a page by (main's displayIndexes): which library is away. Not on the
+   *  window's own pools, whose statuses go by the server itself. */
+  statusId?: string;
+};
 
 /** One library's tracks of the titles asked for. */
 export interface TitleTracks {

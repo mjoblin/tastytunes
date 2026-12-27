@@ -190,6 +190,8 @@ const powerOf = (p: SystemPower): SystemPower => ({ power: p.power });
  * failed. The page's playing file asks for itself again when these change while it hasn't been
  * found (the window's own rule, usePlayingFileRef's ready-index signature), so a page opened
  * while an index was building finds the file once the index is ready, not at the next track.
+ * One whose server is off the network says so (`gone`, 0.20.0), which the page's Library tells by
+ * the library's name where its shelves are read (shared/pageLibrary statusId).
  */
 export function displayIndexes(statuses: readonly MediaIndexStatus[]): MediaIndexStatus[] {
   // a library rebuilding is named too, with the build it had, so a page keeps that build's
@@ -207,6 +209,7 @@ export function displayIndexes(statuses: readonly MediaIndexStatus[]): MediaInde
       builtAt: s.builtAt,
       updateId: null,
       recentAt: s.recentAt ?? null,
+      ...(s.gone ? { gone: true } : {}),
     }));
 }
 

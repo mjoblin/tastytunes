@@ -200,6 +200,25 @@ describe("what a screen on the network may see", () => {
     expect(displaySnapshot(snap, art).mediaIndex).toEqual([]);
   });
 
+  it("says which library is off the network, and nothing else of it", () => {
+    const [here, away] = displayIndexes(
+      [false, true].map((gone) => ({
+        udn: gone ? "uuid:away" : "uuid:here",
+        serverName: "Shelf NAS",
+        state: "ready",
+        strategy: "search",
+        tracks: 900,
+        albums: 80,
+        artists: 40,
+        builtAt: 1,
+        updateId: 7,
+        ...(gone ? { gone } : {}),
+      })),
+    );
+    expect("gone" in here).toBe(false);
+    expect(away).toMatchObject({ udn: artIdOf("uuid:away"), serverName: "", gone: true });
+  });
+
   it("changes what a page hears of the indexes when one finishes building, so it asks again", () => {
     const at = (state: MediaIndexStatus["state"], builtAt: number | null): MediaIndexStatus => ({
       udn: "uuid:nas-1",

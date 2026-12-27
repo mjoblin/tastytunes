@@ -18,6 +18,7 @@ import {
   TRACKS_ASK_MAX,
 } from "@shared/pageLibrary";
 import { type TrackOrder, trackComparator } from "@shared/trackOrder";
+import { artIdOf } from "../servers/displayFeed";
 
 /**
  * THE LIBRARY, AS A SECOND SCREEN ASKS FOR IT (0.20.0, shared/pageLibrary): each answer made from the
@@ -83,7 +84,7 @@ function shelfOf(pools: readonly MediaIndexPools[]): LibraryShelf[] {
       a.artUrl && people.get(nameKey(a.title))?.own !== a.artUrl ? { ...a, artUrl: null } : a,
     );
     const { tracks: _tracks, ...rest } = pool;
-    return { ...rest, albums, artists };
+    return { ...rest, statusId: artIdOf(pool.udn), albums, artists };
   });
 }
 

@@ -118,11 +118,12 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
  *  in the middle under the seek bar, in two columns of one width either side of the transport. The
  *  volume is 232 (mute 56, a gap of 8, the capsule 168), the transport 224: two columns of 232, the
  *  transport and two gaps of 12 are 712, with the strip's 16 either side 744, an iPad mini held
- *  upright; from 768 gaps of 24, from 800 the row's usual 40. The row spans the strip, or its columns shrink to
+ *  upright; from 768 gaps of 24, from 800 the row's usual 40. The columns are one width whatever
+ *  stands in them (a transport a few pixels wider had moved play off the middle). The row spans the strip, or its columns shrink to
  *  their contents and the volume stands beside the transport. Narrower than 744 (a small tablet
  *  upright), the transport on its own line and the volume under it. */
 const BOTTOM_ROW =
-  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:w-full min-[744px]:grid-cols-[1fr_auto_1fr] min-[744px]:gap-x-3 min-[768px]:gap-x-6 min-[800px]:gap-x-10";
+  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:w-full min-[744px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[744px]:gap-x-3 min-[768px]:gap-x-6 min-[800px]:gap-x-10";
 
 export function PageTransport({
   shown,
