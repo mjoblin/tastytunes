@@ -316,8 +316,8 @@ export const ONE_HOME = [
     selector:
       "LogicalExpression[operator='??']:matches([left.property.name='play_id'], [left.expression.property.name='play_id']):matches([right.property.name='queue_id'], [right.expression.property.name='queue_id'])",
     files: [`^${R}`],
-    allow: ["lib/playingEntry\\.ts$"],
-    message: "The playing entry's pointer is effectivePlayId (lib/playingEntry), never re-derived",
+    message:
+      "The playing entry's pointer is effectivePlayId (shared/playingEntry), never re-derived",
     bad: {
       file: `${R}screens/QueueScreen.tsx`,
       code: "const id = queue?.play_id ?? playState?.queue_id;",

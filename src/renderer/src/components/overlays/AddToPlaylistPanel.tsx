@@ -4,7 +4,8 @@ import { type PlaylistItem, playlistFullSentence } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Field } from "@/components/controls/Field";
-import { cx, fmtTime, matchesFilter } from "@/lib/format";
+import { cx, fmtDuration, matchesFilter } from "@/lib/format";
+import { trackCount } from "@/lib/releaseFacts";
 import { pushAddToPlaylistUndo, pushCreatePlaylistUndo } from "@/lib/playlists";
 import { PopoverCard } from "@/components/chrome/Overlay";
 
@@ -46,11 +47,11 @@ export function AddToPlaylistPanel({
   const showFilter = all.length > 8;
   const playlists = filter ? all.filter((p) => matchesFilter(filter, [p.name])) : all;
 
-  const done = (count: number, name: string): void => {
+  const done = (count: number, playlist: { id: string; name: string }): void => {
     showToast({
       kind: "success",
-      text: `Added ${count} ${count === 1 ? "track" : "tracks"} to “${name}”`,
-      action: { label: "Open Playlists", screen: "playlists" },
+      text: `Added ${trackCount(count)} to “${playlist.name}”`,
+      action: { label: "Open Playlists", screen: "playlists", playlist: playlist.id },
     });
     onClose();
   };
@@ -67,7 +68,7 @@ export function AddToPlaylistPanel({
       await tt.playlistAppend(id, items);
       // its undo takes out what this add appended, keeping any edit made since (lib/playlists)
       pushAddToPlaylistUndo(id, name, items);
-      done(items.length, name);
+      done(items.length, { id, name });
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't add to the playlist" });
       onClose();
@@ -93,7 +94,7 @@ export function AddToPlaylistPanel({
       // Undo closures never push entries of their own (that would be redo by the back door,
       // and redo is out of scope by design).
       pushCreatePlaylistUndo(created);
-      done(items.length, created.name);
+      done(items.length, created);
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't create the playlist" });
       onClose();
@@ -140,7 +141,7 @@ export function AddToPlaylistPanel({
               <ListOrdered size={13} className="shrink-0 text-faint" />
               <span className="flex-1 min-w-0 truncate">{p.name}</span>
               <span className="font-mono text-[10px] text-faint shrink-0">
-                {secs > 0 ? fmtTime(secs) : p.items.length}
+                {secs > 0 ? fmtDuration(secs) : trackCount(p.items.length)}
               </span>
             </button>
           );

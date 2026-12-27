@@ -256,6 +256,7 @@ export default function App(): React.JSX.Element {
 function ToastHost(): React.JSX.Element | null {
   const toast = useStore((s) => s.toast);
   const dismissToast = useStore((s) => s.dismissToast);
+  const jumpToPlaylist = useStore((s) => s.jumpToPlaylist);
   const setScreen = useStore((s) => s.setScreen);
 
   useEffect(() => {
@@ -316,6 +317,7 @@ function ToastHost(): React.JSX.Element | null {
                 e.stopPropagation();
                 const action = toast.action!;
                 if (action.undo) action.undo();
+                else if (action.playlist) jumpToPlaylist(action.playlist);
                 else setScreen(action.screen);
                 dismissToast();
               }}

@@ -41,6 +41,10 @@ import {
 import { useTapWait } from "@/hooks/useTapWait";
 import { PresetCard, PresetRow } from "@/components/presets/PresetTiles";
 
+/** How long a moved preset stands where it was put with no new list from the streamer, which sends
+ *  its own some 4.3 s after a write (measured on an Evo). */
+const MOVE_STANDS_MS = 10_000;
+
 export function PresetsScreen(): React.JSX.Element {
   const presets = useStore((s) => s.presets);
   const saveSettings = useStore((s) => s.saveSettings);
@@ -198,7 +202,10 @@ export function PresetsScreen(): React.JSX.Element {
   const onDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    void tt.command({ type: "presetMove", from: active.id as number, to: over.id as number });
+    movePreset(
+      items.findIndex((p) => p.id === active.id),
+      items.findIndex((p) => p.id === over.id),
+    );
   };
 
   // FROM THE KEYBOARD (0.14.0): Presets one Tab stop; up and down through the
@@ -206,7 +213,20 @@ export function PresetsScreen(): React.JSX.Element {
   // repair there too), and Option with up or down moves it, ONE presetMove on Option's release
   // (shown moved until the streamer's new list arrives). Presets aren't removed in the app.
   const [movePreview, setMovePreview] = useState<{ from: number; to: number } | null>(null);
+  const moveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setMovePreview(null), [presets]);
+  /** One preset moved, by drag or by keyboard, and shown where it went until the streamer's new
+   *  list arrives, which takes it seconds: dropped by mouse, it had run back and then jumped. */
+  const movePreset = (from: number, to: number): void => {
+    const a = items[from]?.id;
+    const b = items[to]?.id;
+    if (a == null || b == null) return setMovePreview(null);
+    setMovePreview({ from, to });
+    void tt.command({ type: "presetMove", from: a, to: b });
+    // a streamer that never answers doesn't leave the preview standing
+    clearTimeout(moveTimer.current);
+    moveTimer.current = setTimeout(() => setMovePreview(null), MOVE_STANDS_MS);
+  };
   const shownItems = movePreview ? arrayMove(items, movePreview.from, movePreview.to) : items;
   const cardGridRef = useRef<HTMLDivElement | null>(null);
   const keys = useListKeys({
@@ -222,14 +242,7 @@ export function PresetsScreen(): React.JSX.Element {
       ? undefined
       : {
           preview: (from, to) => setMovePreview({ from, to }),
-          commit: (from, to) => {
-            const a = items[from]?.id;
-            const b = items[to]?.id;
-            if (a == null || b == null) return setMovePreview(null);
-            void tt.command({ type: "presetMove", from: a, to: b });
-            // a streamer that never answers doesn't leave the preview standing
-            setTimeout(() => setMovePreview(null), 4000);
-          },
+          commit: movePreset,
           cancel: () => setMovePreview(null),
         },
   });
@@ -323,8 +336,10 @@ export function PresetsScreen(): React.JSX.Element {
             <HeaderChip
               data-tip="Scroll to the playing preset"
               aria-label="Scroll to the playing preset"
+              // dimmed while nothing plays from here, as the Queue's and a second screen's are
+              disabled={!items.some(isPresetPlaying)}
               onClick={() => scrollToPlaying(true)}
-              className="tip-bottom p-2 motion-safe:active:scale-90"
+              className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
             >
               <Crosshair size={16} />
             </HeaderChip>

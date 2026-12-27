@@ -6,12 +6,12 @@ import {
   performerForSaved,
   trackIndexFor,
   type SavedLike,
-} from "@/lib/queuePerformer";
+} from "@shared/queuePerformer";
 
 /**
  * `performerOf(md)` for queue rows — the performer the library knows for a
  * compilation entry the streamer stored under its album artist, or null when
- * the device's string stands (see lib/queuePerformer). Cheap per row: the
+ * the device's string stands (see shared/queuePerformer). Cheap per row: the
  * title index is built once per pools snapshot.
  */
 export function useQueuePerformer(): (

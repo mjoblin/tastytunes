@@ -216,6 +216,12 @@ export function PlaylistsScreen(): React.JSX.Element {
   useEffect(() => {
     if (selectedId && !playlists.some((p) => p.id === selectedId)) setSelectedId(null);
   }, [playlists, selectedId]);
+  // The one it opens on, before any is chosen, is the one open from then on: left to whichever
+  // stands first, sorting or filtering the list turned the pane to another playlist.
+  const firstId = shown[0]?.id;
+  useEffect(() => {
+    if (selectedId == null && firstId != null) setSelectedId(firstId);
+  }, [selectedId, firstId]);
 
   // A search result OPENS a playlist rather than playing it (containers open,
   // leaves play), so it plants an id here and this consumes it. Cleared on
@@ -356,7 +362,7 @@ export function PlaylistsScreen(): React.JSX.Element {
 
   return (
     <div className="h-full flex flex-col">
-      <header className={`px-8 pt-8 pb-4 flex items-center ${GAP_BETWEEN}`}>
+      <header className={`drag-region px-8 pt-8 pb-4 flex items-center ${GAP_BETWEEN}`}>
         <ScreenTitle>Playlists</ScreenTitle>
         <div className="flex-1" />
         {/* header clusters read Filter first, then partition/sort/chips
@@ -459,8 +465,12 @@ export function PlaylistsScreen(): React.JSX.Element {
               listKeys.container.ref(el);
             }}
             aria-label="Playlists"
-            className="w-[280px] shrink-0 min-h-0 overflow-y-auto"
+            // narrower with the window, so the tracks beside it keep room for their names
+            className="w-[clamp(200px,36%,280px)] shrink-0 min-h-0 overflow-y-auto"
           >
+            {shown.length === 0 && (
+              <div className="text-[15px] text-faint pt-6 px-2">No matches for “{filter}”</div>
+            )}
             <div className="flex flex-col gap-1">
               {shown.map((p, pi) => (
                 <button
@@ -503,7 +513,7 @@ export function PlaylistsScreen(): React.JSX.Element {
           {/* the selected playlist */}
           {selected && (
             // @container: what fits is a question about THIS PANE, not the
-            // window. The rail is a fixed 280px, so a wide window can still
+            // window. The rail takes up to 280px, so a wide window can still
             // leave this column cramped — viewport breakpoints (sm:) answered
             // the wrong question and let the metadata strangle the title.
             <div className="flex-1 min-w-0 min-h-0 flex flex-col">
@@ -665,7 +675,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                   trackKeys.container.ref(el);
                 }}
                 aria-label="Tracks"
-                className="flex-1 min-h-0 overflow-y-auto px-1.5 -mx-1.5 py-1 -my-1 divide-y divide-edge/50"
+                className="@container flex-1 min-h-0 overflow-y-auto px-1.5 -mx-1.5 py-1 -my-1 divide-y divide-edge/50"
               >
                 <ListKeysContext.Provider value={true}>
                   <DndContext
@@ -867,14 +877,22 @@ function TrackRow({
       />
 
       <div className="min-w-0">
-        <div className="text-[13.5px] truncate text-ink">{item.title}</div>
+        <div
+          className={cx(
+            "text-[13.5px] truncate",
+            current && sourceActive ? "text-gold" : "text-ink",
+          )}
+        >
+          {item.title}
+        </div>
         <div className="text-[12px] text-dim truncate">
           <NameLine artist={artist} album={item.album} ref={fromPlaylistItem(item)} />
         </div>
       </div>
 
-      {/* one cluster at gap-0.5, matching the library and favorites rows */}
-      <div className="flex items-center gap-0.5">
+      {/* one cluster at gap-0.5, matching the library and favorites rows; in a narrow pane it takes
+          its room only while the row is pointed at or in use, or the name had none left */}
+      <div className="flex items-center gap-0.5 @max-[480px]:[.group:not(:hover):not(:focus-within)_&]:hidden">
         <RowAction
           icon={X}
           label={`Remove ${item.title}`}
@@ -914,6 +932,8 @@ function RenameField({
   return (
     <input
       autoFocus
+      // the whole name chosen, as a preset's rename has it: typing replaces it
+      onFocus={(e) => e.currentTarget.select()}
       value={value}
       onChange={(e) => setValue(e.target.value)}
       onBlur={() => onDone(value.trim() || null)}

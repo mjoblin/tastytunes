@@ -113,6 +113,7 @@ export function FavoriteLine({
       subtitle={f.detail ?? undefined}
       kind={f.kind}
       artUrl={f.art}
+      artKey={f.artKey}
       playing={f.playing}
       tuning={tuning && !f.playing}
       onClick={() => onPlay(f.key)}
@@ -145,6 +146,11 @@ export const playlistLine = (p: DisplayPlaylistRow, loadingId: string | null): s
       ? "Loading…"
       : `${p.tracks} ${p.tracks === 1 ? "track" : "tracks"}`;
 
+/** A playlist that can't be played now: an empty one, as the window's Play is off for one, and the
+ *  rest while one loads. */
+export const playlistRests = (p: DisplayPlaylistRow, loadingId: string | null): boolean =>
+  p.tracks === 0 || (loadingId != null && loadingId !== p.id);
+
 /** A playlist's row: the track count and the running time, the first picture; Stop loading on it
  *  while it loads, as the menu bar panel has it (a wrong tap on a long playlist has its remedy here,
  *  what is already queued staying), the others dimmed until it is done. */
@@ -169,7 +175,7 @@ export function PlaylistLine({
       kind="album"
       artUrl={p.art}
       tuning={loadingId === p.id}
-      dimmed={loadingId != null && loadingId !== p.id}
+      dimmed={playlistRests(p, loadingId)}
       actions={
         p.loading ? (
           <button
@@ -186,7 +192,7 @@ export function PlaylistLine({
           </button>
         ) : undefined
       }
-      onClick={loadingId == null ? () => onPlay(p.id) : undefined}
+      onClick={loadingId == null && p.tracks > 0 ? () => onPlay(p.id) : undefined}
     />
   );
 }

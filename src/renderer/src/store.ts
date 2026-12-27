@@ -2,7 +2,7 @@ import type { SearchScope } from "@/lib/searchGroups";
 import { create } from "zustand";
 import { heldUnlessPlaying, sameHold } from "@/lib/linerHold";
 import type { MediaRef } from "@/lib/mediaRef";
-import { contentPlayId, PLAYING_SETTLE_MS } from "@/lib/playingEntry";
+import { contentPlayId, PLAYING_SETTLE_MS } from "@shared/playingEntry";
 import type { InfoList, InfoPage } from "@/lib/infoSteps";
 import type { CoverOffer } from "@/lib/artistPictures";
 import type { AlbumReleaseRef } from "@shared/model";
@@ -236,8 +236,9 @@ export interface ToastData {
  * — reading a confirmation is passive, taking an offer is a decision.
  */
 export type ToastAction =
-  | { label: string; screen: Screen; undo?: never }
-  | { label: string; undo: () => void; screen?: never };
+  /** `playlist`: which one Playlists opens on. */
+  | { label: string; screen: Screen; playlist?: string; undo?: never }
+  | { label: string; undo: () => void; screen?: never; playlist?: never };
 let toastNonce = 0;
 let playStatsLoading = false;
 /** An undo's closure: it undoes, or refuses with the sentence the toast shows instead. */
@@ -294,7 +295,7 @@ interface TTState {
    * THE playing queue id every surface reads (the Queue's row, the tray
    * panel, the mini's "next", the Library/Favorites/Playlists highlights):
    * the pointer, unless the readout has named a different single entry for
-   * PLAYING_SETTLE_MS — then that entry (lib/playingEntry, contentPlayId).
+   * PLAYING_SETTLE_MS — then that entry (shared/playingEntry, contentPlayId).
    */
   effectivePlayId: number | null;
   /**
@@ -664,7 +665,7 @@ const linerStep = (s: {
     : {};
 let navRestoreSeq = 0;
 
-// The pointer-vs-readout disagreement (lib/playingEntry) must PERSIST before
+// The pointer-vs-readout disagreement (shared/playingEntry) must PERSIST before
 // the playing row moves: an ordinary boundary delivers the two as separate
 // pushes and they disagree for a beat. The clock lives here, beside the one
 // field it feeds; the timer re-derives once the window has passed.

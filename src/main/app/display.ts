@@ -33,6 +33,7 @@ import {
   type AppSettings,
   type Favorite,
   type RadioStation,
+  playKey,
 } from "@shared/model";
 import {
   activeSourceId,
@@ -65,6 +66,8 @@ import {
   broadcastDisplayStatus,
 } from "./broadcast";
 import { readKeptArt } from "../lookups/keptArt";
+import type { EntryLike } from "@shared/playingEntry";
+import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
 import { poolsKept } from "../media/mediaIndex";
@@ -156,6 +159,11 @@ const playingQueueId = (): number | null => {
   return s.queue?.play_id ?? s.playState?.queue_id ?? null;
 };
 
+/** Who a queue's track is by, where the streamer stores a compilation's under its album artist: the
+ *  window's own rule (shared/queuePerformer), over the libraries a screen is answered from. */
+const performerOf = (md: EntryLike | null | undefined): string | null =>
+  performerFor(md, trackIndexFor(poolsKept()));
+
 /** The next track by name, when the queue is what plays and knows it (not shuffled, not the last). */
 function nextInQueue(): DisplayControl["next"] {
   const s = deviceManager.streamerNow;
@@ -165,7 +173,7 @@ function nextInQueue(): DisplayControl["next"] {
   const at = playingQueueId();
   const i = at == null ? -1 : items.findIndex((it) => it.id === at);
   const md = i >= 0 ? items[i + 1]?.metadata : null;
-  return md?.title ? { title: md.title, artist: md.artist ?? null } : null;
+  return md?.title ? { title: md.title, artist: performerOf(md) ?? md.artist ?? null } : null;
 }
 
 /** The queue's shuffle and repeat while the queue is what plays: as the streamer has them, and
@@ -188,7 +196,7 @@ function queueHere(): DisplayControl["queue"] {
   const items = deviceManager.streamerNow.queue?.items ?? [];
   if (items.length === 0) return null;
   // parked while another source plays: the window's Queue shows it so, and a row plays from there
-  return queueWindow(items, playingQueueId(), queueAudible());
+  return queueWindow(items, playingQueueId(), queueAudible(), performerOf);
 }
 
 /** The presets, each lit by the window's own rule (shared/litPresets, as main reads it). */
@@ -263,6 +271,7 @@ function favoritesHere(): DisplayControl["favorites"] {
   if (favs.length === 0) return null;
   const v = deviceManager.streamerNow;
   const audible = queueAudible();
+  const index = trackIndexFor(poolsKept());
   return favs.slice(0, FAVORITES_SENT).map((f) => ({
     key: favoriteKey(f),
     kind: f.kind,
@@ -272,8 +281,10 @@ function favoritesHere(): DisplayControl["favorites"] {
         ? null
         : f.kind === "album"
           ? f.artist
-          : [f.artist, f.album].filter(Boolean).join(FACT_SEP) || null,
+          : [performerForSaved(f, index) ?? f.artist, f.album].filter(Boolean).join(FACT_SEP) ||
+            null,
     art: f.kind === "station" ? f.favicon : f.artUrl,
+    artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
     playing: favoriteIsPlaying(f, v.playState ?? null, audible),
   }));
 }

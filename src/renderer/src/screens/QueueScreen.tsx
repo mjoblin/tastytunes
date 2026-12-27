@@ -101,6 +101,7 @@ import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { CARD_HELD, CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
 import { trackCount } from "@/lib/releaseFacts";
+import { pushCreatePlaylistUndo } from "@/lib/playlists";
 import { ArtActions } from "@/components/library/LibraryCards";
 
 /**
@@ -116,7 +117,7 @@ function SaveQueueDialog({
   open: boolean;
   onClose(): void;
 }): React.JSX.Element | null {
-  const trackCount = useStore((s) => s.queue?.items?.length ?? 0);
+  const queued = useStore((s) => s.queue?.items?.length ?? 0);
   const showToast = useStore((s) => s.showToast);
 
   const onSave = async (slot: number, name: string | null): Promise<void> => {
@@ -143,7 +144,7 @@ function SaveQueueDialog({
       </div>
       <PresetSavePanel
         title="Current queue"
-        subtitle={`${fmtCount(trackCount)} tracks, stored on the streamer`}
+        subtitle={`${trackCount(queued)}, stored on the streamer`}
         nameAutoFocus
         onSave={onSave}
       />
@@ -300,10 +301,11 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't save the queue" });
       return;
     }
+    pushCreatePlaylistUndo(created);
     showToast({
       kind: "success",
-      text: `Saved ${items.length} tracks as “${created.name}”`,
-      action: { label: "Open Playlists", screen: "playlists" },
+      text: `Saved ${trackCount(items.length)} as “${created.name}”`,
+      action: { label: "Open Playlists", screen: "playlists", playlist: created.id },
     });
   };
   const performerOf = useQueuePerformer();
@@ -324,7 +326,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
       )
     : allItems;
   // the SETTLED playing id (store.effectivePlayId): the pointer, unless the
-  // readout has named another entry for long enough — see lib/playingEntry
+  // readout has named another entry for long enough — see shared/playingEntry
   const playId = useStore((s) => s.effectivePlayId);
   // DR wherever a track row is (2026-09-02): the known integers by content key,
   // a reserved cell in every row once the queue knows any
@@ -713,8 +715,10 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
               <HeaderChip
                 data-tip="Scroll to the current track"
                 aria-label="Scroll to the current track"
+                // dimmed with nothing to go to, as Presets' and a second screen's are
+                disabled={!items.some((i) => i.id === playId)}
                 onClick={scrollToCurrent}
-                className="tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <Crosshair size={16} />
               </HeaderChip>

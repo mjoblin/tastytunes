@@ -1,6 +1,6 @@
 import type { QueueList, QueueListItem, ZonePlayState } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
-import { playingQueueEntry } from "@/lib/playingEntry";
+import { playingQueueEntry } from "@shared/playingEntry";
 
 /** The album being played, as lib/albumOnPlay measures it. */
 export interface AlbumQueue {

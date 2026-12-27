@@ -414,6 +414,9 @@ export interface DisplayFavoriteRow {
   detail: string | null;
   /** A cover, or a station's icon, by the display server's id on the wire. */
   art: string | null;
+  /** A track's key (playKey), by which its row takes the library's cover where the one saved is
+   *  gone, as the window's does; null for the rest. */
+  artKey?: string | null;
   /** Playing now, by the window's Favorites rule. */
   playing: boolean;
 }
@@ -464,6 +467,9 @@ export function queueWindow(
   playId: number | null,
   /** Whether the queue is what plays: else its row at `playId` is parked, not playing. */
   audible = true,
+  /** The performer the library knows for a compilation's track (shared/queuePerformer), as the
+   *  window's Queue names it; null where the streamer's own name stands. */
+  performerOf: (md: QueueListItem["metadata"]) => string | null = () => null,
 ): DisplayQueueRow[] {
   const at = playId == null ? -1 : items.findIndex((i) => i.id === playId);
   const whole = items.length <= QUEUE_ALL;
@@ -476,7 +482,7 @@ export function queueWindow(
     rows.push({
       id: item.id,
       title: md?.title ?? md?.name ?? "—",
-      artist: md?.artist ?? null,
+      artist: performerOf(md) ?? md?.artist ?? null,
       album: md?.album ?? null,
       duration: md?.duration ?? null,
       art: md?.art_url ?? null,

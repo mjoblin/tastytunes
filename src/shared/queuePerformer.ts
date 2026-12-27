@@ -1,5 +1,5 @@
 import { performerLine, type MediaIndexPools, type MediaNode } from "@shared/model";
-import { trackMatchesEntry, type EntryLike } from "@/lib/playingEntry";
+import { trackMatchesEntry, type EntryLike } from "@shared/playingEntry";
 import { nameKey } from "@shared/keys";
 
 /**

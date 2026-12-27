@@ -21,7 +21,7 @@ import { screenIcon } from "@/lib/screens";
 import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
-import { playingQueueEntry } from "@/lib/playingEntry";
+import { playingQueueEntry } from "@shared/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";

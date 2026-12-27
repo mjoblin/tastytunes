@@ -174,12 +174,23 @@ export function ListPanel({
   const playingRow = useRef<HTMLDivElement | null>(null);
   const still = useReducedMotion();
   const locate = LOCATE[showing];
+  // the favorites' kind shown is the panel's, the target button being for a row that is there
+  const [chosenKind, setChosenKind] = useState(favoriteKindShown);
+  const favoriteKind = kindShowing(favorites ?? [], chosenKind);
+  const setFavoriteKind = (k: FavoriteKind | "all"): void => {
+    favoriteKindShown = k;
+    setChosenKind(k);
+  };
   const somethingPlaying =
     showing === "queue"
       ? (queue?.some((r) => r.playing || r.parked) ?? false)
       : showing === "presets"
         ? (presets?.some((p) => p.lit) ?? false)
-        : showing === "favorites" && (favorites?.some((f) => f.playing) ?? false);
+        : showing === "favorites" &&
+          (favorites?.some(
+            (f) => f.playing && (favoriteKind === "all" || f.kind === favoriteKind),
+          ) ??
+            false);
   return (
     <>
       {/* a touch outside closes it; gone the moment it closes, so a touch during the fade-out
@@ -273,6 +284,8 @@ export function ListPanel({
           <FavoriteRows
             key={`favorites-${view}`}
             rows={favorites}
+            showing={favoriteKind}
+            setKind={setFavoriteKind}
             cards={view === "cards"}
             playingRow={playingRow}
           />
@@ -387,6 +400,7 @@ function QueueRows({
               title={r.title}
               sub={r.artist}
               playing={r.playing}
+              parked={r.parked}
               onPress={() => void saidPress(() => steer("playQueue", r.id))}
             />
           </div>
@@ -497,13 +511,23 @@ const FAVORITE_KINDS = [
 ] as const;
 type FavoriteKind = (typeof FAVORITE_KINDS)[number]["kind"];
 let favoriteKindShown: FavoriteKind | "all" = "all";
+/** The kind chosen while there is any of it, else all of them. */
+const kindShowing = (
+  rows: readonly DisplayFavoriteRow[],
+  kind: FavoriteKind | "all",
+): FavoriteKind | "all" => (rows.some((r) => r.kind === kind) ? kind : "all");
 
 function FavoriteRows({
   rows,
+  showing,
+  setKind,
   cards,
   playingRow,
 }: {
   rows: DisplayFavoriteRow[];
+  /** The kind shown, or all of them. */
+  showing: FavoriteKind | "all";
+  setKind(kind: FavoriteKind | "all"): void;
   cards: boolean;
   /** The playing one's element, the panel's, for its target button. */
   playingRow: React.RefObject<HTMLDivElement | null>;
@@ -513,12 +537,6 @@ function FavoriteRows({
   // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
   // there is more than one; All shows each kind under its heading, in the window's order
   const present = FAVORITE_KINDS.filter((k) => rows.some((r) => r.kind === k.kind));
-  const [kind, setKindState] = useState(favoriteKindShown);
-  const setKind = (k: FavoriteKind | "all"): void => {
-    favoriteKindShown = k;
-    setKindState(k);
-  };
-  const showing = kind !== "all" && present.some((k) => k.kind === kind) ? kind : "all";
   const groups = present
     .filter((k) => showing === "all" || k.kind === showing)
     .map((k) => ({ ...k, rows: rows.filter((r) => r.kind === k.kind) }));
@@ -529,6 +547,7 @@ function FavoriteRows({
         <MediaTile
           attrs={{ "data-page-favorite-row": f.kind }}
           art={f.art}
+          artKey={f.artKey}
           kind={f.kind}
           title={f.title}
           sub={f.detail}

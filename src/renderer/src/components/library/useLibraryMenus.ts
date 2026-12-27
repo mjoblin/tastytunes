@@ -14,6 +14,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { analyzeAlbum, analyzeTracks, USB_ANALYSIS_HINT } from "@/lib/audioAnalysis";
 import { fmtCount } from "@/lib/format";
+import { trackCount } from "@/lib/releaseFacts";
 import { openInfoInList } from "@/lib/infoSteps";
 import { pushCreatePlaylistUndo } from "@/lib/playlists";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
@@ -275,8 +276,8 @@ export function useLibraryMenus(d: {
       pushCreatePlaylistUndo(created);
       showToast({
         kind: "success",
-        text: `Saved ${fmtCount(items.length)} tracks as “${created.name}”`,
-        action: { label: "Open Playlists", screen: "playlists" },
+        text: `Saved ${trackCount(items.length)} as “${created.name}”`,
+        action: { label: "Open Playlists", screen: "playlists", playlist: created.id },
       });
     } catch (e) {
       showNotice(playlistFullSentence(e) ?? "Couldn't create the playlist.");
