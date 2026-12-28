@@ -17,11 +17,12 @@ import { MoreLine } from "./MoreLine";
  * so none of it asks for anything of its own. Each shows nothing until there is something to say.
  */
 
-/** Its rating by MusicBrainz's users, in stars filled to the tenth, once enough gave one; never with
+/** Its rating by MusicBrainz's users, at the foot of the cover's column: stars filled to the tenth,
+ *  and under them whose they are, so it doesn't read as your own; once enough gave one, and never with
  *  Settings › Connections › Album ratings off. */
-export function AlbumStars({ info }: { info: AlbumInfo }): React.JSX.Element | null {
+export function AlbumStars({ info }: { info: AlbumInfo | null }): React.JSX.Element | null {
   const wanted = useStore((s) => s.settings.albumRatings);
-  const rating = wanted ? albumRating(info) : null;
+  const rating = wanted && info ? albumRating(info) : null;
   if (!rating) return null;
   const said = starsText(rating.stars);
   const row = (className: string): React.JSX.Element => (
@@ -33,22 +34,22 @@ export function AlbumStars({ info }: { info: AlbumInfo }): React.JSX.Element | n
   );
   return (
     <div
-      className="flex items-center gap-2 text-[12.5px] text-dim"
+      className="liner-arrive flex flex-col gap-1 pt-1 text-[12.5px] text-dim"
       role="img"
       aria-label={`Rated ${said} out of 5 by ${rating.votes} people on MusicBrainz`}
       data-liner-rating={said}
     >
-      <span aria-hidden className="relative inline-block">
-        {row("text-ink/20")}
-        <span
-          className="absolute inset-y-0 left-0 overflow-hidden"
-          style={{ width: `${(Number(said) / 5) * 100}%` }}
-        >
-          {row("text-ink")}
+      <span aria-hidden className="flex items-center gap-2">
+        <span className="relative inline-block">
+          {row("text-ink/20")}
+          <span
+            className="absolute inset-y-0 left-0 overflow-hidden"
+            style={{ width: `${(Number(said) / 5) * 100}%` }}
+          >
+            {row("text-ink")}
+          </span>
         </span>
-      </span>
-      <span aria-hidden className="text-ink tabular-nums">
-        {said}
+        <span className="text-ink tabular-nums">{said}</span>
       </span>
       <span aria-hidden className="text-faint">{`${rating.votes} ratings on MusicBrainz`}</span>
     </div>

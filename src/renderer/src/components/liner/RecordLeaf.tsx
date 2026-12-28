@@ -58,6 +58,7 @@ export function RecordLeaf({
   record,
   missing,
   measuring,
+  under,
   beside,
   after,
 }: {
@@ -68,6 +69,8 @@ export function RecordLeaf({
    *  booklet; useMissingAlbum). */
   missing?: AlbumOfGroup | null;
   measuring: { at: number; of: number } | null;
+  /** What closes the cover's own column, under its verbs and its booklet (its rating). */
+  under?: React.ReactNode;
   /** What sits beside the cover under the album's facts, where the window has room (its notes). */
   beside?: React.ReactNode;
   /** What follows the tracks, before this pressing (the shape of every track). */
@@ -132,6 +135,8 @@ export function RecordLeaf({
                 whose={record ? scansWhose(record) : ""}
               />
             )}
+            {/* last: the booklet is the cover's own, and nothing to press moves when this lands */}
+            {under}
           </div>
         </div>
         {/* the head in three steps: the names, the facts (the chips and the etched line, close),

@@ -35,7 +35,7 @@ import {
   ThisTrack,
   useAlbumAbout,
 } from "@/components/liner/WrittenNotes";
-import { ListsAndAwards, RelatedAlbums } from "@/components/liner/AlbumStanding";
+import { AlbumStars, ListsAndAwards, RelatedAlbums } from "@/components/liner/AlbumStanding";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
@@ -393,6 +393,7 @@ function Pages({
               record={record}
               missing={missing}
               measuring={measuring}
+              under={<AlbumStars info={about.notes.info} />}
               beside={<AlbumAbout subject={subject} copy={copy} about={about} />}
               after={
                 <>

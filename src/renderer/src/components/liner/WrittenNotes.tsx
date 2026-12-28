@@ -33,7 +33,6 @@ import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
-import { AlbumStars } from "./AlbumStanding";
 import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
@@ -309,7 +308,7 @@ export function useAlbumAbout(
   return { names, notes, refresh: () => setRound((r) => r + 1) };
 }
 
-/** What is written about the album, beside its cover on the Album tab: its links, its rating, its
+/** What is written about the album, beside its cover on the Album tab: its links, its
  *  summary and facts; where MusicBrainz has no such album, a line saying so. */
 export function AlbumAbout({
   subject,
@@ -376,7 +375,6 @@ export function AlbumAbout({
         />
         <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
       </LinkRow>
-      <AlbumStars info={info} />
       {/* the year and label are the etched line's where there is a library copy to etch, the notes'
           own line where there isn't (an album only played, not held); the albums around it the
           run's (AlbumRun) */}
