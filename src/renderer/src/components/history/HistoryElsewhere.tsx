@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Globe, Library, MoreHorizontal } from "lucide-react";
-import { playKey } from "@shared/model";
+import { isUnanswered, playKey } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
@@ -85,7 +85,10 @@ function archiveArt(t: Pick<HeardTrack, "artist" | "album">): Promise<string | n
   if (!p) {
     // answers stay, misses go: main caches the definitive ones itself and a
     // transient failure must not blank the row for the session
-    p = tt.albumArt(t.artist, t.album).catch(() => null);
+    p = tt.albumArt(t.artist, t.album).then(
+      (u) => (isUnanswered(u) ? null : u),
+      () => null,
+    );
     archiveCache.set(key, p);
     void p.then((u) => u == null && archiveCache.delete(key));
   }

@@ -2,6 +2,7 @@ import { keptLookup, Lru } from "@/lib/lru";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
 import { artSrc } from "@/lib/artSrc";
 import { onDisplayPage } from "@/lib/onDisplayPage";
+import { inTurn } from "@/lib/pageLine";
 
 /**
  * THE GALLERY'S PICTURES (0.18.0, Liner Notes step 5): each decoded once through main's picture
@@ -10,7 +11,8 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
  * large ones (a scan, a photo, ~5 MB decoded each) a dozen at most, one album's booklet and its
  * artist; the small ones (a wall's covers, a mark) a few dozen. On a second screen's page, where
  * main's picture path isn't there, each comes from the display server at the size it is drawn
- * (lib/artSrc: a picture a read handed the page), its own address, so the canvas stays clean too.
+ * (lib/artSrc: a picture a read handed the page), its own address, so the canvas stays clean too, and
+ * in its turn (lib/pageLine).
  */
 const LARGE_PX = 600;
 const large = new Lru<string, Promise<ImageBitmap | null>>(12);
@@ -23,8 +25,11 @@ export function galleryPicture(url: string, px: number): Promise<ImageBitmap | n
       : ((await fetchArtSoon(url, () => true))?.dataUrl ?? null);
     if (!src) return null;
     const img = new Image();
-    img.src = src;
-    await img.decode();
+    const drawn = (): Promise<void> => {
+      img.src = src;
+      return img.decode();
+    };
+    await (onDisplayPage() ? inTurn("picture", drawn) : drawn());
     const scale = Math.min(1, px / Math.max(img.naturalWidth, img.naturalHeight, 1));
     return createImageBitmap(img, {
       resizeWidth: Math.max(1, Math.round(img.naturalWidth * scale)),

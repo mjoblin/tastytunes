@@ -10,9 +10,9 @@ import type {
 } from "@shared/model";
 import type { PageLibraryApi } from "@shared/pageLibrary";
 import { listenPushes } from "./live";
-import { inTurn } from "./lookups";
 import { forThisPage, keepOwn, OWN_KEYS } from "./pageSettings";
 import { askToLeave } from "./leaving";
+import { inTurn } from "@/lib/pageLine";
 
 /**
  * THE WINDOW'S API, AS A PAGE ON THE NETWORK HAS IT (0.17.0, Display on other screens). The
@@ -76,9 +76,11 @@ export async function pageArt(url: string): Promise<{ dataUrl: string } | null> 
  *  (main/servers/displayServer, /api/cover): the picture's page address, else null. */
 async function pageCover(params: Record<string, string>): Promise<string | null> {
   try {
-    const res = await fetch(`/api/cover?${new URLSearchParams(params).toString()}`, {
-      credentials: "same-origin",
-    });
+    const res = await inTurn("asked", () =>
+      fetch(`/api/cover?${new URLSearchParams(params).toString()}`, {
+        credentials: "same-origin",
+      }),
+    );
     const got: unknown = res.ok ? await res.json() : null;
     return typeof got === "string" && OWN_ART.test(got) ? got : null;
   } catch {
@@ -96,7 +98,7 @@ export const READ_BUSY_WAITS_MS = [800, 1600, 3200, 6400, 12800] as const;
  * than twelve at once (an artist's albums, their notes, the lineage, who they worked with) while
  * MusicBrainz answers one a second, and a part refused for it stayed empty until the screen was
  * opened again. Any other failure rejects at once. One that may ask the internet takes its turn
- * (display/lookups), and gives its place up while it waits to ask again.
+ * (lib/pageLine), and gives its place up while it waits to ask again.
  */
 export async function pageRead(
   m: string,
@@ -112,9 +114,10 @@ export async function pageRead(
     });
     return { status: res.status, said: res.ok ? await res.json() : undefined };
   };
-  const held = isPageRead(m) && PAGE_READS_HELD.has(m);
+  // a missing cover has its turn already, from the picture that wants it (lib/artFallback)
+  const held = m === "albumArt" || (isPageRead(m) && PAGE_READS_HELD.has(m));
   for (let n = 0; ; n++) {
-    const { status, said } = await (held ? ask() : inTurn(ask));
+    const { status, said } = await (held ? ask() : inTurn("asked", ask));
     if (status === 429 && n < READ_BUSY_WAITS_MS.length) {
       await wait(READ_BUSY_WAITS_MS[n]);
       continue;
@@ -173,7 +176,9 @@ export function webBridge(): TastyTunesApi {
         album: q.album ?? "",
         duration: q.duration != null ? String(q.duration) : "",
       });
-      const res = await fetch(`/api/lyrics?${p.toString()}`, { credentials: "same-origin" });
+      const res = await inTurn("asked", () =>
+        fetch(`/api/lyrics?${p.toString()}`, { credentials: "same-origin" }),
+      );
       if (!res.ok) return null;
       type Answer = Awaited<ReturnType<TastyTunesApi["fetchLyrics"]>>;
       const said = (await res.json()) as Answer | typeof NOT_PLAYING;

@@ -439,7 +439,11 @@ export interface TastyTunesApi {
   /** Cover Art Archive fallback for an album the server has no art for (null when off or unknown). */
   /** An album's cover from another library or the Cover Art Archive; `failed`, the album's own
    *  address that failed, is never offered back. */
-  albumArt(artist: string, album: string, failed?: string | null): Promise<string | null>;
+  albumArt(
+    artist: string,
+    album: string,
+    failed?: string | null,
+  ): Promise<string | NotesUnanswered | null>;
   /** A radio song's own cover, the station having announced it as artist and song: null when
    *  either switch is off, nothing matched strictly, or there is no cover (lookups/radioCover). */
   radioCover(artist: string, song: string): Promise<string | null>;

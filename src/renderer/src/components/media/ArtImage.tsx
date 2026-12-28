@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/format";
+import { usePictureTurn } from "@/hooks/usePictureTurn";
 import { useArtFallback } from "@/lib/artFallback";
 import { drawSrc } from "@/lib/artSrc";
 import { keepArt, shownBefore } from "@/lib/artKeep";
@@ -236,21 +237,35 @@ export function ArtImage({
     if (!lazy || near || !drawn || !el || typeof IntersectionObserver === "undefined") return;
     return watchNear(el, () => setNear(true));
   }, [lazy, near, drawn, base]);
-  if (!drawn) return <>{fallback}</>;
-  const shown = base === src ? artRetryUrl(base, attempt) : base;
+  const shown = !drawn ? null : base === src ? artRetryUrl(base, attempt) : base;
+  // a second screen's asked for in its turn, once it is near (hooks/usePictureTurn)
+  const turn = usePictureTurn(
+    shown,
+    !lazy || near || typeof IntersectionObserver === "undefined",
+    imgRef,
+  );
+  if (!drawn || !shown) return <>{fallback}</>;
   return (
     <>
       <img
         ref={imgRef}
-        src={shown}
+        src={turn.mine ? shown : undefined}
         alt=""
         // pending from the first frame until the picture lands: a well can read it
         // (the album header's ring steps up on it, without the line's 300 ms wait)
         data-art-pending={loaded === src ? undefined : ""}
         loading={lazy && !near ? "lazy" : undefined}
         className={cx(className, (shimmer || standIn) && eased === src && "art-in")}
-        style={portraitTop && tall === shown ? { objectPosition: PORTRAIT_POSITION } : undefined}
+        style={
+          // a browser may draw a frame around a picture with no address yet
+          !turn.mine
+            ? { visibility: "hidden" }
+            : portraitTop && tall === shown
+              ? { objectPosition: PORTRAIT_POSITION }
+              : undefined
+        }
         onLoad={(e) => {
+          turn.done();
           if (portraitTop) {
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
             setTall(isPortrait(w, h) ? shown : null);
@@ -267,6 +282,7 @@ export function ArtImage({
           }
         }}
         onError={() => {
+          turn.done();
           if (base === src && artRetriable(base) && attempt < ART_RETRY_MS.length) {
             if (timer.current) clearTimeout(timer.current);
             setRetry({ src: base, n: attempt, waiting: true });

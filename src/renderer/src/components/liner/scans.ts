@@ -3,6 +3,7 @@ import type { ReleaseScan } from "@shared/model";
 import { tt } from "@/api";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { Lru, keptLookup } from "@/lib/lru";
+import { inTurn, type Turn } from "@/lib/pageLine";
 
 /**
  * THE SCANS ASKED FOR, KEPT A WHILE (0.18.0-rc.2): the booklet reader asks for the pages around
@@ -16,44 +17,24 @@ const kept = new Lru<string, Promise<string | null>>(12);
 /** Each kept ask's picture once it came, so a page already here is drawn on its first render. */
 const came = new WeakMap<Promise<string | null>, string>();
 
-/** Scans asked for at once. The archive can take half a minute over each, and a second screen's
- *  browser holds six requests to the app at a time, its live updates one of them: more would leave
- *  a tap on the volume waiting behind a booklet. */
-const AT_ONCE = 3;
-let out = 0;
-const waiting: { url: string; go: () => void }[] = [];
-
-/** One scan's ask in its turn: a page being shown ahead of those asked for before their turn. */
-async function inTurn<T>(url: string, shown: boolean, ask: () => Promise<T>): Promise<T> {
-  if (out < AT_ONCE) out++;
-  else
-    await new Promise<void>((go) => {
-      if (shown) waiting.unshift({ url, go });
-      else waiting.push({ url, go });
-    });
-  try {
-    return await ask();
-  } finally {
-    // its place goes to the next one waiting
-    const next = waiting.shift();
-    if (next) next.go();
-    else out--;
-  }
-}
-
-/** A scan waiting its turn that is now shown goes first. */
-function moveUp(url: string): void {
-  const at = waiting.findIndex((w) => w.url === url);
-  if (at > 0) waiting.unshift(...waiting.splice(at, 1));
-}
+/** Each scan's place in the line while it waits (lib/pageLine: the archive can take half a minute over
+ *  each, so few are asked for at once), for one asked for ahead and then turned to. */
+const places = new Map<string, Turn>();
 
 /** A scan from the archive through the app's one picture path (main fetches it, the requests
  *  console logs it), decoded ahead so it shows without a pause; one ask shared, a miss let go.
  *  `shown`: someone is looking at its place now. */
 export function scanPicture(url: string, shown: boolean): Promise<string | null> {
-  if (shown) moveUp(url);
+  if (shown) places.get(url)?.now();
   const asked = keptLookup(kept, url, async () => {
-    const data = (await inTurn(url, shown, () => tt.fetchArt(url)))?.dataUrl ?? null;
+    const data =
+      (
+        await inTurn(
+          shown ? "asked" : "ahead",
+          () => tt.fetchArt(url),
+          (turn) => places.set(url, turn),
+        ).finally(() => places.delete(url))
+      )?.dataUrl ?? null;
     if (data && typeof Image === "function") {
       const img = new Image();
       img.src = data;

@@ -19,6 +19,7 @@ import { archiveFetch, CAA } from "./servicePause";
 import { albumInfoKnown, albumKey } from "./albumInfo";
 import { missStands } from "./missLife";
 import { mbIdIn } from "@shared/mbid";
+import { NOTES_UNANSWERED, type NotesUnanswered } from "@shared/model";
 
 /** A cover (a data URL, about 90 KB) or a settled none, dated. */
 type Kept = string | { none: number };
@@ -97,4 +98,15 @@ export async function fetchCoverArt(artist: string, album: string): Promise<stri
   } catch {
     return null; // network trouble is never a verdict
   }
+}
+
+/** The album's cover for whoever shows it: null only for a settled none. An ask that never got its
+ *  answer (MusicBrainz busy or dropping it from a crowded line, the archive slow) says so, to be made
+ *  again: answered null, it had left the album without its cover until the app was started again. */
+export async function coverArtAnswer(
+  artist: string,
+  album: string,
+): Promise<string | NotesUnanswered | null> {
+  const url = await fetchCoverArt(artist, album);
+  return url ?? (coverArtSettled(artist, album) ? null : NOTES_UNANSWERED);
 }

@@ -65,7 +65,7 @@ import { isKeptArt } from "@shared/artUrl";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
-import { fetchCoverArt } from "../lookups/coverArt";
+import { coverArtAnswer } from "../lookups/coverArt";
 import { clearLookupCaches, lookupCacheStats } from "../lookups/diskCache";
 import { fetchDiscTracks } from "../lookups/discTracks";
 import { embeddedArtFor } from "../lookups/embeddedArt";
@@ -629,7 +629,7 @@ export function registerLookupsIpc(): void {
       typeof failed === "string" ? failed : null,
     );
     if (elsewhere) return elsewhere;
-    return getSettings().albumArtLookup ? fetchCoverArt(artist, album) : null;
+    return getSettings().albumArtLookup ? coverArtAnswer(artist, album) : null;
   });
   // a radio song's own cover: asked only with the lookups on (the Missing album art switch) and
   // covers on radio wanted (Song covers on radio); either off, the station's logo stays
