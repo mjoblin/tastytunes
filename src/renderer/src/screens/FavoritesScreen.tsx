@@ -217,6 +217,7 @@ export function FavoritesScreen(): React.JSX.Element {
   const kindShown = (k: Exclude<FavKind, "all">): boolean => kind === "all" || kind === k;
   const shownStations = kindShown("station") ? stations.filter(match) : [];
   const shownAlbums = kindShown("album") ? albums.filter(match) : [];
+  const someWhy = shownAlbums.some((f) => routeOf(f).why != null);
   const shownTracks = kindShown("track") ? tracks.filter(match) : [];
   const shownCount = shownStations.length + shownAlbums.length + shownTracks.length;
   const kindTotal =
@@ -515,10 +516,18 @@ export function FavoritesScreen(): React.JSX.Element {
                           item={item(ai)}
                           node={asNode(f)}
                           badge={copyChip(f)}
-                          details={detailsOf?.({
-                            ...asNode(f),
-                            serverUdn: f.serverUdn ?? undefined,
-                          })}
+                          // one that can't be played says why where the others' format stands,
+                          // inside the card and at their height; with no formats shown, as a note,
+                          // the others keeping its room
+                          details={
+                            detailsOf && why
+                              ? { quality: null, label: why, tip: null, dr: null, lufs: null }
+                              : detailsOf?.({
+                                  ...asNode(f),
+                                  serverUdn: f.serverUdn ?? undefined,
+                                })
+                          }
+                          note={detailsOf ? undefined : (why ?? (someWhy ? "" : undefined))}
                           playing={albumPlaying(f)}
                           menuOpen={menu?.fav === f}
                           favorited={active}
@@ -533,9 +542,6 @@ export function FavoritesScreen(): React.JSX.Element {
                             size={13}
                             className="spin text-gold/80 absolute top-3.5 left-3.5 z-10"
                           />
-                        )}
-                        {why && (
-                          <div className="px-2 pt-0.5 text-[10.5px] text-faint truncate">{why}</div>
                         )}
                       </div>
                     );

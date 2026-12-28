@@ -8,7 +8,6 @@ import {
 } from "@shared/streaming";
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
-import { menuAt } from "@/lib/menuAt";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { PopoverCard } from "@/components/chrome/Overlay";
 
@@ -128,7 +127,11 @@ export function StreamingChip({
   return (
     <>
       <HeaderChip
-        onClick={(e) => setAt(menuAt(e))}
+        // under the chip, never over it
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          setAt({ x: r.left, y: r.bottom + 6 });
+        }}
         aria-haspopup="dialog"
         aria-expanded={at != null}
         aria-label="Open in a streaming service"

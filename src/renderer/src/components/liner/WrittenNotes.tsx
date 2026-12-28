@@ -339,7 +339,7 @@ export function AlbumAbout({
           streaming={{
             kind: "album",
             artist: names?.artist ?? "",
-            title: info.title,
+            title: info.title || (names?.album ?? ""),
             id: mbIdIn(info.musicbrainzUrl, "release-group"),
           }}
         />
