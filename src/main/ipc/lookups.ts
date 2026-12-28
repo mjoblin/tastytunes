@@ -37,6 +37,7 @@ import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
 import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
+import { relatedWithCopies } from "../lookups/albumStanding";
 import { artHostTrust, artTrustFor, fetchArtDataUrl } from "../lookups/artFetch";
 import {
   choiceKeys,
@@ -361,9 +362,13 @@ export function registerLookupsIpc(): void {
       const held = isRecord(ref) && "group" in ref ? idOf(ref.group) : null;
       const group = held ?? (isReleaseRef(ref) ? matchedGroupOfRef(ref) : null);
       return told(
-        group
+        (group
           ? fetchAlbumInfoOfGroup(group, !!force)
-          : fetchAlbumInfo(artist, album, !!force, true),
+          : fetchAlbumInfo(artist, album, !!force, true)
+        ).then(
+          (info) =>
+            info && relatedWithCopies(info, mediaIndex.pools(), getSettings().albumArtLookup),
+        ),
       );
     },
   );

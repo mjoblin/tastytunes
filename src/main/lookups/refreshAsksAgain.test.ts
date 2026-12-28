@@ -82,11 +82,12 @@ describe("a refresh asks MusicBrainz again", () => {
     },
   );
 
+  // (and after it the one by an edition's name, asked where neither finds the album)
   it("a shared credit's second search, by its lead artist, too", async () => {
     finds = false;
     await fetchAlbumInfo("Band & Guest", "Other", true, true);
     await fetchTrackInfo({ ...track, artist: "Band & Guest", title: "Other" }, true, null);
-    expect(asked.length).toBe(4);
+    expect(asked.length).toBe(5);
     expect(asked.every((a) => a.fresh)).toBe(true);
   });
 

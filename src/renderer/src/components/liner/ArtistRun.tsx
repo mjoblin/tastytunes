@@ -334,7 +334,7 @@ const NOUN: Record<AlbumKind, string> = {
 };
 
 /** A sleeve with no cover to show: the album's title on a plain ground. */
-function PlainSleeve({ title }: { title: string }): React.JSX.Element {
+export function PlainSleeve({ title }: { title: string }): React.JSX.Element {
   return (
     <span className="w-full h-full grid place-items-center p-2 text-center">
       <span className="flex flex-col items-center gap-1">

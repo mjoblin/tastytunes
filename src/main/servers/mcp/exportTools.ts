@@ -239,6 +239,11 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
         () => cachedAlbumInfo(artist, album),
         () => fetchAlbumInfo(artist, album, false, true),
         albumNeedsLook,
+      ).then((got) =>
+        // no rating is told where the listener has them off
+        got.kind === "found" && !getSettings().albumRatings
+          ? { ...got, value: { ...got.value, rating: null } }
+          : got,
       ),
     artistNotes: (artist, fill) =>
       lookup(

@@ -93,6 +93,23 @@ describe("where the four services have it", () => {
     expect(placeOf("tidal", [deluxe])?.url).toBe("https://tidal.com/album/1");
   });
 
+  it("opens the edition playing before the album it is one of, and the album's where it has no page", () => {
+    const links = [
+      { service: "tidal", id: "111", country: null, title: "Harbor Lights" },
+      { service: "tidal", id: "111", country: null, title: "Harbor Lights" },
+      { service: "tidal", id: "222", country: null, title: "Harbor Lights…One Last Time" },
+    ] as const;
+    const tidal = (edition: string | null): string | undefined =>
+      streamingPlaces(
+        { kind: "album", artist: "The Band", title: "Harbor Lights", id: null, edition },
+        links,
+        "us",
+      ).find((p) => p.service === "tidal")?.url;
+    expect(tidal("Harbor Lights…One Last Time")).toBe("https://tidal.com/album/222");
+    expect(tidal("Harbor Lights (Remastered)")).toBe("https://tidal.com/album/111");
+    expect(tidal(null)).toBe("https://tidal.com/album/111");
+  });
+
   it("opens Apple Music's page in the reader's own country alone, and searches there otherwise", () => {
     const gb = link({ service: "apple", id: "1440984569", country: "gb" });
     expect(placeOf("apple", [gb], "GB")).toMatchObject({

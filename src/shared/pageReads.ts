@@ -81,6 +81,7 @@ const streamingSubject = record({
   artist: text,
   title: text,
   id: maybe(isMbid),
+  edition: maybe(text),
 });
 const releasesBy: Check = (v) => RELEASES_BY.some((b) => b === v);
 const releasesSpan: Check = (v) => RELEASES_SPANS.some((s) => s === v);

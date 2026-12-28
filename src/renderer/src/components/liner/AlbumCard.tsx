@@ -1,6 +1,6 @@
 import type { AlbumKind, ArtistAlbum } from "@shared/model";
-import { useStore } from "@/store";
-import { missingAlbumHold } from "./missingHold";
+import { useStore, type LinerHold } from "@/store";
+import { missingAlbumHold, type MissingAlbumRow } from "./missingHold";
 import { albumNodeOf } from "@/lib/mediaRef";
 
 /** One album of a kind, as an album's card names it (this one, the band chart's AlbumPeek);
@@ -29,8 +29,14 @@ export function useAlbumOpen(
   artistId: string | null = null,
 ): (album: ArtistAlbum) => void {
   const setLinerHold = useStore((s) => s.setLinerHold);
-  return (album) =>
-    setLinerHold(
-      album.copy ? { album: albumNodeOf(album.copy) } : missingAlbumHold(album, artist, artistId),
-    );
+  return (album) => setLinerHold(albumHold(album, artist, artistId));
 }
+
+/** What Liner Notes holds for an album in a list: its copy in the library, else its release group,
+ *  under the artist it is listed as. */
+export const albumHold = (
+  album: MissingAlbumRow & { copy: ArtistAlbum["copy"] },
+  artist: string | null,
+  artistId: string | null,
+): LinerHold =>
+  album.copy ? { album: albumNodeOf(album.copy) } : missingAlbumHold(album, artist, artistId);

@@ -163,6 +163,15 @@ export function AppearanceSection({ settings, save }: SectionProps): React.JSX.E
             onChange={(radioCovers) => void save({ radioCovers })}
           />
 
+          {/* what others think of an album, for whoever would rather not know (liner/AlbumStanding) */}
+          <Toggle
+            label="Album ratings"
+            hint="Displays the average rating from MusicBrainz's users on an album's page in Liner Notes. Needs Liner notes in Settings › Connections."
+            disabled={!settings.artistInfo}
+            checked={settings.albumRatings}
+            onChange={(albumRatings) => void save({ albumRatings })}
+          />
+
           {/* THE CURRENT LYRIC LINE, wherever it's wanted (0.17.0): Now Playing's line as ever, and
               beyond it the playback bar, the mini player and the menu bar panel, each its own
               switch, off by default, so anyone who wants lyrics only on Now Playing sees no change.

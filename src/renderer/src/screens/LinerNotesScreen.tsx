@@ -28,7 +28,14 @@ import { linerPageOf, samePage, type LinerPage } from "@/components/liner/linerP
 import { MissingAlbum, useMissingAlbum } from "@/components/liner/MissingAlbum";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
-import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
+import {
+  AlbumAbout,
+  AlbumLoudness,
+  TheArtist,
+  ThisTrack,
+  useAlbumAbout,
+} from "@/components/liner/WrittenNotes";
+import { ListsAndAwards, RelatedAlbums } from "@/components/liner/AlbumStanding";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
@@ -300,6 +307,13 @@ function Pages({
   // one settle for everything the screen asks the world (useSubjectSettled)
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
+  // the album's notes, for the Album tab alone, by its matched release once that lands
+  const about = useAlbumAbout(
+    subject,
+    copy,
+    settled && tab === "album",
+    record?.state.match?.release,
+  );
   // an album the library doesn't have: what MusicBrainz lists of it, asked once for the page
   const missing = useMissingAlbum(subject, copy);
   // its credits and places are its own read's; a library copy's are asked as ever (undefined)
@@ -379,14 +393,7 @@ function Pages({
               record={record}
               missing={missing}
               measuring={measuring}
-              beside={
-                <AlbumAbout
-                  subject={subject}
-                  copy={copy}
-                  settled={settled}
-                  release={record?.state.match?.release}
-                />
-              }
+              beside={<AlbumAbout subject={subject} copy={copy} about={about} />}
               after={
                 <>
                   {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
@@ -405,7 +412,9 @@ function Pages({
                     record={record}
                     given={elsewhere ? (missing?.places ?? null) : undefined}
                   />
+                  <ListsAndAwards info={about.notes.info} />
                   <AlbumVersions subject={subject} copy={copy} record={record} />
+                  <RelatedAlbums info={about.notes.info} />
                   <SoundsLike subject={subject} copy={copy} />
                   {/* your own listening last: the album's story first (0.18.0) */}
                   {(copy?.album.title ?? subject.album) && !(subject.group && !copy) && (

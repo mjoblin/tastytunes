@@ -4,8 +4,12 @@ import type { LinerHold } from "@/store";
 // AN ALBUM THE LIBRARY DOESN'T HAVE, AS LINER NOTES HOLDS IT (0.18.0): pure, apart from the opener
 // (AlbumCard useAlbumOpen), so its shape is tested.
 
-/** A stand-in node for an album the library doesn't have, from the artist's albums' row. */
-export function missingAlbumNode(album: ArtistAlbum, artist: string | null): MediaNode {
+/** What is known of an album the library doesn't have, where it is listed. */
+export type MissingAlbumRow = Pick<ArtistAlbum, "id" | "title" | "year" | "cover"> &
+  Partial<ArtistAlbum>;
+
+/** A stand-in node for an album the library doesn't have, from the row that lists it. */
+export function missingAlbumNode(album: MissingAlbumRow, artist: string | null): MediaNode {
   return {
     id: `musicbrainz:${album.id}`,
     parentId: null,
@@ -24,7 +28,7 @@ export function missingAlbumNode(album: ArtistAlbum, artist: string | null): Med
 /** The hold for an album the library doesn't have: its stand-in node, its release group, and its
  *  artist's MusicBrainz id where their shelf was asked by it. */
 export function missingAlbumHold(
-  album: ArtistAlbum,
+  album: MissingAlbumRow,
   artist: string | null,
   artistId: string | null,
 ): LinerHold {

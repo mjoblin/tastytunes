@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
-import type { AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
+import type { AlbumInfo, AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
 import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -11,7 +11,12 @@ import { NameLine, NameLink } from "@/components/media/NameLine";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { onDisplayPage } from "@/lib/onDisplayPage";
-import { notesQueryOf, useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
+import {
+  notesQueryOf,
+  useAlbumNotes,
+  useTrackNotes,
+  type Notes,
+} from "@/components/notes/useNotes";
 import {
   AlbumNotesText,
   ArtistNotesText,
@@ -28,6 +33,7 @@ import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
+import { AlbumStars } from "./AlbumStanding";
 import { TrackLyrics } from "./TrackLyrics";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
@@ -261,21 +267,23 @@ export function ThisTrack({
   );
 }
 
-/** What is written about the album, beside its cover on the Album tab: its summary and facts, its
- *  links; nothing until there is something to say. */
-export function AlbumAbout({
-  subject,
-  copy,
-  settled,
-  release,
-}: {
-  subject: LinerSubject;
-  copy: TrackOnCopy | null;
-  /** The subject has stood long enough to ask about (useSubjectSettled). */
-  settled: boolean;
+/** What the Album tab knows of its album: the notes asked for, and asking for them again. Asked once
+ *  for the tab, so what is written beside the cover (AlbumAbout) and the sections after the tracks
+ *  (AlbumStanding) read one answer. */
+export interface AlbumAsked {
+  names: ReturnType<typeof useAskedNames>;
+  notes: Notes<AlbumInfo>;
+  refresh(): void;
+}
+
+export function useAlbumAbout(
+  subject: LinerSubject,
+  copy: TrackOnCopy | null,
+  /** The tab is showing, and its subject has stood long enough to ask about (useSubjectSettled). */
+  settled: boolean,
   /** The copy's matched release, so its notes are asked again by its group once it lands. */
-  release?: string | null;
-}): React.JSX.Element | null {
+  release?: string | null,
+): AlbumAsked {
   const names = useAskedNames(subject);
   // the copy shown, so a matched one's notes are its release group's (main reads them so)
   const udn = copy?.album.serverUdn;
@@ -291,13 +299,29 @@ export function AlbumAbout({
           ? { playing: query }
           : undefined;
   const [round, setRound] = useState(0);
-  const asked = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
+  const notes = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
     active: settled && !!names?.artist && !!names.album,
     refresh: round,
     ref,
     of: albumIdentity(subject, copy),
     release,
   });
+  return { names, notes, refresh: () => setRound((r) => r + 1) };
+}
+
+/** What is written about the album, beside its cover on the Album tab: its links, its rating, its
+ *  summary and facts; where MusicBrainz has no such album, a line saying so. */
+export function AlbumAbout({
+  subject,
+  copy,
+  about,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy | null;
+  about: AlbumAsked;
+}): React.JSX.Element | null {
+  const { names, notes: asked, refresh } = about;
+  const notesOn = useStore((s) => s.settings.artistInfo);
   const info = asked.status === "ready" ? asked.info : null;
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
@@ -306,30 +330,36 @@ export function AlbumAbout({
   const unanswered = asked.unanswered ? (
     <UnansweredNote again={asked.unanswered === "again"} className="pt-3" />
   ) : null;
-  // an album the library doesn't have, with no notes of its own: its place in the discography
-  // still, found by its release group
-  if (!info)
-    return subject.group && !copy ? (
+  // NOTHING OF ITS OWN, SAID (0.20.0): an album MusicBrainz has under no name it was asked by left
+  // the tab empty, with no word why and no way to ask again; what it can still do stands, a look in
+  // the streaming services and, for one held by its release group, its place in the discography
+  if (!info) {
+    if (!notesOn || !names?.artist || !names.album) return unanswered;
+    const nowhere = asked.status === "none" && !unanswered;
+    return (
       <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
-        {names?.artist && names.album && (
-          <LinkRow>
-            <NotesLinkChips
-              links={{}}
-              streaming={{
-                kind: "album",
-                artist: names.artist,
-                title: names.album,
-                id: subject.group,
-              }}
-            />
-          </LinkRow>
-        )}
+        <LinkRow>
+          <NotesLinkChips
+            links={{}}
+            streaming={{
+              kind: "album",
+              artist: names.artist,
+              title: names.album,
+              id: subject.group ?? null,
+            }}
+          />
+          <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
+        </LinkRow>
         {unanswered}
-        <AlbumRun subject={subject} info={null} copy={null} />
+        {nowhere && !subject.group && (
+          <p className="text-[12.5px] text-faint" data-liner-album-nowhere>
+            This album wasn&apos;t found on MusicBrainz.
+          </p>
+        )}
+        {subject.group && !copy && <AlbumRun subject={subject} info={null} copy={null} />}
       </div>
-    ) : (
-      unanswered
     );
+  }
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
@@ -341,10 +371,12 @@ export function AlbumAbout({
             artist: names?.artist ?? "",
             title: info.title || (names?.album ?? ""),
             id: mbIdIn(info.musicbrainzUrl, "release-group"),
+            edition: names?.album,
           }}
         />
-        <RefreshDetails busy={asked.refreshing} onRefresh={() => setRound((r) => r + 1)} />
+        <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
       </LinkRow>
+      <AlbumStars info={info} />
       {/* the year and label are the etched line's where there is a library copy to etch, the notes'
           own line where there isn't (an album only played, not held); the albums around it the
           run's (AlbumRun) */}

@@ -31,6 +31,8 @@ export interface StreamingSubject {
   title: string;
   /** Its MusicBrainz id where the asker has it: an album's release group, an artist's own. */
   id: string | null;
+  /** The edition playing, where it has a name of its own: its page there before the album's. */
+  edition?: string | null;
 }
 
 /** Where one service has it: its page, or a search. */
@@ -171,8 +173,8 @@ function searchUrl(
   }
 }
 
-/** The one link to open among a service's: the album's own title before another edition's, then the
- *  one the most releases carry, then the first listed. Apple Music's are the reader's own
+/** The one link to open among a service's: the edition playing before the album's own title, that
+ *  before another edition's, then the one the most releases carry, then the first listed. Apple Music's are the reader's own
  *  country's alone: a number from another country's store may have no page in theirs. */
 function chosenLink(
   service: StreamingService,
@@ -185,9 +187,10 @@ function chosenLink(
   );
   const times = new Map<string, number>();
   for (const l of theirs) times.set(l.id, (times.get(l.id) ?? 0) + 1);
-  const titled = theirs.filter(
-    (l) => l.title != null && nameKey(l.title) === nameKey(subject.title),
-  );
+  const titledAs = (title: string | null | undefined): StreamingLink[] =>
+    title ? theirs.filter((l) => l.title != null && nameKey(l.title) === nameKey(title)) : [];
+  const edition = titledAs(subject.edition);
+  const titled = edition.length > 0 ? edition : titledAs(subject.title);
   let best: StreamingLink | null = null;
   for (const l of titled.length > 0 ? titled : theirs)
     if (!best || (times.get(l.id) ?? 0) > (times.get(best.id) ?? 0)) best = l;

@@ -31,7 +31,7 @@ function useStreamingPlaces(subject: StreamingSubject): {
   /** The answer, or what is known once the wait is up. */
   best(): Promise<StreamingPlace[]>;
 } {
-  const { kind, artist, title, id } = subject;
+  const { kind, artist, title, id, edition } = subject;
   const searches = useMemo(
     () =>
       streamingPlaces({ kind, artist, title, id }, [], new Intl.Locale(navigator.language).region),
@@ -42,7 +42,7 @@ function useStreamingPlaces(subject: StreamingSubject): {
   useEffect(() => {
     let gone = false;
     setFound(null);
-    const p = tt.streamingPlaces({ kind, artist, title, id }).catch(() => searches);
+    const p = tt.streamingPlaces({ kind, artist, title, id, edition }).catch(() => searches);
     asked.current = p;
     void p.then((got) => {
       if (!gone) setFound(got);
@@ -50,7 +50,7 @@ function useStreamingPlaces(subject: StreamingSubject): {
     return () => {
       gone = true;
     };
-  }, [kind, artist, title, id, searches]);
+  }, [kind, artist, title, id, edition, searches]);
   return {
     places: found ?? searches,
     settled: found != null,
