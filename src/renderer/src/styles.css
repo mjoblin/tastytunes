@@ -524,6 +524,11 @@ img {
 .badge-sm {
   @apply text-[9px] tracking-[0.1em] px-1;
 }
+/* An award won (liner/AlbumStanding): gold as a medal is, the one use of it that is neither
+   TastyTunes nor what's playing. Must stay after .badge. */
+.badge-gold {
+  @apply text-gold border-gold/50 bg-gold/10;
+}
 
 /* Same landmark voice, a step down — the mini player's next-up line sits in a
    132px strip where 11px caps read as a fourth content row rather than a
@@ -1398,6 +1403,7 @@ img {
   color: var(--color-accentink);
 }
 :root.light .bg-golddim.text-gold:not(svg),
+:root.light .badge-gold,
 /* the playing row's gold text sits on the row's own gold tint (its title 4.3:1 in the deeper ink,
    5.5 in this), its faded forms too (History's "now") */
 :root.light

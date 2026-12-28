@@ -932,6 +932,8 @@ export const ONE_HOME = [
       "liner/ContentsTabs\\.tsx$",
       // and the album playing on its timeline
       "liner/BandChart\\.tsx$",
+      // an award won, gold as a medal is: the one use that is neither (.badge-gold)
+      "liner/AlbumStanding\\.tsx$",
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",

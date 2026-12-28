@@ -4,6 +4,7 @@ import type { AlbumInfo, AlbumTie, RelatedAlbum } from "@shared/model";
 import { albumHonors, albumRating, starsText } from "@shared/albumLists";
 import { useStore } from "@/store";
 import { artSrc } from "@/lib/artSrc";
+import { cx } from "@/lib/format";
 import { ArtImage } from "@/components/media/ArtImage";
 import { albumHold } from "./AlbumCard";
 import { PlainSleeve } from "./ArtistRun";
@@ -78,7 +79,14 @@ export function ListsAndAwards({ info }: { info: AlbumInfo | null }): React.JSX.
               {h.by && <span className="text-[11.5px] text-faint">{h.by}</span>}
             </span>
             {h.standing && (
-              <span className="badge shrink-0 whitespace-nowrap" data-liner-honor-standing>
+              // a win in gold, so it stands out among the places and the nominations
+              <span
+                className={cx(
+                  "badge shrink-0 whitespace-nowrap",
+                  h.standing === "Won" && "badge-gold",
+                )}
+                data-liner-honor-standing
+              >
                 {h.standing}
               </span>
             )}
