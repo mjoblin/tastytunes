@@ -319,6 +319,8 @@ async function pass(): Promise<void> {
     const g = await runGenrePass(genrePassDeps(matchedGroups, deps.on, sleep));
     if (g.asked || g.unanswered)
       report(`album genres: ${g.asked} release groups asked, ${g.unanswered} unanswered`);
+    // as the albums' own: those unanswered had waited for the next launch
+    if (g.unanswered && !settle) passIn(AGAIN_MS);
   } catch {
     // the next pass asks again
   } finally {
