@@ -71,7 +71,7 @@ import type { EntryLike } from "@shared/playingEntry";
 import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
-import { poolsKept } from "../media/mediaIndex";
+import { awayLibrary, poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
@@ -177,14 +177,14 @@ function nextInQueue(): DisplayControl["next"] {
   return md?.title ? { title: md.title, artist: performerOf(md) ?? md.artist ?? null } : null;
 }
 
-/** The queue's shuffle and repeat while the queue is what plays: as the streamer has them, and
- *  whether its source offers each (the window's own rule, shared/transport). */
+/** Shuffle and repeat as the streamer has them, and whether what plays offers each: the window's own
+ *  rule (shared/transport), so a disc has them here as it does there. */
 function modesHere(): DisplayControl["modes"] {
-  if (!queueAudible()) return null;
   const v = deviceManager.streamerNow;
   const can = transportAbilities(v.nowPlaying?.controls, v.playState?.metadata?.duration ?? null);
   if (!can.canShuffle && !can.canRepeat) return null;
   return {
+    queue: queueAudible(),
     shuffle: v.playState?.mode_shuffle === "all",
     repeat: repeatModeOf(v.playState),
     canShuffle: can.canShuffle,
@@ -649,15 +649,21 @@ function steer(
           .find((p) => p.udn === album.server)
           ?.albums.find((a) => a.id === album.id) ?? null)
       : null;
+    // its server off the network: said at once, as the window's Library does, where the play would
+    // have failed unheard
+    const away = album && known ? awayLibrary(album.server) : null;
     const why = !known
       ? "nothing to do (not an album of the library)"
       : deviceManager.connectionNow.phase !== "connected"
         ? "nothing to do (no streamer)"
-        : null;
+        : away != null
+          ? "nothing to do (its library is off the network)"
+          : null;
     const at = album?.from != null ? ` from track ${album.from}` : "";
     log(
       `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
     );
+    if (known && away != null) return { refused: "away", library: away };
     if (why || !known || !album) return { refused: "nothing" };
     void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
       log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
@@ -775,9 +781,9 @@ function steer(
   const can = transportAbilities(v.nowPlaying?.controls, duration);
   // SHUFFLE AND REPEAT (0.18.0), steering with Playback controls as the transport is: each steps
   // from what the streamer has now, the window's way (shuffle on and off; repeat off, all, one),
-  // only while the queue plays and its source offers it
+  // only while what plays offers it
   if (verb === "shuffle" || verb === "repeat") {
-    const offered = queueAudible() && (verb === "shuffle" ? can.canShuffle : can.canRepeat);
+    const offered = verb === "shuffle" ? can.canShuffle : can.canRepeat;
     const cmd = !offered
       ? null
       : verb === "shuffle"

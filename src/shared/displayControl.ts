@@ -393,9 +393,13 @@ export interface DisplaySourceRow {
   active: boolean;
 }
 
-/** The queue's shuffle and repeat as a screen sees them (0.18.0): a tap on either steps it the
- *  window's way, from what the streamer has (shuffle on and off; repeat off, all, one). */
+/** Shuffle and repeat as a screen sees them (0.18.0), where what plays offers either (the queue, a
+ *  disc): a tap on one steps it the window's way, from what the streamer has (shuffle on and off;
+ *  repeat off, all, one). */
 export interface DisplayModes {
+  /** Whether the queue is what they order: the two stand over its rows only then, a disc's being
+   *  no order of the queue kept under it. */
+  queue: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
   canShuffle: boolean;
@@ -538,7 +542,10 @@ export function powerVerb(
 
 /** What the route answers: done, or why not. */
 export type DisplayControlAnswer =
-  { done: true } | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" };
+  | { done: true }
+  | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" }
+  /** An album whose media server is off the network, and the library's name to say it with. */
+  | { refused: "away"; library: string };
 
 /** A screen as Settings lists it, and as the app asks about it. */
 export interface DisplayScreen {

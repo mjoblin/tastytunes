@@ -130,7 +130,7 @@ export function ListPanel({
   onClose,
 }: {
   lines: ListLines;
-  /** The queue's shuffle and repeat, drawn over the queue's rows. */
+  /** Shuffle and repeat, drawn over the queue's rows while they are the queue's. */
   modes: DisplayModes | null;
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
@@ -261,7 +261,7 @@ export function ListPanel({
             </button>
           )}
           <CloseButton label="Close the list" onClick={onClose} />
-          {showing === "queue" && modes && <QueueModes modes={modes} />}
+          {showing === "queue" && modes?.queue && <QueueModes modes={modes} />}
         </div>
         {showing === "queue" && queue ? (
           <QueueRows

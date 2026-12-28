@@ -29,6 +29,11 @@ const h = vi.hoisted(() => ({
   kept: [] as unknown[],
   ready: [] as unknown[],
   queued: [] as unknown[][],
+  /** The libraries off the network, by server, and what was sent to the streamer. */
+  away: new Map<string, string>(),
+  fired: [] as unknown[],
+  /** What the streamer says of its source and what that offers. */
+  nowPlaying: null as object | null,
   /** What the streamer says it plays, the station the app started, and the app's favorites. */
   playState: null as object | null,
   started: null as object | null,
@@ -48,11 +53,12 @@ vi.mock("./runtime", () => ({
   deviceManager: {
     log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
     get streamerNow() {
-      return { playState: h.playState };
+      return { playState: h.playState, nowPlaying: h.nowPlaying };
     },
     get startedStation() {
       return h.started;
     },
+    fire: (cmd: object) => void h.fired.push(cmd),
     collections: {
       favoriteAdd: (f: Favorite) => (h.favorites = [f, ...h.favorites]),
       favoriteRemove: (key: string) =>
@@ -111,6 +117,7 @@ vi.mock("../media/mediaInfo", () => ({ lookupMediaInfo: () => null }));
 vi.mock("../media/mediaIndex", () => ({
   pools: () => h.ready,
   poolsKept: () => h.kept,
+  awayLibrary: (udn: string) => h.away.get(udn) ?? null,
   revalidate: () => Promise.resolve(false),
   serverKnown: () => null,
 }));
@@ -239,7 +246,54 @@ describe("an album played from a screen", () => {
     expect(h.queued[0].slice(0, 2)).toEqual(["nas", "al1"]);
     // an id no index has is refused as ever
     expect(play("made-up")).toEqual({ refused: "nothing" });
+    // its server off the network: said at once, by the library's name, and nothing asked of it
+    h.away.set("nas", "Shelf");
+    expect(play("al1")).toEqual({ refused: "away", library: "Shelf" });
+    expect(h.queued).toHaveLength(1);
+    h.away.clear();
     h.settings.displayControlPresets = false;
+  });
+});
+
+describe("shuffle and repeat from a screen", () => {
+  const A = "a".repeat(32);
+
+  it("are there for whatever plays that offers them, a disc as the queue, and for nothing else", async () => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.fired = [];
+    await fresh();
+    const plays = (source: string, controls: string[], shuffle = "off"): void => {
+      h.nowPlaying = { source: { id: source, name: source }, controls };
+      h.playState = { state: "play", mode_shuffle: shuffle, mode_repeat: "off" };
+    };
+    const modes = () => h.deps!.controlFor(A).modes;
+    plays("CD", ["play_pause", "toggle_shuffle", "toggle_repeat"]);
+    expect(modes()).toEqual({
+      queue: false,
+      shuffle: false,
+      repeat: "off",
+      canShuffle: true,
+      canRepeat: true,
+    });
+    expect(h.deps!.steer(A, "iPad", "shuffle", {})).toEqual({ done: true });
+    expect(h.deps!.steer(A, "iPad", "repeat", {})).toEqual({ done: true });
+    expect(h.fired).toEqual([
+      { type: "setShuffle", mode: "all" },
+      { type: "setRepeat", mode: "all" },
+    ]);
+    // the queue's own stand over its rows too
+    plays("MEDIA_PLAYER", ["play_pause", "toggle_shuffle"], "all");
+    expect(modes()).toMatchObject({ queue: true, shuffle: true, canRepeat: false });
+    // a station offers neither
+    plays("IR", ["play_pause"]);
+    expect(modes()).toBeNull();
+    expect(h.deps!.steer(A, "iPad", "shuffle", {})).toEqual({ refused: "nothing" });
+    h.nowPlaying = null;
+    h.playState = null;
   });
 });
 

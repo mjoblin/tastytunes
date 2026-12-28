@@ -259,7 +259,15 @@ function Page(): React.JSX.Element {
                   server: album.serverUdn,
                   id: album.id,
                   ...(from != null ? { from } : {}),
-                }).then((a) => (a == null ? "unheard" : "done" in a ? "done" : "refused"))
+                }).then((a) =>
+                  a == null
+                    ? "unheard"
+                    : "done" in a
+                      ? "done"
+                      : a.refused === "away"
+                        ? { away: a.library }
+                        : "refused",
+                )
               : Promise.resolve("refused")
         : null,
     );

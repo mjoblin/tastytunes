@@ -30,7 +30,7 @@ import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
-import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
+import { HEART_UNTOLD, useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { SignalLamp } from "@/components/device/SignalLamp";
@@ -230,6 +230,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   const {
     active: heartActive,
     available: heartAvailable,
+    told: heartTold,
     toggle: toggleHeart,
   } = useNowPlayingHeart();
 
@@ -376,6 +377,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               className={cx(
                 "pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
                 heartActive ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+                !heartTold && HEART_UNTOLD,
               )}
             >
               <Heart size={16} fill={heartActive ? "currentColor" : "none"} />

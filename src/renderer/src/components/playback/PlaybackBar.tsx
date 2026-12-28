@@ -32,7 +32,7 @@ import { SleepTimer } from "./SleepTimer";
 import { CurrentLyric } from "./CurrentLyric";
 import { DeviceSwitcher } from "../device/DeviceSwitcher";
 import { useChromeGround } from "@/hooks/useChromeGround";
-import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
+import { HEART_UNTOLD, useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 
 export function PlaybackBar(): React.JSX.Element {
   const playState = useStore((s) => s.playState);
@@ -174,6 +174,7 @@ export function PlaybackBar(): React.JSX.Element {
             className={cx(
               "tip-top shrink-0 p-1.5 rounded-full hover:bg-veil motion-safe:active:scale-90 transition-all",
               heart.active ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+              !heart.told && HEART_UNTOLD,
             )}
           >
             <Heart size={15} fill={heart.active ? "currentColor" : "none"} />

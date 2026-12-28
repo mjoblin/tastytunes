@@ -10,8 +10,9 @@ import { pageOffer } from "./pageOffer";
  */
 export type AlbumPlay = (album: MediaNode, from: number | null) => Promise<AlbumPlayHeard>;
 
-/** What came of a play: the app started it, said no, or never answered. */
-export type AlbumPlayHeard = "done" | "refused" | "unheard";
+/** What came of a play: the app started it, said no, never answered, or the album's library (by its
+ *  name) is off the network. */
+export type AlbumPlayHeard = "done" | "refused" | "unheard" | { away: string };
 
 const albumPlay = pageOffer<AlbumPlay>();
 

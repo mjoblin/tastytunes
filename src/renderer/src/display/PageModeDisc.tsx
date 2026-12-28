@@ -17,11 +17,12 @@ const PLACE = {
 };
 
 /**
- * THE QUEUE'S SHUFFLE AND REPEAT BESIDE THE TRANSPORT (0.20.0): shuffle before previous and repeat
+ * SHUFFLE AND REPEAT BESIDE THE TRANSPORT (0.20.0): shuffle before previous and repeat
  * after next, as in the window's playback bar, on a screen with the room (a tablet or larger): the
  * display's row, and the bar along Liner Notes, the Library and Radio. Six discs in a row read as
  * clutter, so these two are bare signs a step out from the three between them, each a disc in the
- * accent while on, and dimmed in their places while something other than the queue plays. A phone has the two over its queue (display/PageList QueueModes), as every screen does.
+ * accent while on, and dimmed in their places while what plays offers neither (a station), as the
+ * window's are. A phone has the two over its queue (display/PageList QueueModes), as every screen does.
  */
 export function PageModeDisc({
   mode,
