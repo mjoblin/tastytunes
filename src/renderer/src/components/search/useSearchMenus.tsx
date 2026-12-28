@@ -105,7 +105,7 @@ export function useSearchMenus(
     const favQueue = (action: "PLAY_NEXT" | "APPEND" | "REPLACE") => () =>
       queueFavorite(media, action);
     const caps = outside
-      ? {}
+      ? { outside: true }
       : {
           playNow: () => openFavorite(f),
           playNext: favQueue("PLAY_NEXT"),

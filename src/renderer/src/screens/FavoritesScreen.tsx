@@ -672,9 +672,10 @@ export function FavoritesScreen(): React.JSX.Element {
             // in no library: what needs none, and Play where the queue has it
             if (outside(menu.fav))
               return menu.fav.kind === "album"
-                ? albumMenuItems(fromFavorite(menu.fav), { heart })
+                ? albumMenuItems(fromFavorite(menu.fav), { heart, outside: true })
                 : trackMenuItems(fromFavorite(menu.fav), {
                     heart,
+                    outside: true,
                     playNow: routeOf(menu.fav).routed ? () => playTrack(menu.fav, null) : undefined,
                   });
             const shared = {

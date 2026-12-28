@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
 import type { AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
-import { artistNotes } from "@shared/artistNotes";
+import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
@@ -217,7 +217,14 @@ export function ThisTrack({
         links={
           hasLinks(links) ? (
             <LinkRow>
-              <NotesLinkChips links={links} />
+              <NotesLinkChips
+                links={links}
+                streaming={
+                  names?.artist && names.title
+                    ? { kind: "track", artist: names.artist, title: names.title, id: null }
+                    : null
+                }
+              />
               <RefreshDetails busy={track.refreshing} onRefresh={() => setRound((r) => r + 1)} />
             </LinkRow>
           ) : null
@@ -304,6 +311,19 @@ export function AlbumAbout({
   if (!info)
     return subject.group && !copy ? (
       <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
+        {names?.artist && names.album && (
+          <LinkRow>
+            <NotesLinkChips
+              links={{}}
+              streaming={{
+                kind: "album",
+                artist: names.artist,
+                title: names.album,
+                id: subject.group,
+              }}
+            />
+          </LinkRow>
+        )}
         {unanswered}
         <AlbumRun subject={subject} info={null} copy={null} />
       </div>
@@ -313,14 +333,18 @@ export function AlbumAbout({
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
-      {(!onDisplayPage() || info.wikipediaUrl || info.musicbrainzUrl) && (
-        <LinkRow>
-          <NotesLinkChips
-            links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-          />
-          <RefreshDetails busy={asked.refreshing} onRefresh={() => setRound((r) => r + 1)} />
-        </LinkRow>
-      )}
+      <LinkRow>
+        <NotesLinkChips
+          links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+          streaming={{
+            kind: "album",
+            artist: names?.artist ?? "",
+            title: info.title,
+            id: mbIdIn(info.musicbrainzUrl, "release-group"),
+          }}
+        />
+        <RefreshDetails busy={asked.refreshing} onRefresh={() => setRound((r) => r + 1)} />
+      </LinkRow>
       {/* the year and label are the etched line's where there is a library copy to etch, the notes'
           own line where there isn't (an album only played, not held); the albums around it the
           run's (AlbumRun) */}
@@ -464,7 +488,6 @@ export function TheArtist({
         {unanswered && libraryTheirs && <YourListening artist={name} />}
       </Part>
     );
-  const own = artistNotes(info);
   // held by id, their answer's name for what is opened from here (shownPersonName): a missing
   // album held from their shelf or chart names them as the title does, not as the credit did
   const shownName = shownPersonName(name, mbid, info);
@@ -511,26 +534,26 @@ export function TheArtist({
             links={
               <>
                 <ArtistReleases name={name} subject={subject} />
-                {(!onDisplayPage() ||
-                  info.wikipediaUrl ||
-                  info.musicbrainzUrl ||
-                  own.website ||
-                  own.bandcamp) && (
-                  <LinkRow>
-                    <NotesLinkChips
-                      links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-                    >
-                      <OwnLinkChips info={info} />
-                    </NotesLinkChips>
-                    <RefreshDetails
-                      busy={refreshing}
-                      onRefresh={() => {
-                        setRefreshing(true);
-                        void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
-                      }}
-                    />
-                  </LinkRow>
-                )}
+                <LinkRow>
+                  <NotesLinkChips
+                    links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                    streaming={{
+                      kind: "artist",
+                      artist: info.name,
+                      title: "",
+                      id: mbIdIn(info.musicbrainzUrl, "artist"),
+                    }}
+                  >
+                    <OwnLinkChips info={info} />
+                  </NotesLinkChips>
+                  <RefreshDetails
+                    busy={refreshing}
+                    onRefresh={() => {
+                      setRefreshing(true);
+                      void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
+                    }}
+                  />
+                </LinkRow>
               </>
             }
           />

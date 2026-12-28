@@ -5,9 +5,11 @@ import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
 import { newReleases, releasesOfArtist } from "../lookups/newReleases";
+import { streamingPlacesFor } from "../lookups/streamingLinks";
+import type { StreamingSubject } from "@shared/streaming";
 import { topSongsOf, withSongCopies } from "../lookups/topSongs";
 import { listeningRecord } from "../data/listeningRecord";
-import { BrowserWindow } from "electron";
+import { app, BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
   AlbumReleasePick,
@@ -425,6 +427,11 @@ export function registerLookupsIpc(): void {
     getSettings().artistInfo && isMbid(group)
       ? told(chooser.ofGroup(group, getSettings().albumArtLookup))
       : null,
+  );
+  // OPEN IN A STREAMING SERVICE (0.20.0, lookups/streamingLinks): its links asked when the menu is
+  // opened, by the country this computer is set to; with Liner notes off, the searches alone
+  handle(IPC.streamingPlaces, (_e, subject: StreamingSubject) =>
+    streamingPlacesFor(subject, app.getLocaleCountryCode() || null, getSettings().artistInfo),
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
   // them, asked once an artist and kept, each marked when the library has them

@@ -9,6 +9,8 @@ import { yearsAgoToday } from "@shared/yearsAgo";
 import { yearsAgoText } from "@/lib/yearsAgo";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { ArtistFactLines, ArtistLogoMark } from "@/components/media/ArtistAbout";
+import { StreamingChip } from "@/components/media/StreamingMenu";
+import type { StreamingSubject } from "@shared/streaming";
 
 /**
  * THE NOTES' WORDS, ONE HOME (0.18.0, Liner Notes step 3): a track's and an album's notes as Now
@@ -124,13 +126,16 @@ export const NOTES_CHIP =
   "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
 
 /** The links out as chips: the pages first, then YouTube (its link-out mark for the video, a
- *  magnifier for a search, each tip saying which); children (an artist's own links, the release
- *  chooser) sit between them. */
+ *  magnifier for a search, each tip saying which), then the streaming services' menu; children (an
+ *  artist's own links, the release chooser) sit after the pages. */
 export function NotesLinkChips({
   links,
+  streaming,
   children,
 }: {
   links: NotesLinks;
+  /** What the streaming services are looked through for. */
+  streaming?: StreamingSubject | null;
   children?: React.ReactNode;
 }): React.JSX.Element {
   const { wikipedia, musicbrainz, video, search } = links;
@@ -169,6 +174,7 @@ export function NotesLinkChips({
           youtube <Search size={10} />
         </HeaderChip>
       )}
+      {streaming && <StreamingChip subject={streaming} className={NOTES_CHIP} />}
     </>
   );
 }

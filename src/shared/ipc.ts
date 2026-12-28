@@ -36,6 +36,7 @@ import type {
   ZonePosition,
   ZoneState,
 } from "./smoip";
+import type { StreamingPlace, StreamingSubject } from "./streaming";
 import type { DisplayScreens } from "./displayControl";
 import type {
   BackupOpened,
@@ -645,6 +646,9 @@ export interface TastyTunesApi {
   /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
    *  NotesUnanswered when MusicBrainz didn't answer. */
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
+  /** Where an album, an artist or a track is on the four streaming services (shared/streaming): its
+   *  page where MusicBrainz links one, else the service's search. Always the four. */
+  streamingPlaces(subject: StreamingSubject): Promise<StreamingPlace[]>;
   /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
    *  artists played most, by the ones the library has albums by, or by the most popular ones;
    *  null leaves it to main, which picks the ones that suit. The ones out reach back `span`, 30
@@ -1028,6 +1032,7 @@ export const IPC = {
   artistInfluences: "tt:artistInfluences",
   soundsLike: "tt:soundsLike",
   albumOfGroup: "tt:albumOfGroup",
+  streamingPlaces: "tt:streamingPlaces",
   artistAlbums: "tt:artistAlbums",
   newReleases: "tt:newReleases",
   popularReleases: "tt:popularReleases",

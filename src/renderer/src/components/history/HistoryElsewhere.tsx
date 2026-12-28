@@ -21,6 +21,7 @@ import {
 import { listed } from "@shared/listed";
 import { openRefInLibrary } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
+import { streamingItem, type MediaMenuItem } from "@/lib/mediaMenus";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -268,7 +269,7 @@ export function HistoryElsewhere({
     title: string;
     x: number;
     y: number;
-    items: Array<{ label: string; run(): void }>;
+    items: MediaMenuItem[];
     /** Whose menu: the artist's or the track's key, so that row holds its hover. */
     key: string;
   } | null>(null);
@@ -300,6 +301,9 @@ export function HistoryElsewhere({
           : []),
         { label: "Search the library", run: () => requestSearch(q, "library") },
         { label: "Look it up", run: () => lookUp(q, "recording") },
+        ...(t.owned
+          ? []
+          : streamingItem({ kind: "track", artist: t.artist ?? "", title: t.title, id: null })),
         { label: "Copy", run: () => copy(t.artist ? `${t.artist} - ${t.title}` : t.title) },
       ],
     });
@@ -315,6 +319,9 @@ export function HistoryElsewhere({
         ...(a.inLibrary ? [{ label: "Go to artist", run: () => void openArtist(a.name) }] : []),
         { label: "Search the library", run: () => requestSearch(a.name, "library") },
         { label: "Look it up", run: () => lookUp(a.name, "artist") },
+        ...(a.inLibrary
+          ? []
+          : streamingItem({ kind: "artist", artist: a.name, title: "", id: null })),
         { label: "Copy", run: () => copy(a.name) },
       ],
     });

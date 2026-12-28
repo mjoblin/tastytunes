@@ -31,7 +31,7 @@ export const API = {
     fetchArtistInfo artistPictures artistFacts artistChoices artistImages artistCommons
     pickArtistPictureFile fetchAlbumInfo fetchTrackInfo albumRelease albumReleaseChoices albumRecord
     discogsPressing albumCredits albumPlaces albumSingles albumVersions artistInfluences soundsLike
-    albumOfGroup artistAlbums newReleases popularReleases albumKinds artistWorkedWith similarArtists
+    albumOfGroup streamingPlaces artistAlbums newReleases popularReleases albumKinds artistWorkedWith similarArtists
     artistTopSongs artistReleases memberBands songCovers creditArtist libraryArtistIs albumsOfPeople
     trackLineage pictureCredit artistBackdrop albumDiscArt fetchDiscTracks
     expTrackAudio audioStreamOpen audioStreamRead audioStreamClose audioAnalysisGet audioAnalysisPut

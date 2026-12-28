@@ -89,6 +89,7 @@ describe("a page read's arguments", () => {
         "albumSingles",
         "albumVersions",
         "albumsOfPeople",
+        "streamingPlaces",
         "artistAlbums",
         "artistBackdrop",
         "artistChoices",
