@@ -9,7 +9,7 @@ import { addressOf } from "@/lib/artSrc";
  *
  * ONE ASK FINDS OUT, THE REST FOLLOW: every SCOUT_MS the ask that has waited longest is made, and
  * any answer from its service, whoever asked, sends the others. So a service that is down is asked
- * one thing every two minutes, however much is waiting, and a screen fills at once when it is back.
+ * one thing a minute, however much is waiting, and a screen fills at once when it is back.
  * An answer sends them at most once in WAKE_APART_MS: what is asked and fails again waits again, and
  * must not go round with the answers of others.
  */
@@ -23,7 +23,7 @@ export function picturesFrom(src: string | null): Service {
   return `pictures ${at && URL.canParse(at) ? new URL(at).host : "app"}`;
 }
 
-export const SCOUT_MS = 120_000;
+export const SCOUT_MS = 60_000;
 export const WAKE_APART_MS = 15_000;
 
 interface Waiting {
