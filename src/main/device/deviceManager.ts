@@ -1036,6 +1036,7 @@ export class DeviceManager {
         listeningRecord.onQueue(
           (queue.items ?? []).map((i) => i.id).filter((id): id is number => id != null),
         );
+        this.queueOps.heardQueue((queue.items ?? []).map((i) => i.metadata?.title));
         // the queue list is not what the recall watch compares (the app re-reads it on a wake)
         // Mid-batch (playlist activation) the cache stays current but the
         // renderer hears nothing — one authoritative push lands at the end.

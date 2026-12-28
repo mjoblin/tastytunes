@@ -46,7 +46,11 @@ vi.mock("../data/playlists", () => ({
   },
 }));
 vi.mock("../data/listeningRecord", () => ({
-  listeningRecord: { openContext: vi.fn(), releaseContextBinding: vi.fn(), endContext: vi.fn() },
+  listeningRecord: {
+    openContext: vi.fn(),
+    releaseContextBinding: vi.fn(),
+    dropContextBinding: vi.fn(),
+  },
 }));
 vi.mock("./smoipHttp", () => ({
   queueMove: (_host: string, id: number, from: number, to: number) => {
@@ -164,6 +168,28 @@ describe("a playlist load and the queue", () => {
     // an album of two tracks in its place after the sixth
     expect(await loading((n) => (n === 6 ? 2 : n))).toMatchObject({ added: 6, cancelled: true });
     expect(await loading((n) => (n === 5 ? 0 : n))).toMatchObject({ added: 5, cancelled: true });
+    expect(await loading((n) => (n === 3 ? 0 : n))).toMatchObject({ added: 3, cancelled: true });
+    playlist.items = [item("one"), item("two"), item("three")];
+  });
+
+  it("tells an album put in its place from one added to its queue, by the queue itself", async () => {
+    playlist.items = Array.from({ length: 8 }, (_, i) => item(`t${i}`));
+    const loading = (queue: (n: number) => string[]) => {
+      const socket = socketFor("10.0.0.5");
+      const { ops } = engine(socket);
+      const asked = vi.fn(() => ops.heardQueue(queue(added.length)));
+      socket.send = asked;
+      afterAdd = () => ops.heardLength(queue(added.length).length);
+      added.length = 0;
+      return ops.playlistActivate("p1").then((run) => ({ run, asked: asked.mock.calls.length }));
+    };
+    const mine = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+    const album = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    const replaced = await loading((n) => (n < 5 ? mine(n) : [...album, ...mine(n).slice(5)]));
+    expect(replaced.run).toMatchObject({ added: 5, cancelled: true });
+    // read once while it loads, not at every track after, and once as it ends
+    const joined = await loading((n) => (n < 5 ? mine(n) : [...mine(n), ...album]));
+    expect(joined).toMatchObject({ run: { added: 8, cancelled: false }, asked: 2 });
     playlist.items = [item("one"), item("two"), item("three")];
   });
 
