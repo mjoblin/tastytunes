@@ -2,6 +2,7 @@ import { z } from "zod";
 import { sleepActionOf, sleepTrackKey } from "@shared/model";
 import type { Snapshot } from "@shared/ipc";
 import { isCbusMode, isPreAmpMode, selectableSources } from "@shared/smoip";
+import { isThisStreamer } from "@shared/streamerHost";
 import { getSettings } from "../../data/persist";
 import { seekLanding } from "../../device/commandFrames";
 import { litFromCache } from "../../device/streamerCache";
@@ -153,25 +154,31 @@ export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
     list_devices: defineTool({
       handler: () => {
         const s = dm.snapshot();
-        const current = s.connection.phase === "connected" ? s.connection.host : null;
+        const host = s.connection.phase === "connected" ? s.connection.host : null;
+        // by the udn each says, as the window's list: one connected to by its name, or by a second
+        // address, is still the one connected to
+        const connected = (d: { udn: string; host: string }): boolean =>
+          isThisStreamer(d, { udn: s.systemInfo?.udn, host });
         // the streamers seen on the network now, and the ones the device book remembers (0.16.0:
         // any of them can be named as a tool's device)
         const seen = new Set(s.devices.map((d) => d.udn));
         return ok([
           ...s.devices.map((d) => ({
+            udn: d.udn,
             host: d.host,
             name: d.friendlyName,
             model: d.model,
-            connected: d.host === current,
+            connected: connected(d),
             seen_now: true,
           })),
           ...getSettings()
             .knownDevices.filter((d) => !seen.has(d.udn))
             .map((d) => ({
+              udn: d.udn,
               host: d.host,
               name: d.friendlyName,
               model: d.model,
-              connected: d.host === current,
+              connected: connected(d),
               seen_now: false,
             })),
         ]);

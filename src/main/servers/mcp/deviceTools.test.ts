@@ -80,6 +80,27 @@ describe("list_presets", () => {
   });
 });
 
+describe("list_devices", () => {
+  it("tells the streamer connected to by its udn, whatever address was used for it", async () => {
+    const device = (udn: string, host: string) => ({ udn, host, friendlyName: "Evo", model: "" });
+    const connected = async (host: string, udn: string | null): Promise<string[]> => {
+      const snapshot = () => ({
+        connection: { phase: "connected", host },
+        devices: [device("lounge", "10.0.0.5"), device("bedroom", "10.0.0.6")],
+        systemInfo: { udn },
+      });
+      const ctx = { dm: { snapshot } } as unknown as ToolContext;
+      const rows = JSON.parse(answer(await deviceTools(ctx).list_devices.handler({}))) as {
+        udn: string;
+        connected: boolean;
+      }[];
+      return rows.filter((r) => r.connected).map((r) => r.udn);
+    };
+    expect(await connected("evo.local", "uuid:lounge")).toEqual(["lounge"]);
+    expect(await connected("10.0.0.6", null)).toEqual(["bedroom"]);
+  });
+});
+
 describe("the volume tools", () => {
   beforeEach(() => void vi.useFakeTimers());
   afterEach(() => {
