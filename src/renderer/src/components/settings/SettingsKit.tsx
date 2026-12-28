@@ -205,6 +205,21 @@ export function Toggle({
   );
 }
 
+/** Rows set in under the one they belong to: the rail beside them, the look's one home. */
+export function SetIn({
+  children,
+  gap = "space-y-3",
+}: {
+  children: React.ReactNode;
+  gap?: string;
+}): React.JSX.Element {
+  return (
+    <div data-set-in className={cx("pl-4 ml-1 border-l-2 border-edge/50", gap)}>
+      {children}
+    </div>
+  );
+}
+
 /** Which copy button last copied (its tick shows for a moment), and the copy itself. */
 export function useCopied(): { copied: string | null; copy(key: string, text: string): void } {
   const [copied, setCopied] = useState<string | null>(null);

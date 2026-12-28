@@ -11,6 +11,7 @@ import { Segmented } from "@/components/controls/Segmented";
 import {
   NumberField,
   SettingRow,
+  SetIn,
   SettingsCard,
   Toggle,
   type SectionProps,
@@ -190,14 +191,14 @@ function MediaKeys({
       {/* the system's Now Playing claims TastyTunes' own plays; another app's (AirPlay, Spotify
           from a phone) only with this on (main/app/nowPlayingRules) */}
       {checked && state?.system && (
-        <div className="pl-4 ml-1 border-l-2 border-edge/50">
+        <SetIn>
           <Toggle
             label="Also for other apps"
             hint="Use them even when the streamer is playing from AirPlay or another app."
             checked={external}
             onChange={(mediaKeysExternal) => void save({ mediaKeysExternal })}
           />
-        </div>
+        </SetIn>
       )}
       {checked && state?.needsPermission && (
         <div className="flex justify-end" data-media-keys-permission>

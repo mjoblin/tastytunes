@@ -22,6 +22,7 @@ import {
   CopyRow,
   NumberField,
   SettingRow,
+  SetIn,
   SettingsCard,
   Toggle,
   useCopied,
@@ -243,7 +244,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
         onChange={(displayControl) => void save({ displayControl })}
       />
       {control && (
-        <div className="pl-4 ml-1 border-l-2 border-edge/50 space-y-2">
+        <SetIn gap="space-y-2">
           <Toggle
             label="Volume buttons"
             hint="Change the volume from second screens, up to the volume limit."
@@ -263,7 +264,7 @@ function ControlRows({ settings, save }: SectionProps): React.JSX.Element {
             checked={settings.displayControlPresets}
             onChange={(displayControlPresets) => void save({ displayControlPresets })}
           />
-        </div>
+        </SetIn>
       )}
       {control && screens.length > 0 && (
         <div data-display-screens className="space-y-1">

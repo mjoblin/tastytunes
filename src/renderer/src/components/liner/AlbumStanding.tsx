@@ -18,7 +18,7 @@ import { MoreLine } from "./MoreLine";
  */
 
 /** Its rating by MusicBrainz's users, in stars filled to the tenth, once enough gave one; never with
- *  Settings › Appearance › Album ratings off. */
+ *  Settings › Connections › Album ratings off. */
 export function AlbumStars({ info }: { info: AlbumInfo }): React.JSX.Element | null {
   const wanted = useStore((s) => s.settings.albumRatings);
   const rating = wanted ? albumRating(info) : null;

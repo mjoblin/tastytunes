@@ -1,6 +1,7 @@
 // THE CONNECTIONS TAB (moved out of SettingsScreen.tsx as it was, 0.16.0's tidy before the design pass:
 // each tab its own section, as Libraries, History, Updates, Schedules and AI agents already were).
 import { Info } from "lucide-react";
+import { IS_MAC } from "@/lib/screens";
 import { DiscogsTokenRow } from "@/components/settings/DiscogsTokenRow";
 import { FanartKeyRow } from "@/components/settings/FanartKeyRow";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/components/settings/ListenBrainzRows";
 import {
   CacheRow,
+  SetIn,
   SettingsCard,
   Toggle,
   type SectionProps,
@@ -45,33 +47,96 @@ export function ConnectionsSection({ settings, save }: SectionProps): React.JSX.
       </SettingsCard>
 
       {/* everything here talks to a service outside the LAN — each row says
-              exactly what leaves the machine, and off always means zero requests */}
+              exactly what leaves the machine, and off always means zero requests.
+              A SWITCH SITS WITH THE FEATURE IT BELONGS TO (0.20.0): the ones that choose what a
+              service's answers show are set in under it, dimmed while it is off, so everything
+              about lyrics, Liner Notes or album art is in one place */}
       <SettingsCard mark="data-connections-switches">
         {/* said once for the switches, where each row had ended on it */}
         <p className="text-[11.5px] text-faint max-w-md">
           These use services on the internet. Each one says what it sends, and nothing is sent while
-          it&apos;s off.
+          it&apos;s off. The indented ones choose what&apos;s shown.
         </p>
-        <Toggle
-          label="Lyrics"
-          hint="Displays lyrics on Now Playing and in Liner Notes. Sends each track's title, artist, album and length to lrclib.net."
-          checked={settings.lyrics}
-          onChange={(lyrics) => void save({ lyrics })}
-        />
+        <div className="space-y-3">
+          <Toggle
+            label="Lyrics"
+            hint="Displays lyrics on Now Playing and in Liner Notes. Sends each track's title, artist, album and length to lrclib.net."
+            checked={settings.lyrics}
+            onChange={(lyrics) => void save({ lyrics })}
+          />
+          {/* THE CURRENT LYRIC LINE, wherever it's wanted (0.17.0): Now Playing's line as ever, and
+              beyond it the playback bar, the mini player and the menu bar panel, each its own
+              switch, off by default, so anyone who wants lyrics only on Now Playing sees no change.
+              A place switched on keeps its line's room, so nothing moves with the song */}
+          <SetIn>
+            <Toggle
+              label="Current line on Now Playing"
+              hint="Under the track details (hidden while the full lyrics panel is open)."
+              disabled={!settings.lyrics}
+              checked={settings.lyricsLine}
+              onChange={(lyricsLine) => void save({ lyricsLine })}
+            />
+            <Toggle
+              label="Current line in the playback bar"
+              hint="Under the title and artist at the bottom of the window, on every other screen."
+              disabled={!settings.lyrics}
+              checked={settings.lyricsLineBar}
+              onChange={(lyricsLineBar) => void save({ lyricsLineBar })}
+            />
+            <Toggle
+              label="Current line in the mini player"
+              hint="Under the title and artist."
+              disabled={!settings.lyrics}
+              checked={settings.lyricsLineMini}
+              onChange={(lyricsLineMini) => void save({ lyricsLineMini })}
+            />
+            <Toggle
+              label={`Current line in the ${IS_MAC ? "menu bar" : "tray"} panel`}
+              hint="Under the track, across the panel."
+              disabled={!settings.lyrics}
+              checked={settings.lyricsLinePanel}
+              onChange={(lyricsLinePanel) => void save({ lyricsLinePanel })}
+            />
+          </SetIn>
+        </div>
 
-        <Toggle
-          label="Liner notes"
-          hint="Displays the Liner Notes screen, artists' photos and a CD's track names. Sends artist, album and track names and IDs (every artist and album in your library) to MusicBrainz, ListenBrainz, Wikipedia and its sister sites."
-          checked={settings.artistInfo}
-          onChange={(artistInfo) => void save({ artistInfo })}
-        />
+        <div className="space-y-3">
+          <Toggle
+            label="Liner notes"
+            hint="Displays the Liner Notes screen, artists' photos and a CD's track names. Sends artist, album and track names and IDs (every artist and album in your library) to MusicBrainz, ListenBrainz, Wikipedia and its sister sites."
+            checked={settings.artistInfo}
+            onChange={(artistInfo) => void save({ artistInfo })}
+          />
+          <SetIn>
+            {/* what others think of an album, for whoever would rather not know (liner/AlbumStanding) */}
+            <Toggle
+              label="Album ratings"
+              hint="Displays the average rating from MusicBrainz's users on an album's page in Liner Notes."
+              disabled={!settings.artistInfo}
+              checked={settings.albumRatings}
+              onChange={(albumRatings) => void save({ albumRatings })}
+            />
+          </SetIn>
+        </div>
 
-        <Toggle
-          label="Missing album art"
-          hint="Finds album art your media server doesn't have, and covers for internet radio, AirPlay and other apps. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
-          checked={settings.albumArtLookup}
-          onChange={(albumArtLookup) => void save({ albumArtLookup })}
-        />
+        <div className="space-y-3">
+          <Toggle
+            label="Missing album art"
+            hint="Finds album art your media server doesn't have, and covers for internet radio, AirPlay and other apps. Sends the artist and the album or song title to MusicBrainz, and gets the pictures from the Cover Art Archive."
+            checked={settings.albumArtLookup}
+            onChange={(albumArtLookup) => void save({ albumArtLookup })}
+          />
+          <SetIn>
+            {/* the radio's big pictures: the song's cover over the station's logo (lib/radioCover) */}
+            <Toggle
+              label="Song covers on radio"
+              hint="Displays the song's album cover instead of the station's logo when the station names the song."
+              disabled={!settings.albumArtLookup}
+              checked={settings.radioCovers}
+              onChange={(radioCovers) => void save({ radioCovers })}
+            />
+          </SetIn>
+        </div>
 
         <Toggle
           label="New releases"

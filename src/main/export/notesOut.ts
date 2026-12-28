@@ -41,7 +41,7 @@ const TIE: Record<AlbumTie, string> = {
   within: "included in this album",
 };
 
-/** `ratings`: whether the listener wants ratings shown (Settings › Appearance › Album ratings). */
+/** `ratings`: whether the listener wants ratings shown (Settings › Connections › Album ratings). */
 export function albumNotesOut(a: AlbumInfo, ratings = true): Record<string, unknown> {
   const { before, after } = albumNeighbors(a);
   const rating = ratings ? albumRating(a) : null;
