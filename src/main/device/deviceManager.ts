@@ -34,6 +34,7 @@ import { queueContentHash } from "@shared/smoip";
 import type {
   PresetItem,
   Presets,
+  QueueInfo,
   QueueList,
   SmoipFrame,
   SystemInfo,
@@ -1105,8 +1106,8 @@ export class DeviceManager {
         return this.push({ kind: "systemDisplay", data: systemDisplay });
       }
       case "/queue/info": {
-        const queueInfo = data as { length?: number | null };
-        this.queueOps.heardLength(queueInfo.length);
+        const queueInfo = data as QueueInfo;
+        this.queueOps.heardLength(queueInfo.total);
         // The socket already refetches /queue/list. A queue change is also the
         // only observable signal of an album->album preset recall (same source,
         // no /presets/list push) — refresh presets too, debounced.

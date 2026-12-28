@@ -518,6 +518,13 @@ export function queueContentHash(items: QueueListItem[]): string {
   return contentRowsHash(items.map((it) => it.metadata ?? {}));
 }
 
+/** /queue/info, pushed whenever the queue changes: how many tracks it has and a token for its ids.
+ *  The tracks themselves are asked for (/queue/list). */
+export interface QueueInfo {
+  total?: number | null;
+  id_array_token?: number | null;
+}
+
 export interface QueueList {
   start: number | null;
   count: number | null;

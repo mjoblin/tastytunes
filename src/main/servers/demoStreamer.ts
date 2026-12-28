@@ -203,6 +203,7 @@ function buildDemo(host: string): {
       play_postition: number | null;
     };
 
+  let queueToken = 0;
   function setQueue(items: QueueItem[], playItem: QueueItem | null): void {
     items.forEach((it, i) => {
       it.position = i;
@@ -261,7 +262,9 @@ function buildDemo(host: string): {
       broadcast("/zone/play_state");
       broadcast("/zone/now_playing");
     }
-    broadcast("/queue/list");
+    // what a real one pushes: the change, never the list, which the app then asks for
+    DATA["/queue/info"] = { total: items.length, id_array_token: ++queueToken };
+    broadcast("/queue/info");
   }
 
   function queueItemsFor(targetId: string | null): QueueItem[] | null {

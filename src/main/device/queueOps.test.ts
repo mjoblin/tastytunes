@@ -58,6 +58,7 @@ vi.mock("./smoipHttp", () => ({
     return Promise.resolve();
   },
 }));
+const { listeningRecord } = await import("../data/listeningRecord");
 const { resolveContent } = await import("../media/resolveContent");
 const { QueueOps } = await import("./queueOps");
 
@@ -187,9 +188,13 @@ describe("a playlist load and the queue", () => {
     const album = Array.from({ length: 12 }, (_, i) => `a${i}`);
     const replaced = await loading((n) => (n < 5 ? mine(n) : [...album, ...mine(n).slice(5)]));
     expect(replaced.run).toMatchObject({ added: 5, cancelled: true });
+    // what plays from the album's queue is never the playlist's
+    expect(listeningRecord.dropContextBinding).toHaveBeenCalledOnce();
+    expect(listeningRecord.releaseContextBinding).not.toHaveBeenCalled();
     // read once while it loads, not at every track after, and once as it ends
     const joined = await loading((n) => (n < 5 ? mine(n) : [...mine(n), ...album]));
     expect(joined).toMatchObject({ run: { added: 8, cancelled: false }, asked: 2 });
+    expect(listeningRecord.releaseContextBinding).toHaveBeenCalledOnce();
     playlist.items = [item("one"), item("two"), item("three")];
   });
 
