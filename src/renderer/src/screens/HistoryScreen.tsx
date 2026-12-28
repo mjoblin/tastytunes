@@ -1,14 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, History, MoreHorizontal, Play, Trash2 } from "lucide-react";
 import { HISTORY_VIEWS } from "@/components/history/historyViews";
-import {
-  playKey,
-  favoriteKey,
-  recentMatchesPlayState,
-  MAX_RECENTS,
-  type Favorite,
-  type RecentTrack,
-} from "@shared/model";
+import { playKey, recentMatchesPlayState, MAX_RECENTS, type RecentTrack } from "@shared/model";
 import { useStore } from "@/store";
 import { Eqbars } from "@/components/media/Eqbars";
 import { EmptyState } from "@/components/chrome/EmptyState";
@@ -22,7 +15,7 @@ import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
 import { RowMenu } from "@/components/media/RowMenu";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
-import { toggleFavorite } from "@/lib/favorites";
+import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { fromRecent, refToFavorite, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { playRefNow, openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
@@ -155,11 +148,10 @@ export function HistoryScreen(): React.JSX.Element {
   // and carries the shared track ⋯. Sessions and radio entries stay verb-free:
   // no stream URL is stored, so there is no identity to act on.
   const favorites = useStore((s) => s.favorites);
-  const favKeys = useMemo(() => new Set(favorites.map(favoriteKey)), [favorites]);
   const heartedOf = (entry: RecentTrack): boolean => {
     const ref = fromRecent(entry);
     const fav = ref ? refToFavorite(ref) : null;
-    return fav != null && favKeys.has(favoriteKey(fav as Favorite));
+    return fav != null && isFavorited(fav, favorites);
   };
   const [presetFor, setPresetFor] = useState<{ ref: MediaRef; x: number; y: number } | null>(null);
   const [rowMenu, setRowMenu] = useState<{

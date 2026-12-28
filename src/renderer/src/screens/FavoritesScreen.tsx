@@ -49,9 +49,11 @@ import { RowMenu } from "@/components/media/RowMenu";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cx, matchesFilter } from "@/lib/format";
 import {
+  changeFavorites,
   favoriteAct,
   favoriteHasRoute,
   favoritePlaylistItems,
+  favoritesAsEntered,
   type FavoriteOutcome,
 } from "@/lib/favorites";
 import { flashTarget } from "@/lib/scroll";
@@ -143,11 +145,10 @@ export function FavoritesScreen(): React.JSX.Element {
   const entered = useRef<Favorite[] | null>(null);
   if (entered.current === null) entered.current = favorites;
   const activeKeys = useMemo(() => new Set(favorites.map(favoriteKey)), [favorites]);
-  const displayed = useMemo(() => {
-    const base = entered.current ?? [];
-    const baseKeys = new Set(base.map(favoriteKey));
-    return [...favorites.filter((f) => !baseKeys.has(favoriteKey(f))), ...base];
-  }, [favorites]);
+  const displayed = useMemo(
+    () => favoritesAsEntered(entered.current ?? [], favorites),
+    [favorites],
+  );
 
   // Media servers decide whether album/track favorites have a play route.
   // null = NOT YET KNOWN — favorites stay bright on a guess, never dimmed
@@ -298,22 +299,19 @@ export function FavoritesScreen(): React.JSX.Element {
       });
     });
 
-  const unheart = (f: Favorite): void => void tt.favoriteRemove(favoriteKey(f));
   /**
-   * Re-hearting on THIS screen is an undo, not a fresh heart — soft removal
-   * leaves the row sitting there with an empty heart precisely so a misclick
-   * costs one click back. So it keeps the ORIGINAL addedAt: stamping Date.now()
-   * (as this did) silently moved the row to the top of a newest-first list, and
-   * you'd only find out next time you opened the screen. Hearting from anywhere
-   * else in the app is a genuine add and still stamps now.
+   * Hearting again on THIS screen puts back the favorite as it was, not a fresh one: soft removal
+   * leaves the row sitting there with an empty heart precisely so a misclick costs one click back. So
+   * it keeps the ORIGINAL addedAt: stamping Date.now() (as this did) silently moved the row to the
+   * top of a newest-first list, and you'd only find out next time you opened the screen. Hearting
+   * from anywhere else in the app is a genuine add and still stamps now.
    *
    * This is also why there's no undo toast here: the reversal affordance never
    * left the screen. Toasts are for removals that take their own undo with them
-   * (a playlist track, a whole playlist).
+   * (a playlist track, a whole playlist). Undo itself takes it back like any other step.
    */
-  const reheart = (f: Favorite): void => void tt.favoriteAdd(f);
   const toggleHeart = (f: Favorite): void =>
-    activeKeys.has(favoriteKey(f)) ? unheart(f) : reheart(f);
+    void changeFavorites([f], !activeKeys.has(favoriteKey(f)));
 
   // ------------------------------------------------------------------- menus
 

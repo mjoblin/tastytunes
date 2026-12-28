@@ -1,9 +1,8 @@
-import { favoriteContentKey, favoriteKey } from "@shared/model";
+import { favoriteContentKey } from "@shared/model";
 import { playingHeart } from "@shared/playingHeart";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cachedPools, useIndexPools } from "@/hooks/useIndexPools";
-import { heartOfItem, toggleFavorite } from "@/lib/favorites";
+import { changeFavorites, heartOfItem, makeFavorite } from "@/lib/favorites";
 
 /** A heart that can't be told yet: its place kept, nothing drawn, and no press taken. */
 export const HEART_UNTOLD = "invisible";
@@ -24,7 +23,7 @@ export interface NowPlayingHeart {
  * Content-only favoriting of whatever is playing, shared by every surface that
  * shows a now-playing heart (the Now Playing screen, the playback bar, the tray
  * panel). What may be hearted is shared/playingHeart's one rule, a second
- * screen's too; the window's own part is its undo (toggleFavorite) and the
+ * screen's too; the window's own part is its undo (changeFavorites) and the
  * station it last started (`lastStation`).
  */
 export function useNowPlayingHeart(): NowPlayingHeart {
@@ -52,9 +51,8 @@ export function useNowPlayingHeart(): NowPlayingHeart {
     available: heart != null,
     told: !among || (pools ?? cachedPools()) != null,
     toggle(): void {
-      if (heart?.kind === "track") void toggleFavorite(heart.make);
-      else if (heart?.favorite) void tt.favoriteRemove(favoriteKey(heart.favorite));
-      else if (heart?.make) void tt.favoriteAdd({ ...heart.make, addedAt: Date.now() });
+      if (heart?.favorite) void changeFavorites([heart.favorite], false);
+      else if (heart?.make) void makeFavorite(heart.make);
     },
   };
 }

@@ -4,7 +4,7 @@ import { arrayMove } from "@dnd-kit/sortable";
 import type { QueueListItem } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { setFavorites } from "@/lib/favorites";
 import { fromQueueItem, refToFavorite } from "@/lib/mediaRef";
 import { flashNavTarget, navDropTargetAt } from "@/lib/navDrop";
 
@@ -30,7 +30,6 @@ export function useQueueDrag(d: {
   /** The screen's: true through a drag and the event that ends it, read by the selection's Escape. */
   dragLiveRef: { current: boolean };
   setQueueItems: Store["setQueueItems"];
-  favorites: Store["favorites"];
   setPlaylistBatch(batch: { x: number; y: number; ids?: number[] } | null): void;
   /** Snapshot the rows' rects for the FLIP landing (the screen's). */
   snapQueueRows(): void;
@@ -46,7 +45,6 @@ export function useQueueDrag(d: {
     scrollElRef,
     dragLiveRef,
     setQueueItems,
-    favorites,
     setPlaylistBatch,
     snapQueueRows,
     restoreQueueOrder,
@@ -398,13 +396,7 @@ export function useQueueDrag(d: {
       const fav = ref ? refToFavorite(ref) : null;
       return fav ? [fav] : [];
     });
-    const missing = favs.filter((f) => !isFavorited(f, favorites));
-    for (const f of missing) void toggleFavorite(f, { silent: true });
-    if (missing.length === 0) return;
-    const n = missing.length;
-    useStore.getState().pushUndo(`Add ${n} ${n === 1 ? "Track" : "Tracks"} to Favorites`, () => {
-      for (const f of missing) void toggleFavorite(f, { silent: true });
-    });
+    void setFavorites(favs, true);
   };
 
   const onDragCancel = (): void => {

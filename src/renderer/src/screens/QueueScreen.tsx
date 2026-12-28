@@ -406,7 +406,6 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
     scrollElRef,
     dragLiveRef,
     setQueueItems,
-    favorites,
     setPlaylistBatch,
     snapQueueRows,
     restoreQueueOrder,

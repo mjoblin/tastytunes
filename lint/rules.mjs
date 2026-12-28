@@ -890,6 +890,19 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "favorite-step",
+    was: "none (0.20.0: hearts that skipped the undo stack, so Undo took back the step before them)",
+    selector: "CallExpression[callee.property.name=/^favorite(Add|Remove)$/]",
+    files: [`^${R}`],
+    allow: ["lib/favorites\\.ts$"],
+    message:
+      "A favorite is made or taken away through lib/favorites (toggleFavorite, changeFavorites), which puts it on the undo stack",
+    bad: {
+      file: "src/renderer/src/screens/FavoritesScreen.tsx",
+      code: "void tt.favoriteRemove(favoriteKey(f));",
+    },
+  },
+  {
     id: "gold-roles",
     was: "none (0.16.0: the accent took a color of its own, and a control written in gold would read as playing)",
     // a gold color class, or the gold itself, in a string

@@ -15,7 +15,7 @@ import { MediaRow } from "@/components/media/MediaRow";
 import { StationRow } from "@/components/media/StationRow";
 import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { changeFavorites, isFavorited, toggleFavorite } from "@/lib/favorites";
 import { activatePlaylist } from "@/lib/playlists";
 import { fromNode, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { playingStationName, stationMenuItems } from "@/lib/radio";
@@ -251,11 +251,7 @@ export function useSearchGroups({
                     onClick={(e) => openFavMenu(f, e, outside(f))}
                   />
                 )}
-                <RowHeart
-                  favorited
-                  held={false}
-                  onHeart={() => void tt.favoriteRemove(favoriteKey(f))}
-                />
+                <RowHeart favorited held={false} onHeart={() => void changeFavorites([f], false)} />
               </>
             }
             onClick={() => openFavorite(f)}

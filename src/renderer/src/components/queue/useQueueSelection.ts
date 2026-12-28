@@ -4,7 +4,7 @@ import type { QueueListItem } from "@shared/smoip";
 import { type ContentRef } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { isFavorited, setFavorites } from "@/lib/favorites";
 import { fromQueueItem, refToFavorite } from "@/lib/mediaRef";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { trackCount } from "@/lib/releaseFacts";
@@ -144,27 +144,7 @@ export function useQueueSelection(d: {
     return fav ? [fav] : [];
   });
   const selAllHearted = selFavs.length > 0 && selFavs.every((f) => isFavorited(f, favorites));
-  const heartSelected = (): void => {
-    const touched = selFavs.filter((f) => {
-      const has = isFavorited(f, favorites);
-      return selAllHearted ? has : !has;
-    });
-    for (const f of touched) void toggleFavorite(f, { silent: true });
-    if (touched.length === 0) return;
-    // One aggregate undo entry for the batch (per-item pushes would flood
-    // the stack with entries no one asked for).
-    const n = touched.length;
-    useStore
-      .getState()
-      .pushUndo(
-        selAllHearted
-          ? `Remove ${n} ${n === 1 ? "Track" : "Tracks"} from Favorites`
-          : `Add ${n} ${n === 1 ? "Track" : "Tracks"} to Favorites`,
-        () => {
-          for (const f of touched) void toggleFavorite(f, { silent: true });
-        },
-      );
-  };
+  const heartSelected = (): void => void setFavorites(selFavs, !selAllHearted);
 
   /** The bar's block moves — unambiguous even under a filter (the visible
    *  selection goes to the very top or bottom of the FULL queue, keeping its
