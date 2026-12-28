@@ -14,6 +14,7 @@ import type { NowPlayingMeta } from "@/lib/format";
 import { hadNothing, recall } from "@/lib/rememberedAnswers";
 import { askOnce, saidUnanswered, wentUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
+import { whenBack } from "@/lib/backAgain";
 import { sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
 
 /**
@@ -130,7 +131,8 @@ export const TRACK_SETTLE_MS = 2000;
  * view that is showing, its notes standing meanwhile (refreshing says it is asking); again asks once more without counting as a change (a length arriving
  * after the title, a release chosen), the notes shown standing while it does. Notes had before
  * for the key (lib/rememberedAnswers, under `kind`) show at once while they are asked again. Notes
- * that came in part, or not at all, are asked again while the view stays on them (lib/notesRetry),
+ * that came in part, or not at all, are asked again while the view stays on them (lib/notesRetry, then
+ * once MusicBrainz is heard from, lib/backAgain),
  * what is shown standing until a fuller answer replaces it.
  */
 function useNotesAsk<T extends { incomplete?: boolean }>(
@@ -186,9 +188,11 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
         : { key, status: "loading", info: null, refreshing: force },
     );
     let timer = 0;
+    let leave = (): void => {};
     const askAfter = (wait: number, force: boolean, asked: number): void => {
       timer = window.setTimeout(() => {
-        void askOnce(kind, key, () => askRef.current(force)).then(({ value: info, unanswered }) => {
+        void askOnce(kind, key, () => askRef.current(force)).then((heard) => {
+          const { value: info, answered, unanswered } = heard;
           if (stale) return;
           const next = notesRetryIn(unanswered ? null : info, asked);
           setGot({
@@ -200,6 +204,8 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
           });
           // in part or not at all: asked again while the view stays, never past main's cache
           if (next != null) askAfter(next, false, asked + 1);
+          else if (!answered || info?.incomplete)
+            leave = whenBack("musicbrainz", () => askAfter(0, false, asked + 1));
         });
       }, wait);
     };
@@ -207,6 +213,7 @@ function useNotesAsk<T extends { incomplete?: boolean }>(
     return () => {
       stale = true;
       window.clearTimeout(timer);
+      leave();
     };
   }, [kind, key, active, refresh, settleMs, again]);
   if (!key)

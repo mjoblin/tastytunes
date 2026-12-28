@@ -15,6 +15,7 @@ import ReactDOM from "react-dom/client";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useTheme } from "@/hooks/useTheme";
+import { useBackSignals } from "@/hooks/useBackSignals";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useAccentChoice } from "@/hooks/useAccentChoice";
@@ -167,6 +168,8 @@ function Page(): React.JSX.Element {
   const powered = useStore((s) => s.systemPower?.power === "ON");
   const connected = useStore((s) => s.connection.phase === "connected");
   const awake = heard && connected && powered;
+  // what waited for the app, or went unanswered, is asked for again as it is heard (lib/backAgain)
+  useBackSignals(heard);
   const going = useStore((s) => musicGoing(s.playState?.state));
   // WHAT IS OPEN OVER THE PAGE, one home (display/layers): the page's own layers (the scene panel,
   // the list, the sleep timer's sheet, the volume ring), one at a time, held open; and the screens

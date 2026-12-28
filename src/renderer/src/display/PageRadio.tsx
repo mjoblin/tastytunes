@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { tt } from "@/api";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { cx } from "@/lib/format";
 import { SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DECADES, RADIO_DEBOUNCE_MS, RADIO_GENRES } from "@/lib/radio";
@@ -32,6 +33,13 @@ const mem: { query: string; cat: string | null; scroll: number } = {
 /** The genres and the decades as each picker's options (a category is chosen by its label). */
 const GENRES = RADIO_GENRES.map((c) => ({ value: c.label, label: c.label }));
 const DECADES = RADIO_DECADES.map((c) => ({ value: c.label, label: c.label }));
+
+/** The list asked for: a search's, else a category's, else the directory's top. */
+function askList(query: string, cat: string | null): Promise<RadioStation[]> {
+  const q = query.trim();
+  const tags = RADIO_CATEGORIES.find((c) => c.label === cat)?.tags ?? null;
+  return q ? tt.radioSearch(q) : tags ? tt.radioByTags(tags) : tt.radioTop();
+}
 
 export function PageRadio(): React.JSX.Element {
   const [query, setQueryState] = useState(mem.query);
@@ -65,16 +73,12 @@ export function PageRadio(): React.JSX.Element {
   // else the directory's top; the latest ask wins
   useEffect(() => {
     const seq = ++asked.current;
-    const q = query.trim();
-    const tags = RADIO_CATEGORIES.find((c) => c.label === cat)?.tags ?? null;
-    const ask = (): Promise<RadioStation[]> =>
-      q ? tt.radioSearch(q) : tags ? tt.radioByTags(tags) : tt.radioTop();
     const t = setTimeout(
       () => {
         setAsking(true);
         // nothing to stand meanwhile: finding, never the last answer's "none"
         setStations((s) => (s?.length ? s : null));
-        void ask().then(
+        void askList(query, cat).then(
           (got) => {
             if (seq !== asked.current) return;
             setStations(got);
@@ -91,10 +95,22 @@ export function PageRadio(): React.JSX.Element {
           },
         );
       },
-      q ? RADIO_DEBOUNCE_MS : 0,
+      query.trim() ? RADIO_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(t);
   }, [query, cat, again]);
+  // while it says the directory couldn't be read it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    const seq = asked.current;
+    askList(query, cat).then(
+      (got) => {
+        if (seq !== asked.current) return;
+        setStations(got);
+        setUnreached(false);
+      },
+      () => {},
+    );
+  });
 
   // back to where the list was, once it is there; one asked for since starts at its top
   const cameBack = useRef(false);

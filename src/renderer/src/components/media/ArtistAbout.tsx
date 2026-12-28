@@ -19,6 +19,7 @@ import {
 } from "@/lib/artistAnswers";
 import { saidUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
+import { whenBack } from "@/lib/backAgain";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
 // artist page took the same block): the lookup and its session cache, and the clamped
@@ -80,7 +81,7 @@ interface ArtistAbout {
 /** The artist's summary, asked when a view of them opens and the Artist info setting is on (the
  *  same gate and the same main-process chain as Now Playing's panel), one ask shared by them all
  *  (lib/artistAnswers), and asked again while the view stays on notes that came in part or not at
- *  all, as a track's and an album's are (lib/notesRetry). */
+ *  all, as a track's and an album's are (lib/notesRetry, lib/backAgain). */
 export function useArtistAbout(
   name: string,
   wanted: boolean,
@@ -100,18 +101,21 @@ export function useArtistAbout(
     if (!wanted || !enabled) return;
     let live = true;
     let timer = 0;
+    let leave = (): void => {};
     const ask = (asked: number): void => {
       void askArtist(name, mbid).then(({ info, unanswered, whole }) => {
         if (!live) return;
         const next = whole ? null : notesRetryIn(null, asked);
         setGot({ name: key, info, unanswered, retrying: next != null });
         if (next != null) timer = window.setTimeout(() => ask(asked + 1), next);
+        else if (!whole) leave = whenBack("musicbrainz", () => ask(asked + 1));
       });
     };
     ask(0);
     return () => {
       live = false;
       window.clearTimeout(timer);
+      leave();
     };
   }, [name, key, mbid, wanted, enabled, round]);
   const quiet = { partial: false, unanswered: null };

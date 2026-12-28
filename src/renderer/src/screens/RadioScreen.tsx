@@ -14,6 +14,7 @@ import {
   stationMenuItems,
 } from "@/lib/radio";
 import { useStationTuning } from "@/hooks/useStationTuning";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { StationRow } from "@/components/media/StationRow";
 import { RowMenu } from "@/components/media/RowMenu";
@@ -111,15 +112,17 @@ export function RadioScreen(): React.JSX.Element {
     items: Array<{ label: string; run(): void }>;
   } | null>(null);
 
-  // The default rail, fetched once per app session.
-  const loadTop = async (): Promise<void> => {
-    setTopFailed(false);
-    setTop(null);
+  // The default rail, fetched once per app session. Asked `quietly`, what is said stands meanwhile.
+  const loadTop = async (quietly = false): Promise<void> => {
+    if (!quietly) {
+      setTopFailed(false);
+      setTop(null);
+    }
     const stations = await tt.radioTop().catch(() => []);
     // the top list is never empty when the directory answers: not kept, so coming back to Radio asks again
     topCache = stations.length > 0 ? stations : null;
     setTop(stations);
-    if (stations.length === 0) setTopFailed(true);
+    setTopFailed(stations.length === 0);
   };
   useEffect(() => {
     if (topCache == null) void loadTop();
@@ -128,10 +131,12 @@ export function RadioScreen(): React.JSX.Element {
   // Category selection — mutually exclusive with search; results cached per
   // category for the session so hopping between categories is instant.
   const catSeq = useRef(0);
-  const loadCat = (label: string): void => {
+  const loadCat = (label: string, quietly = false): void => {
     const seq = catSeq.current;
-    setCatLoading(true);
-    setAskFailed(false);
+    if (!quietly) {
+      setCatLoading(true);
+      setAskFailed(false);
+    }
     const def = RADIO_CATEGORIES.find((c) => c.label === label);
     void tt.radioByTags(def?.tags ?? []).then(
       (stations) => {
@@ -140,6 +145,7 @@ export function RadioScreen(): React.JSX.Element {
         if (seq !== catSeq.current) return; // selection moved on
         setCatStations(stations);
         setCatLoading(false);
+        setAskFailed(false);
       },
       () => {
         if (seq !== catSeq.current) return;
@@ -226,6 +232,22 @@ export function RadioScreen(): React.JSX.Element {
     else if (cat != null) loadCat(cat);
     else void loadTop();
   };
+  const unreached = askFailed || (topFailed && cat == null && !query.trim());
+  // while it says the directory is unreachable it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    const q = query.trim();
+    if (!q) return cat != null ? loadCat(cat, true) : void loadTop(true);
+    const seq = searchSeq.current;
+    tt.radioSearch(q).then(
+      (stations) => {
+        if (seq !== searchSeq.current) return;
+        lastResults = stations;
+        setResults(stations);
+        setAskFailed(false);
+      },
+      () => {},
+    );
+  });
 
   // What's audible and what's on its way both live in shared helpers now
   // (playingStationName, useStationTuning) — unified search lights the same
@@ -346,7 +368,7 @@ export function RadioScreen(): React.JSX.Element {
             Open Settings
           </button>
         </EmptyState>
-      ) : askFailed || (topFailed && cat == null && !query.trim()) ? (
+      ) : unreached ? (
         // the directory didn't answer what is on screen: a search, a category or its top list
         <EmptyState
           icon={RadioTower}

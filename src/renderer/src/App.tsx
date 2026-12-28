@@ -11,6 +11,7 @@ import { useWakeHold } from "@/hooks/useWakeHold";
 import { useAccentChoice } from "@/hooks/useAccentChoice";
 import { useArtAccent } from "@/hooks/useArtAccent";
 import { useArtLoadable } from "@/hooks/useArtLoadable";
+import { useBackSignals } from "@/hooks/useBackSignals";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
@@ -117,6 +118,7 @@ export default function App(): React.JSX.Element {
   useAccentChoice(settings.accent);
   useArtAccent(settings.accent === "art" && connected && !inStandby, artActive, theme);
   useMotionPreference(settings.motion);
+  useBackSignals();
   // Queue playback knows the next track's art before it's needed — warm it so
   // the swap is instant on album/playlist runs.
   usePrefetchNextArt();

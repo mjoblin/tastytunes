@@ -9,6 +9,7 @@ import {
 } from "@shared/model";
 import { tt } from "@/api";
 import { type LinerHold, useStore } from "@/store";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { cx, fmtClock, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/format";
 import { useLibraryFound } from "@/lib/libraryFound";
 import { useArtistPicture } from "@/lib/artistPictures";
@@ -234,10 +235,18 @@ function useStations(
       clearTimeout(t);
     };
   }, [words, on]);
+  const unreached = on && got?.words === words && got.stations == null;
+  // while it says the directory couldn't be read it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    tt.radioSearch(words).then(
+      (stations) => setGot((g) => (g?.words === words ? { words, stations } : g)),
+      () => {},
+    );
+  });
   if (!on) return { stations: NO_ROWS, asking: false, unreached: false };
   if (got?.words !== words)
     return { stations: got?.stations ?? null, asking: true, unreached: false };
-  return { stations: got.stations ?? NO_ROWS, asking: false, unreached: got.stations == null };
+  return { stations: got.stations ?? NO_ROWS, asking: false, unreached };
 }
 
 /** WHAT THE WORDS FIND, a kind at a time: the library's first, then what the app keeps, then the

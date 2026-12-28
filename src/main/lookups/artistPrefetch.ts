@@ -23,7 +23,9 @@ import { nameKey } from "@shared/keys";
  * checked before every artist; an artist already asked about is skipped (a settled answer, a
  * photo or none, is never asked again, unless the library's albums say the name is someone else's:
  * lookups/libraryArtist); and the pass stops short of the cache's
- * cap, so a very large library never pushes out its own photos. A pass runs a while after launch
+ * cap, so a very large library never pushes out its own photos. MusicBrainz or the internet away ends
+ * it (0.20.0): it had gone on through every artist left, failing at each, and asked none of them again
+ * before the next launch; now it starts over in an hour, as the albums' matching does. A pass runs a while after launch
  * and again a minute after the indexes change, so an artist added later is fetched too. Nothing
  * on screen changes: a row keeps the picture it drew for the session, and the photo is there the
  * next time it, or the artist's page, asks.
@@ -35,6 +37,9 @@ const DELAY_MS = Number(process.env["TASTYTUNES_PREFETCH_DELAY_MS"] ?? 90_000);
 const GAP_MS = Number(process.env["TASTYTUNES_PREFETCH_GAP_MS"] ?? 2_000);
 /** The wait after the indexes last changed before another pass looks for new artists. */
 const SETTLE_MS = 60_000;
+/** This many artists in a row unanswered end a pass, and the wait before the next. */
+export const UNANSWERED_MAX = 8;
+const AGAIN_MS = 60 * 60_000;
 
 /**
  * The order the artists are fetched in: the most-played by library plays first (each as spelled
@@ -108,17 +113,45 @@ export function artistPrefetchResume(): void {
   if (wasOff) passSoon();
 }
 
-function passSoon(): void {
+function passSoon(ms = SETTLE_MS): void {
   if (!started) return;
   if (settle) clearTimeout(settle);
   settle = setTimeout(() => {
     settle = null;
     void pass();
-  }, SETTLE_MS);
+  }, ms);
   settle.unref?.();
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms).unref?.());
+
+/** Each name asked in turn, passing by the known ones; how many went unanswered, and what ended it
+ *  before the last, if anything. */
+export async function fetchAhead(
+  names: readonly string[],
+  deps: {
+    on: () => boolean;
+    room: () => boolean;
+    known: (name: string) => boolean;
+    /** Undefined when it went unanswered, as main's own lookup says it. */
+    fetch: (name: string) => Promise<unknown>;
+    gap: () => Promise<void>;
+  },
+): Promise<{ ended: "off" | "full" | "unanswered" | null; unanswered: number }> {
+  let unanswered = 0;
+  let inRow = 0;
+  for (const name of names) {
+    if (!deps.on()) return { ended: "off", unanswered };
+    if (!deps.room()) return { ended: "full", unanswered };
+    if (deps.known(name)) continue;
+    const got = await deps.fetch(name).catch(() => undefined);
+    inRow = got === undefined ? inRow + 1 : 0;
+    if (got === undefined) unanswered++;
+    if (inRow >= UNANSWERED_MAX) return { ended: "unanswered", unanswered };
+    await deps.gap();
+  }
+  return { ended: null, unanswered };
+}
 
 async function pass(): Promise<void> {
   if (running) {
@@ -137,18 +170,17 @@ async function pass(): Promise<void> {
     } catch {
       return;
     }
-    for (const name of names) {
-      wasOff = !getSettings().artistInfo;
-      if (wasOff || !artistCacheHasRoom()) return;
+    const { ended, unanswered } = await fetchAhead(names, {
+      on: () => getSettings().artistInfo,
+      room: artistCacheHasRoom,
       // an artist known and their match checked (lookups/artistInfo MATCH_RULE) is passed by
-      if (knowsArtist(name) && !artistMatchUnchecked(name)) continue;
-      try {
-        await fetchArtistInfo(name, false, "background");
-      } catch {
-        // a failed lookup is asked again by the page, or by the next pass
-      }
-      await sleep(GAP_MS);
-    }
+      known: (name) => knowsArtist(name) && !artistMatchUnchecked(name),
+      fetch: (name) => fetchArtistInfo(name, false, "background"),
+      gap: () => sleep(GAP_MS),
+    });
+    wasOff = ended === "off";
+    // full or off, another pass would find nothing to do; else the ones unanswered are asked again
+    if (unanswered > 0 && (ended === null || ended === "unanswered") && !settle) passSoon(AGAIN_MS);
   } finally {
     running = false;
     if (again) {

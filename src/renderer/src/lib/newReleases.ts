@@ -9,6 +9,7 @@ import {
   type ReleasesSpan,
 } from "@shared/model";
 import { tt } from "@/api";
+import { heardFrom, whenBack } from "@/lib/backAgain";
 import type { SegmentedOption } from "@/components/controls/Segmented";
 import { COLLAPSED_ROWS, STEP_ROWS } from "@/components/controls/ShowMoreChip";
 import { missingAlbumHold } from "@/components/liner/missingHold";
@@ -198,8 +199,13 @@ export function useNewReleases(
   useEffect(() => {
     if (key == null) return;
     let current = true;
+    let leave = (): void => {};
     const settle = (failed: boolean): void => {
-      if (current) setGot({ key, failed });
+      if (!current) return;
+      setGot({ key, failed });
+      // what stands (nothing, or the last answer) stands until it is answered
+      if (failed) leave = whenBack("listenbrainz", () => setAsked((n) => n + 1));
+      else heardFrom("listenbrainz");
     };
     (popularOnly ? tt.popularReleases(span) : tt.newReleases(by, span)).then(
       (v) => {
@@ -213,6 +219,7 @@ export function useNewReleases(
     );
     return () => {
       current = false;
+      leave();
     };
   }, [key, asked, by, span, popularOnly, playsRead]);
   const value = key == null ? null : held.get(key);

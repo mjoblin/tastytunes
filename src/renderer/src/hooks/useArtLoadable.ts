@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { drawSrc } from "@/lib/artSrc";
+import { useArtBack } from "@/hooks/useArtBack";
 import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
 
 /**
@@ -10,7 +11,8 @@ import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
  * backdrops (CSS background-image, which fails silently) in step with the
  * ArtImage fallbacks. Like ArtImage, a failure is probed twice more, a beat
  * apart, before it is believed (lib/artRetry): the streamer's HTTP server can
- * refuse a connection in the startup burst (2026-09-06).
+ * refuse a connection in the startup burst (2026-09-06). And one that failed is
+ * looked for again while it is wanted (hooks/useArtBack).
  */
 export function useArtLoadable(url: string | null): boolean {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
@@ -42,5 +44,7 @@ export function useArtLoadable(url: string | null): boolean {
       if (timer) clearTimeout(timer);
     };
   }, [url]);
-  return url == null || failedUrl !== url;
+  const failed = url != null && failedUrl === url;
+  useArtBack(drawSrc(url), failed, () => setFailedUrl(null));
+  return !failed;
 }

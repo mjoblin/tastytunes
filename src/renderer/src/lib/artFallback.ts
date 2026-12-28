@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { tt } from "@/api";
 import { Lru } from "@/lib/lru";
-import { artSrc } from "@/lib/artSrc";
+import { addressOf, artSrc } from "@/lib/artSrc";
+import { heardFrom, whenBack } from "@/lib/backAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
 import { askForTurn } from "@/lib/pageLine";
 import { isUnanswered, NOTES_UNANSWERED } from "@shared/model";
@@ -14,18 +15,6 @@ import { isUnanswered, NOTES_UNANSWERED } from "@shared/model";
  * sessions).
  */
 const memo = new Lru<string, string | null>(500);
-
-/** The address behind a drawn picture: a thumbnail's own (tt-art's `u`) or a second screen's
- *  (its display server's /api/picture `u`), else as it is. */
-const addressOf = (src: string | null | undefined): string | null => {
-  if (!src) return null;
-  if (!src.startsWith("tt-art://") && !src.startsWith("/api/picture?")) return src;
-  try {
-    return new URL(src, "http://page.invalid").searchParams.get("u");
-  } catch {
-    return null;
-  }
-};
 
 /** One album's ask, and every picture waiting on it. */
 interface Ask {
@@ -59,12 +48,14 @@ function begin(key: string, artist: string, album: string, failed: string | null
       sent = true;
       void answered((...a) => tt.albumArt(...a)).then((yes) => {
         turn.done();
-        if (yes) return;
-        const wait = ask.heard.size > 0 ? notesRetryIn(null, n) : null;
-        if (wait == null) return void asks.delete(key);
-        const later = setTimeout(() => online(n + 1), wait);
+        if (yes) return heardFrom("musicbrainz");
+        if (ask.heard.size === 0) return void asks.delete(key);
+        const wait = notesRetryIn(null, n);
+        const later = wait == null ? undefined : setTimeout(() => online(n + 1), wait);
+        const stop = wait == null ? whenBack("musicbrainz", () => online(n + 1)) : undefined;
         ask.leave = () => {
           clearTimeout(later);
+          stop?.();
           asks.delete(key);
         };
       });
@@ -87,8 +78,9 @@ function begin(key: string, artist: string, album: string, failed: string | null
  * picture goes. ASKED IN TURN, AND ONLY FOR PICTURES STILL DRAWN (0.20.0, lib/pageLine): a grid asked
  * for all of its missing covers at once, and MusicBrainz's line keeps eight of those waiting, so of 35
  * albums drawn nine were looked up, and the rest, told "none", had no cover until the app was started
- * again. One that went unanswered is asked for again while it is drawn (lib/notesRetry), and by the next
- * to draw it. The album's own failed address is named, so it is never offered back.
+ * again. One that went unanswered is asked for again while it is drawn (lib/notesRetry, then once
+ * MusicBrainz is heard from, lib/backAgain). The album's own failed address is named, so it is never
+ * offered back.
  */
 export function hearCover(
   artist: string,

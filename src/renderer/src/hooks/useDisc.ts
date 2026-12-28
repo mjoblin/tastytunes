@@ -10,6 +10,7 @@ import {
 } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { whenBack } from "@/lib/backAgain";
 import { activeSourceId, queuePlace } from "@/lib/format";
 import { Lru } from "@/lib/lru";
 
@@ -132,13 +133,22 @@ export function useDisc(): Disc | null {
   useEffect(() => {
     if (!lookupKey || !releaseId || found.has(lookupKey)) return;
     let live = true;
+    let leave = (): void => {};
+    const ask = (): void => {
+      tt.fetchDiscTracks(releaseId, count, tocSecs).then(settle, () => settle(null));
+    };
     const settle = (got: DiscTracks | null): void => {
       if (got) found.set(lookupKey, got);
-      if (live) setSettled(lookupKey);
+      if (!live) return;
+      // a release MusicBrainz didn't answer for is asked for again once it does (lib/backAgain)
+      if (!got) leave = whenBack("musicbrainz", ask);
+      // (told apart, so names that come late are drawn)
+      setSettled(got ? `${lookupKey}|named` : lookupKey);
     };
-    tt.fetchDiscTracks(releaseId, count, tocSecs).then(settle, () => settle(null));
+    ask();
     return () => {
       live = false;
+      leave();
     };
   }, [lookupKey, releaseId, count, tocSecs]);
 

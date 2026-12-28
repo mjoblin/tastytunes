@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/format";
+import { useArtBack } from "@/hooks/useArtBack";
 import { usePictureTurn } from "@/hooks/usePictureTurn";
 import { useArtFallback } from "@/lib/artFallback";
 import { drawSrc } from "@/lib/artSrc";
@@ -23,7 +24,8 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
  * query so the browser does not hand back the failure (lib/artRetry: a
  * server's picture or the display page's own, never a data URL). While a
  * retry waits the FALLBACK shows, never the failed <img>:
- * Chromium paints a broken-image glyph on one.
+ * Chromium paints a broken-image glyph on one. One given up on is looked for
+ * again while it is drawn, once its server is back (hooks/useArtBack).
  *
  * `fallbackArt` (an album's artist + title) tries the same album's cover in
  * another library, then the Cover Art Archive, before giving up on the icon:
@@ -228,6 +230,10 @@ export function ArtImage({
   const attempt = src != null && retry.src === src ? retry.n : 0;
   const waiting = src != null && retry.src === src && retry.waiting;
   const missing = !src || failedSrc === src;
+  useArtBack(src, src != null && failedSrc === src, (n) => {
+    setRetry({ src: src ?? "", n, waiting: false });
+    setFailedSrc(null);
+  });
   const caa = useArtFallback(fallbackArt, missing && fallbackArt != null, src);
   const base = missing ? drawSrc(caa) : src;
   const drawn =
