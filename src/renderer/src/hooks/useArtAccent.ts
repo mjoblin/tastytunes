@@ -5,7 +5,7 @@ import { deriveNowPlaying } from "@/lib/format";
 import { Lru } from "@/lib/lru";
 import { artAccent } from "@/lib/artAccent";
 import { coverPixels } from "@/lib/coverPixels";
-import { picturesFrom, whenBack } from "@/lib/backAgain";
+import { heardFrom, picturesFrom, whenBack } from "@/lib/backAgain";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
 
 // Per-album accent: the color of the current art (lib/artAccent) retints the app's
@@ -49,7 +49,7 @@ export function useArtAccent(
 
     let cancelled = false;
     let leave = (): void => {};
-    const ask = async (): Promise<void> => {
+    const ask = async (waited = false): Promise<void> => {
       let rgb: string | null = null;
       // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon), then
       // once its server is back (lib/backAgain)
@@ -57,9 +57,10 @@ export function useArtAccent(
       if (cancelled) return;
       if (!art) {
         apply(null);
-        leave = whenBack(picturesFrom(artUrl), () => void ask());
+        leave = whenBack(picturesFrom(artUrl), () => void ask(true));
         return;
       }
+      if (waited) heardFrom(picturesFrom(artUrl));
       try {
         rgb = await dominantColor(art.dataUrl, theme);
       } catch {
