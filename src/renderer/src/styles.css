@@ -1799,8 +1799,11 @@ html [data-text-peek-host]:has([data-text-peek]) {
 .display-page [data-streaming],
 .display-page [data-page-leaving] button {
   min-height: 2.75rem;
-  padding-inline: 1.25rem;
   font-size: 15px;
+}
+/* the card's alone: a menu's rows start under their heading */
+.display-page [data-page-leaving] button {
+  padding-inline: 1.25rem;
 }
 /* THE LIST'S TABS, FOUR OR FIVE OF THEM (display/PageList), by the panel's own width: with the
    buttons beside them they fit in full from 760px, on a tablet on its side as their words alone, and
