@@ -334,10 +334,20 @@ export async function refreshServers(host: string): Promise<MediaServerInfo[]> {
     return listing.run;
   const run = listServers(host);
   listing = { host, at: Date.now(), run };
-  run.catch(() => {
-    if (listing?.run === run) listing = null;
-  });
+  run.then(
+    (servers) => onListed(host, servers),
+    () => {
+      if (listing?.run === run) listing = null;
+    },
+  );
   return run;
+}
+
+let onListed: (host: string, servers: MediaServerInfo[]) => void = () => undefined;
+/** Told of every listing as it lands, whoever asked for it: each replaces the servers known here, a
+ *  lookup's as much as the Library's (serverListing). */
+export function whenListed(tell: (host: string, servers: MediaServerInfo[]) => void): void {
+  onListed = tell;
 }
 
 /**
