@@ -325,8 +325,10 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 max={caps.tiltRange.max}
                 ariaLabel="Tone tilt intensity"
                 say={sayTilt}
+                onStart={() => {
+                  tiltStart.current = tiltHold ?? tilt.intensity;
+                }}
                 onScrub={(v) => {
-                  if (tiltHold == null) tiltStart.current = tilt.intensity;
                   setTiltHold(v);
                   // audible only while the tilt is enabled — no silent writes
                   if (tilt.enabled) tiltLive(v);
@@ -365,8 +367,10 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
                 max={caps.balanceRange.max}
                 ariaLabel="Balance"
                 say={sayBalance}
+                onStart={() => {
+                  balanceStart.current = balanceHold ?? balance;
+                }}
                 onScrub={(v) => {
-                  if (balanceHold == null) balanceStart.current = balance;
                   setBalanceHold(v);
                   balanceLive(v);
                 }}
@@ -597,6 +601,7 @@ function CenteredSlider({
   max,
   ariaLabel,
   say,
+  onStart,
   onScrub,
   onCancel,
   onCommit,
@@ -607,6 +612,8 @@ function CenteredSlider({
   ariaLabel: string;
   /** The value as the row's readout shows it, for a screen reader. */
   say(value: number): string;
+  /** The drag begins, nothing written yet: what Escape goes back to is the value now. */
+  onStart?(): void;
   /** Live value on every drag move — feeds the row's readout. */
   onScrub?(value: number): void;
   /** Drag aborted (Escape) — nothing was committed. */
@@ -656,6 +663,7 @@ function CenteredSlider({
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         const v = valueFromEvent(e);
+        onStart?.();
         setDragValue(v);
         onScrub?.(v);
       }}

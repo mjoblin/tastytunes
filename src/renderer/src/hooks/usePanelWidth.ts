@@ -26,9 +26,14 @@ export function usePanelWidth(): {
     save: (panelWidth) => saveSettings({ panelWidth }),
     detent: PANEL_DEFAULT_WIDTH,
     min: MIN_WIDTH,
-    // Clamp to the viewport-relative cap too, so the logical width never
-    // exceeds what the CSS max renders — otherwise the drag has dead travel.
-    max: () => Math.min(MAX_WIDTH, Math.floor(window.innerWidth * 0.6)),
+    // the CSS cap too (Overlay SIDE_PANEL: 60% of the screen the panel stands on, which is the
+    // window less its sidebar), so the width never exceeds what is drawn: the drag would have dead
+    // travel
+    max: (grip) => {
+      const panel = grip.closest<HTMLElement>("[data-side-panel]");
+      const room = panel?.offsetParent?.clientWidth ?? window.innerWidth;
+      return Math.min(MAX_WIDTH, Math.floor(room * 0.6));
+    },
     axis: "x",
     grow: -1,
     undoLabel: "Resize Panel",

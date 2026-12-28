@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { KEYBOARD_NAV_ATTR } from "@/lib/inputModality";
 import { scrollToVisible } from "@/lib/scroll";
 
@@ -51,6 +60,9 @@ export interface ListItemAttrs {
 
 export interface ListKeysOptions {
   count: number;
+  /** What item i is, whatever row it is on: the current item is then followed when the list changes
+   *  under it (a track taken out or added elsewhere), where the row's next holder was taken for it. */
+  idOf?(i: number): string | number | null | undefined;
   /** A card grid's columns: all four arrows move. Omit for rows; a function is asked at the key
    *  press (a grid that lays itself out with auto-fill). */
   columns?: number | (() => number);
@@ -84,6 +96,8 @@ export interface ListKeys {
   /** The list has the keyboard: focused from it, not given back with Escape. */
   active: boolean;
   setCurrent(i: number): void;
+  /** The list has changed under an Option move: it is over, nothing sent. */
+  dropMove(): void;
   /** Focus the list from the keyboard (a neighbour's Right). */
   focus(): void;
   container: {
@@ -175,6 +189,21 @@ export function useListKeys(o: ListKeysOptions): ListKeys {
     const raf = requestAnimationFrame(() => scrollToVisible(itemEl(current), 6));
     return () => cancelAnimationFrame(raf);
   }, [active, current]);
+
+  // the current item where it is now, in a list that has changed; one that is gone leaves its row
+  const held = useRef<{ i: number; id: unknown } | null>(null);
+  const here = current >= 0 && current < o.count ? (o.idOf?.(current) ?? null) : null;
+  useLayoutEffect(() => {
+    const was = held.current;
+    held.current = { i: current, id: here };
+    if (was?.i !== current || was.id == null || was.id === here) return;
+    const { idOf, count } = opts.current;
+    for (let i = 0; i < count; i++)
+      if (idOf?.(i) === was.id) {
+        held.current = { i, id: was.id };
+        return setCurrentState(i);
+      }
+  }, [current, here]);
 
   // a shorter list keeps its current item inside it
   useEffect(() => {
@@ -301,6 +330,10 @@ export function useListKeys(o: ListKeysOptions): ListKeys {
     if (cur.current < 0) setCurrentState(Math.max(0, opts.current.initial?.() ?? 0));
   }, []);
 
+  const dropMove = useCallback(() => {
+    moving.current = null;
+  }, []);
+
   const ref = useCallback((node: HTMLElement | null) => {
     el.current = node;
   }, []);
@@ -309,6 +342,7 @@ export function useListKeys(o: ListKeysOptions): ListKeys {
     current,
     active,
     setCurrent,
+    dropMove,
     focus,
     container: {
       ref,

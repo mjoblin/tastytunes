@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { presetVolumeHolds } from "@shared/model";
+import { presetVolumeHolds, type Schedule } from "@shared/model";
 import {
   dropSlotFacts,
   healPresetVolumes,
+  healSchedules,
   moveSlotFacts,
   renamedSlotFacts,
   slotsAfterMove,
@@ -12,6 +13,18 @@ const U = "evo-1";
 const OTHER = "evo-2";
 const k = (slot: number, udn = U): string => `${udn}|${slot}`;
 const list = (...names: Array<[number, string]>) => names.map(([id, name]) => ({ id, name }));
+/** A schedule that wakes with a preset, by its slot and the name last seen in it. */
+const wake = (presetId: number | null, as?: string, udn?: string): Schedule => ({
+  id: "s",
+  enabled: true,
+  time: "07:00",
+  days: [1],
+  action: "on",
+  presetId,
+  volumePercent: null,
+  ...(as && presetId != null ? { presetAs: { id: presetId, name: as } } : {}),
+  ...(udn ? { streamer: { udn, name: udn } } : {}),
+});
 
 describe("a preset's level holds only for the preset it was set for", () => {
   it("holds when the names agree, or when none was kept", () => {
@@ -112,12 +125,15 @@ describe("a move or a delete made here carries every slot-keyed fact", () => {
       presetVolumeNames: { [k(1)]: "A" },
       presetArtists: { [k(2)]: "Glass Orchard" },
       queueSignatures: { [k(5)]: "q1" },
+      schedules: [wake(1, "A"), wake(1, "A", OTHER), wake(null), wake(7)],
     };
     expect(moveSlotFacts(U, slotsAfterMove(presets, 1, 5), maps)).toEqual({
       presetVolumes: { [k(5)]: 40, [k(1, OTHER)]: 60 },
       presetVolumeNames: { [k(5)]: "A" },
       presetArtists: { [k(1)]: "Glass Orchard" },
       queueSignatures: { [k(2)]: "q1" },
+      // the schedules that wake with this streamer's presets go with them
+      schedules: [wake(5, "A"), wake(1, "A", OTHER), wake(null), wake(7)],
     });
   });
 
@@ -153,5 +169,35 @@ describe("a rename made here keeps the level, whatever name the streamer keeps",
       presetVolumeNames: { [k(3)]: "Glass Orchard Live at the Ha", [k(3, OTHER)]: "Paper Moons" },
     });
     expect(renamedSlotFacts(U, 4, maps)).toBeNull();
+  });
+});
+
+describe("a schedule and the preset it wakes with", () => {
+  const heal = (s: Schedule, ...names: Array<[number, string]>) =>
+    healSchedules(U, list(...names), [s])?.[0];
+
+  it("notes the preset's name, and goes with it to another slot", () => {
+    expect(heal(wake(3), [3, "Jazz"])).toEqual(wake(3, "Jazz"));
+    expect(heal(wake(3, "Jazz"), [3, "Jazz"], [4, "Rain"])).toBeUndefined();
+    expect(heal(wake(3, "Jazz"), [3, "Rain"], [4, "Jazz"])).toEqual(wake(4, "Jazz"));
+    // its slot left empty by the move
+    expect(heal(wake(3, "Jazz"), [9, "jazz "])).toEqual(wake(9, "jazz "));
+  });
+
+  it("stays where it is when its preset is gone, or two have the name", () => {
+    expect(heal(wake(3, "Jazz"), [3, "Rain"])).toEqual(wake(3, "Rain"));
+    expect(heal(wake(3, "Jazz"), [3, "Rain"], [4, "Jazz"], [5, "Jazz"])).toEqual(wake(3, "Rain"));
+    expect(heal(wake(3, "Jazz"), [4, "Rain"])).toBeUndefined();
+  });
+
+  it("takes another preset chosen for it as the new choice", () => {
+    const chosen = { ...wake(4), presetAs: { id: 3, name: "Jazz" } };
+    expect(heal(chosen, [3, "Jazz"], [4, "Rain"])).toEqual(wake(4, "Rain"));
+  });
+
+  it("is left alone when it is another streamer's, or has no preset", () => {
+    expect(heal(wake(3, "Jazz", OTHER), [3, "Rain"], [4, "Jazz"])).toBeUndefined();
+    expect(heal(wake(null), [3, "Rain"])).toBeUndefined();
+    expect(heal(wake(3, "Jazz", U), [3, "Rain"], [4, "Jazz"])).toEqual(wake(4, "Jazz", U));
   });
 });

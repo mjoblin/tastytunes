@@ -83,7 +83,11 @@ const moved = <T>(list: readonly T[], from: number, to: number): T[] =>
 
 /** At once, with the offer to put it back: tidying a playlist takes out one after another, and a
  *  question on each would slow the habit to guard the slip. */
-export function removeFromPlaylist(p: Playlist, index: number): void {
+export function removeFromPlaylist(p: Playlist, row: number, chosen = p.items[row]): void {
+  // the track chosen, wherever it is now: the playlist can change while its menu stands open
+  const index = sameTrack(p.items[row], chosen)
+    ? row
+    : p.items.findIndex((x) => sameTrack(x, chosen));
   const item = p.items[index];
   if (!item) return;
   void tt.playlistSetItems(p.id, p.items.toSpliced(index, 1));

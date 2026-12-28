@@ -48,13 +48,14 @@ const SCENES = {
   displaySyncMs: (v: unknown) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1000,
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 /** Every setting a screen may keep: the scenes', the kinds of album Liner Notes' Discography shows
- *  (ArtistRun's chips) and its lyrics opened whole (TrackLyrics), which otherwise went back to the
- *  app's at its next settings push. */
+ *  (ArtistRun's chips), its lyrics opened whole (TrackLyrics) and how its Lineup is laid out
+ *  (BandChart), which otherwise went back to the app's at its next settings push. */
 const OWN = {
   ...SCENES,
   linerAlbumKinds: (v: unknown) =>
     Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
   linerLyricsOpen: isBool,
+  linerBandChartBy: (v: unknown) => v === "member" || v === "instrument",
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 

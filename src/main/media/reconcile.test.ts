@@ -7,7 +7,7 @@
  * directly, as didl.ts would hand them over.
  */
 import { describe, expect, it } from "vitest";
-import type { MediaNode } from "@shared/model";
+import { type MediaNode, trackPosition } from "@shared/model";
 import {
   albumArtistOf,
   albumsFromTheirTracks,
@@ -16,6 +16,7 @@ import {
   dedupeAlbums,
   discsFromFileNames,
   emptyProfile,
+  plainNumbers,
   preferCopy,
   richer,
   settleClasses,
@@ -266,6 +267,33 @@ describe("POOL RULE discs-from-file-names (MinimServer)", () => {
     expect(tracks.filter((t) => t.album === "Set B").every((t) => t.discNumber == null)).toBe(true);
     const clean = [track("t1", "One", { album: "Clean", trackNumber: 1, discNumber: 1 })];
     expect(discsFromFileNames(clean).tracks).toBe(clean);
+  });
+});
+
+describe("POOL RULE plain-numbers", () => {
+  const disc = (name: string, disc: number, from: number, to: number): MediaNode[] =>
+    Array.from({ length: to - from + 1 }, (_, i) =>
+      track(`${name}${disc}:${from + i}`, `Part ${from + i}`, {
+        album: name,
+        discNumber: disc,
+        trackNumber: from + i,
+      }),
+    );
+  const positions = (tracks: MediaNode[]) => plainNumbers(tracks).map((t) => trackPosition(t));
+
+  it("keeps the numbers of a disc that counts past a hundred", () => {
+    const book = disc("Long Book", 1, 1, 120);
+    expect(positions(book)).toEqual(book.map((t) => t.trackNumber));
+  });
+
+  it("leaves a disc whose numbers carry the disc's own, whatever is beside it", () => {
+    const packed = [...disc("Set", 1, 101, 112), ...disc("Set", 2, 201, 203)];
+    expect(plainNumbers(packed)).toEqual(packed);
+    const pool = plainNumbers([...packed, ...disc("Long Book", 1, 1, 101)]);
+    expect(pool.filter((t) => t.album === "Set").map((t) => trackPosition(t))).toEqual([
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3,
+    ]);
+    expect(trackPosition(pool.at(-1)!)).toBe(101);
   });
 });
 

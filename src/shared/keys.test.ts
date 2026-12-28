@@ -7,6 +7,7 @@ import {
   nameKey,
   queryWords,
   searchFold,
+  tooShort,
 } from "./keys";
 
 describe("nameKey", () => {
@@ -77,6 +78,27 @@ describe("searchFold and the one text match", () => {
     ]);
     expect(matchesQuery("!!!", ["!!!", "Strange Weather, Isn't It?"])).toBe(true);
     expect(matchesQuery("!!!", ["Strange Weather"])).toBe(false);
+  });
+
+  it("keeps the marks that are part of a letter, and reads full-width letters as plain ones", () => {
+    expect(searchFold("Ελλάδα")).toBe("ελλαδα");
+    // a vowel sign in Hindi, a voicing mark in Japanese: another word without it
+    expect(matchesQuery("की", ["का"])).toBe(false);
+    expect(matchesQuery("が", ["か"])).toBe(false);
+    expect(matchesQuery("がっこう", ["がっこう"])).toBe(true);
+    expect(matchesQuery("abba", ["ＡＢＢＡ"])).toBe(true);
+    expect(matchesQuery("ガンバ", ["ｶﾞﾝﾊﾞ"])).toBe(true);
+  });
+
+  it("passes over a sign standing between words", () => {
+    expect(matchesQuery("florence + the machine", ["Florence and the Machine"])).toBe(true);
+    expect(matchesQuery("simon & garfunkel", ["Simon and Garfunkel"])).toBe(true);
+    expect(matchesQuery("+/-", ["+/-"])).toBe(true);
+  });
+
+  it("is too short at one plain letter or figure, never at a name of one character", () => {
+    for (const q of ["", " ", "a", "7", "!"]) expect(tooShort(q), q).toBe(true);
+    for (const q of ["ab", "嵐", "é"]) expect(tooShort(q), q).toBe(false);
   });
 
   it("matches everything on an empty query, as the filters always have", () => {

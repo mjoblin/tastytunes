@@ -17,7 +17,7 @@ import {
   buildCommands,
   fuzzyScore,
 } from "@/components/overlays/paletteCommands";
-import { nameKey } from "@shared/keys";
+import { nameKey, tooShort } from "@shared/keys";
 
 /** A command's element id in the listbox: the input's active descendant names it. */
 const optionId = (i: number): string => `palette-command-${i}`;
@@ -66,6 +66,7 @@ export function CommandPalette(): React.JSX.Element {
 
   const connected = connection.phase === "connected";
   const inStandby = connected && systemPower != null && systemPower.power !== "ON";
+  const currentUdn = useStore((s) => s.systemInfo?.udn ?? null);
   const currentHost = "host" in connection ? (connection as { host: string }).host : null;
 
   // the list is one pure builder over the state (paletteCommands, 2026-09-13)
@@ -103,12 +104,14 @@ export function CommandPalette(): React.JSX.Element {
         connected,
         inStandby,
         currentHost,
+        currentUdn,
       }),
     [
       settings,
       connected,
       inStandby,
       currentHost,
+      currentUdn,
       playState,
       nowPlaying,
       zoneState,
@@ -163,7 +166,7 @@ export function CommandPalette(): React.JSX.Element {
   // (shared/libraryFind, Liner Notes' find's home), after the commands, each in
   // the Library first, where Search opens it too, and in Liner Notes below it; the index read only
   // then
-  const finding = q.length >= 2;
+  const finding = !tooShort(q);
   const pools = useIndexPools(finding);
   const filtered = useMemo<Command[]>(() => {
     if (!finding || !pools) return commandMatches;

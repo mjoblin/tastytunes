@@ -16,6 +16,7 @@ import { Switch } from "@/components/controls/Switch";
 import { HeaderChip, PrimaryButton } from "@/components/chrome/Chrome";
 import { NumberField, type SectionProps } from "@/components/settings/SettingsKit";
 import { Segmented } from "@/components/controls/Segmented";
+import { isPreAmpMode } from "@shared/smoip";
 
 // The Schedules section, split out of SettingsScreen.tsx 2026-09-13 (the Settings split: the screen had held every
 // section and control at 2,142 lines); the shared rows and controls live in ./SettingsKit.
@@ -98,6 +99,12 @@ export function SchedulesSection({ settings }: SectionProps): React.JSX.Element 
   // A HOME WITH MORE THAN ONE STREAMER (0.20.0): each schedule says which it acts on
   const windowUdn = useStore((s) => s.systemInfo?.udn ?? null);
   const { listed } = useStreamerList({ includeKnown: true });
+  // whether the window's streamer, awake to say so, takes a level at all; another's isn't known here
+  const noLevel = useStore(
+    (s) => s.zoneState != null && s.systemPower?.power === "ON" && !isPreAmpMode(s.zoneState),
+  );
+  const levelless = (s: Schedule): boolean =>
+    noLevel && (!s.streamer || !isAnotherStreamer(windowUdn ?? NO_ONE, s.streamer.udn));
   const missed = useStore((s) => s.missedSchedule);
   const schedules = settings.schedules;
 
@@ -213,6 +220,8 @@ export function SchedulesSection({ settings }: SectionProps): React.JSX.Element 
                     allowEmpty
                     placeholder="—"
                     widthClass="w-16"
+                    // one set before the streamer changed can still be taken out
+                    disabled={levelless(s) && s.volumePercent == null}
                     onCommit={(volumePercent) => changeSchedule(s.id, { volumePercent })}
                   />
                 </label>
@@ -236,8 +245,9 @@ export function SchedulesSection({ settings }: SectionProps): React.JSX.Element 
               </div>
               {/* the volume's and the fade's explanation, in view (they were system tooltips) */}
               <p data-schedule-hint className="text-[11.5px] text-faint">
-                A volume here overrides the one saved with the preset. Fade in ramps up to it
-                instead of jumping.
+                {levelless(s)
+                  ? "Your amplifier sets this streamer's volume, so a schedule can't."
+                  : "A volume here overrides the one saved with the preset. Fade in ramps up to it instead of jumping."}
               </p>
             </div>
           )}

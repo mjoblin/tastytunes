@@ -84,7 +84,7 @@ export class RemoteStreamer {
         if (raw === undefined) return;
         const checked = checkFrame(frame.path, raw);
         if (!checked.ok) return;
-        applyFrame(this.cache, frame.path, checked.data);
+        if (applyFrame(this.cache, frame.path, checked.data) === undefined) return;
         if (frame.path === "/zone/state") this.fader.heard(this.preAmpVolume());
         if (
           frame.path === "/zone/play_state/position" &&

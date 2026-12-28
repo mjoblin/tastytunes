@@ -1,3 +1,5 @@
+import { nameKey } from "./keys";
+
 /**
  * A TITLE'S VERSION NOTE ("(Remastered 2011)", " - Live at Wembley", "[Cydelix Remix]"), read in one
  * home, two ways on purpose:
@@ -9,11 +11,12 @@
  *   (the search for a radio song's cover) then has MusicBrainz's answer to check the song against,
  *   and a remix's name can be anything.
  */
-const REMASTER = String.raw`(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?remaster(?:ed)?(?:\s+\d{4})?(?:\s+version)?`;
-const NAMED = String.raw`(?:radio|single|album|extended|original|club|clean|explicit|edited)\s+(?:edit|version|mix)`;
+const REMASTER = String.raw`(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:remaster(?:ed)?|(?<=digital\s+)master)(?:\s+(?:in\s+)?\d{4})?(?:\s+version)?`;
+const NAMED = String.raw`(?:radio|single|album|extended|original|club|clean|explicit|edited|7["”]|12["”])\s+(?:edit|version|mix)`;
+const SIDES = String.raw`(?:\d{4}\s+)?(?:mono|stereo)(?:\s+(?:version|mix))?`;
 const LIVE = String.raw`live(?:\s+(?:at|from|in|on)\b.*|\s+(?:version|session|acoustic)|\s+\d{4})?`;
 const NOTE = new RegExp(
-  String.raw`^(?:${REMASTER}|${NAMED}|(?:\d{4}\s+)?(?:re)?mix|${LIVE}|acoustic(?:\s+version)?|(?:\d{4}\s+)?(?:mono|stereo)(?:\s+(?:version|mix))?|demo|instrumental|edit)$`,
+  String.raw`^(?:${REMASTER}|${NAMED}|(?:\d{4}\s+)?(?:re)?mix|${LIVE}|acoustic(?:\s+version)?|${SIDES}|demo|instrumental|edit|bonus\s+track)$`,
   "i",
 );
 
@@ -21,20 +24,46 @@ const NOTE = new RegExp(
  *  Edit", "Single Version", "Live at Wembley", "Acoustic". */
 export const isVersionNote = (text: string): boolean => NOTE.test(text.trim());
 
-/** A bracket that says which edition or version this is. */
+/** The notes that leave a song the same performance: a remaster, an edit, a mono or stereo issue, a
+ *  bonus track, whose film it is from, its guests. A live take, a remix, an acoustic one or a demo
+ *  is another recording, so its note is none of these. */
+const SAME_TAKE = new RegExp(
+  String.raw`^(?:${REMASTER}|${NAMED}|${SIDES}|edit|bonus\s+track|from\s+["“'‘].*|(?:feat\.?|ft\.?|featuring)\s.*)$`,
+  "i",
+);
+const sameTake = (note: string): boolean =>
+  note.split(/\s*[;/]\s*/).every((n) => SAME_TAKE.test(n.trim()));
+
+/**
+ * A SONG BY THE NAME IT IS FILED UNDER (0.20.0). A streaming service adds its note to the title after
+ * a dash ("Come Together - Remastered 2009"), Apple Music and a file in brackets, and MusicBrainz
+ * files the song without one, so a search by the title as it plays finds nothing. Each closing note
+ * that leaves it the same performance comes off; any other (a live take's, a remix's), and a dash
+ * or a bracket that is part of the name, stays.
+ */
+export function filedTitle(title: string): string {
+  let song = title.trim();
+  for (;;) {
+    const m = /^(.+?)(?:\s*[([]([^()[\]]+)[)\]]|\s+[-–—]\s+((?:(?!\s[-–—]\s).)+))$/u.exec(song);
+    if (!m || !sameTake(m[2] ?? m[3])) return song;
+    song = m[1].trim();
+  }
+}
+
+/** A bracket that says which edition or version this is, or who the guests are. */
 const EDITION =
-  /\s*[([][^)\]]*\b(?:remaster(?:ed)?|deluxe|edition|version|mono|stereo|live|bonus|expanded|anniversary)\b[^)\]]*[)\]]/g;
+  /\s*[([](?:[^)\]]*\b(?:remaster(?:ed)?|deluxe|edition|version|mono|stereo|live|bonus|expanded|anniversary)\b|(?:feat\.?|ft\.?|featuring)\s)[^)\]]*[)\]]/g;
 
 /** A title as a heard-elsewhere line meets the library by: lowercased, its edition note gone
- *  ("(Remastered 2011)", "[Deluxe Edition]", " - Live"), since a streaming service and a file rarely
- *  agree on those. */
+ *  ("(Remastered 2011)", "[Deluxe Edition]", " - Live") and its guests ("(feat. …)"), since a
+ *  streaming service and a file rarely agree on those. */
 export function editionless(title: string): string {
-  const parts = title
-    .toLowerCase()
-    .replace(EDITION, "")
-    .split(/\s+-\s+/);
-  const note = parts.findIndex((part, i) => i > 0 && isVersionNote(part));
-  return (note < 0 ? parts : parts.slice(0, note)).join(" - ").replace(/\s+/g, " ").trim();
+  const whole = nameKey(title);
+  const parts = whole.replace(EDITION, "").split(/\s+-\s+/);
+  const note = parts.findIndex((part, i) => i > 0 && (isVersionNote(part) || sameTake(part)));
+  const song = (note < 0 ? parts : parts.slice(0, note)).join(" - ").replace(/\s+/g, " ").trim();
+  // a title that is all note ("(Live)") is its own name, never the empty key every such one shares
+  return song || whole;
 }
 
 /** The song without a closing note: "Love Story (Taylor's Version)" → "Love Story", "Something

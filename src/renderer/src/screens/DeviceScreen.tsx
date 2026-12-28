@@ -27,6 +27,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { IS_MAC, IS_WINDOWS } from "@/lib/screens";
 import { modelReportUrl } from "@shared/modelReport";
 import type { SystemInfo } from "@shared/smoip";
+import { isThisStreamer } from "@shared/streamerHost";
 import { version } from "../../../../package.json";
 
 export function DeviceScreen(): React.JSX.Element {
@@ -75,6 +76,8 @@ export function DeviceScreen(): React.JSX.Element {
     deviceTab === "sources" ? "sources" : hasToneTab && deviceTab === "tone" ? "tone" : "streamer";
 
   const connectedHost = connection.phase === "connected" ? connection.host : null;
+  const isConnected = (d: { udn: string; host: string }): boolean =>
+    isThisStreamer(d, { udn: systemInfo?.udn, host: connectedHost });
   const connected = connection.phase === "connected";
 
   /**
@@ -230,7 +233,7 @@ export function DeviceScreen(): React.JSX.Element {
                           {device.host}
                         </div>
                       </div>
-                      {device.host === connectedHost ? (
+                      {isConnected(device) ? (
                         <span className="microlabel text-led!">connected</span>
                       ) : (
                         <button
@@ -261,30 +264,39 @@ export function DeviceScreen(): React.JSX.Element {
                             {d.model}
                             {FACT_SEP}
                             {d.host}
-                            {FACT_SEP}last seen {lastSeenLabel(d.lastSeenAt)}
+                            {isConnected(d)
+                              ? ""
+                              : `${FACT_SEP}last seen ${lastSeenLabel(d.lastSeenAt)}`}
                           </div>
                         </div>
-                        <button
-                          onClick={() => void tt.connect(d.host)}
-                          className="text-[12px] px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 motion-safe:active:scale-95 transition-all"
-                        >
-                          Connect
-                        </button>
-                        <button
-                          onClick={(e) =>
-                            forgetConfirm.ask(e, {
-                              question: `Forget “${d.friendlyName}”? It won't be remembered again until it's next seen on the network.`,
-                              verb: "Forget",
-                              onConfirm: () => forgetDevice(d),
-                            })
-                          }
-                          data-forget-device={d.udn}
-                          aria-label={`Forget ${d.friendlyName}`}
-                          data-tip={`Forget ${d.friendlyName}`}
-                          className="tip-bottom tip-end p-1.5 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
-                        >
-                          <X size={13} />
-                        </button>
+                        {isConnected(d) ? (
+                          // connected, though no search hears it (another network, a VPN)
+                          <span className="microlabel text-led!">connected</span>
+                        ) : (
+                          <>
+                            <button
+                              onClick={() => void tt.connect(d.host)}
+                              className="text-[12px] px-3 py-1.5 rounded-lg ring-1 ring-edge bg-panel/70 text-dim hover:text-ink hover:ring-edge2 motion-safe:active:scale-95 transition-all"
+                            >
+                              Connect
+                            </button>
+                            <button
+                              onClick={(e) =>
+                                forgetConfirm.ask(e, {
+                                  question: `Forget “${d.friendlyName}”? It won't be remembered again until it's next seen on the network.`,
+                                  verb: "Forget",
+                                  onConfirm: () => forgetDevice(d),
+                                })
+                              }
+                              data-forget-device={d.udn}
+                              aria-label={`Forget ${d.friendlyName}`}
+                              data-tip={`Forget ${d.friendlyName}`}
+                              className="tip-bottom tip-end p-1.5 rounded-full text-faint hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all"
+                            >
+                              <X size={13} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     ))}
                   {forgetConfirm.popover}

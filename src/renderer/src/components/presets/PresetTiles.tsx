@@ -37,6 +37,8 @@ function PresetNameEdit({
 }): React.JSX.Element {
   const ref = useRef<HTMLInputElement | null>(null);
   const done = useRef(false);
+  // the preset it was opened on: its slot can hold another by the time the name is given
+  const opened = useRef(preset);
   useEffect(() => {
     ref.current?.focus();
     ref.current?.select();
@@ -45,7 +47,7 @@ function PresetNameEdit({
     if (done.current) return;
     done.current = true;
     const name = ref.current?.value.trim() ?? "";
-    if (save && name) renamePreset(preset, name);
+    if (save && name) renamePreset(opened.current, name);
     onDone();
   };
   return (

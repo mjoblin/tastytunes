@@ -64,6 +64,10 @@ export interface QueueOpsHost {
   ensureAwake(): Promise<void>;
 }
 
+/** As long as a write waits for a run it overtook to let its last entry in: one whose track has to
+ *  be found again can take longer, and nothing it adds then is more than that one track. */
+const OVERTAKE_WAIT_MS = 4000;
+
 export class QueueOps {
   private readonly host: QueueOpsHost;
   private batch = false;
@@ -91,6 +95,34 @@ export class QueueOps {
 
   cancelActivation(): void {
     if (this.current && !this.current.finished) this.cancelled = true;
+  }
+
+  /** The batch under way, over once its last entry is in and the queue is read again. */
+  private over: Promise<void> | null = null;
+
+  /**
+   * SOMETHING ELSE TAKES THE QUEUE (0.20.0): a queue replaced or cleared, or a preset recalled, while
+   * a playlist still loads. The run stops, its entry on the way let in first, or the rest of the
+   * playlist went on behind whatever was started after it.
+   */
+  async overtake(): Promise<void> {
+    if (!this.over) return;
+    this.cancelled = true;
+    await Promise.race([this.over, new Promise<void>((r) => setTimeout(r, OVERTAKE_WAIT_MS))]);
+  }
+
+  /** The longest the queue has been since the run's first entry replaced it. */
+  private longest = 0;
+  /**
+   * The queue's length as the streamer says it: the playlist's run only adds to it, so one fallen
+   * below half is a queue another app put in its place, or cleared, and the run stops (a track or
+   * two taken out leaves it running). A length past what the run has put in is the queue before it.
+   */
+  heardLength(length: number | null | undefined): void {
+    const run = this.current;
+    if (!this.batch || !run || run.finished || length == null || length > run.added + 1) return;
+    if (this.longest >= 4 && length < this.longest / 2) this.cancelled = true;
+    else this.longest = Math.max(this.longest, length);
   }
 
   /**
@@ -158,7 +190,9 @@ export class QueueOps {
       const batchStarted = run.started;
       activation.cancelled = this.cancelled;
       activation.finished = true;
-      if (batchStarted) listeningRecord.releaseContextBinding();
+      // the next queue list is what it loaded, unless that list is another streamer's
+      if (batchStarted && this.host.socket()?.host === host)
+        listeningRecord.releaseContextBinding();
       else listeningRecord.endContext();
       // INVARIANT 3 — stamp the attempt only if the queue was actually touched.
       if (batchStarted) markPlaylistPlayed(id, activation.missed);
@@ -188,6 +222,9 @@ export class QueueOps {
     run: { started: boolean },
   ): Promise<void> {
     let landedCount = 0;
+    this.longest = 0;
+    let done = (): void => {};
+    this.over = new Promise((r) => (done = r));
     try {
       await this.host.ensureAwake(); // queueing is a play-shaped intent
 
@@ -237,6 +274,8 @@ export class QueueOps {
       }
     } finally {
       this.batch = false;
+      this.over = null;
+      done();
       // Re-read the socket: a run can outlive the connection it started on.
       const socket = this.host.socket();
       if (socket) socket.suppressQueueRefetch = false;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { DrBadge } from "@/components/media/Waveform";
 import { useSavedPerformer } from "@/hooks/useQueuePerformer";
@@ -346,7 +346,8 @@ export function PlaylistsScreen(): React.JSX.Element {
             extra: [
               {
                 label: "Remove from playlist",
-                run: () => selected && removeFromPlaylist(selected, trackMenu.index),
+                run: () =>
+                  selected && removeFromPlaylist(selected, trackMenu.index, trackMenu.item),
               },
             ],
           })}
@@ -842,6 +843,12 @@ function RenameField({
   onDone: (name: string | null) => void;
 }): React.JSX.Element {
   const [value, setValue] = useState(initial);
+  // left as it was opened, it names nothing: the playlist may have another name by now
+  const opened = useRef(initial);
+  const given = (): string | null => {
+    const name = value.trim();
+    return name && name !== opened.current ? name : null;
+  };
   return (
     <input
       autoFocus
@@ -849,9 +856,9 @@ function RenameField({
       onFocus={(e) => e.currentTarget.select()}
       value={value}
       onChange={(e) => setValue(e.target.value)}
-      onBlur={() => onDone(value.trim() || null)}
+      onBlur={() => onDone(given())}
       onKeyDown={(e) => {
-        if (e.key === "Enter") onDone(value.trim() || null);
+        if (e.key === "Enter") onDone(given());
         if (e.key === "Escape") onDone(null);
       }}
       aria-label="Playlist name"

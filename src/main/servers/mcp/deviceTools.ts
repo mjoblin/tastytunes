@@ -43,6 +43,13 @@ const noVolume = (s: Snapshot): string | null => {
 /** The volume is an amplifier's on the Control Bus: steps, and no level. */
 const stepsOnly = (s: Snapshot): boolean => isCbusMode(s.zoneState) && !isPreAmpMode(s.zoneState);
 
+/** Why a level can't be set on this streamer, or null: a schedule's volume, which it would ignore. */
+export const noLevel = (s: Snapshot): string | null =>
+  noVolume(s) ??
+  (stepsOnly(s)
+    ? "This streamer turns its amplifier up or down by steps and has no level to set."
+    : null);
+
 export function deviceTools(ctx: ToolContext): Record<string, ToolImpl> {
   const { dm } = ctx;
   /** The presets playing now, those the app lights, never the streamer's own flag, which stays on

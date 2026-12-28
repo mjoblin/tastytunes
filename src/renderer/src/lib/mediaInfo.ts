@@ -189,12 +189,12 @@ export function nowPlayingInfoTarget(
   const cd = isCdPlayback(md, display);
   const cdDuration = cd ? stub.durationSecs : null;
   // local media only: enrich from the library, by content
+  // told by the source's id, never by names: a media server's own can hold a service's ("Newcastle")
+  const sourceId = md?.source ?? nowPlaying?.source?.id ?? null;
   const local =
     !isRadio &&
     !input &&
-    !/airplay|cast|bluetooth|spotify|tidal|qobuz/i.test(
-      `${klass ?? ""} ${stream.playbackSource ?? ""} ${stream.source ?? ""}`,
-    );
+    (cd || playState?.queue_id != null || sourceId == null || sourceId === "MEDIA_PLAYER");
   return {
     target: { node: stub, stream, serverName: null },
     localQuery:

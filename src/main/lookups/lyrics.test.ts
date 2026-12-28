@@ -18,11 +18,14 @@ interface Rec {
 let exact: Rec | null = null;
 let list: Rec[] = [];
 let asked: string[] = [];
+/** What /search answers for one title alone. */
+let byTitle: Record<string, Rec[]> = {};
 vi.mock("../netlog", () => ({
   USER_AGENT: "test",
   loggedFetch: (_service: string, url: string) => {
     asked.push(url);
-    const body = url.includes("/search?") ? list : exact;
+    const named = new URL(url).searchParams.get("track_name") ?? "";
+    const body = url.includes("/search?") ? (byTitle[named] ?? list) : exact;
     return Promise.resolve(
       new Response(JSON.stringify(body ?? {}), { status: body == null ? 404 : 200 }),
     );
@@ -47,6 +50,7 @@ const cacheDir = (): string => join(app.getPath("userData"), "cache");
 
 let lyrics: typeof import("./lyrics");
 beforeEach(async () => {
+  byTitle = {};
   rmSync(cacheDir(), { recursive: true, force: true });
   exact = null;
   list = [];
@@ -77,6 +81,16 @@ describe("a song's lyrics", () => {
     expect(await lyrics.fetchLyrics(song("Home"))).toMatchObject({
       synced: "[00:01.00] the words of Home (Remastered 2009)",
     });
+  });
+
+  it("are found by the song's own name where its remaster's note finds nothing", async () => {
+    byTitle = { "Home - 2015 Remaster": [], Home: [rec("Home", 201, true)] };
+    const got = await lyrics.fetchLyrics(song("Home - 2015 Remaster"));
+    expect(got).toMatchObject({ synced: "[00:01.00] the words of Home" });
+    asked = [];
+    // a live take's words are never asked for by the studio song's name
+    expect(await lyrics.fetchLyrics(song("Home - Live at the Hall"))).toBeNull();
+    expect(asked.filter((u) => u.includes("/search?"))).toHaveLength(1);
   });
 
   it("are the words alone of a version of another length", async () => {

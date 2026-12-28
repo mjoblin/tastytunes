@@ -1358,8 +1358,15 @@ function buildDemo(host: string): {
           const cur = DATA["/system/power"];
           const next: Dict = { ...cur };
           if (typeof params.power === "string")
+            // "default" is standby in the word every model takes, and reads back as NETWORK
             next.power =
-              params.power === "toggle" ? (cur.power === "ON" ? "NETWORK" : "ON") : params.power;
+              params.power === "toggle"
+                ? cur.power === "ON"
+                  ? "NETWORK"
+                  : "ON"
+                : params.power === "default"
+                  ? "NETWORK"
+                  : params.power;
           if (typeof params.standby_mode === "string") next.standby_mode = params.standby_mode;
           if (typeof params.auto_power_down === "number")
             next.auto_power_down = params.auto_power_down;

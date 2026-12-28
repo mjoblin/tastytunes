@@ -92,6 +92,13 @@ export function splitRadioTitle(
 /** Letters and digits alone, lower-cased: how a radio line's artist is looked for in its title. */
 const loose = (s: string): string => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
 
+/** Whether a title names its artist beside the song ("Shaggy - It Wasn't Me"): a song named after
+ *  its artist, or with the name in it ("Hey Bo Diddley"), only names itself. */
+const names = (title: string, who: string): boolean =>
+  (/\s[-–—|/~]\s|:\s|\sby\s/i.test(title) && loose(title).includes(loose(who))) ||
+  (title.toLowerCase().startsWith(who.toLowerCase()) &&
+    /^\s*[-–—|/~]\s*\S/.test(title.slice(who.length)));
+
 /**
  * A STATION'S SONG AS ONE LINE (0.18.0-rc.2): most stations announce a song as one "Artist - Song"
  * title, which the song covers, the lyrics and the heart read; some send the artist apart (a
@@ -106,7 +113,7 @@ export function radioLine(
 ): string | null {
   const who = artist?.trim();
   if (!title || !who || !loose(who)) return title;
-  if (loose(title).includes(loose(who)) || (station && loose(station) === loose(who))) return title;
+  if (names(title, who) || (station && loose(station) === loose(who))) return title;
   // the station's own line between songs, the last song's artist still beside it: no one's song
   if (isStationLine(title, station, who)) return title;
   return `${who} - ${title}`;

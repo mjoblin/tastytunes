@@ -50,6 +50,7 @@ import {
   repeatModeOf,
   selectableSources,
 } from "@shared/smoip";
+import { isThisStreamer } from "@shared/streamerHost";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -184,6 +185,7 @@ export type CommandContext = Pick<
   connected: boolean;
   inStandby: boolean;
   currentHost: string | null;
+  currentUdn: string | null;
 };
 
 export function buildCommands(ctx: CommandContext): Command[] {
@@ -219,6 +221,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
     connected,
     inStandby,
     currentHost,
+    currentUdn,
   } = ctx;
   const cmds: Command[] = [];
   const controls = controlSet(nowPlaying);
@@ -448,7 +451,7 @@ export function buildCommands(ctx: CommandContext): Command[] {
 
   // -------- Devices (switch / connect)
   for (const d of devices) {
-    if (d.host === currentHost) continue;
+    if (isThisStreamer(d, { udn: currentUdn, host: currentHost })) continue;
     cmds.push({
       id: `device:${d.host}`,
       label: `${connected ? "Switch to" : "Connect to"} ${d.friendlyName}`,

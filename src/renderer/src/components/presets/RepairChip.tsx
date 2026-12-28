@@ -1,6 +1,6 @@
 // A PRESET'S REPAIR CHIP, for a recall that loaded nothing. Moved out of PresetsScreen.tsx as it
 // was (0.15.0, the hygiene pass).
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle } from "lucide-react";
 import { objectGone } from "@shared/ipc";
@@ -9,6 +9,7 @@ import { tt } from "@/api";
 import { useInListKeys } from "@/hooks/useListKeys";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { presetChanged } from "@/lib/presetEdits";
 import { PopoverChrome } from "@/hooks/usePopover";
 import { POPOVER_CARD } from "@/components/chrome/Overlay";
 import { cardChip } from "@/components/chrome/Chrome";
@@ -47,6 +48,8 @@ export function RepairChip({
   const [pick, setPick] = useState(0);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  // the preset it was opened on, which its slot may no longer hold when the answer comes
+  const opened = useRef(preset);
   const WIDTH = 268;
   const match = found?.albums[pick] ?? null;
 
@@ -62,12 +65,15 @@ export function RepairChip({
     setPick(0);
     setFailed(null);
     setOpen(true);
+    opened.current = preset;
     // the artwork is the fingerprint, then History, then an album preset's name (presetAlbums)
     setFound(await presetAlbums(preset));
   };
 
   const repair = async (): Promise<void> => {
     if (!match?.serverUdn || preset.id == null) return;
+    const changed = presetChanged(opened.current);
+    if (changed) return setFailed(changed);
     setSaving(true);
     setFailed(null);
     try {

@@ -11,8 +11,10 @@ export interface MediaServerInfo {
   udn: string;
   name: string;
   model: string | null;
-  /** True when this "server" is the connected streamer itself (USB storage). */
+  /** True when this "server" is a streamer itself (USB storage): the connected one, or another in
+   *  the home whose drive it lists (`elsewhere`), which sleeps and wakes on its own. */
   isStreamer: boolean;
+  elsewhere?: boolean;
   /** True when the server answers ContentDirectory Search (non-empty SearchCaps). */
   searchable: boolean;
 }
@@ -127,6 +129,9 @@ export interface MediaNode {
    */
   discNumber?: number;
   discCount?: number;
+  /** On a disc of more than a hundred tracks, a number past 100 that is the track's own, not a disc
+   *  packed with one (main/media/reconcile plainNumbers; trackPosition). */
+  plainNumber?: true;
   /**
    * PROVISIONAL, a parse's guess for the pool rule discs-from-file-names (main/media/reconcile)
    * and never kept: the disc a track's file name gives ("2-11 Close Your Eyes.flac", the second
@@ -298,7 +303,11 @@ export function performerLine(
   return listed(names, { and: "&" });
 }
 
-const VARIOUS = /^(various(\s+artists?)?|va|v\.a\.|verschiedene(\s+interpreten)?|divers)$/i;
+/** What taggers and servers call a compilation's album artist, in the languages they come in. */
+const VARIOUS =
+  /^(various(\s+artists?)?|v\.?\s?a\.?|v\/a|verschiedene(\s+(interpreten|künstler))?|divers|artistes\s+divers|multi-?\s?interprètes|varios\s+artistas|vários\s+artistas|artisti\s+vari|aa\.?\s?vv\.?|diverse\s+artiesten|オムニバス|ヴァリアス・アーティスト|群星)$/;
+export const isVariousArtists = (name: string | null | undefined): boolean =>
+  VARIOUS.test(nameKey(name));
 
 /**
  * Is this album a COMPILATION? Named so by its album artist ("Various
@@ -310,10 +319,9 @@ export function isCompilation(
   album: Pick<MediaNode, "artist">,
   tracks?: ReadonlyArray<Pick<MediaNode, "artist" | "artists" | "albumArtist">>,
 ): boolean {
-  const owner = album.artist?.trim() ?? "";
-  if (VARIOUS.test(owner)) return true;
-  if (!tracks || tracks.length < 2 || !owner) return false;
-  const key = owner.toLowerCase();
+  const key = nameKey(album.artist);
+  if (isVariousArtists(key)) return true;
+  if (!tracks || tracks.length < 2 || !key) return false;
   const performerSets = tracks.map((t) => trackArtists(t).map((x) => nameKey(x)));
   const anyOwner = performerSets.some((set) => set.includes(key));
   const distinct = new Set(performerSets.map((set) => set.join("|"))).size;
@@ -544,7 +552,7 @@ export function discTrackCount(
  *  "track 11 of 143" of a box set's eleventh track (0.12.0-rc.3, MinimServer). */
 export function discCountIn(
   track: Pick<MediaNode, "discNumber">,
-  albumTracks: ReadonlyArray<Pick<MediaNode, "discNumber" | "trackNumber">>,
+  albumTracks: ReadonlyArray<Pick<MediaNode, "discNumber" | "trackNumber" | "plainNumber">>,
 ): number | null {
   const disc = track.discNumber ?? null;
   if (disc == null) {
@@ -571,9 +579,9 @@ export function discCountIn(
  * cannot improve on the listing and can only scramble it. Every sort of an
  * album's tracks goes through here (leaf, lens, albumTracksOf).
  */
-export function orderTracks<T extends Pick<MediaNode, "trackNumber" | "discNumber">>(
-  tracks: ReadonlyArray<T>,
-): T[] {
+export function orderTracks<
+  T extends Pick<MediaNode, "trackNumber" | "discNumber" | "plainNumber">,
+>(tracks: ReadonlyArray<T>): T[] {
   const seen = new Set<string>();
   let repeats = false;
   for (const t of tracks) {
@@ -703,9 +711,11 @@ export function trackInAlbumOf(
  * with that packing the hundreds are the disc, not the track. Servers that
  * send a plain track number alongside the disc are returned as-is.
  */
-export function trackPosition(n: Pick<MediaNode, "trackNumber" | "discNumber">): number | null {
+export function trackPosition(
+  n: Pick<MediaNode, "trackNumber" | "discNumber" | "plainNumber">,
+): number | null {
   const t = n.trackNumber;
-  if (t == null) return null;
+  if (t == null || n.plainNumber) return t;
   // a packed number is never a multiple of 100 (no track 0): track 100 of a long disc 1 is 100
   if (n.discNumber != null && t >= 100 && t % 100 !== 0 && Math.floor(t / 100) === n.discNumber)
     return t % 100;
@@ -717,8 +727,8 @@ export function trackPosition(n: Pick<MediaNode, "trackNumber" | "discNumber">):
  * without a position they keep their listing order after the numbered ones.
  */
 export function compareTrackOrder(
-  a: Pick<MediaNode, "trackNumber" | "discNumber">,
-  b: Pick<MediaNode, "trackNumber" | "discNumber">,
+  a: Pick<MediaNode, "trackNumber" | "discNumber" | "plainNumber">,
+  b: Pick<MediaNode, "trackNumber" | "discNumber" | "plainNumber">,
 ): number {
   const da = a.discNumber ?? 1;
   const db = b.discNumber ?? 1;
@@ -1075,7 +1085,7 @@ export type AlbumPlayed =
  * are real (a reprise, an intro on each disc), so its disc and place tell them apart.
  */
 export function albumStart<
-  T extends Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber">,
+  T extends Pick<MediaNode, "id" | "title" | "trackNumber" | "discNumber" | "plainNumber">,
 >(tracks: readonly T[], from: AlbumStart): T | null {
   if ("place" in from) return tracks[from.place - 1] ?? null;
   const { track } = from;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAnotherStreamer, streamerHost } from "./streamerHost";
+import { isAnotherStreamer, isThisStreamer, streamerHost } from "./streamerHost";
 
 describe("the streamer's address as typed", () => {
   it("is the host alone, however it was pasted", () => {
@@ -35,5 +35,21 @@ describe("the streamer that answers at an address", () => {
       expect(isAnotherStreamer(none, "kitchen")).toBe(false);
       expect(isAnotherStreamer("bedroom", none)).toBe(false);
     }
+  });
+});
+
+describe("the connected streamer in a list", () => {
+  it("is known by its udn, however it was connected to, and by its address without one", () => {
+    const at = { udn: "uuid:lounge", host: "evo.local" };
+    expect(isThisStreamer({ udn: "lounge", host: "10.0.0.5" }, at)).toBe(true);
+    // the address given to another one since
+    expect(isThisStreamer({ udn: "bedroom", host: "evo.local" }, at)).toBe(false);
+    expect(isThisStreamer({ udn: "", host: "evo.local" }, at)).toBe(true);
+    expect(
+      isThisStreamer({ udn: "lounge", host: "10.0.0.5" }, { udn: null, host: "10.0.0.5" }),
+    ).toBe(true);
+    expect(isThisStreamer({ udn: "lounge", host: "10.0.0.5" }, { udn: "lounge", host: null })).toBe(
+      false,
+    );
   });
 });

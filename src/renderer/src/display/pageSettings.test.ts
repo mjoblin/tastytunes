@@ -48,6 +48,12 @@ describe("the Discography's kinds on a screen", () => {
     ]);
   });
 
+  it("is not alone: how the Lineup is laid out here outlasts the app's pushes too", () => {
+    store();
+    keepOwn({ linerBandChartBy: "instrument" });
+    expect(forThisPage({ ...app, linerBandChartBy: "member" }).linerBandChartBy).toBe("instrument");
+  });
+
   it("keeps only real kinds, and isn't among the scenes' settings a screen lets go of", () => {
     store();
     keepOwn({

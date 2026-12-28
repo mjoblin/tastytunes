@@ -13,6 +13,7 @@ import {
   resAudioFacts,
   search,
   serversListed,
+  streamersAt,
 } from "./upnpBrowser";
 import { flacRes } from "../servers/demo/upnpShapes";
 
@@ -190,5 +191,25 @@ describe("resAudioFacts: what a track's resource says of its audio", () => {
       rate: null,
       channels: null,
     });
+  });
+});
+
+describe("a streamer's own drive", () => {
+  it("is known by the streamer's address, a name it was connected by, or another streamer's", async () => {
+    const server = await startFakeStreamer({ artists: 1 });
+    const port = server.host.split(":")[1];
+    const own = async (host: string) => {
+      const [s] = await refreshServers(host);
+      return [s.isStreamer, s.elsewhere];
+    };
+    try {
+      expect(await own(server.host)).toEqual([true, undefined]);
+      expect(await own(`localhost:${port}`)).toEqual([true, undefined]);
+      streamersAt(() => ["10.0.0.9"]);
+      expect(await own(server.host)).toEqual([true, undefined]);
+    } finally {
+      streamersAt(() => []);
+      await server.stop();
+    }
   });
 });

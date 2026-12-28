@@ -135,7 +135,7 @@ export function AlbumsLens({
     setMemState(albumsMem);
   };
   const sortSetting = useStore((s) => s.settings.lensAlbumsSort);
-  const reversed = useStore((s) => s.settings.lensAlbumsSortReversed);
+  const reversedSetting = useStore((s) => s.settings.lensAlbumsSortReversed);
   // the listening record's reading surfaces (0.8.0): an album's plays are the
   // fold of its tracks' plays (so a compilation's land on the compilation)
   const play = usePlayStats();
@@ -145,6 +145,8 @@ export function AlbumsLens({
     ? ALBUM_SORTS
     : ALBUM_SORTS.filter((o) => !RECORD_SORTS.has(o.value));
   const sort = !play.ready && RECORD_SORTS.has(sortSetting) ? "title" : sortSetting;
+  // the direction is the saved order's own: the one standing in for it runs its own way
+  const reversed = reversedSetting && sort === sortSetting;
   const saveSettings = useStore((s) => s.saveSettings);
   const albumDr = useAlbumDr();
   // an album's DR per copy: the index's albums carry theirs (shared/model/copies)
@@ -567,7 +569,7 @@ export function AlbumsLens({
             }}
             onToggleReverse={() => {
               toTop();
-              void saveSettings({ lensAlbumsSortReversed: !reversed });
+              void saveSettings({ lensAlbumsSort: sort, lensAlbumsSortReversed: !reversed });
             }}
           />
         </div>

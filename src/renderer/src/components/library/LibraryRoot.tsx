@@ -272,6 +272,7 @@ export function LibraryRoot({
                   // just as it was) and the app will not walk it unasked
                   const stale = st?.stale === true;
                   const Icon = s.isStreamer ? Usb : HardDrive;
+                  const asleep = s.isStreamer && !s.elsewhere && inStandby;
                   return (
                     <div
                       {...item(i)}
@@ -280,7 +281,7 @@ export function LibraryRoot({
                       data-library-source-state={state}
                       onClick={() => openSource(s)}
                       data-tip={
-                        s.isStreamer && inStandby
+                        asleep
                           ? "In standby. USB content appears once the streamer wakes."
                           : failed
                             ? `Couldn't index (${st?.failure ?? "no index"}). Click to retry.`
@@ -292,7 +293,7 @@ export function LibraryRoot({
                         "group relative rounded-2xl p-2 pb-2.5 bg-raised/50 ring-1 ring-edge card-hover-glow cursor-pointer",
                         CARD_TRANSITION,
                         CARD_HOVER,
-                        s.isStreamer && inStandby && "opacity-50 tip-bottom",
+                        asleep && "opacity-50 tip-bottom",
                         building && "opacity-60",
                         failed && "tip-bottom",
                         // the tip explains the caption, so it sits beside the card level

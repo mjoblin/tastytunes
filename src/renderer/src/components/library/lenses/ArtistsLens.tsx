@@ -178,12 +178,14 @@ export function ArtistsLens({
   // exists only while the listening record's stats do (the Albums lens's rule), a persisted one
   // falling back to name until they return
   const sortSetting = useStore((s) => s.settings.lensArtistsSort);
-  const reversed = useStore((s) => s.settings.lensArtistsSortReversed);
+  const reversedSetting = useStore((s) => s.settings.lensArtistsSortReversed);
   const play = usePlayStats();
   const artistSorts = play.ready
     ? ARTIST_SORTS
     : ARTIST_SORTS.filter((o) => !RECORD_SORTS.has(o.value));
   const sort = !play.ready && RECORD_SORTS.has(sortSetting) ? "name" : sortSetting;
+  // the direction is the saved order's own: the one standing in for it runs its own way
+  const reversed = reversedSetting && sort === sortSetting;
 
   // what the lenses derive from the pools, once per snapshot (useLensIndex)
   const index = useLensIndex(pools);
@@ -528,7 +530,7 @@ export function ArtistsLens({
             }}
             onToggleReverse={() => {
               toTop();
-              void saveSettings({ lensArtistsSortReversed: !reversed });
+              void saveSettings({ lensArtistsSort: sort, lensArtistsSortReversed: !reversed });
             }}
           />
         </div>

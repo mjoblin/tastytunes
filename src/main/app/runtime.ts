@@ -1,5 +1,6 @@
 import { DeviceManager } from "../device/deviceManager";
 import type { AlbumPlayer } from "../media/albumPlay";
+import { streamersAt } from "../media/upnpBrowser";
 import { McpBridge } from "../servers/mcpServer";
 import { app, webContents } from "electron";
 import { onSavedNotes, onSaveFailedNotice } from "../data/savedFiles";
@@ -8,6 +9,7 @@ import { onSavedNotes, onSaveFailedNotice } from "../data/savedFiles";
 // 0.11.0 sweep). Constructed when first imported, which is after app/boot has pinned userData.
 
 export const deviceManager = new DeviceManager();
+streamersAt(() => deviceManager.streamerHosts());
 // A promise that rejects with nobody to catch it would otherwise vanish from
 // main; the log keeps it where the diagnostics drawer shows it.
 process.on("unhandledRejection", (reason) => deviceManager.logUnhandled(reason));
@@ -47,6 +49,7 @@ export const streamerPlayer = (): AlbumPlayer => ({
   host: streamerHost(),
   ensureAwake: () => deviceManager.ensureAwake(),
   queueAdd: (udn, id, action, from, opts) => deviceManager.queueAdd(udn, id, action, from, opts),
+  savePreset: (slot, write) => deviceManager.savePreset(slot, write),
 });
 
 /** The connected streamer's host, or null: best-effort lookups answer null while the socket

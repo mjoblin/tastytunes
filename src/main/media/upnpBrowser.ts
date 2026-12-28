@@ -6,6 +6,8 @@
 // file except encoded inside /smoip/queue/add (queue writes) or a JSON body
 // (action=PRESET — preset saves). Streamer-directed SMOIP traffic is
 // unlogged (it has its own console); media-server traffic logs as 'upnp'.
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import {
   LARGE_QUEUE_TRACKS,
   type MediaNode,
@@ -16,7 +18,7 @@ import {
 import { matchesQuery } from "@shared/keys";
 import { LARGE_QUEUE_TOKEN, OBJECT_GONE_TOKEN } from "@shared/ipc";
 import { asArray, didlToNodes, parser, text } from "./didl";
-import { discsFromFileNames } from "./reconcile";
+import { discsFromFileNames, plainNumbers } from "./reconcile";
 import { loggedFetch } from "../netlog";
 
 const PAGE_SIZE = 5000; // the streamer's own server ignores RequestedCount=0
@@ -415,10 +417,28 @@ export async function answersAgain(host: string, udns: readonly string[]): Promi
   return false;
 }
 
+let otherStreamers: () => readonly string[] = () => [];
+/** Told once where the app's other streamers are, by address (app/runtime). */
+export function streamersAt(addresses: () => readonly string[]): void {
+  otherStreamers = addresses;
+}
+
+const hostAlone = (host: string): string => host.replace(/:\d+$/, "");
+
+/** Every address a streamer is at, by its host as it was connected to: a name typed there
+ *  ("evo.local") is not the address its own drive is listed at. */
+async function addressesOf(host: string): Promise<string[]> {
+  const name = hostAlone(host);
+  if (isIP(name)) return [name];
+  const found = await lookup(name, { all: true }).catch(() => []);
+  return [name, ...found.map((f) => f.address)];
+}
+
 async function listServers(host: string): Promise<MediaServerInfo[]> {
   const devices = await listedDevices(host);
 
-  const streamerIp = host.split(":")[0];
+  const here = await addressesOf(host);
+  const others = otherStreamers().map(hostAlone);
   const next = new Map<string, ServerEntry>();
   for (const dev of devices) {
     if (!dev.udn || !dev.description_url) continue;
@@ -428,7 +448,8 @@ async function listServers(host: string): Promise<MediaServerInfo[]> {
     } catch {
       continue;
     }
-    const device = where.hostname === streamerIp;
+    const own = here.includes(where.hostname);
+    const elsewhere = !own && others.includes(where.hostname);
     const controlUrl = await contentDirectoryControlUrl(dev.description_url);
     if (!controlUrl) continue; // no ContentDirectory — a renderer-only device
     const searchCaps = await getSearchCaps(controlUrl);
@@ -436,7 +457,8 @@ async function listServers(host: string): Promise<MediaServerInfo[]> {
       udn: dev.udn,
       name: dev.name ?? dev.model ?? "Media server",
       model: dev.model ?? null,
-      isStreamer: device,
+      isStreamer: own || elsewhere,
+      ...(elsewhere ? { elsewhere } : {}),
       searchable: searchCaps.length > 0,
       searchCaps,
       controlUrl,
@@ -446,11 +468,12 @@ async function listServers(host: string): Promise<MediaServerInfo[]> {
   }
   servers = next;
   nodeCache.clear();
-  return [...next.values()].map(({ udn, name, model, isStreamer, searchable }) => ({
+  return [...next.values()].map(({ udn, name, model, isStreamer, elsewhere, searchable }) => ({
     udn,
     name,
     model,
     isStreamer,
+    ...(elsewhere ? { elsewhere } : {}),
     searchable,
   }));
 }
@@ -703,7 +726,7 @@ export async function listContainer(
     for (const k of [...nodeCache.keys()]) if (k.startsWith(`${serverUdn}|`)) nodeCache.delete(k);
   if (typeof nodes === "string") return nodes;
   // an album opened live reads its discs as the index does (the pool rule discs-from-file-names)
-  const settled = discsFromFileNames(nodes).tracks;
+  const settled = plainNumbers(discsFromFileNames(nodes).tracks);
   nodeCache.set(key, settled);
   return settled;
 }

@@ -35,7 +35,7 @@ vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeIt
 
 const { useStore } = await import("@/store");
 const { addToQueue, moveInQueue, takeFromQueue } = await import("./queueEdits");
-const { movePreset, renamePreset } = await import("./presetEdits");
+const { deletePreset, movePreset, renamePreset } = await import("./presetEdits");
 const { deleteEqPreset, saveEqPreset } = await import("./eqPresets");
 const { addSchedule, changeSchedule, deleteSchedule } = await import("./schedules");
 const { forgetDevice } = await import("./devices");
@@ -297,6 +297,25 @@ describe("the streamer's presets", () => {
   });
 });
 
+describe("an answer that comes after a change elsewhere", () => {
+  it("never goes to the preset that took the slot", () => {
+    const sent: unknown[] = [];
+    h.on.command = (cmd: unknown) => void sent.push(cmd);
+    const list = (name: string): void =>
+      useStore.setState({ presets: { presets: [{ id: 4, name }] } as never });
+    list("Rain");
+    const asked = at().presets!.presets![0];
+    list("Dub");
+    renamePreset(asked, "Storm");
+    deletePreset(asked);
+    expect(sent).toEqual([]);
+    expect(steps()).toEqual([]);
+    expect(toast()).toBe("Preset 4 has changed since, so it was left as it is.");
+    deletePreset(at().presets!.presets![0]);
+    expect(sent).toEqual([{ type: "presetDelete", presetId: 4 }]);
+  });
+});
+
 describe("playlists", () => {
   const track = (title: string): PlaylistItem =>
     ({ title, artist: "Band", album: null, objectId: title }) as PlaylistItem;
@@ -328,6 +347,18 @@ describe("playlists", () => {
         return mix();
       },
     });
+  });
+
+  it("lose the track chosen, wherever the playlist has it by then", async () => {
+    const chosen = mix().items[1];
+    set({ items: ["new", "a", "b", "c"].map(track) });
+    lists.removeFromPlaylist(mix(), 1, chosen);
+    expect(now()).toBe("Mix: new a c");
+    // gone already
+    lists.removeFromPlaylist(mix(), 1, chosen);
+    expect(now()).toBe("Mix: new a c");
+    await undo();
+    expect(now()).toBe("Mix: new a b c");
   });
 
   it("take back each edit in turn", async () => {

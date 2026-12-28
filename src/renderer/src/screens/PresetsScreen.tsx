@@ -213,9 +213,12 @@ export function PresetsScreen(): React.JSX.Element {
   // rows, all four in the cards; Enter recalls as a click does, "." the preset's More menu (its
   // repair there too), and Option with up or down moves it, ONE presetMove on Option's release
   // (shown moved until the streamer's new list arrives). Presets aren't removed in the app.
-  const [movePreview, setMovePreview] = useState<{ from: number; to: number } | null>(null);
+  // the move shown, on the list it was made on: the list after it has it already
+  const [move, setMove] = useState<{ from: number; to: number; on: typeof presets } | null>(null);
+  const movePreview = move?.on === presets ? move : null;
+  const setMovePreview = (m: { from: number; to: number } | null): void =>
+    setMove(m && { ...m, on: listNow.current });
   const moveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => setMovePreview(null), [presets]);
   /** One preset moved, by drag or by keyboard, and shown where it went until the streamer's new
    *  list arrives, which takes it seconds: dropped by mouse, it had run back and then jumped. Its
    *  undo the same. */
@@ -236,6 +239,8 @@ export function PresetsScreen(): React.JSX.Element {
   // read when a move is undone, by then another list
   const itemsNow = useRef(items);
   itemsNow.current = items;
+  const listNow = useRef(presets);
+  listNow.current = presets;
   const shownItems = movePreview ? arrayMove(items, movePreview.from, movePreview.to) : items;
   const cardGridRef = useRef<HTMLDivElement | null>(null);
   const keys = useListKeys({

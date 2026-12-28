@@ -101,6 +101,7 @@ export function NumberField({
   allowEmpty,
   placeholder,
   widthClass,
+  disabled,
   onCommit,
 }: {
   value: number | null;
@@ -109,6 +110,7 @@ export function NumberField({
   allowEmpty?: boolean;
   placeholder?: string;
   widthClass: string;
+  disabled?: boolean;
   onCommit(next: number | null): void;
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export function NumberField({
       min={min}
       max={max}
       value={draft ?? value ?? ""}
+      disabled={disabled}
       placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -138,7 +141,7 @@ export function NumberField({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         else if (e.key === "Escape") setDraft(null);
       }}
-      className={cx(widthClass, "px-3 py-1.5 text-[13px] font-mono")}
+      className={cx(widthClass, "px-3 py-1.5 text-[13px] font-mono disabled:opacity-40")}
     />
   );
 }

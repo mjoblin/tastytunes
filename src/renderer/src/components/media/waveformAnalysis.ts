@@ -25,6 +25,7 @@ import {
   type AudioAnalysis,
   unhurried,
 } from "@shared/model";
+import { titleAlone } from "@shared/smoip";
 import { Lru } from "@/lib/lru";
 import { waitForStored, waitingOn } from "@/lib/analysisWaits";
 
@@ -519,7 +520,7 @@ export function usePlayingFileRef(): PlayingFile | null {
   // ITS TITLE ALONE (0.20.0): a queue played over another gives the new title a moment before its
   // artist and album, still buffering. A file asked for by the title was found, begun and dropped
   // for the same one asked for by all three, so it is asked for once they are there
-  const titleAlone = playState?.state === "buffering" && !md?.artist && !md?.album;
+  const alone = titleAlone(playState);
   // a hook mounted later for the same track starts from the file already found (lastFile)
   const [ref, setRef] = useState<PlayingFile | null>(() =>
     lastFile?.names === names ? lastFile.file : null,
@@ -544,7 +545,7 @@ export function usePlayingFileRef(): PlayingFile | null {
       foundFor.current = null;
       setRef(null);
     }
-    if (titleAlone) return;
+    if (alone) return;
     const built = nowPlayingInfoTarget(psRef.current, npRef.current);
     if (!built?.localQuery) return;
     // a show: this runs on every track change, and must never rebuild the index
@@ -566,7 +567,7 @@ export function usePlayingFileRef(): PlayingFile | null {
     return () => {
       stale = true;
     };
-  }, [trackKey, names, titleAlone, readySig]);
+  }, [trackKey, names, alone, readySig]);
   return ref;
 }
 

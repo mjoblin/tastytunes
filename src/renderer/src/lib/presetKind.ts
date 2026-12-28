@@ -7,6 +7,7 @@ const SERVICES: Readonly<Record<string, string>> = {
   tidal: "TIDAL",
   qobuz: "Qobuz",
   deezer: "Deezer",
+  amazon: "Amazon Music",
   airplay: "AirPlay",
 };
 

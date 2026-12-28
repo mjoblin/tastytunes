@@ -19,6 +19,9 @@ export interface Schedule {
   action: "on" | "standby";
   /** Wake only: preset to recall after powering on. */
   presetId: number | null;
+  /** The name that preset had when the app last saw it, for its slot alone, by which the schedule
+   *  follows it to another (main/device/presetSlots healSchedules; the app's own to write). */
+  presetAs?: { id: number; name: string } | null;
   /** Wake only: volume to set after the preset settles. */
   volumePercent: number | null;
   /** Wake only, with a volume: ramp up to it instead of jumping (absent = true). */

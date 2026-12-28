@@ -147,8 +147,10 @@ async function doAct(
     udn,
     id,
     async (at) => {
-      if (act.kind === "preset") await presetSave(on.host, udn, at, act.slot);
-      else {
+      if (act.kind === "preset") {
+        const write = (): Promise<unknown> => presetSave(on.host, udn, at, act.slot);
+        await (on.savePreset?.(act.slot, write) ?? write());
+      } else {
         await on.ensureAwake();
         const action = act.kind === "play" ? "PLAY_NOW" : act.action;
         await on.queueAdd(udn, at, action, undefined, { confirmLarge });

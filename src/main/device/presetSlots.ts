@@ -10,13 +10,49 @@
 // drops all three at once, and a save says its artist or queue anew (savedSlotFacts, shared/model).
 // Pure, so the rules are unit-tested; DeviceManager applies them.
 
-import { type AppSettings, presetVolumeKey } from "@shared/model";
+import { type AppSettings, presetVolumeKey, type Schedule } from "@shared/model";
+import { isAnotherStreamer } from "@shared/streamerHost";
 import { nameKey } from "@shared/keys";
 
 export type SlotMaps = Pick<
   AppSettings,
   "presetVolumes" | "presetVolumeNames" | "presetArtists" | "queueSignatures"
 >;
+
+/** The schedules that wake with one of this streamer's presets: those that name it, and those that
+ *  name none, which are the window's streamer's. */
+const wakesWith = (s: Schedule, udn: string | null | undefined): boolean =>
+  s.presetId != null &&
+  (s.streamer == null || (udn != null && !isAnotherStreamer(udn, s.streamer.udn)));
+
+/**
+ * A SCHEDULE WAKES WITH ITS PRESET, WHEREVER IT IS NOW (0.20.0). It names a slot, so a preset moved,
+ * here or in another app, left the morning to whatever took its place. It keeps the name its slot
+ * had when last seen (`presetAs`, for that slot alone: one chosen since is a new choice): when the
+ * slot holds another name and one other slot holds this one, the schedule goes there. With the name
+ * in no slot or in several it stays, and wakes with what its slot holds now, as it says it will.
+ * Null when nothing changes.
+ */
+export function healSchedules(
+  udn: string | null | undefined,
+  presets: readonly SlotPreset[],
+  schedules: readonly Schedule[],
+): Schedule[] | null {
+  let changed = false;
+  const next = schedules.map((s) => {
+    if (!wakesWith(s, udn)) return s;
+    const as = s.presetAs?.id === s.presetId ? s.presetAs.name : null;
+    const now = presets.find((p) => p.id === s.presetId)?.name;
+    if (as != null && now != null && nameKey(as) === nameKey(now)) return s;
+    const homes =
+      as == null ? [] : presets.filter((p) => p.id != null && nameKey(p.name) === nameKey(as));
+    const to = homes.length === 1 ? homes[0] : { id: s.presetId, name: now };
+    if (to.id == null || !to.name) return s;
+    changed = true;
+    return { ...s, presetId: to.id, presetAs: { id: to.id, name: to.name } };
+  });
+  return changed ? next : null;
+}
 
 /** A preset as the list reads it: its slot and its name. */
 export interface SlotPreset {
@@ -131,12 +167,13 @@ export function slotsAfterMove(
   return moved;
 }
 
-/** Every slot-keyed map with this streamer's entries re-keyed by a move (slotsAfterMove). */
+/** Every slot-keyed map with this streamer's entries re-keyed by a move (slotsAfterMove), and the
+ *  schedules that wake with a preset it moved. */
 export function moveSlotFacts(
   udn: string | null | undefined,
   moved: ReadonlyMap<number, number>,
-  maps: SlotMaps,
-): SlotMaps {
+  maps: SlotMaps & Pick<AppSettings, "schedules">,
+): SlotMaps & Pick<AppSettings, "schedules"> {
   const prefix = prefixOf(udn);
   const remap = <T>(map: Readonly<Record<string, T>>): Record<string, T> => {
     const { mine, others } = split(map, prefix);
@@ -149,6 +186,11 @@ export function moveSlotFacts(
     presetVolumeNames: remap(maps.presetVolumeNames),
     presetArtists: remap(maps.presetArtists),
     queueSignatures: remap(maps.queueSignatures),
+    schedules: maps.schedules.map((s) => {
+      const to = wakesWith(s, udn) ? moved.get(s.presetId!) : undefined;
+      if (to == null) return s;
+      return { ...s, presetId: to, ...(s.presetAs ? { presetAs: { ...s.presetAs, id: to } } : {}) };
+    }),
   };
 }
 

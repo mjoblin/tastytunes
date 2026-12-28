@@ -26,18 +26,39 @@ const UNMARKED: Record<string, string> = {
 };
 
 /**
- * How a search's words meet a name (0.16.0): nameKey, then the accents off (NFD, its marks
- * dropped), the letters that carry none folded (ø, æ, ß), and punctuation and symbols gone. So
+ * A NAME WITHOUT ITS ACCENTS. Only where a mark is an accent on a letter (Latin, Greek, Cyrillic) or
+ * a vowel sign mostly left unwritten (Arabic, Hebrew): in Hindi, Thai or Japanese the marks are the
+ * word, and without them different names read as one (0.20.0). Full-width letters and half-width
+ * kana, as some Japanese tags have them, become the ordinary ones.
+ */
+export const withoutAccents = (s: string): string =>
+  // most names have nothing to take off, and a library's are gone through at every letter typed
+  /^[\x20-\x7e]*$/.test(s)
+    ? s
+    : s
+        .normalize("NFKD")
+        .replace(
+          /([\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{Script=Arabic}\p{Script=Hebrew}])\p{M}+/gu,
+          "$1",
+        )
+        .normalize("NFC");
+
+/**
+ * How a search's words meet a name (0.16.0): nameKey, then the accents off (withoutAccents), the
+ * letters that carry none folded (ø, æ, ß), and punctuation and symbols gone. So
  * "motorhead" finds Motörhead, "rufus" RÜFÜS, "acdc" and "ac/dc" AC/DC, "hip hop" Hip-Hop and
  * "dont" Don't. For matching only: a key that is stored, or that says two names are one, stays
  * nameKey's.
  */
 export const searchFold = (s: string | null | undefined): string =>
-  nameKey(s)
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
+  // a sign first, or ™ would come apart into letters
+  withoutAccents(nameKey(s).replace(/\p{S}/gu, ""))
     .replace(/[øæœßłđðþı]/g, (c) => UNMARKED[c])
     .replace(/[\p{P}\p{S}]/gu, "");
+
+/** Whether what is typed is too little to search by: a lone letter or figure matches most of a
+ *  library, but one character can be the whole of a name elsewhere ("嵐"). */
+export const tooShort = (query: string): boolean => /^[\x20-\x7e]?$/.test(query.trim());
 
 /** A query's words, each folded, and as typed for a word that is all punctuation ("!!!" names a
  *  band, and folds to nothing). */
@@ -63,8 +84,11 @@ export function matchesWords(
   folded: string = foldFields(fields),
 ): boolean {
   let typed: string | null = null;
+  // a sign standing alone is a word of the name only when nothing else is typed ("+/-"): between
+  // words ("florence + the machine") it says no more than "and" would
+  const worded = words.some((w) => w.folded !== "");
   return words.every((w) =>
-    w.folded !== ""
+    w.folded !== "" || worded
       ? folded.includes(w.folded)
       : (typed ??= nameKey(fields.filter(Boolean).join(" "))).includes(w.typed),
   );

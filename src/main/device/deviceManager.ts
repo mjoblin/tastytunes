@@ -32,6 +32,7 @@ import {
 } from "@shared/model";
 import { queueContentHash } from "@shared/smoip";
 import type {
+  PresetItem,
   Presets,
   QueueList,
   SmoipFrame,
@@ -94,16 +95,18 @@ import { getNetRequests } from "../netlog";
 import { errorMessage } from "@shared/guards";
 import { queueAdd } from "../media/upnpBrowser";
 import { demoHost, stopDemoStreamer } from "../servers/demoStreamer";
-import type { MediaQueueAction } from "@shared/model";
-import { streamerHost } from "@shared/streamerHost";
+import type { AppSettings, MediaQueueAction } from "@shared/model";
+import { isAnotherStreamer, streamerHost } from "@shared/streamerHost";
 import {
   type SlotMaps,
   dropSlotFacts,
   healPresetVolumes,
+  healSchedules,
   moveSlotFacts,
   renamedSlotFacts,
   slotsAfterMove,
 } from "./presetSlots";
+import { EDIT_STANDS_MS, PresetsExpected } from "./presetsExpected";
 import { RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
 import { commandAsksForMusic, queueWritePlays } from "./playAsked";
 import { checkDocument, checkFrame } from "./frameCheck";
@@ -123,8 +126,14 @@ export class DeviceManager {
   private lastHealthCheckAt = 0;
   private lastSourceId: string | null = null;
   private queuePresetsTimer: NodeJS.Timeout | null = null;
-  /** The app's own preset writes still out (presetWrite). */
+  /** The app's own preset writes still out (presetWrite), and the last of them, which the next one
+   *  and a recall wait for. */
   private presetWrites = 0;
+  private presetTurn: Promise<unknown> = Promise.resolve();
+  /** The presets as the streamer last listed them, and the app's edits it doesn't show yet: the
+   *  cache holds the two together (showPresets). */
+  private presetsHeard: Presets | null = null;
+  private readonly presetsExpected = new PresetsExpected();
   /** The host connect() was asked to remember, stamped as lastHost once it connects. */
   private remembering: string | null = null;
   /** The wire's notes already logged on this connection (wireNote). */
@@ -156,6 +165,9 @@ export class DeviceManager {
   /** The streamer connect() is after, by udn: the one last seen at that address, then the one that
    *  answered there. Null when nobody has said, and for the demo. */
   private wantedUdn: string | null = null;
+  /** Whether someone has just asked for this address: whatever answers there is what they asked
+   *  for. Not so for the app's own launch, nor for a reconnect (/system/info). */
+  private addressAsked = false;
   /** What the last finished search heard (Copy diagnostics, app/diagnosticsText). */
   private sweep: Sweep | null = null;
   /** The periodic sweep that runs while not connected — see ensureRediscover. */
@@ -166,7 +178,10 @@ export class DeviceManager {
   /** Reconnect to the last-used streamer immediately; discover in parallel. */
   async startup(): Promise<void> {
     const { lastHost } = getSettings();
-    if (lastHost) this.connect(lastHost);
+    if (lastHost) {
+      this.connect(lastHost);
+      this.addressAsked = false;
+    }
     // Arm the not-connected sweep even when there is no lastHost to chase —
     // connect() is what normally starts it, and a first run never calls it.
     this.ensureRediscover();
@@ -259,6 +274,47 @@ export class DeviceManager {
     this.rediscoverTimer.unref?.();
   }
 
+  /** Every address the app knows a streamer at: seen now, or remembered. */
+  streamerHosts(): string[] {
+    return [...this.devices, ...getSettings().knownDevices].map((d) => d.host);
+  }
+
+  /** The streamer that answered is the one this connection is for, and is remembered here. */
+  private settleOn(info: SystemInfo): void {
+    if (!info.udn || !this.socket) return;
+    this.addressAsked = false;
+    this.wantedUdn = info.udn;
+    this.rememberDevice({
+      udn: info.udn,
+      host: this.socket.host,
+      friendlyName: info.name ?? info.model ?? this.socket.host,
+      model: info.model ?? "",
+    });
+  }
+
+  /**
+   * ANOTHER STREAMER ANSWERS WHERE THE LAST ONE WAS (0.20.0). The router gave its address to another
+   * while the app was closed, or the connection down, and the window opened on that one, everything
+   * sent to it. The network is searched for the one meant, and it is followed to where it is now;
+   * with it nowhere, the one that answers is the streamer.
+   */
+  private async lookElsewhere(
+    socket: SmoipSocket,
+    wanted: string,
+    info: SystemInfo,
+  ): Promise<void> {
+    const name = getSettings().knownDevices.find((d) => d.udn === wanted)?.friendlyName ?? wanted;
+    this.log("info", "discovery", `${socket.host} is another streamer now, looking for ${name}`);
+    const sought = (): DiscoveredDevice | undefined =>
+      this.devices.find((d) => !isAnotherStreamer(d.udn, wanted) && d.host !== socket.host);
+    if (!sought()) await this.discover();
+    if (this.socket !== socket) return;
+    const at = sought();
+    if (!at) return this.settleOn(info);
+    this.log("info", "discovery", `${name} is at ${at.host} now, following it there`);
+    this.connect(at.host);
+  }
+
   /** Upsert one streamer into the device book: newest-first, UDN-keyed, LRU-capped. */
   private rememberDevice(dev: Omit<KnownDevice, "lastSeenAt">): void {
     if (!dev.udn) return; // identity or nothing — a host alone can't be remembered safely
@@ -313,10 +369,16 @@ export class DeviceManager {
     // a schedule's fade-in went on writing its steps to the streamer switched to)
     if (this.socket && this.socket.host !== host) {
       if (this.sleeper.current) this.setSleep(null);
-      this.fader.cancelFade(false);
+      // the level the fade was on its way to goes out first: a schedule's fade-in cut short here
+      // left that streamer playing on, near silent
+      this.fader.finish();
+      // and what it played from is not what another streamer plays from
+      listeningRecord.endContext();
     }
     this.socket?.close();
     this.cache = emptyCache();
+    this.presetsHeard = null;
+    this.presetsExpected.clear();
     // what one streamer was doing is no offer for another's standby (0.20.0)
     this.live = null;
     this.liveKey = null;
@@ -337,6 +399,7 @@ export class DeviceManager {
     this.disconnectedSince = null;
     const seen = [...this.devices, ...getSettings().knownDevices].find((d) => d.host === host);
     this.wantedUdn = (!this.demo && seen?.udn) || null;
+    this.addressAsked = true;
 
     // Callbacks from a replaced socket must be ignored: its async close event
     // would otherwise stomp the new connection's state.
@@ -389,11 +452,14 @@ export class DeviceManager {
     this.recallWatch.cancel();
     this.presetLevel.cancel();
     if (this.sleeper.current) this.setSleep(null);
-    // nor a fade left writing to a streamer let go (as connect() cancels one on a switch)
-    this.fader.cancelFade(false);
+    // nor a fade left writing to a streamer let go (as connect() ends one on a switch)
+    this.fader.finish();
+    listeningRecord.endContext();
     this.socket?.close();
     this.socket = null;
     this.cache = emptyCache();
+    this.presetsHeard = null;
+    this.presetsExpected.clear();
     this.demo = false;
     this.setRecalledPreset(null);
     // Deliberate — no outage clock, no stranded courtesy.
@@ -419,9 +485,14 @@ export class DeviceManager {
       this.onMusicAsked?.();
       this.presetLevel.cancel();
     }
+    const asked = this.socket?.host;
+    // a playlist still loading would add the rest of itself to the queue this one makes
+    if (action === "REPLACE") await this.queueOps.overtake();
     await this.ensureAwake();
-    const conn = this.snapshot().connection;
+    const conn = this.connection;
     if (conn.phase !== "connected") throw new Error("not connected to a streamer");
+    // switched while it woke: asked of that streamer, never of this one
+    if (conn.host !== asked) throw new Error("switched to another streamer before it could play");
     await queueAdd(conn.host, serverUdn, objectId, action, playFromId, opts);
   }
 
@@ -704,6 +775,12 @@ export class DeviceManager {
       case "resumeHeld":
         return this.resumeHeld(socket);
       case "recallPreset": {
+        // a move or a save still on its way goes first: the slots are the ones after it
+        if (this.presetWrites > 0) await this.presetTurn;
+        // a playlist still loading would add the rest of itself to the queue the preset loads
+        const asked = this.cache.presets?.presets?.find((p) => p.id === cmd.presetId);
+        if (asked == null || !(isStationPreset(asked) || isInputPreset(asked)))
+          await this.queueOps.overtake();
         // a recall of what already plays rightly changes nothing: its lamp says so, the caller's
         // or main's own for every caller (read before this recall becomes the last), and the
         // app's own last recall still playing says so too
@@ -756,6 +833,8 @@ export class DeviceManager {
       case "queueDelete":
         return smoipHttp.queueDelete(host, cmd.id);
       case "queueClear":
+        // a playlist still loading would fill it again
+        await this.queueOps.overtake();
         listeningRecord.endContext();
         return smoipHttp.queueClear(host);
       case "queueMove":
@@ -769,6 +848,7 @@ export class DeviceManager {
               dropSlotFacts(this.cache.systemInfo?.udn, cmd.presetId, getSettings()),
             );
           },
+          (list) => this.presetsExpected.deleted(list, cmd.presetId),
         );
       case "presetRename": {
         const was = this.cache.presets?.presets?.find((p) => p.id === cmd.slot)?.name;
@@ -782,6 +862,7 @@ export class DeviceManager {
             // and a station's logo goes with its preset's new name
             this.keepLogos(renamedLogo(getSettings().stationLogos, was, cmd.name));
           },
+          (list) => this.presetsExpected.renamed(list, cmd.slot, cmd.name),
         );
       }
       case "queueSavePreset": {
@@ -792,6 +873,7 @@ export class DeviceManager {
           socket,
           () => smoipHttp.queueSavePreset(host, cmd.slot, cmd.name),
           () => this.slotSaved(cmd.slot, { queue }),
+          (list) => this.takesSlot(list, cmd.slot),
         );
       }
       case "streamRadio":
@@ -809,6 +891,7 @@ export class DeviceManager {
           socket,
           () => smoipHttp.zoneSavePreset(host, cmd.slot),
           () => this.slotSaved(cmd.slot, {}),
+          (list) => this.takesSlot(list, cmd.slot),
         );
       case "presetMove": {
         const moved = slotsAfterMove(this.cache.presets?.presets ?? [], cmd.from, cmd.to);
@@ -819,6 +902,7 @@ export class DeviceManager {
             if (moved.size > 0)
               this.saveSlotFacts(moveSlotFacts(this.cache.systemInfo?.udn, moved, getSettings()));
           },
+          (list) => this.presetsExpected.moved(list, cmd.from, cmd.to),
         );
       }
     }
@@ -881,12 +965,12 @@ export class DeviceManager {
     if (!checked.ok)
       return this.wireNote(frame.path, `${checked.reason}, so the frame was dropped`);
     for (const note of checked.setAside) this.wireNote(frame.path, `${note}, set aside`);
-    const data = checked.data;
     // the power before this frame, which a wake and a standby compare against
     const prev = this.cache.systemPower?.power;
     // the one rule for which frame fills which part of the cache (streamerCache, shared with an
     // agent's connection to another streamer); what the app does with each frame follows
-    applyFrame(this.cache, frame.path, data);
+    const data = applyFrame(this.cache, frame.path, checked.data);
+    if (data === undefined) return;
 
     switch (frame.path) {
       case "/zone/play_state": {
@@ -958,11 +1042,8 @@ export class DeviceManager {
         if (this.queueOps.batching) return;
         return this.push({ kind: "queue", data: queue });
       }
-      case "/presets/list": {
-        const presets = data as Presets;
-        this.presetsArrived(presets);
-        return this.push({ kind: "presets", data: presets });
-      }
+      case "/presets/list":
+        return this.showPresets(data as Presets);
       case "/system/info": {
         const systemInfo = data as SystemInfo;
         // The device book learns a streamer HERE — a successful connection
@@ -971,18 +1052,15 @@ export class DeviceManager {
         const info = systemInfo;
         // Never the demo: its loopback port is as ephemeral as its lastHost.
         if (info.udn && this.socket && !this.demo) {
-          this.wantedUdn = info.udn;
-          this.rememberDevice({
-            udn: info.udn,
-            host: this.socket.host,
-            friendlyName: info.name ?? info.model ?? this.socket.host,
-            model: info.model ?? "",
-          });
+          const wanted = this.wantedUdn;
+          if (!this.addressAsked && wanted && isAnotherStreamer(info.udn, wanted))
+            void this.lookElsewhere(this.socket, wanted, info);
+          else this.settleOn(info);
         }
         // the streamer is known: what it held when it last slept (the standby face's offer)
         this.push({ kind: "held", held: heldFor(info.udn ?? null) });
-        // and the presets list that arrived ahead of it heals now (presetsArrived)
-        if (this.cache.presets) this.presetsArrived(this.cache.presets);
+        // and the presets list that arrived ahead of it heals now (healSlotFacts)
+        if (this.cache.presets) this.healSlotFacts(this.cache.presets);
         return this.push({ kind: "systemInfo", data: systemInfo });
       }
       case "/system/power": {
@@ -1026,6 +1104,8 @@ export class DeviceManager {
         return this.push({ kind: "systemDisplay", data: systemDisplay });
       }
       case "/queue/info": {
+        const queueInfo = data as { length?: number | null };
+        this.queueOps.heardLength(queueInfo.length);
         // The socket already refetches /queue/list. A queue change is also the
         // only observable signal of an album->album preset recall (same source,
         // no /presets/list push) — refresh presets too, debounced.
@@ -1048,15 +1128,30 @@ export class DeviceManager {
    * doesn't push /presets/list for local-media (UPnP) recalls, and a bare WS
    * request for it isn't proven against real hardware; HTTP GET is.
    */
-  /** A presets list arrived: each preset's level follows its preset (device/presetSlots). Not
-   *  while one of the app's own preset writes is out (presetWrite), nor before the streamer has
-   *  said who it is (the socket subscribes to the list first): the refresh after the write, or
-   *  the streamer's identity, heals from the list then. */
-  private presetsArrived(presets: Presets): void {
+  /** The streamer's presets as the windows, the screens and the agents see them: its own list, with
+   *  the app's edits it doesn't show yet (device/presetsExpected). */
+  private showPresets(heard: Presets | null = this.presetsHeard): void {
+    if (!heard) return;
+    this.presetsHeard = heard;
+    this.cache.presets = this.presetsExpected.over(heard);
+    this.healSlotFacts(this.cache.presets);
+    this.push({ kind: "presets", data: this.cache.presets });
+  }
+
+  /** Each preset's level follows its preset, and so does a schedule that wakes with it
+   *  (device/presetSlots). Not while one of the app's own preset writes is out or not listed yet
+   *  (presetWrite), nor before the streamer has said who it is (the socket subscribes to the list
+   *  first): the list that shows the write, or the streamer's identity, heals from the list then. */
+  private healSlotFacts(presets: Presets): void {
     const udn = this.cache.systemInfo?.udn;
-    if (this.presetWrites > 0 || !udn) return;
-    const healed = healPresetVolumes(udn, presets.presets ?? [], getSettings());
-    if (healed) this.saveSlotFacts(healed);
+    if (this.presetWrites > 0 || this.presetsExpected.waiting || !udn) return;
+    const settings = getSettings();
+    const healed = healPresetVolumes(udn, presets.presets ?? [], settings);
+    // never by the demo's presets: a schedule that names no streamer is not about them
+    const schedules = this.demo
+      ? null
+      : healSchedules(udn, presets.presets ?? [], settings.schedules);
+    if (healed || schedules) this.saveSlotFacts({ ...healed, ...(schedules ? { schedules } : {}) });
   }
 
   /**
@@ -1065,20 +1160,48 @@ export class DeviceManager {
    * list before it answers, and a heal from that list would read a rename as a preset gone (its
    * level dropped) and a move as made twice; so no list heals while a write is out, and the
    * re-read heals from what the list and the facts then agree on.
+   *
+   * `expect` notes the edit in presetsExpected, shown at once: the streamer's list is seconds
+   * behind. One write at a time, since each says its slots as the last one left them.
    */
   private async presetWrite(
     socket: SmoipSocket | null,
     write: () => Promise<unknown>,
-    then?: () => void,
+    then: (() => void) | undefined,
+    expect: (presets: PresetItem[]) => () => void,
   ): Promise<void> {
+    const takeBack = expect(this.cache.presets?.presets ?? []);
     this.presetWrites++;
+    this.showPresets();
+    const mine = this.presetTurn.then(write);
+    this.presetTurn = mine.catch(() => {});
     try {
-      await write();
+      await mine;
       then?.();
+    } catch (err) {
+      takeBack();
+      if (this.socket === socket) this.showPresets();
+      throw err;
     } finally {
       this.presetWrites--;
     }
+    // an edit the streamer never lists gives way to what it does say, once its time is up
+    setTimeout(() => {
+      if (this.presetsHeard) void this.refreshPresets(socket);
+    }, EDIT_STANDS_MS + 500).unref?.();
     return this.refreshPresets(socket);
+  }
+
+  /** A save to `slot`, or to one the streamer chooses, which it doesn't name. */
+  private takesSlot(presets: PresetItem[], slot: number | null): () => void {
+    return slot == null ? () => {} : this.presetsExpected.saved(presets, slot);
+  }
+
+  /** A media server's item saved to a preset slot by `write` (its own request, media/upnpBrowser
+   *  presetSave, by every caller): a preset write like the rest, so the slot is taken at once and
+   *  the list is read again. */
+  savePreset(slot: number, write: () => Promise<unknown>): Promise<void> {
+    return this.presetWrite(this.socket, write, undefined, (list) => this.takesSlot(list, slot));
   }
 
   /** A save to `slot` landed (none named: the streamer chose the slot and doesn't say which). */
@@ -1088,7 +1211,7 @@ export class DeviceManager {
   }
 
   /** The slot-keyed settings, written and pushed to the windows. */
-  private saveSlotFacts(patch: Partial<SlotMaps>): void {
+  private saveSlotFacts(patch: Partial<SlotMaps & Pick<AppSettings, "schedules">>): void {
     this.push({ kind: "settings", settings: updateSettings(patch) });
   }
 
@@ -1097,9 +1220,7 @@ export class DeviceManager {
     try {
       const data = checkDocument<Presets>("/presets/list", await smoipHttp.getPresets(socket.host));
       if (data == null || this.socket !== socket) return;
-      this.cache.presets = data;
-      this.presetsArrived(this.cache.presets);
-      this.push({ kind: "presets", data: this.cache.presets });
+      this.showPresets(data);
     } catch (err) {
       this.log("warn", "presets", `refresh failed: ${(err as Error).message}`);
     }

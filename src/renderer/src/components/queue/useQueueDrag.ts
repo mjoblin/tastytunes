@@ -261,9 +261,12 @@ export function useQueueDrag(d: {
    *  moves (22 for a 3-track move-to-bottom of 25) and long command runs
    *  scrambled on the real streamer; the mock swallowed them, which is why
    *  the suite stayed green. */
-  const applyBlockMove = (blockIds: number[], at: number, undoLabel: string): boolean => {
+  const applyBlockMove = (block: number[], at: number, undoLabel: string): boolean => {
     const byId = new Map(allItems.map((it) => [it.id as number, it]));
     const order = allItems.map((it) => it.id as number);
+    // one taken out of the queue while the block was dragged has no row to move from, and the rest
+    // were placed by it
+    const blockIds = block.filter((id) => byId.has(id));
     const bset = new Set(blockIds);
     const rest = order.filter((id) => !bset.has(id));
     const final = [...rest.slice(0, at), ...blockIds, ...rest.slice(at)];

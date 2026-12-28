@@ -96,7 +96,9 @@ function isWindows(dm: DeviceManager, s: Schedule): boolean {
 /** The streamer a schedule acts on, with what the missed-schedule offer reads of it: whether it
  *  is playing, and its presets' names. */
 interface ScheduleTarget {
-  fireable: Fireable;
+  /** The connection to it, asked for again at each step: a wake takes a minute or more, in which
+   *  the window can go on to another streamer. Null once it can't be reached. */
+  fireable(): Promise<Fireable | null>;
   playing(): boolean;
   presetName(id: number): string | null;
 }
@@ -158,7 +160,7 @@ async function reach(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | s
     if (dm.connectionNow.phase !== "connected")
       return `${name} isn't connected: the schedule at ${s.time} didn't run`;
     return {
-      fireable: dm,
+      fireable: windowOrItsOwn(dm),
       playing: () => dm.streamerNow.playState?.state === "play",
       presetName: (id) => dm.streamerNow.presets?.presets?.find((p) => p.id === id)?.name ?? null,
     };
@@ -169,7 +171,7 @@ async function reach(dm: DeviceManager, s: Schedule): Promise<ScheduleTarget | s
     return `${name} didn't answer at ${known.host}: the schedule at ${s.time} didn't run`;
   const { cache } = remote;
   return {
-    fireable: remote,
+    fireable: () => Promise.resolve(remote),
     playing: () => cache.playState?.state === "play",
     presetName: (id) => cache.presets?.presets?.find((p) => p.id === id)?.name ?? null,
   };
@@ -197,27 +199,39 @@ async function fire(dm: DeviceManager, s: Schedule, reached?: ScheduleTarget): P
   }
   const target = reached ?? (await targetOf(dm, s));
   if (!target) return;
-  return fireOn(target.fireable, s);
+  return fireOn(target, s);
 }
 
-async function fireOn(dm: Fireable, s: Schedule): Promise<void> {
+/** The window's connection while it is still to the streamer it is to now, and a background one to
+ *  that streamer once it isn't. */
+function windowOrItsOwn(dm: DeviceManager): ScheduleTarget["fireable"] {
+  const hostNow = (): string | null => ("host" in dm.connectionNow ? dm.connectionNow.host : null);
+  const host = hostNow();
+  return async () => {
+    if (host == null || hostNow() === host) return dm;
+    const remote = remoteStreamers.get(host);
+    return (await remote.ready(8000)) ? remote : null;
+  };
+}
+
+async function fireOn(target: ScheduleTarget, s: Schedule): Promise<void> {
   const settle = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-  if (s.action === "standby") {
-    await dm.command({ type: "power", power: "NETWORK" });
-    return;
-  }
+  const send = async (cmd: StreamerCommand): Promise<void> =>
+    (await target.fireable())?.command(cmd);
+  if (s.action === "standby") return send({ type: "power", power: "NETWORK" });
   // Wake: power first (a no-op re-send is guarded off in DeviceManager), then
   // give the device a beat before the preset, and the preset before volume.
-  await dm.command({ type: "power", power: "ON" });
+  await send({ type: "power", power: "ON" });
   // Fade-in (absent = on): start near silence and ramp to the schedule's
   // volume instead of opening the day at full target. Pre-amp mode only —
   // control-bus has no absolute level to ramp.
-  const fade = s.volumePercent != null && s.fadeIn !== false && dm.preAmpVolume() != null;
-  if (fade) await dm.command({ type: "setVolumePercent", percent: FADE_FLOOR });
+  const level = (await target.fireable())?.preAmpVolume();
+  const fade = s.volumePercent != null && s.fadeIn !== false && level != null;
+  if (fade) await send({ type: "setVolumePercent", percent: FADE_FLOOR });
   if (s.presetId != null) {
     await settle(2500);
     // A schedule with its own volume overrides the preset's saved one.
-    await dm.command({
+    await send({
       type: "recallPreset",
       presetId: s.presetId,
       skipVolume: s.volumePercent != null,
@@ -225,8 +239,8 @@ async function fireOn(dm: Fireable, s: Schedule): Promise<void> {
   }
   if (s.volumePercent != null) {
     await settle(1500);
-    if (fade) await dm.fadeInTo(s.volumePercent);
-    else await dm.command({ type: "setVolumePercent", percent: s.volumePercent });
+    if (fade) await (await target.fireable())?.fadeInTo(s.volumePercent);
+    else await send({ type: "setVolumePercent", percent: s.volumePercent });
   }
 }
 

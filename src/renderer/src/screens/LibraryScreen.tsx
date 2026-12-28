@@ -1118,7 +1118,9 @@ export function LibraryScreen(): React.JSX.Element {
                   neutral={DEFAULT_SETTINGS.librarySort}
                   value={librarySort}
                   reversed={librarySortReversed}
-                  onChange={(librarySort) => void saveSettings({ librarySort })}
+                  onChange={(librarySort) =>
+                    void saveSettings({ librarySort, librarySortReversed: false })
+                  }
                   onToggleReverse={() =>
                     void tt
                       .setSettings({ librarySortReversed: !librarySortReversed })

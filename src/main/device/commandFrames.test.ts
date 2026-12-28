@@ -72,6 +72,15 @@ describe("power", () => {
   it("never re-sends ON to a streamer that is on (it reboots)", () => {
     const on = { ...idle, systemPower: { power: "ON" } as CommandState["systemPower"] };
     expect(commandFrames({ type: "power", power: "ON" }, on)).toEqual([]);
+    // standby in the word the streamer lists: an older receiver refuses NETWORK
+    const takes = (...words: string[]) =>
+      commandFrames(
+        { type: "power", power: "NETWORK" },
+        { ...on, powerSpec: { power: { enum: words } } },
+      )?.[0].params;
+    expect(takes("ON", "default", "toggle")).toEqual({ power: "default" });
+    expect(takes("ON", "ECO_MODE", "NETWORK", "default", "toggle")).toEqual({ power: "NETWORK" });
+    expect(takes()).toEqual({ power: "NETWORK" });
     expect(commandFrames({ type: "power", power: "NETWORK" }, on)).toEqual([
       { path: "/system/power", params: { power: "NETWORK" } },
     ]);

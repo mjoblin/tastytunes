@@ -220,9 +220,6 @@ export function NowPlayingScreen(): React.JSX.Element {
   // and needs only something loaded; the MB tabs gate themselves inside.
   const aboutAvailable =
     (meta.title != null && meta.title !== "") || playState?.metadata?.station != null;
-  // Quick fade on open/close — see useFadePresence for why 140ms.
-  const lyricsFade = useFadePresence(lyricsAvailable && lyricsOpen);
-  const streamFade = useFadePresence(aboutAvailable && streamOpen);
 
   // The heart: content-only favoriting of whatever is playing. Shared with the
   // tray panel — the track/station/last-station asymmetry lives in the hook.
@@ -326,11 +323,20 @@ export function NowPlayingScreen(): React.JSX.Element {
     });
   }, [placeSettled, heartAvailable, linerAvailable, lyricsAvailable, aboutAvailable]);
   const icons = placeSettled ? liveIcons : heldIcons;
+  // AN OPEN PANEL IS ONE THAT IS DRAWN: a source it has nothing for (a station, with the lyrics
+  // open) takes the panel away, and one held as open without being there hid every button above,
+  // with no ✕ to press. By the icons' own set, so it stays through a track change; it is back with
+  // the next song that has it
+  const lyricsShown = lyricsOpen && lyricsEnabled && icons.lyrics;
+  const streamShown = streamOpen && icons.about;
+  // Quick fade on open/close — see useFadePresence for why 140ms.
+  const lyricsFade = useFadePresence(lyricsShown);
+  const streamFade = useFadePresence(streamShown);
 
   const empty = !meta.title && !meta.subtitle;
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
-  const drawersClosed = !lyricsOpen && !streamOpen;
+  const drawersClosed = !lyricsShown && !streamShown;
   // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
   const clickAway = useSidePanelClickAway(!drawersClosed, () => {
     setLyricsOpen(false);
@@ -850,7 +856,7 @@ export function NowPlayingScreen(): React.JSX.Element {
 
             {/* inline lyric flavor — never alongside the full panel; fades with
               the track group so it doesn't pop on a change */}
-            {lyricsAvailable && lyricsLine && !lyricsOpen && (
+            {lyricsAvailable && lyricsLine && !lyricsShown && (
               <div
                 className={cx(
                   "transition-opacity duration-300",

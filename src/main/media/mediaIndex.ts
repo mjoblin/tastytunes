@@ -36,6 +36,7 @@ import {
   audioItemsOnly,
   dedupeAlbums,
   discsFromFileNames,
+  plainNumbers,
   emptyProfile,
   preferCopy,
   richer,
@@ -529,7 +530,7 @@ function reconcilePools(c: Crawled, serverName: string): Crawled {
   if (yf.filled > 0) note({ kind: "years-from-tracks", count: yf.filled });
   const fd = discsFromFileNames(c.tracks);
   if (fd.albums > 0) note({ kind: "discs-from-file-names", count: fd.albums });
-  return { ...c, albums: yf.albums, tracks: fd.tracks };
+  return { ...c, albums: yf.albums, tracks: plainNumbers(fd.tracks) };
 }
 
 /** A crawl that stopped partway while there is an index already: the index there was stands. */

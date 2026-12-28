@@ -118,9 +118,17 @@ const FILLS: Partial<Record<string, keyof StreamerCache>> = {
  * A checked frame's data into the cache (checkFrame first, the caller's): the part its path
  * fills, and /system/update's read-only self-check camelcased into the FirmwareStatus the window
  * reads (never acted on: the PASSIVE-ONLY guard in DeviceManager.command). Other paths (command
- * echoes, /queue/info) fill nothing.
+ * echoes, /queue/info) fill nothing. Answers the data as it was taken, for what follows to read;
+ * undefined for a position set aside (pastTheEnd).
  */
-export function applyFrame(cache: StreamerCache, path: string, data: unknown): void {
+export function applyFrame(cache: StreamerCache, path: string, frame: unknown): unknown {
+  let data = frame;
+  if (path === "/zone/play_state/position") {
+    if (pastTheEnd(cache.playState, (data as ZonePosition).position)) return undefined;
+  } else if (path === "/zone/play_state") {
+    const ps = data as ZonePlayState;
+    if (pastTheEnd(ps, ps.position)) data = { ...ps, position: null };
+  }
   if (path === "/system/update") {
     const u = data as SystemUpdate;
     cache.firmwareUpdate = {
@@ -128,11 +136,26 @@ export function applyFrame(cache: StreamerCache, path: string, data: unknown): v
       updating: u.updating === true,
       earlyUpdate: u.early_update === true,
     };
-    return;
+    return data;
   }
   const field = FILLS[path];
   if (field) (cache as unknown as Record<string, unknown>)[field] = data;
+  return data;
 }
+
+/** How far past its track's end a position can stand and still be one: a length rounded down, or
+ *  the last track's position in the moment before the next one's. */
+const PAST_END_SECS = 30;
+
+/**
+ * A POSITION THAT IS NONE. A streamer can report a bare counter for a playhead (124,609 seconds into
+ * a two-minute song, on a CXN100). Taken as one it filled the seek bar and, as the track then stood
+ * at its end, its next true position counted as the track played again.
+ */
+const pastTheEnd = (ps: ZonePlayState | null, position: number | null | undefined): boolean => {
+  const secs = ps?.metadata?.duration ?? 0;
+  return secs > 0 && position != null && position > secs + PAST_END_SECS;
+};
 
 /** Play-shaped commands that wake a standby streamer first (FIRMWARE TRUTH, live-probed
  *  2026-07-23: play verbs do NOT auto-wake; standby refuses them with code 114). */

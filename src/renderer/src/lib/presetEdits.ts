@@ -16,6 +16,23 @@ const changed = (slot: number): { refused: string } => ({
   refused: `Preset ${slot} has changed since, so it was left as it is.`,
 });
 
+/**
+ * THE PRESET ASKED ABOUT, NOT WHATEVER ITS SLOT HOLDS NOW (0.20.0). A question, a menu or a name box
+ * stands open while another app moves the presets, and its answer went to the slot's new preset.
+ * What to say when the slot no longer holds the one it was opened on, or null while it does.
+ */
+export function presetChanged(preset: Pick<PresetItem, "id" | "name">): string | null {
+  const { id: slot, name } = preset;
+  return slot == null || nameIn(slot) === name ? null : changed(slot).refused;
+}
+
+/** One preset deleted, asked first where it is chosen. */
+export function deletePreset(preset: PresetItem): void {
+  const refused = presetChanged(preset);
+  if (refused) useStore.getState().showToast({ kind: "error", text: refused });
+  else if (preset.id != null) void tt.command({ type: "presetDelete", presetId: preset.id });
+}
+
 /** A name given to a preset as it is saved, which is the save's own (it asked before it took a slot). */
 export const nameSavedPreset = (slot: number, name: string): Promise<void> =>
   tt.command({ type: "presetRename", slot, name });
@@ -23,6 +40,8 @@ export const nameSavedPreset = (slot: number, name: string): Promise<void> =>
 export function renamePreset(preset: PresetItem, name: string): void {
   const { id: slot, name: was } = preset;
   if (slot == null || name === was) return;
+  const refused = presetChanged(preset);
+  if (refused) return useStore.getState().showToast({ kind: "error", text: refused });
   const sent = tt.command({ type: "presetRename", slot, name }).catch(() => {});
   if (!was) return;
   undoable(

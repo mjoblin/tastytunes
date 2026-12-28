@@ -130,6 +130,9 @@ describe("resume_album on another streamer", () => {
   });
 });
 
+/** The device manager's part of a save: the write it is given, made. */
+const savesPresets = { savePreset: (_: number, write: () => Promise<unknown>) => write() };
+
 describe("save_media_to_preset", () => {
   it("leaves nothing of the preset it saves over, when the item names no artist", async () => {
     const at = (slot: number): string => presetVolumeKey("uuid:evo", slot);
@@ -146,6 +149,7 @@ describe("save_media_to_preset", () => {
         presets: { presets: [{ id: 4, name: "Disintegration" }] },
       }),
       saveSettings: saved,
+      dm: savesPresets,
     } as unknown as ToolContext;
     const r = await editTools(ctx).save_media_to_preset.handler({
       preset_id: 4,
@@ -179,9 +183,34 @@ describe("repair_preset", () => {
         connection: { phase: "connected", host: "10.0.0.8" },
         presets: { presets: [{ id: 7, name: "Disintegration", art_url: art }] },
       }),
+      dm: savesPresets,
     } as unknown as ToolContext;
     const r = await editTools(ctx).repair_preset.handler({ preset_id: 7 });
     expect(r.isError).toBeUndefined();
     expect(through.presets).toEqual([["10.0.0.8", "uuid:nas", "28:1", 7]]);
+  });
+});
+
+describe("create_schedule on a streamer whose amplifier sets the volume", () => {
+  it("says the volume asked for won't apply", async () => {
+    const note = async (zoneState: unknown, volume_percent?: number): Promise<string> => {
+      const ctx = {
+        ...context(kitchen()),
+        dm: { snapshot: () => ({ systemPower: { power: "ON" }, zoneState }) },
+      } as unknown as ToolContext;
+      const r = await editTools(ctx).create_schedule.handler({
+        time: "07:00",
+        days: [1],
+        action: "wake",
+        volume_percent,
+      });
+      expect(r.isError).toBeUndefined();
+      return (r.content[0] as { text: string }).text;
+    };
+    expect(await note({ pre_amp_mode: false }, 30)).toContain("volume_percent won't apply");
+    expect(await note({ pre_amp_mode: false })).not.toContain("won't apply");
+    expect(await note({ pre_amp_mode: true, pre_amp_state: "on" }, 30)).not.toContain(
+      "won't apply",
+    );
   });
 });

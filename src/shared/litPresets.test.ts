@@ -118,6 +118,23 @@ describe("an album preset with the queue around the track", () => {
   });
 });
 
+describe("a streaming service's preset", () => {
+  it("lights by its flag only while its own service is what plays", () => {
+    const spotify = {
+      ...album(2, "Spotify: Good Songs", "https://covers.test/a"),
+      type: "Spotify",
+      class: "stream.service.spotify",
+      is_playing: true,
+    } as PresetItem;
+    const on = (source: string) =>
+      litPresetIds([spotify], base({ metadata: null }, { zoneState: { source } as never }));
+    expect([...on("SPOTIFY")]).toEqual([2]);
+    // the flag the streamer leaves on when it goes to another source
+    for (const other of ["AIRPLAY", "TIDAL", "IR", "HDMI1", "MEDIA_PLAYER"])
+      expect(on(other).size, other).toBe(0);
+  });
+});
+
 describe("a station's preset", () => {
   it("is one with an airable id, or saved from the Radio screen, never an album's", () => {
     expect(isStationPreset(radio(1, 100))).toBe(true);

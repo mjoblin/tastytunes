@@ -192,8 +192,22 @@ describe("performerLine: a row's performers, one rule everywhere", () => {
 
 describe("isCompilation", () => {
   it("is named so by its album artist, in the spellings taggers use", () => {
-    for (const name of ["Various Artists", "various", "VA", "V.A.", "Verschiedene Interpreten"])
+    for (const name of [
+      "Various Artists",
+      "various",
+      "VA",
+      "V.A.",
+      "V/A",
+      "Verschiedene Interpreten",
+      "Varios Artistas",
+      "Vários Artistas",
+      "Artistes Divers",
+      "Artisti Vari",
+      "オムニバス",
+    ])
       expect(isCompilation({ artist: name }), name).toBe(true);
+    for (const name of ["Vaya Con Dios", "Various Cruelties", "Diverse", "Vast"])
+      expect(isCompilation({ artist: name }), name).toBe(false);
   });
 
   it("is credited to an album artist none of its performers is", () => {
@@ -217,6 +231,14 @@ describe("isCompilation", () => {
     );
     expect(isCompilation({ artist: "Label" })).toBe(false);
   });
+
+  it("knows its album artist however its accents were saved", () => {
+    const tracks = [
+      { artist: "Bjo\u0308rk" },
+      { artist: "Bjo\u0308rk; Guest", artists: ["Bjo\u0308rk"] },
+    ];
+    expect(isCompilation({ artist: "Bj\u00f6rk" }, tracks)).toBe(false);
+  });
 });
 
 // --------------------------------------------------------------- album order
@@ -232,6 +254,7 @@ describe("trackPosition: the number a row shows", () => {
     expect(trackPosition(at(12, 2))).toBe(12);
     expect(trackPosition(at(112))).toBe(112);
     expect(trackPosition(at(null, 1))).toBeNull();
+    expect(trackPosition({ ...at(101, 1), plainNumber: true })).toBe(101);
   });
 });
 
@@ -758,6 +781,22 @@ describe("resumeRun and resumeTarget: pick up where you left off", () => {
   it("resumes the interrupted track itself when its play never became a listen", () => {
     const run = runOf([play(T0, "Two", "Record", 30)], T0 + MIN);
     expect(resumeTarget(run, album)?.id).toBe("t2");
+  });
+
+  it("tells several tracks of one name apart by what was played before", () => {
+    const names = ["Sonata", "Allegro", "Largo", "Allegro", "Finale"];
+    const record = names.map((t, i) => track(`t${i + 1}`, t, { album: "Record" }));
+    const heard = (...titles: string[]) =>
+      resumeTarget(
+        runOf(
+          titles.map((t, i) => play(T0 + i * 4 * MIN, t, "Record", 240)),
+          T0 + 30 * MIN,
+        ),
+        record,
+      )?.id;
+    expect(heard("Allegro", "Largo", "Allegro")).toBe("t5");
+    expect(heard("Sonata", "Allegro")).toBe("t3");
+    expect(heard("Allegro")).toBe("t3");
   });
 
   it("offers nothing when the run reached the end, or the track is not on the album", () => {

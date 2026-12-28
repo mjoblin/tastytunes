@@ -425,27 +425,32 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
   // with Undo, and Option with up or down moves it, dropped on Option's release as ONE change
   const groups = useMemo(() => (albums ? albumRuns(items) : []), [albums, items]);
   const cardGridRef = useRef<HTMLDivElement | null>(null);
-  const moveBase = useRef<QueueListItem[] | null>(null);
+  // the move being shown: the queue it is made on, and the one shown for it
+  const moveBase = useRef<{ base: QueueListItem[]; shown: QueueListItem[]; to: number } | null>(
+    null,
+  );
   const moveKeys: ListKeysMove = {
     preview: (from, to) => {
-      const base = moveBase.current ?? items;
-      moveBase.current = base;
-      setQueueItems(arrayMove(base, from, to));
+      const base = moveBase.current?.base ?? items;
+      const shown = arrayMove(base, from, to);
+      moveBase.current = { base, shown, to };
+      setQueueItems(shown);
     },
     commit: (from, to) => {
-      const base = moveBase.current ?? items;
+      const base = moveBase.current?.base ?? items;
       moveBase.current = null;
       setQueueItems(base);
       moveOne(base, from, to);
     },
     cancel: () => {
-      const base = moveBase.current;
+      const base = moveBase.current?.base;
       moveBase.current = null;
       if (base) setQueueItems(base);
     },
   };
   const keys = useListKeys({
     count: albums ? groups.length : items.length,
+    idOf: (i) => (albums ? groups[i]?.items[0]?.id : items[i]?.id),
     picked:
       selected.size === 0
         ? null
@@ -486,6 +491,28 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
         scrollElRef.current.scrollTop = leanWin.offsetOf(i) - scrollElRef.current.clientHeight / 3;
     },
   });
+
+  // A QUEUE THAT ARRIVES WHILE OPTION IS HELD (0.20.0) is the queue: the move went on from the one
+  // before it, and letting go put that one back. The same tracks listed again keep the move going;
+  // any others end it, with nothing sent.
+  const listed = queue?.items;
+  const { dropMove } = keys;
+  useLayoutEffect(() => {
+    const m = moveBase.current;
+    if (!m || !listed || listed === m.shown) return;
+    const same = listed.length === m.base.length && listed.every((t, i) => t.id === m.base[i].id);
+    if (same) {
+      const shown = arrayMove(
+        listed,
+        listed.findIndex((t) => t.id === m.shown[m.to].id),
+        m.to,
+      );
+      moveBase.current = { base: listed, shown, to: m.to };
+      return setQueueItems(shown);
+    }
+    moveBase.current = null;
+    dropMove();
+  }, [listed, dropMove, setQueueItems]);
 
   const drKeys = useMemo(() => allItems.map(keyOf), [allItems]);
   const drByKey = useKnownDrs(drKeys);

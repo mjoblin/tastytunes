@@ -137,6 +137,36 @@ describe("a playlist load and the queue", () => {
     expect((await ops.playlistActivate("p1")).added).toBe(3);
   });
 
+  it("stops for whatever takes the queue after it, which waits for the entry on its way", async () => {
+    const { ops } = engine(socketFor("10.0.0.5"));
+    let over: Promise<unknown> = Promise.resolve();
+    afterAdd = () => {
+      if (added.length === 1) over = ops.overtake().then(() => actions.push("the album"));
+    };
+    const run = await ops.playlistActivate("p1");
+    await over;
+    expect(actions).toEqual(["REPLACE", "the album"]);
+    expect(run).toMatchObject({ added: 1, cancelled: true });
+    // with nothing loading there is nothing to wait for
+    await ops.overtake();
+  });
+
+  it("stops when another app replaces or clears the queue under it, and only then", async () => {
+    playlist.items = Array.from({ length: 8 }, (_, i) => item(`t${i}`));
+    const loading = (heard: (n: number) => number | null) => {
+      const { ops } = engine(socketFor("10.0.0.5"));
+      afterAdd = () => ops.heardLength(heard(added.length));
+      added.length = 0;
+      return ops.playlistActivate("p1");
+    };
+    // the old queue's length still, then its own, one track taken out on the way
+    expect((await loading((n) => (n === 1 ? 40 : n > 5 ? n - 1 : n))).cancelled).toBe(false);
+    // an album of two tracks in its place after the sixth
+    expect(await loading((n) => (n === 6 ? 2 : n))).toMatchObject({ added: 6, cancelled: true });
+    expect(await loading((n) => (n === 5 ? 0 : n))).toMatchObject({ added: 5, cancelled: true });
+    playlist.items = [item("one"), item("two"), item("three")];
+  });
+
   it("isn't marked played when it never reached the queue", async () => {
     const ops = new QueueOps({
       host: () => "10.0.0.5",

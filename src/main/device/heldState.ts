@@ -77,7 +77,7 @@ export function heldFrom(d: HeldInput): HeldState | null {
   // coax, the TV, a disc): the source is what comes back, with the last track for the card
   return {
     ...base,
-    kind: source?.class.startsWith("stream.") ? "service" : "input",
+    kind: source?.class?.startsWith("stream.") ? "service" : "input",
     title,
     artist: md?.artist ?? null,
     album: md?.album ?? null,

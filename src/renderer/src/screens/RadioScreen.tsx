@@ -356,7 +356,7 @@ export function RadioScreen(): React.JSX.Element {
       {/* Directory OFF: say so plainly rather than showing an empty screen that
           looks broken. Favorites still work — a favorited station carries its
           own stream URL and never needed the directory. */}
-      {!radioDirectory && cat == null ? (
+      {!radioDirectory && cat !== FAV_CAT ? (
         <EmptyState
           icon={RadioTower}
           title="Station lookups are off"
