@@ -227,10 +227,9 @@ export interface ToastData {
  * A toast's optional button, in two shapes on purpose.
  *
  * `screen` JUMPS to where the effect lives — the original doctrine, for an
- * effect you can't see from here. `undo` REVERSES what just happened, and is
- * the app's whole undo surface: the offer lives and dies with its toast, so
- * there is no invisible undo state and no stack to reason about. Replacing the
- * toast drops the offer, which is exactly the single-slot semantics we want.
+ * effect you can't see from here. `undo` REVERSES what just happened: the
+ * entry it left on the undo stack, which Cmd-Z runs too (lib/undoStep), so the
+ * step outlives its toast and is never taken twice.
  *
  * An undo toast also gets a longer window than a plain confirmation (ToastHost)
  * — reading a confirmation is passive, taking an offer is a decision.
@@ -241,9 +240,33 @@ export type ToastAction =
   | { label: string; undo: () => void; screen?: never; playlist?: never };
 let toastNonce = 0;
 let playStatsLoading = false;
-/** An undo's closure: it undoes, or refuses with the sentence the toast shows instead. */
-export type UndoRun = () => void | Promise<void> | { refused: string };
+/** An undo's closure: it undoes, or refuses with the sentence the toast shows instead (one that has
+ *  to ask first may refuse once it has, its sentence in place of "Undid"). */
+type Undone = void | { refused: string };
+export type UndoRun = () => Undone | Promise<Undone>;
+/** What an undo acts on, where that can go: `streamer`, something kept on the streamer (a preset),
+ *  so it goes when another is chosen; `queue`, its queue, so it goes with the queue too, once
+ *  another queue has taken its place. */
+export interface UndoScope {
+  queue?: boolean;
+  streamer?: boolean;
+}
 let undoNonce = 0;
+/** The undo stack without the steps whose thing is gone, the Edit menu told of the one now on top. */
+function stepsLeft<T extends { label: string }>(stack: T[], keep: (e: T) => boolean): T[] {
+  const left = stack.filter(keep);
+  if (left.length === stack.length) return stack;
+  void tt.undoLabelSet(left[left.length - 1]?.label ?? null);
+  return left;
+}
+/** Whether one queue took another's place: both have tracks, and not one entry in common. */
+const anotherQueue = (was: QueueList | null, now: QueueList | null): boolean => {
+  const before = new Set(was?.items?.flatMap((i) => (i.id != null ? [i.id] : [])));
+  const items = now?.items ?? [];
+  return (
+    before.size > 0 && items.length > 0 && !items.some((i) => i.id != null && before.has(i.id))
+  );
+};
 /** Monotonic id for search asks — see librarySearchTarget. */
 let librarySearchSeq = 0;
 /** Monotonic id for unified-search asks — see searchRequest. */
@@ -412,9 +435,7 @@ interface TTState {
    *  redo doubles the closure engineering; the shape allows adding it later.
    *  Entries are exact-inverse closures; the toast Undo buttons and Cmd-Z
    *  consume the SAME entries, so they can never double-restore. */
-  /** `queue`: the entry acts on the streamer's queue, so it goes when another streamer is chosen
-   *  (its ids and order mean nothing there). `run` may refuse, with the sentence shown instead. */
-  undoStack: Array<{ id: number; label: string; run: UndoRun; queue?: boolean }>;
+  undoStack: Array<{ id: number; label: string; run: UndoRun } & UndoScope>;
   /** The nav-rail row a live drag is hovering (drag-to-rail) — the Nav
    *  reads it for the drop highlight; null outside a drag. */
   navDropTarget: Screen | null;
@@ -529,7 +550,7 @@ interface TTState {
   /** Push an undoable action; returns the entry id for a toast button to
    *  target. `label` names the ORIGINAL action, Title Case ("Move 3
    *  Tracks") — the menu shows "Undo <label>", the toast "Undid <label>". */
-  pushUndo: (label: string, run: UndoRun, opts?: { queue?: boolean }) => number;
+  pushUndo: (label: string, run: UndoRun, scope?: UndoScope) => number;
   /** Run and consume one undo entry — the top for Cmd-Z, a specific id for
    *  a toast button. False when there is nothing (left) to undo. */
   runUndo: (id?: number) => boolean;
@@ -912,10 +933,10 @@ export const useStore = create<TTState>((set, get) => ({
   setNavDragActive: (active) => {
     if (get().navDragActive !== active) set({ navDragActive: active });
   },
-  pushUndo: (label, run, opts) => {
+  pushUndo: (label, run, scope) => {
     const id = ++undoNonce;
     // Cap ~20: an undo stack is a pocket, not an archive.
-    const undoStack = [...get().undoStack, { id, label, run, queue: opts?.queue }].slice(-20);
+    const undoStack = [...get().undoStack, { id, label, run, ...scope }].slice(-20);
     set({ undoStack });
     void tt.undoLabelSet(label);
     return id;
@@ -928,11 +949,12 @@ export const useStore = create<TTState>((set, get) => ({
     set({ undoStack });
     void tt.undoLabelSet(undoStack[undoStack.length - 1]?.label ?? null);
     const ran = entry.run();
-    if (ran != null && "refused" in ran) {
-      get().showToast({ kind: "error", text: ran.refused });
-      return true;
-    }
-    void ran;
+    const refused = (r: Undone): boolean => {
+      if (r) get().showToast({ kind: "error", text: r.refused });
+      return r != null;
+    };
+    if (ran instanceof Promise) void ran.then(refused, () => {});
+    else if (refused(ran)) return true;
     get().showToast({ kind: "success", text: `Undid ${entry.label}` });
     return true;
   },
@@ -1137,12 +1159,9 @@ export const useStore = create<TTState>((set, get) => ({
           const prevHost = s.stateHost;
           const nextHost = "host" in msg.state ? msg.state.host : null;
           if (msg.state.phase === "connecting" && prevHost != null && nextHost !== prevHost) {
-            // the queue's undo entries were the other streamer's
-            const undoStack = s.undoStack.filter((e) => !e.queue);
-            if (undoStack.length !== s.undoStack.length)
-              void tt.undoLabelSet(undoStack[undoStack.length - 1]?.label ?? null);
             return {
-              undoStack,
+              // the steps of its queue and its presets were the other streamer's
+              undoStack: stepsLeft(s.undoStack, (e) => !e.queue && !e.streamer),
               connection: msg.state,
               stateHost: nextHost,
               playState: null,
@@ -1209,7 +1228,15 @@ export const useStore = create<TTState>((set, get) => ({
         case "zoneState":
           return { zoneState: msg.data };
         case "queue":
-          return { queue: msg.data, effectivePlayId: settledPlayId(msg.data, s.playState) };
+          return {
+            queue: msg.data,
+            effectivePlayId: settledPlayId(msg.data, s.playState),
+            // another queue in its place (an album played, a playlist): its steps would put a track
+            // of the old one among the new
+            ...(anotherQueue(s.queue, msg.data)
+              ? { undoStack: stepsLeft(s.undoStack, (e) => !e.queue) }
+              : {}),
+          };
         case "presets":
           return { presets: msg.data };
         case "systemInfo":

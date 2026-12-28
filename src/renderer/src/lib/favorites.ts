@@ -15,24 +15,27 @@ import {
   type FavoriteMedia,
   type HeartItem,
   type PlaylistItem,
+  type SongCopies,
 } from "@shared/model";
 import { QueueDeclined, tt } from "@/api";
 import { useStore } from "@/store";
 import { cachedPools } from "@/hooks/useIndexPools";
 import { fromFavorite, fromNode, refToPlaylistItem } from "@/lib/mediaRef";
+import { addedAsStep } from "@/lib/queueEdits";
 
 // Renderer-side favorites helpers: whether a copy is hearted, toggling, and acting on a media
 // favorite (found in main, by its id or by its content).
 
-/** The other copies a heart is told apart from: the last pools snapshot this window read, by
- *  content (made once per snapshot). */
+/** The library's copies of a song or an album, which a heart is told apart from and a song's other
+ *  names are read from: the last pools snapshot this window read, by content (made once per
+ *  snapshot). */
 let peers: { pools: MediaIndexPools[]; of: ReturnType<typeof heartPeersFrom> } | null = null;
-function heartPeers(item: HeartItem): readonly MediaNode[] {
+export const libraryCopies: SongCopies = (item) => {
   const pools = cachedPools();
   if (!pools) return [];
   if (peers?.pools !== pools) peers = { pools, of: heartPeersFrom(pools) };
   return peers.of(item);
-}
+};
 
 /** The favorite this copy carries, if any (0.13.0: each copy its own heart; shared/model
  *  heartOf against the library's other copies). */
@@ -40,7 +43,7 @@ export function heartOfItem(
   item: HeartItem,
   favorites: readonly Favorite[] = useStore.getState().favorites,
 ): FavoriteMedia | null {
-  return heartOf(item, favorites, heartPeers(item));
+  return heartOf(item, favorites, libraryCopies(item));
 }
 
 /** Is this hearted: a station by its URL, a track or an album by its copy. Every surface's heart
@@ -79,7 +82,7 @@ const madeAgain = (made: Favorite, gone: Favorite): boolean =>
 
 /**
  * FAVORITES MADE OR TAKEN AWAY, AS ONE STEP OF UNDO: every heart in the window comes here (lint
- * favorite-step), or Undo would take back the step before it. The way back is no second press of the
+ * undo-step), or Undo would take back the step before it. The way back is no second press of the
  * heart, which made a NEW favorite, at the top of the list and without where the library keeps it, and
  * made one of what was already gone: a favorite taken away comes back as it was, and one made is taken
  * away. Hearted or taken away elsewhere in the meantime (a second screen), it stands as undoing leaves it.
@@ -169,8 +172,18 @@ export type FavoriteOutcome = FavoriteActed | { result: "declined" };
 /** A media favorite found and acted on: main's one way (main/media/favoriteAct), its failures
  *  answered rather than thrown, so a caller says each once. */
 export async function favoriteAct(fav: FavoriteMedia, act: FavoriteAct): Promise<FavoriteOutcome> {
+  const ask = (): Promise<FavoriteActed> => tt.favoriteAct(fav, act);
   try {
-    return await tt.favoriteAct(fav, act);
+    // added to the queue, it is a step of undo as any other add is
+    if (act.kind === "queue" && (act.action === "PLAY_NEXT" || act.action === "APPEND"))
+      return await addedAsStep(
+        ask,
+        act.action,
+        1,
+        { title: fav.title, container: fav.kind === "album" },
+        (at) => "objectId" in at,
+      );
+    return await ask();
   } catch (e) {
     return { result: e instanceof QueueDeclined ? "declined" : "no-server" };
   }

@@ -12,7 +12,7 @@ import { artSrc } from "@/lib/artSrc";
 import { PICKED_ART } from "@shared/artUrl";
 import {
   coverOffers,
-  refreshArtistPicture,
+  chooseArtistPicture,
   useArtistChoice,
   type CoverOffer,
 } from "@/lib/artistPictures";
@@ -260,11 +260,9 @@ export function ArtistPictureDialog({
       setSaving(false);
       setNotice("Couldn’t use that picture.");
     };
-    void tt
-      .setArtistChoice(name, pick.choice)
+    void chooseArtistPicture(name, pick.choice)
       .then((kept) => {
         if (!kept) return failed();
-        refreshArtistPicture(name);
         onClose();
       })
       .catch(failed);

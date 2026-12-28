@@ -8,6 +8,8 @@
 //   allow     path regexes where the selector may match (the rule's home)
 //
 // Paths are repo-relative POSIX paths, tested as regexes.
+import { API, COMMANDS, HOMES, KEPT_IN_SETTINGS } from "./edits.mjs";
+
 const R = "src/renderer/src/";
 const strings = (re) =>
   `:matches(Literal[value=${re}], TemplateElement[value.raw=${re}], JSXText[value=${re}])`;
@@ -183,12 +185,12 @@ export const ONE_HOME = [
     // a write that didn't land, in one place
     id: "library-guarded-write",
     selector:
-      "CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/]:not(CallExpression[callee.name='libraryWrite'] *)",
+      ":matches(CallExpression[callee.property.name='mediaAlbumPlay'], CallExpression[callee.name='addToQueue']):not(CallExpression[callee.name='libraryWrite'] *)",
     files: [String.raw`^src/renderer/src/components/(library|search)/`],
     message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
     bad: {
       file: `${R}components/library/useLibraryPlay.ts`,
-      code: "const act = () => queueWrite(() => tt.mediaQueueAdd(udn, id, 'APPEND'));",
+      code: "const act = () => queueWrite(() => addToQueue([target], 'APPEND', {}));",
     },
   },
   {
@@ -350,7 +352,7 @@ export const ONE_HOME = [
     message: "Queue writes go through the tt wrapper, and never queue a parentId",
     bad: {
       file: `${R}screens/LibraryScreen.tsx`,
-      code: "void window.tastytunes.mediaQueueAdd(x);",
+      code: "void window.tastytunes.mediaAlbumPlay(x);",
     },
   },
   {
@@ -890,16 +892,22 @@ export const ONE_HOME = [
     },
   },
   {
-    id: "favorite-step",
-    was: "none (0.20.0: hearts that skipped the undo stack, so Undo took back the step before them)",
-    selector: "CallExpression[callee.property.name=/^favorite(Add|Remove)$/]",
+    id: "undo-step",
+    was: "none (0.20.0: hearts, single adds to the queue, renames and a preset's move left no step of undo, so Undo took back the one before them)",
+    selector: [
+      `CallExpression[callee.property.name=/^(${API.STEPS.join("|")})$/]`,
+      `Property[key.name="type"][value.value=/^(${COMMANDS.STEPS.join("|")})$/]`,
+      `CallExpression[callee.name=/^save/] > ObjectExpression > Property[key.name=/^(${KEPT_IN_SETTINGS.join("|")})$/]`,
+      `CallExpression[callee.property.name="saveSettings"] > ObjectExpression > Property[key.name=/^(${KEPT_IN_SETTINGS.join("|")})$/]`,
+    ].join(", "),
     files: [`^${R}`],
-    allow: ["lib/favorites\\.ts$"],
+    // api.ts is the wrapper every call goes through
+    allow: [...HOMES.map((home) => `^${R}lib/${home}\\.ts$`), "/api\\.ts$"],
     message:
-      "A favorite is made or taken away through lib/favorites (toggleFavorite, changeFavorites), which puts it on the undo stack",
+      "An edit of something kept goes through its home in lib/ (lint/edits.mjs lists them), which puts it on the undo stack",
     bad: {
-      file: "src/renderer/src/screens/FavoritesScreen.tsx",
-      code: "void tt.favoriteRemove(favoriteKey(f));",
+      file: "src/renderer/src/screens/PlaylistsScreen.tsx",
+      code: "void tt.playlistRename(selected.id, name);",
     },
   },
   {

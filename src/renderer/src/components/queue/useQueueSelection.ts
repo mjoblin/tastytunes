@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { useRowSelection } from "@/components/library/useRowSelection";
 import type { QueueListItem } from "@shared/smoip";
-import { type ContentRef } from "@shared/model";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { isFavorited, setFavorites } from "@/lib/favorites";
 import { fromQueueItem, refToFavorite } from "@/lib/mediaRef";
 import { onScreenKey } from "@/lib/keyboardOwner";
+import { takeFromQueue, type QueueMotion } from "@/lib/queueEdits";
 import { trackCount } from "@/lib/releaseFacts";
 
 // The Queue's SELECTION, lifted out of QueueScreen (2026-09-13, after the drag
@@ -34,20 +33,11 @@ export function useQueueSelection(d: {
   scrollElRef: { current: HTMLDivElement | null };
   /** The drag hook's live flag: an Escape that cancels a drag must not also clear the selection. */
   dragLiveRef: { current: boolean };
-  snapQueueRows(): void;
-  restoreToQueue(ref: ContentRef, position: number): Promise<void>;
+  /** How the screen draws an edit (lib/queueEdits). */
+  motion: QueueMotion;
   late: { current: SelectionLate };
 }) {
-  const {
-    items,
-    allItems,
-    favorites,
-    scrollElRef,
-    dragLiveRef,
-    snapQueueRows,
-    restoreToQueue,
-    late,
-  } = d;
+  const { items, allItems, favorites, scrollElRef, dragLiveRef, motion, late } = d;
   // the row grammar over the visible queue ids (a row without an id is not a
   // row you can pick); the drag's live flag holds Escape for the drag
   const keys = useMemo(() => items.flatMap((it) => (it.id != null ? [it.id] : [])), [items]);
@@ -81,45 +71,16 @@ export function useQueueSelection(d: {
   };
   const removeSelected = useCallback((): void => {
     const chosen = items.filter((it) => it.id != null && selected.has(it.id));
-    const saved = chosen.flatMap((i) => {
-      const title = i.metadata?.title;
-      return title
-        ? [
-            {
-              content: {
-                title,
-                artist: i.metadata?.artist ?? null,
-                album: i.metadata?.album ?? null,
-              },
-              position: i.position ?? 0,
-            },
-          ]
-        : [];
-    });
-    snapQueueRows();
-    for (const i of chosen) void tt.command({ type: "queueDelete", id: i.id as number });
     setSelected(new Set());
-    // ONE closure, two entry points (the toast button and Cmd-Z consume the
-    // same stack entry, so they can never double-restore). Sequential,
-    // ascending positions — parallel restores raced each other's inserts and
-    // resolves; each restore arms the FLIP so neighbors part with motion.
-    const undoId = useStore.getState().pushUndo(
-      chosen.length === 1 ? "Remove Track" : `Remove ${chosen.length} Tracks`,
-      async () => {
-        for (const s of saved) {
-          snapQueueRows();
-          await restoreToQueue(s.content, s.position);
-        }
+    takeFromQueue(
+      chosen,
+      {
+        label: chosen.length === 1 ? "Remove Track" : `Remove ${chosen.length} Tracks`,
+        said: `Removed ${trackCount(chosen.length)}`,
       },
-      { queue: true },
+      motion,
     );
-    useStore.getState().showToast({
-      kind: "success",
-      text: `Removed ${trackCount(chosen.length)}`,
-      action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
-    });
-    // the two helpers are the screen's module functions, stable, named for the linter
-  }, [items, selected, setSelected, restoreToQueue, snapQueueRows]);
+  }, [items, selected, setSelected, motion]);
   // Delete/Backspace is Remove from queue while a selection stands — the
   // Finder/Spotify key (⌘A and Escape are the grammar's, in useRowSelection).
   // Never inside a text box.

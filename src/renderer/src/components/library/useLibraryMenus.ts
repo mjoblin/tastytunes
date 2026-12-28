@@ -16,7 +16,7 @@ import { analyzeAlbum, analyzeTracks, USB_ANALYSIS_HINT } from "@/lib/audioAnaly
 import { fmtCount } from "@/lib/format";
 import { trackCount } from "@/lib/releaseFacts";
 import { openInfoInList } from "@/lib/infoSteps";
-import { pushCreatePlaylistUndo } from "@/lib/playlists";
+import { createPlaylist } from "@/lib/playlists";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
 import type { MediaMenuItem } from "@/lib/mediaMenus";
 import { itemFromNode } from "@/components/overlays/AddToPlaylistPanel";
@@ -272,8 +272,7 @@ export function useLibraryMenus(d: {
     });
     if (items.length === 0) return;
     try {
-      const created = await tt.playlistCreate(name, items);
-      pushCreatePlaylistUndo(created);
+      const created = await createPlaylist(name, items);
       showToast({
         kind: "success",
         text: `Saved ${trackCount(items.length)} as “${created.name}”`,

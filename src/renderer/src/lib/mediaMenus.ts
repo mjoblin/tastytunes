@@ -6,7 +6,7 @@ import { radioSongOf } from "@/lib/radioCover";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { albumNodeOf, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
-import { artistChoiceNow, resetArtistPicture, type CoverOffer } from "@/lib/artistPictures";
+import { artistChoiceNow, chooseArtistPicture, type CoverOffer } from "@/lib/artistPictures";
 
 /**
  * THE menu contents for a piece of media — what RowMenu did for the menu
@@ -268,7 +268,7 @@ export function artistPictureItems(name: string, covers?: readonly CoverOffer[])
       ? [
           {
             label: chosen.photoAfter ? "Reset to the Wikipedia photo" : "Reset the picture",
-            run: () => resetArtistPicture(name),
+            run: () => void chooseArtistPicture(name, null).catch(() => {}),
           },
         ]
       : []),

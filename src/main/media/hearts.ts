@@ -11,6 +11,7 @@ import {
   type HeartItem,
   type MediaIndexPools,
   type MediaNode,
+  type SongCopies,
   type TrackInfoQuery,
 } from "@shared/model";
 import { getFavorites } from "../data/favorites";
@@ -24,17 +25,15 @@ import { poolsKept, status } from "./mediaIndex";
 
 /** The library's copies by content, made once for each reading of the indexes. */
 let peers: { pools: MediaIndexPools[]; of: ReturnType<typeof heartPeersFrom> } | null = null;
-function peersOf(
-  item: Pick<HeartItem, "kind" | "title" | "artist" | "album">,
-): readonly MediaNode[] {
+export const libraryCopies: SongCopies = (item) => {
   const pools = poolsKept();
   if (peers?.pools !== pools) peers = { pools, of: heartPeersFrom(pools) };
   return peers.of(item);
-}
+};
 
 /** The favorite this copy carries, or null. */
 export const carriedHeart = (item: HeartItem): FavoriteMedia | null =>
-  heartOf(item, getFavorites(), peersOf(item));
+  heartOf(item, getFavorites(), libraryCopies(item));
 
 /** An album or a track of the library, by its server and its id there; null for one it hasn't. */
 export function libraryNode(kind: "album" | "track", server: string, id: string): MediaNode | null {
@@ -54,7 +53,7 @@ export function libraryHearts(): readonly string[] {
     const keys = new Set<string>();
     for (const f of favorites) {
       if (f.kind === "station") continue;
-      for (const n of peersOf(f))
+      for (const n of libraryCopies(f))
         if (n.serverUdn && carriedHeart(nodeFavorite(n)))
           keys.add(libraryHeartKey(n.serverUdn, n.id));
     }

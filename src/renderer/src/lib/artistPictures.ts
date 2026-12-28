@@ -1,9 +1,10 @@
 import { useEffect, useSyncExternalStore, useState } from "react";
-import type { ChosenPicture, MediaNode } from "@shared/model";
+import type { ArtistChoice, ChosenPicture, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useReadyIndexSig } from "@/hooks/useIndexPools";
 import { Lru } from "@/lib/lru";
+import { undoable } from "@/lib/undoStep";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -172,12 +173,23 @@ export function useArtistChoice(name: string): ChosenPicture | null | undefined 
   return useStore((s) => (s.artistChoices ? (s.artistChoices[k] ?? null) : undefined));
 }
 
-/** Clear an artist's chosen picture: the usual one comes back. */
-export function resetArtistPicture(name: string): void {
-  void tt
-    .setArtistChoice(name, null)
-    .then(() => refreshArtistPicture(name))
-    .catch(() => {});
+/** An artist's picture chosen, or cleared (null) for the usual one, as a step of undo (lint
+ *  undo-step); false when main doesn't keep it. Main has what was there before, for the way back. */
+export async function chooseArtistPicture(
+  name: string,
+  choice: ArtistChoice | null,
+): Promise<boolean> {
+  if (!(await tt.setArtistChoice(name, choice))) return false;
+  refreshArtistPicture(name);
+  undoable(
+    choice ? `Choose a Picture of “${name}”` : `Reset the Picture of “${name}”`,
+    async () => {
+      if (!(await tt.takeArtistChoiceBack(name).catch(() => false)))
+        return { refused: "Couldn't put the picture back." };
+      refreshArtistPicture(name);
+    },
+  );
+  return true;
 }
 
 /** The picture for an artist row or card: a known photo, else an album cover, else null. */

@@ -178,9 +178,30 @@ export function choiceKeys(): string[] {
 export function setChoice(name: string, choice: ArtistChoice | null): void {
   const k = nameKey(name);
   if (!k) return;
+  replaced.push({ key: k, was: store.get()[k] ?? null });
+  replaced.splice(0, replaced.length - REPLACED_KEPT);
+  keep(k, choice && { ...own(choice), at: Date.now() });
+}
+
+/** WHAT EACH CHOICE MADE THIS SESSION TOOK THE PLACE OF, the newest last, for its undo: the choice as
+ *  it was kept, its copy and all, which no window could send back (a photo is chosen only while the
+ *  chooser offers it). As many as the window's undo stack holds. */
+const REPLACED_KEPT = 20;
+const replaced: Array<{ key: string; was: Stored | null }> = [];
+
+/** An artist's last choice taken back, for the one before it (or none); false with none to take. */
+export function takeChoiceBack(name: string): boolean {
+  const at = replaced.findLastIndex((r) => r.key === nameKey(name));
+  if (at < 0) return false;
+  const [{ key, was }] = replaced.splice(at, 1);
+  keep(key, was);
+  return true;
+}
+
+function keep(key: string, choice: Stored | null): void {
   const next = { ...store.get() };
-  if (choice) next[k] = { ...own(choice), at: Date.now() };
-  else delete next[k];
+  if (choice) next[key] = choice;
+  else delete next[key];
   store.set(next);
   sweepPicked(next);
 }
@@ -211,8 +232,10 @@ function sweepPicked(choices: Record<string, Stored>): void {
   // so may a later version's field on a choice this version reads
   if (laterFields) return;
   if (!store.readWhole() || Object.keys(carried).length > 0) return;
+  // a choice that may yet be taken back keeps its picture
+  const named = [...Object.values(choices), ...replaced.flatMap((r) => r.was ?? [])];
   const used = new Set(
-    Object.values(choices).flatMap((c) => (c.kind === "file" ? [c.file] : c.copy ? [c.copy] : [])),
+    named.flatMap((c) => (c.kind === "file" ? [c.file] : c.copy ? [c.copy] : [])),
   );
   let files: string[];
   try {

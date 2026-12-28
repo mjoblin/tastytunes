@@ -42,6 +42,7 @@ import {
   pickPictureFile,
   resolveChoice,
   setChoice,
+  takeChoiceBack,
 } from "../data/artistChoices";
 import {
   creditArtist,
@@ -203,22 +204,8 @@ export function registerLookupsIpc(): void {
   handle(IPC.pickArtistPictureFile, (e) =>
     pickPictureFile(BrowserWindow.fromWebContents(e.sender)),
   );
-  // a window chooses what the app offered: one of the article's images, an album's cover (found
-  // again by its album later: resolveChoice), or a file the app copied in; false when it was not
-  // one of those
-  handle(IPC.setArtistChoice, async (_e, name: unknown, choice: unknown) => {
-    if (typeof name !== "string" || !name.trim() || name.length > 500) return false;
-    if (choice === null) {
-      setChoice(name, null);
-      broadcastArtistPicture(name);
-      return true;
-    }
-    if (!isArtistChoice(choice)) return false;
-    if (choice.kind === "image") {
-      if (!getSettings().artistInfo) return false;
-      if (!(await offeredImages(name)).includes(choice.url)) return false;
-    }
-    setChoice(name, choice);
+  /** An artist's choice changed, said to every window and screen. */
+  const drawChoice = (name: string): void => {
     broadcastArtistPicture(name);
     // the copy it draws from, kept in the background: the address draws until it is there, and
     // every window and screen hears again once it is (its address changes)
@@ -229,6 +216,29 @@ export function registerLookupsIpc(): void {
     }).then((kept) => {
       if (kept) broadcastArtistPicture(name);
     });
+  };
+  // a window chooses what the app offered: one of the article's images, an album's cover (found
+  // again by its album later: resolveChoice), or a file the app copied in; false when it was not
+  // one of those
+  handle(IPC.setArtistChoice, async (_e, name: unknown, choice: unknown) => {
+    if (typeof name !== "string" || !name.trim() || name.length > 500) return false;
+    if (choice === null) {
+      setChoice(name, null);
+      drawChoice(name);
+      return true;
+    }
+    if (!isArtistChoice(choice)) return false;
+    if (choice.kind === "image") {
+      if (!getSettings().artistInfo) return false;
+      if (!(await offeredImages(name)).includes(choice.url)) return false;
+    }
+    setChoice(name, choice);
+    drawChoice(name);
+    return true;
+  });
+  handle(IPC.takeArtistChoiceBack, (_e, name: unknown) => {
+    if (typeof name !== "string" || !takeChoiceBack(name)) return false;
+    drawChoice(name);
     return true;
   });
   // the artist page's facts line: the lens's counts, from the ready indexes

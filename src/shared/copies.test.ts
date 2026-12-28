@@ -13,6 +13,8 @@ import {
   favoriteIsPlaying,
   favoriteKey,
   heartOf,
+  heartPeersFrom,
+  queuedFavorite,
   copyStat,
   emptyPlayStats,
   foldPlayEvent,
@@ -319,6 +321,44 @@ describe("heartOf: the heart a copy carries", () => {
     expect(heartOf({ ...playing, artUrl: us.artUrl }, [onJp], [usTrack, jpTrack])).toBeNull();
   });
 
+  it("is one heart whichever of its names says who made the song", () => {
+    const onComp = (id: string, title: string, artist: string, durationSecs: number): MediaNode =>
+      node({ id, title, artist, albumArtist: "Various Artists", album: "Kiwi Mix", durationSecs });
+    const rough = onComp("r", "Intro", "Rough", 200);
+    const citizen = onComp("c", "Intro", "Citizen", 240);
+    const duet = node({
+      id: "d",
+      title: "Crush",
+      artist: "Duo; Guest",
+      artists: ["Duo", "Guest"],
+      albumArtist: "Duo",
+      album: "Memories",
+      durationSecs: 337,
+    });
+    const copies = heartPeersFrom([{ albums: [], tracks: [rough, citizen, duet] }]);
+    const lit = (n: { title: string; artist: string | null }, of: FavoriteMedia): boolean =>
+      heartOf(
+        n as Parameters<typeof heartOf>[0],
+        [of],
+        copies(n as Parameters<typeof copies>[0]),
+      ) != null;
+    const saved = (n: MediaNode): FavoriteMedia =>
+      heart({ ...asItem(n), kind: "track", serverUdn: "uuid:nas", copy: `uuid:nas|${n.id}` });
+    // the streamer's own words for each: the album's artist, no server, its picture's address
+    const queued = (n: MediaNode) => ({ ...asItem(n), artist: n.albumArtist!, serverUdn: null });
+
+    // hearted in the library, met in the queue; its namesake beside it on the album isn't it
+    expect(lit(queued(citizen), saved(citizen))).toBe(true);
+    expect(lit(queued(rough), saved(citizen))).toBe(false);
+    expect(lit(queued(duet), saved(duet))).toBe(true);
+    // hearted in the queue, met in the library
+    const fromQueue = heart({ ...queued(citizen), kind: "track", copy: "t5" });
+    expect(lit(asItem(citizen), fromQueue)).toBe(true);
+    expect(lit(asItem(rough), fromQueue)).toBe(false);
+    // no library read: only its own name
+    expect(heartOf(queued(citizen), [saved(citizen)])).toBeNull();
+  });
+
   it("marks a new heart by its server and item, else by when it was made", () => {
     expect(copyMarkOf({ serverUdn: "uuid:nas", objectId: "us" }, 5)).toBe("uuid:nas|us");
     expect(copyMarkOf({ serverUdn: null, objectId: null }, 5)).toBe("t5");
@@ -464,5 +504,25 @@ describe("whether a favorite is what plays", () => {
     expect(favoriteIsPlaying(track, playing(md), true)).toBe(true);
     expect(favoriteIsPlaying(album, playing(md), false)).toBe(false);
     expect(favoriteIsPlaying(album, playing({ ...md, artist: "Someone Else" }), true)).toBe(false);
+  });
+
+  it("lights and finds a compilation's song whichever of its names is said", () => {
+    const mix = node({
+      title: "Godzone",
+      artist: "Citizen",
+      albumArtist: "Various Artists",
+      album: "Kiwi Mix",
+    });
+    const copies = heartPeersFrom([{ albums: [], tracks: [mix] }]);
+    const song: Favorite = { ...track, title: "Godzone", artist: "Citizen", album: "Kiwi Mix" };
+    const whole: Favorite = { ...album, title: "Kiwi Mix", artist: "Various Artists" };
+    const said = (artist: string) => ({ title: "Godzone", artist, album: "Kiwi Mix" });
+    for (const artist of ["Various Artists", "Citizen"])
+      for (const f of [song, whole])
+        expect(favoriteIsPlaying(f, playing(said(artist)), true, copies)).toBe(true);
+    expect(favoriteIsPlaying(song, playing(said("Rough")), true, copies)).toBe(false);
+    const queue = [{ id: 7, metadata: said("Various Artists") }];
+    expect(queuedFavorite(song, queue, null, copies)?.id).toBe(7);
+    expect(queuedFavorite(song, queue, null)).toBeNull();
   });
 });

@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { ListOrdered, Plus } from "lucide-react";
 import { type PlaylistItem, playlistFullSentence } from "@shared/model";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Field } from "@/components/controls/Field";
 import { cx, fmtDuration, matchesFilter } from "@/lib/format";
 import { trackCount } from "@/lib/releaseFacts";
-import { pushAddToPlaylistUndo, pushCreatePlaylistUndo } from "@/lib/playlists";
+import { addToPlaylist, createPlaylist } from "@/lib/playlists";
 import { PopoverCard } from "@/components/chrome/Overlay";
 
 /**
@@ -65,9 +64,7 @@ export function AddToPlaylistPanel({
         onClose();
         return;
       }
-      await tt.playlistAppend(id, items);
-      // its undo takes out what this add appended, keeping any edit made since (lib/playlists)
-      pushAddToPlaylistUndo(id, name, items);
+      await addToPlaylist({ id, name }, items);
       done(items.length, { id, name });
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't add to the playlist" });
@@ -89,11 +86,7 @@ export function AddToPlaylistPanel({
       }
       // Toast the STORED name — a collision uniquifies it ("Jazz (2)"), and
       // the toast naming a playlist that isn't the one just made reads as a bug.
-      const created = await tt.playlistCreate(name, items);
-      // Creation's inverse is a delete, while the playlist is as it was made (lib/playlists).
-      // Undo closures never push entries of their own (that would be redo by the back door,
-      // and redo is out of scope by design).
-      pushCreatePlaylistUndo(created);
+      const created = await createPlaylist(name, items);
       done(items.length, created);
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't create the playlist" });

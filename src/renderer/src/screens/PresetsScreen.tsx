@@ -22,6 +22,7 @@ import { presetVolumeHolds, presetVolumeKey } from "@shared/model";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { movePreset } from "@/lib/presetEdits";
 import { useLitPresets } from "@/hooks/useLitPresets";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
@@ -202,7 +203,7 @@ export function PresetsScreen(): React.JSX.Element {
   const onDragEnd = (event: DragEndEvent): void => {
     const { active, over } = event;
     if (!over || active.id === over.id) return;
-    movePreset(
+    moveItem(
       items.findIndex((p) => p.id === active.id),
       items.findIndex((p) => p.id === over.id),
     );
@@ -216,17 +217,25 @@ export function PresetsScreen(): React.JSX.Element {
   const moveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => setMovePreview(null), [presets]);
   /** One preset moved, by drag or by keyboard, and shown where it went until the streamer's new
-   *  list arrives, which takes it seconds: dropped by mouse, it had run back and then jumped. */
-  const movePreset = (from: number, to: number): void => {
-    const a = items[from]?.id;
-    const b = items[to]?.id;
-    if (a == null || b == null) return setMovePreview(null);
-    setMovePreview({ from, to });
-    void tt.command({ type: "presetMove", from: a, to: b });
+   *  list arrives, which takes it seconds: dropped by mouse, it had run back and then jumped. Its
+   *  undo the same. */
+  const showMoved = (from: number, to: number): void => {
+    const at = (slot: number): number => itemsNow.current.findIndex((p) => p.id === slot);
+    const [a, b] = [at(from), at(to)];
+    if (a < 0 || b < 0) return;
+    setMovePreview({ from: a, to: b });
     // a streamer that never answers doesn't leave the preview standing
     clearTimeout(moveTimer.current);
     moveTimer.current = setTimeout(() => setMovePreview(null), MOVE_STANDS_MS);
   };
+  const moveItem = (from: number, to: number): void => {
+    const b = items[to]?.id;
+    if (items[from]?.id == null || b == null) return setMovePreview(null);
+    movePreset(items[from], b, showMoved);
+  };
+  // read when a move is undone, by then another list
+  const itemsNow = useRef(items);
+  itemsNow.current = items;
   const shownItems = movePreview ? arrayMove(items, movePreview.from, movePreview.to) : items;
   const cardGridRef = useRef<HTMLDivElement | null>(null);
   const keys = useListKeys({
@@ -242,7 +251,7 @@ export function PresetsScreen(): React.JSX.Element {
       ? undefined
       : {
           preview: (from, to) => setMovePreview({ from, to }),
-          commit: movePreset,
+          commit: moveItem,
           cancel: () => setMovePreview(null),
         },
   });

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { Loader2, MoreHorizontal, Play, Volume2 } from "lucide-react";
 import { type PresetItem } from "@shared/smoip";
-import { tt } from "@/api";
+import { renamePreset } from "@/lib/presetEdits";
 import { Eqbars } from "@/components/media/Eqbars";
 import { lockVertical, ROW_MOTION, sortableStyle } from "@/lib/dnd";
 import { CARD_GLYPH_STROKE, MEDIA_ART_FALLBACK } from "@/components/media/MediaArt";
@@ -45,8 +45,7 @@ function PresetNameEdit({
     if (done.current) return;
     done.current = true;
     const name = ref.current?.value.trim() ?? "";
-    if (save && name && name !== preset.name && preset.id != null)
-      void tt.command({ type: "presetRename", slot: preset.id, name });
+    if (save && name) renamePreset(preset, name);
     onDone();
   };
   return (

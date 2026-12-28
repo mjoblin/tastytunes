@@ -1,8 +1,15 @@
-import { COPY_SECS_SLACK, savedSlotFacts, type MediaNode } from "@shared/model";
+import {
+  COPY_SECS_SLACK,
+  savedSlotFacts,
+  type MediaItemAction,
+  type MediaNode,
+} from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { queueWrite, tt } from "@/api";
 import { useStore } from "@/store";
+import { nameSavedPreset } from "@/lib/presetEdits";
 import { queueRowFor } from "@/lib/queueJump";
+import { addToQueue, type QueueTarget } from "@/lib/queueEdits";
 import { refToContentRef, type MediaRef } from "@/lib/mediaRef";
 import { awayNotFound } from "@/lib/libraryAway";
 
@@ -153,13 +160,19 @@ function notFound(ref: MediaRef): string {
     : `Couldn't find “${ref.title}” on any server`;
 }
 
+/** A ref's write to the queue where it was found, a step of undo where it adds (lib/queueEdits). */
+const addRef = (ref: MediaRef, at: QueueTarget, action: MediaItemAction): Promise<void> =>
+  addToQueue([at], action, { title: ref.title, container: ref.kind !== "track" });
+
 async function playRefNowOnce(ref: MediaRef): Promise<boolean> {
   const showToast = useStore.getState().showToast;
   const { serverUdn: hintUdn, objectId: hintId } = ref;
   if (hintUdn && hintId) {
     // the hint first: a failure is a rotted hint and the content resolve
     // follows; a decline at the large-queue ask is the user's answer
-    const outcome = await queueWrite(() => tt.mediaQueueAdd(hintUdn, hintId, "PLAY_NOW"));
+    const outcome = await queueWrite(() =>
+      addRef(ref, { serverUdn: hintUdn, objectId: hintId }, "PLAY_NOW"),
+    );
     if (outcome !== "failed") return outcome === "ok";
   }
   const found = await tt.contentResolve(refToContentRef(ref)).catch(() => null);
@@ -167,9 +180,7 @@ async function playRefNowOnce(ref: MediaRef): Promise<boolean> {
     showToast({ kind: "error", text: notFound(ref) });
     return false;
   }
-  const outcome = await queueWrite(() =>
-    tt.mediaQueueAdd(found.serverUdn, found.objectId, "PLAY_NOW"),
-  );
+  const outcome = await queueWrite(() => addRef(ref, found, "PLAY_NOW"));
   if (outcome === "failed") showToast({ kind: "error", text: `Couldn't play “${ref.title}”` });
   return outcome === "ok";
 }
@@ -184,7 +195,9 @@ export async function queueRef(
   const { serverUdn: hintUdn, objectId: hintId } = ref;
   if (hintUdn && hintId) {
     // the hint first, as playRefNow
-    const outcome = await queueWrite(() => tt.mediaQueueAdd(hintUdn, hintId, action));
+    const outcome = await queueWrite(() =>
+      addRef(ref, { serverUdn: hintUdn, objectId: hintId }, action),
+    );
     if (outcome !== "failed") return outcome === "ok";
   }
   const found = await tt.contentResolve(refToContentRef(ref)).catch(() => null);
@@ -192,7 +205,7 @@ export async function queueRef(
     showToast({ kind: "error", text: notFound(ref) });
     return false;
   }
-  const outcome = await queueWrite(() => tt.mediaQueueAdd(found.serverUdn, found.objectId, action));
+  const outcome = await queueWrite(() => addRef(ref, found, action));
   if (outcome === "failed") showToast({ kind: "error", text: `Couldn't queue “${ref.title}”` });
   return outcome === "ok";
 }
@@ -304,7 +317,7 @@ export async function recordPresetSaved(
   slot: number,
   name: string | null,
 ): Promise<void> {
-  if (name) await tt.command({ type: "presetRename", slot, name });
+  if (name) await nameSavedPreset(slot, name);
   const s = useStore.getState();
   void s.saveSettings(savedSlotFacts(s.systemInfo?.udn, slot, { artist: ref.artist }, s.settings));
   s.showToast({

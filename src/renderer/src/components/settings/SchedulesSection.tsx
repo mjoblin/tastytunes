@@ -9,6 +9,7 @@ import { isAnotherStreamer } from "@shared/streamerHost";
 import { streamerPatch, streamersToName, type NamedStreamer } from "@/lib/scheduleStreamers";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { addSchedule, changeSchedule, deleteSchedule } from "@/lib/schedules";
 import { Field } from "@/components/controls/Field";
 import { cx } from "@/lib/format";
 import { Switch } from "@/components/controls/Switch";
@@ -92,64 +93,13 @@ function describeSchedule(s: Schedule): string {
  * day-of-week chips, wake/standby, and (for wake) optional preset + volume.
  * Executed by the main process; honest caveat up top about app-must-be-running.
  */
-export function SchedulesSection({ settings, save }: SectionProps): React.JSX.Element {
+export function SchedulesSection({ settings }: SectionProps): React.JSX.Element {
   const presets = useStore((s) => s.presets?.presets ?? null);
   // A HOME WITH MORE THAN ONE STREAMER (0.20.0): each schedule says which it acts on
   const windowUdn = useStore((s) => s.systemInfo?.udn ?? null);
   const { listed } = useStreamerList({ includeKnown: true });
-  const showToast = useStore((s) => s.showToast);
   const missed = useStore((s) => s.missedSchedule);
   const schedules = settings.schedules;
-
-  const update = (id: string, patch: Partial<Schedule>): void => {
-    void save({ schedules: schedules.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
-  };
-  /**
-   * Deleting a schedule was instant with nothing behind it — one click and a
-   * standing instruction to your hi-fi was gone, with no way to see what it
-   * had been. Still instant (it's one small item, and a confirm on every
-   * delete is the trade we've decided against), now with the offer behind it.
-   */
-  const remove = (id: string): void => {
-    const index = schedules.findIndex((s) => s.id === id);
-    const removed = schedules[index];
-    if (!removed) return;
-    void save({ schedules: schedules.filter((s) => s.id !== id) });
-    const undoId = useStore
-      .getState()
-      .pushUndo(
-        `Delete the ${removed.time} ${removed.action === "on" ? "Wake" : "Standby"} Schedule`,
-        () => restore(index, removed),
-      );
-    showToast({
-      kind: "success",
-      text: `Deleted the ${removed.time} ${removed.action === "on" ? "wake" : "standby"} schedule`,
-      action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
-    });
-  };
-
-  /** Splice it back where it was, into the list AS IT IS NOW — undoing must not
-   *  discard a schedule added or edited while the offer was up. */
-  const restore = (index: number, sched: Schedule): void => {
-    const live = useStore.getState().settings.schedules;
-    if (live.some((s) => s.id === sched.id)) return;
-    const next = [...live];
-    next.splice(Math.min(index, next.length), 0, sched);
-    void save({ schedules: next });
-  };
-  const add = (): void => {
-    const sched: Schedule = {
-      id: Math.random().toString(36).slice(2, 10),
-      // Off until armed — adding a card must never schedule anything by itself.
-      enabled: false,
-      time: "07:30",
-      days: [1, 2, 3, 4, 5],
-      action: "on",
-      presetId: null,
-      volumePercent: null,
-    };
-    void save({ schedules: [...schedules, sched] });
-  };
 
   return (
     <section className="space-y-3">
@@ -175,22 +125,22 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
               key={s.id}
               defaultValue={s.time}
               onChange={(e) => {
-                if (e.target.value) update(s.id, { time: e.target.value });
+                if (e.target.value) changeSchedule(s.id, { time: e.target.value });
               }}
               className="px-2.5 py-1.5 text-[14px] font-mono"
             />
             <Segmented<Schedule["action"]>
               value={s.action}
-              onChange={(action) => update(s.id, { action })}
+              onChange={(action) => changeSchedule(s.id, { action })}
               options={[
                 { value: "on", label: "Wake" },
                 { value: "standby", label: "Standby" },
               ]}
             />
             <div className="flex-1" />
-            <Switch checked={s.enabled} onChange={(enabled) => update(s.id, { enabled })} />
+            <Switch checked={s.enabled} onChange={(enabled) => changeSchedule(s.id, { enabled })} />
             <button
-              onClick={() => remove(s.id)}
+              onClick={() => deleteSchedule(s.id)}
               aria-label="Delete schedule"
               className="p-1.5 rounded-md text-faint hover:text-alert transition-colors"
             >
@@ -203,7 +153,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
               <button
                 key={day}
                 onClick={() =>
-                  update(s.id, {
+                  changeSchedule(s.id, {
                     days: s.days.includes(day)
                       ? s.days.filter((d) => d !== day)
                       : [...s.days, day].sort(),
@@ -234,7 +184,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
           <StreamerChoice
             schedule={s}
             streamers={streamersToName(listed, s.streamer)}
-            onChoose={(next) => update(s.id, streamerPatch(s, next, windowUdn))}
+            onChoose={(next) => changeSchedule(s.id, streamerPatch(s, next, windowUdn))}
           />
 
           {s.action === "on" && (
@@ -251,7 +201,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                         ? s.streamer
                         : null
                     }
-                    onChoose={(presetId) => update(s.id, { presetId })}
+                    onChoose={(presetId) => changeSchedule(s.id, { presetId })}
                   />
                 </div>
                 <label className="flex items-center gap-2.5 text-[12.5px] text-dim">
@@ -263,7 +213,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                     allowEmpty
                     placeholder="—"
                     widthClass="w-16"
-                    onCommit={(volumePercent) => update(s.id, { volumePercent })}
+                    onCommit={(volumePercent) => changeSchedule(s.id, { volumePercent })}
                   />
                 </label>
                 {/* Always visible; disabled until the schedule has a volume to
@@ -280,7 +230,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
                     size="sm"
                     checked={s.fadeIn !== false}
                     disabled={s.volumePercent == null}
-                    onChange={(fadeIn) => update(s.id, { fadeIn })}
+                    onChange={(fadeIn) => changeSchedule(s.id, { fadeIn })}
                   />
                 </label>
               </div>
@@ -295,7 +245,7 @@ export function SchedulesSection({ settings, save }: SectionProps): React.JSX.El
       ))}
 
       <HeaderChip
-        onClick={add}
+        onClick={addSchedule}
         className="flex items-center gap-2 text-[12.5px] px-3 py-2 motion-safe:active:scale-95"
       >
         <Plus size={14} />

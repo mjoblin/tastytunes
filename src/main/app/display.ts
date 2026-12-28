@@ -80,6 +80,7 @@ import { playAlbum } from "../media/albumPlay";
 import {
   carriedHeart,
   favoritesLost,
+  libraryCopies,
   libraryHearts,
   libraryNode,
   madeNow,
@@ -295,7 +296,7 @@ function favoritesHere(): DisplayControl["favorites"] {
               null,
       art: f.kind === "station" ? f.favicon : f.artUrl,
       artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
-      playing: favoriteIsPlaying(f, v.playState ?? null, audible),
+      playing: favoriteIsPlaying(f, v.playState ?? null, audible, libraryCopies),
       ...(outside ? { outside, rests: f.kind !== "track" || inQueue(f) == null } : {}),
     };
   });
@@ -304,7 +305,12 @@ function favoritesHere(): DisplayControl["favorites"] {
 /** A favorite track's place in the queue, if it has one: the next of its copies from the playing row
  *  on. */
 const inQueue = (fav: FavoriteMedia): QueueListItem | null =>
-  queuedFavorite(fav, deviceManager.streamerNow.queue?.items ?? [], playingQueueId());
+  queuedFavorite(
+    fav,
+    deviceManager.streamerNow.queue?.items ?? [],
+    playingQueueId(),
+    libraryCopies,
+  );
 
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there

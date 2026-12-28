@@ -54,6 +54,7 @@ import {
   favoriteHasRoute,
   favoritePlaylistItems,
   favoritesAsEntered,
+  libraryCopies,
   type FavoriteOutcome,
 } from "@/lib/favorites";
 import { flashTarget } from "@/lib/scroll";
@@ -236,7 +237,7 @@ export function FavoritesScreen(): React.JSX.Element {
   const queueSourceActive = useQueueSourceActive();
   // one rule for what plays, here and on a second screen (shared/model favoriteIsPlaying)
   const albumPlaying = (f: FavoriteMedia): boolean =>
-    favoriteIsPlaying(f, playState, queueSourceActive);
+    favoriteIsPlaying(f, playState, queueSourceActive, libraryCopies);
   const trackPlaying = albumPlaying;
 
   const reportAct = (f: FavoriteMedia, { result }: FavoriteOutcome): void => {
@@ -274,7 +275,7 @@ export function FavoritesScreen(): React.JSX.Element {
   /** A track favorite's entry in the queue, if it has one (shared with a second screen's): what
    *  the play path jumps to and the play button's tooltip names. */
   const queuedAs = (f: FavoriteMedia): QueueListItem | null =>
-    queuedFavorite(f, queue?.items ?? [], effectivePlayId);
+    queuedFavorite(f, queue?.items ?? [], effectivePlayId, libraryCopies);
 
   /** Bare track click, queue-aware like the Library: jump if already queued. */
   const playTrack = (f: FavoriteMedia, el: HTMLElement | null): void => {

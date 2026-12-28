@@ -52,7 +52,13 @@ import { RowMenu } from "@/components/media/RowMenu";
 import { RowHeart } from "@/components/media/RowHeart";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
-import { activatePlaylist } from "@/lib/playlists";
+import {
+  activatePlaylist,
+  deletePlaylist,
+  moveInPlaylist,
+  removeFromPlaylist,
+  renamePlaylist,
+} from "@/lib/playlists";
 import { fromPlaylistItem } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { saveRefToPreset, openRefInLibrary, playRefNow, queueRef } from "@/lib/mediaActions";
@@ -130,7 +136,6 @@ export function PlaylistsScreen(): React.JSX.Element {
   // order fights the recency sort that already does useful work and needs an
   // `order` field maintained forever, for control a picker gives at a fraction
   // of the cost. 'updated' is the neutral default the store already writes in.
-  const showToast = useStore((s) => s.showToast);
   const saveSettings = useStore((s) => s.saveSettings);
   // View default, persisted (2026-08-06). Sanitized on use: a hand-edited
   // settings file must not leave the list unsorted-and-unlabeled.
@@ -257,12 +262,12 @@ export function PlaylistsScreen(): React.JSX.Element {
     count: shownTracks.length,
     initial: () => (queuedId === selected?.id ? (playingIndex ?? 0) : 0),
     onMenu: (_i, el) => openMenuOn(el),
-    onDelete: (i) => removeItem(i),
+    onDelete: (i) => selected && removeFromPlaylist(selected, i),
     move: {
       preview: (from, to) => setMovePreview({ from, to }),
       commit: (from, to) => {
         if (!selected) return setMovePreview(null);
-        moveItem(from, to);
+        if (selected) moveInPlaylist(selected, from, to);
       },
       cancel: () => setMovePreview(null),
     },
@@ -273,76 +278,7 @@ export function PlaylistsScreen(): React.JSX.Element {
     const from = ids.indexOf(String(e.active.id));
     const to = ids.indexOf(String(e.over.id));
     if (from < 0 || to < 0) return;
-    moveItem(from, to);
-  };
-
-  /**
-   * A move, with its own undo (0.16.0 pushed none, so Cmd+Z after reordering a new playlist undid
-   * its creation as it stood). Undoing finds the track in the playlist as it is NOW, at its new
-   * place or by its content, and puts it back where it was.
-   */
-  const moveItem = (from: number, to: number): void => {
-    if (!selected) return;
-    const id = selected.id;
-    const item = selected.items[from];
-    void tt.playlistSetItems(id, arrayMove(selected.items, from, to));
-    if (!item) return;
-    const same = (x: PlaylistItem | undefined): boolean =>
-      !!x && x.title === item.title && x.artist === item.artist && x.objectId === item.objectId;
-    useStore.getState().pushUndo(`Move “${item.title}” in Playlist`, () => {
-      const current = useStore.getState().playlists.find((p) => p.id === id);
-      if (!current) return;
-      const at = same(current.items[to]) ? to : current.items.findIndex(same);
-      if (at < 0) return;
-      void tt.playlistSetItems(
-        id,
-        arrayMove(current.items, at, Math.min(from, current.items.length - 1)),
-      );
-    });
-  };
-
-  /**
-   * The × and the ⋯ menu's "Remove from playlist" both land here, so the undo
-   * offer can't belong to only one of them.
-   *
-   * The row is gone the instant you click — no confirm. Removing tracks while
-   * tidying a playlist is something you do repeatedly, and a "Sure?" on every
-   * one punishes the common case to guard the rare mistake; the undo offer
-   * covers the mistake without slowing the habit. (A whole-playlist DELETE
-   * keeps its confirm: rare, and it takes the collection with it.)
-   */
-  const removeItem = (index: number): void => {
-    if (!selected) return;
-    const id = selected.id;
-    const item = selected.items[index];
-    if (!item) return;
-    void tt.playlistSetItems(
-      selected.id,
-      selected.items.filter((_, i) => i !== index),
-    );
-    const undoId = useStore
-      .getState()
-      .pushUndo(`Remove “${item.title}” from Playlist`, () => restoreItem(id, index, item));
-    showToast({
-      kind: "success",
-      text: `Removed “${item.title}”`,
-      action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
-    });
-  };
-
-  /**
-   * Splice the track back into the playlist as it is NOW, rather than restoring
-   * the array snapshot taken at removal time — undoing must not silently
-   * discard a reorder or a second removal made in the seconds since. Reading the
-   * live playlist out of the store (not the `selected` closure) is what makes
-   * that true even if the selection has moved on.
-   */
-  const restoreItem = (id: string, index: number, item: PlaylistItem): void => {
-    const current = useStore.getState().playlists.find((p) => p.id === id);
-    if (!current) return; // the playlist itself was deleted meanwhile
-    const items = [...current.items];
-    items.splice(Math.min(index, items.length), 0, item);
-    void tt.playlistSetItems(id, items);
+    moveInPlaylist(selected, from, to);
   };
 
   const running = activation && !activation.finished;
@@ -407,7 +343,12 @@ export function PlaylistsScreen(): React.JSX.Element {
             infoList: selected
               ? refSiblings(selected.items, trackMenu.item, fromPlaylistItem)
               : undefined,
-            extra: [{ label: "Remove from playlist", run: () => removeItem(trackMenu.index) }],
+            extra: [
+              {
+                label: "Remove from playlist",
+                run: () => selected && removeFromPlaylist(selected, trackMenu.index),
+              },
+            ],
           })}
         />
       )}
@@ -521,7 +462,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       <RenameField
                         initial={selected.name}
                         onDone={(name) => {
-                          if (name) void tt.playlistRename(selected.id, name);
+                          if (name) renamePlaylist(selected, name);
                           setRenaming(null);
                         }}
                       />
@@ -618,27 +559,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                       onClick={(e) =>
                         confirmDelete.ask(e, {
                           question: `Delete “${selected.name}”?`,
-                          onConfirm: () => {
-                            // Snapshot the WHOLE playlist, not its id: undo has to
-                            // put back the name, the items and the timestamps, and
-                            // after the delete there is nowhere left to read them.
-                            const deleted = selected;
-                            void tt.playlistDelete(deleted.id);
-                            const undoId = useStore
-                              .getState()
-                              .pushUndo(
-                                `Delete Playlist “${deleted.name}”`,
-                                () => void tt.playlistRestore(deleted),
-                              );
-                            showToast({
-                              kind: "success",
-                              text: `Deleted “${deleted.name}”`,
-                              action: {
-                                label: "Undo",
-                                undo: () => useStore.getState().runUndo(undoId),
-                              },
-                            });
-                          },
+                          onConfirm: () => deletePlaylist(selected),
                         })
                       }
                       data-tip="Delete playlist"
@@ -687,7 +608,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                           item={item}
                           current={queuedId === selected.id && playingIndex === i}
                           sourceActive={queueSourceActive}
-                          onRemove={() => removeItem(i)}
+                          onRemove={() => removeFromPlaylist(selected, i)}
                           onMenu={(e) => setTrackMenu({ item, index: i, ...menuAt(e) })}
                         />
                       ))}

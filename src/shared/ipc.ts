@@ -574,6 +574,8 @@ export interface TastyTunesApi {
   artistChoices(): Promise<Record<string, ChosenPicture>>;
   /** Choose an artist's picture, or clear the choice (null): the default picture comes back. */
   setArtistChoice(name: string, choice: ArtistChoice | null): Promise<boolean>;
+  /** The last choice made or cleared for an artist this session taken back, for the one before it. */
+  takeArtistChoiceBack(name: string): Promise<boolean>;
   /** The images in an artist's Wikipedia article that may be chosen, each with its full size and
    *  file page where Wikipedia says (with the artist lookups on; cached; empty when the article
    *  has none or the artist has no article). */
@@ -1008,6 +1010,7 @@ export const IPC = {
   artistFacts: "tt:artistFacts",
   artistChoices: "tt:artistChoices",
   setArtistChoice: "tt:setArtistChoice",
+  takeArtistChoiceBack: "tt:takeArtistChoiceBack",
   artistImages: "tt:artistImages",
   artistCommons: "tt:artistCommons",
   pickArtistPictureFile: "tt:pickArtistPictureFile",

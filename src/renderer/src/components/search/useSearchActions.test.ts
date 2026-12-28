@@ -6,7 +6,8 @@ import type { FavoriteMedia, MediaNode } from "@shared/model";
 vi.stubGlobal("window", globalThis);
 vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
 const h = vi.hoisted(() => {
-  const api = { mediaQueueAdd: vi.fn(), favoriteAct: vi.fn() };
+  const undoLabelSet = (): Promise<void> => Promise.resolve();
+  const api = { mediaQueueAdd: vi.fn(), favoriteAct: vi.fn(), undoLabelSet };
   (globalThis as Record<string, unknown>).tastytunes = api;
   return api;
 });
@@ -32,9 +33,15 @@ const said = async (): Promise<string | null> => {
 };
 
 beforeEach(() => {
-  h.mediaQueueAdd.mockReset().mockResolvedValue(undefined);
+  // the streamer's queue has what it was given at once: an add waits for the one before it
+  let id = 0;
+  h.mediaQueueAdd.mockReset().mockImplementation(() => {
+    const items = [...(useStore.getState().queue?.items ?? []), { id: ++id }];
+    useStore.setState({ queue: { items } as never });
+    return Promise.resolve();
+  });
   h.favoriteAct.mockReset();
-  useStore.setState({ toast: null, mediaIndex: [] });
+  useStore.setState({ toast: null, mediaIndex: [], queue: null });
 });
 
 describe("a search result played or queued", () => {

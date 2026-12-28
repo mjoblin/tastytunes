@@ -195,7 +195,7 @@ describe("a chosen picture's copy (0.14.0)", () => {
     expect(resolveChoice("Band", [])?.url).toBe("https://thumb.wikimedia.org/x.jpg");
   });
 
-  it("is kept by the sweep while its choice names it, and goes an hour after a new choice", async () => {
+  it("is kept by the sweep while its choice names it or may be taken back, then goes in an hour", async () => {
     const { choiceOf, setChoice, setCopy } = await readWhole("{}");
     const old = "eeeeeeeeeeeeeeeeeeeeeeee.jpg";
     writeFileSync(join(dir(), old), "x");
@@ -206,8 +206,35 @@ describe("a chosen picture's copy (0.14.0)", () => {
     setChoice("Band", null);
     expect(readdirSync(dir())).toContain(old);
     setChoice("Other", { kind: "image", url: "https://thumb.wikimedia.org/p.jpg" });
+    expect(readdirSync(dir())).toContain(old);
+    // twenty choices on, more than Undo goes back
+    for (let i = 0; i < 20; i++) setChoice("Band", null);
     expect(readdirSync(dir())).not.toContain(old);
     setChoice("Other", null);
+  });
+});
+
+describe("a choice taken back", () => {
+  it("leaves the one before it as it was kept, its copy and all, or none", async () => {
+    const { choiceOf, setChoice, setCopy, takeChoiceBack } = await readWhole("{}");
+    const image = (n: string) =>
+      ({ kind: "image", url: `https://thumb.wikimedia.org/${n}.jpg` }) as const;
+    const copy = "ffffffffffffffffffffffff.jpg";
+    writeFileSync(join(dir(), copy), "x");
+    setChoice("Band", image("first"));
+    setCopy("Band", choiceOf("Band")?.at ?? 0, copy);
+    const first = choiceOf("Band");
+    setChoice("Band", image("second"));
+    setChoice("Other", image("other"));
+    setChoice("Band", null);
+    expect(takeChoiceBack("band")).toBe(true);
+    expect(choiceOf("Band")).toMatchObject(image("second"));
+    expect(takeChoiceBack("Band")).toBe(true);
+    expect(choiceOf("Band")).toEqual(first);
+    expect(takeChoiceBack("Band")).toBe(true);
+    expect(choiceOf("Band")).toBeNull();
+    expect(takeChoiceBack("Band")).toBe(false);
+    expect(choiceOf("Other")).toMatchObject(image("other"));
   });
 });
 

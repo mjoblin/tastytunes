@@ -1,4 +1,4 @@
-import { favoriteContentKey } from "@shared/model";
+import { mayBeSong } from "@shared/model";
 import { playingHeart } from "@shared/playingHeart";
 import { useStore } from "@/store";
 import { cachedPools, useIndexPools } from "@/hooks/useIndexPools";
@@ -41,9 +41,8 @@ export function useNowPlayingHeart(): NowPlayingHeart {
   });
   // which copy a heart is on is told by the library's other copies: read here when this track has
   // a favorite to tell apart, or another copy's lit it until a screen that reads them was opened
-  const asked = heart?.kind === "track" ? favoriteContentKey(heart.make) : null;
-  const among =
-    asked != null && favorites.some((f) => f.kind !== "station" && favoriteContentKey(f) === asked);
+  const track = heart?.make?.kind === "track" ? heart.make : null;
+  const among = track != null && favorites.some((f) => mayBeSong(f, track));
   const pools = useIndexPools(among);
 
   return {

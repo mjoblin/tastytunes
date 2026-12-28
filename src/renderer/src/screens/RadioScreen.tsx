@@ -4,6 +4,7 @@ import type { RadioStation } from "@shared/model";
 import type { Favorite } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { nameSavedPreset } from "@/lib/presetEdits";
 import { toggleFavorite } from "@/lib/favorites";
 import {
   playingStationName,
@@ -257,7 +258,7 @@ export function RadioScreen(): React.JSX.Element {
 
   const savePlaying = async (slot: number, name: string | null): Promise<void> => {
     await tt.command({ type: "zoneSavePreset", slot });
-    if (name) await tt.command({ type: "presetRename", slot, name });
+    if (name) await nameSavedPreset(slot, name);
     const station = saveFor?.station;
     setSaveFor(null);
     showToast({
