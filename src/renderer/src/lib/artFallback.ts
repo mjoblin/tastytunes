@@ -37,36 +37,37 @@ const asks = new Map<string, Ask>();
 
 function begin(key: string, artist: string, album: string, failed: string | null): Ask {
   const ask: Ask = { heard: new Set(), leave: () => {} };
-  const send = (n: number): void => {
+  asks.set(key, ask);
+  /** One question to main; whether it was answered. A read that failed (a second screen's cap, its
+   *  app restarting) was not. */
+  const answered = async (from: typeof tt.albumArt): Promise<boolean> => {
+    const got = await from(artist, album, failed).catch(() => NOTES_UNANSWERED);
+    if (isUnanswered(got)) return false;
+    // another library's cover is an address: drawn through the thumbnail cache, as the album's own
+    // would be (the Cover Art Archive's answer is already a data URL)
+    const url = got && /^https?:/i.test(got) ? artSrc(got, 240) : got;
+    memo.set(key, url);
+    asks.delete(key);
+    ask.heard.forEach((hear) => hear(url));
+    return true;
+  };
+  /** Asked for online, in its turn, the `n`th time (0 the first). */
+  const online = (n: number): void => {
+    if (ask.heard.size === 0) return void asks.delete(key);
     let sent = false;
     const turn = askForTurn("cover", () => {
       sent = true;
-      void tt
-        .albumArt(artist, album, failed)
-        // a read that failed (a second screen's cap, its app restarting) is no answer either
-        .catch(() => NOTES_UNANSWERED)
-        .then((got) => {
-          turn.done();
-          if (!isUnanswered(got)) {
-            // another library's cover is an address: drawn through the thumbnail cache, as the
-            // album's own would be (the Cover Art Archive's answer is already a data URL)
-            const url = got && /^https?:/i.test(got) ? artSrc(got, 240) : got;
-            memo.set(key, url);
-            asks.delete(key);
-            ask.heard.forEach((hear) => hear(url));
-            return;
-          }
-          const wait = ask.heard.size > 0 ? notesRetryIn(null, n) : null;
-          if (wait == null) {
-            asks.delete(key);
-            return;
-          }
-          const later = setTimeout(() => send(n + 1), wait);
-          ask.leave = () => {
-            clearTimeout(later);
-            asks.delete(key);
-          };
-        });
+      void answered((...a) => tt.albumArt(...a)).then((yes) => {
+        turn.done();
+        if (yes) return;
+        const wait = ask.heard.size > 0 ? notesRetryIn(null, n) : null;
+        if (wait == null) return void asks.delete(key);
+        const later = setTimeout(() => online(n + 1), wait);
+        ask.leave = () => {
+          clearTimeout(later);
+          asks.delete(key);
+        };
+      });
     });
     ask.leave = () => {
       if (sent) return;
@@ -74,8 +75,10 @@ function begin(key: string, artist: string, album: string, failed: string | null
       asks.delete(key);
     };
   };
-  asks.set(key, ask);
-  send(0);
+  // what the app has already waits for no turn: another library's, or one looked up before
+  void answered((...a) => tt.albumArtHeld(...a)).then((yes) => {
+    if (!yes) online(0);
+  });
   return ask;
 }
 

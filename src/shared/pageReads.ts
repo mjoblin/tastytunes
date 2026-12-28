@@ -126,6 +126,7 @@ const ROWS = {
   // an album's cover when its own failed: another library's, else the archive's (lib/artFallback,
   // a second screen's cards too), behind the window's own switch
   albumArt: { cost: "counted", listening: false, refresh: null, args: [text, text, maybe(text)] },
+  albumArtHeld: { cost: "held", listening: false, refresh: null, args: [text, text, maybe(text)] },
   albumDiscArt: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   albumRecord: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   // read from the matched release's kept answer, asking nothing

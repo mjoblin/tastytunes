@@ -65,7 +65,7 @@ import { isKeptArt } from "@shared/artUrl";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
-import { coverArtAnswer } from "../lookups/coverArt";
+import { coverArtAnswer, coverArtHeld } from "../lookups/coverArt";
 import { clearLookupCaches, lookupCacheStats } from "../lookups/diskCache";
 import { fetchDiscTracks } from "../lookups/discTracks";
 import { embeddedArtFor } from "../lookups/embeddedArt";
@@ -619,8 +619,13 @@ export function registerLookupsIpc(): void {
   // an album's cover when its own is missing or failed: the same album in another library first
   // (never on the streamer's own address, re-minted on every wake; no request leaves the
   // network), then the Cover Art Archive with the lookups on
-  handle(IPC.albumArt, (_e, artist: string, album: string, failed?: string | null) => {
-    if (typeof artist !== "string" || typeof album !== "string") return null;
+  const albumArt = (
+    artist: unknown,
+    album: unknown,
+    failed: unknown,
+    archive: (artist: string, album: string) => ReturnType<typeof coverArtAnswer>,
+  ): ReturnType<typeof coverArtAnswer> => {
+    if (typeof artist !== "string" || typeof album !== "string") return Promise.resolve(null);
     const elsewhere = albumArtElsewhere(
       mediaIndex.pools(),
       artist,
@@ -628,9 +633,17 @@ export function registerLookupsIpc(): void {
       connectedHost(),
       typeof failed === "string" ? failed : null,
     );
-    if (elsewhere) return elsewhere;
-    return getSettings().albumArtLookup ? coverArtAnswer(artist, album) : null;
-  });
+    if (elsewhere) return Promise.resolve(elsewhere);
+    return getSettings().albumArtLookup ? archive(artist, album) : Promise.resolve(null);
+  };
+  handle(IPC.albumArt, (_e, artist, album, failed) =>
+    albumArt(artist, album, failed, coverArtAnswer),
+  );
+  // the same without asking the archive, for a grid that has its covers looked up in turn: one in
+  // another library, or looked up before, never waits behind one that isn't
+  handle(IPC.albumArtHeld, (_e, artist, album, failed) =>
+    albumArt(artist, album, failed, (a, b) => Promise.resolve(coverArtHeld(a, b))),
+  );
   // a radio song's own cover: asked only with the lookups on (the Missing album art switch) and
   // covers on radio wanted (Song covers on radio); either off, the station's logo stays
   handle(IPC.radioCover, (_e, artist: string, song: string) =>

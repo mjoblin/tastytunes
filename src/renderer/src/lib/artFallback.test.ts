@@ -3,7 +3,13 @@ import { NOTES_UNANSWERED } from "@shared/model";
 import { NOTES_RETRY_MS } from "./notesRetry";
 
 const albumArt = vi.fn<(artist: string, album: string) => Promise<unknown>>();
-vi.mock("@/api", () => ({ tt: { albumArt: (a: string, b: string) => albumArt(a, b) } }));
+const held = vi.fn<(artist: string, album: string) => Promise<unknown>>();
+vi.mock("@/api", () => ({
+  tt: {
+    albumArt: (a: string, b: string) => albumArt(a, b),
+    albumArtHeld: (a: string, b: string) => held(a, b),
+  },
+}));
 const { hearCover } = await import("./artFallback");
 
 const flush = async (): Promise<void> => {
@@ -14,6 +20,7 @@ describe("a missing cover looked up", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     albumArt.mockReset();
+    held.mockReset().mockResolvedValue(NOTES_UNANSWERED);
   });
 
   it("is asked again while it is drawn when it went unanswered, never taken for a none", async () => {
@@ -41,6 +48,22 @@ describe("a missing cover looked up", () => {
     hearCover("A", "Never answered", null, (u) => heard.push(u));
     await flush();
     expect(heard).toEqual(["data:image/png;base64,B"]);
+  });
+
+  it("waits for no turn when the app has it, however many are being looked up", async () => {
+    const ends: Array<() => void> = [];
+    albumArt.mockImplementation(() => new Promise((r) => ends.push(() => r(null))));
+    const gone = Array.from({ length: 12 }, (_, i) => hearCover("Slow", `${i}`, null, () => {}));
+    await flush();
+    held.mockResolvedValue("data:image/png;base64,C");
+    const heard: (string | null)[] = [];
+    hearCover("A", "In another library", null, (u) => heard.push(u));
+    await flush();
+    expect(heard).toEqual(["data:image/png;base64,C"]);
+    expect(albumArt.mock.calls.every(([artist]) => artist === "Slow")).toBe(true);
+    gone.forEach((leave) => leave());
+    ends.forEach((end) => end());
+    await flush();
   });
 
   it("is asked once for every picture of it, and a settled none is kept", async () => {

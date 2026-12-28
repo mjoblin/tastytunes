@@ -444,6 +444,13 @@ export interface TastyTunesApi {
     album: string,
     failed?: string | null,
   ): Promise<string | NotesUnanswered | null>;
+  /** The same from what the app holds, asking no service: another library's, or what the archive
+   *  answered before (NotesUnanswered: it must be asked, with albumArt). */
+  albumArtHeld(
+    artist: string,
+    album: string,
+    failed?: string | null,
+  ): Promise<string | NotesUnanswered | null>;
   /** A radio song's own cover, the station having announced it as artist and song: null when
    *  either switch is off, nothing matched strictly, or there is no cover (lookups/radioCover). */
   radioCover(artist: string, song: string): Promise<string | null>;
@@ -953,6 +960,7 @@ export interface TastyTunesApi {
 export const IPC = {
   getSnapshot: "tt:getSnapshot",
   albumArt: "tt:albumArt",
+  albumArtHeld: "tt:albumArtHeld",
   radioCover: "tt:radioCover",
   discover: "tt:discover",
   connect: "tt:connect",

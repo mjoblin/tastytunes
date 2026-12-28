@@ -100,6 +100,13 @@ export async function fetchCoverArt(artist: string, album: string): Promise<stri
   }
 }
 
+/** What is known of the album's cover, asking no one: the cover, null for a settled none, or
+ *  unanswered. */
+export function coverArtHeld(artist: string, album: string): string | NotesUnanswered | null {
+  const known = keptCover(artist, album);
+  return known === undefined ? NOTES_UNANSWERED : known;
+}
+
 /** The album's cover for whoever shows it: null only for a settled none. An ask that never got its
  *  answer (MusicBrainz busy or dropping it from a crowded line, the archive slow) says so, to be made
  *  again: answered null, it had left the album without its cover until the app was started again. */
@@ -107,6 +114,5 @@ export async function coverArtAnswer(
   artist: string,
   album: string,
 ): Promise<string | NotesUnanswered | null> {
-  const url = await fetchCoverArt(artist, album);
-  return url ?? (coverArtSettled(artist, album) ? null : NOTES_UNANSWERED);
+  return (await fetchCoverArt(artist, album)) ?? coverArtHeld(artist, album);
 }

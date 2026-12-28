@@ -79,6 +79,7 @@ describe("a page read's arguments", () => {
     expect([...PAGE_READS].sort()).toEqual(
       [
         "albumArt",
+        "albumArtHeld",
         "albumCredits",
         "albumDiscArt",
         "albumDrMap",
@@ -132,6 +133,7 @@ describe("a page read's arguments", () => {
     );
     expect([...PAGE_READS_HELD].sort()).toEqual(
       [
+        "albumArtHeld",
         "albumCredits",
         "albumDrMap",
         "albumPlaces",
