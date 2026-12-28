@@ -72,6 +72,9 @@ import {
   evenBpm,
   tempoBpm,
   withoutAppended,
+  favoriteKey,
+  favoritesOutside,
+  type FavoriteMedia,
 } from "./model";
 
 // ------------------------------------------------------------------ fixtures
@@ -1046,6 +1049,93 @@ describe("albumStart: the track an album's play starts from", () => {
     expect(albumStart(set, { track: t("elsewhere", "intro", 1, 2) })?.id).toBe("c");
     expect(albumStart(set, { track: t("elsewhere", "Song", 7) })?.id).toBe("b");
     expect(albumStart(set, { track: t("elsewhere", "Not on it", 1) })).toBeNull();
+  });
+});
+
+describe("favoritesOutside: the favorites no library holds", () => {
+  const node = (id: string, title: string, over: Partial<MediaNode> = {}): MediaNode => ({
+    id,
+    parentId: null,
+    title,
+    upnpClass: "object.item.audioItem.musicTrack",
+    isContainer: false,
+    artUrl: null,
+    artist: "Someone",
+    album: "One",
+    year: null,
+    trackNumber: null,
+    durationSecs: null,
+    ...over,
+  });
+  const fav = (title: string, over: Partial<FavoriteMedia> = {}): FavoriteMedia => ({
+    kind: "track",
+    addedAt: 1,
+    title,
+    artist: "Someone",
+    album: "One",
+    artUrl: null,
+    serverUdn: null,
+    serverName: null,
+    objectId: null,
+    titlePath: null,
+    ...over,
+  });
+  const album = (id: string, title: string): MediaNode =>
+    node(id, title, {
+      isContainer: true,
+      upnpClass: "object.container.album.musicAlbum",
+      album: null,
+    });
+  const pool = {
+    udn: "a",
+    albums: [album("al1", "One")],
+    tracks: [
+      node("t1", "Song"),
+      node("t2", "Shared", { artist: "A Singer", albumArtist: "Various Artists", album: "Mix" }),
+      node("t3", "Duet", { artist: "A; B", artists: ["A", "B"], album: "Two" }),
+      node("t4", "Renamed since"),
+    ],
+  };
+  const out = (f: FavoriteMedia, pools = [pool], libraries = [{ udn: "a" }]): boolean | null =>
+    favoritesOutside([f], pools, libraries)?.has(favoriteKey(f)) ?? null;
+
+  it("says so of a song and an album found nowhere, and not of one that is there", () => {
+    expect(out(fav("Song"))).toBe(false);
+    expect(out(fav("Song from elsewhere"))).toBe(true);
+    expect(out(fav("Song", { album: "Another" }))).toBe(true);
+    expect(out(fav("One", { kind: "album", album: null }))).toBe(false);
+    expect(out(fav("Two", { kind: "album", album: null }))).toBe(true);
+  });
+
+  it("knows a song saved under its album's artist, or under its performers joined up", () => {
+    expect(out(fav("Shared", { artist: "Various Artists", album: "Mix" }))).toBe(false);
+    expect(out(fav("Shared", { artist: "Various Artists", album: "Other mix" }))).toBe(true);
+    expect(out(fav("Duet", { artist: "B", album: "Two" }))).toBe(false);
+    expect(out(fav("Duet", { artist: "B; C", album: "Two" }))).toBe(false);
+    expect(out(fav("Duet", { artist: "C", album: "Two" }))).toBe(true);
+  });
+
+  it("knows one by its own item, whatever it is called now", () => {
+    expect(out(fav("As it was", { serverUdn: "a", objectId: "t4" }))).toBe(false);
+    expect(out(fav("As it was", { serverUdn: "a", objectId: "gone" }))).toBe(true);
+  });
+
+  it("says nothing while a library isn't read, or of one whose own library is away", () => {
+    expect(favoritesOutside([fav("Song from elsewhere")], [pool], [])).toBeNull();
+    expect(out(fav("Song from elsewhere"), [pool], [{ udn: "a" }, { udn: "b" }])).toBeNull();
+    expect(out(fav("Song from elsewhere", { serverUdn: "b", objectId: "x" }))).toBe(false);
+  });
+
+  it("never says it of a station", () => {
+    const st = {
+      kind: "station" as const,
+      addedAt: 1,
+      name: "Harbour FM",
+      url: "http://x/1",
+      favicon: null,
+      radioBrowserUuid: null,
+    };
+    expect(favoritesOutside([st], [pool], [{ udn: "a" }])).toEqual(new Set());
   });
 });
 

@@ -662,6 +662,22 @@ export function trackArtists(n: Pick<MediaNode, "artist" | "artists">): string[]
 }
 
 /**
+ * Does an artist as the streamer said it name anyone on this item? A song saved from the queue or
+ * from what plays keeps the streamer's string, which it renders its own way: the album artist alone
+ * ("Various Artists" on a compilation) or the performers joined up ("A; B"). So the two agree when
+ * they share anyone, each performer counting and the item's album artist too. THE one rule for
+ * finding a saved song again: a favorite (favoriteMatchesNode), a playlist's track, a removed queue
+ * row (main/media/resolveContent).
+ */
+export function saidArtistOn(
+  said: string,
+  n: Pick<MediaNode, "artist" | "artists" | "albumArtist">,
+): boolean {
+  const there = new Set([n.artist, ...trackArtists(n), n.albumArtist].map(nameKey));
+  return [said, ...said.split(";")].some((a) => a.trim() !== "" && there.has(nameKey(a)));
+}
+
+/**
  * Does this track belong to an album credited to `albumArtist`? The album
  * artist wins when the server sends one (a featured track's performers are
  * "Daft Punk; Julian Casablancas"; its album is Daft Punk's); otherwise any

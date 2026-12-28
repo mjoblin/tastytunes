@@ -195,6 +195,25 @@ describe("a media favorite, found and acted on", () => {
     expect(did).toEqual([]);
   });
 
+  it("finds a compilation's song saved under its album's artist", async () => {
+    await start({});
+    const { title } = pools()[0].tracks.find((t) => t.artist === "Citizen Band") ?? { title: "" };
+    const song = heart({
+      kind: "track",
+      title,
+      artist: "Various Artists",
+      album: "Godzone Mix",
+      serverUdn: null,
+      serverName: null,
+      objectId: null,
+    });
+    expect(await actOnFavorite(on, song, { kind: "play" }, { heal })).toMatchObject({
+      result: "healed",
+      by: "search",
+    });
+    expect(did).toHaveLength(1);
+  });
+
   it("only finds it when that is what was asked, nothing queued", async () => {
     await start({});
     expect(await actOnFavorite(on, heart({}), { kind: "find" })).toMatchObject({

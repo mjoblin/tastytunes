@@ -1,6 +1,7 @@
 import { libraryHeartKey } from "@shared/displayControl";
 import {
   copyMarkOf,
+  favoritesOutside,
   heartOf,
   heartPeersFrom,
   nodeFavorite,
@@ -13,7 +14,7 @@ import {
   type TrackInfoQuery,
 } from "@shared/model";
 import { getFavorites } from "../data/favorites";
-import { poolsKept } from "./mediaIndex";
+import { poolsKept, status } from "./mediaIndex";
 
 /**
  * THE HEARTS OF A SECOND SCREEN (0.20.0, app/display): which copies of the library are favorites,
@@ -60,6 +61,30 @@ export function libraryHearts(): readonly string[] {
     hearts = { favorites, pools, keys: [...keys] };
   }
   return hearts.keys;
+}
+
+/** THE FAVORITES IN NO LIBRARY, by their keys (shared/model favoritesOutside), for a screen's list of
+ *  them: as libraryHearts, the same until a favorite, an index or the libraries there are change, and
+ *  nothing is said while that isn't known. */
+let lost: {
+  favorites: readonly Favorite[];
+  pools: MediaIndexPools[];
+  libraries: string;
+  keys: ReadonlySet<string>;
+} | null = null;
+export function favoritesLost(): ReadonlySet<string> {
+  const favorites = getFavorites();
+  const pools = poolsKept();
+  const there = status();
+  const libraries = there.map((x) => x.udn).join("|");
+  if (lost?.favorites !== favorites || lost.pools !== pools || lost.libraries !== libraries)
+    lost = {
+      favorites,
+      pools,
+      libraries,
+      keys: favoritesOutside(favorites, pools, there) ?? new Set(),
+    };
+  return lost.keys;
 }
 
 /** Omit that distributes over the Favorite union. */

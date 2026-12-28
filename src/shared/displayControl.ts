@@ -423,6 +423,10 @@ export interface DisplayFavoriteRow {
   artKey?: string | null;
   /** Playing now, by the window's Favorites rule. */
   playing: boolean;
+  /** In no library of the app's (shared/model favoritesOutside): its row says so. */
+  outside?: boolean;
+  /** Nothing to play it by: outside, and not in the queue either. */
+  rests?: boolean;
 }
 
 /** One track of the queue as a screen sees it. */

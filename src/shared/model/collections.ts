@@ -4,7 +4,7 @@
 
 import type { ZonePlayState } from "../smoip";
 import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle } from "../smoip";
-import type { MediaItemAction, MediaNode } from "./media";
+import { saidArtistOn, type MediaItemAction, type MediaNode } from "./media";
 import type { AppSettings } from "./settings";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
 import { nameKey } from "@shared/keys";
@@ -212,10 +212,61 @@ export function favoriteMatchesNode(fav: FavoriteMedia, n: MediaNode): boolean {
   const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
     nameKey(a) === nameKey(b);
   if (!same(fav.title, n.title)) return false;
-  if (fav.artist != null && n.artist != null && !same(fav.artist, n.artist)) return false;
+  if (fav.artist != null && n.artist != null && !saidArtistOn(fav.artist, n)) return false;
   if (fav.kind === "album") return n.isContainer && n.upnpClass.includes("musicAlbum");
   if (fav.album != null && n.album != null && !same(fav.album, n.album)) return false;
   return !n.isContainer;
+}
+
+/** What a favorite in no library says for itself, wherever favorites are listed. */
+export const NOT_IN_LIBRARY = "Not in your library";
+
+/**
+ * THE FAVORITES NO LIBRARY HOLDS (0.20.0), by their keys (favoriteKey): a song hearted as it came
+ * over AirPlay or from a streaming service, or one since taken out of the library, which a play can't
+ * find. Held is what a play finds it by: its own item, or its content (favoriteMatchesNode).
+ *
+ * NULL WHILE THAT ISN'T KNOWN: every library there is (`libraries`) has to be among the pools, or
+ * the one not read yet may be the one that has it. And nothing is said of a favorite whose own
+ * library isn't among them: that library is away, which says nothing of what is in it.
+ */
+export function favoritesOutside(
+  favorites: readonly Favorite[],
+  pools: ReadonlyArray<{
+    udn: string;
+    albums: readonly MediaNode[];
+    tracks: readonly MediaNode[];
+  }>,
+  libraries: ReadonlyArray<{ udn: string }>,
+): ReadonlySet<string> | null {
+  const read = new Set(pools.map((g) => g.udn));
+  if (libraries.length === 0 || libraries.some((l) => !read.has(l.udn))) return null;
+  // the favorites still to be found, by title: a library is gone through once, whatever their number
+  const lost = new Map<string, FavoriteMedia[]>();
+  for (const f of favorites) {
+    if (f.kind === "station" || (f.serverUdn && !read.has(f.serverUdn))) continue;
+    const k = `${f.kind}:${nameKey(f.title)}`;
+    lost.set(k, [...(lost.get(k) ?? []), f]);
+  }
+  const ids = new Map<string, FavoriteMedia>();
+  for (const f of [...lost.values()].flat())
+    if (f.serverUdn && f.objectId) ids.set(`${f.serverUdn}|${f.objectId}`, f);
+  const held = new Set<FavoriteMedia>();
+  for (const g of pools) {
+    const look = (kind: "album" | "track", nodes: readonly MediaNode[]): void => {
+      for (const n of nodes) {
+        const own = ids.get(`${g.udn}|${n.id}`);
+        if (own) held.add(own);
+        for (const f of lost.get(`${kind}:${nameKey(n.title)}`) ?? [])
+          if (!held.has(f) && favoriteMatchesNode(f, n)) held.add(f);
+      }
+    };
+    if (lost.size > 0) {
+      look("album", g.albums);
+      look("track", g.tracks);
+    }
+  }
+  return new Set([...lost.values()].flat().flatMap((f) => (held.has(f) ? [] : [favoriteKey(f)])));
 }
 
 /** What may be done with a media favorite once it is found: played (an album from its first track,

@@ -9,6 +9,7 @@ import type {
   DisplayQueueRow,
   DisplaySourceRow,
 } from "@shared/displayControl";
+import { NOT_IN_LIBRARY } from "@shared/model";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
@@ -543,8 +544,10 @@ function FavoriteRows({
           kind={f.kind}
           title={f.title}
           sub={f.detail}
+          note={f.outside ? NOT_IN_LIBRARY : null}
           playing={f.playing}
           tuning={tuning === f.key && !f.playing}
+          dimmed={f.rests}
           onPress={() => play(f.key)}
         />
       </div>

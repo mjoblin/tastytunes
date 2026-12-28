@@ -5,12 +5,13 @@ import type {
   DisplayPlaylistRow,
   DisplayPresetRow,
 } from "@shared/displayControl";
-import type { RadioStation } from "@shared/model";
+import { NOT_IN_LIBRARY, type RadioStation } from "@shared/model";
 import { playingStationName } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
 import { useStore } from "@/store";
 import { fmtDuration } from "@/lib/format";
 import { stationLines } from "@/lib/radio";
+import { KeptFact } from "@/components/media/KeptFact";
 import { MediaRow } from "@/components/media/MediaRow";
 import { useTapWait } from "@/hooks/useTapWait";
 import { playFavorite, playPlaylist, playStation, steer, wasDone } from "./control";
@@ -110,12 +111,15 @@ export function FavoriteLine({
       touch
       attrs={{ "data-page-favorite-row": f.kind }}
       title={f.title}
-      subtitle={f.detail ?? undefined}
+      subtitle={
+        f.outside ? <KeptFact fact={NOT_IN_LIBRARY}>{f.detail}</KeptFact> : (f.detail ?? undefined)
+      }
       kind={f.kind}
       artUrl={f.art}
       artKey={f.artKey}
       playing={f.playing}
       tuning={tuning && !f.playing}
+      dimmed={f.rests}
       onClick={() => onPlay(f.key)}
     />
   );

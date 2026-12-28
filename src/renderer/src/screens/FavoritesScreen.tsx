@@ -23,6 +23,7 @@ import {
   type FavoriteMedia,
   type FavoriteStation,
   type MediaIndexPools,
+  NOT_IN_LIBRARY,
   queuedFavorite,
   type FavoriteAct,
 } from "@shared/model";
@@ -39,6 +40,7 @@ import { fromFavorite } from "@/lib/mediaRef";
 import { refSiblings } from "@/lib/infoSteps";
 import { recordPresetSaved, openRefInLibrary } from "@/lib/mediaActions";
 import { NameLine } from "@/components/media/NameLine";
+import { KeptFact } from "@/components/media/KeptFact";
 import { albumMenuItems, trackMenuItems } from "@/lib/mediaMenus";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -64,6 +66,7 @@ import {
 } from "@/components/chrome/Chrome";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { useIndexPools } from "@/hooks/useIndexPools";
+import { useFavoritesOutside } from "@/hooks/useFavoritesOutside";
 import { lensIndexOf, useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
@@ -179,6 +182,17 @@ export function FavoritesScreen(): React.JSX.Element {
       stale = true;
     };
   }, [connected]);
+
+  /** Whether there is a way to play it now, and why not where there isn't: its server is offline
+   *  with no other to look on, or it is in no library (0.20.0: a song hearted over AirPlay). One in
+   *  the queue all the same is played there, as a streaming service's can be. */
+  const outside = useFavoritesOutside(displayed);
+  const routeOf = (f: FavoriteMedia): { routed: boolean; why: string | null } => {
+    if (servers != null && !favoriteHasRoute(f, servers, mediaIndex))
+      return { routed: false, why: f.serverName ? `${f.serverName} is offline` : null };
+    if (!outside(f)) return { routed: true, why: null };
+    return { routed: f.kind === "track" && queuedAs(f) != null, why: NOT_IN_LIBRARY };
+  };
 
   // View default, persisted (2026-08-06); sanitized on use so a hand-edited
   // settings file can't blank every section.
@@ -470,8 +484,7 @@ export function FavoritesScreen(): React.JSX.Element {
                 count={shownAlbums.length}
                 onEnter={(i) => {
                   const f = shownAlbums[i];
-                  if (f && (servers == null || favoriteHasRoute(f, servers, mediaIndex)))
-                    enterAlbum(f);
+                  if (f && routeOf(f).routed) enterAlbum(f);
                 }}
                 onMenu={(i, el) => {
                   const f = shownAlbums[i];
@@ -490,7 +503,7 @@ export function FavoritesScreen(): React.JSX.Element {
                   shownAlbums.map((f, ai) => {
                     const key = favoriteKey(f);
                     const active = activeKeys.has(key);
-                    const routed = servers == null || favoriteHasRoute(f, servers, mediaIndex);
+                    const { routed, why } = routeOf(f);
                     return (
                       <div
                         key={key}
@@ -512,7 +525,8 @@ export function FavoritesScreen(): React.JSX.Element {
                           favorited={active}
                           onHeart={() => toggleHeart(f)}
                           onEnter={() => routed && enterAlbum(f)}
-                          onPlay={(el) => routed && playAlbum(f, el)}
+                          onPlay={routed ? (el) => playAlbum(f, el) : undefined}
+                          borrowsCover
                           onMenu={(e) => openMenu(f, e)}
                         />
                         {busyKey === key && (
@@ -521,10 +535,8 @@ export function FavoritesScreen(): React.JSX.Element {
                             className="spin text-gold/80 absolute top-3.5 left-3.5 z-10"
                           />
                         )}
-                        {!routed && f.serverName && (
-                          <div className="px-2 pt-0.5 text-[10.5px] text-faint truncate">
-                            {f.serverName} is offline
-                          </div>
+                        {why && (
+                          <div className="px-2 pt-0.5 text-[10.5px] text-faint truncate">{why}</div>
                         )}
                       </div>
                     );
@@ -551,7 +563,7 @@ export function FavoritesScreen(): React.JSX.Element {
                   shownTracks.map((f, ti) => {
                     const key = favoriteKey(f);
                     const active = activeKeys.has(key);
-                    const routed = servers == null || favoriteHasRoute(f, servers, mediaIndex);
+                    const { routed, why } = routeOf(f);
                     return (
                       // MediaRow's reserved duration column is what keeps every
                       // heart on one vertical line — a track with no captured
@@ -565,17 +577,19 @@ export function FavoritesScreen(): React.JSX.Element {
                         artUrl={f.artUrl}
                         artKey={playKey(f.title, f.artist, f.album)}
                         subtitle={
-                          <>
-                            <NameLine
-                              artist={performerOf(f) ?? f.artist}
-                              album={f.album}
-                              ref={fromFavorite(f)}
-                            />
-                            {copyChip(f) ? `${FACT_SEP}${copyChip(f)}` : ""}
-                            {!routed && f.serverName
-                              ? `${(performerOf(f) ?? f.artist ?? f.album) ? FACT_SEP : ""}${f.serverName} is offline`
-                              : ""}
-                          </>
+                          <KeptFact fact={why}>
+                            {(performerOf(f) ?? f.artist ?? f.album) && (
+                              <>
+                                <NameLine
+                                  artist={performerOf(f) ?? f.artist}
+                                  album={f.album}
+                                  // its album leads nowhere while it is in no library
+                                  ref={outside(f) ? null : fromFavorite(f)}
+                                />
+                                {copyChip(f) ? `${FACT_SEP}${copyChip(f)}` : ""}
+                              </>
+                            )}
+                          </KeptFact>
                         }
                         playing={trackPlaying(f)}
                         dimmed={!active || !routed}
@@ -586,30 +600,31 @@ export function FavoritesScreen(): React.JSX.Element {
                         actions={
                           <>
                             {routed && active && (
-                              <>
-                                <RowAction
-                                  icon={Play}
-                                  label="Play"
-                                  tip={
-                                    queuedAs(f) != null
-                                      ? "Play, already in the queue"
-                                      : "Play now, slotted in after the current track"
-                                  }
-                                  pinned={menu?.fav === f}
-                                  onClick={(e: React.MouseEvent) =>
-                                    playTrack(
-                                      f,
-                                      (e.currentTarget as HTMLElement).closest("[data-fav-track]"),
-                                    )
-                                  }
-                                />
-                                <RowAction
-                                  icon={MoreHorizontal}
-                                  label="More actions"
-                                  pinned={menu?.fav === f}
-                                  onClick={(e) => openMenu(f, e)}
-                                />
-                              </>
+                              <RowAction
+                                icon={Play}
+                                label="Play"
+                                tip={
+                                  queuedAs(f) != null
+                                    ? "Play, already in the queue"
+                                    : "Play now, slotted in after the current track"
+                                }
+                                pinned={menu?.fav === f}
+                                onClick={(e: React.MouseEvent) =>
+                                  playTrack(
+                                    f,
+                                    (e.currentTarget as HTMLElement).closest("[data-fav-track]"),
+                                  )
+                                }
+                              />
+                            )}
+                            {/* one in no library keeps its menu: its notes, a search, its heart */}
+                            {(routed || outside(f)) && active && (
+                              <RowAction
+                                icon={MoreHorizontal}
+                                label="More actions"
+                                pinned={menu?.fav === f}
+                                onClick={(e) => openMenu(f, e)}
+                              />
                             )}
                             {busyKey === key && (
                               <Loader2 size={13} className="spin text-gold/80 shrink-0" />
@@ -651,16 +666,25 @@ export function FavoritesScreen(): React.JSX.Element {
           // the playlist, preset and search-everywhere verbs this screen
           // never offered before the consistency pass.
           items={(() => {
+            const heart = {
+              active: activeKeys.has(favoriteKey(menu.fav)),
+              toggle: () => toggleHeart(menu.fav),
+            };
+            // in no library: what needs none, and Play where the queue has it
+            if (outside(menu.fav))
+              return menu.fav.kind === "album"
+                ? albumMenuItems(fromFavorite(menu.fav), { heart })
+                : trackMenuItems(fromFavorite(menu.fav), {
+                    heart,
+                    playNow: routeOf(menu.fav).routed ? () => playTrack(menu.fav, null) : undefined,
+                  });
             const shared = {
               playNext: () => queueAction(menu.fav, "PLAY_NEXT", null),
               append: () => queueAction(menu.fav, "APPEND", null),
               replaceQueue: () => queueAction(menu.fav, "REPLACE", null),
               saveToPreset: () => setPresetFor({ fav: menu.fav, x: menu.x, y: menu.y }),
               addToPlaylist: () => setPlaylistFor({ fav: menu.fav, x: menu.x, y: menu.y }),
-              heart: {
-                active: activeKeys.has(favoriteKey(menu.fav)),
-                toggle: () => toggleHeart(menu.fav),
-              },
+              heart,
             };
             return menu.fav.kind === "album"
               ? albumMenuItems(fromFavorite(menu.fav), {

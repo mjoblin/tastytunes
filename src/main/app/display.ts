@@ -33,6 +33,7 @@ import {
   queuedFavorite,
   type AppSettings,
   type Favorite,
+  type FavoriteMedia,
   type RadioStation,
   playKey,
 } from "@shared/model";
@@ -43,6 +44,7 @@ import {
   isPreAmpMode,
   nextRepeatMode,
   repeatModeOf,
+  type QueueListItem,
 } from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
@@ -77,6 +79,7 @@ import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
 import {
   carriedHeart,
+  favoritesLost,
   libraryHearts,
   libraryNode,
   madeNow,
@@ -267,29 +270,41 @@ function sourcesHere(): DisplayControl["sources"] {
 }
 
 /** The app's favorites, as its Favorites screen holds them (the newest hearted first): a name, what
- *  else the row says, a picture, and whether it plays by the window's rule (favoriteIsPlaying). */
+ *  else the row says, a picture, whether it plays by the window's rule (favoriteIsPlaying), and
+ *  whether it is in no library, with nothing to play it by unless the queue has it. */
 function favoritesHere(): DisplayControl["favorites"] {
   const favs = getFavorites();
   if (favs.length === 0) return null;
   const v = deviceManager.streamerNow;
   const audible = queueAudible();
   const index = trackIndexFor(poolsKept());
-  return favs.slice(0, FAVORITES_SENT).map((f) => ({
-    key: favoriteKey(f),
-    kind: f.kind,
-    title: f.kind === "station" ? f.name : f.title,
-    detail:
-      f.kind === "station"
-        ? null
-        : f.kind === "album"
-          ? f.artist
-          : [performerForSaved(f, index) ?? f.artist, f.album].filter(Boolean).join(FACT_SEP) ||
-            null,
-    art: f.kind === "station" ? f.favicon : f.artUrl,
-    artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
-    playing: favoriteIsPlaying(f, v.playState ?? null, audible),
-  }));
+  const lost = favoritesLost();
+  return favs.slice(0, FAVORITES_SENT).map((f) => {
+    const key = favoriteKey(f);
+    const outside = lost.has(key);
+    return {
+      key,
+      kind: f.kind,
+      title: f.kind === "station" ? f.name : f.title,
+      detail:
+        f.kind === "station"
+          ? null
+          : f.kind === "album"
+            ? f.artist
+            : [performerForSaved(f, index) ?? f.artist, f.album].filter(Boolean).join(FACT_SEP) ||
+              null,
+      art: f.kind === "station" ? f.favicon : f.artUrl,
+      artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
+      playing: favoriteIsPlaying(f, v.playState ?? null, audible),
+      ...(outside ? { outside, rests: f.kind !== "track" || inQueue(f) == null } : {}),
+    };
+  });
 }
+
+/** A favorite track's place in the queue, if it has one: the next of its copies from the playing row
+ *  on. */
+const inQueue = (fav: FavoriteMedia): QueueListItem | null =>
+  queuedFavorite(fav, deviceManager.streamerNow.queue?.items ?? [], playingQueueId());
 
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there
@@ -308,11 +323,7 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     return;
   }
   if (fav.kind === "track") {
-    const there = queuedFavorite(
-      fav,
-      deviceManager.streamerNow.queue?.items ?? [],
-      playingQueueId(),
-    );
+    const there = inQueue(fav);
     if (there?.id != null) {
       deviceManager.fire({ type: "playQueueId", queueId: there.id });
       return;

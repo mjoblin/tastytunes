@@ -16,6 +16,7 @@ export function MediaTile({
   kind,
   title,
   sub,
+  note,
   playing,
   parked = false,
   tuning = false,
@@ -29,6 +30,8 @@ export function MediaTile({
   kind: MediaArtKind;
   title: string;
   sub?: string | null;
+  /** Why it can't be pressed, under the rest and whole: a tile is too narrow for it beside them. */
+  note?: string | null;
   playing: boolean;
   /** Where the queue picks up while another source plays: set apart quietly, as MediaRow's. */
   parked?: boolean;
@@ -65,6 +68,7 @@ export function MediaTile({
           {title}
         </div>
         {sub && <div className="truncate text-[12px] text-dim">{sub}</div>}
+        {note && <div className="text-[11.5px] leading-tight text-dim">{note}</div>}
       </div>
     </button>
   );
