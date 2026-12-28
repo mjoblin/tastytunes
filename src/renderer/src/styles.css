@@ -361,6 +361,11 @@
   --color-accentink-wash: var(--color-goldink-wash);
   --color-accentbutton: var(--color-goldbutton);
 }
+/* over a picture dimmed with black, which it is in both themes, the dark theme's gold in both */
+.music-gold.over-picture {
+  --color-accent: rgb(240 168 72);
+  --color-accentink: rgb(240 168 72);
+}
 
 html,
 body,

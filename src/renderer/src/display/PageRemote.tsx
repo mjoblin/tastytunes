@@ -134,7 +134,7 @@ export function RemoteHead({ next }: { next: DisplayControl["next"] }): React.JS
           </div>
         )}
       </div>
-      <PageHeartDisc />
+      <PageHeartDisc bare="picture" />
     </div>
   );
 }

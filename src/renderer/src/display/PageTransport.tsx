@@ -444,7 +444,7 @@ export function PageTransport({
               <PageSeekBar
                 live={shown}
                 onSeek={async (secs) => wasDone(await saidPress(() => seekTo(secs)))}
-                end={heartAt === "seek" && <HeartBeside bare="pill" className="-mr-3 -ml-3.5" />}
+                end={heartAt === "seek" && <HeartBeside bare="panel" className="-mr-3 -ml-3.5" />}
               />
             )}
             {remote ? (
