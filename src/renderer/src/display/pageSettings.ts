@@ -69,13 +69,17 @@ export const LIBRARY_TRACK_SORTS = TRACK_ORDERS;
 export type LibraryTrackSort = TrackOrder;
 export type LibraryAlbumSort = (typeof LIBRARY_ALBUM_SORTS)[number];
 export type LibraryArtistSort = (typeof LIBRARY_ARTIST_SORTS)[number];
+/** The list's tabs in their order (display/PageList). */
+export const LIST_TAB_IDS = ["queue", "presets", "playlists", "favorites", "sources"] as const;
+export type ListTab = (typeof LIST_TAB_IDS)[number];
 /** What a screen keeps that the app has no setting for: its controls locked (display/
- *  PageTransport), so a touch shows only the corner buttons and the keys do nothing; and how its
- *  list shows the queue, the presets, the playlists and the favorites, rows or cards (the menu bar panel's
- *  choice). */
+ *  PageTransport), so a touch shows only the corner buttons and the keys do nothing; and the tab its
+ *  list was left on, with the queue, the presets, the playlists and the favorites each as rows or
+ *  cards (the menu bar panel's choice). */
 const isView = (v: unknown): boolean => v === "rows" || v === "cards";
 const HERE = {
   lockControls: isBool,
+  listTab: (v: unknown) => LIST_TAB_IDS.some((t) => t === v),
   queueView: isView,
   presetsView: isView,
   playlistsView: isView,
@@ -112,6 +116,7 @@ type Here = {
   lockControls?: boolean;
   linerHintsHidden?: LinerHintId[];
   homeScreenHintHidden?: boolean;
+  listTab?: ListTab;
   queueView?: ListView;
   presetsView?: ListView;
   playlistsView?: ListView;
@@ -131,8 +136,6 @@ type Here = {
   libraryArtistsView?: ListView;
   libraryTracksView?: ListView;
 };
-/** The list's tabs (display/PageTransport). */
-export type ListTab = "queue" | "presets" | "playlists" | "favorites" | "sources";
 /** The tabs shown as rows or cards: all but the inputs, which have no pictures. */
 export type ViewedTab = Exclude<ListTab, "sources">;
 const VIEW_KEY = {
@@ -222,6 +225,15 @@ export function controlsLocked(): boolean {
 /** Lock this screen's controls, or let them be used again. */
 export function lockControls(on: boolean): void {
   keepHere({ lockControls: on });
+}
+
+/** The tab this screen's list was left on; null until one is chosen here (the first there is). */
+export function keptListTab(): ListTab | null {
+  return here().listTab ?? null;
+}
+
+export function keepListTab(tab: ListTab): void {
+  keepHere({ listTab: tab });
 }
 
 /** How this screen's list shows a tab (VIEW_FIRST until it chooses). */

@@ -20,6 +20,7 @@ import { MediaTile } from "@/components/media/MediaTile";
 import { SourceRow } from "@/components/device/SourceRow";
 import { useTapWait } from "@/hooks/useTapWait";
 import { steer, switchSource, wasDone } from "./control";
+import { setListTab, useListTab } from "./controlSettings";
 import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
@@ -40,37 +41,25 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
  * presets, the favorites, the inputs; the middle three's taps and rows are display/pageRows).
  */
 
-/** The tab a remote's tile asked the list to open on, taken as the list opens. */
-let askedTab: ListTab | null = null;
-export const askListTab = (tab: ListTab): void => {
-  askedTab = tab;
-};
-const takeAskedTab = (): ListTab | null => {
-  const t = askedTab;
-  askedTab = null;
-  return t;
-};
-
 /** The Queue, Presets and Playlists icons, the app's own (its screen registry's). */
 export const QueueIcon = screenIcon("queue");
 export const PresetsIcon = screenIcon("presets");
 export const PlaylistsIcon = screenIcon("playlists");
 
-/** The list's button, wherever it stands (beside the transport, or in the corner beside Liner
- *  Notes where the volume stands at the side): named for what it opens on, the queue first, else
- *  the presets, else the playlists, and its sign the same; "Close the list" while it is open. */
+/** The list's button, in the corner beside Liner Notes: named for the tab it opens on (the one the
+ *  list was left on, tabShown), "Close the list" while it is open. Its sign stays the queue's (else
+ *  the presets', else the playlists') whichever tab that is, so the button is found where it was: as
+ *  the favorites' heart it would read as a button that favorites what plays. */
 export function listButton(
-  control: { queue: unknown; presets: unknown },
+  control: ListLines,
+  kept: ListTab | null,
   open: boolean,
   size: number,
 ): { label: string; icon: React.ReactNode } {
+  const opensOn = tabShown(listTabs(control), kept);
   const label = open
     ? "Close the list"
-    : control.queue
-      ? "Queue"
-      : control.presets
-        ? "Presets"
-        : "Playlists";
+    : (LIST_TABS.find((t) => t.id === opensOn)?.label ?? "Queue");
   const icon = control.queue ? (
     <QueueIcon size={size} />
   ) : control.presets ? (
@@ -99,6 +88,10 @@ export type ListLines = Pick<
 /** The tabs a screen has something for: the list is offered while there is one. */
 export const listTabs = (lines: ListLines): typeof LIST_TABS =>
   LIST_TABS.filter((t) => lines[t.id] != null);
+/** The tab shown: the one the list was left on while it has something to show, else the first that
+ *  does. */
+const tabShown = (here: typeof LIST_TABS, kept: ListTab | null): ListTab =>
+  (here.find((t) => t.id === kept) ?? here[0])?.id ?? "queue";
 
 /** The same, at a tile's size. */
 export const TILE_ICON: Record<ListTab, React.ReactNode> = {
@@ -122,7 +115,8 @@ const LOCATE: Record<ListTab, string | null> = {
 /**
  * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
  * server sent, the presets and the app's playlists, as tabs where there is more than one (Presets
- * and Playlists alone where there is no queue), the playing one marked and in view when it opens,
+ * and Playlists alone where there is no queue), opening on the one it was left on, the playing one
+ * marked and in view when it opens,
  * each row the app's own (components/media/MediaRow, the menu bar panel's rows: one home) at its
  * full, finger-sized height. A tap plays that row; nothing edits. Above the buttons, so play and
  * pause stay in reach; a touch outside closes it.
@@ -149,9 +143,7 @@ export function ListPanel({
   const { queue, presets, playlists, favorites, sources } = lines;
   const here = listTabs(lines);
   const many = here.length > 3;
-  const [tab, setTab] = useState<ListTab>(() => takeAskedTab() ?? here[0]?.id ?? "queue");
-  // the chosen tab while it has something to show, else the first that does
-  const showing: ListTab = here.some((t) => t.id === tab) ? tab : (here[0]?.id ?? "queue");
+  const showing = tabShown(here, useListTab());
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
   const [views, setViews] = useState<Record<ViewedTab, ListView>>(() => ({
     queue: listView("queue"),
@@ -225,7 +217,7 @@ export function ListPanel({
               <PageTabs<ListTab>
                 tabs={here.map((t) => ({ ...t, attrs: { "data-page-list-tab": t.id } }))}
                 value={showing}
-                onChange={setTab}
+                onChange={setListTab}
               />
             </div>
           ) : (

@@ -2,14 +2,17 @@ import { useEffect, useState } from "react";
 import {
   controlsLocked,
   keepKeepAwake,
+  keepListTab,
   keepRemoteLayout,
   keepSheetBar,
   keepsAwake,
   keepVolumeSide,
+  keptListTab,
   lockControls,
   remoteLayout,
   sheetBarOn,
   volumeSide,
+  type ListTab,
   type VolumeSide,
 } from "./pageSettings";
 
@@ -121,4 +124,24 @@ export function useSheetBarSetting(): [boolean, (on: boolean) => void] {
       for (const l of sheetBarHeard) l();
     },
   ];
+}
+
+/** The tab this screen's list opens on, the one it was left on (display/pageSettings), heard by the
+ *  list and its button alike; null until a tab is chosen here. */
+let listTab = keptListTab();
+const listTabHeard = new Set<() => void>();
+/** Turn the list to a tab, open or not: a tab pressed, a remote's tile, the next track's line. */
+export function setListTab(next: ListTab): void {
+  listTab = next;
+  keepListTab(next);
+  for (const l of listTabHeard) l();
+}
+export function useListTab(): ListTab | null {
+  const [now, setNow] = useState(listTab);
+  useEffect(() => {
+    const l = (): void => setNow(listTab);
+    listTabHeard.add(l);
+    return () => void listTabHeard.delete(l);
+  }, []);
+  return now;
 }

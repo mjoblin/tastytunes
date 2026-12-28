@@ -7,9 +7,11 @@ import {
   forgetOwn,
   forThisPage,
   keepLibraryView,
+  keepListTab,
   keepSheetBar,
   keepVolumeSide,
   keepOwn,
+  keptListTab,
   libraryView,
   listeningAllowedHere,
   ownSettings,
@@ -60,6 +62,19 @@ describe("the Discography's kinds on a screen", () => {
 });
 
 describe("what a screen keeps for itself", () => {
+  it("keeps the tab its list was left on, none until one is chosen, and never one there isn't", () => {
+    const m = store();
+    expect(keptListTab()).toBeNull();
+    keepListTab("presets");
+    expect(keptListTab()).toBe("presets");
+    keepVolumeSide("left");
+    keepOwn({ displayScene: "type" });
+    expect(keptListTab()).toBe("presets");
+    // read back from the browser: a tab this version doesn't have is dropped
+    m.set("tastytunes.display", JSON.stringify({ listTab: "albums" }));
+    expect(keptListTab()).toBeNull();
+  });
+
   it("keeps the controls bar off, through a reload and through another setting's change", () => {
     store();
     expect(sheetBarOn()).toBe(true);

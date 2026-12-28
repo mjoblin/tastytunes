@@ -15,7 +15,7 @@ import { whyDark } from "./dark";
 import { musicGoing } from "./rest";
 import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
-import { useLocked, useVolumeSide } from "./controlSettings";
+import { setListTab, useLocked, useVolumeSide } from "./controlSettings";
 import {
   Disc,
   HoldHint,
@@ -33,7 +33,7 @@ import { HeartBeside, useHeartPlace } from "./PageHeartDisc";
 import { PageModeDisc } from "./PageModeDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
-import { ListPanel, askListTab, listTabs, PresetsIcon } from "./PageList";
+import { ListPanel, listTabs, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
 import { PowerCorner } from "./PowerCorner";
@@ -373,7 +373,7 @@ export function PageTransport({
           <RemoteTiles
             control={control}
             onList={(tab) => {
-              askListTab(tab);
+              setListTab(tab);
               onQueue(true);
             }}
             onSheet={(screen) => onSheet?.(screen)}
@@ -423,7 +423,11 @@ export function PageTransport({
                 type="button"
                 data-page-transport-next
                 disabled={!queue}
-                onClick={() => onQueue(!queueOpen)}
+                onClick={() => {
+                  // what comes next is in the queue, whichever tab the list was left on
+                  if (!queueOpen) setListTab("queue");
+                  onQueue(!queueOpen);
+                }}
                 className="mb-1.5 max-w-[min(36rem,90vw,100%)] truncate rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur [-webkit-tap-highlight-color:transparent] enabled:active:scale-95 transition-transform"
               >
                 {/* the word set apart from the track it names, 10px on */}

@@ -1,6 +1,6 @@
 import { useControl } from "./control";
 import type { PageLayers } from "./layers";
-import { useLocked } from "./controlSettings";
+import { useListTab, useLocked } from "./controlSettings";
 import { listButton, listTabs } from "./PageList";
 
 /**
@@ -18,6 +18,7 @@ export function useCornerList(
 ): { label: string; icon: React.ReactNode; open: boolean; onPress(): void } | null {
   const control = useControl();
   const [lockedHere] = useLocked();
+  const kept = useListTab();
   const open = layers.layer === "list";
   const usable =
     !lockedHere &&
@@ -25,6 +26,6 @@ export function useCornerList(
     control.state !== "declined" &&
     control.state !== "asking";
   if (remote || !listTabs(control).length || !usable) return null;
-  const { label, icon } = listButton(control, open, 22);
+  const { label, icon } = listButton(control, kept, open, 22);
   return { label, icon, open, onPress: () => layers.setLayer("list", !open) };
 }
