@@ -96,8 +96,9 @@ describe("what went unanswered, asked for again once its service answers", () =>
     ];
     const notes = waiting("musicbrainz", () => false);
     stop.push(notes.leave);
-    isBack("pictures");
-    expect([asked, notes.asked()]).toEqual([2, 0]);
+    stop.push(whenBack("library", () => asked++));
+    isBack("near");
+    expect([asked, notes.asked()]).toEqual([3, 0]);
   });
 
   it("lets go of what is no longer shown", () => {

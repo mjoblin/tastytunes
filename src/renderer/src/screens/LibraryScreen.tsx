@@ -24,6 +24,7 @@ import { tt } from "@/api";
 import { useStore } from "@/store";
 import { cx, matchesFilter } from "@/lib/format";
 import { useIndexPools } from "@/hooks/useIndexPools";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { useLensIndex } from "@/components/library/lenses/useLensIndex";
 import { setVolumes } from "@/components/library/lenses/albumOrder";
@@ -224,6 +225,8 @@ export function LibraryScreen(): React.JSX.Element {
     if (!searchMode || librarySearchTarget) setSearchScope("library");
   }, [searchMode, librarySearchTarget]);
   const [fetchNonce, setFetchNonce] = useState(0);
+  /** The next ask leaves the words on screen as they are. */
+  const quietly = useRef(false);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   // Which node the scroller currently shows, once its listing has landed —
   // scroll memory records only for that node, so a fresh mount (scroller at
@@ -334,7 +337,8 @@ export function LibraryScreen(): React.JSX.Element {
       return;
     }
     let stale = false;
-    setState("loading");
+    if (!quietly.current) setState("loading");
+    quietly.current = false;
     void tt
       .mediaBrowse(
         serverUdn,
@@ -368,6 +372,11 @@ export function LibraryScreen(): React.JSX.Element {
       stale = true;
     };
   }, [serverUdn, path, fetchNonce]);
+  // one opened while its server was away comes by itself once it is back (lib/backAgain)
+  useWhenBack("library", state === "error" && serverUdn != null, () => {
+    quietly.current = true;
+    setFetchNonce((n) => n + 1);
+  });
 
   // THE NAVIGATION (components/library/useLibraryNavigation, 0.15.0): every move, the arrivals,
   // the trail, Backspace and history's restores, and where a listing's scroll comes back to

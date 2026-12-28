@@ -13,7 +13,8 @@ import { addressOf } from "@/lib/artSrc";
  * An answer sends them at most once in WAKE_APART_MS: what is asked and fails again waits again, and
  * must not go round with the answers of others.
  */
-export type Service = "musicbrainz" | "lrclib" | "listenbrainz" | "stations" | `pictures ${string}`;
+export type Service =
+  "musicbrainz" | "lrclib" | "listenbrainz" | "stations" | "library" | `pictures ${string}`;
 
 /** The pictures of one server, by its address: another's being away says nothing of it. A second
  *  screen's by id (/art/) come from the app. */
@@ -84,7 +85,9 @@ export function heardFrom(service: Service): void {
 }
 
 /** A way out is back: this device's network or a second screen's app, and everything that waits is
- *  asked for now; or the streamer or a media server, and the pictures are (`only`). */
-export function isBack(only?: "pictures"): void {
-  for (const [service, w] of services) if (!only || service.startsWith(only)) wake(w);
+ *  asked for now; or the streamer or a media server, and what comes from those is (`near`): the
+ *  library's folders and the pictures. */
+export function isBack(near?: "near"): void {
+  for (const [service, w] of services)
+    if (!near || service === "library" || service.startsWith("pictures ")) wake(w);
 }
