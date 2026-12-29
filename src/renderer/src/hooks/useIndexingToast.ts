@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { MediaIndexStatus } from "@shared/model";
-import { useStore } from "@/store";
+import { useStore, type ToastData } from "@/store";
 import { fmtCount } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 
@@ -40,20 +40,21 @@ export function useIndexingToast(): void {
     for (const s of useStore.getState().mediaIndex) last.set(s.udn, seen(s));
     let pending: MediaIndexStatus[] = [];
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const flush = (): void => {
-      timer = null;
+    // read as it shows: behind an offer to undo it waits (showNews), and by then the Library may be
+    // open, or another library done
+    const said = (): Omit<ToastData, "id"> | null => {
       const done = pending;
       pending = [];
-      if (done.length === 0 || useStore.getState().screen === "library") return;
+      if (done.length === 0 || useStore.getState().screen === "library") return null;
       const text =
         done.length === 1
           ? `${done[0].serverName} indexed${FACT_SEP}${fmtCount(done[0].tracks)} ${done[0].tracks === 1 ? "track" : "tracks"}`
           : `${done.length} libraries indexed`;
-      useStore.getState().showToast({
-        kind: "success",
-        text,
-        action: { label: "View", screen: "library" },
-      });
+      return { kind: "success", text, action: { label: "View", screen: "library" } };
+    };
+    const flush = (): void => {
+      timer = null;
+      useStore.getState().showNews(said);
     };
     const unsubscribe = useStore.subscribe((state) => {
       for (const s of state.mediaIndex) {

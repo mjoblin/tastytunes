@@ -492,7 +492,7 @@ export const ONE_HOME = [
   {
     id: "notice-dash",
     was: "S76",
-    selector: `:matches(CallExpression[callee.name=/^show(Notice|Toast)$/], CallExpression[callee.property.name=/^show(Notice|Toast)$/], NewExpression[callee.name='Notification']) ${strings("/—/")}`,
+    selector: `:matches(CallExpression[callee.name=/^show(Notice|Toast|News|Outcome)$/], CallExpression[callee.property.name=/^show(Notice|Toast|News)$/], NewExpression[callee.name='Notification']) ${strings("/—/")}`,
     message: "No em dash in a notice, toast or notification",
     bad: { file: `${R}App.tsx`, code: "showToast({ text: 'Saved — done' });" },
   },

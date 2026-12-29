@@ -118,3 +118,54 @@ describe("the streamer the state came from", () => {
     expect(kept()).toEqual(cleared);
   });
 });
+
+describe("news, said in the app's own time, and an offer to undo", () => {
+  const text = (): string | undefined => useStore.getState().toast?.text;
+  const say = (t: string) => () => ({ kind: "success" as const, text: t });
+  const offer = (t: string): void =>
+    useStore.getState().showToast({ ...say(t)(), action: { label: "Undo", undo: () => {} } });
+
+  beforeEach(() => {
+    useStore.setState({ toast: null, news: [] });
+  });
+
+  it("shows at once with no offer up, in the place of a plain notice", () => {
+    useStore.getState().showToast(say("Copied.")());
+    useStore.getState().showNews(say("Library indexed"));
+    expect(text()).toBe("Library indexed");
+  });
+
+  it("waits for the offer to go, one after another, then leaves nothing", () => {
+    offer("Removed “Song”");
+    useStore.getState().showNews(say("Library indexed"));
+    useStore.getState().showNews(say("Album analyzed"));
+    expect(text()).toBe("Removed “Song”");
+    useStore.getState().dismissToast();
+    expect(text()).toBe("Library indexed");
+    // news still on its way behind the first joins the end
+    useStore.getState().showNews(say("Track analyzed"));
+    useStore.getState().dismissToast();
+    expect(text()).toBe("Album analyzed");
+    useStore.getState().dismissToast();
+    expect(text()).toBe("Track analyzed");
+    useStore.getState().dismissToast();
+    expect(useStore.getState().toast).toBeNull();
+  });
+
+  it("waits through a second offer, which takes the first one's place", () => {
+    offer("Removed “One”");
+    useStore.getState().showNews(say("Library indexed"));
+    offer("Removed “Two”");
+    expect(text()).toBe("Removed “Two”");
+    useStore.getState().dismissToast();
+    expect(text()).toBe("Library indexed");
+  });
+
+  it("is asked as its turn comes, and passed over with nothing left to say", () => {
+    offer("Removed “Song”");
+    useStore.getState().showNews(() => null);
+    useStore.getState().showNews(say("Album analyzed"));
+    useStore.getState().dismissToast();
+    expect(text()).toBe("Album analyzed");
+  });
+});
