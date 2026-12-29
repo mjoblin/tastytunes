@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { albumCoreKey } from "@shared/songNotes";
 import { useStore } from "@/store";
 import { useAlbumPools } from "@/hooks/useIndexPools";
-import { ArtistLogoMark } from "@/components/media/ArtistAbout";
+import { NameBesideLogo } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
 import { LINER_LEAF, LINER_TITLE } from "./titles";
@@ -59,8 +59,8 @@ export function ArtistShelf({
         // their logo at the tab's top right, beside the name, as the Artist tab's notes have it
         <div className={cx(LINER_LEAF, "pt-1")}>
           <ArtistPortrait name={name} />
-          <div className="flex items-start gap-4 min-w-0">
-            <div className={cx(LINER_TITLE, "flex-1 min-w-0")}>
+          <NameBesideLogo name={name}>
+            <div className={LINER_TITLE}>
               {/* names navigate (decision 0012): the artist's to their page in the Library */}
               <NameLink
                 kind="artist"
@@ -69,8 +69,7 @@ export function ArtistShelf({
                 data-liner-name="artist"
               />
             </div>
-            <ArtistLogoMark name={name} height={36} maxWidth={220} className="shrink-0 mt-1" />
-          </div>
+          </NameBesideLogo>
         </div>
       )}
       {albums.length > 0 && (

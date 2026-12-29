@@ -8,7 +8,7 @@ import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
 import { yearsAgoText } from "@/lib/yearsAgo";
 import { HeaderChip } from "@/components/chrome/Chrome";
-import { ArtistFactLines, ArtistLogoMark } from "@/components/media/ArtistAbout";
+import { ArtistFactLines, NameBesideLogo } from "@/components/media/ArtistAbout";
 import { PageLinks } from "@/components/media/PageLinks";
 import { StreamingChip } from "@/components/media/StreamingMenu";
 import type { StreamingSubject } from "@shared/streaming";
@@ -352,7 +352,7 @@ export function AlbumNotesText({
 }
 
 /**
- * An artist's notes under the surface's own heading: their logo above it (asked by the name the
+ * An artist's notes under the surface's own heading: their logo beside it (asked by the name the
  * notes were looked up by, so one lookup), the lines of facts under it (formed or born, the
  * members), the surface's links, if it gives them, between the facts and the prose, and their
  * summary. With no summary linked, a line saying so unless quiet.
@@ -361,7 +361,6 @@ export function ArtistNotesText({
   info,
   name,
   mbid = null,
-  logo,
   head,
   links,
   arrives = false,
@@ -372,9 +371,6 @@ export function ArtistNotesText({
   name: string;
   /** And their MusicBrainz id, where they were asked by it (the logo asked so too). */
   mbid?: string | null;
-  /** Their logo's size, and where: above the name, or `beside` it at the right, the top right of
-   *  the surface (the Liner Notes Artist tab), the name staying the title. */
-  logo: { height: number; maxWidth: number; beside?: boolean };
   head?: React.ReactNode;
   /** Set between the facts and the summary, so the two runs of text don't read as one. */
   links?: React.ReactNode;
@@ -385,33 +381,13 @@ export function ArtistNotesText({
 }): React.JSX.Element {
   const top = (
     <div>
-      {logo.beside ? (
-        <div className="flex items-start gap-4">
-          <div className="flex-1 min-w-0">{head}</div>
-          <ArtistLogoMark
-            name={name}
-            mbid={mbid}
-            height={logo.height}
-            maxWidth={logo.maxWidth}
-            className="shrink-0 mt-1"
-          />
-        </div>
-      ) : (
-        <>
-          <ArtistLogoMark
-            name={name}
-            mbid={mbid}
-            height={logo.height}
-            maxWidth={logo.maxWidth}
-            className="mb-2"
-          />
-          {head}
-        </>
-      )}
+      <NameBesideLogo name={name} mbid={mbid}>
+        {head}
+      </NameBesideLogo>
       {/* when and where they began a step quieter than the name and the members above it */}
       <ArtistFactLines
         info={info}
-        className={cx("text-dim pt-1", arrives && "liner-arrive")}
+        className={cx("text-dim pt-2", arrives && "liner-arrive")}
         lifeClassName="text-faint"
       />
     </div>

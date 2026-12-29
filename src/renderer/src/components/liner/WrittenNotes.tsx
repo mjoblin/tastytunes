@@ -533,8 +533,6 @@ export function TheArtist({
             name={name}
             mbid={mbid}
             quiet
-            // their logo at the top right, beside the name, which stays the title
-            logo={{ height: 36, maxWidth: 220, beside: true }}
             arrives
             head={
               <>

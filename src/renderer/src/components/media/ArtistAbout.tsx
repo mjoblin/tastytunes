@@ -182,8 +182,8 @@ export function useShownLogo(name: string, mbid: string | null = null): ArtistLo
 }
 
 /**
- * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
- * mark in the text's own color, its picture's transparency the mask, so it reads on the light
+ * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page, beside it on Liner Notes'
+ * Artist tab (NameBesideLogo): a mark in the text's own color, its picture's transparency the mask, so it reads on the light
  * theme and the dark one alike. The name stays below it as text (for a screen reader, for
  * search, and for an emblem that doesn't spell it), a caption's size under it on their page
  * (useShownLogo), the title beside it on the Liner Notes Artist tab; with no logo, nothing, and no
@@ -217,6 +217,35 @@ export function ArtistLogoMark({
       className={cx("block shrink-0 bg-current text-ink art-fade-in", className)}
       style={{ height, width, mask, WebkitMask: mask }}
     />
+  );
+}
+
+/**
+ * THE NAME WITH THE LOGO BESIDE IT, at its right (Liner Notes' Artist tab, with notes or without).
+ * The logo keeps inside the title's own line, centered on its capitals: any taller and it stood
+ * close over the members' names under it, and pushed them down as it came.
+ */
+export function NameBesideLogo({
+  name,
+  mbid = null,
+  children,
+}: {
+  name: string;
+  mbid?: string | null;
+  /** The name as the title. */
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="flex items-start gap-4 min-w-0">
+      <div className="flex-1 min-w-0">{children}</div>
+      <ArtistLogoMark
+        name={name}
+        mbid={mbid}
+        height={30}
+        maxWidth={220}
+        className="shrink-0 mt-0.5"
+      />
+    </div>
   );
 }
 
