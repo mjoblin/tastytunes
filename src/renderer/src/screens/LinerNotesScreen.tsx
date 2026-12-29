@@ -101,7 +101,7 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
     return subject.held === "artist"
       ? "Only for an album. Open one from the Discography on the Artist tab."
       : "No album is named.";
-  return "Only for a track. The follow button at the top right goes back to the one playing.";
+  return "Only for a track. The target at the top right goes to what's playing.";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
@@ -245,10 +245,11 @@ const markShape = (touch: boolean): string =>
   );
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
- *  artist from their page, the way back to following. One small mark beside the find, a map's
- *  follow button: following, the filled mark in gold, as what's playing is (and the open tab's
- *  line, liner/ContentsTabs); held, the hollow one, a button back to following; nothing playing,
- *  the filled mark dim, the last thing played shown. Its words a tip and its label. */
+ *  artist from their page, the way to what's playing. One small mark beside the find, a map's
+ *  target: following, the filled mark in gold, as what's playing is (and the open tab's
+ *  line, liner/ContentsTabs); held, the hollow one, a button to what's playing, on the tab
+ *  being read; nothing playing, the filled mark dim, the last thing played shown. Its words, a tip
+ *  and its label, say what is shown or gone to: "Follow" read as a switch it isn't. */
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
@@ -260,8 +261,8 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
         type="button"
         onClick={() => setLinerHold(null)}
         data-liner-following="held"
-        data-tip="Follow what's playing"
-        aria-label="Follow what's playing"
+        data-tip="Go to what's playing"
+        aria-label="Go to what's playing"
         className={cx(
           mark,
           "text-dim ring-edge2 transition-colors hover:text-accent hover:ring-accent/50 motion-safe:active:scale-90",
@@ -270,7 +271,7 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
         <Locate size={size} />
       </button>
     );
-  const label = subject.playing ? "Following what's playing" : "Last played";
+  const label = subject.playing ? "Showing what's playing" : "Last played";
   return (
     <span
       role="img"

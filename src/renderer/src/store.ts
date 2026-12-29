@@ -569,7 +569,8 @@ interface TTState {
   /** Liner Notes, held on an album or an artist, or (null) following the music; on `tab` where
    *  given (the palette's About the artist, the album, the track), else the one it opens on. */
   openLinerNotes: (hold: LinerHold | null, tab?: LinerTab) => void;
-  /** Holds Liner Notes where it is, or (null) has it follow the music again. */
+  /** Holds Liner Notes on something, on its own tab, or (null) has it follow the music again, on the
+   *  tab it is on. */
   setLinerHold: (hold: LinerHold | null) => void;
   /** The screen letting go of a hold on its own (the album held began playing): no history step,
    *  the tab kept. */
@@ -1013,7 +1014,8 @@ export const useStore = create<TTState>((set, get) => ({
     set((s) => ({
       ...linerStep(s),
       linerHold: heldUnlessPlaying(asked, [s.playState, s.nowPlaying]),
-      linerTab: linerTabOf(asked),
+      // going to what's playing keeps the tab being read, as it stays when the song changes
+      linerTab: asked ? linerTabOf(asked) : s.linerTab,
     })),
   setLinerTab: (linerTab) =>
     set((s) => (linerTab === s.linerTab ? {} : { ...linerStep(s), linerTab })),

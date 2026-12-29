@@ -97,6 +97,24 @@ describe("opening Liner Notes, and Back", () => {
     expect(at().navBackStack[1].liner?.hold).toEqual(album("a"));
   });
 
+  it("goes to what's playing on the tab being read, Back returning to what was held", () => {
+    at().openLinerNotes(null);
+    for (const [hold, tab] of [
+      [{ artist: "Saltmarsh" }, "artist"],
+      [album("a"), "album"],
+    ] as const) {
+      at().setLinerHold(hold);
+      expect([at().linerTab, at().linerHold]).toEqual([tab, hold]);
+      at().setLinerHold(null);
+      expect([at().linerTab, at().linerHold]).toEqual([tab, null]);
+      expect(at().navBackStack.at(-1)?.liner).toEqual({ tab, hold });
+    }
+    at().setLinerHold({ artist: "Saltmarsh" });
+    at().setLinerTab("gallery");
+    at().setLinerHold(null);
+    expect(at().linerTab).toBe("gallery");
+  });
+
   it("takes no step to what it already shows", () => {
     at().openLinerNotes(album("a"));
     at().openLinerNotes(album("a"));
