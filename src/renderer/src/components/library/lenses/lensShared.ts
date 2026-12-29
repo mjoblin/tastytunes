@@ -217,6 +217,8 @@ export const PLAY_THESE_MAX = 50;
  *  then which copy it is, shown only when there is another copy; 0.13.0-rc.4: what "FLAC · 24/96"
  *  on one album was saying took working out). */
 export const COPY_BADGE_TIP = "There's another copy of this album";
+/** The same of an artist's (artistBadge). */
+export const ARTIST_BADGE_TIP = "Another library has this artist too";
 
 /**
  * WHICH COPY an album is among its copies on one server, for its chip (0.13.0-rc.4: the chip says

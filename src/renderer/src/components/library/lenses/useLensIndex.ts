@@ -61,6 +61,9 @@ export interface LensIndex {
   /** A track's album's copyBadge, so a track in a flat list (the Tracks lens, search results)
    *  says which copy it is from by the same rule; undefined when its album has no other copy. */
   trackCopyBadge(t: MediaNode, shown?: CopyShown): string | undefined;
+  /** An artist's library, when another has them too: a list with a row for each (search results)
+   *  says which is which. */
+  artistBadge(a: MediaNode): string | undefined;
   /** Each album's codec and format tags, by nodeKey: the union over its own tracks. */
   albumCodecs: Map<string, Set<string>>;
   /** The albums that are compilations (by nodeKey). */
@@ -213,6 +216,21 @@ function build(libraries: readonly LibraryShelf[]): LensIndex {
       });
       const a = albums.get(nodeKey(t));
       return a ? index.copyBadge(a, shown) : undefined;
+    },
+    artistBadge(a) {
+      const libraries = lazy("artistLibraries", () => {
+        const m = new Map<string, Set<string>>();
+        for (const g of pools)
+          for (const { title } of g.artists) {
+            const k = nameKey(title);
+            const set = m.get(k);
+            if (set) set.add(g.udn);
+            else m.set(k, new Set([g.udn]));
+          }
+        return m;
+      });
+      const held = libraries.get(nameKey(a.title))?.size ?? 0;
+      return held > 1 ? (a.serverName ?? undefined) : undefined;
     },
     get albumCodecs() {
       return lazy("albumCodecs", () => {
