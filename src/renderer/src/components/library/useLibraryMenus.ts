@@ -201,6 +201,9 @@ export function useLibraryMenus(d: {
   // completes. Album menus only, gated on the waveforms master like all
   // audio analysis.
   const waveformsOn = useStore((s) => s.settings.waveforms);
+  /** What a sweep came to, minutes after it was asked for: it waits for an offer to undo. */
+  const showOutcome = (kind: "success" | "error", text: string): void =>
+    useStore.getState().showNews(() => ({ kind, text }));
   const runAnalyzeAlbum = async (node: MediaNode, udn: string): Promise<void> => {
     showToast({ kind: "success", text: `Analyzing “${node.title}”…` });
     const r = await analyzeAlbum(
@@ -209,18 +212,18 @@ export function useLibraryMenus(d: {
       path.map((c) => c.title),
     );
     if (r === "busy") return; // the running sweep's own toast will land
-    if (r == null) showNotice(`Couldn't read “${node.title}” from the server.`);
+    if (r == null) showOutcome("error", `Couldn't read “${node.title}” from the server.`);
     else if (r.dr == null && r.analyzed === r.tracks)
-      showNotice(
+      showOutcome(
+        "error",
         `“${node.title}” analyzed. Not every track can be measured for DR, so the album has none.`,
       );
     else if (r.dr == null)
-      showNotice(`Read ${r.analyzed} of ${r.tracks} tracks. An album DR needs all of them.`);
-    else
-      showToast({
-        kind: "success",
-        text: `“${node.title}” analyzed${r.again ? " again" : ""}: DR${r.dr}`,
-      });
+      showOutcome(
+        "error",
+        `Read ${r.analyzed} of ${r.tracks} tracks. An album DR needs all of them.`,
+      );
+    else showOutcome("success", `“${node.title}” analyzed${r.again ? " again" : ""}: DR${r.dr}`);
   };
   /** The album selection bar's Analyze audio (0.8.0): each album's own sweep in
    *  turn, so every one lands its album DR; the sweep queue serializes them. */
@@ -256,11 +259,12 @@ export function useLibraryMenus(d: {
     // one track by its name, more by their count; "again" when all were current and every one
     // was measured again (lib/audioAnalysis' againIfDone)
     if (r.analyzed === r.tracks)
-      showToast({
-        kind: "success",
-        text: `Analyzed ${r.tracks === 1 && chosen.length === 1 ? label : `${fmtCount(r.tracks)} tracks`}${r.again ? " again" : ""}`,
-      });
-    else showNotice(`Read ${r.analyzed} of ${r.tracks} tracks. The rest couldn't be read.`);
+      showOutcome(
+        "success",
+        `Analyzed ${r.tracks === 1 && chosen.length === 1 ? label : `${fmtCount(r.tracks)} tracks`}${r.again ? " again" : ""}`,
+      );
+    else
+      showOutcome("error", `Read ${r.analyzed} of ${r.tracks} tracks. The rest couldn't be read.`);
   };
   /** One-click save of a shown list as a playlist (the Queue's precedent:
    *  auto-named, toasted with the STORED name, undoable as a create). */

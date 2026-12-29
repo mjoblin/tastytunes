@@ -208,7 +208,7 @@ export interface AnalysisProgress {
 }
 
 /**
- * The one transient-feedback slot (single toast, replace-don't-stack).
+ * The one transient-feedback slot (single toast, replace-don't-stack; news waits, see showNews).
  * Reserved for actions whose effect isn't visible from the current screen
  * and for failed fire-and-forget streamer writes — continuous state (volume,
  * transport, connection) has its own live surfaces and never toasts.
@@ -547,6 +547,16 @@ interface TTState {
 
   toast: ToastData | null;
   showToast: (toast: Omit<ToastData, "id">) => void;
+  /**
+   * NEWS WAITS FOR AN UNDO OFFER (0.20.0): what the app says in its own time, long after anyone asked
+   * (a library indexed, an analysis done), never takes the place of an offer to undo. It shows at once
+   * with no offer up, else once the offer has gone, one after another. `make` is asked as its turn
+   * comes, and may have nothing left to say (null). What someone does next still goes by showToast,
+   * the newest in the one slot.
+   */
+  showNews: (make: () => Omit<ToastData, "id"> | null) => void;
+  /** The news waiting its turn. */
+  news: Array<() => Omit<ToastData, "id"> | null>;
   /** Push an undoable action; returns the entry id for a toast button to
    *  target. `label` names the ORIGINAL action, Title Case ("Move 3
    *  Tracks") — the menu shows "Undo <label>", the toast "Undid <label>". */
@@ -889,6 +899,13 @@ export const useStore = create<TTState>((set, get) => ({
 
   toast: null,
   showToast: (toast) => set({ toast: { ...toast, id: ++toastNonce } }),
+  news: [],
+  showNews: (make) => {
+    const { toast, news, showToast } = get();
+    if (toast?.action?.undo || news.length > 0) return set({ news: [...news, make] });
+    const said = make();
+    if (said) showToast(said);
+  },
   loadPlayStats: async () => {
     if (get().playStats != null || playStatsLoading) return;
     playStatsLoading = true;
@@ -959,7 +976,13 @@ export const useStore = create<TTState>((set, get) => ({
     get().showToast({ kind: "success", text: `Undid ${entry.label}` });
     return true;
   },
-  dismissToast: () => set({ toast: null }),
+  dismissToast: () => {
+    // the slot is free: the first of the news that waited and still has something to say
+    const waiting = [...get().news];
+    let said: Omit<ToastData, "id"> | null = null;
+    while (said == null && waiting.length > 0) said = waiting.shift()!();
+    set({ toast: said ? { ...said, id: ++toastNonce } : null, news: waiting });
+  },
   lastRecalledPresetId: null,
   deadPresets: [],
   /**
