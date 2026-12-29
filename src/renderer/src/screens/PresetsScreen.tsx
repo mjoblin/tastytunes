@@ -42,6 +42,7 @@ import {
 } from "@/components/chrome/Chrome";
 import { useTapWait } from "@/hooks/useTapWait";
 import { PresetCard, PresetRow } from "@/components/presets/PresetTiles";
+import { usePresetArtKey } from "@/hooks/usePresetArtKey";
 
 /** How long a moved preset stands where it was put with no new list from the streamer, which sends
  *  its own some 4.3 s after a write (measured on an Evo). */
@@ -58,6 +59,7 @@ export function PresetsScreen(): React.JSX.Element {
   const presetVolumes = useStore((s) => s.settings.presetVolumes);
   const presetVolumeNames = useStore((s) => s.settings.presetVolumeNames);
   const presetArtists = useStore((s) => s.settings.presetArtists);
+  const artKeyOf = usePresetArtKey();
   const cards = presetsLayout === "cards";
   const widthRoot = useWidthRoot("presets");
   const filter = useStore((s) => s.screenFilters.presets);
@@ -414,6 +416,7 @@ export function PresetsScreen(): React.JSX.Element {
                       key={preset.id}
                       listItem={keys.item(i)}
                       preset={preset}
+                      artKey={artKeyOf(preset)}
                       playing={isPresetPlaying(preset)}
                       dead={isPresetDead(preset)}
                       onRepaired={() => preset.id != null && noteRepair(preset.id)}
@@ -432,6 +435,7 @@ export function PresetsScreen(): React.JSX.Element {
                       key={preset.id}
                       listItem={keys.item(i)}
                       preset={preset}
+                      artKey={artKeyOf(preset)}
                       playing={isPresetPlaying(preset)}
                       dead={isPresetDead(preset)}
                       onRepaired={() => preset.id != null && noteRepair(preset.id)}

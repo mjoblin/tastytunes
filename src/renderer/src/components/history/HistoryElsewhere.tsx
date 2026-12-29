@@ -27,6 +27,7 @@ import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { Lru } from "@/lib/lru";
+import { DWELL_MS } from "@/lib/artFallback";
 import { ArtistAbout } from "@/components/media/ArtistAbout";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
@@ -119,13 +120,7 @@ async function artistArt(tracks: readonly HeardTrack[]): Promise<string | null> 
   }
   return null;
 }
-/** How long a row must stay on screen before it asks for its picture: a flick
- *  through a hundred rows then asks for nothing, and stopping on ten asks for
- *  ten. Every row that merely passed through the viewport used to queue a
- *  MusicBrainz search, one a second for as long as the scroll had been, too
- *  heavy a load on MusicBrainz. */
-const DWELL_MS = 500;
-/** Asked only once the row has DWELLED on screen: a list of hundreds must not
+/** Asked only once the row has DWELLED on screen (DWELL_MS, lib/artFallback): a list of hundreds must not
  *  fire hundreds of lookups. A picture found is kept for the session; a miss
  *  is asked again on the next mount, and main answers a definitive one from
  *  its own cache at once. */

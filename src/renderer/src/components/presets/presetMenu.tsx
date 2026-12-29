@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { type PresetItem } from "@shared/smoip";
 import { type MediaNode } from "@shared/model";
+import { isAlbumPreset } from "@shared/savedFaces";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
@@ -67,18 +68,6 @@ export async function presetAlbums(preset: PresetItem): Promise<{
     by: last ? "history" : preset.art_url ? "picture" : null,
     last: last?.album ?? null,
   };
-}
-
-/** A library album's preset, by its class: the streamer calls a library album's preset type
- *  "UPnP" (read 2026-10-17; the mock had "MEDIA"), a station "Radio", an input "Input", and a
- *  saved queue is a "MediaQueue" with a collage of covers. One home: the ⋯ menu's library verbs
- *  and the repair's fallbacks past the picture. */
-export function isAlbumPreset(preset: PresetItem): boolean {
-  return (
-    /^stream\.media/.test(preset.class ?? "") &&
-    preset.type !== "MediaQueue" &&
-    !(preset.art_urls && preset.art_urls.length > 1)
-  );
 }
 
 /** The preset's one album, or null when no album, or more than one, is it. */

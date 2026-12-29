@@ -1,9 +1,6 @@
-import { useMemo, useState } from "react";
 import { Bookmark, Disc3, Folder, ListOrdered, Music, RadioTower, UserRound } from "lucide-react";
-import { ArtImage } from "@/components/media/ArtImage";
+import { SavedArt } from "@/components/media/SavedArt";
 import { cx } from "@/lib/format";
-import { artSrc } from "@/lib/artSrc";
-import { useArtByKeys } from "@/lib/artByKey";
 
 /**
  * THE row-scale artwork thumb. One size (h-10 — the 44px grid column's inset),
@@ -102,10 +99,11 @@ export function MediaArt({
    * when the saved picture is missing or no longer answers, the row draws the library's
    * current picture for the track or its album, else a cover the device log captured
    * (2026-10-11: the streamer re-mints its picture addresses on every wake, so a saved one
-   * dies; libraryArtByKeys answers). Live rows (the queue, the library's own) pass none.
+   * dies; libraryArtByKeys answers), else its album's as fallbackArt has it, by the key's own
+   * artist and album. Live rows (the queue, the library's own) pass none.
    */
   artKey?: string | null;
-  /** An album row's album and artist: when its picture is missing or fails, the same album's
+  /** The album a row is, or is from, and its artist: when its picture is missing or fails, the same album's
    *  cover from another library, then the Cover Art Archive's (ArtImage's fallbackArt). */
   fallbackArt?: { artist: string | null | undefined; album: string | null | undefined };
   kind?: MediaArtKind;
@@ -116,8 +114,6 @@ export function MediaArt({
 }): React.JSX.Element {
   const Fallback = icon ?? MEDIA_ART_FALLBACK[kind];
   const { box, px } = BOX[size];
-  /** The saved picture this row gave up on (a new src tries again). */
-  const [gaveUp, setGaveUp] = useState<string | null>(null);
   const fallback = (
     <Fallback size={GLYPH[size]} strokeWidth={GLYPH_STROKE[size]} className="text-faint" />
   );
@@ -131,54 +127,17 @@ export function MediaArt({
         className,
       )}
     >
-      {artKey && (!src || gaveUp === src) ? (
-        <LibraryArt
-          artKey={artKey}
-          not={src}
-          px={px}
-          shimmer={size === "card"}
-          fallback={fallback}
-        />
-      ) : (
-        <ArtImage
-          // fetch at the drawn size (BOX)
-          src={artSrc(src, px)}
-          fallbackArt={fallbackArt}
-          lazy
-          shimmer={size === "card"}
-          portraitTop={kind === "artist"}
-          onGiveUp={artKey ? () => setGaveUp(src ?? null) : undefined}
-          fallback={fallback}
-        />
-      )}
+      <SavedArt
+        src={src}
+        artKey={artKey}
+        // fetch at the drawn size (BOX)
+        px={px}
+        fallbackArt={fallbackArt}
+        lazy
+        shimmer={size === "card"}
+        portraitTop={kind === "artist"}
+        fallback={fallback}
+      />
     </div>
-  );
-}
-
-/** A saved row's picture from the library (useArtByKeys): mounted only once the saved one is
- *  missing or has failed, so a row whose picture answers subscribes to nothing. One switch per
- *  saved picture: if this one fails too, the icon stays. */
-function LibraryArt({
-  artKey,
-  not,
-  px,
-  shimmer,
-  fallback,
-}: {
-  artKey: string;
-  not: string | null | undefined;
-  px: number;
-  shimmer: boolean;
-  fallback: React.ReactNode;
-}): React.JSX.Element {
-  const keys = useMemo(() => [artKey], [artKey]);
-  const url = useArtByKeys(keys)[artKey] ?? null;
-  return (
-    <ArtImage
-      src={url && url !== not ? artSrc(url, px) : null}
-      lazy
-      shimmer={shimmer}
-      fallback={fallback}
-    />
   );
 }

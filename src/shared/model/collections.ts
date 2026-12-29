@@ -7,6 +7,7 @@ import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle }
 import { saidArtistOn, trackArtists, type MediaItemAction, type MediaNode } from "./media";
 import type { AppSettings } from "./settings";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
+import { playKey } from "./listening";
 import { nameKey } from "@shared/keys";
 
 // --------------------------------------------------------------- recently played
@@ -196,6 +197,13 @@ export function favoriteKey(f: Favorite): string {
   const k = favoriteContentKey(f);
   return f.kind !== "station" && f.copy ? `${k}@${f.copy}` : k;
 }
+
+/** What a favorite's picture is looked for by where the one saved is gone (libraryArtByKeys): a
+ *  track's play key, an album's with no title, which its album part answers. */
+export const savedArtKey = (
+  f: Pick<FavoriteMedia, "kind" | "title" | "artist" | "album">,
+): string =>
+  f.kind === "album" ? playKey(null, f.artist, f.title) : playKey(f.title, f.artist, f.album);
 
 /** A new heart's copy mark: its server and item when it came from the library, else the moment
  *  it was made (one heart per copy, however the copy was named). */

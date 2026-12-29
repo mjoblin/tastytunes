@@ -1157,7 +1157,11 @@ function QueueAlbumGroups({
                 if (first?.id != null) void tt.command({ type: "playQueueId", queueId: first.id });
               }}
             >
-              <MediaArt src={g.items[0]?.metadata?.art_url} kind="album" />
+              <MediaArt
+                src={g.items[0]?.metadata?.art_url}
+                fallbackArt={{ artist: g.items[0]?.metadata?.artist, album: g.album }}
+                kind="album"
+              />
               <div className="min-w-0">
                 <div className="flex min-w-0 items-center gap-2">
                   <div className="text-[13.5px] truncate font-semibold text-ink">{g.album}</div>
@@ -1530,7 +1534,11 @@ function QueueRow({
         )}
       </OrderHandle>
 
-      <MediaArt src={md?.art_url} kind="track" />
+      <MediaArt
+        src={md?.art_url}
+        fallbackArt={{ artist: md?.artist, album: md?.album }}
+        kind="track"
+      />
 
       <div className="min-w-0">
         <div
@@ -1670,6 +1678,7 @@ function QueueCard({
         <div className="aspect-square w-full rounded-lg overflow-hidden bg-veil flex items-center justify-center">
           <ArtImage
             src={artSrc(md?.art_url, 240)}
+            fallbackArt={{ artist: md?.artist, album: md?.album }}
             lazy
             fallback={<Disc3 size={34} strokeWidth={1.2} className="text-faint" />}
           />

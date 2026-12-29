@@ -14,7 +14,8 @@ import { PopoverChrome } from "@/hooks/usePopover";
 import { POPOVER_CARD } from "@/components/chrome/Overlay";
 import { cardChip } from "@/components/chrome/Chrome";
 import { ConfirmActions } from "@/components/chrome/Confirm";
-import { isAlbumPreset, presetAlbums } from "./presetMenu";
+import { isAlbumPreset } from "@shared/savedFaces";
+import { presetAlbums } from "./presetMenu";
 
 /**
  * A preset that points at content its media server no longer resolves. The

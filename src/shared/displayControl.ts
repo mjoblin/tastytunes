@@ -360,6 +360,8 @@ export interface DisplayPresetRow {
   id: number;
   name: string;
   art: string | null;
+  /** What its cover is looked for by where that is gone (shared/savedFaces), as the window's. */
+  artKey?: string | null;
   /** Playing now (shared/litPresets, the window's own rule). */
   lit: boolean;
   /** Its last recall came to nothing (main/device/recallWatch). */
@@ -373,6 +375,8 @@ export interface DisplayPlaylistRow {
   name: string;
   /** Its first picture (the menu bar panel's row), by the display server's id on the wire. */
   art: string | null;
+  /** That track's key (playKey), by which its cover is looked for where that is gone. */
+  artKey?: string | null;
   tracks: number;
   /** Its running time, where its tracks know theirs; null otherwise. */
   secs: number | null;
@@ -418,8 +422,9 @@ export interface DisplayFavoriteRow {
   detail: string | null;
   /** A cover, or a station's icon, by the display server's id on the wire. */
   art: string | null;
-  /** A track's key (playKey), by which its row takes the library's cover where the one saved is
-   *  gone, as the window's does; null for the rest. */
+  /** A track's key (playKey), or an album's with no title, by which its row takes the library's cover
+   *  where the one saved is gone, else its album's from elsewhere, as the window's does; null for a
+   *  station. */
   artKey?: string | null;
   /** Playing now, by the window's Favorites rule. */
   playing: boolean;

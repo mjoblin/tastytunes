@@ -36,6 +36,7 @@ import {
   type FavoriteMedia,
   type RadioStation,
   playKey,
+  savedArtKey,
 } from "@shared/model";
 import {
   activeSourceId,
@@ -71,6 +72,7 @@ import {
 import { readKeptArt } from "../lookups/keptArt";
 import type { EntryLike } from "@shared/playingEntry";
 import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
+import { playlistFaces, presetArtKey } from "@shared/savedFaces";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
 import { awayLibrary, poolsKept } from "../media/mediaIndex";
@@ -217,6 +219,7 @@ function presetsHere(): DisplayControl["presets"] {
       id,
       name: p.name ?? `Preset ${id}`,
       art: p.art_url ?? p.art_urls?.[0] ?? null,
+      artKey: presetArtKey(p, getSettings().presetArtists, v.systemInfo?.udn, poolsKept()),
       lit: lit.has(id),
       dead: r.dead.includes(id),
     };
@@ -242,10 +245,12 @@ function playlistsHere(): DisplayControl["playlists"] {
   const loading = run && !run.finished ? run : null;
   return lists.slice(0, PLAYLISTS_SENT).map((p) => {
     const secs = playlistTotalSecs(p);
+    const face = playlistFaces(p.items, 1).at(0);
     return {
       id: p.id,
       name: p.name,
-      art: p.items.find((i) => i.artUrl)?.artUrl ?? null,
+      art: face?.artUrl ?? null,
+      artKey: face ? playKey(face.title, face.artist, face.album) : null,
       tracks: p.items.length,
       secs: secs > 0 ? secs : null,
       loading: loading?.playlistId === p.id ? { done: loading.done, total: loading.total } : null,
@@ -295,7 +300,7 @@ function favoritesHere(): DisplayControl["favorites"] {
             : [performerForSaved(f, index) ?? f.artist, f.album].filter(Boolean).join(FACT_SEP) ||
               null,
       art: f.kind === "station" ? f.favicon : f.artUrl,
-      artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
+      artKey: f.kind === "station" ? null : savedArtKey(f),
       playing: favoriteIsPlaying(f, v.playState ?? null, audible, libraryCopies),
       ...(outside ? { outside, rests: f.kind !== "track" || inQueue(f) == null } : {}),
     };

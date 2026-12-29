@@ -5,7 +5,7 @@ import { usePictureTurn } from "@/hooks/usePictureTurn";
 import { useArtFallback } from "@/lib/artFallback";
 import { drawSrc } from "@/lib/artSrc";
 import { keepArt, shownBefore } from "@/lib/artKeep";
-import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
+import { artRetriable, artRetryUrl, retriesOf } from "@/lib/artRetry";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
@@ -141,6 +141,7 @@ export function ArtImage({
   standIn = false,
   portraitTop = false,
   onGiveUp,
+  elsewhere = fallbackArt != null || onGiveUp != null,
 }: {
   src: string | null | undefined;
   fallback: React.ReactNode;
@@ -171,6 +172,9 @@ export function ArtImage({
   /** Told when the picture at `src` has failed for good (after its retries), so a caller with
    *  another way to the picture can take it (MediaArt's library fallback). */
   onGiveUp?: () => void;
+  /** Whether it is looked for elsewhere once given up on, which it then is sooner (lib/artRetry's
+   *  retriesOf): with a fallbackArt or an onGiveUp, unless the caller says. */
+  elsewhere?: boolean;
 }): React.JSX.Element {
   const src = drawSrc(given);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -289,12 +293,13 @@ export function ArtImage({
         }}
         onError={() => {
           turn.done();
-          if (base === src && artRetriable(base) && attempt < ART_RETRY_MS.length) {
+          const waits = retriesOf(elsewhere);
+          if (base === src && artRetriable(base) && attempt < waits.length) {
             if (timer.current) clearTimeout(timer.current);
             setRetry({ src: base, n: attempt, waiting: true });
             timer.current = setTimeout(
               () => setRetry({ src: base, n: attempt + 1, waiting: false }),
-              ART_RETRY_MS[attempt],
+              waits[attempt],
             );
             return;
           }

@@ -26,7 +26,7 @@ import { useIndexPools } from "@/hooks/useIndexPools";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useWindowedList } from "@/hooks/useWindowedList";
-import { useArtByKeys } from "@/lib/artByKey";
+import { libraryHasNoArt, useArtByKeys } from "@/lib/artByKey";
 import { fromPlayEvent, refToFavorite, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { RowHeart } from "@/components/media/RowHeart";
@@ -557,6 +557,14 @@ export function HistoryTimeline({
     const k = playKey(e.title, e.artist, e.album);
     return artByKey[k] ?? recentArt.get(k) ?? null;
   };
+  // a play with no picture here has its album's looked for, once the library has said it has none
+  const coverOf = (
+    e: ListeningEvent,
+  ): { artist: string | null; album: string | null } | undefined =>
+    (e.kind === "play" || e.kind === "external") &&
+    (artOf(e) != null || libraryHasNoArt(playKey(e.title, e.artist, e.album)))
+      ? { artist: e.artist, album: e.album }
+      : undefined;
 
   const [rowMenu, setRowMenu] = useState<{
     title: string;
@@ -816,6 +824,7 @@ export function HistoryTimeline({
                       item={lineItem(index)}
                       event={it.event}
                       artUrl={artOf(it.event)}
+                      fallbackArt={coverOf(it.event)}
                       onMenu={openRowMenu}
                     />
                   </div>
@@ -886,6 +895,7 @@ export function HistoryTimeline({
 function EventRow({
   event: e,
   artUrl,
+  fallbackArt,
   onMenu,
   item,
 }: {
@@ -893,6 +903,8 @@ function EventRow({
   item?: ListItemAttrs;
   event: ListeningEvent;
   artUrl: string | null;
+  /** The play's album, for a picture its own is missing (coverOf). */
+  fallbackArt?: { artist: string | null; album: string | null };
   onMenu(ev: ListeningPlayEvent, e: React.MouseEvent): void;
 }): React.JSX.Element {
   if (e.kind === "play") {
@@ -912,6 +924,7 @@ function EventRow({
         subtitle={<NameLine artist={e.artist} album={e.album} ref={ref} />}
         kind="track"
         artUrl={artUrl}
+        fallbackArt={fallbackArt}
         meta={<Meta at={e.at} detail={heard} faded={!listen} />}
         onContextMenu={(ev) => onMenu(e, ev)}
         actions={
@@ -961,6 +974,7 @@ function EventRow({
       subtitle={<NameLine artist={e.artist} album={e.album} />}
       kind="track"
       artUrl={artUrl}
+      fallbackArt={fallbackArt}
       meta={<Meta at={e.at} detail={e.source ?? "another source"} faded />}
     />
   );

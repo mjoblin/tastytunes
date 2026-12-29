@@ -14,6 +14,7 @@ import {
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { ConfirmActions } from "@/components/chrome/Confirm";
 import { PresetFace } from "@/components/presets/PresetFace";
+import { usePresetArtKey } from "@/hooks/usePresetArtKey";
 import { ArtImage } from "@/components/media/ArtImage";
 
 // ------------------------------------------------------------------- ⋯ menu
@@ -174,17 +175,20 @@ export function PresetSavePanel({
   onSave(slot: number, name: string | null): Promise<void>;
 }): React.JSX.Element {
   const presets = useStore((s) => s.presets);
-  const occupied = new Map<number, { name: string; art: string | null }>();
+  const artKeyOf = usePresetArtKey();
+  const occupied = new Map<number, { name: string; art: string | null; artKey: string | null }>();
   for (const p of presets?.presets ?? []) {
     if (p.id != null)
       occupied.set(p.id, {
         name: p.name ?? `Preset ${p.id}`,
         art: p.art_urls?.[0] ?? p.art_url ?? null,
+        artKey: artKeyOf(p),
       });
   }
   // one just saved to is taken, though the streamer doesn't list it yet
   for (const slot of presets?.taken ?? [])
-    if (!occupied.has(slot)) occupied.set(slot, { name: `Preset ${slot}`, art: null });
+    if (!occupied.has(slot))
+      occupied.set(slot, { name: `Preset ${slot}`, art: null, artKey: null });
   const maxSlots = presets?.max_presets ?? 99;
   // null with every slot taken: replacing one is asked about in the list, never the button's answer
   let nextFree: number | null = 1;
@@ -301,7 +305,7 @@ export function PresetSavePanel({
                 onClick={() => ask(slot)}
                 className="w-full flex items-center gap-2.5 rounded-md px-1.5 py-1 text-left hover:bg-veil2 disabled:opacity-50"
               >
-                <PresetFace slot={slot} name={occ.name} art={occ.art} />
+                <PresetFace slot={slot} name={occ.name} art={occ.art} artKey={occ.artKey} />
               </button>
             ) : (
               <button

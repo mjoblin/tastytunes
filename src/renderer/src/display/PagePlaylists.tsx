@@ -27,6 +27,7 @@ export function PlaylistRows({
             <MediaTile
               attrs={{ "data-page-playlist-row": p.id }}
               art={p.art}
+              artKey={p.artKey}
               kind="album"
               title={p.name}
               sub={playlistLine(p, loadingId)}

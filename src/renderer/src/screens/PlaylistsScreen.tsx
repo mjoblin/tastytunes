@@ -67,7 +67,7 @@ import { NameLine } from "@/components/media/NameLine";
 import { trackMenuItems } from "@/lib/mediaMenus";
 import { OrderHandle } from "@/components/controls/OrderHandle";
 import { ListKeysContext, useListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
-import { ArtImage } from "@/components/media/ArtImage";
+import { SavedArt } from "@/components/media/SavedArt";
 import { MediaArt } from "@/components/media/MediaArt";
 import { DurationCell } from "@/components/media/DurationCell";
 import { PresetPicker } from "@/components/library/LibraryMenus";
@@ -85,11 +85,11 @@ import {
 } from "@/components/chrome/Chrome";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
-import { artSrc } from "@/lib/artSrc";
 import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
+import { playlistFaces } from "@shared/savedFaces";
 
 /**
  * Stored playlists: the collection on the left, the selected playlist's tracks
@@ -653,28 +653,36 @@ const artistCount = (p: Playlist, performerOf: (i: PlaylistItem) => string | nul
   new Set(p.items.map((i) => nameKey(performerOf(i) ?? i.artist)).filter(Boolean)).size;
 
 /**
- * The first few covers, stacked. Playlists are far easier to recognise by their
- * art than by a line of text, and we already store artUrl per entry — so this
- * costs nothing but makes the collection scannable.
+ * The first few covers, stacked. Playlists are far easier to recognize by their
+ * art than by a line of text, and we already store artUrl per entry, so this
+ * costs nothing but makes the collection scannable. The icon stands in the first
+ * one's place where its cover isn't found.
  */
 function ArtStack({ playlist }: { playlist: Playlist }): React.JSX.Element {
-  const covers = [...new Set(playlist.items.map((i) => i.artUrl).filter(Boolean))].slice(0, 3);
-  if (covers.length === 0) {
+  const faces = playlistFaces(playlist.items, 3);
+  const icon = <ListOrdered size={14} className="text-faint" />;
+  if (faces.length === 0) {
     return (
       <div className="h-10 w-10 shrink-0 rounded bg-raised ring-1 ring-edge flex items-center justify-center">
-        <ListOrdered size={14} className="text-faint" />
+        {icon}
       </div>
     );
   }
   return (
-    <div className="relative h-10 w-10 shrink-0">
-      {covers.map((src, i) => (
+    <div data-playlist-stack className="relative h-10 w-10 shrink-0">
+      {faces.map((t, i) => (
         <div
-          key={src}
-          className="absolute h-8 w-8 rounded overflow-hidden ring-1 ring-edge2 bg-raised"
-          style={{ left: i * 4, top: i * 2, zIndex: covers.length - i }}
+          key={t.artUrl ?? playKey(t.title, t.artist, t.album)}
+          className="absolute h-8 w-8 rounded overflow-hidden ring-1 ring-edge2 bg-raised flex items-center justify-center"
+          style={{ left: i * 4, top: i * 2, zIndex: faces.length - i }}
         >
-          <ArtImage src={artSrc(src, 32)} fallback={<span />} />
+          <SavedArt
+            src={t.artUrl}
+            artKey={playKey(t.title, t.artist, t.album)}
+            px={32}
+            lazy
+            fallback={i === 0 ? icon : null}
+          />
         </div>
       ))}
     </div>

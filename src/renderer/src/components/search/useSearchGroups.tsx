@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { MoreHorizontal, Play } from "lucide-react";
 import type { Favorite, MediaItemAction, MediaNode, Playlist, RadioStation } from "@shared/model";
-import { favoriteKey, NOT_IN_LIBRARY, performerLine } from "@shared/model";
+import { favoriteKey, NOT_IN_LIBRARY, performerLine, savedArtKey } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { PresetItem } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
@@ -160,6 +160,15 @@ export function useSearchGroups({
               }
               artUrl={node.artUrl}
               artistName={nodeKind(node) === "artist" ? node.title : null}
+              // a cover its library lacks, as the Library's own rows find one
+              fallbackArt={
+                nodeKind(node) === "artist"
+                  ? undefined
+                  : {
+                      artist: node.albumArtist ?? node.artist,
+                      album: nodeKind(node) === "track" ? node.album : node.title,
+                    }
+              }
               kind={nodeKind(node)}
               badge={kindLabel(nodeKind(node))}
               duration={nodeKind(node) === "track" ? node.durationSecs : undefined}
@@ -271,6 +280,8 @@ export function useSearchGroups({
               )
             }
             artUrl={f.kind === "station" ? f.favicon : f.artUrl}
+            // a saved picture that no longer answers, replaced as the Favorites screen replaces it
+            artKey={f.kind === "station" ? null : savedArtKey(f)}
             kind={f.kind === "station" ? "station" : f.kind}
             badge={f.kind === "station" ? "Station" : f.kind === "album" ? "Album" : "Track"}
             duration={f.kind === "track" ? (f.durationSecs ?? null) : undefined}
