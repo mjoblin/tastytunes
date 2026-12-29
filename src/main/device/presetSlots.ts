@@ -145,8 +145,7 @@ export function healPresetVolumes(
 /**
  * Where each preset lands after a move made here, old slot to new: the moved preset takes the
  * target's place in the list's order, each preset between shifts one place, and all are re-seated
- * into the same slot numbers (how /presets/list reads back after a real move; the mock and the
- * demo streamer do the same). Empty when either slot holds nothing.
+ * into the same slot numbers (device/presetReorder makes it so). Empty when either slot holds nothing.
  */
 export function slotsAfterMove(
   presets: readonly SlotPreset[],

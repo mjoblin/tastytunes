@@ -62,7 +62,15 @@ const wrote = (what: string) => async (): Promise<void> => {
   http.done.push(what);
 };
 vi.mock("./smoipHttp", () => ({
-  presetMove: (_h: string, from: number, to: number) => wrote(`move ${from} ${to}`)(),
+  presetMove: async (_h: string, from: number, to: number) => {
+    await wrote(`move ${from} ${to}`)();
+    // onto a slot, whatever was in it gone, and the new list pushed before the answer
+    const was = http.presets as { presets: Array<{ id: number }> };
+    const rest = was.presets.filter((p) => p.id !== from && p.id !== to);
+    const moved = was.presets.filter((p) => p.id === from).map((p) => ({ ...p, id: to }));
+    http.presets = { ...was, presets: [...rest, ...moved].toSorted((a, b) => a.id - b.id) };
+    FakeSocket.last.hear("/presets/list", http.presets);
+  },
   presetRename: (_h: string, slot: number, name: string) => wrote(`rename ${slot} ${name}`)(),
   getAudioSpec: () => Promise.resolve(null),
   getDisplaySpec: () => Promise.resolve(null),
@@ -330,8 +338,10 @@ describe("the app's own preset edits", () => {
     const wake = { id: "s", enabled: true, time: "07:00", days: [1], action: "on" as const };
     updateSettings({ schedules: [{ ...wake, presetId: 1, volumePercent: null }] });
     const dm = inTheLounge();
-    FakeSocket.last.hear("/presets/list", heard("A", "B", "C"));
+    http.presets = heard("A", "B", "C");
+    FakeSocket.last.hear("/presets/list", http.presets);
     http.done = [];
+    const drawn = new Set<string>();
     const moves = [
       dm.command({ type: "presetMove", from: 1, to: 3 }),
       dm.command({ type: "presetMove", from: 1, to: 2 }),
@@ -342,11 +352,21 @@ describe("the app's own preset edits", () => {
     // the list as it was, pushed again before the streamer has caught up
     FakeSocket.last.hear("/presets/list", heard("A", "B", "C"));
     expect(shown(dm)).toEqual(["1C", "2B", "3A"]);
-    await vi.advanceTimersByTimeAsync(200);
+    for (let ms = 0; ms < 400; ms += 10) {
+      await vi.advanceTimersByTimeAsync(10);
+      drawn.add(shown(dm).join(" "));
+    }
     await Promise.all(moves);
-    expect(http.done).toEqual(["move 1 3", "move 1 2"]);
+    // by way of an empty slot, no preset sent onto another, and nothing of the way there shown
+    const [first, second] = [
+      ["1 99", "2 1", "3 2", "99 3"],
+      ["1 99", "2 1", "99 2"],
+    ];
+    expect(http.done).toEqual([...first, ...second].map((m) => `move ${m}`));
+    expect([...drawn]).toEqual(["1C 2B 3A"]);
     expect(getSettings().schedules[0]).toMatchObject({ presetId: 3 });
     updateSettings({ schedules: [] });
+    http.presets = null;
   });
 
   it("go back when the streamer refuses one, and give way to its list in time", async () => {
