@@ -11,6 +11,7 @@ import { useStore } from "@/store";
 import { mediaKind } from "@/lib/media";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import type { Crumb } from "@/components/library/libraryPlaces";
+import { tooShort } from "@shared/keys";
 
 // The Library's whole-library SEARCH MODE, lifted out of LibraryScreen
 // (2026-09-13, the first lift of the screen's hygiene round; the lens
@@ -360,11 +361,11 @@ export function useLibrarySearch(d: {
   const searchServer = useEffectEvent(() => {
     if (!searchMode || !indexReady || !serverUdn) return;
     const query = searchQuery.trim();
-    if (query.length === 0) {
+    if (tooShort(query)) {
       setSearchState(null);
       return;
     }
-    if (query.length < 2 || searchState?.query === query) return;
+    if (searchState?.query === query) return;
     const t = setTimeout(() => {
       void tt
         .mediaSearch(serverUdn, query)
@@ -383,11 +384,11 @@ export function useLibrarySearch(d: {
   const searchAllServers = useEffectEvent(() => {
     if (!searchMode || !atRoot) return;
     const query = searchQuery.trim();
-    if (query.length === 0) {
+    if (tooShort(query)) {
       setCrossState(null);
       return;
     }
-    if (query.length < 2 || crossState?.query === query) return;
+    if (crossState?.query === query) return;
     const t = setTimeout(() => {
       void tt
         .mediaSearchAll(query)

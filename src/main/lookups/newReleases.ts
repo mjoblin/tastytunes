@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { app } from "electron";
 import { creditNames } from "@shared/credits";
+import { dayOf } from "@shared/dates";
 import { isRecord } from "@shared/guards";
 import { nameKey } from "@shared/keys";
 import { isMbid, mbidOf } from "@shared/mbid";
@@ -124,13 +125,6 @@ export function popularIn(body: unknown): string[] {
   });
 }
 
-/** A day as the lists name it, on this computer's calendar. */
-export function dayOf(at: number): string {
-  const d = new Date(at);
-  const two = (n: number): string => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
-}
-
 /** The first day a span takes in, today at `now`. */
 export function spanStart(span: ReleasesSpan, now: number): string {
   if (span === "month") return dayOf(now - OUT_DAYS * DAY_MS);
@@ -166,7 +160,7 @@ export function monthsOf(span: ReleasesSpan, now: number): string[] {
 export interface Listener {
   /** Plays by artist (nameKey). */
   plays: ReadonlyMap<string, number>;
-  /** The library's artists (nameKey). */
+  /** The artists the library has albums by (nameKey). */
   library: ReadonlySet<string>;
   /** The MusicBrainz artist the app already knows a name for, asking nothing. */
   knownId(name: string): string | null;
@@ -184,15 +178,15 @@ export function playsByArtist(events: readonly ListeningEvent[]): Map<string, nu
   return out;
 }
 
-/** The plays that bring a release in for `by`, or null where it isn't one of theirs. A credit's
- *  every artist counts, the one played most speaking for it. */
-function weightFor(row: ReleaseRow, by: "most" | "all", who: Listener): number | null {
+/** The plays behind a release `by` takes in, or null where it isn't one of theirs. A credit's every
+ *  artist counts, the one played most speaking for it. */
+function weightFor(row: ReleaseRow, by: "most" | "library", who: Listener): number | null {
   const names = new Set([row.artist, ...(row.artistIds.length > 1 ? creditNames(row.artist) : [])]);
   let most: number | null = null;
   for (const name of names) {
     const key = nameKey(name);
     const plays = who.plays.get(key) ?? 0;
-    if (by === "most" ? plays < MOST_PLAYED_FROM : plays === 0 && !who.library.has(key)) continue;
+    if (by === "most" ? plays < MOST_PLAYED_FROM : !who.library.has(key)) continue;
     const known = who.knownId(name);
     if (known && row.artistIds.length > 0 && !row.artistIds.includes(known)) continue;
     most = Math.max(most ?? 0, plays);
@@ -326,7 +320,7 @@ export interface NewReleasesDeps {
 }
 
 /** The new releases by the artists asked for, or with `by` null by the ones that suit: the most
- *  played where they have a few (every artist's with no plays to go by), else the popular ones.
+ *  played where they have a few (the library's artists with no plays to go by), else the popular ones.
  *  Undefined when ListenBrainz didn't answer for all of it and nothing is kept in its place. */
 export async function newReleases(
   by: ReleasesBy | null,
@@ -347,15 +341,11 @@ export async function newReleases(
   const pools = deps.pools();
   const events = by === "popular" ? [] : await deps.events();
 
-  const theirs = (which: "most" | "all"): NewReleases => {
+  const theirs = (which: "most" | "library"): NewReleases => {
     const who: Listener = {
       plays: playsByArtist(events),
-      library: new Set(
-        pools.flatMap((p) => [
-          ...p.artists.map((a) => nameKey(a.title)),
-          ...p.albums.map((a) => nameKey(a.artist)),
-        ]),
-      ),
+      // whoever an album is by: a server's list of artists also names every guest on a compilation
+      library: new Set(pools.flatMap((p) => p.albums.map((a) => nameKey(a.artist)))),
       knownId: deps.knownId,
     };
     return shown(
@@ -397,7 +387,7 @@ export async function newReleases(
 
   if (by === "popular") return byRank();
   if (by) return theirs(by);
-  const mine = theirs(events.length > 0 ? "most" : "all");
+  const mine = theirs(events.length > 0 ? "most" : "library");
   // by the last 30 days whatever the span, so another span never changes whose they are
   const lately = spanStart("month", now);
   if (mine.out.filter((r) => r.date >= lately).length + mine.coming.length >= ENOUGH) return mine;

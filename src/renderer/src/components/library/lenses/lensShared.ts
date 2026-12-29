@@ -106,7 +106,7 @@ export function decadeOptionsOf(
 ): Array<{ value: string; label: string; count: number }> {
   const counts = new Map<string, number>();
   for (const n of nodes) {
-    if (!n.year) continue;
+    if (!/^[12]\d{3}$/.test(n.year ?? "")) continue;
     const d = `${Math.floor(Number(n.year) / 10) * 10}s`;
     counts.set(d, (counts.get(d) ?? 0) + 1);
   }

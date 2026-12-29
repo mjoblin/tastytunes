@@ -24,7 +24,8 @@ import { yearOf } from "@shared/dates";
 import { albumCoreKey } from "@shared/songNotes";
 import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
 import { onMatchKept } from "./albumMatch";
-import { albumSearchTitle } from "./albumInfo";
+import { filedTitle } from "@shared/versionNotes";
+import { albumSearchTitle, albumTitleKey, albumTitleQuery } from "./albumInfo";
 import { creditsLead, joinedLead, looseKey, type MbCredit } from "./leadCredit";
 import { notesReport, troubleOf } from "./lookupReport";
 import { missStands, standingIn } from "./missLife";
@@ -69,9 +70,14 @@ export interface MbRecording {
 
 /** Whether a recording's title is the playing one's: the same, or the playing one followed by
  *  ": …", MusicBrainz's way of titling a suite by its movements ("Jesus of Suburbia: I. Jesus of
- *  Suburbia / II. City of the Damned / …"). Anything else is another title. */
-export function sameSongTitle(recording: string, playing: string): boolean {
-  const want = nameKey(playing);
+ *  Suburbia / II. City of the Damned / …"); by the playing title as it stands or as MusicBrainz
+ *  files it (filedTitle: "Come Together - Remastered 2009" is "Come Together"). Anything else is
+ *  another title. */
+export const sameSongTitle = (recording: string, playing: string): boolean =>
+  titledAs(recording, playing) || titledAs(recording, filedTitle(playing));
+
+function titledAs(recording: string, title: string): boolean {
+  const want = nameKey(title);
   if (nameKey(recording) === want) return true;
   const colon = recording.indexOf(": ");
   return colon > 0 && nameKey(recording.slice(0, colon)) === want;
@@ -108,6 +114,8 @@ export function pickRecording(
   durationSecs: number | null,
 ): MbRecording | undefined {
   const albumKey = album != null ? nameKey(album) : null;
+  // the same album in another edition counts next ("Abbey Road (Remastered)" is "Abbey Road")
+  const anyEdition = album != null ? albumTitleKey(album) : null;
   const rank = (
     r: MbRecording,
   ): {
@@ -118,16 +126,17 @@ export function pickRecording(
     year: number;
     on: number;
   } => {
-    const onAlbum =
-      albumKey != null &&
-      (r.releases ?? []).some((rel) => rel.title != null && nameKey(rel.title) === albumKey);
+    const on = (r.releases ?? []).flatMap((rel) => (rel.title != null ? [rel.title] : []));
+    const onAlbum = albumKey != null && on.some((t) => nameKey(t) === albumKey);
+    const onEdition = anyEdition != null && on.some((t) => albumTitleKey(t) === anyEdition);
     const delta =
       durationSecs != null && r.length != null
         ? Math.abs(r.length - durationSecs * 1000)
         : Number.MAX_SAFE_INTEGER;
     return {
-      onAlbum: onAlbum ? 0 : 1,
-      titled: sameSongTitle(r.title, title) ? 0 : 1,
+      onAlbum: onAlbum ? 0 : onEdition ? 1 : 2,
+      // as it plays before as it is filed: a radio edit MusicBrainz lists as one is that one
+      titled: titledAs(r.title, title) ? 0 : sameSongTitle(r.title, title) ? 1 : 2,
       delta,
       near: durationSecs == null || delta <= SAME_LENGTH_MS,
       year: yearOf(r["first-release-date"]) ?? Number.MAX_SAFE_INTEGER,
@@ -471,8 +480,15 @@ async function searchedFor(
   // Only a conclusion built purely from real answers goes into the cache.
   let definitive = true;
 
-  const clauses = [`recording:${JSON.stringify(title)}`, `artist:${JSON.stringify(artist)}`];
-  if (album) clauses.push(`release:${JSON.stringify(album)}`);
+  // by the title and the album as they play or as MusicBrainz files them, in the one request: a
+  // remaster's note in either found nothing at all
+  const filed = filedTitle(title);
+  const named = `recording:${JSON.stringify(title)}`;
+  const clauses = [
+    filed === title ? named : `(${named} OR recording:${JSON.stringify(filed)})`,
+    `artist:${JSON.stringify(artist)}`,
+  ];
+  if (album) clauses.push(albumTitleQuery("release", album));
   const searchGot = await ask(
     `${MB}/ws/2/recording?query=${encodeURIComponent(clauses.join(" AND "))}&fmt=json&limit=${SEARCH_HITS}`,
   );

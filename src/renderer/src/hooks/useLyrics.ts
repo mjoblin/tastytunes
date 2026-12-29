@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { heardFrom, whenBack } from "@/lib/backAgain";
 import { deriveNowPlaying } from "@/lib/format";
 import { parseLrc, type SyncedLine } from "@shared/lrc";
 
@@ -15,7 +16,7 @@ export type LyricsStatus = "loading" | "ready" | "none" | "unreachable";
 /** A lookup that never reached LRCLIB is asked again after these waits, in seconds, while the
  *  track stays, and reads as loading meanwhile; the first failure said "No lyrics found" until the
  *  line was toggled off and on. Main keeps no failure, so each is a real
- *  ask. */
+ *  ask. Then it says lrclib.net didn't answer, and asks once it is heard from (lib/backAgain). */
 const RETRY_SECS = [5, 15, 45];
 
 /** Why the lines of a track that plays stand still, wherever they are shown whole: without it,
@@ -93,7 +94,13 @@ function useLookup(asked: Asked): {
     if (retried.current.for !== asked || force) retried.current = { for: asked, n: 0 };
     let stale = false;
     let again: ReturnType<typeof setTimeout> | undefined;
-    setStatus("loading");
+    let leave = (): void => {};
+    // one whose waits are spent says so until it is answered, not "loading" at each ask
+    setAnswer((a) =>
+      a.of === asked && a.status === "unreachable" && !force
+        ? a
+        : { of: asked, status: "loading", result: a.of === asked ? a.result : null },
+    );
     void tt
       .fetchLyrics(asked.query, force)
       // a question cut off (a second screen's Wi-Fi gone, or the screen locked) got no answer
@@ -105,18 +112,21 @@ function useLookup(asked: Asked): {
           const wait = RETRY_SECS[retried.current.n];
           if (wait == null) {
             setStatus("unreachable");
+            leave = whenBack("lrclib", () => setFetchNonce((n) => n + 1));
             return;
           }
           retried.current.n++;
           again = setTimeout(() => setFetchNonce((n) => n + 1), wait * 1000);
           return;
         }
+        heardFrom("lrclib");
         const has = res && (res.plain || res.synced || res.instrumental);
         setAnswer({ of: asked, status: has ? "ready" : "none", result: res });
       });
     return () => {
       stale = true;
       clearTimeout(again);
+      leave();
     };
   }, [asked, fetchNonce]);
 

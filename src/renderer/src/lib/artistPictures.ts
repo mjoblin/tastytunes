@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
-import type { ChosenPicture, MediaNode } from "@shared/model";
+import { useEffect, useSyncExternalStore, useState } from "react";
+import type { ArtistChoice, ChosenPicture, MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useReadyIndexSig } from "@/hooks/useIndexPools";
 import { Lru } from "@/lib/lru";
+import { undoable } from "@/lib/undoStep";
 import { nameKey } from "@shared/keys";
 
 /**
@@ -54,7 +55,8 @@ function flush(): void {
         const k = nameKey(n);
         if ((failures.get(k) ?? 0) >= 1) {
           failures.delete(k);
-          cache.set(k, null);
+          // a picture asked again (refreshArtistPicture) stays the one it was
+          if (!cache.has(k)) cache.set(k, null);
         } else {
           failures.set(k, 1);
           again.push(n);
@@ -62,7 +64,8 @@ function flush(): void {
       }
       if (again.length)
         setTimeout(() => {
-          for (const n of again) if (!cache.has(nameKey(n))) pending.set(nameKey(n), n);
+          // (one answered since by another ask has no failure left)
+          for (const n of again) if (failures.has(nameKey(n))) pending.set(nameKey(n), n);
           flushTimer ??= setTimeout(flush, 0);
         }, RETRY_MS);
       emit();
@@ -79,12 +82,37 @@ function want(name: string): void {
 }
 
 /** Main knows more now (the artist page's lookup found a photo, a picture was chosen or reset):
- *  every row showing the artist asks again, and takes main's answer (a real server picture still
- *  outranks the photo), and the window's chosen pictures are read again. */
+ *  the artist is asked for again, every row showing them takes main's answer as it lands (a real
+ *  server picture still outranks the photo), and the window's chosen pictures are read again. The
+ *  picture had stands until then: let go as the ask began, it gave way to an empty box, then the
+ *  new one (0.20.0). */
 export function refreshArtistPicture(name: string): void {
-  cache.delete(nameKey(name));
-  emit();
+  const k = nameKey(name);
+  if (k) {
+    pending.set(k, name);
+    flushTimer ??= setTimeout(flush, 0);
+  }
   loadArtistChoices();
+}
+
+/** How long a page waits for the lookup that may bring an artist's photo (MusicBrainz takes one
+ *  request a second), rather than draw one of their covers and swap it a moment later. */
+const LOOKUP_WAIT_MS = 6000;
+
+/** THE PHOTO A PAGE'S OWN LOOKUP BRINGS (the artist's page in the Library, Liner Notes' Artist
+ *  tab): main learns of it there, so every row showing the artist asks again; and whether the page
+ *  still waits for it before settling on a cover. */
+export function usePhotoLookup(name: string, looking: boolean, photo: string | null): boolean {
+  const [waitedOut, setWaitedOut] = useState<string | null>(null);
+  useEffect(() => {
+    if (!looking) return;
+    const t = setTimeout(() => setWaitedOut(name), LOOKUP_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [looking, name]);
+  useEffect(() => {
+    if (photo) refreshArtistPicture(name);
+  }, [photo, name]);
+  return looking && waitedOut !== name;
 }
 
 // ------------------------------------------------------------------ chosen pictures
@@ -145,12 +173,23 @@ export function useArtistChoice(name: string): ChosenPicture | null | undefined 
   return useStore((s) => (s.artistChoices ? (s.artistChoices[k] ?? null) : undefined));
 }
 
-/** Clear an artist's chosen picture: the usual one comes back. */
-export function resetArtistPicture(name: string): void {
-  void tt
-    .setArtistChoice(name, null)
-    .then(() => refreshArtistPicture(name))
-    .catch(() => {});
+/** An artist's picture chosen, or cleared (null) for the usual one, as a step of undo (lint
+ *  undo-step); false when main doesn't keep it. Main has what was there before, for the way back. */
+export async function chooseArtistPicture(
+  name: string,
+  choice: ArtistChoice | null,
+): Promise<boolean> {
+  if (!(await tt.setArtistChoice(name, choice))) return false;
+  refreshArtistPicture(name);
+  undoable(
+    choice ? `Choose a Picture of “${name}”` : `Reset the Picture of “${name}”`,
+    async () => {
+      if (!(await tt.takeArtistChoiceBack(name).catch(() => false)))
+        return { refused: "Couldn't put the picture back." };
+      refreshArtistPicture(name);
+    },
+  );
+  return true;
 }
 
 /** The picture for an artist row or card: a known photo, else an album cover, else null. */

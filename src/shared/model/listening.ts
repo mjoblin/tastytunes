@@ -404,9 +404,18 @@ export function resumeRun(
  *  the last play never became a listen. Null when the run reached the end. */
 export function resumeTarget(run: ResumeRun, tracks: ReadonlyArray<MediaNode>): MediaNode | null {
   if (tracks.length < 2) return null;
-  const idx = tracks.findIndex(
-    (t) => playKey(t.title, null, null) === playKey(run.last.title, null, null),
-  );
+  const is = (t: MediaNode | undefined, e: ListeningPlayEvent | undefined): boolean =>
+    !!t && !!e && playKey(t.title, null, null) === playKey(e.title, null, null);
+  // several of one name ("Allegro", "Interlude"): the one the plays before it lead up to
+  const ledUpTo = (i: number): number => {
+    let n = 0;
+    while (is(tracks[i - n], run.plays.at(-1 - n))) n++;
+    return n;
+  };
+  let idx = -1;
+  tracks.forEach((t, i) => {
+    if (is(t, run.last) && (idx < 0 || ledUpTo(i) > ledUpTo(idx))) idx = i;
+  });
   if (idx < 0) return null;
   if (!run.lastListened) return tracks[idx];
   return idx + 1 < tracks.length ? tracks[idx + 1] : null;

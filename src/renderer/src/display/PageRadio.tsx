@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { FACT_SEP, type RadioStation } from "@shared/model";
 import { tt } from "@/api";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { cx } from "@/lib/format";
 import { SHEET_COLUMN, SHEET_HEAD_COLUMN, SHEET_HEAD_GAP, SHEET_HEAD_TOP } from "@/lib/pageSheet";
 import { RADIO_CATEGORIES, RADIO_DECADES, RADIO_DEBOUNCE_MS, RADIO_GENRES } from "@/lib/radio";
@@ -33,12 +34,23 @@ const mem: { query: string; cat: string | null; scroll: number } = {
 const GENRES = RADIO_GENRES.map((c) => ({ value: c.label, label: c.label }));
 const DECADES = RADIO_DECADES.map((c) => ({ value: c.label, label: c.label }));
 
+/** The list asked for: a search's, else a category's, else the directory's top. */
+function askList(query: string, cat: string | null): Promise<RadioStation[]> {
+  const q = query.trim();
+  const tags = RADIO_CATEGORIES.find((c) => c.label === cat)?.tags ?? null;
+  return q ? tt.radioSearch(q) : tags ? tt.radioByTags(tags) : tt.radioTop();
+}
+
 export function PageRadio(): React.JSX.Element {
   const [query, setQueryState] = useState(mem.query);
   const [cat, setCatState] = useState<string | null>(mem.cat);
   const [stations, setStations] = useState<RadioStation[] | null>(null);
-  /** The directory couldn't be read: the empty list says so. */
+  /** The directory couldn't be read: the empty list says so, with a way to ask again. */
   const [unreached, setUnreached] = useState(false);
+  const [again, setAgain] = useState(0);
+  /** Another list is on its way. The one there stands until it comes, dimmed once that has taken a
+   *  moment: it had given way to an empty panel at every pause in the typing. */
+  const [asking, setAsking] = useState(false);
   const asked = useRef(0);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const setQuery = (q: string): void => {
@@ -61,17 +73,17 @@ export function PageRadio(): React.JSX.Element {
   // else the directory's top; the latest ask wins
   useEffect(() => {
     const seq = ++asked.current;
-    const q = query.trim();
-    const tags = RADIO_CATEGORIES.find((c) => c.label === cat)?.tags ?? null;
-    const ask = (): Promise<RadioStation[]> =>
-      q ? tt.radioSearch(q) : tags ? tt.radioByTags(tags) : tt.radioTop();
     const t = setTimeout(
       () => {
-        setStations(null);
-        setUnreached(false);
-        void ask().then(
+        setAsking(true);
+        // nothing to stand meanwhile: finding, never the last answer's "none"
+        setStations((s) => (s?.length ? s : null));
+        void askList(query, cat).then(
           (got) => {
-            if (seq === asked.current) setStations(got);
+            if (seq !== asked.current) return;
+            setStations(got);
+            setUnreached(false);
+            setAsking(false);
           },
           // a read that failed (the app restarting, the network blinking) says so, never a list
           // that stays "Finding stations"
@@ -79,17 +91,33 @@ export function PageRadio(): React.JSX.Element {
             if (seq !== asked.current) return;
             setStations([]);
             setUnreached(true);
+            setAsking(false);
           },
         );
       },
-      q ? RADIO_DEBOUNCE_MS : 0,
+      query.trim() ? RADIO_DEBOUNCE_MS : 0,
     );
     return () => clearTimeout(t);
-  }, [query, cat]);
+  }, [query, cat, again]);
+  // while it says the directory couldn't be read it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    const seq = asked.current;
+    askList(query, cat).then(
+      (got) => {
+        if (seq !== asked.current) return;
+        setStations(got);
+        setUnreached(false);
+      },
+      () => {},
+    );
+  });
 
-  // back to where the list was, once it is there
+  // back to where the list was, once it is there; one asked for since starts at its top
+  const cameBack = useRef(false);
   useEffect(() => {
-    if (stations && scrollRef.current && mem.scroll > 0) scrollRef.current.scrollTop = mem.scroll;
+    if (!stations || !scrollRef.current) return;
+    scrollRef.current.scrollTop = cameBack.current ? 0 : mem.scroll;
+    cameBack.current = true;
   }, [stations]);
 
   const tap = useStationTap();
@@ -113,7 +141,10 @@ export function PageRadio(): React.JSX.Element {
             stations a chip, lit while nothing else is chosen, then Genre and Decade, each a pill
             opening its list (display/PagePicker), choosing one clearing the other; in the head with
             the title and the search, as Liner Notes' tabs and the Library's are */}
-        <div data-page-radio-chips className="flex flex-wrap items-center gap-2">
+        <div
+          data-page-radio-chips
+          className="flex min-w-0 items-center gap-2 max-sm:w-full sm:flex-wrap"
+        >
           <button
             type="button"
             aria-pressed={!query.trim() && cat == null}
@@ -160,11 +191,12 @@ export function PageRadio(): React.JSX.Element {
             <FilterInput
               size="touch"
               fill
+              counted={false}
               placeholder="Search stations"
               value={query}
               onChange={setQuery}
-              shown={stations?.length ?? 0}
-              total={stations?.length ?? 0}
+              shown={0}
+              total={0}
             />
           </div>
         </div>
@@ -191,15 +223,30 @@ export function PageRadio(): React.JSX.Element {
                 : query.trim()
                   ? `No stations for “${query.trim()}”.`
                   : "No stations here right now."}
+            {unreached && stations != null && (
+              <button
+                type="button"
+                data-page-radio-retry
+                onClick={() => setAgain((n) => n + 1)}
+                className="h-11 shrink-0 rounded-full bg-panel/70 px-4 text-[14px] text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97]"
+              >
+                Retry
+              </button>
+            )}
           </RadioState>
         ) : (
           <div
             ref={scrollRef}
             data-page-radio-list
+            aria-busy={asking || undefined}
             onScroll={(e) => {
               mem.scroll = e.currentTarget.scrollTop;
             }}
-            className={cx(PANEL_BODY, "space-y-1.5")}
+            className={cx(
+              PANEL_BODY,
+              "space-y-1.5",
+              asking && "opacity-50 transition-opacity delay-300 duration-300",
+            )}
           >
             {stations.map((st) => (
               <StationLine key={st.uuid} station={st} tap={tap} />
@@ -232,7 +279,7 @@ function RadioState({
     <div
       data-page-radio-state={waiting ? "finding" : "none"}
       aria-busy={waiting || undefined}
-      className="liner-arrive flex flex-1 items-center justify-center gap-2.5 px-6 text-center text-[15px] text-dim"
+      className="liner-arrive flex flex-1 flex-wrap content-center items-center justify-center gap-2.5 px-6 text-center text-[15px] text-dim"
     >
       {waiting && <Loader2 size={16} className="spin shrink-0 text-faint motion-reduce:hidden" />}
       <span>{children}</span>

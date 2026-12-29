@@ -3,7 +3,7 @@ import type { NotesUnanswered } from "@shared/model";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSubjectSettled } from "./useSubjectSettled";
 import { askWhileShown, wentUnanswered, type Asked } from "@/lib/askAgain";
-import { recall } from "@/lib/rememberedAnswers";
+import { hadNothing, recall } from "@/lib/rememberedAnswers";
 
 /** What the screen shows of an ask: its value as useSettledAsk gives it, and whether MusicBrainz
  *  never answered it, or answered only in part (lib/askAgain). */
@@ -21,8 +21,8 @@ export interface SettledAnswer<T> {
  * went unanswered (lib/askAgain); the answer kept for the key it was asked for, so another album's
  * never shows. An answer had before for the key (lib/rememberedAnswers, under `kind`) shows at once
  * while it is asked again, and so does one MusicBrainz last left unanswered, said so. The value is
- * undefined while asked with none had (Arriving's placeholder), null when main had none or there is
- * nothing to ask (no key).
+ * undefined while asked with none had (Arriving's placeholder), null when main had none, last time
+ * included (hadNothing), or there is nothing to ask (no key).
  */
 export function useSettledAnswer<T>(
   /** What is asked, naming its answers in the screen's memory ("artist-albums"). */
@@ -59,7 +59,7 @@ function useAnswer<T>(
   const had = recall<T>(kind, key);
   return had === undefined && wentUnanswered(kind, key)
     ? { value: null, unanswered: "again", partial: null }
-    : { value: had, unanswered: null, partial: null };
+    : { value: had ?? (hadNothing(kind, key) ? null : undefined), unanswered: null, partial: null };
 }
 
 /** The answer alone, for a part that shows nothing without one. */

@@ -32,10 +32,10 @@ export function useDragExtent({
   /** The default, and the detent the drag snaps to. */
   detent: number;
   min: number;
-  /** Read at drag time, so a viewport-relative cap follows the window: the
+  /** Read at drag time, so a cap relative to its room follows the window: the
    *  logical extent never exceeds what the CSS max renders, or the drag has
-   *  dead travel. */
-  max(): number;
+   *  dead travel. Given the grip, for a room only the page can measure. */
+  max(grip: Element): number;
   /** The pointer axis that moves it, and the sign: a right-anchored panel grows
    *  as the pointer moves LEFT (x, -1); a bottom-anchored drawer as it moves UP
    *  (y, -1). */
@@ -56,14 +56,14 @@ export function useDragExtent({
 } {
   const [draft, setDraft] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
-  const start = useRef<{ at: number; size: number } | null>(null);
+  const start = useRef<{ at: number; size: number; saved: number; max: number } | null>(null);
   const latest = useRef(saved);
 
   const size = draft ?? saved;
   latest.current = size;
 
-  const clampSnap = (v: number): number => {
-    const clamped = Math.max(min, Math.min(max(), v));
+  const clampSnap = (v: number, most: number): number => {
+    const clamped = Math.max(min, Math.min(most, v));
     return Math.abs(clamped - detent) <= SNAP_RANGE ? detent : clamped;
   };
   const at = (e: React.PointerEvent): number => (axis === "x" ? e.clientX : e.clientY);
@@ -76,16 +76,27 @@ export function useDragExtent({
       onPointerDown: (e) => {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        start.current = { at: at(e), size };
+        // from the size it is drawn at: one saved in a wider window is held to this one's cap, and
+        // the pointer had that difference to cross before the edge moved
+        const most = max(e.currentTarget);
+        start.current = {
+          at: at(e),
+          size: Math.max(min, Math.min(most, size)),
+          saved: size,
+          max: most,
+        };
         setDragging(true);
       },
       onPointerMove: (e) => {
         if (!start.current) return;
-        setDraft(clampSnap(start.current.size + grow * (at(e) - start.current.at)));
+        const { at: from, size: was, max: most } = start.current;
+        // a press that has not moved leaves the saved size as it is
+        if (at(e) === from && draft == null) return;
+        setDraft(clampSnap(was + grow * (at(e) - from), most));
       },
       onPointerUp: () => {
         if (!start.current) return;
-        const from = start.current.size;
+        const from = start.current.saved;
         start.current = null;
         setDragging(false);
         void save(latest.current).then(() => setDraft(null));

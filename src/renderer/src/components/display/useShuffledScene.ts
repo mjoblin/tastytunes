@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useEffectEvent } from "react";
 import type { DisplayScene } from "@shared/model";
+import { titleAlone } from "@shared/smoip";
 import { useStore } from "@/store";
 import type { NowPlayingMeta } from "@/lib/format";
 import { pickShuffled, sceneNeeds, type Shuffleable } from "./scenes";
@@ -24,6 +25,9 @@ export function useShuffledScene(
   const shuffleExclude = excludeRaw ?? DEFAULT_EXCLUDE;
   const trackSig = `${meta.title ?? ""}␟${meta.subtitle ?? ""}␟${meta.album ?? ""}`;
   const albumSig = meta.album ?? "";
+  // a title on its way without its artist and album is no track yet: counted, it was one more track
+  // and one more album at a change within one
+  const alone = useStore((s) => titleAlone(s.playState));
   const [shuffled, setShuffled] = useState<Shuffleable>(() =>
     pickShuffled(null, shuffleOrder, shuffleExclude),
   );
@@ -38,12 +42,15 @@ export function useShuffledScene(
   const sinceRef = useRef(0);
   const albumRef = useRef(albumSig);
   const wasShuffleRef = useRef(false);
+  const countedRef = useRef<string | null>(null);
   const drawShuffled = useEffectEvent(() => {
     if (chosen !== "shuffle") {
       wasShuffleRef.current = false;
       return;
     }
     let due = !wasShuffleRef.current;
+    if (!due && (alone || trackSig === countedRef.current)) return;
+    countedRef.current = trackSig;
     wasShuffleRef.current = true;
     if (shuffleEvery === "album") {
       if (albumSig !== albumRef.current) due = true;
@@ -65,7 +72,7 @@ export function useShuffledScene(
     // the order and the exclusions ride the refs' values at draw time; only a track or a mode
     // change draws
   });
-  useEffect(() => drawShuffled(), [trackSig, chosen]);
+  useEffect(() => drawShuffled(), [trackSig, alone, chosen]);
   // a scene left out while it is up gives way at once
   const giveWay = useEffectEvent(() => {
     if (chosen !== "shuffle" || !shuffleExclude.includes(shuffledRef.current)) return;

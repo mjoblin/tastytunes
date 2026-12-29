@@ -11,6 +11,7 @@ import { useWakeHold } from "@/hooks/useWakeHold";
 import { useAccentChoice } from "@/hooks/useAccentChoice";
 import { useArtAccent } from "@/hooks/useArtAccent";
 import { useArtLoadable } from "@/hooks/useArtLoadable";
+import { useBackSignals } from "@/hooks/useBackSignals";
 import { useMotionPreference } from "@/hooks/useMotionPreference";
 import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
@@ -54,9 +55,13 @@ import { SettingsScreen } from "@/screens/SettingsScreen";
 import { AmbientArt } from "@/components/media/AmbientArt";
 import { useWashArt } from "@/hooks/useWashArt";
 import { usePrefetchNextArt } from "@/hooks/usePrefetchNextArt";
+import { closePopovers } from "@/hooks/usePopover";
 import { useFontScaleGuard } from "@/hooks/useFontScaleGuard";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { FACT_SEP } from "@/lib/mediaFacts";
+
+/** The store's word on each card opened over the whole app from a key or the menu bar. */
+const OVER_ALL = ["paletteOpen", "shortcutsOpen", "infoOpen", "tipsOpen"] as const;
 
 export default function App(): React.JSX.Element {
   useShortcuts();
@@ -113,11 +118,22 @@ export default function App(): React.JSX.Element {
   useAccentChoice(settings.accent);
   useArtAccent(settings.accent === "art" && connected && !inStandby, artActive, theme);
   useMotionPreference(settings.motion);
+  useBackSignals();
   // Queue playback knows the next track's art before it's needed — warm it so
   // the swap is instant on album/playlist runs.
   usePrefetchNextArt();
   // Dev tripwire: nested .font-display would compound the optical zoom.
   useFontScaleGuard(screen);
+
+  // A CARD OVER THE WHOLE APP (the command palette, the shortcuts) closes the menu or confirm it
+  // opens over, which had stayed on top of it and taken its first Escape
+  useEffect(
+    () =>
+      useStore.subscribe((s, was) => {
+        if (OVER_ALL.some((k) => s[k] && !was[k])) closePopovers();
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (!connected && displayMode) setDisplayMode(false);
@@ -256,6 +272,7 @@ export default function App(): React.JSX.Element {
 function ToastHost(): React.JSX.Element | null {
   const toast = useStore((s) => s.toast);
   const dismissToast = useStore((s) => s.dismissToast);
+  const jumpToPlaylist = useStore((s) => s.jumpToPlaylist);
   const setScreen = useStore((s) => s.setScreen);
 
   useEffect(() => {
@@ -316,6 +333,7 @@ function ToastHost(): React.JSX.Element | null {
                 e.stopPropagation();
                 const action = toast.action!;
                 if (action.undo) action.undo();
+                else if (action.playlist) jumpToPlaylist(action.playlist);
                 else setScreen(action.screen);
                 dismissToast();
               }}

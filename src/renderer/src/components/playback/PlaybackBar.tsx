@@ -32,7 +32,7 @@ import { SleepTimer } from "./SleepTimer";
 import { CurrentLyric } from "./CurrentLyric";
 import { DeviceSwitcher } from "../device/DeviceSwitcher";
 import { useChromeGround } from "@/hooks/useChromeGround";
-import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
+import { HEART_UNTOLD, useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 
 export function PlaybackBar(): React.JSX.Element {
   const playState = useStore((s) => s.playState);
@@ -174,6 +174,7 @@ export function PlaybackBar(): React.JSX.Element {
             className={cx(
               "tip-top shrink-0 p-1.5 rounded-full hover:bg-veil motion-safe:active:scale-90 transition-all",
               heart.active ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+              !heart.told && HEART_UNTOLD,
             )}
           >
             <Heart size={15} fill={heart.active ? "currentColor" : "none"} />
@@ -237,7 +238,7 @@ export function PlaybackBar(): React.JSX.Element {
           </span>
           <div className="flex-1">
             <Slider
-              value={duration ? shownPosition / duration : 0}
+              value={active && duration ? shownPosition / duration : 0}
               disabled={!active || !t.canSeek}
               ariaLabel="Playhead"
               keysAfterTab
@@ -289,7 +290,7 @@ export function PlaybackBar(): React.JSX.Element {
           onClick={() => void tt.command({ type: "power", power: "toggle" })}
           className={cx(
             "tip-top p-2 rounded-full flex items-center justify-center transition-all",
-            powered
+            powered && connected
               ? "bg-golddim text-gold shadow-[0_0_12px_rgb(var(--gold-rgb)_/_0.15)] motion-safe:hover:scale-110 hover:bg-gold/25"
               : connected
                 ? "bg-veil2 text-faint hover:text-gold motion-safe:hover:scale-110"

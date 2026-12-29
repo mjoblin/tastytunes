@@ -203,6 +203,7 @@ function buildDemo(host: string): {
       play_postition: number | null;
     };
 
+  let queueToken = 0;
   function setQueue(items: QueueItem[], playItem: QueueItem | null): void {
     items.forEach((it, i) => {
       it.position = i;
@@ -261,7 +262,9 @@ function buildDemo(host: string): {
       broadcast("/zone/play_state");
       broadcast("/zone/now_playing");
     }
-    broadcast("/queue/list");
+    // what a real one pushes: the change, never the list, which the app then asks for
+    DATA["/queue/info"] = { total: items.length, id_array_token: ++queueToken };
+    broadcast("/queue/info");
   }
 
   function queueItemsFor(targetId: string | null): QueueItem[] | null {
@@ -1358,8 +1361,15 @@ function buildDemo(host: string): {
           const cur = DATA["/system/power"];
           const next: Dict = { ...cur };
           if (typeof params.power === "string")
+            // "default" is standby in the word every model takes, and reads back as NETWORK
             next.power =
-              params.power === "toggle" ? (cur.power === "ON" ? "NETWORK" : "ON") : params.power;
+              params.power === "toggle"
+                ? cur.power === "ON"
+                  ? "NETWORK"
+                  : "ON"
+                : params.power === "default"
+                  ? "NETWORK"
+                  : params.power;
           if (typeof params.standby_mode === "string") next.standby_mode = params.standby_mode;
           if (typeof params.auto_power_down === "number")
             next.auto_power_down = params.auto_power_down;

@@ -236,9 +236,51 @@ export interface AlbumInfo {
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: AlbumFacts | null;
+  /** The series MusicBrainz lists it in (0.20.0): the lists and awards among them are
+   *  shared/albumLists' to say. Absent on an answer saved before: asked again when someone looks. */
+  series?: AlbumSeries[];
+  /** The albums tied to it (its covers, remixes, live performances and the sets it is in). */
+  related?: RelatedAlbum[];
+  /** What MusicBrainz's readers rate it, null with no votes. */
+  rating?: AlbumRating | null;
   /** Some of the answer's requests went unanswered (MusicBrainz busy or away): shown as far as it
    *  goes, never kept, and asked again (0.18.0). Absent on a whole answer. */
   incomplete?: boolean;
+}
+
+/** A series an album is in, as MusicBrainz links it: a magazine's list, an award, a book's. */
+export interface AlbumSeries {
+  /** "Rolling Stone: 500 Greatest Albums of All Time: 2023 edition". */
+  name: string;
+  /** What tells it from a series of the same name ("2005 edition"). */
+  note: string | null;
+  /** The number it is linked under, as written: a place ("6"), an award's year ("1998 winner"). */
+  number: string | null;
+}
+
+/** How an album is tied to another: a cover of the whole album, a remix of it, a live performance
+ *  of it, a set it is in, the album it is itself one of those of, or one of the albums in it. */
+export type AlbumTie = "cover" | "remix" | "live" | "collection" | "original" | "within";
+
+/** An album tied to another (main/lookups/albumStanding). */
+export interface RelatedAlbum {
+  /** The release group's id. */
+  id: string;
+  title: string;
+  year: number | null;
+  /** Whose it is, as credited, and their MusicBrainz id where it is one artist's. */
+  artist: string | null;
+  artistId: string | null;
+  how: AlbumTie;
+  /** The cover to show, and the library's copy of it: filled for the window, never kept. */
+  cover?: string | null;
+  copy?: ArtistAlbum["copy"];
+}
+
+/** An album's rating by MusicBrainz's readers: the average of five stars, and of how many. */
+export interface AlbumRating {
+  stars: number;
+  votes: number;
 }
 
 export interface TrackInfoQuery {
@@ -539,6 +581,9 @@ export interface ArtistAlbum {
   title: string;
   /** Its first release's year, when MusicBrainz knows it. */
   year: number | null;
+  /** When it comes out, as exactly as MusicBrainz knows ("2027-01-15", "2027-01", "2027"), while
+   *  that is still to come and the library has no copy. */
+  coming?: string;
   kind: AlbumKind;
   /** MusicBrainz's note telling it from a same-named album ("Blue Album"), or null. */
   note: string | null;
@@ -556,9 +601,9 @@ export interface ArtistAlbum {
   } | null;
 }
 
-/** Whose new releases the Library shows (0.19.0): the artists played most, every artist played or in
- *  the library, or the ones ListenBrainz's listeners play most. */
-export const RELEASES_BY = ["most", "all", "popular"] as const;
+/** Whose new releases the Library shows (0.19.0): the artists played most, the ones the library has
+ *  albums by, or the ones ListenBrainz's listeners play most. */
+export const RELEASES_BY = ["most", "library", "popular"] as const;
 export type ReleasesBy = (typeof RELEASES_BY)[number];
 /** How far back the ones already out reach: 30 days, three months, six or a year. */
 export const RELEASES_SPANS = ["month", "quarter", "half", "year"] as const;

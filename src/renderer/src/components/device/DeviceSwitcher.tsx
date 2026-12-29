@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Loader2, MonitorSpeaker, RefreshCw } from "lucide-react";
 import { tt } from "@/api";
 import type { DiscoveredDevice } from "@shared/model";
+import { isThisStreamer } from "@shared/streamerHost";
 import { useStore } from "@/store";
 import { LED_TIPS, cx } from "@/lib/format";
 import { PopoverChrome } from "@/hooks/usePopover";
@@ -21,7 +22,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
  *  standby still has a row. */
 export function useStreamerList(opts?: { includeKnown?: boolean }): {
   listed: DiscoveredDevice[];
-  connectedHost: string | null;
+  isConnected(d: { udn: string; host: string }): boolean;
   busyHost: string | null;
   discovering: boolean;
 } {
@@ -31,6 +32,8 @@ export function useStreamerList(opts?: { includeKnown?: boolean }): {
   const systemInfo = useStore((s) => s.systemInfo);
   const knownDevices = useStore((s) => s.settings.knownDevices);
   const connectedHost = connection.phase === "connected" ? connection.host : null;
+  const isConnected = (d: { udn: string; host: string }): boolean =>
+    isThisStreamer(d, { udn: systemInfo?.udn, host: connectedHost });
   const busyHost =
     connection.phase === "connecting"
       ? connection.host
@@ -39,7 +42,7 @@ export function useStreamerList(opts?: { includeKnown?: boolean }): {
         : null;
   // The connected device may have been connected manually and never discovered.
   const listed = [...devices];
-  if (connectedHost && !listed.some((d) => d.host === connectedHost)) {
+  if (connectedHost && !listed.some(isConnected)) {
     listed.unshift({
       host: connectedHost,
       friendlyName: systemInfo?.name ?? connectedHost,
@@ -60,13 +63,13 @@ export function useStreamerList(opts?: { includeKnown?: boolean }): {
       });
     }
   }
-  return { listed, connectedHost, busyHost, discovering };
+  return { listed, isConnected, busyHost, discovering };
 }
 
 /** The list itself, for a popover the caller places: the header with Find
  *  devices, then a row per streamer, the connected one in gold. */
 export function StreamerList({ onPick }: { onPick(): void }): React.JSX.Element {
-  const { listed, connectedHost, busyHost, discovering } = useStreamerList({ includeKnown: true });
+  const { listed, isConnected, busyHost, discovering } = useStreamerList({ includeKnown: true });
   return (
     <>
       <div className="flex items-center justify-between px-2 pt-1.5 pb-2">
@@ -90,32 +93,27 @@ export function StreamerList({ onPick }: { onPick(): void }): React.JSX.Element 
           tinted, so flush rows let one fill butt against the next. */}
       <div className="space-y-1.5">
         {listed.map((device) => {
-          const isConnected = device.host === connectedHost;
+          const on = isConnected(device);
           const isBusy = device.host === busyHost;
           return (
             <button
               key={device.udn || device.host}
               data-streamer-row={device.friendlyName}
               onClick={() => {
-                if (!isConnected) void tt.connect(device.host);
+                if (!on) void tt.connect(device.host);
                 onPick();
               }}
               className={cx(
                 "w-full flex items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors",
-                isConnected ? "bg-gold/10" : "hover:bg-veil",
+                on ? "bg-gold/10" : "hover:bg-veil",
               )}
             >
               <span
-                className={cx("led", isConnected ? "led-on" : isBusy ? "led-busy" : "led-off")}
-                data-tip={LED_TIPS[isConnected ? "on" : isBusy ? "busy" : "off"]}
+                className={cx("led", on ? "led-on" : isBusy ? "led-busy" : "led-off")}
+                data-tip={LED_TIPS[on ? "on" : isBusy ? "busy" : "off"]}
               />
               <span className="flex-1 min-w-0">
-                <span
-                  className={cx(
-                    "block text-[13px] truncate",
-                    isConnected ? "text-gold" : "text-ink",
-                  )}
-                >
+                <span className={cx("block text-[13px] truncate", on ? "text-gold" : "text-ink")}>
                   {device.friendlyName}
                 </span>
                 <span className="block font-mono text-[10px] text-faint truncate">

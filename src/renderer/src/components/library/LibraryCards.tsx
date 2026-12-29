@@ -88,6 +88,7 @@ export function ContainerCard({
   onHeart,
   onEnter,
   onPlay,
+  borrowsCover,
   onMenu,
   onNavDrag,
   item,
@@ -128,6 +129,9 @@ export function ContainerCard({
   /** Without them the card only opens: a new release the library doesn't have has nothing to play
    *  and no verbs (0.19.0). */
   onPlay?(el: HTMLElement | null): void;
+  /** A card with nothing to play takes no other copy's cover (a new release the library doesn't
+   *  have), but for a favorite, whose own picture can be away with its server. */
+  borrowsCover?: boolean;
   onMenu?(e: React.MouseEvent): void;
   /** A plain folder takes a ⋯ too while its server is browsed (0.13.0): its one verb, Use as
    *  Recently added (useLibraryMenus). Elsewhere a folder stays menu-less. */
@@ -197,8 +201,7 @@ export function ContainerCard({
           <ArtImage
             src={artistPic ? artSrc(artistPic, 240) : artSrc(node.artUrl, 240, artKeyOf(node))}
             fallbackArt={
-              // an album that isn't there to play has no other copy to borrow a cover from
-              album && onPlay
+              album && (onPlay || borrowsCover)
                 ? { artist: node.albumArtist ?? node.artist, album: node.title }
                 : undefined
             }

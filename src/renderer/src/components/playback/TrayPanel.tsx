@@ -28,7 +28,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useDisplayFont } from "@/hooks/useDisplayFont";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { playingQuery, useBestArt } from "@/lib/bestArt";
-import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
+import { HEART_UNTOLD, useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useShortcuts } from "@/hooks/useShortcuts";
 import { useWakeHold } from "@/hooks/useWakeHold";
 import { useVolumeSlider, useWheelVolume } from "@/components/playback/VolumeCluster";
@@ -352,6 +352,7 @@ export function TrayPanel(): React.JSX.Element {
                           className={cx(
                             "tip-bottom shrink-0 p-0.5 rounded transition-colors",
                             heart.active ? "text-accent" : "text-faint hover:text-ink",
+                            !heart.told && HEART_UNTOLD,
                           )}
                         >
                           <Heart size={12} fill={heart.active ? "currentColor" : "none"} />
@@ -671,10 +672,10 @@ export function TrayPanel(): React.JSX.Element {
  *  the tip naming the streamer the panel controls, the shared list in a popover
  *  that opens DOWN into the panel. Nothing with one streamer. */
 function TrayStreamers(): React.JSX.Element | null {
-  const { listed, connectedHost } = useStreamerList({ includeKnown: true });
+  const { listed, isConnected } = useStreamerList({ includeKnown: true });
   const [open, setOpen] = useState(false);
   if (listed.length <= 1) return null;
-  const current = listed.find((d) => d.host === connectedHost)?.friendlyName;
+  const current = listed.find(isConnected)?.friendlyName;
   return (
     <div className="relative shrink-0" data-tray-streamers>
       <ViewChip

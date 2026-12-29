@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ExternalLink, Loader2, RotateCw } from "lucide-react";
 import {
+  type AlbumReleasePick,
   pressingKnown,
   type AlbumReleaseRef,
   type AlbumReleaseState,
@@ -12,6 +13,7 @@ import { ModalShell } from "@/components/chrome/Overlay";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { CloseButton } from "@/components/controls/CloseButton";
 import { Field } from "@/components/controls/Field";
+import { chooseRelease } from "@/lib/albumRelease";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import {
@@ -135,7 +137,7 @@ export function AlbumReleaseDialog({
   open: boolean;
   onClose(): void;
 }): React.JSX.Element {
-  const bumpRelease = useStore((s) => s.bumpReleaseNonce);
+  const releaseNonce = useStore((s) => s.releaseNonce);
   // undefined while main is asked; null when no ready index holds the copy
   const [state, setState] = useState<AlbumReleaseState | null | undefined>(undefined);
   const [listing, setListing] = useState<ListingShown>({ kind: "loading" });
@@ -179,16 +181,23 @@ export function AlbumReleaseDialog({
     };
   }, [target]);
 
-  const pick = (p: Parameters<typeof tt.chooseAlbumRelease>[1]): void => {
+  // a choice undone while the chooser is open (lib/albumRelease): its match read again
+  useEffect(() => {
+    if (!target || releaseNonce === 0) return;
+    void tt
+      .albumRelease(target)
+      .then((s) => sameRef(showing.current, target) && setState(s))
+      .catch(() => {});
+  }, [target, releaseNonce]);
+
+  const pick = (p: AlbumReleasePick): void => {
     if (!target) return;
     setBusy(true);
     setWhy(null);
     const mine = (): boolean => sameRef(showing.current, target);
-    void tt
-      .chooseAlbumRelease(target, p)
+    // the pick is kept whichever album is open: what reads the album's tracks reads them again
+    void chooseRelease(target, p, state ?? null)
       .then((r) => {
-        // the pick is kept whichever album is open: what reads the album's tracks reads them again
-        if (r.ok) bumpRelease();
         if (!mine()) return;
         if (r.ok) {
           setState(r.state);

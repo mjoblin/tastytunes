@@ -5,6 +5,7 @@
 // lead name finds it, and a record counts only when it credits that artist.
 
 import { creditParts } from "@shared/credits";
+import { withoutAccents } from "@shared/keys";
 
 /** A MusicBrainz artist credit, one name of it: as written on the record, and the artist's own. */
 export interface MbCredit {
@@ -16,11 +17,9 @@ export interface MbCredit {
 /** Letters and digits only, lower-cased, marks dropped: "Hey, Soul Sister" and "Hey Soul
  *  Sister" agree, and so do "Beyoncé" and "Beyonce". */
 export const looseKey = (s: string): string =>
-  s
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
+  withoutAccents(s)
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, "");
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, "");
 
 /** The first artist a credit names: "Sam Fender feat. Olivia Dean" → "Sam Fender", "Lady
  *  Gaga & Bruno Mars" → "Lady Gaga", "ROSE, Bruno Mars" → "ROSE". A band whose name holds an

@@ -5,9 +5,11 @@ import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
 import { newReleases, releasesOfArtist } from "../lookups/newReleases";
+import { streamingPlacesFor } from "../lookups/streamingLinks";
+import type { StreamingSubject } from "@shared/streaming";
 import { topSongsOf, withSongCopies } from "../lookups/topSongs";
 import { listeningRecord } from "../data/listeningRecord";
-import { BrowserWindow } from "electron";
+import { app, BrowserWindow } from "electron";
 import { IPC } from "@shared/ipc";
 import type {
   AlbumReleasePick,
@@ -35,6 +37,7 @@ import { connectedHost, deviceManager } from "../app/runtime";
 import { getSettings, newMcpToken, updateSettings } from "../data/persist";
 import { encryptsHere, getSecret, hasSecret, secretHint, setSecret } from "../data/secrets";
 import { fetchAlbumInfo, fetchAlbumInfoOfGroup } from "../lookups/albumInfo";
+import { relatedWithCopies } from "../lookups/albumStanding";
 import { artHostTrust, artTrustFor, fetchArtDataUrl } from "../lookups/artFetch";
 import {
   choiceKeys,
@@ -42,6 +45,7 @@ import {
   pickPictureFile,
   resolveChoice,
   setChoice,
+  takeChoiceBack,
 } from "../data/artistChoices";
 import {
   creditArtist,
@@ -65,7 +69,7 @@ import { isKeptArt } from "@shared/artUrl";
 import { keepChoiceCopy } from "../lookups/choiceCopies";
 import { fetchCommonsPhotos, fetchWikimediaSizes, wikimediaFile } from "../lookups/commons";
 import { artThumbsStats, clearArtThumbs } from "../lookups/artThumbs";
-import { fetchCoverArt } from "../lookups/coverArt";
+import { coverArtAnswer, coverArtHeld } from "../lookups/coverArt";
 import { clearLookupCaches, lookupCacheStats } from "../lookups/diskCache";
 import { fetchDiscTracks } from "../lookups/discTracks";
 import { embeddedArtFor } from "../lookups/embeddedArt";
@@ -203,22 +207,8 @@ export function registerLookupsIpc(): void {
   handle(IPC.pickArtistPictureFile, (e) =>
     pickPictureFile(BrowserWindow.fromWebContents(e.sender)),
   );
-  // a window chooses what the app offered: one of the article's images, an album's cover (found
-  // again by its album later: resolveChoice), or a file the app copied in; false when it was not
-  // one of those
-  handle(IPC.setArtistChoice, async (_e, name: unknown, choice: unknown) => {
-    if (typeof name !== "string" || !name.trim() || name.length > 500) return false;
-    if (choice === null) {
-      setChoice(name, null);
-      broadcastArtistPicture(name);
-      return true;
-    }
-    if (!isArtistChoice(choice)) return false;
-    if (choice.kind === "image") {
-      if (!getSettings().artistInfo) return false;
-      if (!(await offeredImages(name)).includes(choice.url)) return false;
-    }
-    setChoice(name, choice);
+  /** An artist's choice changed, said to every window and screen. */
+  const drawChoice = (name: string): void => {
     broadcastArtistPicture(name);
     // the copy it draws from, kept in the background: the address draws until it is there, and
     // every window and screen hears again once it is (its address changes)
@@ -229,6 +219,29 @@ export function registerLookupsIpc(): void {
     }).then((kept) => {
       if (kept) broadcastArtistPicture(name);
     });
+  };
+  // a window chooses what the app offered: one of the article's images, an album's cover (found
+  // again by its album later: resolveChoice), or a file the app copied in; false when it was not
+  // one of those
+  handle(IPC.setArtistChoice, async (_e, name: unknown, choice: unknown) => {
+    if (typeof name !== "string" || !name.trim() || name.length > 500) return false;
+    if (choice === null) {
+      setChoice(name, null);
+      drawChoice(name);
+      return true;
+    }
+    if (!isArtistChoice(choice)) return false;
+    if (choice.kind === "image") {
+      if (!getSettings().artistInfo) return false;
+      if (!(await offeredImages(name)).includes(choice.url)) return false;
+    }
+    setChoice(name, choice);
+    drawChoice(name);
+    return true;
+  });
+  handle(IPC.takeArtistChoiceBack, (_e, name: unknown) => {
+    if (typeof name !== "string" || !takeChoiceBack(name)) return false;
+    drawChoice(name);
     return true;
   });
   // the artist page's facts line: the lens's counts, from the ready indexes
@@ -349,9 +362,13 @@ export function registerLookupsIpc(): void {
       const held = isRecord(ref) && "group" in ref ? idOf(ref.group) : null;
       const group = held ?? (isReleaseRef(ref) ? matchedGroupOfRef(ref) : null);
       return told(
-        group
+        (group
           ? fetchAlbumInfoOfGroup(group, !!force)
-          : fetchAlbumInfo(artist, album, !!force, true),
+          : fetchAlbumInfo(artist, album, !!force, true)
+        ).then(
+          (info) =>
+            info && relatedWithCopies(info, mediaIndex.pools(), getSettings().albumArtLookup),
+        ),
       );
     },
   );
@@ -415,6 +432,11 @@ export function registerLookupsIpc(): void {
     getSettings().artistInfo && isMbid(group)
       ? told(chooser.ofGroup(group, getSettings().albumArtLookup))
       : null,
+  );
+  // OPEN IN A STREAMING SERVICE (0.20.0, lookups/streamingLinks): its links asked when the menu is
+  // opened, by the country this computer is set to; with Liner notes off, the searches alone
+  handle(IPC.streamingPlaces, (_e, subject: StreamingSubject) =>
+    streamingPlacesFor(subject, app.getLocaleCountryCode() || null, getSettings().artistInfo),
   );
   // INFLUENCES AND FOLLOWERS (0.18.0, lookups/influences): their entry's influences, and who names
   // them, asked once an artist and kept, each marked when the library has them
@@ -619,8 +641,13 @@ export function registerLookupsIpc(): void {
   // an album's cover when its own is missing or failed: the same album in another library first
   // (never on the streamer's own address, re-minted on every wake; no request leaves the
   // network), then the Cover Art Archive with the lookups on
-  handle(IPC.albumArt, (_e, artist: string, album: string, failed?: string | null) => {
-    if (typeof artist !== "string" || typeof album !== "string") return null;
+  const albumArt = (
+    artist: unknown,
+    album: unknown,
+    failed: unknown,
+    archive: (artist: string, album: string) => ReturnType<typeof coverArtAnswer>,
+  ): ReturnType<typeof coverArtAnswer> => {
+    if (typeof artist !== "string" || typeof album !== "string") return Promise.resolve(null);
     const elsewhere = albumArtElsewhere(
       mediaIndex.pools(),
       artist,
@@ -628,9 +655,17 @@ export function registerLookupsIpc(): void {
       connectedHost(),
       typeof failed === "string" ? failed : null,
     );
-    if (elsewhere) return elsewhere;
-    return getSettings().albumArtLookup ? fetchCoverArt(artist, album) : null;
-  });
+    if (elsewhere) return Promise.resolve(elsewhere);
+    return getSettings().albumArtLookup ? archive(artist, album) : Promise.resolve(null);
+  };
+  handle(IPC.albumArt, (_e, artist, album, failed) =>
+    albumArt(artist, album, failed, coverArtAnswer),
+  );
+  // the same without asking the archive, for a grid that has its covers looked up in turn: one in
+  // another library, or looked up before, never waits behind one that isn't
+  handle(IPC.albumArtHeld, (_e, artist, album, failed) =>
+    albumArt(artist, album, failed, (a, b) => Promise.resolve(coverArtHeld(a, b))),
+  );
   // a radio song's own cover: asked only with the lookups on (the Missing album art switch) and
   // covers on radio wanted (Song covers on radio); either off, the station's logo stays
   handle(IPC.radioCover, (_e, artist: string, song: string) =>

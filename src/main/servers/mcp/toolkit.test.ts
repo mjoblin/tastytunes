@@ -14,9 +14,12 @@ import {
   itemReached,
   localToday,
   nearestTitles,
+  nowState,
   ok,
+  queueGrew,
   settle,
   silenced,
+  status,
   strictInput,
   streamerHostOf,
   titleMatcher,
@@ -24,6 +27,7 @@ import {
   tunedTo,
   type Target,
   type Titled,
+  type ToolContext,
 } from "./toolkit";
 
 describe("the history tools' days, read once", () => {
@@ -401,5 +405,125 @@ describe("an answer that waits for the track to change", () => {
     const same = await answered([[0, { ...old, id: 7 }]], itemReached(7));
     expect(same.now).toMatchObject({ title: "Old Song" });
     expect(same.ms).toBeLessThan(200);
+  });
+});
+
+describe("a name nearly right", () => {
+  it("is found with two letters swapped, and inside a longer name", () => {
+    expect(nearestNames("nri", ["Nir", "Rin"])).toEqual(["Nir"]);
+    expect(nearestNames("masisve attakc", ["Massive Attack"])).toEqual(["Massive Attack"]);
+    expect(nearestNames("cuer", ["The Cure", "Curve"])[0]).toBe("The Cure");
+    expect(nearestNames("cure live", ["The Cure Live", "Cure"])).toEqual(["Cure", "The Cure Live"]);
+  });
+  it("is one of the closest few, a name of one letter never offered for being in it", () => {
+    const names = ["Aaaa", "Aaab", "Aaac", "Aaad", "Aaae", "Aaaf", "Aaag"];
+    expect(nearestNames("aaaz", names)).toEqual(names.slice(0, 5));
+    expect(nearestNames("aaaz", names, 2)).toEqual(names.slice(0, 2));
+    expect(nearestNames("song n blue", ["N", "", "  "])).toEqual([]);
+  });
+});
+
+describe("the state an agent is answered with", () => {
+  const ctx = (snapshot: object): ToolContext =>
+    ({
+      dm: { snapshot: () => snapshot },
+      displayModeOn: () => false,
+      windowOpen: () => true,
+    }) as unknown as ToolContext;
+  const connected = { connection: { phase: "connected", host: "10.0.0.9" }, favorites: [] };
+
+  it("with no streamer is how to get one", () => {
+    const got = status(ctx({ connection: { phase: "connecting" } })) as Record<string, unknown>;
+    expect(got).toMatchObject({ connection: "connecting" });
+    expect(got.hint).toContain("connect_device");
+    expect(got).not.toHaveProperty("playback");
+  });
+
+  it("of one that has said nothing yet is nulls, never a guess", () => {
+    const got = status(ctx(connected)) as Record<string, Record<string, unknown>>;
+    expect(got).toMatchObject({
+      connection: "connected",
+      device: { name: null, model: null, host: "10.0.0.9", shown_in_window: true },
+      power: null,
+      source: null,
+      audio: null,
+      display: null,
+      sleep_timer: null,
+    });
+    expect(new Set(Object.values(got.playback))).toEqual(new Set([null]));
+    expect(nowState(connected as never)).toEqual({
+      state: null,
+      title: null,
+      artist: null,
+      position_seconds: null,
+      volume_percent: null,
+      muted: null,
+      queue_position: null,
+      queue_length: null,
+    });
+  });
+
+  it("is what plays, where and how loud, the queue's own count and the live position first", () => {
+    const md = { title: "One", artist: "Band", album: "Record", duration: 200, codec: "FLAC" };
+    const snapshot = {
+      ...connected,
+      systemInfo: { name: "Lounge", model: "Evo 150" },
+      systemPower: { power: "ON" },
+      zoneState: { source: "MEDIA_PLAYER", volume_percent: 0, volume_step: 3, mute: false },
+      sources: { sources: [{ id: "MEDIA_PLAYER", name: "Library" }] },
+      playState: {
+        state: "play",
+        metadata: md,
+        position: 5,
+        queue_index: 0,
+        queue_length: 9,
+        mode_shuffle: "all",
+        mode_repeat: "off",
+      },
+      position: { position: 12 },
+      queue: { total: 10 },
+      sleep: { action: "standby", minutes: null, firesAt: null },
+      systemDisplay: { brightness: "dim" },
+    };
+    const got = status(ctx(snapshot)) as Record<string, Record<string, unknown>>;
+    expect(got.source).toEqual({ id: "MEDIA_PLAYER", name: "Library" });
+    expect(got.playback).toMatchObject({
+      state: "play",
+      title: "One",
+      artist: "Band",
+      album: "Record",
+      station: null,
+      position_seconds: 12,
+      duration_seconds: 200,
+      queue_index: 0,
+      queue_length: 10,
+      shuffle: "all",
+      repeat: "off",
+      favorited: false,
+      format: { codec: "FLAC" },
+    });
+    expect(got.volume).toMatchObject({ percent: 0, step: 3, muted: false });
+    expect(got.sleep_timer).toEqual({ action: "standby", fires_at: null, end_of_track: true });
+    expect(got.display).toEqual({ brightness: "dim" });
+    const { queue: _q, position: _p, ...early } = snapshot;
+    const later = status(ctx(early)) as Record<string, Record<string, unknown>>;
+    expect(later.playback).toMatchObject({ position_seconds: 5, queue_length: 9 });
+    expect(nowState(snapshot as never)).toMatchObject({ queue_position: 0, queue_length: 10 });
+    // a station's heart can't be told from what plays
+    const radio = { ...snapshot.playState, metadata: { ...md, station: "Paradise" } };
+    const tuned = status(ctx({ ...snapshot, playState: radio })) as typeof got;
+    expect(tuned.playback).toMatchObject({ favorited: null, station: "Paradise" });
+    expect(nowState({ ...snapshot, playState: radio } as never)).toMatchObject({
+      station: "Paradise",
+    });
+  });
+
+  it("says how a queue changed, and nothing of one that didn't", () => {
+    const of = (total: number | null) => ({ queue: total == null ? null : { total } }) as never;
+    expect([queueGrew(of(2), of(3)), queueGrew(of(2), of(2)), queueGrew(of(null), of(0))]).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });

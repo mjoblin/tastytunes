@@ -4,7 +4,7 @@ import { useStore } from "@/store";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
 import { albumIdentity, sameAlbum, type AlbumIdentity } from "@/lib/albumIdentity";
-import { answeredOrHad, recall } from "@/lib/rememberedAnswers";
+import { answeredOrHad, hadNothing, recall } from "@/lib/rememberedAnswers";
 
 /**
  * ONE WAY TO ASK MAIN ABOUT THE MATCHED RELEASE (0.18.0; the pressing, who played on which track and
@@ -99,5 +99,6 @@ export function useMatchedAsk<T>(
   }, [ends]);
   if (!notesOn) return null;
   if (held !== undefined) return held;
-  return record === undefined || (release != null && !answered) ? undefined : value;
+  if (record === undefined) return undefined;
+  return release != null && !answered && !hadNothing(kind, release) ? undefined : value;
 }

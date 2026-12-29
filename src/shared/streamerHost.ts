@@ -26,3 +26,15 @@ export function isAnotherStreamer(
   const bare = (udn: string): string => udn.toLowerCase().replace(/^uuid:/, "");
   return !!says && !!meant && bare(says) !== bare(meant);
 }
+
+/** Whether a streamer in a list is the one connected to: by the udn each says, and by the address
+ *  when one doesn't say. The same streamer can be connected to by its name, or by a second address,
+ *  and by its address alone it was then listed twice, once as another to switch to. */
+export function isThisStreamer(
+  listed: { udn?: string | null; host: string },
+  connected: { udn?: string | null; host: string | null },
+): boolean {
+  if (connected.host == null) return false;
+  if (listed.udn && connected.udn) return !isAnotherStreamer(listed.udn, connected.udn);
+  return listed.host === connected.host;
+}

@@ -5,12 +5,13 @@ import type {
   DisplayPlaylistRow,
   DisplayPresetRow,
 } from "@shared/displayControl";
-import type { RadioStation } from "@shared/model";
+import { NOT_IN_LIBRARY, type RadioStation } from "@shared/model";
 import { playingStationName } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
 import { useStore } from "@/store";
 import { fmtDuration } from "@/lib/format";
 import { stationLines } from "@/lib/radio";
+import { KeptFact } from "@/components/media/KeptFact";
 import { MediaRow } from "@/components/media/MediaRow";
 import { useTapWait } from "@/hooks/useTapWait";
 import { playFavorite, playPlaylist, playStation, steer, wasDone } from "./control";
@@ -110,11 +111,15 @@ export function FavoriteLine({
       touch
       attrs={{ "data-page-favorite-row": f.kind }}
       title={f.title}
-      subtitle={f.detail ?? undefined}
+      subtitle={
+        f.outside ? <KeptFact fact={NOT_IN_LIBRARY}>{f.detail}</KeptFact> : (f.detail ?? undefined)
+      }
       kind={f.kind}
       artUrl={f.art}
+      artKey={f.artKey}
       playing={f.playing}
       tuning={tuning && !f.playing}
+      dimmed={f.rests}
       onClick={() => onPlay(f.key)}
     />
   );
@@ -145,6 +150,11 @@ export const playlistLine = (p: DisplayPlaylistRow, loadingId: string | null): s
       ? "Loading…"
       : `${p.tracks} ${p.tracks === 1 ? "track" : "tracks"}`;
 
+/** A playlist that can't be played now: an empty one, as the window's Play is off for one, and the
+ *  rest while one loads. */
+export const playlistRests = (p: DisplayPlaylistRow, loadingId: string | null): boolean =>
+  p.tracks === 0 || (loadingId != null && loadingId !== p.id);
+
 /** A playlist's row: the track count and the running time, the first picture; Stop loading on it
  *  while it loads, as the menu bar panel has it (a wrong tap on a long playlist has its remedy here,
  *  what is already queued staying), the others dimmed until it is done. */
@@ -169,7 +179,7 @@ export function PlaylistLine({
       kind="album"
       artUrl={p.art}
       tuning={loadingId === p.id}
-      dimmed={loadingId != null && loadingId !== p.id}
+      dimmed={playlistRests(p, loadingId)}
       actions={
         p.loading ? (
           <button
@@ -186,7 +196,7 @@ export function PlaylistLine({
           </button>
         ) : undefined
       }
-      onClick={loadingId == null ? () => onPlay(p.id) : undefined}
+      onClick={loadingId == null && p.tracks > 0 ? () => onPlay(p.id) : undefined}
     />
   );
 }

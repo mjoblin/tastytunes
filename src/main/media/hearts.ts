@@ -1,6 +1,7 @@
 import { libraryHeartKey } from "@shared/displayControl";
 import {
   copyMarkOf,
+  favoritesOutside,
   heartOf,
   heartPeersFrom,
   nodeFavorite,
@@ -10,10 +11,11 @@ import {
   type HeartItem,
   type MediaIndexPools,
   type MediaNode,
+  type SongCopies,
   type TrackInfoQuery,
 } from "@shared/model";
 import { getFavorites } from "../data/favorites";
-import { poolsKept } from "./mediaIndex";
+import { poolsKept, status } from "./mediaIndex";
 
 /**
  * THE HEARTS OF A SECOND SCREEN (0.20.0, app/display): which copies of the library are favorites,
@@ -23,17 +25,15 @@ import { poolsKept } from "./mediaIndex";
 
 /** The library's copies by content, made once for each reading of the indexes. */
 let peers: { pools: MediaIndexPools[]; of: ReturnType<typeof heartPeersFrom> } | null = null;
-function peersOf(
-  item: Pick<HeartItem, "kind" | "title" | "artist" | "album">,
-): readonly MediaNode[] {
+export const libraryCopies: SongCopies = (item) => {
   const pools = poolsKept();
   if (peers?.pools !== pools) peers = { pools, of: heartPeersFrom(pools) };
   return peers.of(item);
-}
+};
 
 /** The favorite this copy carries, or null. */
 export const carriedHeart = (item: HeartItem): FavoriteMedia | null =>
-  heartOf(item, getFavorites(), peersOf(item));
+  heartOf(item, getFavorites(), libraryCopies(item));
 
 /** An album or a track of the library, by its server and its id there; null for one it hasn't. */
 export function libraryNode(kind: "album" | "track", server: string, id: string): MediaNode | null {
@@ -53,13 +53,37 @@ export function libraryHearts(): readonly string[] {
     const keys = new Set<string>();
     for (const f of favorites) {
       if (f.kind === "station") continue;
-      for (const n of peersOf(f))
+      for (const n of libraryCopies(f))
         if (n.serverUdn && carriedHeart(nodeFavorite(n)))
           keys.add(libraryHeartKey(n.serverUdn, n.id));
     }
     hearts = { favorites, pools, keys: [...keys] };
   }
   return hearts.keys;
+}
+
+/** THE FAVORITES IN NO LIBRARY, by their keys (shared/model favoritesOutside), for a screen's list of
+ *  them: as libraryHearts, the same until a favorite, an index or the libraries there are change, and
+ *  nothing is said while that isn't known. */
+let lost: {
+  favorites: readonly Favorite[];
+  pools: MediaIndexPools[];
+  libraries: string;
+  keys: ReadonlySet<string>;
+} | null = null;
+export function favoritesLost(): ReadonlySet<string> {
+  const favorites = getFavorites();
+  const pools = poolsKept();
+  const there = status();
+  const libraries = there.map((x) => x.udn).join("|");
+  if (lost?.favorites !== favorites || lost.pools !== pools || lost.libraries !== libraries)
+    lost = {
+      favorites,
+      pools,
+      libraries,
+      keys: favoritesOutside(favorites, pools, there) ?? new Set(),
+    };
+  return lost.keys;
 }
 
 /** Omit that distributes over the Favorite union. */

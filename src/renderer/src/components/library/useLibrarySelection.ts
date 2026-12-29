@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRowSelection } from "@/components/library/useRowSelection";
-import type { MediaItemAction, MediaNode } from "@shared/model";
+import type { MediaNode } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { useNavDrag } from "@/hooks/useNavDrag";
 import { flashNavTarget } from "@/lib/navDrop";
+import { addToQueue } from "@/lib/queueEdits";
 import { trackCount } from "@/lib/releaseFacts";
 import type { Lens } from "@/components/library/lensNavigation";
 import type { Crumb } from "@/components/library/libraryPlaces";
@@ -46,6 +47,13 @@ const countOf = (nodes: readonly MediaNode[]): string =>
   nodes.every((n) => n.isContainer)
     ? `${nodes.length} ${nodes.length === 1 ? "album" : "albums"}`
     : trackCount(nodes.length);
+
+const QUEUE_ACTION = {
+  now: "PLAY_NOW",
+  next: "PLAY_NEXT",
+  append: "APPEND",
+  replace: "REPLACE",
+} as const;
 
 /** A row's key: the library it is from (its own, else the one browsed) and its id there. */
 const rowKey = (n: MediaNode, browsed: string | null): string =>
@@ -102,76 +110,26 @@ export function useLibrarySelection(d: {
     rowClick(rowKey(node, serverUdn), e);
   const isPicked = (node: MediaNode): boolean => selTracks.has(rowKey(node, serverUdn));
   const selectedNodes = (): MediaNode[] => tracks.filter(isPicked);
-  /** The selection bar's queue verbs, in the visible order. PLAY_NEXT inserts
-   *  after the current track, so batches go in reversed to land in order. */
-  /** Queue a batch of track nodes — the ONE implementation behind the main
-   *  listing's bar and the lens column's (chosen arrives in visible order;
-   *  PLAY_NEXT inserts reversed so the batch lands in order). Resolves true
-   *  when the writes landed, so callers clear their selection only then. */
+  /** Queue a batch of track nodes — the ONE implementation behind the main listing's bar and the
+   *  lens column's (chosen arrives in visible order, and lands in it), one step of undo
+   *  (lib/queueEdits). Resolves true when the writes landed, so callers clear their selection
+   *  only then. */
   const queueNodes = async (
     chosen: MediaNode[],
     mode: "now" | "next" | "append" | "replace",
   ): Promise<boolean> => {
     if (chosen.length === 0) return false;
-    let beforeIds: ReadonlySet<number> = new Set();
-    const outcome = await libraryWrite(chosen.map(nodeUdn), showNotice, async () => {
-      // The undo identity: device-assigned queue ids snapshotted before the
-      // writes — after the re-announce, the added entries are exactly the ids
-      // that were not there. (Play now is deliberately not undoable: its
-      // inverse is not a removal, it would yank the playing track.)
-      beforeIds = new Set(
-        ((await tt.getSnapshot()).queue?.items ?? []).flatMap((i) => (i.id != null ? [i.id] : [])),
-      );
-      const add = (n: MediaNode, action: MediaItemAction): Promise<void> =>
-        tt.mediaQueueAdd(nodeUdn(n) ?? "", n.id, action);
-      if (mode === "now") {
-        await add(chosen[0], "PLAY_NOW");
-        for (const n of chosen.slice(1).reverse()) await add(n, "PLAY_NEXT");
-      } else if (mode === "replace") {
-        // the album Play button's semantics for a chosen list: the first
-        // track replaces the queue and starts, the rest follow in order.
-        // Tier 2 like Replace queue — a whole-queue restore is not offered.
-        await add(chosen[0], "REPLACE");
-        for (const n of chosen.slice(1)) await add(n, "APPEND");
-      } else if (mode === "next") {
-        for (const n of [...chosen].reverse()) await add(n, "PLAY_NEXT");
-      } else {
-        for (const n of chosen) await add(n, "APPEND");
-      }
-    });
+    const targets = chosen.map((n) => ({ serverUdn: nodeUdn(n) ?? "", objectId: n.id }));
+    const outcome = await libraryWrite(chosen.map(nodeUdn), showNotice, () =>
+      addToQueue(targets, QUEUE_ACTION[mode], {
+        title: chosen[0].title,
+        container: chosen.every((n) => n.isContainer),
+      }),
+    );
     if (outcome !== "ok") return false;
-    if (mode === "next" || mode === "append") {
+    if (mode === "next" || mode === "append")
       showToast({ kind: "success", text: `Added ${countOf(chosen)} to the queue` });
-      void armQueueAddUndo(beforeIds, chosen.length, mode);
-    }
     return true;
-  };
-  /** Wait for the re-announce, identify the landed entries by id, and arm
-   *  the undo. Skipped honestly when the count is ambiguous (another
-   *  controller added in the same window). */
-  const armQueueAddUndo = async (
-    beforeIds: ReadonlySet<number>,
-    count: number,
-    mode: "next" | "append",
-  ): Promise<void> => {
-    for (let i = 0; i < 10; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      const items = (await tt.getSnapshot()).queue?.items ?? [];
-      const added = items.flatMap((it) => (it.id != null && !beforeIds.has(it.id) ? [it.id] : []));
-      if (added.length < count) continue;
-      if (added.length > count) return;
-      useStore
-        .getState()
-        .pushUndo(
-          mode === "append"
-            ? `Add ${count} ${count === 1 ? "Track" : "Tracks"} to Queue`
-            : `Play ${count} ${count === 1 ? "Track" : "Tracks"} Next`,
-          async () => {
-            for (const id of added) await tt.command({ type: "queueDelete", id });
-          },
-        );
-      return;
-    }
   };
 
   const queueSelected = async (mode: "now" | "next" | "append"): Promise<void> => {

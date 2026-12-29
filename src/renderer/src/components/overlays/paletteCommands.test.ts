@@ -14,6 +14,7 @@ it("the palette opens on Playback, every group of its commands having a place in
     connected: true,
     inStandby: false,
     currentHost: "10.0.0.5",
+    currentUdn: null,
     presets: { presets: [{ id: 1, name: "Evening" }] } as never,
     sources: { sources: [{ id: "CD", name: "CD", ui_selectable: true, nameable: true }] } as never,
     playlists: [{ id: "p", name: "Quiet", createdAt: 0, updatedAt: 0, items: [] }],

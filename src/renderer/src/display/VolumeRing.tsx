@@ -217,6 +217,7 @@ export function VolumeTurn({
 export function VolumeRing({
   level,
   limit,
+  muted,
   open,
   faded,
   onClose,
@@ -225,6 +226,7 @@ export function VolumeRing({
   level: number | null;
   /** The app's volume limit, as the line carries it; null for none. */
   limit: number | null;
+  muted: boolean;
   open: boolean;
   faded: string;
   onClose(): void;
@@ -233,25 +235,32 @@ export function VolumeRing({
   return (
     <>
       {open && <div className="absolute inset-0 z-[55]" onClick={onClose} />}
-      <div
-        data-page-volume-ring={open || undefined}
-        className={cx(
-          "absolute left-1/2 top-1/2 z-[56] flex w-[min(22rem,calc(100%_-_2rem))] -translate-x-1/2 -translate-y-1/2 flex-col items-center gap-3 rounded-3xl bg-panel/90 p-4 pb-6 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none",
-          faded,
-        )}
-      >
-        <div className="flex w-full items-center justify-between">
-          <span className="pl-2 text-[15px] font-medium text-ink">Volume</span>
-          <CloseButton label="Close the volume" onClick={onClose} />
+      {/* centered by a box of its own: the card's fade moves it, and had taken the place of the
+          half of its height it stood back by */}
+      <div className="pointer-events-none absolute inset-0 z-[56] grid place-items-center">
+        <div
+          data-page-volume-ring={open || undefined}
+          className={cx(
+            "flex w-[min(22rem,calc(100%_-_2rem))] flex-col items-center gap-3 rounded-3xl bg-panel/90 p-4 pb-6 shadow-2xl ring-1 ring-edge backdrop-blur-md select-none",
+            open && "pointer-events-auto",
+            faded,
+          )}
+        >
+          <div className="flex w-full items-center justify-between">
+            <span className="pl-2 text-[15px] font-medium text-ink">Volume</span>
+            <CloseButton label="Close the volume" onClick={onClose} />
+          </div>
+          {/* as tall as leaves its title and its words on a phone on its side */}
+          <VolumeTurn
+            level={level}
+            limit={limit}
+            muted={muted}
+            ask={ask}
+            live={open}
+            className="aspect-square w-[min(17rem,70vw,calc(100dvh-10.5rem))]"
+          />
+          <p className="text-center text-[14px] text-dim">Turn the ring to change the volume.</p>
         </div>
-        <VolumeTurn
-          level={level}
-          limit={limit}
-          ask={ask}
-          live={open}
-          className="aspect-square w-[min(17rem,70vw)]"
-        />
-        <p className="text-center text-[14px] text-dim">Turn the ring to change the volume.</p>
       </div>
     </>
   );

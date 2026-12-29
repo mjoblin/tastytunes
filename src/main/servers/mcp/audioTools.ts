@@ -190,7 +190,7 @@ export function audioTools(ctx: ToolContext): Record<string, ToolImpl> {
           return err(
             `No album found for "${album}" by ${artist}. Pass artist and album as the album credits them.`,
           );
-        return ok(albumNotesOut(info));
+        return ok(albumNotesOut(info, getSettings().albumRatings));
       },
     }),
   };

@@ -118,7 +118,7 @@ export function registerMediaIpc(): void {
   );
   handle(IPC.mediaPresetSave, (_e, serverUdn: string, objectId: string, slot: number) =>
     withCurrentIds(streamerHost, serverUdn, objectId, (id) =>
-      presetSave(streamerHost(), serverUdn, id, slot),
+      deviceManager.savePreset(slot, () => presetSave(streamerHost(), serverUdn, id, slot)),
     ),
   );
   handle(IPC.contentResolve, (_e, ref: ContentRef) => deviceManager.contentResolve(ref));

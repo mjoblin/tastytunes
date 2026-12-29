@@ -40,6 +40,8 @@ describe("a station's song, read for a cover", () => {
     expect(looseKey("Hey, Soul Sister")).toBe(looseKey("Hey Soul Sister"));
     expect(looseKey("Beyoncé")).toBe(looseKey("Beyonce"));
     expect(looseKey("P!nk")).toBe("pnk");
+    // marks that are part of the word, in alphabets that have them
+    expect(looseKey("का")).not.toBe(looseKey("की"));
   });
 
   it("takes the first credited artist", () => {

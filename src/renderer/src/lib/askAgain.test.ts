@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTES_UNANSWERED } from "@shared/model";
 import { askOnce, askWhileShown, wentUnanswered, type Asked } from "./askAgain";
+import { SCOUT_MS } from "./backAgain";
 import { NOTES_RETRY_MS } from "./notesRetry";
 import { recall } from "./rememberedAnswers";
 
@@ -64,13 +65,37 @@ describe("a lookup asked again while it is shown", () => {
     expect(recall("t-again", "busy")).toEqual({ title: "Parklife" });
   });
 
-  it("stops when its waits are spent, and says so", async () => {
+  it("says so when its waits are spent, and is asked once more every so often, still saying it", async () => {
     const a = asking("away", [NOTES_UNANSWERED]);
     await settle();
     await vi.advanceTimersByTimeAsync(first + second);
     expect(a.shown.map((s) => s.unanswered)).toEqual(["again", "again", "spent"]);
-    await vi.advanceTimersByTimeAsync(10 * second);
-    expect(a.asked()).toBe(3);
+    await vi.advanceTimersByTimeAsync(2 * SCOUT_MS);
+    expect(a.asked()).toBe(5);
+    expect(a.shown.at(-1)?.unanswered).toBe("spent");
+    a.stop();
+    await vi.advanceTimersByTimeAsync(2 * SCOUT_MS);
+    expect(a.asked()).toBe(5);
+  });
+
+  it("is asked as soon as MusicBrainz answers anything, once its waits are spent", async () => {
+    const a = asking("back", [
+      NOTES_UNANSWERED,
+      NOTES_UNANSWERED,
+      NOTES_UNANSWERED,
+      { title: "Blur" },
+    ]);
+    await settle();
+    await vi.advanceTimersByTimeAsync(first + second);
+    expect(a.shown.at(-1)?.unanswered).toBe("spent");
+    await askOnce("t-again", "another", () => Promise.resolve({ title: "Leisure" }));
+    await settle();
+    expect(a.shown.at(-1)).toEqual({
+      key: "back",
+      value: { title: "Blur" },
+      unanswered: null,
+      partial: null,
+    });
   });
 
   it("asks no more once the view has gone, an answer still on its way kept for the next visit", async () => {
@@ -118,8 +143,11 @@ describe("a lookup asked again while it is shown", () => {
     await settle();
     await vi.advanceTimersByTimeAsync(first + second);
     expect(b.shown.map((s) => s.partial)).toEqual(["again", "again", "spent"]);
-    await vi.advanceTimersByTimeAsync(10 * second);
-    expect(b.asked()).toBe(3);
+    // and once more every so often, still in part
+    await vi.advanceTimersByTimeAsync(SCOUT_MS);
+    expect(b.asked()).toBe(4);
+    expect(b.shown.at(-1)?.partial).toBe("spent");
+    b.stop();
   });
 
   it("reads one ask apart: answered, MusicBrainz's silence, and an ask that failed on its way", async () => {

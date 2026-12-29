@@ -12,20 +12,29 @@ import { MediaArt, type MediaArtKind } from "@/components/media/MediaArt";
 export function MediaTile({
   attrs,
   art,
+  artKey,
   kind,
   title,
   sub,
+  note,
   playing,
+  parked = false,
   tuning = false,
   dimmed = false,
   onPress,
 }: {
   attrs: Record<string, string>;
   art: string | null;
+  /** A saved track's key: its picture falls back to the library's (MediaArt), as MediaRow's. */
+  artKey?: string | null;
   kind: MediaArtKind;
   title: string;
   sub?: string | null;
+  /** Why it can't be pressed, under the rest and whole: a tile is too narrow for it beside them. */
+  note?: string | null;
   playing: boolean;
+  /** Where the queue picks up while another source plays: set apart quietly, as MediaRow's. */
+  parked?: boolean;
   tuning?: boolean;
   dimmed?: boolean;
   onPress(): void;
@@ -45,18 +54,21 @@ export function MediaTile({
           ? "picture-ring picture-playing"
           : tuning
             ? "ring-1 ring-gold/40"
-            : "ring-1 ring-edge",
+            : parked
+              ? "bg-veil/60 ring-1 ring-edge2"
+              : "ring-1 ring-edge",
         dimmed && "opacity-50",
       )}
     >
       <div className="aspect-square w-full overflow-hidden bg-raised">
-        <MediaArt src={art} kind={kind} size="card" />
+        <MediaArt src={art} artKey={artKey} kind={kind} size="card" />
       </div>
       <div className="px-2.5 py-2">
         <div className={cx("truncate text-[13.5px]", playing ? "text-gold" : "text-ink")}>
           {title}
         </div>
         {sub && <div className="truncate text-[12px] text-dim">{sub}</div>}
+        {note && <div className="text-[11.5px] leading-tight text-dim">{note}</div>}
       </div>
     </button>
   );

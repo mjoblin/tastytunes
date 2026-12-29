@@ -66,12 +66,20 @@ export function statedYear(summary: string | null, fact: Fact): number | null {
 }
 
 type Place = "formedIn" | "birthplace";
-/** Words a summary names each place with, and where the name ends (a comma, a stop, a year, the
- *  next clause): "formed in London in 1988", "born in Brixton, London". */
+const MONTH =
+  "(?:January|February|March|April|May|June|July|August|September|October|November|December)";
+/** Words a summary names each place with, and where the name ends (a comma, a stop, a date, the
+ *  next clause): "formed in London in 1988", "born in Brixton, London", and at the head of a
+ *  sentence "Formed in Leeds in 1977, they", "Born and raised in Cleveland, he". A month is no
+ *  place ("formed in June 1994"). At the head, nothing past a comma is read ("Formed in 1992, they
+ *  are big in Japan"), nor a title ("Born to Run was made in New York"). */
 const PLACE_WORDS: Record<Place, RegExp> = {
-  formedIn:
-    /\b(?:formed|founded|established)\b[^.;]{0,40}?\bin ([A-Z][^.,;()]*?)(?=,|\.|;|\)| in \d| by | and |$)/,
-  birthplace: /\bborn\b[^.;]{0,60}?\bin ([A-Z][^.,;()]*?)(?=,|\.|;|\)| on | to | and |$)/,
+  formedIn: new RegExp(
+    String.raw`\b(?:(?:formed|founded|established)\b[^.;]{0,40}?|(?:Formed|Founded|Established)\b[^.,;]{0,40}?)\bin (?!${MONTH}\b)([A-Z][^.,;()]*?)(?=,|\.|;|\)| in (?:\d|${MONTH}\b)| by | and |$)`,
+  ),
+  birthplace: new RegExp(
+    String.raw`\b(?:born\b[^.;]{0,60}?\bin|Born(?: and (?:raised|brought up))?(?: [A-Z][^\s.,;]*){0,5}(?: on [^.,;]{1,30}?)? in) (?!${MONTH}\b)([A-Z][^.,;()]*?)(?=,|\.|;|\)| on | to | and |$)`,
+  ),
 };
 
 /** The place a summary names for a group's start or a person's birth, if it names one. */

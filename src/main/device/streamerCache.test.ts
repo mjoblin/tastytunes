@@ -26,6 +26,21 @@ describe("a streamer's cache, filled by its frames", () => {
     expect(cache.systemInfo?.name).toBe("Kitchen");
   });
 
+  it("sets a position far past its track's end aside, and keeps the one it had", () => {
+    const cache = emptyCache();
+    const playing = { state: "play", metadata: { title: "Teardrop", duration: 128 } };
+    applyFrame(cache, "/zone/play_state", { ...playing, position: 12 });
+    expect(applyFrame(cache, "/zone/play_state/position", { position: 13 })).toBeDefined();
+    expect(applyFrame(cache, "/zone/play_state/position", { position: 124609 })).toBeUndefined();
+    expect(cache.position?.position).toBe(13);
+    applyFrame(cache, "/zone/play_state", { ...playing, position: 124609 });
+    expect(cache.playState?.position).toBeNull();
+    // a second or two over is a length rounded down, and with no length nothing can be told
+    expect(applyFrame(cache, "/zone/play_state/position", { position: 130 })).toBeDefined();
+    applyFrame(cache, "/zone/play_state", { state: "play", metadata: { title: "Blind" } });
+    expect(applyFrame(cache, "/zone/play_state/position", { position: 9000 })).toBeDefined();
+  });
+
   it("reads the firmware's self-check into the window's shape, and fills nothing for an echo", () => {
     const cache = emptyCache();
     applyFrame(cache, "/system/update", { update_available: true, updating: false });

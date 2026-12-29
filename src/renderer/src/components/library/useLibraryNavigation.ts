@@ -57,6 +57,8 @@ export function useLibraryNavigation(d: {
   searchLate: { current: SearchLate };
   readyIndexes: MediaIndexStatus[];
   lensPools: MediaIndexPools[] | null;
+  /** No library to show for a moment, its index on its way (LibraryScreen). */
+  readingIndex: boolean;
   showNotice(msg: string): void;
 }) {
   const {
@@ -79,6 +81,7 @@ export function useLibraryNavigation(d: {
     searchLate,
     readyIndexes,
     lensPools,
+    readingIndex,
     showNotice,
   } = d;
   const {
@@ -149,7 +152,8 @@ export function useLibraryNavigation(d: {
         ? 0
         : (scrollMemory.get(nodeKey(null, path)) ?? 0);
   });
-  useLayoutEffect(() => holdLensTop(), [lens, artistPage]);
+  // (an artist's page back from a rebuild, too: its rows had gone for as long as that took)
+  useLayoutEffect(() => holdLensTop(), [lens, artistPage, readingIndex]);
 
   const rememberScroll = (): void => {
     // a lens scrolls its own column; the page under it is not the root's spot
@@ -482,7 +486,18 @@ export function useLibraryNavigation(d: {
   );
   useEffect(
     () => listenForBackspace(),
-    [path, serverUdn, filter, searchState, searchReturn, searchMode, searchQuery, crossState, lens],
+    [
+      path,
+      serverUdn,
+      filter,
+      searchState,
+      searchReturn,
+      searchMode,
+      searchQuery,
+      crossState,
+      lens,
+      artistPage,
+    ],
   );
 
   return {

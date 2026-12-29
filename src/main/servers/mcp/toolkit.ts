@@ -393,10 +393,17 @@ export function streamerKeep(
   if (typeof arg !== "string" || arg.trim() === "") return null;
   const needle = nameKey(arg);
   if (needle === "before-0.8.0") return (e) => e.streamer == null;
-  const byName = [...getSettings().knownDevices, ...devices].find(
-    (d) => nameKey(d.friendlyName) === needle,
+  // one streamer is in both lists; two of one name are said, as streamerHostOf says them
+  const named = new Set(
+    [...getSettings().knownDevices, ...devices].flatMap((d) =>
+      nameKey(d.friendlyName) === needle ? [d.udn] : [],
+    ),
   );
-  const udn = byName?.udn ?? arg.trim();
+  if (named.size > 1)
+    throw new Error(
+      `More than one streamer is called '${arg.trim()}' (${listed([...named])}). Pass the udn instead.`,
+    );
+  const udn = [...named][0] ?? arg.trim();
   return (e) => e.streamer === udn;
 }
 
@@ -852,10 +859,14 @@ export const toneCaps = (
 /** The preset-save contract: an occupied slot needs overwrite: true. */
 export const guardSlot = (s: Snapshot, slot: number, overwrite: boolean): void => {
   const existing = (s.presets?.presets ?? []).find((p) => p.id === slot);
-  if (existing && !overwrite) {
-    throw new Error(
-      `Slot ${slot} already holds "${existing.name ?? "a preset"}". Pass overwrite: true to replace it.`,
-    );
+  // one just saved to holds a preset the streamer doesn't list yet
+  const held = existing
+    ? `"${existing.name ?? "a preset"}"`
+    : s.presets?.taken?.includes(slot)
+      ? "a preset saved a moment ago"
+      : null;
+  if (held && !overwrite) {
+    throw new Error(`Slot ${slot} already holds ${held}. Pass overwrite: true to replace it.`);
   }
 };
 

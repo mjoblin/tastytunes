@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, CornerDownLeft, EyeOff, Library, Search } from "lucide-react";
 import { useIndexPools } from "@/hooks/useIndexPools";
 import { findInLibrary, searchedOf } from "@shared/libraryFind";
+import { useDialogFocus } from "@/hooks/useDialogFocus";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { openAlbumNode } from "@/lib/mediaActions";
@@ -16,7 +17,7 @@ import {
   buildCommands,
   fuzzyScore,
 } from "@/components/overlays/paletteCommands";
-import { nameKey } from "@shared/keys";
+import { nameKey, tooShort } from "@shared/keys";
 
 /** A command's element id in the listbox: the input's active descendant names it. */
 const optionId = (i: number): string => `palette-command-${i}`;
@@ -59,9 +60,13 @@ export function CommandPalette(): React.JSX.Element {
   const listRef = useRef<HTMLDivElement | null>(null);
   // the keys are the palette's own while it is open, as a modal's are (lib/keyboardOwner)
   useEffect(() => holdKeyboard(), []);
+  // focus goes back to where it was on close, as every card's does
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(true, cardRef);
 
   const connected = connection.phase === "connected";
   const inStandby = connected && systemPower != null && systemPower.power !== "ON";
+  const currentUdn = useStore((s) => s.systemInfo?.udn ?? null);
   const currentHost = "host" in connection ? (connection as { host: string }).host : null;
 
   // the list is one pure builder over the state (paletteCommands, 2026-09-13)
@@ -99,12 +104,14 @@ export function CommandPalette(): React.JSX.Element {
         connected,
         inStandby,
         currentHost,
+        currentUdn,
       }),
     [
       settings,
       connected,
       inStandby,
       currentHost,
+      currentUdn,
       playState,
       nowPlaying,
       zoneState,
@@ -159,7 +166,7 @@ export function CommandPalette(): React.JSX.Element {
   // (shared/libraryFind, Liner Notes' find's home), after the commands, each in
   // the Library first, where Search opens it too, and in Liner Notes below it; the index read only
   // then
-  const finding = q.length >= 2;
+  const finding = !tooShort(q);
   const pools = useIndexPools(finding);
   const filtered = useMemo<Command[]>(() => {
     if (!finding || !pools) return commandMatches;
@@ -275,6 +282,7 @@ export function CommandPalette(): React.JSX.Element {
           command is the input's active descendant, so a screen reader names each as the arrows
           move, and the focus never leaves the input */}
       <div
+        ref={cardRef}
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"

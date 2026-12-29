@@ -44,6 +44,14 @@ export function isInputPreset(p: PresetItem): boolean {
   return p.type === "Input" || isInputPlayback({ class: p.class }, null);
 }
 
+/** A streaming service's preset while something else plays: its flag stays on after the streamer has
+ *  gone on to another source (a Spotify preset flagged while AirPlay played, on a CXN), so it is
+ *  believed only while its own service is what is on. */
+function isElsewhere(p: PresetItem, activeSource: string | null): boolean {
+  const service = /^stream\.service\.([a-z]+)/.exec(p.class ?? "")?.[1]?.toUpperCase();
+  return service != null && activeSource != null && activeSource !== service;
+}
+
 /** What the rule reads: the streamer's state as the window's store or main's cache holds it. */
 export interface LitInput {
   zoneState: ZoneState | null;
@@ -233,6 +241,7 @@ function derive(items: readonly PresetItem[], s: LitInput): Set<number> {
     if (
       p.is_playing === true &&
       activeSource !== "MEDIA_PLAYER" &&
+      !isElsewhere(p, activeSource) &&
       !(isRadioPreset(p) && md != null && isRadioMetadata(md))
     )
       lit.add(p.id);

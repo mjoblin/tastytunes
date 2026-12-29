@@ -1,18 +1,22 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
-import type { AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
-import { artistNotes } from "@shared/artistNotes";
+import type { AlbumInfo, AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
+import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
 import { albumIdentity } from "@/lib/albumIdentity";
 import { fromNode } from "@/lib/mediaRef";
-import { ArtImage } from "@/components/media/ArtImage";
 import { NameLine, NameLink } from "@/components/media/NameLine";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { onDisplayPage } from "@/lib/onDisplayPage";
-import { notesQueryOf, useAlbumNotes, useTrackNotes } from "@/components/notes/useNotes";
+import {
+  notesQueryOf,
+  useAlbumNotes,
+  useTrackNotes,
+  type Notes,
+} from "@/components/notes/useNotes";
 import {
   AlbumNotesText,
   ArtistNotesText,
@@ -47,6 +51,7 @@ import { useLeadingNames } from "./LeadingNames";
 import { Lineage } from "./Lineage";
 import { CoveredBy } from "./CoveredBy";
 import { MemberBands } from "./MemberBands";
+import { LinerPicture } from "./LinerPicture";
 import { useLinerCover } from "./useLinerCover";
 import { playingAlbum } from "./playingAlbum";
 import type { LinerSubject, NowOn } from "./useLinerSubject";
@@ -143,26 +148,23 @@ function TrackHead({
   /** Its links out, under the names: to hand at the top, and a line's height. */
   links?: React.ReactNode;
 }): React.JSX.Element {
-  const cover = useLinerCover(subject);
+  const cover = useLinerCover(subject, copy);
   const track = copy?.tracks[copy.at];
   const ref = useMemo(() => (track ? fromNode(track) : null), [track]);
   return (
     <div className="flex items-start gap-5 min-w-0">
       <div
-        className="shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
+        className="relative shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
         data-liner-track-cover
       >
-        <ArtImage
-          src={cover}
-          className="w-full h-full object-cover"
-          fallback={
-            <div className="w-full h-full grid place-items-center">
-              {subject.isRadio ? (
-                <RadioTower size={34} strokeWidth={1} className="text-faint" />
-              ) : (
-                <Disc3 size={34} strokeWidth={1} className="text-faint" />
-              )}
-            </div>
+        <LinerPicture
+          {...cover}
+          mark={
+            subject.isRadio ? (
+              <RadioTower size={34} strokeWidth={1} className="text-faint" />
+            ) : (
+              <Disc3 size={34} strokeWidth={1} className="text-faint" />
+            )
           }
         />
       </div>
@@ -173,7 +175,7 @@ function TrackHead({
             {subject.isRadio ? (
               [subject.artist, subject.album].filter(Boolean).join(FACT_SEP)
             ) : (
-              <NameLine artist={subject.artist} album={subject.album} ref={ref} />
+              <NameLine artist={subject.artist} album={subject.album} ref={ref} wraps />
             )}
           </div>
         )}
@@ -220,7 +222,14 @@ export function ThisTrack({
         links={
           hasLinks(links) ? (
             <LinkRow>
-              <NotesLinkChips links={links} />
+              <NotesLinkChips
+                links={links}
+                streaming={
+                  names?.artist && names.title
+                    ? { kind: "track", artist: names.artist, title: names.title, id: null }
+                    : null
+                }
+              />
               <RefreshDetails busy={track.refreshing} onRefresh={() => setRound((r) => r + 1)} />
             </LinkRow>
           ) : null
@@ -257,21 +266,23 @@ export function ThisTrack({
   );
 }
 
-/** What is written about the album, beside its cover on the Album tab: its summary and facts, its
- *  links; nothing until there is something to say. */
-export function AlbumAbout({
-  subject,
-  copy,
-  settled,
-  release,
-}: {
-  subject: LinerSubject;
-  copy: TrackOnCopy | null;
-  /** The subject has stood long enough to ask about (useSubjectSettled). */
-  settled: boolean;
+/** What the Album tab knows of its album: the notes asked for, and asking for them again. Asked once
+ *  for the tab, so what is written beside the cover (AlbumAbout) and the sections after the tracks
+ *  (AlbumStanding) read one answer. */
+export interface AlbumAsked {
+  names: ReturnType<typeof useAskedNames>;
+  notes: Notes<AlbumInfo>;
+  refresh(): void;
+}
+
+export function useAlbumAbout(
+  subject: LinerSubject,
+  copy: TrackOnCopy | null,
+  /** The tab is showing, and its subject has stood long enough to ask about (useSubjectSettled). */
+  settled: boolean,
   /** The copy's matched release, so its notes are asked again by its group once it lands. */
-  release?: string | null;
-}): React.JSX.Element | null {
+  release?: string | null,
+): AlbumAsked {
   const names = useAskedNames(subject);
   // the copy shown, so a matched one's notes are its release group's (main reads them so)
   const udn = copy?.album.serverUdn;
@@ -287,13 +298,29 @@ export function AlbumAbout({
           ? { playing: query }
           : undefined;
   const [round, setRound] = useState(0);
-  const asked = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
+  const notes = useAlbumNotes(names?.artist ?? null, names?.album ?? null, {
     active: settled && !!names?.artist && !!names.album,
     refresh: round,
     ref,
     of: albumIdentity(subject, copy),
     release,
   });
+  return { names, notes, refresh: () => setRound((r) => r + 1) };
+}
+
+/** What is written about the album, beside its cover on the Album tab: its links, its
+ *  summary and facts; where MusicBrainz has no such album, a line saying so. */
+export function AlbumAbout({
+  subject,
+  copy,
+  about,
+}: {
+  subject: LinerSubject;
+  copy: TrackOnCopy | null;
+  about: AlbumAsked;
+}): React.JSX.Element | null {
+  const { names, notes: asked, refresh } = about;
+  const notesOn = useStore((s) => s.settings.artistInfo);
   const info = asked.status === "ready" ? asked.info : null;
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
@@ -302,28 +329,52 @@ export function AlbumAbout({
   const unanswered = asked.unanswered ? (
     <UnansweredNote again={asked.unanswered === "again"} className="pt-3" />
   ) : null;
-  // an album the library doesn't have, with no notes of its own: its place in the discography
-  // still, found by its release group
-  if (!info)
-    return subject.group && !copy ? (
+  // NOTHING OF ITS OWN, SAID (0.20.0): an album MusicBrainz has under no name it was asked by left
+  // the tab empty, with no word why and no way to ask again; what it can still do stands, a look in
+  // the streaming services and, for one held by its release group, its place in the discography
+  if (!info) {
+    if (!notesOn || !names?.artist || !names.album) return unanswered;
+    const nowhere = asked.status === "none" && !unanswered;
+    return (
       <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
+        <LinkRow>
+          <NotesLinkChips
+            links={{}}
+            streaming={{
+              kind: "album",
+              artist: names.artist,
+              title: names.album,
+              id: subject.group ?? null,
+            }}
+          />
+          <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
+        </LinkRow>
         {unanswered}
-        <AlbumRun subject={subject} info={null} copy={null} />
+        {nowhere && !subject.group && (
+          <p className="text-[12.5px] text-faint" data-liner-album-nowhere>
+            This album wasn&apos;t found on MusicBrainz.
+          </p>
+        )}
+        {subject.group && !copy && <AlbumRun subject={subject} info={null} copy={null} />}
       </div>
-    ) : (
-      unanswered
     );
+  }
   return (
     <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
       {/* its links first, to hand at the top as on every tab */}
-      {(!onDisplayPage() || info.wikipediaUrl || info.musicbrainzUrl) && (
-        <LinkRow>
-          <NotesLinkChips
-            links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-          />
-          <RefreshDetails busy={asked.refreshing} onRefresh={() => setRound((r) => r + 1)} />
-        </LinkRow>
-      )}
+      <LinkRow>
+        <NotesLinkChips
+          links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+          streaming={{
+            kind: "album",
+            artist: names?.artist ?? "",
+            title: info.title || (names?.album ?? ""),
+            id: mbIdIn(info.musicbrainzUrl, "release-group"),
+            edition: names?.album,
+          }}
+        />
+        <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
+      </LinkRow>
       {/* the year and label are the etched line's where there is a library copy to etch, the notes'
           own line where there isn't (an album only played, not held); the albums around it the
           run's (AlbumRun) */}
@@ -438,7 +489,8 @@ export function TheArtist({
   if (!name || (status === "none" && !(unanswered && early))) {
     return <>{fallback?.(name ?? subject.artist ?? null, unanswered) ?? unanswered}</>;
   }
-  const byId = mbid ? { image: info?.image ?? null, theirs: sure } : null;
+  const byId = mbid ? { id: mbid, image: info?.image ?? null, theirs: sure } : null;
+  const portraitNotes = { asking: status === "loading", image: info?.image ?? null };
   // their name at once, the line under it while what is known of them is asked (Arriving), and the
   // albums that need no waiting for; the same parts in the same places as below, so what is drawn
   // here stays as the rest lands
@@ -446,7 +498,7 @@ export function TheArtist({
     return (
       <Part data-liner-artist-asking>
         <div className={LINER_LEAF}>
-          <ArtistPortrait name={name} byId={byId} />
+          <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
           <div className="flex flex-col gap-3 min-w-0">
             <div className={LINER_TITLE}>{name}</div>
             {unanswered ?? <AskingLine key={name} />}
@@ -466,7 +518,6 @@ export function TheArtist({
         {unanswered && libraryTheirs && <YourListening artist={name} />}
       </Part>
     );
-  const own = artistNotes(info);
   // held by id, their answer's name for what is opened from here (shownPersonName): a missing
   // album held from their shelf or chart names them as the title does, not as the credit did
   const shownName = shownPersonName(name, mbid, info);
@@ -475,15 +526,13 @@ export function TheArtist({
       {/* their picture where the Album tab's cover is, and at its size (LINER_LEAF), what is said
           of them beside it */}
       <div className={LINER_LEAF}>
-        <ArtistPortrait name={name} byId={byId} />
+        <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
         <div className="flex flex-col gap-3 min-w-0">
           <ArtistNotesText
             info={info}
             name={name}
             mbid={mbid}
             quiet
-            // their logo at the top right, beside the name, which stays the title
-            logo={{ height: 36, maxWidth: 220, beside: true }}
             arrives
             head={
               <>
@@ -513,26 +562,26 @@ export function TheArtist({
             links={
               <>
                 <ArtistReleases name={name} subject={subject} />
-                {(!onDisplayPage() ||
-                  info.wikipediaUrl ||
-                  info.musicbrainzUrl ||
-                  own.website ||
-                  own.bandcamp) && (
-                  <LinkRow>
-                    <NotesLinkChips
-                      links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
-                    >
-                      <OwnLinkChips info={info} />
-                    </NotesLinkChips>
-                    <RefreshDetails
-                      busy={refreshing}
-                      onRefresh={() => {
-                        setRefreshing(true);
-                        void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
-                      }}
-                    />
-                  </LinkRow>
-                )}
+                <LinkRow>
+                  <NotesLinkChips
+                    links={{ wikipedia: info.wikipediaUrl, musicbrainz: info.musicbrainzUrl }}
+                    streaming={{
+                      kind: "artist",
+                      artist: info.name,
+                      title: "",
+                      id: mbIdIn(info.musicbrainzUrl, "artist"),
+                    }}
+                  >
+                    <OwnLinkChips info={info} />
+                  </NotesLinkChips>
+                  <RefreshDetails
+                    busy={refreshing}
+                    onRefresh={() => {
+                      setRefreshing(true);
+                      void refreshArtistAbout(name, mbid).finally(() => setRefreshing(false));
+                    }}
+                  />
+                </LinkRow>
               </>
             }
           />

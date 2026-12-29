@@ -20,6 +20,18 @@ export function drawSrc(url: string | null | undefined): string | null {
   return `${WHOLE_ART}?u=${encodeURIComponent(url)}`;
 }
 
+/** The address behind a drawn picture: a thumbnail's own (tt-art's `u`) or a second screen's
+ *  (its display server's /api/picture `u`), else as it is. */
+export const addressOf = (src: string | null | undefined): string | null => {
+  if (!src) return null;
+  if (!src.startsWith("tt-art://") && !src.startsWith("/api/picture?")) return src;
+  try {
+    return new URL(src, "http://page.invalid").searchParams.get("u");
+  } catch {
+    return null;
+  }
+};
+
 /**
  * The src to draw art from, at the size it is drawn (2026-09-14). A server that
  * resizes on request (Asset) is asked for the size, as artUrlAt always did.

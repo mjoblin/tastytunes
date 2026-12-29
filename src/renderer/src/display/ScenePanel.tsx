@@ -239,18 +239,14 @@ export function ScenePanel({
                   // row's label is from the rule over it; trimmed only at the panel's two ends (the
                   // first row's top, the last row's foot): trimmed as the last of its own group, a
                   // row's sentence had sat on the rule
-                  className="px-3 pt-1 pb-1 [&>:first-child>[data-setting-line]:first-child]:pt-1 [&>:last-child>[data-setting-line]:last-child]:pb-1"
+                  className="px-3 pt-1 pb-1 [&>:first-child]:border-t-0 [&>:first-child>[data-setting-line]:first-child]:pt-1 [&>:last-child>[data-setting-line]:last-child]:pb-1"
                 >
                   {/* most used first: what is shown, then this screen's own rows (its controls
                       and keeping it on), then the scenes' look, then the way back to the app's */}
-                  <SyncRow
-                    host="display"
-                    sleeveOnly={!scenes}
-                    touch
-                    lyrics={!remote}
-                    sleeve={!remote}
-                    part="shown"
-                  />
+                  {/* (the remote layout draws none of it: its own words, no progress strip, no clock) */}
+                  {!remote && (
+                    <SyncRow host="display" sleeveOnly={!scenes} touch lyrics part="shown" />
+                  )}
                   {extra}
                   <SyncRow host="display" sleeveOnly={!scenes} touch part="look" />
                   {/* a strip between two rules (the rows' above, the screen's own controls'

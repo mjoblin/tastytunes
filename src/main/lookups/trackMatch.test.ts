@@ -136,11 +136,21 @@ describe("the well-known recording, which MusicBrainz scores lowest", () => {
     expect(got?.["first-release-date"]).toBe("1995-10-02");
   });
 
-  it("still answers a file titled with a suffix no hit has, from the hits over the bar", () => {
+  it("is the same one for a remaster's note in the title or the album, a file's or a service's", () => {
     const hits = answer("song2");
-    const candidates = trackCandidates(hits, "Song 2 (2012 Remaster)");
-    expect(candidates.length).toBeGreaterThan(0);
-    expect(candidates.every((r) => (r.score ?? 0) >= 75)).toBe(true);
-    expect(pickRecording(candidates, "Song 2 (2012 Remaster)", "Blur", 121)).toBeDefined();
+    for (const title of ["Song 2 (2012 Remaster)", "Song 2 - 2012 Remaster"])
+      for (const album of ["Blur", "Blur (Remastered)"])
+        expect(choose(hits, title, album, 121)?.id.startsWith("b39b7227"), title + album).toBe(
+          true,
+        );
+  });
+
+  it("is a radio edit's own where MusicBrainz lists one, and a live take is never the studio's", () => {
+    const at = { score: 90, length: 240000, releases: [{ title: "Album", date: "2013" }] };
+    const studio: MbRecording = { ...at, id: "studio", title: "Song" };
+    const short: MbRecording = { ...at, id: "short", title: "Song (radio edit)" };
+    expect(choose([studio, short], "Song (radio edit)", "Album", 240)?.id).toBe("short");
+    expect(sameSongTitle("Song", "Song - Radio Edit")).toBe(true);
+    expect(sameSongTitle("Song", "Song - Live at the Hall")).toBe(false);
   });
 });

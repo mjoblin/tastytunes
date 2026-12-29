@@ -85,6 +85,7 @@ export function NameLine({
   onArtist,
   onAlbum,
   tone = "dim",
+  wraps = false,
 }: {
   artist?: string | null;
   /** What the artist reads as when it differs from the name navigated by (the
@@ -99,9 +100,13 @@ export function NameLine({
   onAlbum?: (() => void) | null;
   /** The line's resting tone, which picks the hover step. */
   tone?: "dim" | "faint";
+  /** On lines as many as it takes, not one that ends in "…". */
+  wraps?: boolean;
 }): React.JSX.Element | null {
   if (!artist && !album) return null;
   const link = cx(
+    // a button is a box of its own on the line, which its row's "…" doesn't reach
+    !wraps && "max-w-full truncate align-bottom",
     "hover:underline underline-offset-2",
     tone === "dim" ? "hover:text-ink" : "hover:text-dim",
   );

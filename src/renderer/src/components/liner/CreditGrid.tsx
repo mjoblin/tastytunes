@@ -8,6 +8,7 @@ import type { LinerSubject } from "./useLinerSubject";
 import { useMatchedAsk } from "./useMatchedAsk";
 import { Asking } from "./Arriving";
 import { PersonLink } from "./PersonLink";
+import { MoreLine } from "./MoreLine";
 
 /**
  * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab, from the architecture calls; the classic liner
@@ -39,7 +40,6 @@ export function CreditGrid({
   // the playing track's column, when the copy's tracks are the release's one for one
   const now = subject.playing && copy && copy.tracks.length === n ? copy.at : -1;
   const shown = all ? grid.people : grid.people.slice(0, ROWS);
-  const more = grid.people.length - shown.length;
   return (
     <section
       className="liner-arrives flex flex-col gap-2 pt-2"
@@ -125,14 +125,13 @@ export function CreditGrid({
           </tbody>
         </table>
       </div>
-      {more > 0 && (
-        <button
-          type="button"
-          onClick={() => setAll(true)}
-          className="self-start text-[11.5px] text-faint hover:text-ink"
-        >
-          {`And ${more} more credited`}
-        </button>
+      {grid.people.length > ROWS && (
+        <MoreLine
+          open={all}
+          more={`And ${grid.people.length - ROWS} more credited`}
+          less="Show fewer"
+          onToggle={() => setAll(!all)}
+        />
       )}
     </section>
   );

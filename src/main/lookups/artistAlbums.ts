@@ -1,5 +1,5 @@
 import { nameKey } from "@shared/keys";
-import { yearOf } from "@shared/dates";
+import { stillToCome, yearOf } from "@shared/dates";
 import { mbIdIn } from "@shared/mbid";
 import { albumCoreKey } from "@shared/songNotes";
 import { DISCOGRAPHY_MAX, isCompilation } from "@shared/model";
@@ -343,6 +343,7 @@ export async function artistAlbums(
       id: r.id,
       title: r.title,
       year: yearOf(r.date),
+      ...(r.date && !copy && stillToCome(r.date) ? { coming: r.date } : {}),
       kind: r.kind,
       note: r.note,
       cover: copy

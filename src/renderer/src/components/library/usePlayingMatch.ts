@@ -11,12 +11,12 @@ import {
   playingCopies,
   playingQueueEntry,
   trackMatchesEntry,
-} from "@/lib/playingEntry";
+} from "@shared/playingEntry";
 
 /**
  * Playing-item highlight, queue-screen rules: library items carry no queue
  * ids, so match by content — against the PLAYING QUEUE ENTRY's metadata
- * (server-shaped, the same strings the library shows; see lib/playingEntry:
+ * (server-shaped, the same strings the library shows; see shared/playingEntry:
  * play_state.metadata is the streamer's FILE-TAG readout and disagrees with
  * the server on every album Asset renames), falling back to that readout
  * only while the queue isn't known. Only while the queue's source is audible.
@@ -39,7 +39,7 @@ export function usePlayingMatch(): {
     s.connection.phase === "connected" ? s.connection.host : null,
   );
   // the copies the playing entry can be, of its album and of its track, out of every copy the
-  // indexes hold (lib/playingEntry playingCopyKeys): one lit where the entry says which
+  // indexes hold (shared/playingEntry playingCopyKeys): one lit where the entry says which
   const copies = useMemo(() => {
     if (!playingEntry || !pools) return { albums: null, tracks: null };
     const stamp = (n: MediaNode, udn: string): MediaNode =>

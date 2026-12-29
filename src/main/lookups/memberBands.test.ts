@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { BandMember } from "@shared/model";
 import {
   bandsIn,
@@ -114,5 +114,36 @@ describe("the bands around an artist", () => {
       incomplete: false,
     });
     expect(asked).toBe(1);
+  });
+
+  it("asks a person once when two want them at once, and again a month on, keeping the last answer", async () => {
+    vi.useFakeTimers();
+    let asked = 0;
+    let down = false;
+    const ask = (url: string, urgent: boolean): Promise<Fetched> => {
+      asked++;
+      expect([urgent, url.endsWith("?inc=artist-rels&fmt=json")]).toEqual([true, true]);
+      if (down) return Promise.resolve({ kind: "error" });
+      return Promise.resolve({ kind: "ok", body: { relations: [inBand(100 + asked)] } });
+    };
+    const of = () => memberBands(id(40), { kind: "person", lineup: [] }, ask, sameOrder);
+    const [a, b] = await Promise.all([of(), of()]);
+    expect([asked, a?.bands[0].name, b?.bands[0].name]).toEqual([1, "Band 101", "Band 101"]);
+    vi.setSystemTime(Date.now() + 31 * 24 * 60 * 60 * 1000);
+    down = true;
+    expect((await of())?.bands[0].name).toBe("Band 101");
+    down = false;
+    expect((await of())?.bands[0].name).toBe("Band 103");
+    vi.useRealTimers();
+  });
+
+  it("are none for a band whose lineup isn't known, asking no one", async () => {
+    const ask = (): Promise<Fetched> => Promise.reject(new Error("asked"));
+    const none = { bands: [], incomplete: false };
+    expect(await memberBands(id(41), { kind: "group", lineup: [] }, ask, sameOrder)).toEqual(none);
+    expect(await memberBands(id(41), null, ask, sameOrder)).toEqual(none);
+    expect(await memberBands("not-an-id", { kind: "person", lineup: [] }, ask, sameOrder)).toEqual(
+      none,
+    );
   });
 });

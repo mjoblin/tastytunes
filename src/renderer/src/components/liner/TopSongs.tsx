@@ -4,7 +4,6 @@ import { tt } from "@/api";
 import { useStore, type LinerHold } from "@/store";
 import { cx, fmtCount } from "@/lib/format";
 import { fromNames, fromNode } from "@/lib/mediaRef";
-import { touchSized } from "@/lib/onDisplayPage";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
@@ -17,7 +16,8 @@ const FIRST = 5;
  * THE ARTIST'S MOST-PLAYED SONGS (0.20.0, the Artist tab): the ones ListenBrainz's listeners play
  * most, in order, each with how often (lookups/topSongs), five and then the rest. A row holds the
  * screen on its song, on the library's own copy where it has one; a song the library lacks has its
- * title quieter, as an album's is on the shelf above. Nothing with Liner notes off, without a
+ * title quieter, as an album's is on the shelf above. The rows stand as close as the Album tab's
+ * tracks, on every screen. Nothing with Liner notes off, without a
  * ListenBrainz token (it answers with one alone), or when it doesn't answer.
  */
 export function TopSongs({
@@ -41,7 +41,6 @@ export function TopSongs({
   if (songs === undefined) return <Asking label="Most-played songs" />;
   if (!songs?.length) return null;
   const shown = open ? songs : songs.slice(0, FIRST);
-  const touch = touchSized();
   return (
     <section className="liner-arrives flex flex-col gap-2 pt-2" data-liner-top-songs={songs.length}>
       <div className="flex flex-col gap-1">
@@ -59,10 +58,7 @@ export function TopSongs({
               aria-label={`${s.title}${s.copy ? ", in your library" : ""}`}
               data-liner-top-song={s.title}
               data-owned={s.copy != null || undefined}
-              className={cx(
-                "group flex w-full items-baseline gap-3 rounded-md px-2 text-left hover:bg-veil2",
-                touch ? "py-2.5" : "py-1.5",
-              )}
+              className="group flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left hover:bg-veil2"
             >
               <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
                 {i + 1}

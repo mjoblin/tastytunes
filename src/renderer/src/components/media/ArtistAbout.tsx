@@ -4,7 +4,8 @@ import { type ArtistInfo, type ArtistLogo } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome";
+import { GAP_BETWEEN, HeaderChip } from "@/components/chrome/Chrome";
+import { PageLinks, ROUND_LINK } from "@/components/media/PageLinks";
 import { cx } from "@/lib/format";
 import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
@@ -13,11 +14,13 @@ import {
   artistHad,
   artistKey,
   artistUnanswered,
+  artistUnknown,
   askArtist,
   refreshArtist,
 } from "@/lib/artistAnswers";
 import { saidUnanswered } from "@/lib/askAgain";
 import { notesRetryIn } from "@/lib/notesRetry";
+import { whenBack } from "@/lib/backAgain";
 
 // ONE HOME for an artist's summary block (lifted 2026-10-11 from History › Elsewhere when the
 // artist page took the same block): the lookup and its session cache, and the clamped
@@ -79,7 +82,7 @@ interface ArtistAbout {
 /** The artist's summary, asked when a view of them opens and the Artist info setting is on (the
  *  same gate and the same main-process chain as Now Playing's panel), one ask shared by them all
  *  (lib/artistAnswers), and asked again while the view stays on notes that came in part or not at
- *  all, as a track's and an album's are (lib/notesRetry). */
+ *  all, as a track's and an album's are (lib/notesRetry, lib/backAgain). */
 export function useArtistAbout(
   name: string,
   wanted: boolean,
@@ -99,18 +102,21 @@ export function useArtistAbout(
     if (!wanted || !enabled) return;
     let live = true;
     let timer = 0;
+    let leave = (): void => {};
     const ask = (asked: number): void => {
       void askArtist(name, mbid).then(({ info, unanswered, whole }) => {
         if (!live) return;
         const next = whole ? null : notesRetryIn(null, asked);
         setGot({ name: key, info, unanswered, retrying: next != null });
         if (next != null) timer = window.setTimeout(() => ask(asked + 1), next);
+        else if (!whole) leave = whenBack("musicbrainz", () => ask(asked + 1));
       });
     };
     ask(0);
     return () => {
       live = false;
       window.clearTimeout(timer);
+      leave();
     };
   }, [name, key, mbid, wanted, enabled, round]);
   const quiet = { partial: false, unanswered: null };
@@ -123,9 +129,10 @@ export function useArtistAbout(
     const had = artistHad(key);
     if (had) return { status: "ready", info: had, ...quiet };
     // what MusicBrainz last left unanswered says so at once (lib/askAgain)
-    return artistUnanswered(key)
-      ? { status: "none", info: null, partial: false, unanswered: "again" }
-      : { status: "loading", info: null, ...quiet };
+    if (artistUnanswered(key))
+      return { status: "none", info: null, partial: false, unanswered: "again" };
+    // and nothing on record, as it was, while it is asked again
+    return { status: artistUnknown(key) ? "none" : "loading", info: null, ...quiet };
   }
   return {
     status: got.info ? "ready" : "none",
@@ -175,8 +182,8 @@ export function useShownLogo(name: string, mbid: string | null = null): ArtistLo
 }
 
 /**
- * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page and the Artist tab: a
- * mark in the text's own color, its picture's transparency the mask, so it reads on the light
+ * THE ARTIST'S LOGO (0.17.0-rc.5), above the name on the artist's page, beside it on Liner Notes'
+ * Artist tab (NameBesideLogo): a mark in the text's own color, its picture's transparency the mask, so it reads on the light
  * theme and the dark one alike. The name stays below it as text (for a screen reader, for
  * search, and for an emblem that doesn't spell it), a caption's size under it on their page
  * (useShownLogo), the title beside it on the Liner Notes Artist tab; with no logo, nothing, and no
@@ -210,6 +217,35 @@ export function ArtistLogoMark({
       className={cx("block shrink-0 bg-current text-ink art-fade-in", className)}
       style={{ height, width, mask, WebkitMask: mask }}
     />
+  );
+}
+
+/**
+ * THE NAME WITH THE LOGO BESIDE IT, at its right (Liner Notes' Artist tab, with notes or without).
+ * The logo keeps inside the title's own line, centered on its capitals: any taller and it stood
+ * close over the members' names under it, and pushed them down as it came.
+ */
+export function NameBesideLogo({
+  name,
+  mbid = null,
+  children,
+}: {
+  name: string;
+  mbid?: string | null;
+  /** The name as the title. */
+  children: React.ReactNode;
+}): React.JSX.Element {
+  return (
+    <div className="flex items-start gap-4 min-w-0">
+      <div className="flex-1 min-w-0">{children}</div>
+      <ArtistLogoMark
+        name={name}
+        mbid={mbid}
+        height={30}
+        maxWidth={220}
+        className="shrink-0 mt-0.5"
+      />
+    </div>
   );
 }
 
@@ -326,22 +362,7 @@ export function ArtistAbout({
             {labels}
           </HeaderChip>
         )}
-        {info.wikipediaUrl && (
-          <HeaderChip
-            onClick={() => void tt.openExternal(info.wikipediaUrl ?? "")}
-            className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-          >
-            wikipedia <ExternalLink size={10} />
-          </HeaderChip>
-        )}
-        {info.musicbrainzUrl && (
-          <HeaderChip
-            onClick={() => void tt.openExternal(info.musicbrainzUrl ?? "")}
-            className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-          >
-            musicbrainz <ExternalLink size={10} />
-          </HeaderChip>
-        )}
+        <PageLinks wikipedia={info.wikipediaUrl} musicbrainz={info.musicbrainzUrl} />
         <OwnLinkChips info={info} />
       </div>
     </div>
@@ -434,52 +455,31 @@ export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element 
 
 /**
  * THE ARTIST PAGE'S LINKS OUT, on the name's line (right-aligned from the name, they never move
- * up or down and leave the text more room): round icon buttons, the album header's heart and ⋯
- * shape, Wikipedia and MusicBrainz as monograms (the app's own letters, not the sites' logos)
- * close together, Refresh details a step apart. The refresh is a standing slot (disabled while
- * the first lookup is out), so nothing pops in beside the name; the links join it when the
- * lookup finds them.
+ * up or down and leave the text more room): round buttons, the pages' two (media/PageLinks) and
+ * their own links close together, Refresh details a step apart. The refresh is a standing slot
+ * (disabled while the first lookup is out), so nothing pops in beside the name; the links join it
+ * when the lookup finds them.
  */
 export function ArtistLinks({ name }: { name: string }): React.JSX.Element | null {
   const { status, info } = useArtistAbout(name, true);
   const [refreshing, setRefreshing] = useState(false);
   if (status === "off") return null;
-  const round = "tip-bottom tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90";
+  const round = cx("tip-bottom tip-end", ROUND_LINK);
   const own = info ? artistNotes(info) : null;
   return (
     <div className={cx("flex items-center", GAP_BETWEEN)} data-artist-links>
-      <div className={cx("flex items-center empty:hidden", GAP_WITHIN)}>
-        {info?.wikipediaUrl && (
-          <HeaderChip
-            shape="full"
-            onClick={() => void tt.openExternal(info.wikipediaUrl ?? "")}
-            aria-label="Open on Wikipedia"
-            data-tip="Open on Wikipedia"
-            data-artist-link="wikipedia"
-            className={round}
-          >
-            <span className="font-display text-[15px] font-bold leading-none">W</span>
-          </HeaderChip>
-        )}
-        {info?.musicbrainzUrl && (
-          <HeaderChip
-            shape="full"
-            onClick={() => void tt.openExternal(info.musicbrainzUrl ?? "")}
-            aria-label="Open on MusicBrainz"
-            data-tip="Open on MusicBrainz"
-            data-artist-link="musicbrainz"
-            className={round}
-          >
-            <span className="font-mono text-[10px] font-bold leading-none tracking-tight">MB</span>
-          </HeaderChip>
-        )}
+      <PageLinks
+        wikipedia={info?.wikipediaUrl}
+        musicbrainz={info?.musicbrainzUrl}
+        tip="tip-bottom tip-end"
+      >
         {own?.website && (
           <HeaderChip
             shape="full"
             onClick={() => void tt.openExternal(own.website ?? "")}
             aria-label={`Open ${siteAddress(own.website ?? "")}`}
             data-tip={`Open ${siteAddress(own.website ?? "")}`}
-            data-artist-link="website"
+            data-page-link="website"
             className={round}
           >
             <Globe size={14} />
@@ -491,13 +491,13 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
             onClick={() => void tt.openExternal(own.bandcamp ?? "")}
             aria-label="Open on Bandcamp"
             data-tip="Open on Bandcamp"
-            data-artist-link="bandcamp"
+            data-page-link="bandcamp"
             className={round}
           >
             <span className="font-mono text-[10px] font-bold leading-none tracking-tight">BC</span>
           </HeaderChip>
         )}
-      </div>
+      </PageLinks>
       <HeaderChip
         shape="full"
         onClick={() => {

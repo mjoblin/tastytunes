@@ -27,7 +27,7 @@ const sources = {
   sources: [
     source("MEDIA_PLAYER", "Media Library", "stream.media"),
     source("IR", "Internet Radio", "stream.radio"),
-    source("AIRPLAY", "AirPlay", "stream.airplay"),
+    source("AIRPLAY", "AirPlay", "stream.service.airplay"),
     source("SPDIF_TOSLINK", "Optical 1", "digital.toslink"),
   ],
 };

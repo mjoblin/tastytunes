@@ -674,7 +674,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Get album info",
         hints: { openWorld: true },
         description:
-          "Album facts from MusicBrainz, Wikidata and Wikipedia: year, type, label, genres, credits, summary, and the artist's albums before and after it. The playing album by default, or a named artist and album. Refuses when the user has Liner notes disabled in Settings › Connections.",
+          "Album facts from MusicBrainz, Wikidata and Wikipedia: year, type, label, genres, credits, summary, the artist's albums before and after it, its rating by MusicBrainz's users, the lists and awards it is on, and related albums (covers of it, remixes, live versions, box sets). The playing album by default, or a named artist and album. Refuses when the user has Liner notes disabled in Settings › Connections.",
       },
     ],
   },

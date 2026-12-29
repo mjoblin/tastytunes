@@ -1,5 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+/** What closes each popover open now. */
+const open = new Set<() => void>();
+
+/** Closes whatever popover is open: a card over the whole app is opening (App). */
+export function closePopovers(): void {
+  for (const close of [...open]) close();
+}
+
 /**
  * Popover plumbing shared by every transient popover in the app (⋯ menus,
  * preset picker, sort chip, sleep timer, device switcher, signal lamp,
@@ -7,7 +15,9 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  * underneath doesn't also fire), and drag regions go inert while open so the
  * full-window click-catcher can hear clicks on the header (app-region
  * swallows pointer events natively). Every popover MUST mount this — a
- * popover without it leaks Escape to whatever sits underneath.
+ * popover without it leaks Escape to whatever sits underneath. A card over the whole app
+ * (the command palette, the shortcuts) opening closes it too: it had stayed on top of the
+ * card and taken its first Escape.
  */
 export function usePopoverChrome(onClose: () => void): void {
   // the latest closer through a ref, so the chrome is installed ONCE per popover: callers
@@ -26,7 +36,10 @@ export function usePopoverChrome(onClose: () => void): void {
       }
     };
     window.addEventListener("keydown", onKey, true);
+    const close = (): void => closeRef.current();
+    open.add(close);
     return () => {
+      open.delete(close);
       document.documentElement.classList.remove("popover-open");
       window.removeEventListener("keydown", onKey, true);
     };

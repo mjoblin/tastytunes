@@ -514,6 +514,10 @@ export interface AppSettings {
    *  song with no strict match keeps it everywhere (lookups/radioCover). Asked only with
    *  albumArtLookup on, which governs whether any request goes out. */
   radioCovers: boolean;
+  /** An album's rating by MusicBrainz's users in Liner Notes (0.20.0): on; off, no rating is shown on
+   *  any screen or told to an agent, for a listener who'd rather not know. Asks for nothing of its
+   *  own, on or off (main/lookups/albumStanding). */
+  albumRatings: boolean;
   /**
    * Look stations up in the radio-browser.info directory. OFF means the app
    * never contacts it — not from the Radio screen, not from unified search,
@@ -774,6 +778,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   newReleasesBy: null,
   newReleasesSpan: "month",
   radioCovers: true,
+  albumRatings: true,
   radioDirectory: true,
   schedules: [],
   sleepFade: true,

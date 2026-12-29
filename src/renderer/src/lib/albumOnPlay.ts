@@ -10,7 +10,7 @@ import {
 } from "@shared/model";
 import { albumQueue, type AlbumQueue } from "@/lib/albumQueue";
 import { fromQueueItem } from "@/lib/mediaRef";
-import { albumMatchesEntry } from "@/lib/playingEntry";
+import { albumMatchesEntry } from "@shared/playingEntry";
 import { lookupRefInfo } from "@/lib/mediaInfo";
 import { analyzeInTurn } from "@/lib/audioAnalysis";
 import { measuringNow, storedIsCurrent } from "@/components/media/waveformAnalysis";

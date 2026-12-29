@@ -15,13 +15,14 @@ import { useSettledAnswer, type SettledAnswer } from "./useSettledAsk";
 import { Asking, AskingLine } from "./Arriving";
 import { useAlbumOpen } from "./AlbumCard";
 import { InLibrary } from "./LibraryMark";
+import { comingLine } from "./releaseLine";
 import { splitByLibrary, useLibrarySide, type LibrarySide } from "./librarySide";
 
 /**
  * WHAT YOU HAVE, AND WHAT YOU'RE MISSING (0.18.0, Liner Notes step 4; a shelf of covers since the
  * discography calls), under the artist's notes: their albums as MusicBrainz lists them, oldest
- * first, each with its year above its cover and its title under it (and MusicBrainz's note for a
- * same-named one), every cover in its colors, the ones the library has saying so under their titles
+ * first, each with its year above its cover (for one still to come the day it is out, in the
+ * accent) and its title under it (and MusicBrainz's note for a same-named one), every cover in its colors, the ones the library has saying so under their titles
  * (InLibrary), and the one playing in the Library's own gold ring. ALL, OR THE LIBRARY'S (0.20.0,
  * librarySide): a switch over the kinds, on the heading's line, where the library has some of them and not all. Kinds of
  * album are toggles with their counts (studio albums at first, the choice kept for every artist in
@@ -131,6 +132,8 @@ export function ArtistRun({
         {split && (
           <Segmented<LibrarySide>
             className="w-fit"
+            // "All" alone is a sliver beside "In library"
+            even
             size={touchSized() ? "mid" : "md"}
             value={side}
             onChange={setSide}
@@ -199,12 +202,15 @@ export function Covers({
   playing,
   kindNamed,
   shelved = false,
+  eased = true,
   onOpen,
 }: {
   albums: readonly ArtistAlbum[];
   playing: string | null;
   /** On the library's own shelf (ArtistShelf), whose heading says they are its: not said again. */
   shelved?: boolean;
+  /** Each cover eases in as it lands; false where they stood a moment ago. */
+  eased?: boolean;
   /** An album's kind, where it is to be named. */
   kindNamed?: (a: ArtistAlbum) => string | null;
   onOpen(a: ArtistAlbum): void;
@@ -219,21 +225,33 @@ export function Covers({
         return (
           <li
             key={cellKey(a)}
-            className="liner-arrive flex flex-col gap-1.5 min-w-0"
+            className={cx(eased && "liner-arrive", "flex flex-col gap-1.5 min-w-0")}
             data-liner-run-album={shelved ? undefined : a.title}
             data-owned={owned || undefined}
             data-playing={lit || undefined}
           >
-            <em className="not-italic font-mono text-[10.5px] leading-none text-faint tabular-nums">
-              {a.year ?? "\u00a0"}
+            <em
+              className={cx(
+                "not-italic font-mono text-[10.5px] leading-none tabular-nums whitespace-nowrap",
+                a.coming ? "text-accent" : "text-faint",
+              )}
+              data-liner-run-coming={a.coming}
+            >
+              {a.coming ? comingLine(a.coming) : (a.year ?? "\u00a0")}
             </em>
             <button
               type="button"
               onClick={() => onOpen(a)}
-              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : ", not in your library"}`}
+              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : a.coming ? ", not out yet" : ", not in your library"}`}
               data-liner-sleeve-of={shelved ? a.title : undefined}
               data-tip={
-                shelved ? undefined : owned ? "In your library" : "Not found in your library"
+                shelved
+                  ? undefined
+                  : owned
+                    ? "In your library"
+                    : a.coming
+                      ? "Not out yet"
+                      : "Not found in your library"
               }
               className="tip-bottom group relative block w-full rounded-[6px] motion-safe:active:scale-95 transition-transform"
             >
@@ -318,7 +336,7 @@ const NOUN: Record<AlbumKind, string> = {
 };
 
 /** A sleeve with no cover to show: the album's title on a plain ground. */
-function PlainSleeve({ title }: { title: string }): React.JSX.Element {
+export function PlainSleeve({ title }: { title: string }): React.JSX.Element {
   return (
     <span className="w-full h-full grid place-items-center p-2 text-center">
       <span className="flex flex-col items-center gap-1">

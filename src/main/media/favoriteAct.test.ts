@@ -195,6 +195,25 @@ describe("a media favorite, found and acted on", () => {
     expect(did).toEqual([]);
   });
 
+  it("finds a compilation's song saved under its album's artist", async () => {
+    await start({});
+    const { title } = pools()[0].tracks.find((t) => t.artist === "Citizen Band") ?? { title: "" };
+    const song = heart({
+      kind: "track",
+      title,
+      artist: "Various Artists",
+      album: "Godzone Mix",
+      serverUdn: null,
+      serverName: null,
+      objectId: null,
+    });
+    expect(await actOnFavorite(on, song, { kind: "play" }, { heal })).toMatchObject({
+      result: "healed",
+      by: "search",
+    });
+    expect(did).toHaveLength(1);
+  });
+
   it("only finds it when that is what was asked, nothing queued", async () => {
     await start({});
     expect(await actOnFavorite(on, heart({}), { kind: "find" })).toMatchObject({
@@ -210,5 +229,53 @@ describe("a media favorite, found and acted on", () => {
     await expect(actOnFavorite(on, big, { kind: "play" }, { heal })).rejects.toBeInstanceOf(
       LargeQueueError,
     );
+  });
+});
+
+describe("a favorite only looked for", () => {
+  it("is found by its id, played nowhere, an album and a track alike", async () => {
+    await start({});
+    for (const fav of [
+      heart({}),
+      heart({ kind: "track", title: "Mock Track 2", objectId: "alb-1-t2" }),
+    ])
+      expect(await actOnFavorite(on, fav, { kind: "find" }, { heal })).toMatchObject({
+        result: "ok",
+        by: "id",
+        objectId: fav.objectId,
+      });
+    expect([did, healed]).toEqual([[], []]);
+  });
+
+  it("isn't found under an id that has gone, and is by its content", async () => {
+    await start({});
+    const lost = heart({ kind: "track", title: "Mock Track 2", album: null, objectId: "gone" });
+    const got = await actOnFavorite(on, lost, { kind: "find" }, { heal });
+    expect(got).toMatchObject({ result: "healed", by: "search", objectId: "alb-1-t2" });
+    expect(did).toEqual([]);
+  });
+
+  it("never wakes the streamer for its own drive, where an act does", async () => {
+    await start({ searchCaps: "", rotatingIds: true });
+    let woke = 0;
+    on.ensureAwake = () => Promise.resolve(void woke++);
+    const album = heart({ serverUdn: null, objectId: null });
+    expect(await actOnFavorite(on, album, { kind: "find" }, { heal })).toMatchObject({
+      objectId: "26:alb-1",
+    });
+    expect(woke).toBe(0);
+    await actOnFavorite(on, album, { kind: "queue", action: "APPEND" }, { heal });
+    expect(woke).toBeGreaterThan(0);
+  });
+
+  it("told its new id, keeps the picture and length its heart had, and takes the found one's where it had none", async () => {
+    await start({});
+    const own = heart({ objectId: "gone", artUrl: "http://a.test/1.jpg", durationSecs: 7 });
+    await actOnFavorite(on, own, { kind: "find" }, { heal });
+    expect(healed[0]).toMatchObject({ artUrl: "http://a.test/1.jpg", durationSecs: 7 });
+    const song = pools()[0].tracks.find((t) => t.id === "alb-1-t2")!;
+    const bare = heart({ kind: "track", title: song.title, objectId: "gone", durationSecs: null });
+    await actOnFavorite(on, bare, { kind: "find" }, { heal });
+    expect(healed[1]).toMatchObject({ durationSecs: song.durationSecs });
   });
 });

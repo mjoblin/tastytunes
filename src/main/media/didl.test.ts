@@ -565,3 +565,20 @@ describe("NODE RULE title-decoration (Gerbera, Plex)", () => {
     expect(track.title).toBe("Song (2001)");
   });
 });
+
+describe("a tag written untidily", () => {
+  it("has a year only where its date names one", () => {
+    const year = (date: string) =>
+      itemNode(`<dc:title>T</dc:title><dc:date>${date}</dc:date>${TRACK}`).year;
+    expect(year("1989-05-02")).toBe("1989");
+    expect(year("1989")).toBe("1989");
+    expect(year("31/12/1999")).toBe("1999");
+    for (const none of ["0000-00-00", "0000", "Unknown", "99", ""])
+      expect(year(none), none).toBeNull();
+  });
+
+  it("loses a line's end left in it", () => {
+    expect(itemNode(`<dc:title>Song&#13;</dc:title>${TRACK}`).title).toBe("Song");
+    expect(itemNode(`<dc:title>Part&#xD;&#xA;Two</dc:title>${TRACK}`).title).toMatch(/^Part +Two$/);
+  });
+});

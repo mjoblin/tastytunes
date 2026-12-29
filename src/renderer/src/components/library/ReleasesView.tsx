@@ -18,7 +18,6 @@ import {
   RELEASES_LABEL,
   SPAN_LABEL,
   useNewReleases,
-  usePlaysRead,
   useReleaseChoices,
   useReleasesList,
   type ReleasesList,
@@ -34,7 +33,7 @@ const rowsMem: Record<ReleasesList, number> = { out: FIRST_ROWS, coming: FIRST_R
 /**
  * THE LIBRARY'S NEW RELEASES (0.19.0): the albums and EPs out lately, or the ones on their way, a
  * switch between the two with how many each holds, by the artists chosen at the top: the most
- * played, everyone played, or the popular ones. A view beside Albums, Artists and Tracks, its
+ * played, the library's own, or the popular ones. A view beside Albums, Artists and Tracks, its
  * toolbar staying put over its own scroller as theirs do, though what it shows comes from outside
  * the library. How far back they reach is Out now's alone, so it leaves with it.
  */
@@ -47,7 +46,6 @@ export function ReleasesView(): React.JSX.Element {
     useStore((s) => s.settings.newReleasesBy),
     offered,
   );
-  const playsRead = usePlaysRead();
   const span = useStore((s) => s.settings.newReleasesSpan);
   const answer = useNewReleases(by, span);
   const { value, near, unanswered, again } = answer;
@@ -70,20 +68,9 @@ export function ReleasesView(): React.JSX.Element {
         </button>
       </EmptyState>
     );
-  if (unanswered && !near)
-    return (
-      <EmptyState
-        className="h-full"
-        icon={CalendarDays}
-        title="ListenBrainz unreachable"
-        caption="New releases come from ListenBrainz, which didn't answer. Check the connection and try again."
-      >
-        <button data-new-releases-retry onClick={again} className={BUTTON}>
-          <RotateCw size={13} /> Retry
-        </button>
-      </EmptyState>
-    );
-  const { releases, line, failed } = listShown(list, answer, span, playsRead);
+  const { releases, line, failed } = listShown(list, answer, span);
+  // a choice that isn't answered leaves the others there to choose
+  const unreached = unanswered && !near;
   return (
     <div data-new-releases={value?.by ?? "asked"} className="h-full min-h-0 flex flex-col">
       <div className="flex items-start pb-3 shrink-0">
@@ -97,28 +84,47 @@ export function ReleasesView(): React.JSX.Element {
           options={offered.map((b) => ({ value: b, label: RELEASES_LABEL[b] }))}
         />
       </div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2 shrink-0">
-        <Segmented<ReleasesList> value={list} onChange={setList} options={listOptions(answer)} />
-        {list === "out" && (
-          <Segmented<ReleasesSpan>
-            className="ml-auto"
-            value={span}
-            onChange={(newReleasesSpan) => {
-              rowsMem.out = FIRST_ROWS;
-              void saveSettings({ newReleasesSpan });
-            }}
-            options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
-          />
-        )}
-      </div>
-      <div
-        key={page}
-        ref={spot}
-        data-new-releases-scroll
-        className="min-h-0 flex-1 overflow-y-auto px-8 -mx-8 pt-1 -mt-1 pb-2"
-      >
-        <List list={list} line={line} releases={releases} again={failed ? again : undefined} />
-      </div>
+      {unreached ? (
+        <EmptyState
+          className="min-h-0 flex-1"
+          icon={CalendarDays}
+          title="ListenBrainz unreachable"
+          caption="New releases come from ListenBrainz, which didn't answer. Check the connection and try again."
+        >
+          <button data-new-releases-retry onClick={again} className={BUTTON}>
+            <RotateCw size={13} /> Retry
+          </button>
+        </EmptyState>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pb-2 shrink-0">
+            <Segmented<ReleasesList>
+              value={list}
+              onChange={setList}
+              options={listOptions(answer)}
+            />
+            {list === "out" && (
+              <Segmented<ReleasesSpan>
+                className="ml-auto"
+                value={span}
+                onChange={(newReleasesSpan) => {
+                  rowsMem.out = FIRST_ROWS;
+                  void saveSettings({ newReleasesSpan });
+                }}
+                options={RELEASES_SPANS.map((s) => ({ value: s, label: SPAN_LABEL[s] }))}
+              />
+            )}
+          </div>
+          <div
+            key={page}
+            ref={spot}
+            data-new-releases-scroll
+            className="min-h-0 flex-1 overflow-y-auto px-8 -mx-8 pt-1 -mt-1 pb-2"
+          >
+            <List list={list} line={line} releases={releases} again={failed ? again : undefined} />
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import type { RadioStation } from "@shared/model";
 import type { Favorite } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { nameSavedPreset } from "@/lib/presetEdits";
 import { toggleFavorite } from "@/lib/favorites";
 import {
   playingStationName,
@@ -14,6 +15,7 @@ import {
   stationMenuItems,
 } from "@/lib/radio";
 import { useStationTuning } from "@/hooks/useStationTuning";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { StationRow } from "@/components/media/StationRow";
 import { RowMenu } from "@/components/media/RowMenu";
@@ -21,7 +23,7 @@ import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { PresetSavePanel } from "@/components/library/LibraryMenus";
 import { PopoverCard } from "@/components/chrome/Overlay";
-import { useScrollMemory } from "@/hooks/useScrollMemory";
+import { useScrollMemory, useTopForNew } from "@/hooks/useScrollMemory";
 import { Chip, ScreenTitle, GAP_WITHIN, pageEdges } from "@/components/chrome/Chrome";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { PickerPill } from "@/components/controls/PickerPill";
@@ -44,6 +46,8 @@ let lastQuery = "";
 let lastResults: RadioStation[] | null = null;
 let topCache: RadioStation[] | null = null;
 let lastCat: string | null = null;
+/** The category the words typed took over from, gone back to as they are cleared. */
+let catLeft: string | null = null;
 // a category's stations for the session, the last 50 categories (lib/lru)
 const catCache = new Lru<string, RadioStation[]>(50);
 
@@ -101,6 +105,7 @@ export function RadioScreen(): React.JSX.Element {
     null,
   );
   const scrollRef = useScrollMemory("radio");
+  useTopForNew("radio", `${cat ?? ""}|${query.trim()}`);
   const [menu, setMenu] = useState<{
     title: string;
     x: number;
@@ -108,15 +113,17 @@ export function RadioScreen(): React.JSX.Element {
     items: Array<{ label: string; run(): void }>;
   } | null>(null);
 
-  // The default rail, fetched once per app session.
-  const loadTop = async (): Promise<void> => {
-    setTopFailed(false);
-    setTop(null);
+  // The default rail, fetched once per app session. Asked `quietly`, what is said stands meanwhile.
+  const loadTop = async (quietly = false): Promise<void> => {
+    if (!quietly) {
+      setTopFailed(false);
+      setTop(null);
+    }
     const stations = await tt.radioTop().catch(() => []);
     // the top list is never empty when the directory answers: not kept, so coming back to Radio asks again
     topCache = stations.length > 0 ? stations : null;
     setTop(stations);
-    if (stations.length === 0) setTopFailed(true);
+    setTopFailed(stations.length === 0);
   };
   useEffect(() => {
     if (topCache == null) void loadTop();
@@ -125,10 +132,12 @@ export function RadioScreen(): React.JSX.Element {
   // Category selection — mutually exclusive with search; results cached per
   // category for the session so hopping between categories is instant.
   const catSeq = useRef(0);
-  const loadCat = (label: string): void => {
+  const loadCat = (label: string, quietly = false): void => {
     const seq = catSeq.current;
-    setCatLoading(true);
-    setAskFailed(false);
+    if (!quietly) {
+      setCatLoading(true);
+      setAskFailed(false);
+    }
     const def = RADIO_CATEGORIES.find((c) => c.label === label);
     void tt.radioByTags(def?.tags ?? []).then(
       (stations) => {
@@ -137,6 +146,7 @@ export function RadioScreen(): React.JSX.Element {
         if (seq !== catSeq.current) return; // selection moved on
         setCatStations(stations);
         setCatLoading(false);
+        setAskFailed(false);
       },
       () => {
         if (seq !== catSeq.current) return;
@@ -146,6 +156,7 @@ export function RadioScreen(): React.JSX.Element {
     );
   };
   const chooseCat = (next: string | null): void => {
+    catLeft = null;
     catSeq.current++;
     setAskFailed(false);
     setCat(next);
@@ -222,6 +233,22 @@ export function RadioScreen(): React.JSX.Element {
     else if (cat != null) loadCat(cat);
     else void loadTop();
   };
+  const unreached = askFailed || (topFailed && cat == null && !query.trim());
+  // while it says the directory is unreachable it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    const q = query.trim();
+    if (!q) return cat != null ? loadCat(cat, true) : void loadTop(true);
+    const seq = searchSeq.current;
+    tt.radioSearch(q).then(
+      (stations) => {
+        if (seq !== searchSeq.current) return;
+        lastResults = stations;
+        setResults(stations);
+        setAskFailed(false);
+      },
+      () => {},
+    );
+  });
 
   // What's audible and what's on its way both live in shared helpers now
   // (playingStationName, useStationTuning) — unified search lights the same
@@ -231,7 +258,7 @@ export function RadioScreen(): React.JSX.Element {
 
   const savePlaying = async (slot: number, name: string | null): Promise<void> => {
     await tt.command({ type: "zoneSavePreset", slot });
-    if (name) await tt.command({ type: "presetRename", slot, name });
+    if (name) await nameSavedPreset(slot, name);
     const station = saveFor?.station;
     setSaveFor(null);
     showToast({
@@ -241,8 +268,13 @@ export function RadioScreen(): React.JSX.Element {
     });
   };
 
-  const shown =
-    results ?? (cat === FAV_CAT ? favStations.map(favAsStation) : cat != null ? catStations : top);
+  const listed = cat === FAV_CAT ? favStations.map(favAsStation) : cat != null ? catStations : top;
+  const listedAs = cat === FAV_CAT ? "Favorites" : (cat ?? "Popular stations");
+  // THE LIST BEING SEARCHED FROM STAYS until the stations found take its place: typing takes over
+  // from the category at once, and its list had given way to the popular stations meanwhile
+  const [left, setLeft] = useState<{ rows: RadioStation[]; as: string } | null>(null);
+  const waiting = results == null && query.trim() !== "" ? left : null;
+  const shown = results ?? waiting?.rows ?? listed;
   // FROM THE KEYBOARD (0.14.0): the stations one Tab stop, Enter plays one as its
   // click does, "." its More menu (its heart, and Save to preset on the playing one)
   const keys = useListKeys({
@@ -251,12 +283,7 @@ export function RadioScreen(): React.JSX.Element {
     onMenu: (_i, el) => openMenuOn(el),
   });
 
-  const heading =
-    results != null
-      ? "Search results"
-      : cat === FAV_CAT
-        ? "Favorites"
-        : (cat ?? "Popular stations");
+  const heading = results != null ? "Search results" : (waiting?.as ?? listedAs);
 
   return (
     <div className="h-full flex flex-col">
@@ -268,8 +295,19 @@ export function RadioScreen(): React.JSX.Element {
         <FilterInput
           value={query}
           onChange={(v) => {
+            if (!v.trim()) {
+              // the words cleared: back to the category they took over from, as a second screen's
+              // Radio goes back to its own
+              if (query.trim() && catLeft != null) chooseCat(catLeft);
+              else setQuery(v);
+              return;
+            }
             setQuery(v);
-            if (v.trim()) dropCat();
+            if (!query.trim()) {
+              setLeft(listed && { rows: listed, as: listedAs });
+              catLeft = cat;
+            }
+            dropCat();
           }}
           shown={0}
           total={0}
@@ -318,7 +356,7 @@ export function RadioScreen(): React.JSX.Element {
       {/* Directory OFF: say so plainly rather than showing an empty screen that
           looks broken. Favorites still work — a favorited station carries its
           own stream URL and never needed the directory. */}
-      {!radioDirectory && cat == null ? (
+      {!radioDirectory && cat !== FAV_CAT ? (
         <EmptyState
           icon={RadioTower}
           title="Station lookups are off"
@@ -331,7 +369,7 @@ export function RadioScreen(): React.JSX.Element {
             Open Settings
           </button>
         </EmptyState>
-      ) : askFailed || (topFailed && cat == null && !query.trim()) ? (
+      ) : unreached ? (
         // the directory didn't answer what is on screen: a search, a category or its top list
         <EmptyState
           icon={RadioTower}

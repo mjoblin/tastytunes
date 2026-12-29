@@ -13,6 +13,7 @@ import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds, useArtistAlbums } from "./ArtistRun";
 import { useAlbumOpen } from "./AlbumCard";
 import { LibraryMark } from "./LibraryMark";
+import { comingLine } from "./releaseLine";
 import { coverAt, layCovers, OPEN_PX, ROW_PX, tapGoes, walked } from "./spines";
 import type { LinerSubject } from "./useLinerSubject";
 
@@ -170,10 +171,13 @@ function CoverRow({
 
   const focus = list[at];
   const noun = list.every((a) => a.kind === "studio") ? "studio albums" : "albums";
+  const when = focus.coming ? comingLine(focus.coming) : focus.year;
   const facts =
     at === here
-      ? [focus.year, `${ordinal(at + 1)} of ${list.length} ${noun}`]
-      : [focus.year, focus.copy ? "In your library" : "Not found in your library"];
+      ? [when, `${ordinal(at + 1)} of ${list.length} ${noun}`]
+      : focus.coming
+        ? [when]
+        : [when, focus.copy ? "In your library" : "Not found in your library"];
   const [first, final] = [list[0].year, list[list.length - 1].year];
   const years = laid.extent >= YEARS_FROM_PX && first != null && final != null && first !== final;
   const place = laid.covers[at];
@@ -349,7 +353,7 @@ function Cover({
   return (
     <li
       {...item}
-      aria-label={`${a.title}${a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : ", not in your library"}`}
+      aria-label={`${a.title}${a.coming ? `, ${comingLine(a.coming)}` : a.year ? `, ${a.year}` : ""}${mine ? ", this album" : a.copy ? ", in your library" : a.coming ? "" : ", not in your library"}`}
       className={cx(
         "absolute motion-safe:transition-[left,width,height] duration-150 ease-out",
         spine ? "rounded-[2px]" : "rounded-[4px]",

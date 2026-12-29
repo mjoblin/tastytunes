@@ -9,6 +9,7 @@ import type {
   DisplayQueueRow,
   DisplaySourceRow,
 } from "@shared/displayControl";
+import { NOT_IN_LIBRARY } from "@shared/model";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
@@ -20,6 +21,7 @@ import { MediaTile } from "@/components/media/MediaTile";
 import { SourceRow } from "@/components/device/SourceRow";
 import { useTapWait } from "@/hooks/useTapWait";
 import { steer, switchSource, wasDone } from "./control";
+import { setListTab, useListTab } from "./controlSettings";
 import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
@@ -40,37 +42,25 @@ import { useReducedMotion } from "@/hooks/useReducedMotion";
  * presets, the favorites, the inputs; the middle three's taps and rows are display/pageRows).
  */
 
-/** The tab a remote's tile asked the list to open on, taken as the list opens. */
-let askedTab: ListTab | null = null;
-export const askListTab = (tab: ListTab): void => {
-  askedTab = tab;
-};
-const takeAskedTab = (): ListTab | null => {
-  const t = askedTab;
-  askedTab = null;
-  return t;
-};
-
 /** The Queue, Presets and Playlists icons, the app's own (its screen registry's). */
 export const QueueIcon = screenIcon("queue");
 export const PresetsIcon = screenIcon("presets");
 export const PlaylistsIcon = screenIcon("playlists");
 
-/** The list's button, wherever it stands (beside the transport, or in the corner beside Liner
- *  Notes where the volume stands at the side): named for what it opens on, the queue first, else
- *  the presets, else the playlists, and its sign the same; "Close the list" while it is open. */
+/** The list's button, in the corner beside Liner Notes: named for the tab it opens on (the one the
+ *  list was left on, tabShown), "Close the list" while it is open. Its sign stays the queue's (else
+ *  the presets', else the playlists') whichever tab that is, so the button is found where it was: as
+ *  the favorites' heart it would read as a button that favorites what plays. */
 export function listButton(
-  control: { queue: unknown; presets: unknown },
+  control: ListLines,
+  kept: ListTab | null,
   open: boolean,
   size: number,
 ): { label: string; icon: React.ReactNode } {
+  const opensOn = tabShown(listTabs(control), kept);
   const label = open
     ? "Close the list"
-    : control.queue
-      ? "Queue"
-      : control.presets
-        ? "Presets"
-        : "Playlists";
+    : (LIST_TABS.find((t) => t.id === opensOn)?.label ?? "Queue");
   const icon = control.queue ? (
     <QueueIcon size={size} />
   ) : control.presets ? (
@@ -99,6 +89,10 @@ export type ListLines = Pick<
 /** The tabs a screen has something for: the list is offered while there is one. */
 export const listTabs = (lines: ListLines): typeof LIST_TABS =>
   LIST_TABS.filter((t) => lines[t.id] != null);
+/** The tab shown: the one the list was left on while it has something to show, else the first that
+ *  does. */
+const tabShown = (here: typeof LIST_TABS, kept: ListTab | null): ListTab =>
+  (here.find((t) => t.id === kept) ?? here[0])?.id ?? "queue";
 
 /** The same, at a tile's size. */
 export const TILE_ICON: Record<ListTab, React.ReactNode> = {
@@ -122,7 +116,8 @@ const LOCATE: Record<ListTab, string | null> = {
 /**
  * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
  * server sent, the presets and the app's playlists, as tabs where there is more than one (Presets
- * and Playlists alone where there is no queue), the playing one marked and in view when it opens,
+ * and Playlists alone where there is no queue), opening on the one it was left on, the playing one
+ * marked and in view when it opens,
  * each row the app's own (components/media/MediaRow, the menu bar panel's rows: one home) at its
  * full, finger-sized height. A tap plays that row; nothing edits. Above the buttons, so play and
  * pause stay in reach; a touch outside closes it.
@@ -136,7 +131,7 @@ export function ListPanel({
   onClose,
 }: {
   lines: ListLines;
-  /** The queue's shuffle and repeat, drawn over the queue's rows. */
+  /** Shuffle and repeat, drawn over the queue's rows while they are the queue's. */
   modes: DisplayModes | null;
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
@@ -149,9 +144,7 @@ export function ListPanel({
   const { queue, presets, playlists, favorites, sources } = lines;
   const here = listTabs(lines);
   const many = here.length > 3;
-  const [tab, setTab] = useState<ListTab>(() => takeAskedTab() ?? here[0]?.id ?? "queue");
-  // the chosen tab while it has something to show, else the first that does
-  const showing: ListTab = here.some((t) => t.id === tab) ? tab : (here[0]?.id ?? "queue");
+  const showing = tabShown(here, useListTab());
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
   const [views, setViews] = useState<Record<ViewedTab, ListView>>(() => ({
     queue: listView("queue"),
@@ -174,12 +167,23 @@ export function ListPanel({
   const playingRow = useRef<HTMLDivElement | null>(null);
   const still = useReducedMotion();
   const locate = LOCATE[showing];
+  // the favorites' kind shown is the panel's, the target button being for a row that is there
+  const [chosenKind, setChosenKind] = useState(favoriteKindShown);
+  const favoriteKind = kindShowing(favorites ?? [], chosenKind);
+  const setFavoriteKind = (k: FavoriteKind | "all"): void => {
+    favoriteKindShown = k;
+    setChosenKind(k);
+  };
   const somethingPlaying =
     showing === "queue"
       ? (queue?.some((r) => r.playing || r.parked) ?? false)
       : showing === "presets"
         ? (presets?.some((p) => p.lit) ?? false)
-        : showing === "favorites" && (favorites?.some((f) => f.playing) ?? false);
+        : showing === "favorites" &&
+          (favorites?.some(
+            (f) => f.playing && (favoriteKind === "all" || f.kind === favoriteKind),
+          ) ??
+            false);
   return (
     <>
       {/* a touch outside closes it; gone the moment it closes, so a touch during the fade-out
@@ -214,7 +218,7 @@ export function ListPanel({
               <PageTabs<ListTab>
                 tabs={here.map((t) => ({ ...t, attrs: { "data-page-list-tab": t.id } }))}
                 value={showing}
-                onChange={setTab}
+                onChange={setListTab}
               />
             </div>
           ) : (
@@ -258,7 +262,7 @@ export function ListPanel({
             </button>
           )}
           <CloseButton label="Close the list" onClick={onClose} />
-          {showing === "queue" && modes && <QueueModes modes={modes} />}
+          {showing === "queue" && modes?.queue && <QueueModes modes={modes} />}
         </div>
         {showing === "queue" && queue ? (
           <QueueRows
@@ -273,6 +277,8 @@ export function ListPanel({
           <FavoriteRows
             key={`favorites-${view}`}
             rows={favorites}
+            showing={favoriteKind}
+            setKind={setFavoriteKind}
             cards={view === "cards"}
             playingRow={playingRow}
           />
@@ -387,6 +393,7 @@ function QueueRows({
               title={r.title}
               sub={r.artist}
               playing={r.playing}
+              parked={r.parked}
               onPress={() => void saidPress(() => steer("playQueue", r.id))}
             />
           </div>
@@ -497,13 +504,23 @@ const FAVORITE_KINDS = [
 ] as const;
 type FavoriteKind = (typeof FAVORITE_KINDS)[number]["kind"];
 let favoriteKindShown: FavoriteKind | "all" = "all";
+/** The kind chosen while there is any of it, else all of them. */
+const kindShowing = (
+  rows: readonly DisplayFavoriteRow[],
+  kind: FavoriteKind | "all",
+): FavoriteKind | "all" => (rows.some((r) => r.kind === kind) ? kind : "all");
 
 function FavoriteRows({
   rows,
+  showing,
+  setKind,
   cards,
   playingRow,
 }: {
   rows: DisplayFavoriteRow[];
+  /** The kind shown, or all of them. */
+  showing: FavoriteKind | "all";
+  setKind(kind: FavoriteKind | "all"): void;
   cards: boolean;
   /** The playing one's element, the panel's, for its target button. */
   playingRow: React.RefObject<HTMLDivElement | null>;
@@ -513,12 +530,6 @@ function FavoriteRows({
   // ONE KIND OR ALL (the window's Favorites' own choice): chips for the kinds there are, where
   // there is more than one; All shows each kind under its heading, in the window's order
   const present = FAVORITE_KINDS.filter((k) => rows.some((r) => r.kind === k.kind));
-  const [kind, setKindState] = useState(favoriteKindShown);
-  const setKind = (k: FavoriteKind | "all"): void => {
-    favoriteKindShown = k;
-    setKindState(k);
-  };
-  const showing = kind !== "all" && present.some((k) => k.kind === kind) ? kind : "all";
   const groups = present
     .filter((k) => showing === "all" || k.kind === showing)
     .map((k) => ({ ...k, rows: rows.filter((r) => r.kind === k.kind) }));
@@ -529,11 +540,14 @@ function FavoriteRows({
         <MediaTile
           attrs={{ "data-page-favorite-row": f.kind }}
           art={f.art}
+          artKey={f.artKey}
           kind={f.kind}
           title={f.title}
           sub={f.detail}
+          note={f.outside ? NOT_IN_LIBRARY : null}
           playing={f.playing}
           tuning={tuning === f.key && !f.playing}
+          dimmed={f.rests}
           onPress={() => play(f.key)}
         />
       </div>

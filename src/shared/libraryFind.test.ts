@@ -127,3 +127,14 @@ describe("finding in the library", () => {
     expect(tracks.map((t) => t.artUrl)).toEqual(["http://x/c.jpg"]);
   });
 });
+
+describe("how close a name is", () => {
+  it("is the same with its accents typed or not", () => {
+    const artists = [artist("The Björk Tribute"), artist("Björk"), artist("Notbjork")];
+    for (const q of ["bjork", "björk"])
+      expect(
+        findInLibrary({ ...index, artists }, q).artists.map((a) => a.name),
+        q,
+      ).toEqual(["Björk", "The Björk Tribute", "Notbjork"]);
+  });
+});

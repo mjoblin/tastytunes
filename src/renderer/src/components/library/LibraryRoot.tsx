@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { cardsHeading } from "@/components/chrome/Chrome";
 import { Disc3, HardDrive, Loader2, Music2, Usb, Users } from "lucide-react";
 import type { MediaServerInfo } from "@shared/model";
@@ -7,6 +8,8 @@ import { cx, fmtCount } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { Lens } from "@/components/library/lensNavigation";
 import { useIndexDoors } from "@/components/library/useIndexDoors";
+import { lensIndexOf } from "@/components/library/lenses/useLensIndex";
+import { useIndexPools } from "@/hooks/useIndexPools";
 import { useDoorArt } from "@/components/library/useDoorArt";
 import { AlbumsArt, ArtistsArt, TracksArt } from "@/components/library/DoorArt";
 import { RecentlyAddedShelf } from "@/components/library/RecentlyAddedShelf";
@@ -46,6 +49,10 @@ export function LibraryRoot({
   const { mediaIndexStatuses, readyIndexes, buildingCount, failedIndexes, doorsState } =
     useIndexDoors();
   const art = useDoorArt(doorsState === "ready");
+  // the artists the view lists: every performer once, however many libraries they are in (a
+  // server's own list has fewer, and two servers' would count a shared artist twice)
+  const pools = useIndexPools(doorsState === "ready");
+  const artistCount = useMemo(() => (pools ? lensIndexOf(pools).artists.length : null), [pools]);
   const shownServers = servers;
   const doors = [
     {
@@ -59,7 +66,7 @@ export function LibraryRoot({
       key: "artists" as const,
       title: "Artists",
       icon: Users,
-      count: readyIndexes.reduce((acc, x) => acc + x.artists, 0),
+      count: artistCount,
       noun: "artists",
     },
     {
@@ -193,12 +200,14 @@ export function LibraryRoot({
                         : doorsState === "failed"
                           ? `Couldn't index${FACT_SEP}Retry`
                           : buildingCount > 0
-                            ? door.count > 0
+                            ? door.count
                               ? `${fmtCount(door.count)} ${door.noun}${FACT_SEP}indexing…`
                               : "Indexing…"
-                            : door.count > 0
-                              ? `${fmtCount(door.count)} ${door.noun}${FACT_SEP}every library`
-                              : "Across every library"}
+                            : door.count == null
+                              ? "\u00a0"
+                              : door.count > 0
+                                ? `${fmtCount(door.count)} ${door.noun}${FACT_SEP}every library`
+                                : "Across every library"}
                     </span>
                     {/* what is indexed is open while another library still builds: the
                     spinner says so after the words, in the line that says "indexing…" (in
@@ -263,6 +272,7 @@ export function LibraryRoot({
                   // just as it was) and the app will not walk it unasked
                   const stale = st?.stale === true;
                   const Icon = s.isStreamer ? Usb : HardDrive;
+                  const asleep = s.isStreamer && !s.elsewhere && inStandby;
                   return (
                     <div
                       {...item(i)}
@@ -271,7 +281,7 @@ export function LibraryRoot({
                       data-library-source-state={state}
                       onClick={() => openSource(s)}
                       data-tip={
-                        s.isStreamer && inStandby
+                        asleep
                           ? "In standby. USB content appears once the streamer wakes."
                           : failed
                             ? `Couldn't index (${st?.failure ?? "no index"}). Click to retry.`
@@ -283,7 +293,7 @@ export function LibraryRoot({
                         "group relative rounded-2xl p-2 pb-2.5 bg-raised/50 ring-1 ring-edge card-hover-glow cursor-pointer",
                         CARD_TRANSITION,
                         CARD_HOVER,
-                        s.isStreamer && inStandby && "opacity-50 tip-bottom",
+                        asleep && "opacity-50 tip-bottom",
                         building && "opacity-60",
                         failed && "tip-bottom",
                         // the tip explains the caption, so it sits beside the card level

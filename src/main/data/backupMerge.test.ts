@@ -194,3 +194,45 @@ describe("a year of the listening record", () => {
     expect(mergeYear("", later)?.file).toBe(`${later}\n`);
   });
 });
+
+describe("what a later version may have written", () => {
+  it("a list in a wrapper stays in one, this computer's before the backup's", () => {
+    const [a, b] = [station("A", 1), station("B", 2)];
+    const wrapped = (...items: unknown[]) => ({ v: 2, items });
+    expect(mergeFavorites([a], wrapped(b))).toEqual([b, a]);
+    expect(mergeFavorites({ mine: true, items: [a] }, [b])).toEqual({ mine: true, items: [b, a] });
+    expect(mergeFavorites([], wrapped(b))).toEqual(wrapped(b));
+    expect(mergeFavorites(undefined, [b])).toEqual([b]);
+    expect(mergeFavorites([a], { items: "none" })).toEqual([a]);
+  });
+
+  it("a playlist this version can't read comes back once, as it is", () => {
+    const odd = [{ id: 7, name: "By number" }, "a word", null];
+    const once = mergePlaylists([], odd) as unknown[];
+    expect(once).toEqual(odd);
+    expect(mergePlaylists(once, odd)).toBe(once);
+  });
+
+  it("a setting that is a list here and not there is the backup's, and no error", () => {
+    const out = mergeSettings({ schedules: [{ id: "a" }], presetVolumes: 5 }, { schedules: [] });
+    expect(out).toMatchObject({ schedules: [{ id: "a" }], presetVolumes: 5 });
+    expect(mergeSettings({ presetVolumes: 5 }, { presetVolumes: { "s:1": 2 } })).toMatchObject({
+      presetVolumes: { "s:1": 2 },
+    });
+  });
+});
+
+describe("a station's announced song, which has no length", () => {
+  const song = (at: number, more = {}) =>
+    JSON.stringify({ v: 1, at, kind: "radio-track", title: "One", station: "Jazz FM", ...more });
+  it("is one within a minute, and another after it", () => {
+    expect(mergeYear(song(1_000_000), song(1_059_000))).toBeNull();
+    expect(mergeYear(song(1_000_000), song(1_061_000))?.added).toBe(1);
+    expect(mergeYear(song(1_000_000), song(1_001_000, { station: "Other FM" }))?.added).toBe(1);
+  });
+  it("beside one with a length is told by whether they overlap", () => {
+    const long = song(1_000_000, { playedSeconds: 200 });
+    expect(mergeYear(long, song(1_100_000))?.added).toBe(1);
+    expect(mergeYear(long, song(1_100_000, { playedSeconds: 200 }))).toBeNull();
+  });
+});

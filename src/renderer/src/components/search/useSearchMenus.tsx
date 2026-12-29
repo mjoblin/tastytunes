@@ -30,7 +30,8 @@ export function useSearchMenus(
   { playNode, queueNode, openFavorite, queueFavorite }: ReturnType<typeof useSearchActions>,
 ): {
   openNodeMenu(node: MediaNode, e: React.MouseEvent): void;
-  openFavMenu(f: Favorite, e: React.MouseEvent): void;
+  /** `outside`: it is in no library, so its menu holds what needs none. */
+  openFavMenu(f: Favorite, e: React.MouseEvent, outside: boolean): void;
   setRowMenu(menu: SearchRowMenu | null): void;
   overlays: React.JSX.Element;
 } {
@@ -94,7 +95,7 @@ export function useSearchMenus(
     setRowMenu({ title: node.title, ...at, items });
   };
 
-  const openFavMenu = (f: Favorite, e: React.MouseEvent): void => {
+  const openFavMenu = (f: Favorite, e: React.MouseEvent, outside: boolean): void => {
     if (f.kind === "station") return; // stations: heart + click; no menu anywhere
     const media = f;
     e.preventDefault();
@@ -103,25 +104,25 @@ export function useSearchMenus(
     const at = menuAt(e);
     const favQueue = (action: "PLAY_NEXT" | "APPEND" | "REPLACE") => () =>
       queueFavorite(media, action);
-    const caps = {
-      playNext: favQueue("PLAY_NEXT"),
-      append: favQueue("APPEND"),
-      replaceQueue: favQueue("REPLACE"),
-      saveToPreset: () => setPresetFor({ ref, ...at }),
-      addToPlaylist: () =>
-        setPlaylistFor({
-          label: media.title,
-          ...at,
-          resolve: () => favoritePlaylistItems(media),
-        }),
-    };
+    const caps = outside
+      ? { outside: true }
+      : {
+          playNow: () => openFavorite(f),
+          playNext: favQueue("PLAY_NEXT"),
+          append: favQueue("APPEND"),
+          replaceQueue: favQueue("REPLACE"),
+          saveToPreset: () => setPresetFor({ ref, ...at }),
+          addToPlaylist: () =>
+            setPlaylistFor({
+              label: media.title,
+              ...at,
+              resolve: () => favoritePlaylistItems(media),
+            }),
+        };
     setRowMenu({
       title: media.title,
       ...at,
-      items:
-        media.kind === "album"
-          ? albumMenuItems(ref, { ...caps, playNow: () => openFavorite(f) })
-          : trackMenuItems(ref, { ...caps, playNow: () => openFavorite(f) }),
+      items: media.kind === "album" ? albumMenuItems(ref, caps) : trackMenuItems(ref, caps),
     });
   };
 

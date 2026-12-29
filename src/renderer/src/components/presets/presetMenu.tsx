@@ -11,6 +11,7 @@ import { openRefInLibrary } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
 import { fromNode } from "@/lib/mediaRef";
 import { menuAt } from "@/lib/menuAt";
+import { deletePreset } from "@/lib/presetEdits";
 import { nameKey } from "@shared/keys";
 import { PopoverStop, usePresetVolumePopover } from "./presetVolume";
 
@@ -151,9 +152,7 @@ export function usePresetMenu(
       run: () =>
         confirmDelete.askAt(here(), {
           question: `Delete preset “${name}”?`,
-          onConfirm: () => {
-            if (preset.id != null) void tt.command({ type: "presetDelete", presetId: preset.id });
-          },
+          onConfirm: () => deletePreset(preset),
         }),
     },
   ];

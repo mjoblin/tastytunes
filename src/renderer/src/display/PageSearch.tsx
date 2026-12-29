@@ -9,6 +9,7 @@ import {
 } from "@shared/model";
 import { tt } from "@/api";
 import { type LinerHold, useStore } from "@/store";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { cx, fmtClock, fmtDayBucket, fmtRelative, matchesFilter } from "@/lib/format";
 import { useLibraryFound } from "@/lib/libraryFound";
 import { useArtistPicture } from "@/lib/artistPictures";
@@ -52,12 +53,15 @@ import { usePageRecents } from "./usePageRecents";
 /** What the panel keeps while the page lives (display/searchPlace). */
 const place = new SearchPlace();
 
-/** Whether a part of the list stands open, kept with its place. */
-function useKeptOpen(id: string): [boolean, () => void] {
-  const [open, setOpen] = useState(() => place.isOpen(id));
+/** Whether a part of the list stands open, kept with its place, for the words it was opened under:
+ *  other words find it closed, their rows drawn over the last ones' (keyed by the words, every
+ *  picture went black at each letter). */
+function useKeptOpen(id: string, words = ""): [boolean, () => void] {
+  const [kept, setKept] = useState(() => ({ words, open: place.isOpen(id) }));
+  const open = kept.words === words && kept.open;
   const toggle = (): void => {
     place.setOpen(id, !open);
-    setOpen(!open);
+    setKept({ words, open: !open });
   };
   return [open, toggle];
 }
@@ -162,24 +166,33 @@ function Heading({ children }: { children: React.ReactNode }): React.JSX.Element
 /** One kind of what was found: its name, its first few rows, the rest at "Show more". */
 function Group<T>({
   id,
+  words,
   label,
   rows,
   draw,
+  busy = false,
   note = null,
 }: {
   id: string;
+  /** The words it was found by. */
+  words: string;
   label: string;
   rows: readonly T[];
   draw(row: T): React.ReactNode;
+  /** Asked again for these words, the last ones' rows standing until the answer. */
+  busy?: boolean;
   /** A line under the name: the stations on their way, or why there are none. */
   note?: string | null;
 }): React.JSX.Element | null {
-  const [all, toggle] = useKeptOpen(id);
+  const [all, toggle] = useKeptOpen(id, words);
   if (rows.length === 0 && !note) return null;
   const rest = rows.length - GROUP_CAP;
   return (
     <section data-page-search-group={id} className="pb-5 last:pb-0">
-      <Heading>{label}</Heading>
+      <Heading>
+        {label}
+        {busy && <span className="ml-2 motion-safe:animate-pulse">searching…</span>}
+      </Heading>
       {note && (
         <div role="status" className="px-1 pb-2 text-[14px] text-dim">
           {note}
@@ -197,12 +210,12 @@ function Group<T>({
 
 const NO_ROWS: never[] = [];
 
-/** The stations the directory has for `words`, asked once the typing pauses as Radio's search is;
- *  null while they are on their way. */
+/** The stations the directory has for `words`, asked once the typing pauses as Radio's search is.
+ *  While they are on their way the last words' stand (null before any), as the window's do. */
 function useStations(
   words: string,
   on: boolean,
-): { stations: RadioStation[] | null; unreached: boolean } {
+): { stations: RadioStation[] | null; asking: boolean; unreached: boolean } {
   const [got, setGot] = useState<{ words: string; stations: RadioStation[] | null } | null>(null);
   useEffect(() => {
     if (!on) return;
@@ -222,9 +235,18 @@ function useStations(
       clearTimeout(t);
     };
   }, [words, on]);
-  if (!on) return { stations: NO_ROWS, unreached: false };
-  if (got?.words !== words) return { stations: null, unreached: false };
-  return { stations: got.stations ?? NO_ROWS, unreached: got.stations == null };
+  const unreached = on && got?.words === words && got.stations == null;
+  // while it says the directory couldn't be read it goes on asking (lib/backAgain)
+  useWhenBack("stations", unreached, () => {
+    tt.radioSearch(words).then(
+      (stations) => setGot((g) => (g?.words === words ? { words, stations } : g)),
+      () => {},
+    );
+  });
+  if (!on) return { stations: NO_ROWS, asking: false, unreached: false };
+  if (got?.words !== words)
+    return { stations: got?.stations ?? null, asking: true, unreached: false };
+  return { stations: got.stations ?? NO_ROWS, asking: false, unreached };
 }
 
 /** WHAT THE WORDS FIND, a kind at a time: the library's first, then what the app keeps, then the
@@ -233,7 +255,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
   const openLinerNotes = useStore((s) => s.openLinerNotes);
   const control = useControl();
   const [locked] = useLocked();
-  const library = useLibraryFound(words, FOUND_MAX);
+  const { found: library, of } = useLibraryFound(words, FOUND_MAX);
   const presets = (!locked && control.presets) || NO_ROWS;
   const favorites = (!locked && control.favorites) || NO_ROWS;
   const playlists = (!locked && control.playlists) || NO_ROWS;
@@ -241,7 +263,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
   const favorite = useFavoriteTap(favorites);
   const playlist = usePlaylistTap(playlists);
   const station = useStationTap();
-  const { stations, unreached } = useStations(words, control.radio === true && !locked);
+  const { stations, asking, unreached } = useStations(words, control.radio === true && !locked);
   const foundPlaylists = playlists.filter((p) => matchesFilter(words, [p.name]));
   const foundPresets = presets.filter((p) => matchesFilter(words, [p.name]));
   const foundFavorites = favorites.filter((f) => matchesFilter(words, [f.title, f.detail]));
@@ -255,11 +277,12 @@ function Found({ words }: { words: string }): React.JSX.Element {
       foundFavorites.length +
       (stations?.length ?? 0) >
     0;
-  if (!any && library && stations && !unreached) return <Quiet>Nothing found for “{words}”.</Quiet>;
+  if (!any && library && of === words.trim() && !asking && !unreached)
+    return <Quiet>Nothing found for “{words}”.</Quiet>;
   return (
-    // keyed by the words, so what "Show more" opened closes with them
-    <div key={words} data-page-search-found>
+    <div data-page-search-found>
       <Group
+        words={words}
         id="artists"
         label="Artists"
         rows={library?.artists ?? NO_ROWS}
@@ -274,6 +297,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="albums"
         label="Albums"
         rows={library?.albums ?? NO_ROWS}
@@ -292,6 +316,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="tracks"
         label="Tracks"
         rows={library?.tracks ?? NO_ROWS}
@@ -310,6 +335,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="playlists"
         label={SEARCH_CATEGORIES.playlists.label}
         rows={foundPlaylists}
@@ -324,6 +350,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="presets"
         label={SEARCH_CATEGORIES.presets.label}
         rows={foundPresets}
@@ -332,6 +359,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="favorites"
         label={SEARCH_CATEGORIES.favorites.label}
         rows={foundFavorites}
@@ -345,15 +373,17 @@ function Found({ words }: { words: string }): React.JSX.Element {
         )}
       />
       <Group
+        words={words}
         id="radio"
         label={SEARCH_CATEGORIES.radio.label}
         rows={stations ?? NO_ROWS}
+        busy={asking && (stations?.length ?? 0) > 0}
         note={
           station.refused
             ? STATION_REFUSED
             : unreached
               ? "TastyTunes couldn't reach the station directory."
-              : stations == null
+              : asking && !stations?.length
                 ? "Finding stations"
                 : null
         }

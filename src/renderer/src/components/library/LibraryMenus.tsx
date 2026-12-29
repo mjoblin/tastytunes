@@ -182,9 +182,14 @@ export function PresetSavePanel({
         art: p.art_urls?.[0] ?? p.art_url ?? null,
       });
   }
+  // one just saved to is taken, though the streamer doesn't list it yet
+  for (const slot of presets?.taken ?? [])
+    if (!occupied.has(slot)) occupied.set(slot, { name: `Preset ${slot}`, art: null });
   const maxSlots = presets?.max_presets ?? 99;
-  let nextFree = 1;
-  while (occupied.has(nextFree) && nextFree < maxSlots) nextFree++;
+  // null with every slot taken: replacing one is asked about in the list, never the button's answer
+  let nextFree: number | null = 1;
+  while (nextFree <= maxSlots && occupied.has(nextFree)) nextFree++;
+  if (nextFree > maxSlots) nextFree = null;
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   // the occupied slot being asked about; null shows the list. The list's place and the row asked
@@ -240,18 +245,20 @@ export function PresetSavePanel({
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter") void commit(nextFree);
+            if (e.key === "Enter" && nextFree != null) void commit(nextFree);
           }}
           placeholder="Name (optional)"
           className="w-full px-3 py-1.5 text-[13px]"
         />
         <button
-          onClick={() => void commit(nextFree)}
-          disabled={busy || asking != null}
+          onClick={() => nextFree != null && void commit(nextFree)}
+          disabled={busy || asking != null || nextFree == null}
           className="w-full px-3 py-2 rounded-lg bg-accent text-bg text-[13px] font-medium disabled:opacity-50 motion-safe:active:scale-95"
           data-preset-save-primary
         >
-          Save to preset {nextFree}
+          {nextFree != null
+            ? `Save to preset ${nextFree}`
+            : "No free preset. Choose one to replace."}
         </button>
       </div>
       {asking != null && asked ? (

@@ -118,6 +118,31 @@ describe("artistAlbums", () => {
     expect(asked).toBe(1);
   });
 
+  it("says when an album comes out while that is to come, and never of one the library has", async () => {
+    const own = album("a1", "Early Copy");
+    const next = new Date().getFullYear() + 1;
+    const albums = await artistAlbums("Blur", {
+      artistUrl: () => Promise.resolve(`https://musicbrainz.org/artist/${id(101)}`),
+      pools: () => [{ udn: "uuid:nas", serverName: "NAS", artists: [], tracks: [], albums: [own] }],
+      groupOf: (copy: { key: string }) => (copy.key === own.copy?.key ? id(23) : null),
+      ask: () =>
+        Promise.resolve(
+          listing(
+            [id(21), "Out Long Ago", "1997-02-10"],
+            [id(22), "On Its Way", `${next}-03-05`],
+            [id(23), "Early Copy", `${next}-04`],
+            [id(24), "Some Year", `${next}`],
+          ),
+        ),
+    });
+    expect(albums?.map((a) => [a.title, a.coming ?? null])).toEqual([
+      ["Out Long Ago", null],
+      ["Some Year", `${next}`],
+      ["On Its Way", `${next}-03-05`],
+      ["Early Copy", null],
+    ]);
+  });
+
   it("files each album by its kind, live first, and keeps MusicBrainz's note for a same-named one", () => {
     expect(albumKind([])).toBe("studio");
     expect(albumKind(undefined)).toBe("studio");

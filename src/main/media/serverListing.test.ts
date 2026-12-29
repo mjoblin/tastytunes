@@ -8,12 +8,15 @@ const h = vi.hoisted(() => ({
   fails: false,
   asks: 0,
   listings: 0,
+  heard: (_host: string, _servers: MediaServerInfo[]): void => undefined,
 }));
+const servers = (): MediaServerInfo[] => h.here.map((udn) => ({ udn }) as MediaServerInfo);
 vi.mock("./upnpBrowser", () => ({
+  whenListed: (tell: typeof h.heard) => void (h.heard = tell),
   refreshServers: () => {
     h.listings++;
     if (h.fails) return Promise.reject(new Error("timed out"));
-    return Promise.resolve(h.here.map((udn) => ({ udn }) as MediaServerInfo));
+    return Promise.resolve(servers());
   },
   answersAgain: (_host: string, udns: string[]) => {
     h.asks++;
@@ -95,6 +98,30 @@ describe("a media server that left the network", () => {
     listing.listServersAnew(HOST);
     await vi.advanceTimersByTimeAsync(5_000);
     expect(h.asks).toBe(1);
+  });
+});
+
+describe("a listing made by a lookup", () => {
+  it("that misses a server is said, and the server looked for until it is back", async () => {
+    h.here = ["usb"];
+    h.heard(HOST, servers());
+    expect(told.at(-1)).toEqual(["usb"]);
+    h.here = ["usb", "nas"];
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(told.at(-1)).toEqual(["usb", "nas"]);
+  });
+
+  it("that finds a server for the first time says so", () => {
+    h.here = ["usb", "nas", "new"];
+    h.heard(HOST, servers());
+    expect(told.at(-1)).toEqual(["usb", "nas", "new"]);
+  });
+
+  it("that finds the same servers, or another streamer's, changes nothing", () => {
+    h.heard(HOST, servers().reverse());
+    h.here = ["other"];
+    h.heard("192.168.1.99", servers());
+    expect(told).toHaveLength(1);
   });
 });
 

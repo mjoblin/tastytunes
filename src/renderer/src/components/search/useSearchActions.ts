@@ -1,11 +1,11 @@
 // WHAT A SEARCH RESULT'S CLICK DOES (moved out of SearchScreen.tsx as it was, 0.16.0's tidy): a library
 // result and a favorite, each delegating to the helper its own screen uses.
 import type { Favorite, FavoriteMedia, MediaItemAction, MediaNode } from "@shared/model";
-import { tt } from "@/api";
 import { useStore } from "@/store";
 import { libraryWrite } from "@/components/library/libraryWrite";
 import { favoriteAct, type FavoriteOutcome } from "@/lib/favorites";
 import { openArtist } from "@/lib/openArtist";
+import { addToQueue } from "@/lib/queueEdits";
 import { playStation } from "@/lib/radio";
 import { nodeKind } from "./searchKit";
 
@@ -26,7 +26,12 @@ export function useSearchActions(): {
     const udn = node.serverUdn;
     if (!udn) return;
     const say = (text: string): void => showToast({ kind: "error", text });
-    void libraryWrite([udn], say, () => tt.mediaQueueAdd(udn, node.id, action));
+    void libraryWrite([udn], say, () =>
+      addToQueue([{ serverUdn: udn, objectId: node.id }], action, {
+        title: node.title,
+        container: node.isContainer,
+      }),
+    );
   };
 
   const playNode = (node: MediaNode): void => {

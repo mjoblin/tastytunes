@@ -6,6 +6,7 @@ import type { Favorite, MediaNode, Playlist, RadioStation } from "@shared/model"
 import type { PresetItem } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { useWhenBack } from "@/hooks/useWhenBack";
 import { matchesFilter } from "@/lib/format";
 import { RADIO_DEBOUNCE_MS } from "@/lib/radio";
 import type { SearchCategoryId } from "@/lib/searchGroups";
@@ -153,6 +154,18 @@ export function useSearchResults(
     }, RADIO_DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [q, hidden, radioDirectory]);
+  // while it says the directory didn't answer it goes on asking (lib/backAgain)
+  useWhenBack("stations", radioFailed, () => {
+    const seq = radioSeq.current;
+    tt.radioSearch(q).then(
+      (stations) => {
+        if (seq !== radioSeq.current) return;
+        setRadio({ of: q, stations });
+        setRadioFailed(false);
+      },
+      () => {},
+    );
+  });
 
   return {
     favResults,

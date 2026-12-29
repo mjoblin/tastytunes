@@ -1,12 +1,13 @@
 import { useStore, type LinerHold } from "@/store";
 import { tt } from "@/api";
 import { youtubeSearchUrl } from "@shared/songNotes";
+import type { StreamingSubject } from "@shared/streaming";
 import type { NowPlayingMeta } from "@/lib/format";
 import { radioSongOf } from "@/lib/radioCover";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { albumNodeOf, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { openInfoForRef } from "@/lib/mediaInfo";
-import { artistChoiceNow, resetArtistPicture, type CoverOffer } from "@/lib/artistPictures";
+import { artistChoiceNow, chooseArtistPicture, type CoverOffer } from "@/lib/artistPictures";
 
 /**
  * THE menu contents for a piece of media — what RowMenu did for the menu
@@ -35,6 +36,9 @@ export interface MediaMenuItem {
    *  a hover tooltip: a disabled control swallows the pointer). */
   disabled?: boolean;
   hint?: string;
+  /** Opens the streaming services in the menu's place (components/media/RowMenu); run does
+   *  nothing. */
+  streaming?: StreamingSubject;
 }
 
 export interface MediaMenuCaps {
@@ -74,6 +78,8 @@ export interface MediaMenuCaps {
   infoList?: { refs: readonly MediaRef[]; index: number };
   /** The menu on Liner Notes itself: no Open in Liner Notes, the screen it's on. */
   inLinerNotes?: boolean;
+  /** In no library: with nothing here to play, the menu opens it in a streaming service. */
+  outside?: boolean;
   /** Override the derived Open in Liner Notes (the playing track's follows the music). */
   linerNotes?(): void;
 }
@@ -146,6 +152,20 @@ function youtubeSearchItem(artistName: string, titleText: string): MediaMenuItem
   ];
 }
 
+/** "Open in a streaming service…" (0.20.0, shared/streaming): in the menus of what no library has,
+ *  where nothing else can play it; the library's own albums have it on their Liner Notes. None
+ *  without the names to look for. */
+export function streamingItem(subject: StreamingSubject): MediaMenuItem[] {
+  if (!subject.artist.trim() || (subject.kind !== "artist" && !subject.title.trim())) return [];
+  return [{ label: "Open in a streaming service…", run: () => {}, streaming: subject }];
+}
+
+function outsideItem(ref: MediaRef, caps: MediaMenuCaps): MediaMenuItem[] {
+  return caps.outside && (ref.kind === "album" || ref.kind === "track")
+    ? streamingItem({ kind: ref.kind, artist: ref.artist ?? "", title: ref.title, id: null })
+    : [];
+}
+
 /** The song playing from a source that isn't the library (radio, AirPlay, a streaming service, a
  *  CD with names), as artist and title, or null: radio's from the song the station announces
  *  (lib/radioCover radioSongOf), the rest from what the source sends. A stopped disc names its
@@ -163,9 +183,14 @@ export function playingSongOf(
 }
 
 /** The menu of a song playing from outside the library (Now Playing's ⋯): only the verbs that
- *  need no library, the search pivot on its artist and its YouTube search. */
+ *  need no library, the search pivot on its artist, its YouTube search and the streaming
+ *  services. */
 export function playingSongItems(song: { artist: string; title: string }): MediaMenuItem[] {
-  return [...pivotOn(song.artist), ...youtubeSearchItem(song.artist, song.title)];
+  return [
+    ...pivotOn(song.artist),
+    ...youtubeSearchItem(song.artist, song.title),
+    ...streamingItem({ kind: "track", ...song, id: null }),
+  ];
 }
 
 const cap = (label: string, run?: () => void): MediaMenuItem[] => (run ? [{ label, run }] : []);
@@ -219,6 +244,7 @@ export function trackMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...(caps.linerNotes ? cap("Open in Liner Notes", caps.linerNotes) : linerItem(ref)),
     ...pivotItem(ref),
     ...youtubeItem(ref),
+    ...outsideItem(ref, caps),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),
     ...heartItem(ref, caps),
@@ -240,6 +266,7 @@ export function albumMenuItems(ref: MediaRef, caps: MediaMenuCaps = {}): MediaMe
     ...(caps.extraNavVerbs ?? []),
     ...(caps.inLinerNotes ? [] : linerItem(ref)),
     ...pivotItem(ref),
+    ...outsideItem(ref, caps),
     ...cap("Save to preset…", caps.saveToPreset),
     ...cap("Add to playlist…", caps.addToPlaylist),
     ...heartItem(ref, caps),
@@ -268,7 +295,7 @@ export function artistPictureItems(name: string, covers?: readonly CoverOffer[])
       ? [
           {
             label: chosen.photoAfter ? "Reset to the Wikipedia photo" : "Reset the picture",
-            run: () => resetArtistPicture(name),
+            run: () => void chooseArtistPicture(name, null).catch(() => {}),
           },
         ]
       : []),

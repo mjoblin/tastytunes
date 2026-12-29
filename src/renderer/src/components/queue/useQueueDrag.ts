@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { DragEndEvent, DragMoveEvent, DragStartEvent } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import type { QueueListItem } from "@shared/smoip";
-import { tt } from "@/api";
 import { useStore } from "@/store";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { setFavorites } from "@/lib/favorites";
 import { fromQueueItem, refToFavorite } from "@/lib/mediaRef";
 import { flashNavTarget, navDropTargetAt } from "@/lib/navDrop";
+import { moveInQueue, type QueueMotion, type QueueMove } from "@/lib/queueEdits";
 
 // The Queue's DRAG AND DROP, lifted out of QueueScreen (2026-09-13, the
 // Library's pattern): the batch and single drags with the Finder rule at drag
@@ -30,11 +30,9 @@ export function useQueueDrag(d: {
   /** The screen's: true through a drag and the event that ends it, read by the selection's Escape. */
   dragLiveRef: { current: boolean };
   setQueueItems: Store["setQueueItems"];
-  favorites: Store["favorites"];
   setPlaylistBatch(batch: { x: number; y: number; ids?: number[] } | null): void;
-  /** Snapshot the rows' rects for the FLIP landing (the screen's). */
-  snapQueueRows(): void;
-  restoreQueueOrder(prev: number[]): Promise<void>;
+  /** How the screen draws an edit (lib/queueEdits). */
+  motion: QueueMotion;
 }) {
   const {
     items,
@@ -46,10 +44,8 @@ export function useQueueDrag(d: {
     scrollElRef,
     dragLiveRef,
     setQueueItems,
-    favorites,
     setPlaylistBatch,
-    snapQueueRows,
-    restoreQueueOrder,
+    motion,
   } = d;
   // A drag that starts on a SELECTED row moves the whole selection as a block
   // (the Finder contract — the first thing reached for once selection exists);
@@ -265,17 +261,20 @@ export function useQueueDrag(d: {
    *  moves (22 for a 3-track move-to-bottom of 25) and long command runs
    *  scrambled on the real streamer; the mock swallowed them, which is why
    *  the suite stayed green. */
-  const applyBlockMove = (blockIds: number[], at: number, undoLabel: string): boolean => {
+  const applyBlockMove = (block: number[], at: number, undoLabel: string): boolean => {
     const byId = new Map(allItems.map((it) => [it.id as number, it]));
     const order = allItems.map((it) => it.id as number);
+    // one taken out of the queue while the block was dragged has no row to move from, and the rest
+    // were placed by it
+    const blockIds = block.filter((id) => byId.has(id));
     const bset = new Set(blockIds);
     const rest = order.filter((id) => !bset.has(id));
     const final = [...rest.slice(0, at), ...blockIds, ...rest.slice(at)];
     if (final.join() === order.join()) return false;
-    snapQueueRows();
+    motion.before();
     setQueueItems(final.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])));
     const work = [...order];
-    const moves: Array<{ id: number; from: number; to: number }> = [];
+    const moves: QueueMove[] = [];
     for (let k = 0; k < blockIds.length; k++) {
       const id = blockIds[k];
       const from = work.indexOf(id);
@@ -289,16 +288,7 @@ export function useQueueDrag(d: {
       work.splice(to, 0, id);
       if (from !== to) moves.push({ id, from, to });
     }
-    // SEQUENCED, never parallel: each move's positions assume the one before it
-    // has already applied, and the renderer's unawaited commands become
-    // concurrent HTTP posts in main — the device can apply them out of order
-    // and split the block (live-observed on a gapped drop into the block's own
-    // span)
-    void (async () => {
-      for (const m of moves)
-        await tt.command({ type: "queueMove", id: m.id, from: m.from, to: m.to });
-    })();
-    useStore.getState().pushUndo(undoLabel, () => restoreQueueOrder(order), { queue: true });
+    moveInQueue(moves, order, undoLabel, motion);
     return true;
   };
 
@@ -377,15 +367,9 @@ export function useQueueDrag(d: {
     const prevOrder = allItems.flatMap((i) => (i.id != null ? [i.id] : []));
     // Optimistic reorder; the streamer re-announces the authoritative queue.
     setQueueItems(arrayMove(list, oldIndex, newIndex));
-    void tt.command({ type: "queueMove", id: moved.id, from, to });
-    const movedTitle = moved.metadata?.title;
-    useStore
-      .getState()
-      .pushUndo(
-        movedTitle ? `Move “${movedTitle}”` : "Move Track",
-        () => restoreQueueOrder(prevOrder),
-        { queue: true },
-      );
+    const title = moved.metadata?.title;
+    const label = title ? `Move “${title}”` : "Move Track";
+    moveInQueue([{ id: moved.id, from, to }], prevOrder, label, motion);
   };
 
   /** A rail drop on Favorites: ADD what's missing, never remove (a drop is
@@ -398,13 +382,7 @@ export function useQueueDrag(d: {
       const fav = ref ? refToFavorite(ref) : null;
       return fav ? [fav] : [];
     });
-    const missing = favs.filter((f) => !isFavorited(f, favorites));
-    for (const f of missing) void toggleFavorite(f, { silent: true });
-    if (missing.length === 0) return;
-    const n = missing.length;
-    useStore.getState().pushUndo(`Add ${n} ${n === 1 ? "Track" : "Tracks"} to Favorites`, () => {
-      for (const f of missing) void toggleFavorite(f, { silent: true });
-    });
+    void setFavorites(favs, true);
   };
 
   const onDragCancel = (): void => {

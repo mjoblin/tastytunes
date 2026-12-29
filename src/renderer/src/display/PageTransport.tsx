@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Hand, Moon, Pause, Play, Power, SkipBack, SkipForward, Square } from "lucide-react";
-import { transportAbilities, type TransportAbilities } from "@shared/transport";
 import { cx } from "@/lib/format";
 import { useFadePresence } from "@/hooks/useFadePresence";
 import { onScreenKey, spacePresses } from "@/lib/keyboardOwner";
@@ -8,6 +7,7 @@ import { FACT_SEP } from "@/lib/mediaFacts";
 import { useStore } from "@/store";
 import { TtMark } from "@/components/chrome/TtMark";
 import { PageSeekBar } from "@/components/media/Waveform";
+import { useAbilities } from "./abilities";
 import { seekTo, steer, useControl, useVolume, wasDone, type ButtonVerb } from "./control";
 import { HomeScreenHint } from "./HomeScreenHint";
 import type { PageLayers } from "./layers";
@@ -15,7 +15,7 @@ import { whyDark } from "./dark";
 import { musicGoing } from "./rest";
 import { VolumeRing } from "./VolumeRing";
 import { onControl } from "./touch";
-import { useLocked, useVolumeSide } from "./controlSettings";
+import { setListTab, useLocked, useVolumeSide } from "./controlSettings";
 import {
   Disc,
   HoldHint,
@@ -33,7 +33,7 @@ import { HeartBeside, useHeartPlace } from "./PageHeartDisc";
 import { PageModeDisc } from "./PageModeDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
-import { ListPanel, askListTab, listTabs, PresetsIcon } from "./PageList";
+import { ListPanel, listTabs, PresetsIcon } from "./PageList";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
 import { PowerCorner } from "./PowerCorner";
@@ -68,12 +68,10 @@ import { PowerCorner } from "./PowerCorner";
  *   recall came to nothing. While the streamer sleeps the page is black, and a touch brings up,
  *   low where the buttons always are, a line saying why, Wake, the presets, and "Pick up where
  *   you left off" when there is something to return to, with the TastyTunes mark faint in the
- *   middle (SleepControls). Wake only where a wake can work; in Eco standby, the line says the
- *   streamer is out of reach.
+ *   middle (SleepControls). Wake only where a wake can work; in Eco standby the line says so.
  * - SEEK (step four), on an allowed screen where the source can seek: above the buttons, Display's
  *   strip raised from the bottom edge to a finger's height (components/media/Waveform's
- *   PageSeekBar), one seek for each lift of a finger. At rest the strip at the edge stays a
- *   picture.
+ *   PageSeekBar), one seek for each lift of a finger; at rest it is a picture.
  * - STANDBY AND THE SLEEP TIMER (with Presets, playlists and power, while the streamer is on): a
  *   moon and a power disc at the end of the row, as in the window's playback bar. Power puts the
  *   streamer in standby only for a press held STANDBY_HOLD_MS (display/hold), a ring filling round
@@ -118,47 +116,14 @@ function keyVerb(e: KeyboardEvent): ButtonVerb | null {
  *  button is in the corner (useCornerList) and power and the sleep timer in the bottom-right corner
  *  (PowerCorner), so the volume and mute stand at the left edge, mute under Liner Notes, and play
  *  in the middle under the seek bar, in two columns of one width either side of the transport. The
- *  volume is 232 (mute 56, a gap of 8, the capsule 168), the transport 200: two columns of 232, the
- *  transport and two gaps of 24 are 712, with the strip's 16 either side 744, an iPad mini held
- *  upright; from 776 the row's usual gap of 40. The row spans the strip, or its columns shrink to
+ *  volume is 232 (mute 56, a gap of 8, the capsule 168), the transport 224: two columns of 232, the
+ *  transport and two gaps of 12 are 712, with the strip's 16 either side 744, an iPad mini held
+ *  upright; from 768 gaps of 24, from 800 the row's usual 40. The columns are one width whatever
+ *  stands in them (a transport a few pixels wider had moved play off the middle). The row spans the strip, or its columns shrink to
  *  their contents and the volume stands beside the transport. Narrower than 744 (a small tablet
  *  upright), the transport on its own line and the volume under it. */
 const BOTTOM_ROW =
-  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:w-full min-[744px]:grid-cols-[1fr_auto_1fr] min-[776px]:gap-x-10";
-
-/** How long a button the source stops offering stays drawn: a skip passes through the streamer's
- *  buffering for 300 to 600 ms with pause and seek dropped from its controls (docs/streamer.md),
- *  and the page drew the play button and the seek bar out and back in for it. */
-const ABILITY_SETTLE_MS = 1_200;
-const ABILITIES = [
-  "canToggle",
-  "canPrev",
-  "canNext",
-  "canSeek",
-  "canShuffle",
-  "canRepeat",
-  "canStop",
-] as const satisfies readonly (keyof TransportAbilities)[];
-
-/** What the buttons are for this source, from its controls list, steady through a change: a button
- *  the source starts offering shows at once, one it stops offering goes only once that has lasted
- *  ABILITY_SETTLE_MS (a lost one past it is gone; main refuses a verb the source can't do). */
-export function useAbilities(): TransportAbilities {
-  const controls = useStore((s) => s.nowPlaying?.controls);
-  const duration = useStore((s) => s.playState?.metadata?.duration ?? null);
-  const now = transportAbilities(controls, duration);
-  const nowKey = ABILITIES.map((k) => (now[k] ? "1" : "0")).join("");
-  const [heldKey, setHeldKey] = useState(nowKey);
-  useEffect(() => {
-    // gains at once, losses later
-    setHeldKey((h) => [...nowKey].map((c, i) => (c === "1" || h[i] === "1" ? "1" : "0")).join(""));
-    const t = setTimeout(() => setHeldKey(nowKey), ABILITY_SETTLE_MS);
-    return () => clearTimeout(t);
-  }, [nowKey]);
-  return Object.fromEntries(
-    ABILITIES.map((k, i) => [k, heldKey[i] === "1"]),
-  ) as unknown as TransportAbilities;
-}
+  "flex flex-wrap items-center justify-center gap-x-6 gap-y-2 min-[744px]:grid min-[744px]:w-full min-[744px]:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] min-[744px]:gap-x-3 min-[768px]:gap-x-6 min-[800px]:gap-x-10";
 
 export function PageTransport({
   shown,
@@ -306,9 +271,13 @@ export function PageTransport({
         <VolumeRing
           level={vol.percent}
           limit={vol.limit ?? null}
+          muted={vol.muted === true}
           open={volumeOpen}
           faded={volumeFade.faded}
-          onClose={() => onVolume?.(false)}
+          onClose={() => {
+            onVolume?.(false);
+            putAway?.();
+          }}
         />
       )}
       {vol && sideVolume && (
@@ -337,7 +306,11 @@ export function PageTransport({
           at={faderScreen ? overSideAt : sheetAt}
           open={sleepOpen}
           faded={sleepFade.faded}
-          onClose={() => onSleep(false)}
+          onClose={() => {
+            onSleep(false);
+            putAway?.();
+          }}
+          onChosen={() => onSleep(false)}
           onRefused={(text) => say(text, PASSING_LINE_MS)}
         />
       )}
@@ -364,6 +337,7 @@ export function PageTransport({
           if (!(queueOpen || sleepOpen) || onControl(e.target)) return;
           onQueue(false);
           onSleep(false);
+          putAway?.();
         }}
         className={cx(
           "absolute inset-x-0 z-[46] flex flex-col items-center gap-1.5 transition-opacity duration-300 select-none",
@@ -390,7 +364,7 @@ export function PageTransport({
           className="pointer-events-none absolute bottom-full left-1/2 mb-2 -translate-x-1/2"
         >
           {!overSheet && faderScreen && powerHint && (
-            <HoldHint text={powerHint} className="min-[888px]:hidden" />
+            <HoldHint text={powerHint} className="min-[1180px]:hidden" />
           )}
         </div>
         {remoteFull && <RemoteHead next={control.next} />}
@@ -399,7 +373,7 @@ export function PageTransport({
           <RemoteTiles
             control={control}
             onList={(tab) => {
-              askListTab(tab);
+              setListTab(tab);
               onQueue(true);
             }}
             onSheet={(screen) => onSheet?.(screen)}
@@ -449,7 +423,11 @@ export function PageTransport({
                 type="button"
                 data-page-transport-next
                 disabled={!queue}
-                onClick={() => onQueue(!queueOpen)}
+                onClick={() => {
+                  // what comes next is in the queue, whichever tab the list was left on
+                  if (!queueOpen) setListTab("queue");
+                  onQueue(!queueOpen);
+                }}
                 className="mb-1.5 max-w-[min(36rem,90vw,100%)] truncate rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim backdrop-blur [-webkit-tap-highlight-color:transparent] enabled:active:scale-95 transition-transform"
               >
                 {/* the word set apart from the track it names, 10px on */}
@@ -466,7 +444,7 @@ export function PageTransport({
               <PageSeekBar
                 live={shown}
                 onSeek={async (secs) => wasDone(await saidPress(() => seekTo(secs)))}
-                end={heartAt === "seek" && <HeartBeside bare="pill" className="-mr-3 -ml-3.5" />}
+                end={heartAt === "seek" && <HeartBeside bare="panel" className="-mr-3 -ml-3.5" />}
               />
             )}
             {remote ? (
@@ -712,7 +690,7 @@ export function SleepControls({
             type="button"
             data-page-resume
             onClick={() => press("resume")}
-            className="flex max-w-[min(36rem,90vw)] items-center gap-2.5 rounded-full bg-panel/85 py-2.5 pr-5 pl-3.5 text-[14px] text-ink shadow-lg ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] transition-transform active:scale-95"
+            className="flex max-w-[min(36rem,90vw)] items-center gap-2.5 min-h-11 rounded-full bg-panel/85 py-2.5 pr-5 pl-3.5 text-[14px] text-ink shadow-lg ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] transition-transform active:scale-95"
           >
             <Play size={15} fill="currentColor" className="shrink-0" />
             <span className="truncate">

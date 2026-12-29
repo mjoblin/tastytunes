@@ -393,9 +393,13 @@ export interface DisplaySourceRow {
   active: boolean;
 }
 
-/** The queue's shuffle and repeat as a screen sees them (0.18.0): a tap on either steps it the
- *  window's way, from what the streamer has (shuffle on and off; repeat off, all, one). */
+/** Shuffle and repeat as a screen sees them (0.18.0), where what plays offers either (the queue, a
+ *  disc): a tap on one steps it the window's way, from what the streamer has (shuffle on and off;
+ *  repeat off, all, one). */
 export interface DisplayModes {
+  /** Whether the queue is what they order: the two stand over its rows only then, a disc's being
+   *  no order of the queue kept under it. */
+  queue: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
   canShuffle: boolean;
@@ -414,8 +418,15 @@ export interface DisplayFavoriteRow {
   detail: string | null;
   /** A cover, or a station's icon, by the display server's id on the wire. */
   art: string | null;
+  /** A track's key (playKey), by which its row takes the library's cover where the one saved is
+   *  gone, as the window's does; null for the rest. */
+  artKey?: string | null;
   /** Playing now, by the window's Favorites rule. */
   playing: boolean;
+  /** In no library of the app's (shared/model favoritesOutside): its row says so. */
+  outside?: boolean;
+  /** Nothing to play it by: outside, and not in the queue either. */
+  rests?: boolean;
 }
 
 /** One track of the queue as a screen sees it. */
@@ -464,6 +475,9 @@ export function queueWindow(
   playId: number | null,
   /** Whether the queue is what plays: else its row at `playId` is parked, not playing. */
   audible = true,
+  /** The performer the library knows for a compilation's track (shared/queuePerformer), as the
+   *  window's Queue names it; null where the streamer's own name stands. */
+  performerOf: (md: QueueListItem["metadata"]) => string | null = () => null,
 ): DisplayQueueRow[] {
   const at = playId == null ? -1 : items.findIndex((i) => i.id === playId);
   const whole = items.length <= QUEUE_ALL;
@@ -476,7 +490,7 @@ export function queueWindow(
     rows.push({
       id: item.id,
       title: md?.title ?? md?.name ?? "—",
-      artist: md?.artist ?? null,
+      artist: performerOf(md) ?? md?.artist ?? null,
       album: md?.album ?? null,
       duration: md?.duration ?? null,
       art: md?.art_url ?? null,
@@ -532,7 +546,10 @@ export function powerVerb(
 
 /** What the route answers: done, or why not. */
 export type DisplayControlAnswer =
-  { done: true } | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" };
+  | { done: true }
+  | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" }
+  /** An album whose media server is off the network, and the library's name to say it with. */
+  | { refused: "away"; library: string };
 
 /** A screen as Settings lists it, and as the app asks about it. */
 export interface DisplayScreen {

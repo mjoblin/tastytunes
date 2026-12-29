@@ -1,4 +1,5 @@
-import type { AlbumInfo, ArtistInfo } from "@shared/model";
+import type { AlbumInfo, AlbumTie, ArtistInfo } from "@shared/model";
+import { albumHonors, albumRating } from "@shared/albumLists";
 import { artistNotes } from "@shared/artistNotes";
 import { albumKind, albumLabel, albumNeighbors } from "@shared/albumNotes";
 
@@ -30,8 +31,20 @@ export function artistNotesOut(a: ArtistInfo): Record<string, unknown> {
   };
 }
 
-export function albumNotesOut(a: AlbumInfo): Record<string, unknown> {
+/** How a related album is tied to this one, in an export's words. */
+const TIE: Record<AlbumTie, string> = {
+  cover: "covers this album",
+  remix: "remixes this album",
+  live: "a live performance of this album",
+  collection: "includes this album",
+  original: "the album this one is a version of",
+  within: "included in this album",
+};
+
+/** `ratings`: whether the listener wants ratings shown (Settings › Connections › Album ratings). */
+export function albumNotesOut(a: AlbumInfo, ratings = true): Record<string, unknown> {
   const { before, after } = albumNeighbors(a);
+  const rating = ratings ? albumRating(a) : null;
   return {
     title: a.title,
     year: a.year,
@@ -42,6 +55,19 @@ export function albumNotesOut(a: AlbumInfo): Record<string, unknown> {
     summary: a.summary,
     previous_album: before,
     next_album: after,
+    // MusicBrainz's readers' average of five, once enough gave one
+    rating: rating && { stars: rating.stars, votes: rating.votes },
+    lists_and_awards: albumHonors(a).map((h) => ({
+      title: h.title,
+      by: h.by || null,
+      standing: h.standing,
+    })),
+    related_albums: (a.related ?? []).map((r) => ({
+      title: r.title,
+      artist: r.artist,
+      year: r.year,
+      relation: TIE[r.how],
+    })),
     wikipedia: a.wikipediaUrl,
     musicbrainz: a.musicbrainzUrl,
   };

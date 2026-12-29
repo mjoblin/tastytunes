@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Lru } from "@/lib/lru";
+import { heardFrom, picturesFrom, whenBack } from "@/lib/backAgain";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
 import { blurPixels, saturatePixels } from "@/lib/washBlur";
 
@@ -47,21 +48,28 @@ export function useBlurredArt(src: string | null | undefined): string | null {
       return;
     }
     let cancelled = false;
-    void (async () => {
-      // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon)
+    let leave = (): void => {};
+    const ask = async (waited = false): Promise<void> => {
+      // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon), then
+      // once its server is back (lib/backAgain)
       const art = await fetchArtSoon(src, () => !cancelled);
+      if (cancelled) return;
       if (!art) {
-        if (!cancelled) setOut(null);
+        setOut(null);
+        leave = whenBack(picturesFrom(src), () => void ask(true));
         return;
       }
+      if (waited) heardFrom(picturesFrom(src));
       const blurred = await bakeSoon(art.dataUrl, () => !cancelled);
       // Bounded like the accent cache — a long listening session must not
       // accumulate a bitmap per track forever.
       if (blurred) cache.set(src, blurred);
       if (!cancelled) setOut(blurred);
-    })();
+    };
+    void ask();
     return () => {
       cancelled = true;
+      leave();
     };
   }, [src]);
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Globe, Library, MoreHorizontal } from "lucide-react";
-import { playKey } from "@shared/model";
+import { isUnanswered, playKey } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
@@ -21,6 +21,7 @@ import {
 import { listed } from "@shared/listed";
 import { openRefInLibrary } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
+import { streamingItem, type MediaMenuItem } from "@/lib/mediaMenus";
 import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -85,7 +86,10 @@ function archiveArt(t: Pick<HeardTrack, "artist" | "album">): Promise<string | n
   if (!p) {
     // answers stay, misses go: main caches the definitive ones itself and a
     // transient failure must not blank the row for the session
-    p = tt.albumArt(t.artist, t.album).catch(() => null);
+    p = tt.albumArt(t.artist, t.album).then(
+      (u) => (isUnanswered(u) ? null : u),
+      () => null,
+    );
     archiveCache.set(key, p);
     void p.then((u) => u == null && archiveCache.delete(key));
   }
@@ -265,7 +269,7 @@ export function HistoryElsewhere({
     title: string;
     x: number;
     y: number;
-    items: Array<{ label: string; run(): void }>;
+    items: MediaMenuItem[];
     /** Whose menu: the artist's or the track's key, so that row holds its hover. */
     key: string;
   } | null>(null);
@@ -297,6 +301,9 @@ export function HistoryElsewhere({
           : []),
         { label: "Search the library", run: () => requestSearch(q, "library") },
         { label: "Look it up", run: () => lookUp(q, "recording") },
+        ...(t.owned
+          ? []
+          : streamingItem({ kind: "track", artist: t.artist ?? "", title: t.title, id: null })),
         { label: "Copy", run: () => copy(t.artist ? `${t.artist} - ${t.title}` : t.title) },
       ],
     });
@@ -312,6 +319,9 @@ export function HistoryElsewhere({
         ...(a.inLibrary ? [{ label: "Go to artist", run: () => void openArtist(a.name) }] : []),
         { label: "Search the library", run: () => requestSearch(a.name, "library") },
         { label: "Look it up", run: () => lookUp(a.name, "artist") },
+        ...(a.inLibrary
+          ? []
+          : streamingItem({ kind: "artist", artist: a.name, title: "", id: null })),
         { label: "Copy", run: () => copy(a.name) },
       ],
     });
@@ -345,11 +355,13 @@ export function HistoryElsewhere({
   const summary =
     n === 0
       ? ""
-      : `${times(n, "artist", "artists")} heard ${via}. ${
-          owned === 0
-            ? "None of them are in your library."
-            : `${owned === n ? "All" : fmtCount(owned)} of them ${owned === 1 ? "is" : "are"} in your library.`
-        }`;
+      : n === 1
+        ? `1 artist heard ${via}, and ${owned === 0 ? "not " : ""}in your library.`
+        : `${times(n, "artist", "artists")} heard ${via}. ${
+            owned === 0
+              ? "None of them are in your library."
+              : `${owned === n ? "All" : fmtCount(owned)} of them ${owned === 1 ? "is" : "are"} in your library.`
+          }`;
 
   return (
     <div className="h-full flex flex-col">
@@ -408,7 +420,7 @@ export function HistoryElsewhere({
               {summary}
             </div>
           )}
-          {artists.length === 0 ? (
+          {artists.length === 0 && (!allLoaded || pools == null) ? null : artists.length === 0 ? (
             <div className="text-[15px] text-faint pt-3 px-1">
               {filter
                 ? `No matches for “${filter}”`

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useScrollMemory } from "@/hooks/useScrollMemory";
+import { useScrollMemory, useTopForNew } from "@/hooks/useScrollMemory";
 import { Search } from "lucide-react";
 import { useStore } from "@/store";
 import { EmptyState } from "@/components/chrome/EmptyState";
@@ -68,6 +68,7 @@ export function SearchScreen(): React.JSX.Element {
   // the results list keeps its spot across a trip to another screen
   const resultsScroll = useScrollMemory("search");
   const q = query.trim();
+  useTopForNew("search", q);
   const search = useUnifiedSearch(q, scope);
 
   return (

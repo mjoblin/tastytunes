@@ -131,7 +131,7 @@ export function buildDemoLibrary(host: string) {
           id: "AIRPLAY",
           name: "AirPlay",
           default_name: "AirPlay",
-          class: "stream.airplay",
+          class: "stream.service.airplay",
           nameable: false,
           ui_selectable: false,
           description: "",

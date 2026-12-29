@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { cx } from "@/lib/format";
+import { useArtBack } from "@/hooks/useArtBack";
+import { usePictureTurn } from "@/hooks/usePictureTurn";
 import { useArtFallback } from "@/lib/artFallback";
 import { drawSrc } from "@/lib/artSrc";
 import { keepArt, shownBefore } from "@/lib/artKeep";
@@ -22,7 +24,8 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
  * query so the browser does not hand back the failure (lib/artRetry: a
  * server's picture or the display page's own, never a data URL). While a
  * retry waits the FALLBACK shows, never the failed <img>:
- * Chromium paints a broken-image glyph on one.
+ * Chromium paints a broken-image glyph on one. One given up on is looked for
+ * again while it is drawn, once its server is back (hooks/useArtBack).
  *
  * `fallbackArt` (an album's artist + title) tries the same album's cover in
  * another library, then the Cover Art Archive, before giving up on the icon:
@@ -227,6 +230,10 @@ export function ArtImage({
   const attempt = src != null && retry.src === src ? retry.n : 0;
   const waiting = src != null && retry.src === src && retry.waiting;
   const missing = !src || failedSrc === src;
+  useArtBack(src, src != null && failedSrc === src, (n) => {
+    setRetry({ src: src ?? "", n, waiting: false });
+    setFailedSrc(null);
+  });
   const caa = useArtFallback(fallbackArt, missing && fallbackArt != null, src);
   const base = missing ? drawSrc(caa) : src;
   const drawn =
@@ -236,21 +243,35 @@ export function ArtImage({
     if (!lazy || near || !drawn || !el || typeof IntersectionObserver === "undefined") return;
     return watchNear(el, () => setNear(true));
   }, [lazy, near, drawn, base]);
-  if (!drawn) return <>{fallback}</>;
-  const shown = base === src ? artRetryUrl(base, attempt) : base;
+  const shown = !drawn ? null : base === src ? artRetryUrl(base, attempt) : base;
+  // a second screen's asked for in its turn, once it is near (hooks/usePictureTurn)
+  const turn = usePictureTurn(
+    shown,
+    !lazy || near || typeof IntersectionObserver === "undefined",
+    imgRef,
+  );
+  if (!drawn || !shown) return <>{fallback}</>;
   return (
     <>
       <img
         ref={imgRef}
-        src={shown}
+        src={turn.mine ? shown : undefined}
         alt=""
         // pending from the first frame until the picture lands: a well can read it
         // (the album header's ring steps up on it, without the line's 300 ms wait)
         data-art-pending={loaded === src ? undefined : ""}
         loading={lazy && !near ? "lazy" : undefined}
         className={cx(className, (shimmer || standIn) && eased === src && "art-in")}
-        style={portraitTop && tall === shown ? { objectPosition: PORTRAIT_POSITION } : undefined}
+        style={
+          // a browser may draw a frame around a picture with no address yet
+          !turn.mine
+            ? { visibility: "hidden" }
+            : portraitTop && tall === shown
+              ? { objectPosition: PORTRAIT_POSITION }
+              : undefined
+        }
         onLoad={(e) => {
+          turn.done();
           if (portraitTop) {
             const { naturalWidth: w, naturalHeight: h } = e.currentTarget;
             setTall(isPortrait(w, h) ? shown : null);
@@ -262,11 +283,12 @@ export function ArtImage({
             if (slow) setEased(src);
             setLoaded(src);
             // a card's picture stays in the window for when its card comes back (lib/artKeep)
-            if (shimmer && attempt === 0)
+            if ((shimmer || standIn) && attempt === 0)
               keepArt(src, e.currentTarget.naturalWidth, e.currentTarget.naturalHeight);
           }
         }}
         onError={() => {
+          turn.done();
           if (base === src && artRetriable(base) && attempt < ART_RETRY_MS.length) {
             if (timer.current) clearTimeout(timer.current);
             setRetry({ src: base, n: attempt, waiting: true });

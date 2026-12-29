@@ -1,4 +1,5 @@
 import { isUnanswered, type NotesUnanswered } from "@shared/model";
+import { heardFrom, whenBack } from "@/lib/backAgain";
 import { Lru } from "@/lib/lru";
 import { notesRetryIn } from "@/lib/notesRetry";
 import { answeredOrHad } from "@/lib/rememberedAnswers";
@@ -10,7 +11,8 @@ import { answeredOrHad } from "@/lib/rememberedAnswers";
  * view is told it went unanswered, and it is asked again while the view stays, at the notes' waits
  * (lib/notesRetry), as is an ask that failed on its way (a second screen's lookups busy), which
  * says nothing of MusicBrainz. An answer that came in part (main marks it incomplete, as it does
- * the notes) is shown and asked again the same way.
+ * the notes) is shown and asked again the same way. The waits spent, it is asked once MusicBrainz is
+ * heard from again (lib/backAgain), the view saying meanwhile what it says when they are.
  */
 export interface Asked<T> {
   key: string;
@@ -38,6 +40,10 @@ export function heardOf(kind: string, key: string, was: "answered" | "unanswered
   if (was === "answered") silent.delete(slot(kind, key));
   else silent.set(slot(kind, key), true);
 }
+
+/** Whether an answer came in part. */
+const inPart = (v: unknown): boolean =>
+  typeof v === "object" && v != null && (v as { incomplete?: unknown }).incomplete === true;
 
 /** What one ask came to. */
 export interface Heard<T> {
@@ -74,6 +80,7 @@ export async function askOnce<T>(
     return v;
   });
   const value = await answeredOrHad(kind, key, answer);
+  if (answered && !inPart(value)) heardFrom("musicbrainz");
   return { value, answered, unanswered };
 }
 
@@ -81,11 +88,7 @@ export async function askOnce<T>(
 export const saidUnanswered = (unanswered: boolean, coming: boolean): "again" | "spent" | null =>
   !unanswered ? null : coming ? "again" : "spent";
 
-/** Whether an answer came in part. */
-const inPart = (v: unknown): boolean =>
-  typeof v === "object" && v != null && (v as { incomplete?: unknown }).incomplete === true;
-
-/** Asks until it is answered or the waits are spent, showing each answer; returns what stops it. */
+/** Asks until it is answered, showing each answer; returns what stops it. */
 export function askWhileShown<T>(
   kind: string,
   key: string,
@@ -94,6 +97,7 @@ export function askWhileShown<T>(
 ): () => void {
   let live = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let leave = (): void => {};
   const round = (asked: number): void => {
     void askOnce(kind, key, ask).then(({ value, answered, unanswered }) => {
       if (!live) return;
@@ -106,11 +110,13 @@ export function askWhileShown<T>(
         partial: saidUnanswered(part, next != null),
       });
       if (next != null) timer = setTimeout(() => round(asked + 1), next);
+      else if (!answered || part) leave = whenBack("musicbrainz", () => round(asked + 1));
     });
   };
   round(0);
   return () => {
     live = false;
     clearTimeout(timer);
+    leave();
   };
 }

@@ -52,7 +52,7 @@ import {
 import type { QueueListItem } from "@shared/smoip";
 import { audioAnalysisKey, playlistFullSentence } from "@shared/model";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
-import { type ContentRef, type QueueRestoreResult } from "@shared/model";
+import { type Playlist } from "@shared/model";
 import { tt } from "@/api";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { useStore } from "@/store";
@@ -101,6 +101,8 @@ import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { keyedEvent, menuAt } from "@/lib/menuAt";
 import { CARD_HELD, CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
 import { trackCount } from "@/lib/releaseFacts";
+import { createPlaylist } from "@/lib/playlists";
+import { takeFromQueue, type QueueMotion } from "@/lib/queueEdits";
 import { ArtActions } from "@/components/library/LibraryCards";
 
 /**
@@ -116,7 +118,7 @@ function SaveQueueDialog({
   open: boolean;
   onClose(): void;
 }): React.JSX.Element | null {
-  const trackCount = useStore((s) => s.queue?.items?.length ?? 0);
+  const queued = useStore((s) => s.queue?.items?.length ?? 0);
   const showToast = useStore((s) => s.showToast);
 
   const onSave = async (slot: number, name: string | null): Promise<void> => {
@@ -143,7 +145,7 @@ function SaveQueueDialog({
       </div>
       <PresetSavePanel
         title="Current queue"
-        subtitle={`${fmtCount(trackCount)} tracks, stored on the streamer`}
+        subtitle={`${trackCount(queued)}, stored on the streamer`}
         nameAutoFocus
         onSave={onSave}
       />
@@ -293,17 +295,17 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
       minute: "2-digit",
     })}`;
     // Toast the STORED name (two saves in the same minute uniquify to "… (2)").
-    let created: Awaited<ReturnType<typeof tt.playlistCreate>>;
+    let created: Playlist;
     try {
-      created = await tt.playlistCreate(name, items);
+      created = await createPlaylist(name, items);
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't save the queue" });
       return;
     }
     showToast({
       kind: "success",
-      text: `Saved ${items.length} tracks as “${created.name}”`,
-      action: { label: "Open Playlists", screen: "playlists" },
+      text: `Saved ${trackCount(items.length)} as “${created.name}”`,
+      action: { label: "Open Playlists", screen: "playlists", playlist: created.id },
     });
   };
   const performerOf = useQueuePerformer();
@@ -324,7 +326,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
       )
     : allItems;
   // the SETTLED playing id (store.effectivePlayId): the pointer, unless the
-  // readout has named another entry for long enough — see lib/playingEntry
+  // readout has named another entry for long enough — see shared/playingEntry
   const playId = useStore((s) => s.effectivePlayId);
   // DR wherever a track row is (2026-09-02): the known integers by content key,
   // a reserved cell in every row once the queue knows any
@@ -372,8 +374,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
     favorites,
     scrollElRef,
     dragLiveRef,
-    snapQueueRows,
-    restoreToQueue,
+    motion: MOTION,
     late: selectionLate,
   });
   // Drag and drop lives in components/queue/useQueueDrag (lifted 2026-09-13, the
@@ -404,10 +405,8 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
     scrollElRef,
     dragLiveRef,
     setQueueItems,
-    favorites,
     setPlaylistBatch,
-    snapQueueRows,
-    restoreQueueOrder,
+    motion: MOTION,
   });
   selectionLate.current = { applyBlockMove };
   const leanWin = useWindowedList({
@@ -426,27 +425,32 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
   // with Undo, and Option with up or down moves it, dropped on Option's release as ONE change
   const groups = useMemo(() => (albums ? albumRuns(items) : []), [albums, items]);
   const cardGridRef = useRef<HTMLDivElement | null>(null);
-  const moveBase = useRef<QueueListItem[] | null>(null);
+  // the move being shown: the queue it is made on, and the one shown for it
+  const moveBase = useRef<{ base: QueueListItem[]; shown: QueueListItem[]; to: number } | null>(
+    null,
+  );
   const moveKeys: ListKeysMove = {
     preview: (from, to) => {
-      const base = moveBase.current ?? items;
-      moveBase.current = base;
-      setQueueItems(arrayMove(base, from, to));
+      const base = moveBase.current?.base ?? items;
+      const shown = arrayMove(base, from, to);
+      moveBase.current = { base, shown, to };
+      setQueueItems(shown);
     },
     commit: (from, to) => {
-      const base = moveBase.current ?? items;
+      const base = moveBase.current?.base ?? items;
       moveBase.current = null;
       setQueueItems(base);
       moveOne(base, from, to);
     },
     cancel: () => {
-      const base = moveBase.current;
+      const base = moveBase.current?.base;
       moveBase.current = null;
       if (base) setQueueItems(base);
     },
   };
   const keys = useListKeys({
     count: albums ? groups.length : items.length,
+    idOf: (i) => (albums ? groups[i]?.items[0]?.id : items[i]?.id),
     picked:
       selected.size === 0
         ? null
@@ -487,6 +491,28 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
         scrollElRef.current.scrollTop = leanWin.offsetOf(i) - scrollElRef.current.clientHeight / 3;
     },
   });
+
+  // A QUEUE THAT ARRIVES WHILE OPTION IS HELD (0.20.0) is the queue: the move went on from the one
+  // before it, and letting go put that one back. The same tracks listed again keep the move going;
+  // any others end it, with nothing sent.
+  const listed = queue?.items;
+  const { dropMove } = keys;
+  useLayoutEffect(() => {
+    const m = moveBase.current;
+    if (!m || !listed || listed === m.shown) return;
+    const same = listed.length === m.base.length && listed.every((t, i) => t.id === m.base[i].id);
+    if (same) {
+      const shown = arrayMove(
+        listed,
+        listed.findIndex((t) => t.id === m.shown[m.to].id),
+        m.to,
+      );
+      moveBase.current = { base: listed, shown, to: m.to };
+      return setQueueItems(shown);
+    }
+    moveBase.current = null;
+    dropMove();
+  }, [listed, dropMove, setQueueItems]);
 
   const drKeys = useMemo(() => allItems.map(keyOf), [allItems]);
   const drByKey = useKnownDrs(drKeys);
@@ -605,19 +631,29 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
 
   if (allItems.length === 0) {
     return (
-      <EmptyState
-        className="h-full"
-        icon={ListMusic}
-        title="Queue is empty"
-        caption="Queue tracks from the Library, Search or Playlists and they'll show up here."
-      >
-        <EmptyActions
-          actions={[
-            { label: "Library", icon: Library, keyHint: "I", onClick: () => setScreen("library") },
-            { label: "Search", icon: Search, keyHint: "S", onClick: () => setScreen("search") },
-          ]}
-        />
-      </EmptyState>
+      <div className="h-full flex flex-col">
+        {/* its title stays, as Playlists' and Favorites' do with nothing in them */}
+        <header className="drag-region px-8 pt-8 pb-4">
+          <ScreenTitle>Queue</ScreenTitle>
+        </header>
+        <EmptyState
+          icon={ListMusic}
+          title="Queue is empty"
+          caption="Queue tracks from the Library, Search or Playlists and they'll show up here."
+        >
+          <EmptyActions
+            actions={[
+              {
+                label: "Library",
+                icon: Library,
+                keyHint: "I",
+                onClick: () => setScreen("library"),
+              },
+              { label: "Search", icon: Search, keyHint: "S", onClick: () => setScreen("search") },
+            ]}
+          />
+        </EmptyState>
+      </div>
     );
   }
 
@@ -713,8 +749,10 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
               <HeaderChip
                 data-tip="Scroll to the current track"
                 aria-label="Scroll to the current track"
+                // dimmed with nothing to go to, as Presets' and a second screen's are
+                disabled={!items.some((i) => i.id === playId)}
                 onClick={scrollToCurrent}
-                className="tip-bottom p-2 motion-safe:active:scale-90"
+                className="tip-bottom p-2 disabled:opacity-40 motion-safe:active:scale-90"
               >
                 <Crosshair size={16} />
               </HeaderChip>
@@ -1027,46 +1065,15 @@ function albumRuns(items: QueueListItem[]): AlbumRun[] {
 
 /** Remove an album's run from the queue, offering to put it back (the header's ×, and Delete). */
 function removeAlbumRun(g: AlbumRun): void {
-  // Only titled entries can be found again — the same rule the single-row
-  // remove applies to its own undo offer.
-  const saved = g.items.flatMap((i) => {
-    const title = i.metadata?.title;
-    return title
-      ? [
-          {
-            content: {
-              title,
-              artist: i.metadata?.artist ?? null,
-              album: i.metadata?.album ?? null,
-            },
-            position: i.position ?? 0,
-          },
-        ]
-      : [];
-  });
-  snapQueueRows();
-  for (const i of g.items) if (i.id != null) void tt.command({ type: "queueDelete", id: i.id });
-  // One closure, two entry points — sequential, ascending positions, each
-  // restore arming the FLIP (the batch-remove pattern exactly).
-  const undoId = useStore.getState().pushUndo(
+  const n = g.items.length;
+  const tracks = `${n} ${n === 1 ? "track" : "tracks"}`;
+  takeFromQueue(
+    g.items,
     g.album != null
-      ? `Remove “${g.album}”`
-      : g.items.length === 1
-        ? "Remove Track"
-        : `Remove ${g.items.length} Tracks`,
-    async () => {
-      for (const s of saved) {
-        snapQueueRows();
-        await restoreToQueue(s.content, s.position);
-      }
-    },
-    { queue: true },
+      ? { label: `Remove “${g.album}”`, said: `Removed ${tracks} from “${g.album}”` }
+      : { label: n === 1 ? "Remove Track" : `Remove ${n} Tracks`, said: `Removed ${tracks}` },
+    MOTION,
   );
-  useStore.getState().showToast({
-    kind: "success",
-    text: `Removed ${g.items.length} ${g.items.length === 1 ? "track" : "tracks"} from “${g.album}”`,
-    action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
-  });
 }
 
 function QueueAlbumGroups({
@@ -1253,89 +1260,10 @@ function QueueAlbumGroups({
   );
 }
 
-/**
- * Remove a queued track, offering to put it back. The row ×, the card × and
- * the ⋯ menu all come here so the offer can't belong to only one of them.
- *
- * No confirm, deliberately: the queue is the app's most-edited list, and
- * playing an album REPLACES it wholesale with no confirm at all — guarding one
- * row while the wipe goes unguarded would protect the wrong thing.
- */
+/** Remove a queued track, offering to put it back: the row ×, the card × and the ⋯ menu alike. */
 function removeFromQueue(item: QueueListItem): void {
-  if (item.id == null) return;
-  const md = item.metadata;
-  const title = md?.title ?? null;
-  const position = item.position ?? 0;
-  snapQueueRows();
-  void tt.command({ type: "queueDelete", id: item.id });
-  // No title, no content identity, nothing to find it by later — so no offer.
-  // (Same rule as the row's heart: see queueItemFavorite.)
-  if (!title) return;
-  const undoId = useStore.getState().pushUndo(
-    `Remove “${title}”`,
-    () => {
-      snapQueueRows();
-      void restoreToQueue(
-        { title, artist: md?.artist ?? null, album: md?.album ?? null },
-        position,
-      );
-    },
-    { queue: true },
-  );
-  useStore.getState().showToast({
-    kind: "success",
-    text: `Removed “${title}”`,
-    action: { label: "Undo", undo: () => useStore.getState().runUndo(undoId) },
-  });
-}
-
-/**
- * Success is SILENT: you're looking at the queue, and the row reappearing in
- * place is better feedback than a toast saying so. Only the ways it can fail
- * get one — a restore that quietly did nothing is the thing worth avoiding.
- */
-async function restoreToQueue(ref: ContentRef, position: number): Promise<void> {
-  const showToast = useStore.getState().showToast;
-  let result: QueueRestoreResult;
-  try {
-    result = await tt.queueRestore(ref, position);
-  } catch {
-    result = { status: "failed" };
-  }
-  if (result.status === "ok") {
-    if (result.id != null) armArrivalWash(result.id, position);
-    return;
-  }
-  showToast({
-    kind: "error",
-    text:
-      result.status === "not-found"
-        ? `Couldn't find “${ref.title}” to put back`
-        : `Couldn't put “${ref.title}” back`,
-  });
-}
-
-/**
- * The exact inverse of a reorder: put the queue back in `prev` order, by
- * SEQUENCED moves against the live queue (the multi-select law — parallel
- * posts split blocks on the device). Best-effort like every inverse here:
- * ids that left the queue are skipped, ids that arrived keep their spots.
- */
-async function restoreQueueOrder(prev: number[]): Promise<void> {
-  const snap = await tt.getSnapshot();
-  const liveIds = (snap.queue?.items ?? []).flatMap((i) => (i.id != null ? [i.id] : []));
-  const live = new Set(liveIds);
-  const target = prev.filter((id) => live.has(id));
-  const work = [...liveIds];
-  snapQueueRows();
-  for (let k = 0; k < target.length; k++) {
-    const id = target[k];
-    const from = work.indexOf(id);
-    if (from === k) continue;
-    work.splice(from, 1);
-    work.splice(k, 0, id);
-    await tt.command({ type: "queueMove", id, from, to: k });
-  }
+  const title = item.metadata?.title;
+  takeFromQueue([item], { label: `Remove “${title}”`, said: `Removed “${title}”` }, MOTION);
 }
 
 /**
@@ -1409,6 +1337,8 @@ function snapQueueRows(): void {
   });
   flipSnap = m;
 }
+/** How this screen draws an edit of the queue (lib/queueEdits). */
+const MOTION: QueueMotion = { before: snapQueueRows, landed: armArrivalWash };
 
 interface QueueItemProps {
   /** In the keyed list (hooks/useListKeys, 0.14.0): the row's id and index. */

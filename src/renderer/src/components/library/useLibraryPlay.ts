@@ -12,6 +12,8 @@ import {
 } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { nameSavedPreset } from "@/lib/presetEdits";
+import { addToQueue } from "@/lib/queueEdits";
 import { flashTarget } from "@/lib/scroll";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { awayNotice } from "@/components/library/LibraryAway";
@@ -49,7 +51,10 @@ export function useLibraryPlay(d: {
     const udn = nodeUdn(node);
     if (!udn) return;
     const outcome = await libraryWrite([udn], showNotice, () =>
-      tt.mediaQueueAdd(udn, node.id, action),
+      addToQueue([{ serverUdn: udn, objectId: node.id }], action, {
+        title: node.title,
+        container: node.isContainer,
+      }),
     );
     // the wash acknowledges an add (Play next, Add to queue), whose row nothing else marks; a play
     // is acknowledged by the playing ring the row is about to wear (0.16.0: the two together)
@@ -110,7 +115,7 @@ export function useLibraryPlay(d: {
     if (!udn) return;
     try {
       await tt.mediaPresetSave(udn, node.id, slot);
-      if (name) await tt.command({ type: "presetRename", slot, name });
+      if (name) await nameSavedPreset(slot, name);
     } catch {
       showNotice("Couldn't save the preset.");
       throw new Error("preset save failed");

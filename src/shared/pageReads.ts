@@ -2,6 +2,7 @@ import type { InvokeMethod, TastyTunesApi } from "./ipc";
 import { isMbid } from "./mbid";
 import { RELEASES_BY, RELEASES_SPANS } from "./model";
 import { type PageLibraryApi, TRACKS_ASK_MAX } from "./pageLibrary";
+import { STREAMING_KINDS } from "./streaming";
 import { TRACK_ORDERS } from "./trackOrder";
 
 /**
@@ -75,6 +76,13 @@ const albumRef: Check = (v) =>
   record({ album: record({ serverUdn: text, id: text }) })(v) || record({ playing: trackQuery })(v);
 /** Which album its notes are asked of: a copy, or a missing album's release group. */
 const notesRef: Check = (v) => record({ group: isMbid })(v) || albumRef(v);
+const streamingSubject = record({
+  kind: (v) => STREAMING_KINDS.some((k) => k === v),
+  artist: text,
+  title: text,
+  id: maybe(isMbid),
+  edition: maybe(text),
+});
 const releasesBy: Check = (v) => RELEASES_BY.some((b) => b === v);
 const releasesSpan: Check = (v) => RELEASES_SPANS.some((s) => s === v);
 /** The titles one ask for tracks names: an album's, and its name without a disc. */
@@ -126,6 +134,7 @@ const ROWS = {
   // an album's cover when its own failed: another library's, else the archive's (lib/artFallback,
   // a second screen's cards too), behind the window's own switch
   albumArt: { cost: "counted", listening: false, refresh: null, args: [text, text, maybe(text)] },
+  albumArtHeld: { cost: "held", listening: false, refresh: null, args: [text, text, maybe(text)] },
   albumDiscArt: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   albumRecord: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   // read from the matched release's kept answer, asking nothing
@@ -134,6 +143,8 @@ const ROWS = {
   albumVersions: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   // an album the library doesn't have, by its MusicBrainz release group
   albumOfGroup: { cost: "counted", listening: false, refresh: null, args: [isMbid] },
+  // where it is on the streaming services: one ask of MusicBrainz, when their menu is opened
+  streamingPlaces: { cost: "counted", listening: false, refresh: null, args: [streamingSubject] },
   albumSingles: { cost: "counted", listening: false, refresh: null, args: [albumRef] },
   albumsOfPeople: {
     cost: "counted",

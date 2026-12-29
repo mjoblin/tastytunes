@@ -1,6 +1,8 @@
 import { useMemo } from "react";
 import { WifiOff } from "lucide-react";
+import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore } from "@/store";
+import { cx } from "@/lib/format";
 import { awayLine, awayNothingQueued, awayWayOut } from "@/lib/libraryAway";
 import { Path } from "@/components/chrome/KeyCaps";
 
@@ -9,6 +11,36 @@ import { Path } from "@/components/chrome/KeyCaps";
 export function useAwayLibraries(): string[] {
   const statuses = useStore((s) => s.mediaIndex);
   return useMemo(() => statuses.filter((x) => x.gone).map((x) => x.serverName), [statuses]);
+}
+
+/**
+ * The same line in a second screen's Library (0.20.0), where an album off the network was listed with
+ * no word of why it wouldn't play. In a finger's type, and without the way out: Settings isn't there.
+ */
+export function PageAwayLine({
+  shelves,
+  className,
+}: {
+  shelves: readonly LibraryShelf[];
+  className: string;
+}): React.JSX.Element | null {
+  const statuses = useStore((s) => s.mediaIndex);
+  const names = shelves
+    .filter((x) => statuses.some((s) => s.gone && s.udn === x.statusId))
+    .map((x) => x.serverName);
+  if (names.length === 0) return null;
+  const words = awayLine(names);
+  return (
+    <div
+      data-page-library-away
+      className={cx("flex items-start gap-2 pb-2 text-[13px] leading-snug", className)}
+    >
+      <WifiOff size={14} aria-hidden className="mt-[2px] shrink-0 text-dim" />
+      <p className="min-w-0 text-dim">
+        {words.state} {words.detail}
+      </p>
+    </div>
+  );
 }
 
 /** The Library's writes to the queue ask this first (libraryWrite): with any of the libraries away, the words to say at once, else null. Read at the

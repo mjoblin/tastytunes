@@ -6,6 +6,8 @@ const read = vi.hoisted(() => vi.fn(() => Promise.resolve({ events: [] })));
 const settings = vi.hoisted(() => ({ artistInfo: true }));
 vi.mock("../data/listeningRecord", () => ({ listeningRecord: { readAll: read } }));
 vi.mock("../data/persist", () => ({ getSettings: () => settings }));
+const genres = vi.hoisted(() => vi.fn(() => Promise.resolve({ asked: 0, unanswered: 0 })));
+vi.mock("./groupGenres", () => ({ runGenrePass: genres, genrePassDeps: () => ({}) }));
 
 const MINUTE = 60_000;
 
@@ -39,6 +41,21 @@ describe("a quiet pass that ended early", () => {
     pass.albumMatchPassResume("streamer");
     await vi.advanceTimersByTimeAsync(2 * MINUTE);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("goes again in an hour for the genres MusicBrainz didn't answer for, and no more once it has", async () => {
+    genres.mockResolvedValueOnce({ asked: 0, unanswered: 5 });
+    const pass = await import("./albumMatchPass");
+    pass.startAlbumMatchPass(
+      () => "192.168.1.5",
+      () => undefined,
+    );
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(read).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(read).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(120 * MINUTE);
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("matches the albums and fetches the artists a minute after the lookups are turned on", async () => {

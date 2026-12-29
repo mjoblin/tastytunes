@@ -3,7 +3,7 @@ import type { MediaNode } from "@shared/model";
 import type { QueueListItem } from "@shared/smoip";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { trackMatchesEntry } from "@/lib/playingEntry";
+import { trackMatchesEntry } from "@shared/playingEntry";
 
 /** The Library's tracks against the queue: which are queued, and a bare click's jump to a
  *  queued entry instead of a duplicate. `insert` is the screen's PLAY_NOW write for a track
@@ -31,7 +31,7 @@ export function useQueueMatch(insert: (node: MediaNode, el: HTMLElement | null) 
 
   /**
    * Queue entries whose metadata content-matches a library track — the ONE
-   * matcher (lib/playingEntry), so a compilation track whose entry carries
+   * matcher (shared/playingEntry), so a compilation track whose entry carries
    * the album artist is found, not duplicated on click.
    */
   const queueMatches = (node: MediaNode): QueueListItem[] =>

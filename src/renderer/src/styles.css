@@ -169,6 +169,15 @@
 .art-in {
   animation: art-fade-in 0.15s ease-out;
 }
+/* the mark in a head picture's place (liner/LinerPicture): it waits as the shimmer does, so a picture
+   quick to come never shows it first, and goes once the picture is there (one with see-through parts
+   had it showing through) */
+.liner-mark {
+  animation: art-fade-in 0.2s ease-out 0.3s both;
+}
+.liner-mark:has(~ * > img:not([data-art-pending])) {
+  visibility: hidden;
+}
 /* What arrives on the Liner Notes screen (components/liner/Arriving): a placeholder eases in as a
    whole, and a part that lands eases in its body, every child after its heading, so a heading
    that stood as the placeholder's never blinks. Opacity only, as the pictures' easing is. Its own
@@ -189,6 +198,10 @@
 /* a band chart cover's card (BandChart's AlbumPeek): after the tips' dwell, as a tip shows */
 .band-peek {
   animation: art-fade-in 0.12s ease 0.45s both;
+}
+/* what is said only of a wait that lasts (LinerFind's "Reading your library") */
+.late-in {
+  animation: art-fade-in 0.12s ease 0.3s both;
 }
 /* the album page's compact bar arriving in its trail (AlbumHeader's AlbumCompactVerbs) */
 .compact-in {
@@ -348,6 +361,11 @@
   --color-accentink-wash: var(--color-goldink-wash);
   --color-accentbutton: var(--color-goldbutton);
 }
+/* over a picture dimmed with black, which it is in both themes, the dark theme's gold in both */
+.music-gold.over-picture {
+  --color-accent: rgb(240 168 72);
+  --color-accentink: rgb(240 168 72);
+}
 
 html,
 body,
@@ -505,6 +523,11 @@ img {
    (measured — it rendered at 10px either way). Must stay after .badge. */
 .badge-sm {
   @apply text-[9px] tracking-[0.1em] px-1;
+}
+/* An award won (liner/AlbumStanding): gold as a medal is, the one use of it that is neither
+   TastyTunes nor what's playing. Must stay after .badge. */
+.badge-gold {
+  @apply text-gold border-gold/50 bg-gold/10;
 }
 
 /* Same landmark voice, a step down — the mini player's next-up line sits in a
@@ -1380,6 +1403,7 @@ img {
   color: var(--color-accentink);
 }
 :root.light .bg-golddim.text-gold:not(svg),
+:root.light .badge-gold,
 /* the playing row's gold text sits on the row's own gold tint (its title 4.3:1 in the deeper ink,
    5.5 in this), its faded forms too (History's "now") */
 :root.light
@@ -1776,11 +1800,16 @@ html [data-text-peek-host]:has([data-text-peek]) {
     display: none;
   }
 }
-/* a link out's card (display/leaving) is touched, not clicked: its buttons a finger's size */
+/* a link out's card (display/leaving) and the streaming services' menu (media/StreamingMenu) are
+   touched, not clicked: their buttons a finger's size */
+.display-page [data-streaming],
 .display-page [data-page-leaving] button {
   min-height: 2.75rem;
-  padding-inline: 1.25rem;
   font-size: 15px;
+}
+/* the card's alone: a menu's rows start under their heading */
+.display-page [data-page-leaving] button {
+  padding-inline: 1.25rem;
 }
 /* THE LIST'S TABS, FOUR OR FIVE OF THEM (display/PageList), by the panel's own width: with the
    buttons beside them they fit in full from 760px, on a tablet on its side as their words alone, and
@@ -2057,11 +2086,12 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-page-panel-open] :is([data-page-transport-next], [data-page-seek]) {
     display: none;
   }
-  /* and the list rises over the top buttons, which step back while it is open */
+  /* and the list rises over the top buttons, which step back while it is open, or the sleep
+     sheet, whose X stood under one of them */
   .display-page [data-page-list] {
     top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
   }
-  .display-page:has([data-page-queue])
+  .display-page:has([data-page-queue], [data-page-sleep-sheet])
     :is([data-page-liner-buttons], [data-page-fullscreen], [data-page-scene-button]) {
     opacity: 0;
     pointer-events: none;

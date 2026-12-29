@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushMessage } from "@shared/ipc";
-import type { DiscoveredDevice } from "@shared/model";
+import type { DiscoveredDevice, HeldState } from "@shared/model";
 import type { SmoipSocketEvents } from "./smoipSocket";
 
 // The window's connection over a stand-in socket, on a network of streamers the test sets.
@@ -50,14 +50,28 @@ class FakeSocket {
   }
 }
 vi.mock("./smoipSocket", () => ({ SmoipSocket: FakeSocket }));
+/** The presets as the streamer lists them when asked, and the writes it has done. */
+const http = vi.hoisted((): { presets: object | null; refuse: boolean; done: string[] } => ({
+  presets: null,
+  refuse: false,
+  done: [],
+}));
+const wrote = (what: string) => async (): Promise<void> => {
+  await new Promise((r) => setTimeout(r, 50));
+  if (http.refuse) throw new Error("refused");
+  http.done.push(what);
+};
 vi.mock("./smoipHttp", () => ({
+  presetMove: (_h: string, from: number, to: number) => wrote(`move ${from} ${to}`)(),
+  presetRename: (_h: string, slot: number, name: string) => wrote(`rename ${slot} ${name}`)(),
   getAudioSpec: () => Promise.resolve(null),
   getDisplaySpec: () => Promise.resolve(null),
   getPowerSpec: () => Promise.resolve(null),
-  getPresets: () => Promise.resolve(null),
+  getPresets: () => Promise.resolve(http.presets),
 }));
 const { DeviceManager } = await import("./deviceManager");
 const { getSettings, updateSettings } = await import("../data/persist");
+const { saveHeld } = await import("./heldState");
 
 const at = (udn: string, host: string): DiscoveredDevice => ({
   udn,
@@ -239,5 +253,253 @@ describe("quitting in the last minute of a sleep timer", () => {
     dm.shutdown();
     expect(levels().at(-1)).toBe(40);
     expect(lounge.open).toBe(false);
+  });
+});
+
+describe("another streamer at the last one's address", () => {
+  const book = (udn: string, host: string) => ({
+    udn,
+    host,
+    friendlyName: udn,
+    model: "",
+    lastSeenAt: 1,
+  });
+  const launched = () => {
+    updateSettings({ lastHost: "10.0.0.5", knownDevices: [book("lounge", "10.0.0.5")] });
+    const dm = new DeviceManager();
+    void dm.startup();
+    return dm;
+  };
+
+  it("is left for the one meant, wherever that is now", async () => {
+    net.found = [at("bedroom", "10.0.0.5"), at("lounge", "10.0.0.20")];
+    launched();
+    await vi.advanceTimersByTimeAsync(100);
+    FakeSocket.last.up("bedroom");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(FakeSocket.last.host).toBe("10.0.0.20");
+    FakeSocket.last.up("lounge");
+    expect(getSettings().knownDevices.map((d) => [d.udn, d.host])).toEqual([
+      ["lounge", "10.0.0.20"],
+    ]);
+  });
+
+  it("is the streamer when the one meant is nowhere, or when it was asked for", async () => {
+    net.found = [at("bedroom", "10.0.0.5")];
+    const dm = launched();
+    FakeSocket.last.up("bedroom");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(dm.connectionNow).toEqual({ phase: "connected", host: "10.0.0.5" });
+    expect(getSettings().knownDevices[0]).toMatchObject({ udn: "bedroom", host: "10.0.0.5" });
+    updateSettings({ knownDevices: [book("lounge", "10.0.0.7")] });
+    net.found = [at("lounge", "10.0.0.20")];
+    dm.connect("10.0.0.7");
+    FakeSocket.last.up("kitchen");
+    await vi.advanceTimersByTimeAsync(100);
+    expect(FakeSocket.last.host).toBe("10.0.0.7");
+  });
+});
+
+describe("leaving a streamer part way through a fade", () => {
+  it("sends it the level the fade was on its way to", async () => {
+    for (const leave of ["switch", "disconnect"]) {
+      const dm = inTheLounge();
+      const lounge = FakeSocket.last;
+      const zone = { source: "IR", power: true, pre_amp_mode: true, volume_percent: 1 };
+      lounge.hear("/zone/state", zone);
+      void dm.fadeInTo(40);
+      await vi.advanceTimersByTimeAsync(5_000);
+      if (leave === "switch") dm.connect("10.0.0.6");
+      else dm.disconnect();
+      const levels = lounge.sent.flatMap(([path, p]) =>
+        path === "/zone/state" ? [p?.volume_percent] : [],
+      );
+      expect(levels.at(-1), leave).toBe(40);
+    }
+  });
+});
+
+describe("the app's own preset edits", () => {
+  const heard = (...names: string[]) => ({
+    presets: names.map((name, i) => ({ id: i + 1, name, class: "stream.media.upnp" })),
+  });
+  const shown = (dm: InstanceType<typeof DeviceManager>): string[] =>
+    (dm.snapshot().presets?.presets ?? []).map((p) => `${p.id}${p.name}`);
+
+  it("show at once, one written after another, and a schedule goes with its preset", async () => {
+    const wake = { id: "s", enabled: true, time: "07:00", days: [1], action: "on" as const };
+    updateSettings({ schedules: [{ ...wake, presetId: 1, volumePercent: null }] });
+    const dm = inTheLounge();
+    FakeSocket.last.hear("/presets/list", heard("A", "B", "C"));
+    http.done = [];
+    const moves = [
+      dm.command({ type: "presetMove", from: 1, to: 3 }),
+      dm.command({ type: "presetMove", from: 1, to: 2 }),
+    ];
+    await vi.advanceTimersByTimeAsync(0);
+    expect(http.done).toEqual([]);
+    expect(shown(dm)).toEqual(["1C", "2B", "3A"]);
+    // the list as it was, pushed again before the streamer has caught up
+    FakeSocket.last.hear("/presets/list", heard("A", "B", "C"));
+    expect(shown(dm)).toEqual(["1C", "2B", "3A"]);
+    await vi.advanceTimersByTimeAsync(200);
+    await Promise.all(moves);
+    expect(http.done).toEqual(["move 1 3", "move 1 2"]);
+    expect(getSettings().schedules[0]).toMatchObject({ presetId: 3 });
+    updateSettings({ schedules: [] });
+  });
+
+  it("go back when the streamer refuses one, and give way to its list in time", async () => {
+    const dm = inTheLounge();
+    FakeSocket.last.hear("/presets/list", heard("A", "B"));
+    http.refuse = true;
+    const refused = dm.command({ type: "presetRename", slot: 1, name: "Evening" });
+    const said = expect(refused).rejects.toThrow("refused");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(shown(dm)).toEqual(["1Evening", "2B"]);
+    await vi.advanceTimersByTimeAsync(100);
+    await said;
+    expect(shown(dm)).toEqual(["1A", "2B"]);
+    http.refuse = false;
+    await dm.savePreset(3, () => Promise.resolve());
+    expect(dm.snapshot().presets?.taken).toEqual([3]);
+    http.presets = heard("A", "B");
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(dm.snapshot().presets?.taken).toBeUndefined();
+    http.presets = null;
+  });
+});
+
+describe("resuming what a streamer was doing", () => {
+  const held = (over: Partial<HeldState> = {}): HeldState => ({
+    streamer: "lounge",
+    at: 1,
+    kind: "queue",
+    sourceId: "MEDIA_PLAYER",
+    sourceName: "Media Player",
+    title: "One",
+    artist: "Band",
+    album: null,
+    artUrl: null,
+    queueId: 7,
+    position: 61.6,
+    duration: 200,
+    via: null,
+    ...over,
+  });
+  /** The lounge, holding this queue and on this source, its state after a wake as given. */
+  const woken = (h: HeldState | null, play: object, source = "MEDIA_PLAYER", ids = [6, 7]) => {
+    const dm = inTheLounge();
+    if (h) saveHeld(h);
+    const s = FakeSocket.last;
+    s.hear("/zone/state", { source });
+    s.hear("/queue/list", { total: ids.length, items: ids.map((id) => ({ id })) });
+    s.hear("/zone/play_state", play);
+    s.sent = [];
+    const done = dm.command({ type: "resumeHeld" });
+    done.catch(() => {});
+    return { s, done };
+  };
+  const sent = (s: FakeSocket) => s.sent.filter(([p]) => p.startsWith("/zone/"));
+  const control = (p: object) => ["/zone/play_control", p];
+
+  it("plays the same entry of the queue, then goes to where it was", async () => {
+    const { s, done } = woken(held(), { state: "pause", queue_id: 6 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent(s)).toEqual([control({ queue_id: 7 })]);
+    // the one before it still playing is no place to seek in
+    s.hear("/zone/play_state", { state: "play", queue_id: 6 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent(s)).toHaveLength(1);
+    s.hear("/zone/play_state", { state: "play", queue_id: 7 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(sent(s)).toEqual([control({ queue_id: 7 }), control({ position: 62 })]);
+  });
+
+  it("carries on with the entry it is still on, never seeking when that doesn't start", async () => {
+    const { s, done } = woken(held(), { state: "pause", queue_id: 7 });
+    await vi.advanceTimersByTimeAsync(9000);
+    await done;
+    expect(sent(s)).toEqual([control({ action: "play" })]);
+  });
+
+  it("starts one barely begun or all but over from its start", async () => {
+    for (const position of [4, 197, null]) {
+      const { s, done } = woken(held({ position }), { state: "play", queue_id: 6 });
+      await vi.advanceTimersByTimeAsync(1000);
+      await done;
+      expect(sent(s), String(position)).toEqual([control({ queue_id: 7 })]);
+    }
+  });
+
+  it("plays what the streamer holds when the queue has changed since", async () => {
+    const { s, done } = woken(held(), { state: "stop" }, "MEDIA_PLAYER", [1, 2]);
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(sent(s)).toEqual([control({ action: "play" })]);
+  });
+
+  it("asked for asleep, wakes it and comes back on its own source first, when it woke on another", async () => {
+    const dm = inTheLounge();
+    const s = FakeSocket.last;
+    s.hear("/queue/list", { total: 1, items: [{ id: 7 }] });
+    s.hear("/system/power", { power: "NETWORK" });
+    saveHeld(held());
+    s.sent = [];
+    const done = dm.command({ type: "resumeHeld" });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sent(s)).toEqual([]);
+    expect(s.sent.map(([p]) => p)).toEqual(["/system/power"]);
+    // the television took it: what it is doing now is no longer what was asked for
+    s.hear("/system/power", { power: "ON" });
+    s.hear("/zone/state", { source: "ARC" });
+    s.hear("/zone/play_state", { state: "stop" });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sent(s)).toEqual([["/zone/state", { source: "MEDIA_PLAYER" }]]);
+    s.hear("/zone/state", { source: "MEDIA_PLAYER" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sent(s).slice(1)).toEqual([control({ queue_id: 7 })]);
+    await vi.advanceTimersByTimeAsync(9000);
+    await done;
+  });
+
+  it("asks a station to play only when it doesn't by itself, and an input for nothing", async () => {
+    const station = held({ kind: "radio", sourceId: "IR", queueId: null });
+    const waiting = woken(station, { state: "ready" }, "IR");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent(waiting.s)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await waiting.done;
+    expect(sent(waiting.s)).toEqual([control({ action: "play" })]);
+    const back = woken(station, { state: "play" }, "IR");
+    await vi.advanceTimersByTimeAsync(4000);
+    await back.done;
+    expect(sent(back.s)).toEqual([]);
+    const input = held({ kind: "input", sourceId: "SPDIF", queueId: null });
+    const digital = woken(input, { state: "ready" }, "SPDIF");
+    await vi.advanceTimersByTimeAsync(4000);
+    await digital.done;
+    expect(sent(digital.s)).toEqual([]);
+  });
+});
+
+describe("a streamer that wakes", () => {
+  it("is asked for its queue again, twice, and not on a first word that it is on", async () => {
+    inTheLounge();
+    const s = FakeSocket.last;
+    const asks = () => s.sent.filter(([p]) => p === "/queue/list").length;
+    s.sent = [];
+    s.hear("/system/power", { power: "ON" });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(asks()).toBe(0);
+    s.hear("/system/power", { power: "NETWORK" });
+    s.hear("/system/power", { power: "ON" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(asks()).toBe(1);
+    await vi.advanceTimersByTimeAsync(7500);
+    expect(asks()).toBe(2);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(asks()).toBe(2);
   });
 });

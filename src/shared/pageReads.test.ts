@@ -63,7 +63,7 @@ describe("a page read's arguments", () => {
     expect(pageReadArgsOk("newReleases", ["popular"])).toBe(true);
     expect(pageReadArgsOk("newReleases", [null])).toBe(true);
     expect(pageReadArgsOk("newReleases", ["mine"])).toBe(false);
-    expect(pageReadArgsOk("newReleases", ["all", "year"])).toBe(true);
+    expect(pageReadArgsOk("newReleases", ["library", "year"])).toBe(true);
     expect(pageReadArgsOk("popularReleases", ["half"])).toBe(true);
     expect(pageReadArgsOk("popularReleases", ["decade"])).toBe(false);
   });
@@ -79,6 +79,7 @@ describe("a page read's arguments", () => {
     expect([...PAGE_READS].sort()).toEqual(
       [
         "albumArt",
+        "albumArtHeld",
         "albumCredits",
         "albumDiscArt",
         "albumDrMap",
@@ -88,6 +89,7 @@ describe("a page read's arguments", () => {
         "albumSingles",
         "albumVersions",
         "albumsOfPeople",
+        "streamingPlaces",
         "artistAlbums",
         "artistBackdrop",
         "artistChoices",
@@ -132,6 +134,7 @@ describe("a page read's arguments", () => {
     );
     expect([...PAGE_READS_HELD].sort()).toEqual(
       [
+        "albumArtHeld",
         "albumCredits",
         "albumDrMap",
         "albumPlaces",

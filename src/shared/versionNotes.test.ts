@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editionless, isVersionNote, withoutClosingNote } from "./versionNotes";
+import { editionless, filedTitle, isVersionNote, withoutClosingNote } from "./versionNotes";
 
 describe("a version's note, the whole of it", () => {
   it("is what a service writes after a song's dash", () => {
@@ -48,8 +48,20 @@ describe("editionless: a title as a heard-elsewhere line meets the library", () 
     for (const [title, key] of cases) expect(editionless(title), title).toBe(key);
   });
 
+  it("drops the guests, whom a service names in the title and a file often doesn't", () => {
+    expect(editionless("Song (feat. Guest & Other)")).toBe("song");
+    expect(editionless("Song - feat. Guest")).toBe("song");
+  });
+
+  it("is one key for a name's accents written whole or apart", () => {
+    expect(editionless("Jóga".normalize("NFD"))).toBe(editionless("Jóga".normalize("NFC")));
+  });
+
+  it("never empties a title that is all note", () => {
+    expect(editionless("(Live)")).toBe("(live)");
+  });
+
   it("keeps brackets that are not an edition, and edition words inside a title", () => {
-    expect(editionless("Song (feat. Guest)")).toBe("song (feat. guest)");
     expect(editionless("Song (Take 2)")).toBe("song (take 2)");
     expect(editionless("Live and Let Die")).toBe("live and let die");
   });
@@ -58,6 +70,42 @@ describe("editionless: a title as a heard-elsewhere line meets the library", () 
     expect(editionless("Song - Live and Local")).toBe("song - live and local");
     expect(editionless("Suite - Part 2 - Remastered")).toBe("suite - part 2");
     expect(editionless("Live - Song")).toBe("live - song");
+  });
+});
+
+describe("a song by the name it is filed under", () => {
+  it("loses the notes that leave it the same performance, after a dash or in brackets", () => {
+    for (const title of [
+      "Song - Remastered 2009",
+      "Song - 2009 Remaster",
+      "Song (Remastered 2009)",
+      "Song - 2020 Digital Master",
+      "Song - Single Version; 2017 Remaster",
+      "Song - Mono / Remastered",
+      "Song - Radio Edit",
+      'Song - 12" Version',
+      "Song - Bonus Track",
+      'Song - From "The Film"',
+      "Song (feat. Guest & Other)",
+      "Song (feat. Guest) - Radio Edit",
+    ])
+      expect(filedTitle(title), title).toBe("Song");
+    expect(filedTitle("Running (A Deal) - 2018 Remaster")).toBe("Running (A Deal)");
+  });
+
+  it("keeps another recording's note, and a name's own dash or brackets", () => {
+    for (const title of [
+      "Song - Live at the Hall",
+      "Song (Live)",
+      "Song - Acoustic",
+      "Song - Somebody's Remix",
+      "Song - Demo",
+      "Suite - Part 2",
+      "Black / White",
+      "(Remastered)",
+      "Remastered",
+    ])
+      expect(filedTitle(title), title).toBe(title);
   });
 });
 

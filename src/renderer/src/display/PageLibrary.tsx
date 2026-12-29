@@ -12,6 +12,7 @@ import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { fromNode } from "@/lib/mediaRef";
 import { useAlbumPools } from "@/hooks/useIndexPools";
+import { PageAwayLine } from "@/components/library/LibraryAway";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
 import { FilterInput } from "@/components/controls/FilterInput";
@@ -455,6 +456,9 @@ export function PageLibrary(): React.JSX.Element {
         >
           Updating your library
         </div>
+      )}
+      {tab !== "releases" && pools != null && (
+        <PageAwayLine shelves={pools} className="pl-[var(--sheet-side)] pr-8 max-sm:pr-4" />
       )}
       {/* what the view holds, in the wide panel (a phone's whole screen) */}
       <SheetPanel wide attrs={{ "data-page-library-panel": "" }}>

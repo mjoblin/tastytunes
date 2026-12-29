@@ -4,7 +4,8 @@
 
 import type { ZonePlayState } from "../smoip";
 import { contentRowsHash, isRadioMetadata, playingStationName, radioTrackTitle } from "../smoip";
-import type { MediaItemAction, MediaNode } from "./media";
+import { saidArtistOn, trackArtists, type MediaItemAction, type MediaNode } from "./media";
+import type { AppSettings } from "./settings";
 import { type CopyFacts, artAddress, artHostOf, contradicts, copiesOf, nodeFacts } from "./copies";
 import { nameKey } from "@shared/keys";
 
@@ -119,13 +120,15 @@ export type Favorite = FavoriteStation | FavoriteMedia;
 /**
  * WHETHER A FAVORITE IS WHAT PLAYS (the Favorites screen's rule, 0.18.0 one home for a second
  * screen's Favorites too): a station by the playing station's name (playingStationName); an album
- * by the playing track's album, a track by its title, each with the artist where both know it, and
- * only while the queue is what plays (`queueAudible`, the media player the active source).
+ * by the playing track's album, a track by its title, each with the artist where both know it (any
+ * name the library has the song under: creditedTo), and only while the queue is what plays
+ * (`queueAudible`, the media player the active source).
  */
 export function favoriteIsPlaying(
   f: Favorite,
   playState: ZonePlayState | null,
   queueAudible: boolean,
+  copiesOf: SongCopies = NO_COPIES,
 ): boolean {
   if (f.kind === "station") {
     const station = playingStationName(playState);
@@ -133,9 +136,46 @@ export function favoriteIsPlaying(
   }
   const md = playState?.metadata;
   if (!queueAudible || md == null) return false;
-  const artistAgrees = f.artist == null || md.artist == null || md.artist === f.artist;
-  return (f.kind === "album" ? md.album === f.title : md.title === f.title) && artistAgrees;
+  if ((f.kind === "album" ? md.album : md.title) !== f.title) return false;
+  if (f.artist == null || md.artist == null) return true;
+  const { title, artist, album } = md;
+  return creditedTo(f.artist, artist, () =>
+    title ? copiesOf({ kind: "track", title, artist, album: album ?? null }) : [],
+  );
 }
+
+/** The library's copies of a song or an album by its content (heartPeersFrom). */
+export type SongCopies = (
+  item: Pick<FavoriteMedia, "kind" | "title" | "artist" | "album">,
+) => readonly MediaNode[];
+const NO_COPIES: SongCopies = () => [];
+
+/** Whether two names credit one song: the same name, or both on a copy of it in the library. A song
+ *  saved from the library has its performer, and the streamer may say the album's artist for it
+ *  ("Various Artists" on a compilation). */
+const creditedTo = (a: string, b: string, copies: () => readonly MediaNode[]): boolean =>
+  nameKey(a) === nameKey(b) || copies().some((n) => saidArtistOn(a, n) && saidArtistOn(b, n));
+
+/** Every name a track goes by, as keys: `own`, and what the library's copies of it say (each
+ *  performer, and the album's artist). */
+const namesOf = (own: string | null, copies: readonly Credited[]): string[] => [
+  ...new Set(
+    [own, ...copies.flatMap((n) => [n.artist, ...trackArtists(n), n.albumArtist])].flatMap(
+      (a, i) => (a || i === 0 ? [nameKey(a)] : []),
+    ),
+  ),
+];
+type Credited = Pick<MediaNode, "artist" | "artists" | "albumArtist">;
+
+/** Whether a favorite and a track may be one song by its title and album, whoever each says made it:
+ *  which it is takes the library (heartOf). */
+export const mayBeSong = (
+  f: Favorite,
+  t: Pick<FavoriteMedia, "title" | "album">,
+): f is FavoriteMedia =>
+  f.kind === "track" &&
+  nameKey(f.title) === nameKey(t.title) &&
+  nameKey(f.album) === nameKey(t.album);
 
 /** The content a favorite is of, with no copy: what two copies of one album share. Stations key
  *  on the URL; media on lowercased content fields, without the server. */
@@ -211,10 +251,61 @@ export function favoriteMatchesNode(fav: FavoriteMedia, n: MediaNode): boolean {
   const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
     nameKey(a) === nameKey(b);
   if (!same(fav.title, n.title)) return false;
-  if (fav.artist != null && n.artist != null && !same(fav.artist, n.artist)) return false;
+  if (fav.artist != null && n.artist != null && !saidArtistOn(fav.artist, n)) return false;
   if (fav.kind === "album") return n.isContainer && n.upnpClass.includes("musicAlbum");
   if (fav.album != null && n.album != null && !same(fav.album, n.album)) return false;
   return !n.isContainer;
+}
+
+/** What a favorite in no library says for itself, wherever favorites are listed. */
+export const NOT_IN_LIBRARY = "Not in your library";
+
+/**
+ * THE FAVORITES NO LIBRARY HOLDS (0.20.0), by their keys (favoriteKey): a song hearted as it came
+ * over AirPlay or from a streaming service, or one since taken out of the library, which a play can't
+ * find. Held is what a play finds it by: its own item, or its content (favoriteMatchesNode).
+ *
+ * NULL WHILE THAT ISN'T KNOWN: every library there is (`libraries`) has to be among the pools, or
+ * the one not read yet may be the one that has it. And nothing is said of a favorite whose own
+ * library isn't among them: that library is away, which says nothing of what is in it.
+ */
+export function favoritesOutside(
+  favorites: readonly Favorite[],
+  pools: ReadonlyArray<{
+    udn: string;
+    albums: readonly MediaNode[];
+    tracks: readonly MediaNode[];
+  }>,
+  libraries: ReadonlyArray<{ udn: string }>,
+): ReadonlySet<string> | null {
+  const read = new Set(pools.map((g) => g.udn));
+  if (libraries.length === 0 || libraries.some((l) => !read.has(l.udn))) return null;
+  // the favorites still to be found, by title: a library is gone through once, whatever their number
+  const lost = new Map<string, FavoriteMedia[]>();
+  for (const f of favorites) {
+    if (f.kind === "station" || (f.serverUdn && !read.has(f.serverUdn))) continue;
+    const k = `${f.kind}:${nameKey(f.title)}`;
+    lost.set(k, [...(lost.get(k) ?? []), f]);
+  }
+  const ids = new Map<string, FavoriteMedia>();
+  for (const f of [...lost.values()].flat())
+    if (f.serverUdn && f.objectId) ids.set(`${f.serverUdn}|${f.objectId}`, f);
+  const held = new Set<FavoriteMedia>();
+  for (const g of pools) {
+    const look = (kind: "album" | "track", nodes: readonly MediaNode[]): void => {
+      for (const n of nodes) {
+        const own = ids.get(`${g.udn}|${n.id}`);
+        if (own) held.add(own);
+        for (const f of lost.get(`${kind}:${nameKey(n.title)}`) ?? [])
+          if (!held.has(f) && favoriteMatchesNode(f, n)) held.add(f);
+      }
+    };
+    if (lost.size > 0) {
+      look("album", g.albums);
+      look("track", g.tracks);
+    }
+  }
+  return new Set([...lost.values()].flat().flatMap((f) => (held.has(f) ? [] : [favoriteKey(f)])));
 }
 
 /** What may be done with a media favorite once it is found: played (an album from its first track,
@@ -242,24 +333,28 @@ export function queuedFavorite<
   fav: Pick<FavoriteMedia, "title" | "artist" | "album">,
   items: readonly T[],
   playId: number | null,
+  copiesOf: SongCopies = NO_COPIES,
 ): T | null {
-  const eq = (a: string | null | undefined, b: string | null | undefined): boolean =>
-    a == null || b == null || a === b;
+  const by = (said: string | null | undefined): boolean =>
+    fav.artist == null ||
+    said == null ||
+    creditedTo(fav.artist, said, () => copiesOf({ ...fav, kind: "track" }));
   const copies = items.filter(
     (i) =>
       i.metadata?.title === fav.title &&
-      eq(fav.artist, i.metadata?.artist) &&
-      eq(fav.album, i.metadata?.album),
+      (fav.album == null || i.metadata?.album == null || i.metadata.album === fav.album) &&
+      by(i.metadata?.artist),
   );
   const at = items.findIndex((i) => i.id === playId);
   return copies.find((c) => items.indexOf(c) >= at) ?? copies[0] ?? null;
 }
 
 /** The library's albums and tracks by favorite content key, made on the first ask: the other
- *  copies a heart is told apart from (heartOf). */
+ *  copies a heart is told apart from (heartOf). A track is there under every name it goes by
+ *  (namesOf), as the streamer may say any of them. */
 export function heartPeersFrom(
   pools: ReadonlyArray<{ albums: readonly MediaNode[]; tracks: readonly MediaNode[] }>,
-): (item: Pick<FavoriteMedia, "kind" | "title" | "artist" | "album">) => readonly MediaNode[] {
+): SongCopies {
   let byKey: Map<string, MediaNode[]> | null = null;
   return (item) => {
     if (!byKey) {
@@ -271,7 +366,9 @@ export function heartPeersFrom(
       };
       for (const g of pools) {
         for (const a of g.albums) add(favoriteContentKey({ ...a, kind: "album", album: null }), a);
-        for (const t of g.tracks) add(favoriteContentKey({ ...t, kind: "track" }), t);
+        for (const t of g.tracks)
+          for (const artist of namesOf(t.artist, [t]))
+            add(favoriteContentKey({ kind: "track", title: t.title, artist, album: t.album }), t);
       }
     }
     return byKey.get(favoriteContentKey(item)) ?? [];
@@ -302,14 +399,22 @@ function byContent(favorites: readonly Favorite[]): Map<string, FavoriteMedia[]>
  * dropped). With no other copy known (the library not read here), a favorite of the same content
  * counts unless its facts contradict this copy's (another server, another length). A heart whose
  * copy has left the library lights every copy rather than none (copiesOf sets its facts aside).
+ *
+ * THE SAME CONTENT IS THE SAME SONG WHOEVER IS SAID TO MAKE IT (0.20.0): one of a compilation
+ * hearted in the Library was hollow in the queue and as it played, where the streamer says "Various
+ * Artists" for its performer, and a press there made a second favorite of it.
  */
 export function heartOf(
   item: HeartItem,
   favorites: readonly Favorite[],
-  peers: ReadonlyArray<Pick<MediaNode, "artUrl" | "durationSecs" | "format" | "serverUdn">> = [],
+  peers: ReadonlyArray<
+    Pick<MediaNode, "artUrl" | "durationSecs" | "format" | "serverUdn"> & Credited
+  > = [],
 ): FavoriteMedia | null {
-  const same = byContent(favorites).get(favoriteContentKey(item));
-  if (!same) return null;
+  const held = byContent(favorites);
+  const names = item.kind === "track" ? namesOf(item.artist, peers) : [item.artist];
+  const same = names.flatMap((artist) => held.get(favoriteContentKey({ ...item, artist })) ?? []);
+  if (same.length === 0) return null;
   const mine = heartFacts(item);
   const isMine = (f: CopyFacts): boolean =>
     f.server != null &&
@@ -501,4 +606,24 @@ export function withoutAppended(
  */
 export function playlistTotalSecs(p: Playlist): number {
   return p.items.reduce((n, i) => n + (i.durationSecs ?? 0), 0);
+}
+
+/** THE PLAYLISTS IN THE ORDER CHOSEN on the Playlists screen: that screen's, the menu bar panel's and
+ *  a second screen's, which had listed the last changed first whatever was chosen (0.20.0). */
+export function playlistsInOrder(
+  playlists: readonly Playlist[],
+  sort: AppSettings["playlistsSort"],
+  reversed: boolean,
+): Playlist[] {
+  const by: Record<AppSettings["playlistsSort"], (a: Playlist, b: Playlist) => number> = {
+    updated: (a, b) => b.updatedAt - a.updatedAt,
+    created: (a, b) => b.createdAt - a.createdAt,
+    // never-played sorts last rather than pretending to be oldest
+    played: (a, b) => (b.lastPlayedAt ?? 0) - (a.lastPlayedAt ?? 0),
+    name: (a, b) => a.name.localeCompare(b.name),
+    length: (a, b) => playlistTotalSecs(b) - playlistTotalSecs(a),
+  };
+  // an order this version doesn't have (a later one's settings) is the usual one
+  const sorted = [...playlists].sort(by[sort] ?? by.updated);
+  return reversed ? sorted.reverse() : sorted;
 }

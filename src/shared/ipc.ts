@@ -36,6 +36,7 @@ import type {
   ZonePosition,
   ZoneState,
 } from "./smoip";
+import type { StreamingPlace, StreamingSubject } from "./streaming";
 import type { DisplayScreens } from "./displayControl";
 import type {
   BackupOpened,
@@ -439,7 +440,18 @@ export interface TastyTunesApi {
   /** Cover Art Archive fallback for an album the server has no art for (null when off or unknown). */
   /** An album's cover from another library or the Cover Art Archive; `failed`, the album's own
    *  address that failed, is never offered back. */
-  albumArt(artist: string, album: string, failed?: string | null): Promise<string | null>;
+  albumArt(
+    artist: string,
+    album: string,
+    failed?: string | null,
+  ): Promise<string | NotesUnanswered | null>;
+  /** The same from what the app holds, asking no service: another library's, or what the archive
+   *  answered before (NotesUnanswered: it must be asked, with albumArt). */
+  albumArtHeld(
+    artist: string,
+    album: string,
+    failed?: string | null,
+  ): Promise<string | NotesUnanswered | null>;
   /** A radio song's own cover, the station having announced it as artist and song: null when
    *  either switch is off, nothing matched strictly, or there is no cover (lookups/radioCover). */
   radioCover(artist: string, song: string): Promise<string | null>;
@@ -563,6 +575,8 @@ export interface TastyTunesApi {
   artistChoices(): Promise<Record<string, ChosenPicture>>;
   /** Choose an artist's picture, or clear the choice (null): the default picture comes back. */
   setArtistChoice(name: string, choice: ArtistChoice | null): Promise<boolean>;
+  /** The last choice made or cleared for an artist this session taken back, for the one before it. */
+  takeArtistChoiceBack(name: string): Promise<boolean>;
   /** The images in an artist's Wikipedia article that may be chosen, each with its full size and
    *  file page where Wikipedia says (with the artist lookups on; cached; empty when the article
    *  has none or the artist has no article). */
@@ -632,8 +646,11 @@ export interface TastyTunesApi {
   /** An album the library doesn't have, by its MusicBrainz release group (Liner Notes);
    *  NotesUnanswered when MusicBrainz didn't answer. */
   albumOfGroup(group: string): Promise<AlbumOfGroup | NotesUnanswered | null>;
+  /** Where an album, an artist or a track is on the four streaming services (shared/streaming): its
+   *  page where MusicBrainz links one, else the service's search. Always the four. */
+  streamingPlaces(subject: StreamingSubject): Promise<StreamingPlace[]>;
   /** The albums and EPs just out and on their way (0.19.0, the Library's New releases) by the
-   *  artists played most, by every artist played or in the library, or by the most popular ones;
+   *  artists played most, by the ones the library has albums by, or by the most popular ones;
    *  null leaves it to main, which picks the ones that suit. The ones out reach back `span`, 30
    *  days unsaid. Null with New releases off, NotesUnanswered when ListenBrainz didn't answer. */
   newReleases(
@@ -949,6 +966,7 @@ export interface TastyTunesApi {
 export const IPC = {
   getSnapshot: "tt:getSnapshot",
   albumArt: "tt:albumArt",
+  albumArtHeld: "tt:albumArtHeld",
   radioCover: "tt:radioCover",
   discover: "tt:discover",
   connect: "tt:connect",
@@ -996,6 +1014,7 @@ export const IPC = {
   artistFacts: "tt:artistFacts",
   artistChoices: "tt:artistChoices",
   setArtistChoice: "tt:setArtistChoice",
+  takeArtistChoiceBack: "tt:takeArtistChoiceBack",
   artistImages: "tt:artistImages",
   artistCommons: "tt:artistCommons",
   pickArtistPictureFile: "tt:pickArtistPictureFile",
@@ -1013,6 +1032,7 @@ export const IPC = {
   artistInfluences: "tt:artistInfluences",
   soundsLike: "tt:soundsLike",
   albumOfGroup: "tt:albumOfGroup",
+  streamingPlaces: "tt:streamingPlaces",
   artistAlbums: "tt:artistAlbums",
   newReleases: "tt:newReleases",
   popularReleases: "tt:popularReleases",

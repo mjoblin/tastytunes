@@ -1,5 +1,6 @@
 import {
   albumTally,
+  isVariousArtists,
   nameSortKey,
   playKey,
   REDISCOVER_QUIET_DAYS,
@@ -45,8 +46,6 @@ export const UNFINISHED_QUIET_DAYS = 7;
 const UNFINISHED_MIN_TRACKS = 4;
 /** More from artists you play: this many of your most-played artists. */
 const TOP_ARTISTS = 12;
-
-const VARIOUS = /^various( artists)?$/;
 
 export function shelvesFor(
   pools: readonly MediaIndexPools[],
@@ -110,7 +109,7 @@ export function shelvesFor(
   const artistPlays = new Map<string, number>();
   for (const r of rows) {
     const a = nameKey(r.album.artist);
-    if (r.plays > 0 && a && !VARIOUS.test(a))
+    if (r.plays > 0 && a && !isVariousArtists(a))
       artistPlays.set(a, (artistPlays.get(a) ?? 0) + r.plays);
   }
   const rank = new Map(

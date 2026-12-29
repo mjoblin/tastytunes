@@ -72,14 +72,17 @@ export function FilterInput({
         touch
           ? cx(
               "no-drag flex items-center gap-2 h-11 pl-4 rounded-full ring-1 transition-all min-w-0",
-              value ? "pr-0.5" : "pr-4",
+              value ? "pr-0" : "pr-4",
             )
           : "no-drag flex items-center gap-1.5 h-8 pl-2.5 pr-1.5 rounded-lg ring-1 transition-all min-w-0",
         fill && "w-full",
         value ? "ring-accent/50 bg-accentdim" : "ring-edge bg-panel/70 focus-within:ring-edge2",
       )}
     >
-      <Search size={touch ? 17 : 13} className={value ? "text-accent" : "text-faint"} />
+      <Search
+        size={touch ? 17 : 13}
+        className={cx("shrink-0", value ? "text-accent" : "text-faint")}
+      />
       {lead && (
         <>
           {lead}
@@ -148,7 +151,7 @@ export function FilterInput({
         className={cx(
           "rounded-full text-dim hover:text-ink hover:bg-veil2 motion-safe:active:scale-90 transition-all",
           touch
-            ? cx("h-10 w-10 place-items-center", value ? "grid" : "hidden")
+            ? cx("h-11 w-11 shrink-0 place-items-center", value ? "grid" : "hidden")
             : cx("p-1", !value && "invisible pointer-events-none"),
         )}
       >

@@ -8,6 +8,19 @@ describe("a name's letter", () => {
     expect(letterOf("2 Many DJs")).toBe("#");
   });
 
+  it("files an accented letter under the plain one, and another alphabet's under #", () => {
+    for (const [name, letter] of [
+      ["Ólafur Arnalds", "O"],
+      ["Édith Piaf", "E"],
+      ["E\u0301dith Piaf", "E"],
+      ["Ænima", "A"],
+      ["Кино", "#"],
+      ["嵐", "#"],
+      ["", "#"],
+    ])
+      expect(letterOf(name), name).toBe(letter);
+  });
+
   it("files a title under its own first letter, as titles are ordered", () => {
     expect(titleLetterOf("The Wall")).toBe("T");
     expect(titleLetterOf("99 Luftballons")).toBe("#");

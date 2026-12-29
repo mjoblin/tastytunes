@@ -1,6 +1,7 @@
 import type { KnownDevice } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { undoable } from "@/lib/undoStep";
 
 /**
  * Forget a remembered streamer — Bluetooth semantics, one home for the rule
@@ -26,8 +27,9 @@ export function lastSeenLabel(at: number): string {
 }
 
 export function forgetDevice(dev: KnownDevice): void {
-  const { settings, connection, saveSettings, pushUndo, runUndo, showToast } = useStore.getState();
+  const { settings, connection, saveSettings } = useStore.getState();
   const prevKnown = settings.knownDevices;
+  const at = prevKnown.findIndex((d) => d.udn === dev.udn);
   const prevLast = settings.lastHost;
   const clearingLast = prevLast != null && dev.host === prevLast;
   void saveSettings({
@@ -39,15 +41,19 @@ export function forgetDevice(dev: KnownDevice): void {
       (connection.phase === "disconnected" && connection.reconnecting)) &&
     connection.host === dev.host;
   if (chasing) void tt.disconnect();
-  const undoId = pushUndo(`Forget “${dev.friendlyName}”`, () => {
-    void useStore.getState().saveSettings({
-      knownDevices: prevKnown,
-      ...(clearingLast ? { lastHost: prevLast } : {}),
-    });
-  });
-  showToast({
-    kind: "success",
-    text: `Forgot “${dev.friendlyName}”`,
-    action: { label: "Undo", undo: () => runUndo(undoId) },
-  });
+  undoable(
+    `Forget “${dev.friendlyName}”`,
+    () => {
+      // back among the ones known now: the list as it was would lose one found or renamed since, and
+      // a streamer chosen since is the last one
+      const { knownDevices, lastHost } = useStore.getState().settings;
+      void useStore.getState().saveSettings({
+        ...(knownDevices.some((d) => d.udn === dev.udn)
+          ? {}
+          : { knownDevices: knownDevices.toSpliced(Math.max(at, 0), 0, prevKnown[at] ?? dev) }),
+        ...(clearingLast && lastHost == null ? { lastHost: prevLast } : {}),
+      });
+    },
+    { said: `Forgot “${dev.friendlyName}”` },
+  );
 }

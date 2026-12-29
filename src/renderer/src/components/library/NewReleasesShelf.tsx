@@ -8,7 +8,6 @@ import {
   noneLine,
   openOnOutNow,
   useNewReleases,
-  usePlaysRead,
   useReleaseChoices,
 } from "@/lib/newReleases";
 
@@ -32,7 +31,6 @@ export function NewReleasesShelf({
     useStore((s) => s.settings.newReleasesBy),
     offered,
   );
-  const playsRead = usePlaysRead();
   const { value } = useNewReleases(by, "month");
   if (value === null) return null;
   const releases = value ? inRow(value) : [];
@@ -58,7 +56,7 @@ export function NewReleasesShelf({
         <ReleaseCardsAsked />
       ) : releases.length === 0 ? (
         // the choice made has none just now: the view, a click away, has the others
-        <div className="px-1 pt-2 text-[12.5px] text-faint">{noneLine(value.by, playsRead)}</div>
+        <div className="px-1 pt-2 text-[12.5px] text-faint">{noneLine(value.by)}</div>
       ) : (
         <ReleaseCards releases={releases} rows={1} group={null} label="New releases" />
       )}

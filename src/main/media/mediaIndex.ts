@@ -36,6 +36,7 @@ import {
   audioItemsOnly,
   dedupeAlbums,
   discsFromFileNames,
+  plainNumbers,
   emptyProfile,
   preferCopy,
   richer,
@@ -143,6 +144,10 @@ export const unlistedServers = (): string[] => {
   if (!last) return [];
   return [...new Set([...indexes.keys(), ...known.keys()])].filter((udn) => !last.has(udn));
 };
+/** The name of a library whose server is off the network, its index kept (its status's `gone`), or
+ *  null: what a play of its albums is told, rather than asked of a server that isn't there. */
+export const awayLibrary = (udn: string): string | null =>
+  status().find((x) => x.udn === udn && x.gone)?.serverName ?? null;
 const building = new Set<string>();
 /** The build under way per server, so a second asker waits for the same walk. */
 const inflight = new Map<string, Promise<void>>();
@@ -525,7 +530,7 @@ function reconcilePools(c: Crawled, serverName: string): Crawled {
   if (yf.filled > 0) note({ kind: "years-from-tracks", count: yf.filled });
   const fd = discsFromFileNames(c.tracks);
   if (fd.albums > 0) note({ kind: "discs-from-file-names", count: fd.albums });
-  return { ...c, albums: yf.albums, tracks: fd.tracks };
+  return { ...c, albums: yf.albums, tracks: plainNumbers(fd.tracks) };
 }
 
 /** A crawl that stopped partway while there is an index already: the index there was stands. */

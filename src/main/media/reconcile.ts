@@ -17,7 +17,7 @@
  * new, and add a rule — not a branch.
  */
 import type { MediaNode, MediaServerProfile } from "@shared/model";
-import { albumsWithOwnTracks, trackInAlbumOf } from "@shared/model";
+import { albumsWithOwnTracks, trackInAlbumOf, trackPosition } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { mostInOnePlace } from "@shared/trackOrder";
 
@@ -157,6 +157,28 @@ export function discsFromFileNames(tracks: MediaNode[]): { tracks: MediaNode[]; 
     return { ...rest, discNumber: fileDisc, discCount: discCountOf.get(key) };
   });
   return { tracks: out, albums };
+}
+
+/**
+ * POOL RULE plain-numbers (0.20.0): track 101 of a disc of more than a hundred (a long album, an
+ * audiobook) has the number Asset gives disc 1's track 1 (trackPosition), and was shown as a second
+ * track 1. A disc that has ninety or more of its tracks numbered under a hundred is counting
+ * straight through it, so a number past 100 there is the track's own.
+ */
+export function plainNumbers(tracks: MediaNode[]): MediaNode[] {
+  const packed = (t: MediaNode): boolean =>
+    t.trackNumber != null && trackPosition(t) !== t.trackNumber;
+  if (!tracks.some(packed)) return tracks;
+  // by its album artist where it names one; a compilation's tracks without one have each their own
+  const discOf = (t: MediaNode): string =>
+    [nameKey(t.album), nameKey(t.albumArtist), t.discNumber].join("|");
+  const under = new Map<string, Set<number>>();
+  for (const t of tracks)
+    if (t.trackNumber != null && t.trackNumber < 100)
+      under.set(discOf(t), (under.get(discOf(t)) ?? new Set()).add(t.trackNumber));
+  return tracks.map((t) =>
+    packed(t) && (under.get(discOf(t))?.size ?? 0) >= 90 ? { ...t, plainNumber: true } : t,
+  );
 }
 
 /**

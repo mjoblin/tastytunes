@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Disc3, UserRound } from "lucide-react";
 import type { FoundArtist, LibraryFound } from "@shared/libraryFind";
 import type { MediaNode } from "@shared/model";
@@ -28,8 +28,10 @@ const NOTHING: LibraryFound = { artists: [], albums: [], tracks: [] };
 export function LinerFind({ className }: { className?: string }): React.JSX.Element {
   const [typed, setTyped] = useState("");
   const [open, setOpen] = useState(false);
+  /** Return pressed on words whose answer wasn't in yet. */
+  const [entered, setEntered] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement | null>(null);
-  const found = useLibraryFound(typed);
+  const { found, of } = useLibraryFound(typed);
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
   // a press outside closes the list (the field keeps what was typed)
@@ -55,6 +57,15 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
       : tracks[0]
         ? { track: fromNode(tracks[0]) }
         : null;
+  // Return opens the first of what the words typed find, once that is known: a second screen's
+  // answer comes a moment after the letters, and what stands until then is the words before's
+  const enter = useEffectEvent(() => {
+    setEntered(null);
+    if (first) pick(first);
+  });
+  useEffect(() => {
+    if (entered && entered === of) enter();
+  }, [entered, of]);
   return (
     <div
       ref={wrap}
@@ -82,9 +93,10 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
         value={typed}
         onChange={(v) => {
           setTyped(v);
+          setEntered(null);
           setOpen(true);
         }}
-        onSubmit={() => first && pick(first)}
+        onSubmit={() => setEntered(typed.trim())}
         shown={0}
         total={0}
       />
@@ -98,11 +110,13 @@ export function LinerFind({ className }: { className?: string }): React.JSX.Elem
             // a screen's the field's own width (a phone's field wraps to the left, and a list
             // hung from its right edge ran off the screen); the window's under the field's right
             touch ? "inset-x-0" : "right-0 w-80",
+            // the library read in a moment says nothing of it
+            found == null && "late-in",
           )}
         >
           {!first ? (
             <div className="px-3 py-2.5 text-[13px] text-dim">
-              {found == null ? "Reading your library" : `Nothing in your library for “${typed}”.`}
+              {found == null ? "Reading your library" : `Nothing in your library for “${of}”.`}
             </div>
           ) : (
             <>

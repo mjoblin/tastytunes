@@ -9,6 +9,7 @@ import {
   type ReleasesSpan,
 } from "@shared/model";
 import { tt } from "@/api";
+import { heardFrom, whenBack } from "@/lib/backAgain";
 import type { SegmentedOption } from "@/components/controls/Segmented";
 import { COLLAPSED_ROWS, STEP_ROWS } from "@/components/controls/ShowMoreChip";
 import { missingAlbumHold } from "@/components/liner/missingHold";
@@ -33,14 +34,14 @@ const usePlaysRead = (): boolean =>
  *  artists and the popular ones; on a second screen not allowed them, the popular ones alone, the
  *  rest saying who is played here. */
 export function choicesOf(playsRead: boolean, page: boolean): ReleasesBy[] {
-  if (playsRead) return ["most", "all", "popular"];
-  return page ? ["popular"] : ["all", "popular"];
+  if (playsRead) return ["most", "library", "popular"];
+  return page ? ["popular"] : ["library", "popular"];
 }
 export const useReleaseChoices = (): ReleasesBy[] => choicesOf(usePlaysRead(), onDisplayPage());
 
 export const RELEASES_LABEL: Record<ReleasesBy, string> = {
   most: "Your most played",
-  all: "All your artists",
+  library: "Your library's artists",
   popular: "Popular",
 };
 /** How far back the ones out reach, on the control and in a line. */
@@ -54,25 +55,18 @@ const spanWords = (span: ReleasesSpan): string =>
   span === "year" ? "last year" : `last ${SPAN_LABEL[span]}`;
 
 /** Whose they are, as the line over them ends. */
-const whose = (by: ReleasesBy, playsRead: boolean): string =>
+const whose = (by: ReleasesBy): string =>
   by === "most"
     ? `by artists you've played ${MOST_PLAYED_FROM} or more times`
-    : by === "popular"
-      ? "by the artists ListenBrainz listeners play most"
-      : playsRead
-        ? "by artists you've played or have in your library"
-        : "by artists in your library";
+    : by === "library"
+      ? "by artists with albums in your library"
+      : "by the artists ListenBrainz listeners play most";
 
 /** The line under Out now: whose they are and in what order, else that there are none. */
-export const outNowLine = (
-  by: ReleasesBy,
-  playsRead: boolean,
-  span: ReleasesSpan,
-  some: boolean,
-): string =>
+export const outNowLine = (by: ReleasesBy, span: ReleasesSpan, some: boolean): string =>
   some
-    ? `Albums and EPs from the ${spanWords(span)}, ${whose(by, playsRead)}, newest first.`
-    : `No albums or EPs from the ${spanWords(span)} ${whose(by, playsRead)}.`;
+    ? `Albums and EPs from the ${spanWords(span)}, ${whose(by)}, newest first.`
+    : `No albums or EPs from the ${spanWords(span)} ${whose(by)}.`;
 /** What it says while they are asked for: past the last 30 days, a list that takes a while. */
 export const outNowAsked = (span: ReleasesSpan): string =>
   span === "month"
@@ -82,8 +76,7 @@ const OUT_NOW_FAILED = "ListenBrainz didn't answer.";
 const COMING_LINE = "Soonest first.";
 const COMING_NONE = "None announced yet.";
 /** What the front page's row says with none of either. */
-export const noneLine = (by: ReleasesBy, playsRead: boolean): string =>
-  `New albums and EPs ${whose(by, playsRead)} show up here.`;
+export const noneLine = (by: ReleasesBy): string => `New albums and EPs ${whose(by)} show up here.`;
 
 /** The view's two lists, one shown at a time. */
 export type ReleasesList = "out" | "coming";
@@ -125,7 +118,6 @@ export function listShown(
   list: ReleasesList,
   { value, near, unanswered }: Pick<ReleasesAnswer, "value" | "near" | "unanswered">,
   span: ReleasesSpan,
-  playsRead: boolean,
 ): { releases: readonly NewRelease[] | null; line: string; failed: boolean } {
   if (list === "coming") {
     const coming = (value ?? near)?.coming ?? null;
@@ -135,7 +127,7 @@ export function listShown(
   if (value)
     return {
       releases: value.out,
-      line: outNowLine(value.by, playsRead, span, value.out.length > 0),
+      line: outNowLine(value.by, span, value.out.length > 0),
       failed: false,
     };
   return {
@@ -199,7 +191,7 @@ export function useNewReleases(
   const on = useStore((s) => s.settings.newReleases);
   const playsRead = usePlaysRead();
   const popularOnly = onDisplayPage() && !playsRead;
-  // the plays read or not is part of the ask: "All your artists" without them is the library's
+  // the plays read or not is part of the ask: with none to read, main picks another list
   const whom = popularOnly ? "popular" : `${by ?? "any"}|${playsRead}`;
   const key = !on || !wanted ? null : `${whom}|${span}`;
   const [asked, setAsked] = useState(0);
@@ -207,8 +199,13 @@ export function useNewReleases(
   useEffect(() => {
     if (key == null) return;
     let current = true;
+    let leave = (): void => {};
     const settle = (failed: boolean): void => {
-      if (current) setGot({ key, failed });
+      if (!current) return;
+      setGot({ key, failed });
+      // what stands (nothing, or the last answer) stands until it is answered
+      if (failed) leave = whenBack("listenbrainz", () => setAsked((n) => n + 1));
+      else heardFrom("listenbrainz");
     };
     (popularOnly ? tt.popularReleases(span) : tt.newReleases(by, span)).then(
       (v) => {
@@ -222,6 +219,7 @@ export function useNewReleases(
     );
     return () => {
       current = false;
+      leave();
     };
   }, [key, asked, by, span, popularOnly, playsRead]);
   const value = key == null ? null : held.get(key);

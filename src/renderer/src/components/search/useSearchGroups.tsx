@@ -4,20 +4,22 @@
 import { useMemo } from "react";
 import { MoreHorizontal, Play } from "lucide-react";
 import type { Favorite, MediaItemAction, MediaNode, Playlist, RadioStation } from "@shared/model";
-import { favoriteKey, performerLine } from "@shared/model";
+import { favoriteKey, NOT_IN_LIBRARY, performerLine } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { PresetItem } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
 import { tt } from "@/api";
 import { useStore } from "@/store";
+import { KeptFact } from "@/components/media/KeptFact";
 import { MediaRow } from "@/components/media/MediaRow";
 import { StationRow } from "@/components/media/StationRow";
 import { RowAction } from "@/components/media/RowAction";
 import { RowHeart } from "@/components/media/RowHeart";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { changeFavorites, isFavorited, toggleFavorite } from "@/lib/favorites";
 import { activatePlaylist } from "@/lib/playlists";
 import { fromNode, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { playingStationName, stationMenuItems } from "@/lib/radio";
+import { useFavoritesOutside } from "@/hooks/useFavoritesOutside";
 import { useStationTuning } from "@/hooks/useStationTuning";
 import { useLitPresets } from "@/hooks/useLitPresets";
 import { menuAt } from "@/lib/menuAt";
@@ -33,6 +35,7 @@ export function useSearchGroups({
   favResults,
   radio,
   radioPending,
+  radioFailed,
   hidden,
   radioDirectory,
   playNode,
@@ -49,13 +52,14 @@ export function useSearchGroups({
   favResults: Favorite[];
   radio: RadioStation[] | null;
   radioPending: boolean;
+  radioFailed: boolean;
   hidden: Set<SearchCategoryId>;
   radioDirectory: boolean;
   playNode(node: MediaNode): void;
   queueNode(node: MediaNode, action: MediaItemAction): void;
   openFavorite(f: Favorite): void;
   openNodeMenu(node: MediaNode, e: React.MouseEvent): void;
-  openFavMenu(f: Favorite, e: React.MouseEvent): void;
+  openFavMenu(f: Favorite, e: React.MouseEvent, outside: boolean): void;
   setRowMenu(menu: SearchRowMenu | null): void;
 }): Array<SearchGroup<SearchRow>> {
   const favorites = useStore((s) => s.favorites);
@@ -73,6 +77,9 @@ export function useSearchGroups({
     const fav = refToFavorite(ref);
     return fav != null && isFavorited(fav, favorites);
   };
+
+  // a found favorite in no library can't be played: its row says so, as the Favorites screen's does
+  const outside = useFavoritesOutside(favResults);
 
   const favStationUrls = useMemo(
     () =>
@@ -220,33 +227,35 @@ export function useSearchGroups({
           <MediaRow
             title={f.kind === "station" ? f.name : f.title}
             subtitle={
-              f.kind === "station"
-                ? "Station"
-                : [f.artist, f.kind === "album" ? "Album" : f.album].filter(Boolean).join(FACT_SEP)
+              f.kind === "station" ? (
+                "Station"
+              ) : (
+                <KeptFact fact={outside(f) ? NOT_IN_LIBRARY : null}>
+                  {[f.artist, f.kind === "album" ? "Album" : f.album]
+                    .filter(Boolean)
+                    .join(FACT_SEP)}
+                </KeptFact>
+              )
             }
             artUrl={f.kind === "station" ? f.favicon : f.artUrl}
             kind={f.kind === "station" ? "station" : f.kind}
             badge={f.kind === "station" ? "Station" : f.kind === "album" ? "Album" : "Track"}
             duration={f.kind === "track" ? (f.durationSecs ?? null) : undefined}
-            dimmed={!connected}
+            dimmed={!connected || outside(f)}
             actions={
               <>
                 {f.kind !== "station" && (
                   <RowAction
                     icon={MoreHorizontal}
                     label="More actions"
-                    onClick={(e) => openFavMenu(f, e)}
+                    onClick={(e) => openFavMenu(f, e, outside(f))}
                   />
                 )}
-                <RowHeart
-                  favorited
-                  held={false}
-                  onHeart={() => void tt.favoriteRemove(favoriteKey(f))}
-                />
+                <RowHeart favorited held={false} onHeart={() => void changeFavorites([f], false)} />
               </>
             }
             onClick={() => openFavorite(f)}
-            onContextMenu={(e) => openFavMenu(f, e)}
+            onContextMenu={(e) => openFavMenu(f, e, outside(f))}
           />
         ),
       })),
@@ -262,9 +271,10 @@ export function useSearchGroups({
       ...SEARCH_CATEGORIES.radio,
       total: radio?.length ?? 0,
       pending: radioPending,
-      // Hidden and never asked: we don't KNOW the count, and printing 0 would
-      // claim we looked. The chip stays live so it can be switched back on.
-      unknown: hidden.has("radio") && radio === null,
+      // Hidden and never asked, or asked and not answered: we don't KNOW the count, and printing
+      // 0 would claim we looked. The chip stays live so it can be switched back on.
+      unknown: radioFailed || (hidden.has("radio") && radio === null),
+      failed: radioFailed,
       rows: (radio ?? []).map((st) => {
         const playing = radioPlayingName != null && nameKey(st.name) === radioPlayingName;
         const favorited = favStationUrls.has(st.url);

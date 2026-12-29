@@ -4,6 +4,14 @@ import { SettingRow } from "@/components/settings/SettingsKit";
 import { SecretKeyRow, type SecretKeySpec } from "@/components/settings/SecretKey";
 import { secretKept } from "@/lib/secretKept";
 
+interface Stored {
+  saved: boolean;
+  ends: string | null;
+  encrypted: boolean;
+}
+/** What the store said of each when last asked: what its row opens on, so nothing under it moves. */
+const lastStored = new Map<string, Stored>();
+
 /**
  * A PERSONAL KEY FOR A SERVICE LINER NOTES ASKS (0.18.0, lifted from the fanart.tv key's row as
  * Discogs's token joined it): the reader's own key or token (none of ours ships), checked with
@@ -26,15 +34,15 @@ export function ServiceKeyRow({
   /** The row's data attribute, for the suite ("data-fanart-row"). */
   row: `data-${string}`;
 }): React.JSX.Element {
-  const [stored, setStored] = useState<{
-    saved: boolean;
-    ends: string | null;
-    encrypted: boolean;
-  } | null>(null);
+  const [stored, setStored] = useState<Stored | null>(() => lastStored.get(spec.id) ?? null);
   const refresh = useCallback((): void => {
     void tt
       .secretsStatus()
-      .then((s) => setStored({ ...s[spec.id], encrypted: s.encrypted }))
+      .then((s) => {
+        const now = { ...s[spec.id], encrypted: s.encrypted };
+        lastStored.set(spec.id, now);
+        setStored(now);
+      })
       .catch(() => {});
   }, [spec.id]);
   useEffect(() => refresh(), [refresh]);

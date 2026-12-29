@@ -19,7 +19,7 @@ import { artSrc } from "@/lib/artSrc";
 import { wikiThumbAt } from "@shared/artUrl";
 import {
   coverOffers,
-  refreshArtistPicture,
+  usePhotoLookup,
   useArtistChoice,
   useArtistPictureAnswer,
 } from "@/lib/artistPictures";
@@ -42,7 +42,7 @@ import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
  * Its size is dragged from the corner, one size with the album header's (HeaderArt, 0.11.0);
  * a Wikipedia photo is asked for again at the size drawn (wikiThumbAt).
  * ONE PICTURE, NOT A STAND-IN AND THEN ANOTHER (album art showed first, then was replaced):
- * until main has answered and the photo lookup has (or LOOKUP_WAIT_MS has passed), the well
+ * until main has answered and the photo lookup has (or its wait has passed, usePhotoLookup), the well
  * waits with its line; then the best picture there is: a real server
  * picture, the photo, the server's own, a cover. A picture that fails shows the next one,
  * the cover behind it while it is retried. Once a name's picture has settled, a later answer
@@ -51,8 +51,6 @@ import { LinerNotesButton } from "@/components/liner/LinerNotesButton";
  * only for the window's map of chosen pictures: the picture's menu is where one is chosen
  * (ArtistPictureMenu).
  */
-/** How long the page waits for a photo lookup before it shows what it has. */
-const LOOKUP_WAIT_MS = 6000;
 
 export function ArtistHeader({
   name,
@@ -81,26 +79,14 @@ export function ArtistHeader({
   const { status, info } = useArtistAbout(name, true);
   const logo = useShownLogo(name);
   const photo = lookups ? (info?.image ?? null) : null;
-  // a slow lookup (MusicBrainz takes one request a second) stops being waited for
-  const [waitedOut, setWaitedOut] = useState<string | null>(null);
-  const looking = lookups && status === "loading";
-  useEffect(() => {
-    if (!looking) return;
-    const t = setTimeout(() => setWaitedOut(name), LOOKUP_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [looking, name]);
+  const awaited = usePhotoLookup(name, lookups && status === "loading", photo);
   const settled = useRef<string | null>(null);
   const pending =
     settled.current !== name &&
-    (chosen === undefined ||
-      (chosen == null && ((known === undefined && !photo) || (looking && waitedOut !== name))));
+    (chosen === undefined || (chosen == null && ((known === undefined && !photo) || awaited)));
   if (!pending) settled.current = name;
   const [failed, setFailed] = useState<{ name: string; urls: string[] }>({ name, urls: [] });
   const gaveUp = failed.name === name ? failed.urls : [];
-  // the lookup that brought the photo also taught main: the rows (and this page) ask again
-  useEffect(() => {
-    if (photo) refreshArtistPicture(name);
-  }, [photo, name]);
   const [facts, setFacts] = useState<{ of: string; albums: number; tracks: number } | null>(null);
   useEffect(() => {
     let live = true;

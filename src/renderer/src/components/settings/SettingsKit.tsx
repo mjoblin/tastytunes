@@ -101,6 +101,7 @@ export function NumberField({
   allowEmpty,
   placeholder,
   widthClass,
+  disabled,
   onCommit,
 }: {
   value: number | null;
@@ -109,6 +110,7 @@ export function NumberField({
   allowEmpty?: boolean;
   placeholder?: string;
   widthClass: string;
+  disabled?: boolean;
   onCommit(next: number | null): void;
 }): React.JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
@@ -131,6 +133,7 @@ export function NumberField({
       min={min}
       max={max}
       value={draft ?? value ?? ""}
+      disabled={disabled}
       placeholder={placeholder}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
@@ -138,7 +141,7 @@ export function NumberField({
         if (e.key === "Enter") (e.target as HTMLInputElement).blur();
         else if (e.key === "Escape") setDraft(null);
       }}
-      className={cx(widthClass, "px-3 py-1.5 text-[13px] font-mono")}
+      className={cx(widthClass, "px-3 py-1.5 text-[13px] font-mono disabled:opacity-40")}
     />
   );
 }
@@ -161,8 +164,9 @@ export function SettingRow({
   children: React.ReactNode;
 }): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between gap-6">
-      <div>
+    // in the narrowest window the control goes under the words, never past the card's edge
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+      <div className="min-w-0 flex-1 basis-52">
         <div className="text-[13.5px]">{label}</div>
         <div className="text-[11.5px] text-faint max-w-sm">{hint}</div>
       </div>
@@ -198,6 +202,21 @@ export function Toggle({
       </div>
       <Switch checked={checked} onChange={onChange} disabled={disabled} />
     </label>
+  );
+}
+
+/** Rows set in under the one they belong to: the rail beside them, the look's one home. */
+export function SetIn({
+  children,
+  gap = "space-y-3",
+}: {
+  children: React.ReactNode;
+  gap?: string;
+}): React.JSX.Element {
+  return (
+    <div data-set-in className={cx("pl-4 ml-1 border-l-2 border-edge/50", gap)}>
+      {children}
+    </div>
   );
 }
 

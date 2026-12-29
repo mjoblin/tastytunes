@@ -12,7 +12,8 @@
 import type { LyricsQuery, LyricsResult } from "@shared/model";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { DiskCache } from "./diskCache";
-import { songVerdict } from "./lyricsMatch";
+import { filedTitle } from "@shared/versionNotes";
+import { songVerdict, type SongVerdict } from "./lyricsMatch";
 import { standingIn } from "./missLife";
 
 // TASTYTUNES_LYRICS_URL lets test harnesses point lookups at a local server.
@@ -114,18 +115,32 @@ async function lookUp(
   const wantUpgrade = rec != null && !rec.syncedLyrics && !rec.instrumental;
   let upgradeIncomplete = false;
   if (!rec || wantUpgrade) {
-    const search = new URLSearchParams({ artist_name: q.artist, track_name: q.title });
-    const listGot = await getJson(`${BASE}/search?${search.toString()}`);
+    const search = (title: string): ReturnType<typeof getJson> => {
+      const asked = new URLSearchParams({ artist_name: q.artist, track_name: title });
+      return getJson(`${BASE}/search?${asked.toString()}`);
+    };
+    // the search matches words, so its list holds other songs too: only the song asked for
+    // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
+    const verdict = (c: ApiRecord): SongVerdict =>
+      songVerdict(q, { title: c.trackName, artist: c.artistName });
+    let listGot = await search(q.title);
+    // every word has to be there, so a title with a remaster's note can find nothing for a song
+    // that is on record by its name alone
+    const filed = filedTitle(q.title);
+    if (
+      filed !== q.title &&
+      rec == null &&
+      listGot.kind === "ok" &&
+      !(listGot.body as ApiRecord[]).some((c) => verdict(c) != null)
+    )
+      listGot = await search(filed);
     if (listGot.kind !== "ok") {
       // search has no 404 shape — anything non-ok is a failure to ask
       if (rec) upgradeIncomplete = true;
       else definitive = false;
     } else {
-      // the search matches words, so its list holds other songs too: only the song asked for
-      // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
       const list = listGot.body as ApiRecord[];
-      const named = (as: "same" | "perhaps"): ApiRecord[] =>
-        list.filter((c) => songVerdict(q, { title: c.trackName, artist: c.artistName }) === as);
+      const named = (as: "same" | "perhaps"): ApiRecord[] => list.filter((c) => verdict(c) === as);
       const delta = (c: ApiRecord): number =>
         q.duration == null ? 0 : Math.abs((c.duration ?? Infinity) - q.duration);
       const near = (from: ApiRecord[]): ApiRecord[] =>

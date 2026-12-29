@@ -26,13 +26,16 @@ import {
   favoriteIsPlaying,
   albumStart,
   favoriteKey,
+  playlistsInOrder,
   playlistTotalSecs,
   nodeFavorite,
   playingFacts,
   queuedFavorite,
   type AppSettings,
   type Favorite,
+  type FavoriteMedia,
   type RadioStation,
+  playKey,
 } from "@shared/model";
 import {
   activeSourceId,
@@ -41,6 +44,7 @@ import {
   isPreAmpMode,
   nextRepeatMode,
   repeatModeOf,
+  type QueueListItem,
 } from "@shared/smoip";
 import { commandForMedia, transportAbilities } from "@shared/transport";
 import { jsonFileStore } from "../data/jsonStore";
@@ -65,14 +69,18 @@ import {
   broadcastDisplayStatus,
 } from "./broadcast";
 import { readKeptArt } from "../lookups/keptArt";
+import type { EntryLike } from "@shared/playingEntry";
+import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
-import { poolsKept } from "../media/mediaIndex";
+import { awayLibrary, poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
 import { playAlbum } from "../media/albumPlay";
 import {
   carriedHeart,
+  favoritesLost,
+  libraryCopies,
   libraryHearts,
   libraryNode,
   madeNow,
@@ -156,6 +164,11 @@ const playingQueueId = (): number | null => {
   return s.queue?.play_id ?? s.playState?.queue_id ?? null;
 };
 
+/** Who a queue's track is by, where the streamer stores a compilation's under its album artist: the
+ *  window's own rule (shared/queuePerformer), over the libraries a screen is answered from. */
+const performerOf = (md: EntryLike | null | undefined): string | null =>
+  performerFor(md, trackIndexFor(poolsKept()));
+
 /** The next track by name, when the queue is what plays and knows it (not shuffled, not the last). */
 function nextInQueue(): DisplayControl["next"] {
   const s = deviceManager.streamerNow;
@@ -165,17 +178,17 @@ function nextInQueue(): DisplayControl["next"] {
   const at = playingQueueId();
   const i = at == null ? -1 : items.findIndex((it) => it.id === at);
   const md = i >= 0 ? items[i + 1]?.metadata : null;
-  return md?.title ? { title: md.title, artist: md.artist ?? null } : null;
+  return md?.title ? { title: md.title, artist: performerOf(md) ?? md.artist ?? null } : null;
 }
 
-/** The queue's shuffle and repeat while the queue is what plays: as the streamer has them, and
- *  whether its source offers each (the window's own rule, shared/transport). */
+/** Shuffle and repeat as the streamer has them, and whether what plays offers each: the window's own
+ *  rule (shared/transport), so a disc has them here as it does there. */
 function modesHere(): DisplayControl["modes"] {
-  if (!queueAudible()) return null;
   const v = deviceManager.streamerNow;
   const can = transportAbilities(v.nowPlaying?.controls, v.playState?.metadata?.duration ?? null);
   if (!can.canShuffle && !can.canRepeat) return null;
   return {
+    queue: queueAudible(),
     shuffle: v.playState?.mode_shuffle === "all",
     repeat: repeatModeOf(v.playState),
     canShuffle: can.canShuffle,
@@ -188,7 +201,7 @@ function queueHere(): DisplayControl["queue"] {
   const items = deviceManager.streamerNow.queue?.items ?? [];
   if (items.length === 0) return null;
   // parked while another source plays: the window's Queue shows it so, and a row plays from there
-  return queueWindow(items, playingQueueId(), queueAudible());
+  return queueWindow(items, playingQueueId(), queueAudible(), performerOf);
 }
 
 /** The presets, each lit by the window's own rule (shared/litPresets, as main reads it). */
@@ -219,10 +232,11 @@ function streamerOn(): boolean {
   );
 }
 
-/** The app's playlists, as the menu bar panel lists them: the first picture, the track count, the
+/** The app's playlists, as the menu bar panel lists them, in the order chosen: the first picture, the track count, the
  *  running time, and how far one on its way into the queue has got. */
 function playlistsHere(): DisplayControl["playlists"] {
-  const lists = getPlaylists();
+  const { playlistsSort, playlistsSortReversed } = getSettings();
+  const lists = playlistsInOrder(getPlaylists(), playlistsSort, playlistsSortReversed);
   if (lists.length === 0 || !streamerOn()) return null;
   const run = deviceManager.playlistActivation;
   const loading = run && !run.finished ? run : null;
@@ -257,26 +271,46 @@ function sourcesHere(): DisplayControl["sources"] {
 }
 
 /** The app's favorites, as its Favorites screen holds them (the newest hearted first): a name, what
- *  else the row says, a picture, and whether it plays by the window's rule (favoriteIsPlaying). */
+ *  else the row says, a picture, whether it plays by the window's rule (favoriteIsPlaying), and
+ *  whether it is in no library, with nothing to play it by unless the queue has it. */
 function favoritesHere(): DisplayControl["favorites"] {
   const favs = getFavorites();
   if (favs.length === 0) return null;
   const v = deviceManager.streamerNow;
   const audible = queueAudible();
-  return favs.slice(0, FAVORITES_SENT).map((f) => ({
-    key: favoriteKey(f),
-    kind: f.kind,
-    title: f.kind === "station" ? f.name : f.title,
-    detail:
-      f.kind === "station"
-        ? null
-        : f.kind === "album"
-          ? f.artist
-          : [f.artist, f.album].filter(Boolean).join(FACT_SEP) || null,
-    art: f.kind === "station" ? f.favicon : f.artUrl,
-    playing: favoriteIsPlaying(f, v.playState ?? null, audible),
-  }));
+  const index = trackIndexFor(poolsKept());
+  const lost = favoritesLost();
+  return favs.slice(0, FAVORITES_SENT).map((f) => {
+    const key = favoriteKey(f);
+    const outside = lost.has(key);
+    return {
+      key,
+      kind: f.kind,
+      title: f.kind === "station" ? f.name : f.title,
+      detail:
+        f.kind === "station"
+          ? null
+          : f.kind === "album"
+            ? f.artist
+            : [performerForSaved(f, index) ?? f.artist, f.album].filter(Boolean).join(FACT_SEP) ||
+              null,
+      art: f.kind === "station" ? f.favicon : f.artUrl,
+      artKey: f.kind === "track" ? playKey(f.title, f.artist, f.album) : null,
+      playing: favoriteIsPlaying(f, v.playState ?? null, audible, libraryCopies),
+      ...(outside ? { outside, rests: f.kind !== "track" || inQueue(f) == null } : {}),
+    };
+  });
 }
+
+/** A favorite track's place in the queue, if it has one: the next of its copies from the playing row
+ *  on. */
+const inQueue = (fav: FavoriteMedia): QueueListItem | null =>
+  queuedFavorite(
+    fav,
+    deviceManager.streamerNow.queue?.items ?? [],
+    playingQueueId(),
+    libraryCopies,
+  );
 
 /** A favorite played from a screen, as the window's Favorites screen plays it: a station tuned in,
  *  an album from its first track (the queue replaced), a track already in the queue played there
@@ -295,11 +329,7 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     return;
   }
   if (fav.kind === "track") {
-    const there = queuedFavorite(
-      fav,
-      deviceManager.streamerNow.queue?.items ?? [],
-      playingQueueId(),
-    );
+    const there = inQueue(fav);
     if (there?.id != null) {
       deviceManager.fire({ type: "playQueueId", queueId: there.id });
       return;
@@ -636,15 +666,21 @@ function steer(
           .find((p) => p.udn === album.server)
           ?.albums.find((a) => a.id === album.id) ?? null)
       : null;
+    // its server off the network: said at once, as the window's Library does, where the play would
+    // have failed unheard
+    const away = album && known ? awayLibrary(album.server) : null;
     const why = !known
       ? "nothing to do (not an album of the library)"
       : deviceManager.connectionNow.phase !== "connected"
         ? "nothing to do (no streamer)"
-        : null;
+        : away != null
+          ? "nothing to do (its library is off the network)"
+          : null;
     const at = album?.from != null ? ` from track ${album.from}` : "";
     log(
       `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
     );
+    if (known && away != null) return { refused: "away", library: away };
     if (why || !known || !album) return { refused: "nothing" };
     void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
       log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
@@ -762,9 +798,9 @@ function steer(
   const can = transportAbilities(v.nowPlaying?.controls, duration);
   // SHUFFLE AND REPEAT (0.18.0), steering with Playback controls as the transport is: each steps
   // from what the streamer has now, the window's way (shuffle on and off; repeat off, all, one),
-  // only while the queue plays and its source offers it
+  // only while what plays offers it
   if (verb === "shuffle" || verb === "repeat") {
-    const offered = queueAudible() && (verb === "shuffle" ? can.canShuffle : can.canRepeat);
+    const offered = verb === "shuffle" ? can.canShuffle : can.canRepeat;
     const cmd = !offered
       ? null
       : verb === "shuffle"

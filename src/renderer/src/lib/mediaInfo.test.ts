@@ -46,6 +46,17 @@ describe("which file the library is asked for", () => {
     expect(q?.durationSecs).toBeUndefined();
   });
 
+  it("is asked for by the source, whatever the media server is named, and never for a service", () => {
+    const asks = (source: string, playback_source: string, more = {}) =>
+      nowPlayingInfoTarget(
+        { state: "play", metadata: { ...metadata, source, playback_source, ...more } } as never,
+        { source: { id: source, name: playback_source } } as never,
+      )?.localQuery != null;
+    expect(asks("MEDIA_PLAYER", "Newcastle NAS")).toBe(true);
+    for (const id of ["SPOTIFY", "TIDAL", "QOBUZ", "CAST", "AIRPLAY", "ROON", "QPLAY", "BLUETOOTH"])
+      expect(asks(id, "My Phone", { class: "md.track" }), id).toBe(false);
+  });
+
   it("is the queue row's own, by its picture and its length", async () => {
     const ref = fromQueueItem({ id: 7, position: 0, metadata } as unknown as QueueListItem);
     await lookupRefInfo(ref!);

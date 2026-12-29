@@ -1,6 +1,6 @@
 import { ART_MAX_BYTES } from "@shared/artUrl";
 import { INVOKE_METHODS, type PushMessage, type Snapshot, type TastyTunesApi } from "@shared/ipc";
-import { NOT_PLAYING, PAGE_READS } from "@shared/pageReads";
+import { isPageRead, NOT_PLAYING, PAGE_READS, PAGE_READS_HELD } from "@shared/pageReads";
 import type {
   AppSettings,
   AudioAnalysis,
@@ -12,6 +12,7 @@ import type { PageLibraryApi } from "@shared/pageLibrary";
 import { listenPushes } from "./live";
 import { forThisPage, keepOwn, OWN_KEYS } from "./pageSettings";
 import { askToLeave } from "./leaving";
+import { inTurn } from "@/lib/pageLine";
 
 /**
  * THE WINDOW'S API, AS A PAGE ON THE NETWORK HAS IT (0.17.0, Display on other screens). The
@@ -75,9 +76,11 @@ export async function pageArt(url: string): Promise<{ dataUrl: string } | null> 
  *  (main/servers/displayServer, /api/cover): the picture's page address, else null. */
 async function pageCover(params: Record<string, string>): Promise<string | null> {
   try {
-    const res = await fetch(`/api/cover?${new URLSearchParams(params).toString()}`, {
-      credentials: "same-origin",
-    });
+    const res = await inTurn("asked", () =>
+      fetch(`/api/cover?${new URLSearchParams(params).toString()}`, {
+        credentials: "same-origin",
+      }),
+    );
     const got: unknown = res.ok ? await res.json() : null;
     return typeof got === "string" && OWN_ART.test(got) ? got : null;
   } catch {
@@ -94,26 +97,33 @@ export const READ_BUSY_WAITS_MS = [800, 1600, 3200, 6400, 12800] as const;
  * or its rate) was never started, so it waits and asks again (READ_BUSY_WAITS_MS): a tab asks more
  * than twelve at once (an artist's albums, their notes, the lineage, who they worked with) while
  * MusicBrainz answers one a second, and a part refused for it stayed empty until the screen was
- * opened again. Any other failure rejects at once.
+ * opened again. Any other failure rejects at once. One that may ask the internet takes its turn
+ * (lib/pageLine), and gives its place up while it waits to ask again.
  */
 export async function pageRead(
   m: string,
   args: unknown[],
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<unknown> {
-  for (let n = 0; ; n++) {
+  const ask = async (): Promise<{ status: number; said: unknown }> => {
     const res = await fetch("/api/read", {
       method: "POST",
       credentials: "same-origin",
       headers: { "content-type": "application/json", "x-tastytunes": "read" },
       body: JSON.stringify({ m, a: args }),
     });
-    if (res.status === 429 && n < READ_BUSY_WAITS_MS.length) {
+    return { status: res.status, said: res.ok ? await res.json() : undefined };
+  };
+  // a missing cover has its turn already, from the picture that wants it (lib/artFallback)
+  const held = m === "albumArt" || (isPageRead(m) && PAGE_READS_HELD.has(m));
+  for (let n = 0; ; n++) {
+    const { status, said } = await (held ? ask() : inTurn("asked", ask));
+    if (status === 429 && n < READ_BUSY_WAITS_MS.length) {
       await wait(READ_BUSY_WAITS_MS[n]);
       continue;
     }
-    if (!res.ok) throw new Error(`${m}: ${res.status}`);
-    return (await res.json()) as unknown;
+    if (status < 200 || status > 299) throw new Error(`${m}: ${status}`);
+    return said;
   }
 }
 
@@ -166,7 +176,9 @@ export function webBridge(): TastyTunesApi {
         album: q.album ?? "",
         duration: q.duration != null ? String(q.duration) : "",
       });
-      const res = await fetch(`/api/lyrics?${p.toString()}`, { credentials: "same-origin" });
+      const res = await inTurn("asked", () =>
+        fetch(`/api/lyrics?${p.toString()}`, { credentials: "same-origin" }),
+      );
       if (!res.ok) return null;
       type Answer = Awaited<ReturnType<TastyTunesApi["fetchLyrics"]>>;
       const said = (await res.json()) as Answer | typeof NOT_PLAYING;

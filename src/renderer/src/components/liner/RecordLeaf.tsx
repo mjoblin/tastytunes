@@ -34,6 +34,7 @@ import { SCAN_FAILED, scanName, useScanPicture } from "./scans";
 import { countryName, formatsOf, releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
 import type { LinerSubject } from "./useLinerSubject";
 import { releaseRefOf } from "./useLinerRecord";
+import { LinerPicture } from "./LinerPicture";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_LEAF, LINER_SLEEVE, LINER_TITLE } from "./titles";
@@ -57,6 +58,7 @@ export function RecordLeaf({
   record,
   missing,
   measuring,
+  under,
   beside,
   after,
 }: {
@@ -67,6 +69,8 @@ export function RecordLeaf({
    *  booklet; useMissingAlbum). */
   missing?: AlbumOfGroup | null;
   measuring: { at: number; of: number } | null;
+  /** What closes the cover's own column, under its verbs and its booklet (its rating). */
+  under?: React.ReactNode;
   /** What sits beside the cover under the album's facts, where the window has room (its notes). */
   beside?: React.ReactNode;
   /** What follows the tracks, before this pressing (the shape of every track). */
@@ -101,6 +105,7 @@ export function RecordLeaf({
         <div className="flex flex-col gap-3 min-w-0">
           <Stage
             subject={subject}
+            copy={copy}
             scan={scans && shown >= 0 ? scans[shown] : null}
             onOpen={scans ? () => setReading(Math.max(shown, 0)) : null}
             disc={disc}
@@ -130,6 +135,8 @@ export function RecordLeaf({
                 whose={record ? scansWhose(record) : ""}
               />
             )}
+            {/* last: the booklet is the cover's own, and nothing to press moves when this lands */}
+            {under}
           </div>
         </div>
         {/* the head in three steps: the names, the facts (the chips and the etched line, close),
@@ -216,40 +223,50 @@ export function RecordLeaf({
 /** The cover as the hero shows it, or the scan picked from the strip. */
 function Stage({
   subject,
+  copy,
   scan,
   onOpen,
   disc,
 }: {
   subject: LinerSubject;
+  copy: TrackOnCopy | null;
   scan: ReleaseScan | null;
   onOpen: (() => void) | null;
   /** The album's disc art, peeking out behind the cover (not behind a scan). */
   disc: string | null;
 }): React.JSX.Element {
-  const cover = useLinerCover(subject);
+  const cover = useLinerCover(subject, copy);
   const { picture } = useScanPicture(scan?.url ?? null);
-  const art = !scan ? cover : typeof picture === "object" ? picture.src : null;
   const box = (
     <div className={LINER_SLEEVE}>
-      <ArtImage
-        src={art}
-        className={cx("w-full h-full", scan ? "object-contain" : "object-cover")}
-        fallback={
-          <div className="w-full h-full flex items-center justify-center">
-            {scan && picture === "failed" ? (
-              <span className="px-4 text-center text-[13px] text-dim" data-scan-failed>
-                {SCAN_FAILED}
-              </span>
-            ) : scan ? (
-              <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
-            ) : subject.isRadio ? (
+      {scan ? (
+        <ArtImage
+          src={typeof picture === "object" ? picture.src : null}
+          className="w-full h-full object-contain"
+          fallback={
+            <div className="w-full h-full flex items-center justify-center">
+              {picture === "failed" ? (
+                <span className="px-4 text-center text-[13px] text-dim" data-scan-failed>
+                  {SCAN_FAILED}
+                </span>
+              ) : (
+                <Loader2 size={20} className="text-faint motion-safe:animate-spin" />
+              )}
+            </div>
+          }
+        />
+      ) : (
+        <LinerPicture
+          {...cover}
+          mark={
+            subject.isRadio ? (
               <RadioTower size={56} strokeWidth={1} className="text-faint" />
             ) : (
               <Disc3 size={56} strokeWidth={1} className="text-faint" />
-            )}
-          </div>
-        }
-      />
+            )
+          }
+        />
+      )}
     </div>
   );
   // with its disc, the cover gives the disc room within the column, the disc behind it
@@ -258,6 +275,8 @@ function Stage({
     <div className="relative w-full max-w-[250px]" data-liner-sleeve>
       {withDisc && (
         <div
+          // another album's disc is another disc, never the last one's until it comes
+          key={disc}
           className="liner-arrive absolute right-0 top-1/2 aspect-square w-[82%] -translate-y-1/2"
           data-liner-disc
         >

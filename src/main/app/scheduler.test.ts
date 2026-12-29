@@ -164,6 +164,23 @@ describe("the tick", () => {
     expect(dm.command).not.toHaveBeenCalled();
   });
 
+  it("goes on with the streamer it started on when the window turns to another", async () => {
+    sys.settings.schedules = [sched({ id: "stays", presetId: 4 })];
+    const dm = windowDm("connected");
+    dm.connectionNow = { phase: "connected", host: "10.0.0.5" } as { phase: string };
+    startScheduler(dm as never);
+    await vi.advanceTimersByTimeAsync(3_500);
+    expect(dm.command).toHaveBeenCalledWith({ type: "power", power: "ON" });
+    other.remote.command.mockClear();
+    dm.command.mockClear();
+    dm.connectionNow = { phase: "connected", host: "10.0.0.6" } as { phase: string };
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(dm.command).not.toHaveBeenCalled();
+    expect(other.remote.command).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "recallPreset", presetId: 4 }),
+    );
+  });
+
   it("says nothing when the streamer comes back within the minute and the schedule runs", async () => {
     sys.settings.schedules = [sched({ id: "back" })];
     const dm = windowDm("connecting");

@@ -1,6 +1,6 @@
 import { type FavoriteMedia, type MediaNode } from "@shared/model";
 import { useStore } from "@/store";
-import { isFavorited, toggleFavorite } from "@/lib/favorites";
+import { isFavorited, setFavorites, toggleFavorite } from "@/lib/favorites";
 
 // The Library's FAVORITES, lifted out of LibraryScreen (2026-09-13, the fourth
 // lift of the screen's hygiene round): a node as a favorite payload with its
@@ -48,27 +48,10 @@ export function useLibraryFavorites(d: {
     bits: node.format?.bits ?? null,
   });
   const nodeFavorited = (node: MediaNode): boolean => isFavorited(mediaFav(node), favorites);
-  const heartNode = (node: MediaNode, opts?: { silent?: boolean }): void => {
-    void toggleFavorite(mediaFav(node), opts);
-  };
-  /** The batch heart verbs: one aggregate undo entry for the lot (per-item
-   *  pushes would flood the stack), silent per-item toggles. */
-  const heartNodes = (nodes: MediaNode[], allIn: boolean): void => {
-    const touched = nodes.filter((n) => (allIn ? nodeFavorited(n) : !nodeFavorited(n)));
-    for (const n of touched) heartNode(n, { silent: true });
-    if (touched.length === 0) return;
-    const count = touched.length;
-    useStore
-      .getState()
-      .pushUndo(
-        allIn
-          ? `Remove ${count} ${count === 1 ? "Track" : "Tracks"} from Favorites`
-          : `Add ${count} ${count === 1 ? "Track" : "Tracks"} to Favorites`,
-        () => {
-          for (const n of touched) heartNode(n, { silent: true });
-        },
-      );
-  };
+  const heartNode = (node: MediaNode): void => void toggleFavorite(mediaFav(node));
+  /** The batch heart verbs: one undo entry for the lot. */
+  const heartNodes = (nodes: MediaNode[], allIn: boolean): void =>
+    void setFavorites(nodes.map(mediaFav), !allIn);
 
   return { nodeFavorited, heartNode, heartNodes };
 }

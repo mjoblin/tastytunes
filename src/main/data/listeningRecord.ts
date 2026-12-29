@@ -633,6 +633,11 @@ export const listeningRecord = {
     )
       context = c.previous;
   },
+  /** The activation's batch is over and the queue isn't what it loaded: its context goes, and only
+   *  its own, since whatever took the queue may have opened one by now. */
+  dropContextBinding(): void {
+    if (context?.holdBinding) clearContext();
+  },
   /** The activation's batch is over: the next queue list is what it loaded. */
   releaseContextBinding(): void {
     if (context?.holdBinding) {

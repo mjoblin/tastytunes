@@ -229,7 +229,7 @@ export interface TrackOnCopy {
 /**
  * THE DISC A PLAYING ALBUM'S NAME CARRIES (0.18.0): the streamer names what plays from the file's
  * tags, so a two-disc album a media server merged into one (Asset, "X") plays as "X [Disc 2]"
- * (lib/playingEntry says the same of the queue). The name without its disc marker ("[Disc 2]",
+ * (shared/playingEntry says the same of the queue). The name without its disc marker ("[Disc 2]",
  * "(CD 2)", "- Disc 2"), and the disc; null for a name with none. A disc only: a Vol. or a Part is
  * an album of its own.
  */

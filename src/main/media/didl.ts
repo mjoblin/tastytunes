@@ -66,6 +66,10 @@ export const text = (v: unknown): string | null => {
 };
 /** First value of a possibly-repeated element — for fields that two namespaces can fold into (dc:date + upnp:date). */
 const first = (v: unknown): string | null => text(asArray(v)[0]);
+/** A date's year: its first four figures, or its last ("31/12/1999"); none for a date that names
+ *  none ("0000-00-00", "Unknown"), which was filed under a decade of its own. */
+const yearOf = (date: string | null): string | null =>
+  /^[12]\d{3}/.exec(date ?? "")?.[0] ?? /\b[12]\d{3}$/.exec(date ?? "")?.[0] ?? null;
 const attr = (el: unknown, name: string): string =>
   el != null && typeof el === "object" && !Array.isArray(el)
     ? String((el as Record<string, unknown>)[`@_${name}`] ?? "")
@@ -346,7 +350,7 @@ function nodeOf(raw: Record<string, unknown>, isContainer: boolean): MediaNode |
     ...asArray(raw.composer).map(text),
   ]);
 
-  const year = first(raw.date)?.slice(0, 4) ?? null; // NODE RULE dates: dc:date + upnp:date fold into one array (Gerbera) — the first is the release date on every server seen
+  const year = yearOf(first(raw.date)); // NODE RULE dates: dc:date + upnp:date fold into one array (Gerbera) — the first is the release date on every server seen
 
   // NODE RULE title-decoration (Gerbera search results "Artist - Title";
   // Plex "Album (Year)"): a title that begins with the item's own artist
@@ -415,12 +419,14 @@ const MARKUP: Record<string, string> = {
  * CHARACTERS WRITTEN BY NUMBER (0.20.0): "Caf&#233;" is "Café", an id's as much as a title's, and
  * an id goes back to its server as the characters it means. The parser reads only the five that
  * mark up XML, and only as "&#39;", never "&#039;". Its own option for the rest reads "&#38;amp;"
- * twice over, so they are read here, before it, a markup character by its name. A number that is
- * no character of XML's, or a control character, is left as sent.
+ * twice over, so they are read here, before it, a markup character by its name. A tab or a line's
+ * end is a space (a tag saved with one showed "&#13;" after the title), and a number that is no
+ * character of XML's, or any other control character, is left as sent.
  */
 const readNumbered = (xml: string): string =>
   xml.replace(/&#(?:x([0-9a-fA-F]+)|([0-9]+));/g, (sent, hex?: string, dec?: string) => {
     const code = hex ? parseInt(hex, 16) : Number(dec);
+    if (code === 9 || code === 10 || code === 13) return " ";
     const printed =
       (code >= 0x20 && code < 0x7f) ||
       (code >= 0xa0 && code < 0xd800) ||

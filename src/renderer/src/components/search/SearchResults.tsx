@@ -21,7 +21,7 @@ export function SearchResults({
   scope: SearchScope;
   setScope(scope: SearchScope): void;
 }): React.JSX.Element {
-  const { shownCats, cats, cap, isolated, anyResults, anyPending, radioFailed, hidden } = search;
+  const { shownCats, cats, cap, isolated, anyResults, anyPending, anyFailed, hidden } = search;
   const sort = useStore((s) => s.settings.searchSort);
   const sortReversed = useStore((s) => s.settings.searchSortReversed);
   const requestLibrarySearch = useStore((s) => s.requestLibrarySearch);
@@ -67,7 +67,7 @@ export function SearchResults({
         let line = 0;
         return (
           <>
-            {!anyResults && !anyPending && (
+            {!anyResults && !anyPending && !anyFailed && (
               <EmptyState
                 icon={Search}
                 title={`Nothing found for “${q}”`}
@@ -80,8 +80,7 @@ export function SearchResults({
             )}
 
             {shownCats.map((c) => {
-              if (c.rows.length === 0 && !c.pending && !(c.id === "radio" && radioFailed))
-                return null;
+              if (c.rows.length === 0 && !c.pending && !c.failed) return null;
               const ordered = orderRows(c.rows, sort, sortReversed);
               const more = moreCount(c.total, ordered.length, cap);
               return (
@@ -93,7 +92,9 @@ export function SearchResults({
                     <span data-search-group={c.id} className="microlabel">
                       {c.label}
                     </span>
-                    <span className="text-[11px] text-faint tabular-nums">{c.total}</span>
+                    {!c.failed && (
+                      <span className="text-[11px] text-faint tabular-nums">{c.total}</span>
+                    )}
                     {c.pending && (
                       <span className="text-[11px] text-faint motion-safe:animate-pulse">
                         searching…
@@ -147,10 +148,10 @@ export function SearchResults({
                         </button>
                       ))}
                   </div>
-                  {c.id === "radio" && radioFailed && (
+                  {c.failed && (
                     <div className="text-[12.5px] text-faint">
-                      Couldn&rsquo;t reach the station directory. Everything above is local and
-                      unaffected.
+                      Couldn&rsquo;t reach the station directory.
+                      {anyResults && " Everything above is local and unaffected."}
                     </div>
                   )}
                   {/* SECTIONED BY KIND once the library owns the screen. The

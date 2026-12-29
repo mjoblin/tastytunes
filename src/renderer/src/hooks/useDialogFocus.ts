@@ -8,6 +8,14 @@ import { useEffect, type RefObject } from "react";
  * meanwhile (a menu's Rename focuses its field and must keep it). A modal also keeps Tab
  * inside itself; a popover lets Tab leave, as a menu does.
  */
+/** Where focus last came from as it moved: a control that focuses itself as its surface mounts has
+ *  it before the surface's own effect can ask where it was. */
+let moved: { to: EventTarget | null; from: EventTarget | null } | null = null;
+if (typeof document !== "undefined")
+  document.addEventListener("focusin", (e) => (moved = { to: e.target, from: e.relatedTarget }), {
+    capture: true,
+  });
+
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -20,7 +28,9 @@ export function useDialogFocus(
     if (!open) return;
     const surface = ref.current;
     if (!surface) return;
-    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const now = document.activeElement;
+    const was = surface.contains(now) ? (moved?.to === now ? moved?.from : null) : now;
+    const before = was instanceof HTMLElement ? was : null;
     // a control inside that took focus on mount (a text box) keeps it
     if (!surface.contains(document.activeElement)) surface.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent): void => {
@@ -46,8 +56,8 @@ export function useDialogFocus(
     document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("keydown", onKey, true);
-      const now = document.activeElement;
-      const lost = now == null || now === document.body || surface.contains(now);
+      const at = document.activeElement;
+      const lost = at == null || at === document.body || surface.contains(at);
       if (lost && before?.isConnected) before.focus({ preventScroll: true });
     };
   }, [open, ref, trap]);

@@ -9,6 +9,14 @@ import type {
 } from "@shared/smoip";
 import { EQ_GAIN_MAX, EQ_GAIN_MIN, VOLUME_STEP_SCALE } from "@shared/smoip";
 
+/** Standby, in the word this streamer takes. The older receivers (a CXR200) list only ON, default
+ *  and toggle and refuse NETWORK (code 112), though they report it once asleep; "default" is
+ *  their standby. Every model that lists NETWORK is sent it. */
+const standbyWord = (spec: SystemPowerSpec | null): string => {
+  const takes = spec?.power?.enum ?? [];
+  return !takes.includes("NETWORK") && takes.includes("default") ? "default" : "NETWORK";
+};
+
 /** One frame for the socket: a path and its params. */
 export type SocketFrame = { path: string; params: Record<string, unknown> };
 
@@ -203,7 +211,9 @@ export function commandFrames(cmd: StreamerCommand, s: CommandState): SocketFram
     case "power":
       // Re-sending ON to a powered-on streamer reboots it (PunyTunes' hard-won guard).
       if (cmd.power === "ON" && s.systemPower?.power === "ON") return [];
-      return frame("/system/power", { power: cmd.power });
+      return frame("/system/power", {
+        power: cmd.power === "NETWORK" ? standbyWord(s.powerSpec) : cmd.power,
+      });
     case "setMute":
       return frame("/zone/state", { mute: cmd.mute });
     case "setSource":

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2, Play } from "lucide-react";
 import { playingIsAlbum, type TrackOnCopy } from "@shared/model";
 import { useAlbumPlayHere, type AlbumPlayHeard } from "@/lib/pageAlbumPlay";
+import { awayLine } from "@/lib/libraryAway";
 import { useHeartsHere } from "@/lib/pageHeart";
 import { useStore } from "@/store";
 import { PageHeart } from "./PageHeart";
@@ -26,7 +27,7 @@ const ALBUM_START_MS = 30_000;
 
 /** A second screen's Play, where the app lets it start music (lib/pageAlbumPlay): the album from
  *  its first track or from `from`, a finger's size, and a line under it saying what came of it (starting, the
- *  app saying no, or no answer), so a tap never seems to do nothing. Nothing where it may not.
+ *  app saying no, its library off the network, or no answer), so a tap never seems to do nothing. Nothing where it may not.
  *  The spinner holds until the album is what plays (the app's "done" comes before the wake, the
  *  browse and the queue), and says so if it never does. */
 export function PageAlbumPlay({
@@ -56,8 +57,12 @@ export function PageAlbumPlay({
     return () => window.clearTimeout(t);
   }, [heard, playingHere]);
   if (!play) return null;
+  const away = typeof heard === "object" ? (heard?.away ?? null) : null;
   return (
-    <div className="flex flex-col items-start gap-1.5" data-liner-page-play={heard ?? "ready"}>
+    <div
+      className="flex flex-col items-start gap-1.5"
+      data-liner-page-play={away != null ? "away" : (heard ?? "ready")}
+    >
       <button
         type="button"
         // one tap starts it: the spinner's time takes no second
@@ -76,13 +81,15 @@ export function PageAlbumPlay({
         )}{" "}
         {from == null ? "Play album" : "Play from this track"}
       </button>
-      {(heard === "refused" || heard === "unheard" || heard === "late") && (
+      {(away != null || heard === "refused" || heard === "unheard" || heard === "late") && (
         <span className="text-[12px] text-dim" aria-live="polite">
-          {heard === "refused"
-            ? "TastyTunes couldn't play this album."
-            : heard === "late"
-              ? "The album didn't start."
-              : "TastyTunes didn't answer."}
+          {away != null
+            ? awayLine([away]).state
+            : heard === "refused"
+              ? "TastyTunes couldn't play this album."
+              : heard === "late"
+                ? "The album didn't start."
+                : "TastyTunes didn't answer."}
         </span>
       )}
     </div>

@@ -11,6 +11,7 @@ import { Segmented } from "@/components/controls/Segmented";
 import {
   NumberField,
   SettingRow,
+  SetIn,
   SettingsCard,
   Toggle,
   type SectionProps,
@@ -87,6 +88,10 @@ export function BehaviorSection({ settings, save }: SectionProps): React.JSX.Ele
   );
 }
 
+/** Where each stood when last read: what its row opens on, so the rows under it don't move. */
+let lastLoginItem: LoginItemState | null = null;
+let lastMediaKeys: MediaKeysState | null = null;
+
 /**
  * OPEN AT LOGIN (main/app/loginItem): the system's own login item, so the switch reads the system
  * each time the row shows and when the window comes back to the front (it can be turned off in
@@ -95,11 +100,12 @@ export function BehaviorSection({ settings, save }: SectionProps): React.JSX.Ele
  * starts there without a window.
  */
 function OpenAtLogin({ tray }: { tray: boolean }): React.JSX.Element | null {
-  const [state, setState] = useState<LoginItemState | null>(null);
+  const [state, setState] = useState(lastLoginItem);
   useEffect(() => {
     let live = true;
     const read = (): void => {
       void tt.getLoginItem().then((s) => {
+        lastLoginItem = s;
         if (live) setState(s);
       });
     };
@@ -145,11 +151,12 @@ function MediaKeys({
   external: boolean;
   save: SectionProps["save"];
 }): React.JSX.Element {
-  const [state, setState] = useState<MediaKeysState | null>(null);
+  const [state, setState] = useState(lastMediaKeys);
   useEffect(() => {
     let live = true;
     const read = (): void => {
       void tt.getMediaKeys().then((s) => {
+        lastMediaKeys = s;
         if (live) setState(s);
       });
     };
@@ -184,14 +191,14 @@ function MediaKeys({
       {/* the system's Now Playing claims TastyTunes' own plays; another app's (AirPlay, Spotify
           from a phone) only with this on (main/app/nowPlayingRules) */}
       {checked && state?.system && (
-        <div className="pl-4 ml-1 border-l-2 border-edge/50">
+        <SetIn>
           <Toggle
             label="Also for other apps"
             hint="Use them even when the streamer is playing from AirPlay or another app."
             checked={external}
             onChange={(mediaKeysExternal) => void save({ mediaKeysExternal })}
           />
-        </div>
+        </SetIn>
       )}
       {checked && state?.needsPermission && (
         <div className="flex justify-end" data-media-keys-permission>

@@ -713,7 +713,7 @@ export function HistoryTimeline({
           >
             <ListKeysContext.Provider value={true}>
               <div className="max-w-2xl">
-                {items.length === 0 && years != null && (
+                {items.length === 0 && years != null && (newest == null || loaded[newest]) && (
                   <div className="text-[15px] text-faint pt-6 px-1">
                     {narrowed ? "Nothing matches these filters" : "Nothing this year yet"}
                   </div>

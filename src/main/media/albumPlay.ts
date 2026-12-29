@@ -23,6 +23,9 @@ export interface AlbumPlayer {
     playFromId?: string,
     opts?: { confirmLarge?: boolean },
   ): Promise<void>;
+  /** A save to a preset slot, by the request that makes it (DeviceManager.savePreset): the window's
+   *  streamer alone, whose presets the app keeps. */
+  savePreset?(slot: number, write: () => Promise<unknown>): Promise<void>;
 }
 
 export interface AlbumPlayOptions {

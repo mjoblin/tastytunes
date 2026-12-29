@@ -8,7 +8,7 @@ vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeIt
 const h = vi.hoisted(() => {
   const api = {
     mediaQueueAdd: vi.fn(() => Promise.resolve()),
-    getSnapshot: () => Promise.resolve({ queue: { items: [] } }),
+    undoLabelSet: () => Promise.resolve(),
   };
   (globalThis as Record<string, unknown>).tastytunes = api;
   return api;
@@ -57,7 +57,10 @@ beforeEach(() => {
   h.mediaQueueAdd.mockClear();
   said.length = 0;
 });
-afterEach(() => void vi.useRealTimers());
+afterEach(async () => {
+  await vi.advanceTimersByTimeAsync(10_000);
+  vi.useRealTimers();
+});
 
 describe("the tracks a selection can hold", () => {
   const [a, b, c] = [track("a", "nas"), track("b", "usb"), track("c", "nas")];
@@ -110,10 +113,16 @@ describe("what an add to the queue says", () => {
   it("counts one track as one, and an album dropped there as an album", async () => {
     const { queueNodes } = picked([], [], "nas");
     const album = (id: string) => ({ ...track(id), isContainer: true });
-    await queueNodes([track("1")], "append");
-    await queueNodes([track("1"), track("2")], "next");
-    await queueNodes([album("a")], "append");
-    await queueNodes([album("a"), album("b")], "append");
+    for (const nodes of [
+      [track("1")],
+      [track("1"), track("2")],
+      [album("a")],
+      [album("a"), album("b")],
+    ]) {
+      await queueNodes(nodes, "append");
+      // this queue never says what it was given, so the next add waits
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
     expect(said).toEqual([
       "Added 1 track to the queue",
       "Added 2 tracks to the queue",

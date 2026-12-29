@@ -28,7 +28,14 @@ import { linerPageOf, samePage, type LinerPage } from "@/components/liner/linerP
 import { MissingAlbum, useMissingAlbum } from "@/components/liner/MissingAlbum";
 import { useMeasureOnOpen } from "@/components/liner/useMeasureOnOpen";
 import { useSubjectSettled } from "@/components/liner/useSubjectSettled";
-import { AlbumAbout, AlbumLoudness, TheArtist, ThisTrack } from "@/components/liner/WrittenNotes";
+import {
+  AlbumAbout,
+  AlbumLoudness,
+  TheArtist,
+  ThisTrack,
+  useAlbumAbout,
+} from "@/components/liner/WrittenNotes";
+import { AlbumStars, ListsAndAwards, RelatedAlbums } from "@/components/liner/AlbumStanding";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
@@ -94,15 +101,18 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
     return subject.held === "artist"
       ? "Only for an album. Open one from the Discography on the Artist tab."
       : "No album is named.";
-  return "Only for a track. The follow button at the top right goes back to the one playing.";
+  return "Only for a track. The target at the top right goes to what's playing.";
 }
 
 export function LinerNotesScreen(): React.JSX.Element {
-  const { subject, copy, finding, now } = useLinerSubject();
-  const wanted = useStore((s) => s.linerTab);
+  const { subject, copy, hold, tab: wanted, finding, now } = useLinerSubject();
   const setLinerTab = useStore((s) => s.setLinerTab);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
+  // the Gallery is no spot: a tab chosen from it starts at its top, as one chosen from any other does
+  useEffect(() => {
+    if (tab === "gallery") lastSpot = null;
+  }, [tab]);
   // [ and ] step through the tabs, as a reader turns pages
   useEffect(
     () =>
@@ -189,7 +199,7 @@ export function LinerNotesScreen(): React.JSX.Element {
       {subject && tab === "gallery" ? (
         <GalleryTab />
       ) : finding ? null : subject && tab !== "gallery" ? (
-        <Pages subject={subject} copy={copy} now={now} tab={tab} />
+        <Pages subject={subject} copy={copy} hold={hold} now={now} tab={tab} />
       ) : (
         <NothingToFollow />
       )}
@@ -235,10 +245,11 @@ const markShape = (touch: boolean): string =>
   );
 
 /** Whether the screen follows the music or holds the last thing played; held on an album or an
- *  artist from their page, the way back to following. One small mark beside the find, a map's
- *  follow button: following, the filled mark in gold, as what's playing is (and the open tab's
- *  line, liner/ContentsTabs); held, the hollow one, a button back to following; nothing playing,
- *  the filled mark dim, the last thing played shown. Its words a tip and its label. */
+ *  artist from their page, the way to what's playing. One small mark beside the find, a map's
+ *  target: following, the filled mark in gold, as what's playing is (and the open tab's
+ *  line, liner/ContentsTabs); held, the hollow one, a button to what's playing, on the tab
+ *  being read; nothing playing, the filled mark dim, the last thing played shown. Its words, a tip
+ *  and its label, say what is shown or gone to: "Follow" read as a switch it isn't. */
 function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
   const setLinerHold = useStore((s) => s.setLinerHold);
   const touch = touchSized();
@@ -250,8 +261,8 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
         type="button"
         onClick={() => setLinerHold(null)}
         data-liner-following="held"
-        data-tip="Follow what's playing"
-        aria-label="Follow what's playing"
+        data-tip="Go to what's playing"
+        aria-label="Go to what's playing"
         className={cx(
           mark,
           "text-dim ring-edge2 transition-colors hover:text-accent hover:ring-accent/50 motion-safe:active:scale-90",
@@ -260,7 +271,7 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
         <Locate size={size} />
       </button>
     );
-  const label = subject.playing ? "Following what's playing" : "Last played";
+  const label = subject.playing ? "Showing what's playing" : "Last played";
   return (
     <span
       role="img"
@@ -282,11 +293,14 @@ function FollowMark({ subject }: { subject: LinerSubject }): React.JSX.Element {
 function Pages({
   subject,
   copy,
+  hold,
   now,
   tab,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** What the page drawn is held on (useLinerSubject). */
+  hold: LinerHold | null;
   /** What the music is on, whatever the screen holds. */
   now: NowOn;
   tab: Exclude<LinerTab, "gallery">;
@@ -294,6 +308,13 @@ function Pages({
   // one settle for everything the screen asks the world (useSubjectSettled)
   const settled = useSubjectSettled(subject);
   const record = useLinerRecord(subject, copy, settled);
+  // the album's notes, for the Album tab alone, by its matched release once that lands
+  const about = useAlbumAbout(
+    subject,
+    copy,
+    settled && tab === "album",
+    record?.state.match?.release,
+  );
   // an album the library doesn't have: what MusicBrainz lists of it, asked once for the page
   const missing = useMissingAlbum(subject, copy);
   // its credits and places are its own read's; a library copy's are asked as ever (undefined)
@@ -320,7 +341,6 @@ function Pages({
   // where each spot was left, the page back there on Back and Forward (useSpotScroll): the
   // window's screen scrolls as a whole, a second screen's panel inside its own edges
   const panel = useRef<HTMLDivElement>(null);
-  const hold = useStore((s) => s.linerHold);
   // a spot followed is keyed by what it shows (one key for every album followed landed a swipe back
   // at another album's offset)
   useSpotScroll(
@@ -374,14 +394,8 @@ function Pages({
               record={record}
               missing={missing}
               measuring={measuring}
-              beside={
-                <AlbumAbout
-                  subject={subject}
-                  copy={copy}
-                  settled={settled}
-                  release={record?.state.match?.release}
-                />
-              }
+              under={<AlbumStars info={about.notes.info} />}
+              beside={<AlbumAbout subject={subject} copy={copy} about={about} />}
               after={
                 <>
                   {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
@@ -400,7 +414,9 @@ function Pages({
                     record={record}
                     given={elsewhere ? (missing?.places ?? null) : undefined}
                   />
+                  <ListsAndAwards info={about.notes.info} />
                   <AlbumVersions subject={subject} copy={copy} record={record} />
+                  <RelatedAlbums info={about.notes.info} />
                   <SoundsLike subject={subject} copy={copy} />
                   {/* your own listening last: the album's story first (0.18.0) */}
                   {(copy?.album.title ?? subject.album) && !(subject.group && !copy) && (

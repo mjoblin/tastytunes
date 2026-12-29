@@ -8,6 +8,8 @@
 //   allow     path regexes where the selector may match (the rule's home)
 //
 // Paths are repo-relative POSIX paths, tested as regexes.
+import { API, COMMANDS, HOMES, KEPT_IN_SETTINGS } from "./edits.mjs";
+
 const R = "src/renderer/src/";
 const strings = (re) =>
   `:matches(Literal[value=${re}], TemplateElement[value.raw=${re}], JSXText[value=${re}])`;
@@ -183,12 +185,12 @@ export const ONE_HOME = [
     // a write that didn't land, in one place
     id: "library-guarded-write",
     selector:
-      "CallExpression[callee.property.name=/^media(QueueAdd|AlbumPlay)$/]:not(CallExpression[callee.name='libraryWrite'] *)",
+      ":matches(CallExpression[callee.property.name='mediaAlbumPlay'], CallExpression[callee.name='addToQueue']):not(CallExpression[callee.name='libraryWrite'] *)",
     files: [String.raw`^src/renderer/src/components/(library|search)/`],
     message: "A Library write to the queue goes through libraryWrite (away, failed, declined)",
     bad: {
       file: `${R}components/library/useLibraryPlay.ts`,
-      code: "const act = () => queueWrite(() => tt.mediaQueueAdd(udn, id, 'APPEND'));",
+      code: "const act = () => queueWrite(() => addToQueue([target], 'APPEND', {}));",
     },
   },
   {
@@ -316,8 +318,8 @@ export const ONE_HOME = [
     selector:
       "LogicalExpression[operator='??']:matches([left.property.name='play_id'], [left.expression.property.name='play_id']):matches([right.property.name='queue_id'], [right.expression.property.name='queue_id'])",
     files: [`^${R}`],
-    allow: ["lib/playingEntry\\.ts$"],
-    message: "The playing entry's pointer is effectivePlayId (lib/playingEntry), never re-derived",
+    message:
+      "The playing entry's pointer is effectivePlayId (shared/playingEntry), never re-derived",
     bad: {
       file: `${R}screens/QueueScreen.tsx`,
       code: "const id = queue?.play_id ?? playState?.queue_id;",
@@ -350,7 +352,7 @@ export const ONE_HOME = [
     message: "Queue writes go through the tt wrapper, and never queue a parentId",
     bad: {
       file: `${R}screens/LibraryScreen.tsx`,
-      code: "void window.tastytunes.mediaQueueAdd(x);",
+      code: "void window.tastytunes.mediaAlbumPlay(x);",
     },
   },
   {
@@ -890,6 +892,25 @@ export const ONE_HOME = [
     },
   },
   {
+    id: "undo-step",
+    was: "none (0.20.0: hearts, single adds to the queue, renames and a preset's move left no step of undo, so Undo took back the one before them)",
+    selector: [
+      `CallExpression[callee.property.name=/^(${API.STEPS.join("|")})$/]`,
+      `Property[key.name="type"][value.value=/^(${COMMANDS.STEPS.join("|")})$/]`,
+      `CallExpression[callee.name=/^save/] > ObjectExpression > Property[key.name=/^(${KEPT_IN_SETTINGS.join("|")})$/]`,
+      `CallExpression[callee.property.name="saveSettings"] > ObjectExpression > Property[key.name=/^(${KEPT_IN_SETTINGS.join("|")})$/]`,
+    ].join(", "),
+    files: [`^${R}`],
+    // api.ts is the wrapper every call goes through
+    allow: [...HOMES.map((home) => `^${R}lib/${home}\\.ts$`), "/api\\.ts$"],
+    message:
+      "An edit of something kept goes through its home in lib/ (lint/edits.mjs lists them), which puts it on the undo stack",
+    bad: {
+      file: "src/renderer/src/screens/PlaylistsScreen.tsx",
+      code: "void tt.playlistRename(selected.id, name);",
+    },
+  },
+  {
     id: "gold-roles",
     was: "none (0.16.0: the accent took a color of its own, and a control written in gold would read as playing)",
     // a gold color class, or the gold itself, in a string
@@ -911,6 +932,8 @@ export const ONE_HOME = [
       "liner/ContentsTabs\\.tsx$",
       // and the album playing on its timeline
       "liner/BandChart\\.tsx$",
+      // an award won, gold as a medal is: the one use that is neither (.badge-gold)
+      "liner/AlbumStanding\\.tsx$",
       "queue/DiscQueue\\.tsx$",
       "library/LibraryCards\\.tsx$",
       "lenses/ArtistsLens\\.tsx$",
@@ -933,6 +956,8 @@ export const ONE_HOME = [
       // the playback bar, which belongs to the music (styles.css .music-gold), and the mini player
       // and the tray panel beside it
       "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
+      // a second screen's heart for what plays, the bar's own
+      "display/PageHeartDisc\\.tsx$",
       // and a second screen's volume ring, the window's arc made large
       "display/VolumeRing\\.tsx$",
       // the fader is the ring's level drawn along a line: the music's, as the ring's arc is

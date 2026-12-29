@@ -443,6 +443,15 @@ export const blindSourceName = (
     ? (nowPlaying?.source?.name ?? "Playing")
     : null;
 
+/** A track change under way with its title alone: one queue played over another gives the new title a
+ *  moment before its artist and its album, still buffering. What counts tracks waits for the rest. */
+export const titleAlone = (
+  ps: {
+    state?: string | null;
+    metadata?: { artist?: string | null; album?: string | null } | null;
+  } | null,
+): boolean => ps?.state === "buffering" && !ps.metadata?.artist && !ps.metadata?.album;
+
 /**
  * Pre-amp mode: the streamer holds an absolute volume it can set. Requires
  * pre_amp_mode AND pre_amp_state === "on" — matching punytunes
@@ -509,6 +518,13 @@ export function queueContentHash(items: QueueListItem[]): string {
   return contentRowsHash(items.map((it) => it.metadata ?? {}));
 }
 
+/** /queue/info, pushed whenever the queue changes: how many tracks it has and a token for its ids.
+ *  The tracks themselves are asked for (/queue/list). */
+export interface QueueInfo {
+  total?: number | null;
+  id_array_token?: number | null;
+}
+
 export interface QueueList {
   start: number | null;
   count: number | null;
@@ -539,6 +555,9 @@ export interface Presets {
   max_presets: number | null;
   presettable: boolean | null;
   presets: PresetItem[] | null;
+  /** The app's own: slots it has just saved to, which the streamer's list doesn't show yet
+   *  (main/device/presetsExpected). */
+  taken?: number[];
 }
 
 // ------------------------------------------------------------------- /system/info

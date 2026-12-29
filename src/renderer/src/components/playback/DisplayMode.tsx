@@ -497,7 +497,7 @@ export function DisplayMode({
                 data-display-title
                 className={cx(
                   "font-display font-bold leading-tight tracking-tight text-balance",
-                  largerText && "line-clamp-2",
+                  largerText ? "line-clamp-2" : "line-clamp-4",
                 )}
                 style={{ fontSize: TITLE_SIZE }}
               >

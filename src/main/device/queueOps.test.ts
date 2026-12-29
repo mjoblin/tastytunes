@@ -46,7 +46,11 @@ vi.mock("../data/playlists", () => ({
   },
 }));
 vi.mock("../data/listeningRecord", () => ({
-  listeningRecord: { openContext: vi.fn(), releaseContextBinding: vi.fn(), endContext: vi.fn() },
+  listeningRecord: {
+    openContext: vi.fn(),
+    releaseContextBinding: vi.fn(),
+    dropContextBinding: vi.fn(),
+  },
 }));
 vi.mock("./smoipHttp", () => ({
   queueMove: (_host: string, id: number, from: number, to: number) => {
@@ -54,6 +58,7 @@ vi.mock("./smoipHttp", () => ({
     return Promise.resolve();
   },
 }));
+const { listeningRecord } = await import("../data/listeningRecord");
 const { resolveContent } = await import("../media/resolveContent");
 const { QueueOps } = await import("./queueOps");
 
@@ -135,6 +140,62 @@ describe("a playlist load and the queue", () => {
     await expect(ops.playlistActivate("p1")).rejects.toThrow(/Already queueing tracks/);
     await tracks;
     expect((await ops.playlistActivate("p1")).added).toBe(3);
+  });
+
+  it("stops for whatever takes the queue after it, which waits for the entry on its way", async () => {
+    const { ops } = engine(socketFor("10.0.0.5"));
+    let over: Promise<unknown> = Promise.resolve();
+    afterAdd = () => {
+      if (added.length === 1) over = ops.overtake().then(() => actions.push("the album"));
+    };
+    const run = await ops.playlistActivate("p1");
+    await over;
+    expect(actions).toEqual(["REPLACE", "the album"]);
+    expect(run).toMatchObject({ added: 1, cancelled: true });
+    // with nothing loading there is nothing to wait for
+    await ops.overtake();
+  });
+
+  it("stops when another app replaces or clears the queue under it, and only then", async () => {
+    playlist.items = Array.from({ length: 8 }, (_, i) => item(`t${i}`));
+    const loading = (heard: (n: number) => number | null) => {
+      const { ops } = engine(socketFor("10.0.0.5"));
+      afterAdd = () => ops.heardLength(heard(added.length));
+      added.length = 0;
+      return ops.playlistActivate("p1");
+    };
+    // the old queue's length still, then its own, one track taken out on the way
+    expect((await loading((n) => (n === 1 ? 40 : n > 5 ? n - 1 : n))).cancelled).toBe(false);
+    // an album of two tracks in its place after the sixth
+    expect(await loading((n) => (n === 6 ? 2 : n))).toMatchObject({ added: 6, cancelled: true });
+    expect(await loading((n) => (n === 5 ? 0 : n))).toMatchObject({ added: 5, cancelled: true });
+    expect(await loading((n) => (n === 3 ? 0 : n))).toMatchObject({ added: 3, cancelled: true });
+    playlist.items = [item("one"), item("two"), item("three")];
+  });
+
+  it("tells an album put in its place from one added to its queue, by the queue itself", async () => {
+    playlist.items = Array.from({ length: 8 }, (_, i) => item(`t${i}`));
+    const loading = (queue: (n: number) => string[]) => {
+      const socket = socketFor("10.0.0.5");
+      const { ops } = engine(socket);
+      const asked = vi.fn(() => ops.heardQueue(queue(added.length)));
+      socket.send = asked;
+      afterAdd = () => ops.heardLength(queue(added.length).length);
+      added.length = 0;
+      return ops.playlistActivate("p1").then((run) => ({ run, asked: asked.mock.calls.length }));
+    };
+    const mine = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+    const album = Array.from({ length: 12 }, (_, i) => `a${i}`);
+    const replaced = await loading((n) => (n < 5 ? mine(n) : [...album, ...mine(n).slice(5)]));
+    expect(replaced.run).toMatchObject({ added: 5, cancelled: true });
+    // what plays from the album's queue is never the playlist's
+    expect(listeningRecord.dropContextBinding).toHaveBeenCalledOnce();
+    expect(listeningRecord.releaseContextBinding).not.toHaveBeenCalled();
+    // read once while it loads, not at every track after, and once as it ends
+    const joined = await loading((n) => (n < 5 ? mine(n) : [...mine(n), ...album]));
+    expect(joined).toMatchObject({ run: { added: 8, cancelled: false }, asked: 2 });
+    expect(listeningRecord.releaseContextBinding).toHaveBeenCalledOnce();
+    playlist.items = [item("one"), item("two"), item("three")];
   });
 
   it("isn't marked played when it never reached the queue", async () => {

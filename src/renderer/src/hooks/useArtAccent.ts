@@ -5,6 +5,7 @@ import { deriveNowPlaying } from "@/lib/format";
 import { Lru } from "@/lib/lru";
 import { artAccent } from "@/lib/artAccent";
 import { coverPixels } from "@/lib/coverPixels";
+import { heardFrom, picturesFrom, whenBack } from "@/lib/backAgain";
 import { fetchArtSoon } from "@/lib/fetchArtSoon";
 
 // Per-album accent: the color of the current art (lib/artAccent) retints the app's
@@ -47,14 +48,19 @@ export function useArtAccent(
     }
 
     let cancelled = false;
-    void (async () => {
+    let leave = (): void => {};
+    const ask = async (waited = false): Promise<void> => {
       let rgb: string | null = null;
-      // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon)
+      // a cover main could not fetch is asked again, and kept as no answer (fetchArtSoon), then
+      // once its server is back (lib/backAgain)
       const art = await fetchArtSoon(artUrl, () => !cancelled);
+      if (cancelled) return;
       if (!art) {
-        if (!cancelled) apply(null);
+        apply(null);
+        leave = whenBack(picturesFrom(artUrl), () => void ask(true));
         return;
       }
+      if (waited) heardFrom(picturesFrom(artUrl));
       try {
         rgb = await dominantColor(art.dataUrl, theme);
       } catch {
@@ -63,10 +69,12 @@ export function useArtAccent(
       // (a picture in hand, main's kept copy, is worked out again rather than kept as its own key)
       if (!artUrl.startsWith("data:")) cache.set(key, rgb);
       if (!cancelled) apply(rgb);
-    })();
+    };
+    void ask();
 
     return () => {
       cancelled = true;
+      leave();
     };
   }, [artUrl, theme]);
 }

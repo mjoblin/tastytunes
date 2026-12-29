@@ -1,5 +1,5 @@
 import { type ArtistGroup, artistGroups, type MediaIndexPools, type MediaNode } from "./model";
-import { nameKey, queryWords, matchesWords, foldFields, trackNames } from "./keys";
+import { foldFields, matchesWords, nameKey, queryWords, searchFold, trackNames } from "./keys";
 
 /**
  * AN ARTIST, AN ALBUM OR A TRACK OF THE LIBRARY, BY WHAT IS TYPED (0.18.0; tracks 0.19.0): the Liner
@@ -38,11 +38,14 @@ const foundArtist = (g: ArtistGroup): FoundArtist => ({
   tracks: new Set(g.tracks.map(trackNames)).size,
 });
 
-/** How close a name is to what is typed: 0 it starts with it, 1 a word of it does, 2 otherwise. */
-function closeness(name: string, q: string): number {
-  const n = nameKey(name);
-  if (n.startsWith(q)) return 0;
-  return n.split(/[\s\-–—/&,.()]+/).some((w) => w.startsWith(q)) ? 1 : 2;
+/** How close a name is to what is typed: 0 it starts with it, 1 a word of it does, 2 otherwise. Both
+ *  as they are matched (searchFold), so "bjork" is as close to Björk as "björk" is. */
+function closeness(name: string, typed: string): number {
+  // a name of signs alone ("!!!") is compared as typed
+  const fold = searchFold(typed) ? searchFold : nameKey;
+  const q = fold(typed);
+  if (fold(name).startsWith(q)) return 0;
+  return name.split(/[\s\-–—/&,.()]+/).some((w) => fold(w).startsWith(q)) ? 1 : 2;
 }
 
 /** The most names kept in order: one collator, since a common letter can match every track of a

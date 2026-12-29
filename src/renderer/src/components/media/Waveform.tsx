@@ -74,11 +74,12 @@ function AbsentLine({
  * and the device's playhead catching up, the streamer's position pushes
  * pass through transient values (a beat of zero included) — without the
  * hold, the played region snapped to nothing and popped back at the target
- * (seen live, 2026-08-30). The hold releases when the device lands near
- * the target, or after its window — the optimistic-hold family's shape.
+ * (seen live, 2026-08-30). The hold releases when the device lands within
+ * SEEK_THERE_S of the target, or after its window — the optimistic-hold family's shape.
  */
 let seekHold: { pct: number; until: number; track: string } | null = null;
 const SEEK_HOLD_MS = 2500;
+const SEEK_THERE_S = 2;
 /** Hold the shown progress at `pct` of the playing track; another track lets it go (a seek into a
  *  track's last second goes to the next one: main/device/commandFrames seekLanding). */
 function holdSeek(pct: number): void {
@@ -104,8 +105,10 @@ function useProgress(): number | null {
   const secs = playhead.secs + (playing ? (now - playhead.at) / 1000 : 0);
   const device = Math.max(0, Math.min(1, secs / duration));
   if (seekHold) {
-    if (now > seekHold.until || Math.abs(device - seekHold.pct) < 0.02 || track !== seekHold.track)
-      seekHold = null;
+    // there within two seconds, as the playback bar's seek is (useSeekScrub): within a share of the
+    // track, a short seek in a long one was there before it began
+    const off = Math.abs(secs - seekHold.pct * duration);
+    if (now > seekHold.until || off < SEEK_THERE_S || track !== seekHold.track) seekHold = null;
     else return seekHold.pct;
   }
   return device;

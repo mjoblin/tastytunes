@@ -11,7 +11,7 @@ import type { NowPlayingMeta } from "@/lib/format";
  * plays; on the BIG surfaces (the Now Playing hero, Display mode and a page on another screen,
  * the wash) the song's cover takes the logo's place once main finds it (lookups/radioCover).
  * The small ones (the bar, the mini player, the tray) never ask, and keep the logo beside the
- * station's name. Off with Settings › Appearance › Song covers on radio, or with Missing album
+ * station's name. Off with Settings › Connections › Song covers on radio, or with Missing album
  * art off (no request goes out).
  *
  * NO LOGO FOR A MOMENT: the last song's cover stays while the next one's is asked (at most

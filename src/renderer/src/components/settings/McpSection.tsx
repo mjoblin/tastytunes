@@ -15,6 +15,7 @@ import {
   NumberField,
   useCopied,
   type SectionProps,
+  SetIn,
   SettingsCard,
 } from "@/components/settings/SettingsKit";
 import { Segmented } from "@/components/controls/Segmented";
@@ -300,7 +301,7 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
                     <div className="pt-2 text-[14.5px] font-medium">{g.label}</div>
                     <div className="text-[11.5px] text-faint">{g.note}</div>
                   </div>
-                  <div className="pl-4 ml-1 border-l-2 border-edge/50 space-y-3.5">
+                  <SetIn gap="space-y-3.5">
                     {clusters.map((cluster) => {
                       const on = clusterOn(cluster);
                       const open = openTools[cluster.id] === true;
@@ -359,7 +360,7 @@ export function McpSection({ settings, save }: SectionProps): React.JSX.Element 
                         </div>
                       );
                     })}
-                  </div>
+                  </SetIn>
                 </div>
               );
             })}

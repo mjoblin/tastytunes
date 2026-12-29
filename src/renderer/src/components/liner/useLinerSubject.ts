@@ -13,7 +13,7 @@ import {
 } from "@shared/model";
 import { libraryHeartKey } from "@shared/displayControl";
 import type { LibraryShelf } from "@shared/pageLibrary";
-import { useStore, type LinerHold } from "@/store";
+import { useStore, type LinerHold, type LinerTab } from "@/store";
 import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
@@ -155,6 +155,12 @@ interface Found {
  *  `playing` says which), and the library's copy of its album. */
 export type NowOn = Found;
 
+/** What the screen draws: that, with what it is held on and the tab open on it. */
+interface Shown extends Found {
+  hold: LinerHold | null;
+  tab: LinerTab;
+}
+
 /** The titles the albums of these names may be under in a library: each as it is, and without the
  *  disc a playing file's own tags add (copiesOfTrack asks for both). */
 const titlesOf = (albums: ReadonlyArray<string | null | undefined>): string[] =>
@@ -178,29 +184,37 @@ function titlesHeld(hold: LinerHold | null, libraries: readonly LibraryShelf[] |
  * A SECOND SCREEN ASKS FOR AN ALBUM'S TRACKS AS IT TURNS TO IT (0.20.0, usePoolsWith), and until they
  * are in it can't tell an album it is still finding from one the library doesn't have. What showed
  * stands until then, at most FIND_MS, so nothing is drawn one way and then the other; with nothing
- * shown before, `finding`. The window has every track, and is never finding.
+ * shown before, `finding`. The window has every track, and is never finding. The whole page stands,
+ * its hold and its tab with it: the tab turned at once, and the last page had shown its own album, at
+ * its top, until the album pressed came. A tab pressed on the page that stands still turns it.
  */
-function useOnceFound(found: Found, ready: boolean): Found & { finding: boolean } {
-  const [last, setLast] = useState<Found | null>(null);
+function useOnceFound(
+  found: Found,
+  hold: LinerHold | null,
+  ready: boolean,
+): Shown & { finding: boolean } {
+  const tab = useStore((s) => s.linerTab);
+  const [last, setLast] = useState<Shown | null>(null);
   const [late, setLate] = useState<LinerSubject | null>(null);
-  const { subject } = found;
+  const { subject, copy } = found;
+  const shows = ready || (subject != null && late === subject);
   useEffect(() => {
-    if (onDisplayPage() && ready) setLast(found);
-  }, [found, ready]);
+    if (onDisplayPage() && shows) setLast({ subject, copy, hold, tab });
+  }, [subject, copy, hold, tab, shows]);
   useEffect(() => {
     if (ready) return;
     const t = window.setTimeout(() => setLate(subject), FIND_MS);
     return () => window.clearTimeout(t);
   }, [ready, subject]);
-  if (ready || (subject != null && late === subject)) return { ...found, finding: false };
-  return last ? { ...last, finding: false } : { ...found, finding: true };
+  if (shows || !last) return { subject, copy, hold, tab, finding: !shows };
+  return { ...last, tab: last.hold === hold ? tab : last.tab, finding: false };
 }
 
 export function useLinerSubject(
   /** Whether the library's copy is wanted: the Gallery's material wants it only while the Gallery
    *  shows, so a second screen asks for an album's tracks only when something showing needs them. */
   wantsCopy = true,
-): Found & {
+): Shown & {
   /** A second screen's app is still being asked for the album's tracks, and nothing showed before. */
   finding: boolean;
   now: NowOn;
@@ -310,7 +324,7 @@ export function useLinerSubject(
     [held, heldPlaying, heldCopy, subject, playingCopy],
   );
   const nowOn = useMemo((): NowOn => ({ subject, copy: playingCopy }), [subject, playingCopy]);
-  return { ...useOnceFound(found, ready), now: nowOn };
+  return { ...useOnceFound(found, hold, ready), now: nowOn };
 }
 
 /** The library's copy of what the screen holds on: an album by its page's node, a track on the copy

@@ -47,6 +47,11 @@ const ALBUM_JSON = `## album.json
 - \`notes\`: the album's title, year, type (such as "Compilation" or "Live"), label, genres,
   credits, summary, and the artist's albums before and after it (\`previous_album\` and
   \`next_album\`, each \`null\` when it isn't known), with its Wikipedia and MusicBrainz addresses.
+  \`rating\` is what MusicBrainz's users give it, as \`stars\` out of 5 and the number of
+  \`votes\` (\`null\` with fewer than 5, or with Album ratings switched off).
+  \`lists_and_awards\` are the ones it's on, each with its \`title\`, who it's \`by\` and the
+  album's \`standing\` ("No. 6", "Won"), and \`related_albums\` its covers, remixes, live
+  versions and box sets.
 - \`held_by\`: \`hearted\`, whether the album is a favorite.
 - \`tracks\`: the tracks in running order, each with its disc and number, title, artist, length in
   seconds, its folder under \`tracks/\`, whether it was analyzed and whether its lyrics are timed.
@@ -133,8 +138,9 @@ ${kind === "album" ? ALBUM_JSON : ""}## track.json
     kind === "track"
       ? `
 - \`album_notes\` and \`artist_notes\`: the album's label, type (such as "Compilation" or "Live"),
-  genres, credits, summary, and the artist's albums before and after it (\`previous_album\` and
-  \`next_album\`), and the artist's summary, \`facts\` (when and where a group formed and who is
+  genres, credits, summary, the artist's albums before and after it (\`previous_album\` and
+  \`next_album\`), \`rating\`, \`lists_and_awards\` and \`related_albums\` (as in an album's
+  export), and the artist's summary, \`facts\` (when and where a group formed and who is
   in it, or when and where a person was born) and pages (\`website\` and \`bandcamp\`), with
   their Wikipedia and MusicBrainz addresses. A fact that isn't known is \`null\`.`
       : ""

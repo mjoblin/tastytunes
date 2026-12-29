@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { noLevel } from "./deviceTools";
 import { type Schedule, savedSlotFacts } from "@shared/model";
 import { resumeTarget } from "@shared/model";
 import { getSettings } from "../../data/persist";
@@ -175,7 +176,9 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         // the index's id may be from before a re-mint, which is often what broke the preset
         const fresh = await freshId(s.connection.host, match.serverUdn, match.id);
         if ("error" in fresh) return err(fresh.error);
-        await presetSave(s.connection.host, match.serverUdn, fresh.id, slot);
+        const { serverUdn } = match;
+        const { host } = s.connection;
+        await dm.savePreset(slot, () => presetSave(host, serverUdn, fresh.id, slot));
         return ok({
           preset_id: slot,
           repaired_to: match.title,
@@ -232,7 +235,10 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         const node =
           pool?.albums.find((n) => n.id === fresh.id) ??
           pool?.tracks.find((n) => n.id === fresh.id);
-        await presetSave(s.connection.host, a.server_udn, fresh.id, a.preset_id);
+        const { host } = s.connection;
+        await dm.savePreset(a.preset_id, () =>
+          presetSave(host, a.server_udn, fresh.id, a.preset_id),
+        );
         if (typeof a.name === "string" && a.name.length > 0)
           await dm.command({ type: "presetRename", slot: a.preset_id, name: a.name });
         ctx.saveSettings(
@@ -290,9 +296,11 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         }
         // a schedule names its streamer by udn (0.16.0): reached now, to learn who it is
         let streamer: Schedule["streamer"] = null;
+        let at = dm.snapshot();
         if (a.device != null) {
           const t = await ctx.target(a.device);
-          const udn = t.snapshot().systemInfo?.udn;
+          at = t.snapshot();
+          const udn = at.systemInfo?.udn;
           if (!udn) return err(`${t.name} didn't say who it is. Try again in a moment.`);
           // named whenever it was asked for, the window's own streamer too (0.16.0: one named while
           // the window showed it was saved with none, and later fired on whatever the window showed;
@@ -312,7 +320,12 @@ export function editTools(ctx: ToolContext): Record<string, ToolImpl> {
         ctx.mutateSchedules((list) => [...list, sched]);
         return ok({
           created: scheduleOut(sched),
-          note: "Schedules fire only while TastyTunes is running and connected.",
+          note: [
+            "Schedules fire only while TastyTunes is running and connected.",
+            a.volume_percent != null && noLevel(at) && `${noLevel(at)} volume_percent won't apply.`,
+          ]
+            .filter(Boolean)
+            .join(" "),
         });
       },
     }),

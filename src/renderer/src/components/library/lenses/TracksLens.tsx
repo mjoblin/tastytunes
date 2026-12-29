@@ -158,12 +158,14 @@ export function TracksLens({
     setMemState(tracksMem);
   };
   const sortSetting = useStore((s) => s.settings.lensTracksSort);
-  const reversed = useStore((s) => s.settings.lensTracksSortReversed);
+  const reversedSetting = useStore((s) => s.settings.lensTracksSortReversed);
   const play = usePlayStats();
   const trackSorts = play.ready
     ? TRACK_SORTS
     : TRACK_SORTS.filter((o) => !RECORD_SORTS.has(o.value));
   const sort = !play.ready && RECORD_SORTS.has(sortSetting) ? "title" : sortSetting;
+  // the direction is the saved order's own: the one standing in for it runs its own way
+  const reversed = reversedSetting && sort === sortSetting;
   const saveSettings = useStore((s) => s.saveSettings);
 
   // what the lenses derive from the pools, once per snapshot (useLensIndex)
@@ -291,6 +293,13 @@ export function TracksLens({
   // ⌘A, shift-runs and drag operate on `shown` (the sorted list), never on
   // the rendered slice.
   const listRef = useRef<HTMLDivElement | null>(null);
+  const cardsRef = useRef<HTMLDivElement | null>(null);
+  // a new order starts at its top (ArtistsLens)
+  const toTop = (): void => {
+    tracksMem.scroll = tracksMem.cardScroll = 0;
+    listRef.current?.scrollTo({ top: 0 });
+    cardsRef.current?.scrollTo({ top: 0 });
+  };
   const total = shown.length;
   // the shared hook (hooks/useWindowedList, 2026-09-05): one kind of row,
   // always on — the lens has no cap, so the window is its only guarantee
@@ -513,10 +522,14 @@ export function TracksLens({
             neutral={DEFAULT_SETTINGS.lensTracksSort}
             value={sort}
             reversed={reversed}
-            onChange={(v) =>
-              void saveSettings({ lensTracksSort: v, lensTracksSortReversed: false })
-            }
-            onToggleReverse={() => void saveSettings({ lensTracksSortReversed: !reversed })}
+            onChange={(v) => {
+              toTop();
+              void saveSettings({ lensTracksSort: v, lensTracksSortReversed: false });
+            }}
+            onToggleReverse={() => {
+              toTop();
+              void saveSettings({ lensTracksSort: sort, lensTracksSortReversed: !reversed });
+            }}
           />
         </div>
       </div>
@@ -535,6 +548,7 @@ export function TracksLens({
               cardSize={cardSize}
               cardGap={cardGap}
               fillRows={fillRows}
+              scrollRef={cardsRef}
               scrollTop={tracksMem.cardScroll}
               onScrolled={(top) => {
                 tracksMem.cardScroll = top;

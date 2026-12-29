@@ -21,7 +21,7 @@ import { screenIcon } from "@/lib/screens";
 import { switchGlass, switchLook } from "@/lib/switchLook";
 import { useSidePanelClickAway } from "@/components/chrome/Overlay";
 import { cx, deriveNowPlaying, fmtDuration, queuePlace } from "@/lib/format";
-import { playingQueueEntry } from "@/lib/playingEntry";
+import { playingQueueEntry } from "@shared/playingEntry";
 import { fromQueueItem } from "@/lib/mediaRef";
 import { NameLink } from "@/components/media/NameLine";
 import { RowMenu } from "@/components/media/RowMenu";
@@ -30,7 +30,7 @@ import { openRefInLibrary, saveRefToPreset } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { useSettledSnapshot } from "@/hooks/useSettledSnapshot";
-import { useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
+import { HEART_UNTOLD, useNowPlayingHeart } from "@/hooks/useNowPlayingHeart";
 import { useDecodedArt } from "@/hooks/useDecodedArt";
 import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { SignalLamp } from "@/components/device/SignalLamp";
@@ -220,9 +220,6 @@ export function NowPlayingScreen(): React.JSX.Element {
   // and needs only something loaded; the MB tabs gate themselves inside.
   const aboutAvailable =
     (meta.title != null && meta.title !== "") || playState?.metadata?.station != null;
-  // Quick fade on open/close — see useFadePresence for why 140ms.
-  const lyricsFade = useFadePresence(lyricsAvailable && lyricsOpen);
-  const streamFade = useFadePresence(aboutAvailable && streamOpen);
 
   // The heart: content-only favoriting of whatever is playing. Shared with the
   // tray panel — the track/station/last-station asymmetry lives in the hook.
@@ -230,6 +227,7 @@ export function NowPlayingScreen(): React.JSX.Element {
   const {
     active: heartActive,
     available: heartAvailable,
+    told: heartTold,
     toggle: toggleHeart,
   } = useNowPlayingHeart();
 
@@ -253,7 +251,13 @@ export function NowPlayingScreen(): React.JSX.Element {
   // is under way (the group fading out on the old track, or not yet back) the place holds with
   // the title above it: live, it named the next track's place under the last track's title.
   const place = queuePlace(playState, nowPlaying);
-  const placeSettled = trackVisible && liveTrackSig === shownTrack.sig;
+  // The streamer names the next place before the next title, buffering in between, so a place that
+  // comes while it does waits for the title too.
+  const placeSettled =
+    trackVisible &&
+    liveTrackSig === shownTrack.sig &&
+    state !== "buffering" &&
+    state !== "connecting";
   const placeIndex = place?.index ?? null;
   const placeLength = place?.length ?? null;
   const [heldPlace, setHeldPlace] = useState(place);
@@ -319,11 +323,20 @@ export function NowPlayingScreen(): React.JSX.Element {
     });
   }, [placeSettled, heartAvailable, linerAvailable, lyricsAvailable, aboutAvailable]);
   const icons = placeSettled ? liveIcons : heldIcons;
+  // AN OPEN PANEL IS ONE THAT IS DRAWN: a source it has nothing for (a station, with the lyrics
+  // open) takes the panel away, and one held as open without being there hid every button above,
+  // with no ✕ to press. By the icons' own set, so it stays through a track change; it is back with
+  // the next song that has it
+  const lyricsShown = lyricsOpen && lyricsEnabled && icons.lyrics;
+  const streamShown = streamOpen && icons.about;
+  // Quick fade on open/close — see useFadePresence for why 140ms.
+  const lyricsFade = useFadePresence(lyricsShown);
+  const streamFade = useFadePresence(streamShown);
 
   const empty = !meta.title && !meta.subtitle;
   /** Every header button hides on this pair; naming it once also stopped the two
    *  lyrics buttons from spelling the same condition in two different orders. */
-  const drawersClosed = !lyricsOpen && !streamOpen;
+  const drawersClosed = !lyricsShown && !streamShown;
   // a click on the empty area closes the open panel (Overlay's useSidePanelClickAway)
   const clickAway = useSidePanelClickAway(!drawersClosed, () => {
     setLyricsOpen(false);
@@ -370,6 +383,7 @@ export function NowPlayingScreen(): React.JSX.Element {
               className={cx(
                 "pointer-events-auto tip-bottom tip-end p-2 rounded-full hover:bg-veil2 motion-safe:active:scale-90 transition-all",
                 heartActive ? "text-accent hover:text-ink" : "text-faint hover:text-ink",
+                !heartTold && HEART_UNTOLD,
               )}
             >
               <Heart size={16} fill={heartActive ? "currentColor" : "none"} />
@@ -773,7 +787,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                       // display type: a lift to ink and a hairline accent underline set
                       // well below the baseline — the row treatment's underline would
                       // read heavy at this size; nothing at rest
-                      className="hover:text-ink hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
+                      className="max-w-full truncate align-bottom hover:text-ink hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
                     >
                       {shownTrack.subtitle}
                     </NameLink>
@@ -792,7 +806,7 @@ export function NowPlayingScreen(): React.JSX.Element {
                       // the same quiet grammar as the artist line, scaled to 14px: a hairline
                       // accent underline at low alpha, a half step up in tone (the ink lift and
                       // an ink underline read too dramatic here)
-                      className="hover:text-ink/80 hover:underline decoration-1 decoration-accent/40 underline-offset-[4px]"
+                      className="max-w-full truncate align-bottom hover:text-ink/80 hover:underline decoration-1 decoration-accent/40 underline-offset-[4px]"
                     >
                       {shownTrack.album}
                     </NameLink>
@@ -842,7 +856,7 @@ export function NowPlayingScreen(): React.JSX.Element {
 
             {/* inline lyric flavor — never alongside the full panel; fades with
               the track group so it doesn't pop on a change */}
-            {lyricsAvailable && lyricsLine && !lyricsOpen && (
+            {lyricsAvailable && lyricsLine && !lyricsShown && (
               <div
                 className={cx(
                   "transition-opacity duration-300",
