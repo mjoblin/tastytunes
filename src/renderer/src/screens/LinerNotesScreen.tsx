@@ -211,7 +211,7 @@ export function LinerNotesScreen(): React.JSX.Element {
   );
 }
 
-/** NOTHING TO FOLLOW (nothing played yet this session): the screen empty-state idiom, Liner Notes'
+/** NOTHING TO FOLLOW (no track played this session): the screen empty-state idiom, Liner Notes'
  *  book over what fills it, which is any track from anywhere, not only an album. An input playing
  *  (the TV's, optical: lib/format input) has no notes and is named as the reason, never "nothing
  *  playing". The window's ways on lead to music; a second screen has its own, so none there. */
@@ -224,7 +224,7 @@ function NothingToFollow(): React.JSX.Element {
   return (
     <EmptyState
       icon={BookOpen}
-      title={input ? `${input} has no liner notes` : "Nothing playing yet"}
+      title={input ? `${input} has no liner notes` : "Nothing playing"}
       caption="Liner notes show up here for whatever plays, from the Library, the radio or another app."
       className="pb-16"
     >
@@ -457,7 +457,7 @@ function Pages({
                   name ? (
                     <>
                       {unanswered}
-                      <LocalArtist name={name} />
+                      <LocalArtist name={name} subject={subject} />
                     </>
                   ) : (
                     unanswered
@@ -465,7 +465,7 @@ function Pages({
                 }
               />
             ) : (
-              subject.artist && <LocalArtist name={subject.artist} />
+              subject.artist && <LocalArtist name={subject.artist} subject={subject} />
             ))}
           {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
           {!notesOn && <LinerHint id="notes-off" />}
@@ -501,10 +501,16 @@ function PanelBody({
 
 /** The artist as the app knows them without asking anyone: their albums in the library and your
  *  listening (Liner notes off, or nothing known of them). */
-function LocalArtist({ name }: { name: string }): React.JSX.Element {
+function LocalArtist({
+  name,
+  subject,
+}: {
+  name: string;
+  subject: LinerSubject;
+}): React.JSX.Element {
   return (
     <>
-      <ArtistShelf name={name} />
+      <ArtistShelf name={name} head={subject} />
       <YourListening artist={name} />
     </>
   );

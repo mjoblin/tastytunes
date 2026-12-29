@@ -29,8 +29,9 @@ import {
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
- * With nothing playing it keeps the last thing played this session, so opening the screen between
- * albums shows the record just heard rather than an empty page. A track the library holds is found
+ * With nothing playing it keeps the last track played this session, so opening the screen between
+ * albums shows the record just heard rather than an empty page (never a station, which has no notes:
+ * one no longer on is gone, 0.20.0). A track the library holds is found
  * on its album's copy by the rule main reads its release with (shared playingCopyOf, by the play's
  * facts, so of two copies it is the one playing), so the
  * leaves can show the copy's own tracks, measures and plays.
@@ -109,7 +110,7 @@ function playingSubject(
   };
 }
 
-/** The last subject seen playing this session: what the screen shows once nothing plays. Kept
+/** The last track seen playing this session: what the screen shows once nothing plays. Kept
  *  from the app's start by a subscription, not the screen's mount, so a record played with the
  *  screen closed is the one it opens on. */
 let lastPlayed: LinerSubject | null = null;
@@ -137,10 +138,11 @@ useStore.subscribe((s) => {
       bits: md?.bit_depth ?? null,
     }),
   );
-  if (now) lastPlayed = now;
+  if (now && !now.isRadio) lastPlayed = now;
 });
 
-/** The longest a track's title may wait for its artist and album before it shows as it is. */
+/** The longest a track's title may wait for its artist and album before it shows as it is, and what
+ *  was playing for the next thing's title before it is the last played. */
 const STAGE_MS = 2_000;
 /** The longest a second screen waits for an album's tracks before it shows what it knows. */
 const FIND_MS = 1_500;
@@ -254,9 +256,24 @@ export function useLinerSubject(
     return () => window.clearTimeout(t);
   }, [partial, title]);
   const waiting = partial && lastWhole != null && expired !== title;
+  // BETWEEN TWO THINGS (0.20.0) the streamer names nothing for a beat: what was playing stands for it,
+  // or the page would turn to the last track, "Last played" over its title, and back. An input ends it
+  // at once: something else is on.
+  const [standing, setStanding] = useState<LinerSubject | null>(null);
+  useEffect(() => {
+    if (now) {
+      setStanding(now);
+      return;
+    }
+    const t = window.setTimeout(() => setStanding(null), input ? 0 : STAGE_MS);
+    return () => window.clearTimeout(t);
+  }, [now, input]);
   const subject = useMemo(
-    () => (waiting ? lastWhole : now) ?? (lastPlayed ? { ...lastPlayed, playing: false } : null),
-    [now, waiting, lastWhole],
+    () =>
+      (waiting ? lastWhole : now) ??
+      (input ? null : standing) ??
+      (lastPlayed ? { ...lastPlayed, playing: false } : null),
+    [now, waiting, lastWhole, input, standing],
   );
   // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
   // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile

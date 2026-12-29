@@ -36,7 +36,8 @@ import { releaseRefOf } from "./useLinerRecord";
 import { LinerPicture } from "./LinerPicture";
 import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
-import { LINER_LEAF, LINER_SLEEVE, LINER_TITLE } from "./titles";
+import { LINER_LEAF, LINER_SLEEVE } from "./titles";
+import { LinerTitle } from "./LinerTitle";
 import { PageAlbumVerbs } from "./PageAlbumPlay";
 import { useArtistGo } from "./useArtistGo";
 
@@ -141,7 +142,7 @@ export function RecordLeaf({
             the notes (0.18.0: each group's parts nearer than the groups are to each other) */}
         <div className={cx(COLUMN, "@min-[44rem]:gap-2.5")}>
           <div className="relative z-[1] order-1 flex min-w-0 flex-col gap-1">
-            <div className={LINER_TITLE}>
+            <LinerTitle subject={subject}>
               {/* names navigate (decision 0012): the album's to its page in the Library */}
               {albumRef ? (
                 <NameLink
@@ -156,7 +157,7 @@ export function RecordLeaf({
               ) : (
                 (subject.album ?? subject.title)
               )}
-            </div>
+            </LinerTitle>
             {(year != null || artist) && (
               <div className="text-[12.5px] text-dim">
                 {year != null && String(year)}

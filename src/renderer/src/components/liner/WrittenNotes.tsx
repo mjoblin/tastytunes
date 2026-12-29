@@ -30,7 +30,8 @@ import {
   trackLinks,
 } from "@/components/notes/NotesText";
 import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
-import { LINER_LEAF, LINER_TITLE } from "./titles";
+import { LinerTitle } from "./LinerTitle";
+import { LINER_LEAF } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
 import { TrackLyrics } from "./TrackLyrics";
@@ -169,7 +170,7 @@ function TrackHead({
         />
       </div>
       <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-        <div className={LINER_TITLE}>{subject.title}</div>
+        <LinerTitle subject={subject}>{subject.title}</LinerTitle>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
             {subject.isRadio ? (
@@ -508,7 +509,7 @@ export function TheArtist({
         <div className={LINER_LEAF}>
           <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
           <div className="flex flex-col gap-3 min-w-0">
-            <div className={LINER_TITLE}>{name}</div>
+            <LinerTitle subject={subject}>{name}</LinerTitle>
             {unanswered ?? <AskingLine key={name} />}
           </div>
         </div>
@@ -544,7 +545,7 @@ export function TheArtist({
             arrives
             head={
               <>
-                <div className={LINER_TITLE} data-liner-artist-name>
+                <LinerTitle subject={subject} data-liner-artist-name>
                   {/* names navigate (decision 0012): the artist's to their page in the Library, where
                     the library has one; else this is their page, the name as words */}
                   {/* held by id, the name is words: a Library page by the name may be a namesake's */}
@@ -560,7 +561,7 @@ export function TheArtist({
                   ) : (
                     info.name
                   )}
-                </div>
+                </LinerTitle>
                 {/* a shared credit's other names under the artist's (CreditArtist) */}
                 {shared?.alongside.length ? <AlongsideLine names={shared.alongside} /> : null}
               </>
@@ -607,7 +608,6 @@ export function TheArtist({
       {albums !== undefined && !albumsUnanswered && libraryTheirs && (
         <ArtistShelf
           name={name}
-          head={false}
           exclude={shown}
           excludeTitles={shownTitles}
           label={albums?.length ? "Also in your library" : "In your library"}
