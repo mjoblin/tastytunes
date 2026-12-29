@@ -230,4 +230,31 @@ describe("an artist's place", () => {
     const wd = { ...wdBlur, members: [{ id: "Q1", name: null }, ...wdBlur.members] } as never;
     expect(artistNotes(info({ wikidataFacts: wd })).members).toHaveLength(4);
   });
+
+  it("read a place at the head of a sentence as they do inside one", () => {
+    const formed = (t: string) => statedPlace(t, "formedIn");
+    expect(formed("Blur are a band. Formed in Leeds in 1977, they are loud.")).toBe("Leeds");
+    expect(formed("Founded by two brothers in Hull, they are loud.")).toBe("Hull");
+    expect(formed("Formed in 1992, they are big in Japan.")).toBeNull();
+    const born = (t: string) => statedPlace(t, "birthplace");
+    expect(born("Ann is a singer. Born in Longview, Texas, she sings.")).toBe("Longview");
+    expect(born("Born and raised in Cleveland, Ann sings.")).toBe("Cleveland");
+    expect(born("Born Ann Mary Lee on 8 January 1947 in Brixton, she sings.")).toBe("Brixton");
+    // a record's title is no birth
+    expect(born("Her album Born to Sing was made in New York.")).toBeNull();
+    const mb = { ...mbBlur, beginArea: "London" };
+    const summary = "Blur are a band. Formed in Leeds in 1977, they are loud.";
+    expect(artistNotes(info({ summary, musicbrainzFacts: mb })).formedIn).toBeNull();
+  });
+
+  it("never take a month for a place", () => {
+    const formed = (t: string) => statedPlace(t, "formedIn");
+    expect(formed("They are a band formed in June 1994 by two brothers.")).toBeNull();
+    expect(formed("They are a band formed in June 1994 in Hull.")).toBe("Hull");
+    expect(formed("They are a band formed in Wellington in May 1996 by Ann.")).toBe("Wellington");
+    expect(statedPlace("Ann was born in March 1968 in Hull.", "birthplace")).toBe("Hull");
+    const summary = "Blur are a band formed in June 1994 by two brothers.";
+    const mb = { ...mbBlur, begin: "1994" };
+    expect(artistNotes(info({ summary, musicbrainzFacts: mb })).formedIn).toBe("London");
+  });
 });
