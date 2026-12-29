@@ -164,7 +164,8 @@ export function ArtImage({
   /** The fallback stands in while a slow picture is on its way (0.18.0, Liner Notes' rows of
    *  covers, which the Cover Art Archive answers slowly): after SLOW_MS in view, as the shimmer,
    *  it shows in the picture's place, and the picture eases in over it when it lands. An empty
-   *  box read as a cover that would never come; the caller's box is positioned to hold it. */
+   *  box read as a cover that would never come. It stands in a box of its own, whatever the
+   *  caller's is: laid over one that didn't hold it, every one went to the middle of the screen. */
   standIn?: boolean;
   /** Crop a portrait picture from near its top rather than its middle (PORTRAIT_POSITION): an
    *  artist's photo. A square picture, every album cover, is drawn as before. */
@@ -255,7 +256,7 @@ export function ArtImage({
     imgRef,
   );
   if (!drawn || !shown) return <>{fallback}</>;
-  return (
+  const picture = (
     <>
       <img
         ref={imgRef}
@@ -317,5 +318,10 @@ export function ArtImage({
         </span>
       )}
     </>
+  );
+  return standIn && fallback != null ? (
+    <span className="relative block h-full w-full">{picture}</span>
+  ) : (
+    picture
   );
 }
