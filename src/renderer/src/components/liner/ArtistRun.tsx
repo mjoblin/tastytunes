@@ -132,6 +132,8 @@ export function ArtistRun({
         {split && (
           <Segmented<LibrarySide>
             className="w-fit"
+            // "All" alone is a sliver beside "In library"
+            even
             size={touchSized() ? "mid" : "md"}
             value={side}
             onChange={setSide}
