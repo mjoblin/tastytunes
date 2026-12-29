@@ -4,7 +4,8 @@ import { type ArtistInfo, type ArtistLogo } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { tt } from "@/api";
 import { useStore } from "@/store";
-import { GAP_BETWEEN, GAP_WITHIN, HeaderChip } from "@/components/chrome/Chrome";
+import { GAP_BETWEEN, HeaderChip } from "@/components/chrome/Chrome";
+import { PageLinks, ROUND_LINK } from "@/components/media/PageLinks";
 import { cx } from "@/lib/format";
 import { artistFactLines, siteAddress } from "@/lib/artistFacts";
 import { Lru } from "@/lib/lru";
@@ -332,22 +333,7 @@ export function ArtistAbout({
             {labels}
           </HeaderChip>
         )}
-        {info.wikipediaUrl && (
-          <HeaderChip
-            onClick={() => void tt.openExternal(info.wikipediaUrl ?? "")}
-            className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-          >
-            wikipedia <ExternalLink size={10} />
-          </HeaderChip>
-        )}
-        {info.musicbrainzUrl && (
-          <HeaderChip
-            onClick={() => void tt.openExternal(info.musicbrainzUrl ?? "")}
-            className="microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90"
-          >
-            musicbrainz <ExternalLink size={10} />
-          </HeaderChip>
-        )}
+        <PageLinks wikipedia={info.wikipediaUrl} musicbrainz={info.musicbrainzUrl} />
         <OwnLinkChips info={info} />
       </div>
     </div>
@@ -440,52 +426,31 @@ export function OwnLinkChips({ info }: { info: ArtistInfo }): React.JSX.Element 
 
 /**
  * THE ARTIST PAGE'S LINKS OUT, on the name's line (right-aligned from the name, they never move
- * up or down and leave the text more room): round icon buttons, the album header's heart and ⋯
- * shape, Wikipedia and MusicBrainz as monograms (the app's own letters, not the sites' logos)
- * close together, Refresh details a step apart. The refresh is a standing slot (disabled while
- * the first lookup is out), so nothing pops in beside the name; the links join it when the
- * lookup finds them.
+ * up or down and leave the text more room): round buttons, the pages' two (media/PageLinks) and
+ * their own links close together, Refresh details a step apart. The refresh is a standing slot
+ * (disabled while the first lookup is out), so nothing pops in beside the name; the links join it
+ * when the lookup finds them.
  */
 export function ArtistLinks({ name }: { name: string }): React.JSX.Element | null {
   const { status, info } = useArtistAbout(name, true);
   const [refreshing, setRefreshing] = useState(false);
   if (status === "off") return null;
-  const round = "tip-bottom tip-end grid h-8 w-8 place-items-center motion-safe:active:scale-90";
+  const round = cx("tip-bottom tip-end", ROUND_LINK);
   const own = info ? artistNotes(info) : null;
   return (
     <div className={cx("flex items-center", GAP_BETWEEN)} data-artist-links>
-      <div className={cx("flex items-center empty:hidden", GAP_WITHIN)}>
-        {info?.wikipediaUrl && (
-          <HeaderChip
-            shape="full"
-            onClick={() => void tt.openExternal(info.wikipediaUrl ?? "")}
-            aria-label="Open on Wikipedia"
-            data-tip="Open on Wikipedia"
-            data-artist-link="wikipedia"
-            className={round}
-          >
-            <span className="font-display text-[15px] font-bold leading-none">W</span>
-          </HeaderChip>
-        )}
-        {info?.musicbrainzUrl && (
-          <HeaderChip
-            shape="full"
-            onClick={() => void tt.openExternal(info.musicbrainzUrl ?? "")}
-            aria-label="Open on MusicBrainz"
-            data-tip="Open on MusicBrainz"
-            data-artist-link="musicbrainz"
-            className={round}
-          >
-            <span className="font-mono text-[10px] font-bold leading-none tracking-tight">MB</span>
-          </HeaderChip>
-        )}
+      <PageLinks
+        wikipedia={info?.wikipediaUrl}
+        musicbrainz={info?.musicbrainzUrl}
+        tip="tip-bottom tip-end"
+      >
         {own?.website && (
           <HeaderChip
             shape="full"
             onClick={() => void tt.openExternal(own.website ?? "")}
             aria-label={`Open ${siteAddress(own.website ?? "")}`}
             data-tip={`Open ${siteAddress(own.website ?? "")}`}
-            data-artist-link="website"
+            data-page-link="website"
             className={round}
           >
             <Globe size={14} />
@@ -497,13 +462,13 @@ export function ArtistLinks({ name }: { name: string }): React.JSX.Element | nul
             onClick={() => void tt.openExternal(own.bandcamp ?? "")}
             aria-label="Open on Bandcamp"
             data-tip="Open on Bandcamp"
-            data-artist-link="bandcamp"
+            data-page-link="bandcamp"
             className={round}
           >
             <span className="font-mono text-[10px] font-bold leading-none tracking-tight">BC</span>
           </HeaderChip>
         )}
-      </div>
+      </PageLinks>
       <HeaderChip
         shape="full"
         onClick={() => {

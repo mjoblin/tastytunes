@@ -9,6 +9,7 @@ import { yearsAgoToday } from "@shared/yearsAgo";
 import { yearsAgoText } from "@/lib/yearsAgo";
 import { HeaderChip } from "@/components/chrome/Chrome";
 import { ArtistFactLines, ArtistLogoMark } from "@/components/media/ArtistAbout";
+import { PageLinks } from "@/components/media/PageLinks";
 import { StreamingChip } from "@/components/media/StreamingMenu";
 import type { StreamingSubject } from "@shared/streaming";
 
@@ -125,9 +126,10 @@ export const hasLinks = (l: NotesLinks): boolean =>
 export const NOTES_CHIP =
   "microlabel flex items-center gap-1.5 px-2.5 py-1.5 motion-safe:active:scale-90";
 
-/** The links out as chips: the pages first, then YouTube (its link-out mark for the video, a
- *  magnifier for a search, each tip saying which), then the streaming services' menu; children (an
- *  artist's own links, the release chooser) sit after the pages. */
+/** The links out: the pages' round marks first (media/PageLinks), then as chips YouTube (its
+ *  link-out mark for the video, a magnifier for a search, each tip saying which) and the streaming
+ *  services' menu, which stands for every artist, album and track, so it keeps its place; children
+ *  (an artist's own links, there for some alone) come after. */
 export function NotesLinkChips({
   links,
   streaming,
@@ -141,17 +143,7 @@ export function NotesLinkChips({
   const { wikipedia, musicbrainz, video, search } = links;
   return (
     <>
-      {wikipedia && (
-        <HeaderChip onClick={() => void tt.openExternal(wikipedia)} className={NOTES_CHIP}>
-          wikipedia <ExternalLink size={10} />
-        </HeaderChip>
-      )}
-      {musicbrainz && (
-        <HeaderChip onClick={() => void tt.openExternal(musicbrainz)} className={NOTES_CHIP}>
-          musicbrainz <ExternalLink size={10} />
-        </HeaderChip>
-      )}
-      {children}
+      <PageLinks wikipedia={wikipedia} musicbrainz={musicbrainz} />
       {video && (
         <HeaderChip
           onClick={() => void tt.openExternal(video)}
@@ -175,6 +167,7 @@ export function NotesLinkChips({
         </HeaderChip>
       )}
       {streaming && <StreamingChip subject={streaming} className={NOTES_CHIP} />}
+      {children}
     </>
   );
 }
