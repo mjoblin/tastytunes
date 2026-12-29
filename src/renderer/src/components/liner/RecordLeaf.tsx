@@ -28,7 +28,6 @@ import { AddToPlaylistPanel } from "@/components/overlays/AddToPlaylistPanel";
 import { PresetPicker } from "@/components/library/LibraryMenus";
 import { ScanReader } from "./ScanReader";
 import { LinerTracks } from "./LinerTracks";
-import { ThisPressing } from "./PressingDetails";
 import { beyondTheFront } from "./scanTypes";
 import { SCAN_FAILED, scanName, useScanPicture } from "./scans";
 import { countryName, formatsOf, releaseLabelLine, releaseLine } from "@/lib/releaseFacts";
@@ -49,8 +48,7 @@ import { useArtistGo } from "./useArtistGo";
  * line, the copy's label, catalog number, year, source, format, DR and track count, as a record's
  * run-out groove is stamped. The actions' ⋯ holds the release chooser (the panel's "wrong
  * album?"), and the album's and artist's names go to their Library pages.
- * Right under the tracks, with a Discogs token saved, the pressing as Discogs lists it
- * (ThisPressing), before the sections the caller adds.
+ * Under the tracks, the sections the caller adds.
  */
 export function RecordLeaf({
   subject,
@@ -73,7 +71,7 @@ export function RecordLeaf({
   under?: React.ReactNode;
   /** What sits beside the cover under the album's facts, where the window has room (its notes). */
   beside?: React.ReactNode;
-  /** What follows the tracks, before this pressing (the shape of every track). */
+  /** What follows the tracks. */
   after?: React.ReactNode;
 }): React.JSX.Element {
   // a copy's matched release's scans, or an album the library lacks its own version's
@@ -102,7 +100,7 @@ export function RecordLeaf({
     <>
       {/* the cover and its scans, the album's facts beside them where the window has room */}
       <div className={LINER_LEAF}>
-        <div className="flex flex-col gap-3 min-w-0">
+        <div className={cx(COLUMN, "@min-[44rem]:gap-3")}>
           <Stage
             subject={subject}
             copy={copy}
@@ -115,7 +113,7 @@ export function RecordLeaf({
               playlist, preset or chooser there). ABOVE THE COVER'S SHADOW: the
               cover is positioned (its disc, its button), so it paints after a plain block below
               it, and its shadow lay over the Play button like a gradient */}
-          <div className="relative z-[1] flex flex-col gap-3 empty:hidden">
+          <div className="relative z-[1] order-2 flex min-w-0 flex-col gap-3 empty:hidden">
             {album &&
               copy &&
               (onDisplayPage() ? (
@@ -141,8 +139,8 @@ export function RecordLeaf({
         </div>
         {/* the head in three steps: the names, the facts (the chips and the etched line, close),
             the notes (0.18.0: each group's parts nearer than the groups are to each other) */}
-        <div className="flex flex-col gap-2.5 min-w-0">
-          <div className="flex flex-col gap-1">
+        <div className={cx(COLUMN, "@min-[44rem]:gap-2.5")}>
+          <div className="relative z-[1] order-1 flex min-w-0 flex-col gap-1">
             <div className={LINER_TITLE}>
               {/* names navigate (decision 0012): the album's to its page in the Library */}
               {albumRef ? (
@@ -175,38 +173,37 @@ export function RecordLeaf({
               </div>
             )}
           </div>
-          {album && copy && (
-            <>
-              <AlbumChips copy={copy} />
-              <EtchedLine copy={copy} record={record ?? null} />
-            </>
-          )}
-          {elsewhere && (
-            <>
-              <div className="text-[12.5px] text-faint" data-liner-not-held>
-                Not found in your library
-              </div>
-              {/* the version its page reads, etched as a copy's line is: its label and number, its
-                  year, country, format and tracks */}
-              {missing?.release && (
-                <div
-                  className="-mt-1 font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint"
-                  data-liner-missing-release
-                >
-                  {[releaseLabelLine(missing.release), releaseLine(missing.release)]
-                    .filter(Boolean)
-                    .join(FACT_SEP)}
+          <div className="order-3 flex min-w-0 flex-col gap-2.5 empty:hidden">
+            {album && copy && (
+              <>
+                <AlbumChips copy={copy} />
+                <EtchedLine copy={copy} record={record ?? null} />
+              </>
+            )}
+            {elsewhere && (
+              <>
+                <div className="text-[12.5px] text-faint" data-liner-not-held>
+                  Not found in your library
                 </div>
-              )}
-            </>
-          )}
-          {beside}
+                {/* the version its page reads, etched as a copy's line is: its label and number, its
+                  year, country, format and tracks */}
+                {missing?.release && (
+                  <div
+                    className="-mt-1 font-mono text-[9.5px] leading-[1.5] uppercase tracking-[0.22em] text-faint"
+                    data-liner-missing-release
+                  >
+                    {[releaseLabelLine(missing.release), releaseLine(missing.release)]
+                      .filter(Boolean)
+                      .join(FACT_SEP)}
+                  </div>
+                )}
+              </>
+            )}
+            {beside}
+          </div>
         </div>
       </div>
       {album && copy && <LinerTracks subject={subject} copy={copy} measuring={measuring} />}
-      {/* this edition's details right under the tracks they describe, so the sections after
-          them end with your own listening, as the Artist tab does (0.18.0) */}
-      {album && copy && <ThisPressing subject={subject} copy={copy} record={record ?? null} />}
       {after}
       {scans && reading != null && (
         <ScanReader
@@ -219,6 +216,12 @@ export function RecordLeaf({
     </>
   );
 }
+
+/** A column of the head where they stand side by side; stacked, on a phone, no box at all, its parts
+ *  taking their `order` in the one column: the cover, the album's name right under it, its verbs, its
+ *  booklet and its rating, then what is said of it. The name had come after all of those, off the
+ *  screen as the tab opened. */
+const COLUMN = "contents @min-[44rem]:flex @min-[44rem]:flex-col @min-[44rem]:min-w-0";
 
 /** The cover as the hero shows it, or the scan picked from the strip. */
 function Stage({

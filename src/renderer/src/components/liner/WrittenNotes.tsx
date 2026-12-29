@@ -197,10 +197,13 @@ function useAskedNames(subject: LinerSubject): LinerSubject["notes"] | null {
 export function ThisTrack({
   subject,
   copy,
+  made,
 }: {
   subject: LinerSubject;
   /** The copy the track is on, its place among the tracks (for its head). */
   copy: TrackOnCopy | null;
+  /** Where it was made, which stands with who made it. */
+  made?: React.ReactNode;
 }): React.JSX.Element {
   const names = useAskedNames(subject);
   const query = names ? notesQueryOf(names) : null;
@@ -263,6 +266,7 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
+      {made}
       {/* where the song came from and who did it since, under its own words */}
       {info && <Lineage info={info} subject={subject} />}
       {info && <CoveredBy info={info} subject={subject} />}
@@ -623,8 +627,9 @@ export function TheArtist({
         kind={info.musicbrainzFacts?.kind ?? null}
         lineup={info.musicbrainzFacts?.lineup ?? NO_LINEUP}
       />
-      <Influences name={name} subject={subject} />
+      {/* who shares a player or a producer with them, beside the bands that share a member */}
       {libraryTheirs && <WorkedWith name={name} />}
+      <Influences name={name} subject={subject} />
       <SimilarArtists name={name} subject={subject} />
       {/* the listening last, the artist's story first (0.18.0): everyone's, then your own */}
       <TopSongs name={name} subject={subject} />

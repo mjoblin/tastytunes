@@ -35,7 +35,7 @@ export function AlbumVersions({
 
 /** An album's versions as the Versions section lists them: yours first (the copy's own marked),
  *  each with the dynamic range measured on your copy of it, then the rest by date, the first few
- *  until asked for all. An album the library doesn't have lists its own the same way (MissingAlbum). */
+ *  until asked for all. An album the library doesn't have lists its own the same way (useMissingAlbum). */
 export function VersionsList({
   versions,
 }: {

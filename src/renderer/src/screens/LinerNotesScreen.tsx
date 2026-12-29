@@ -43,7 +43,8 @@ import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
 import { TrackListening, YourListening } from "@/components/liner/YourListening";
 import { AlbumSingles } from "@/components/liner/AlbumSingles";
-import { AlbumVersions } from "@/components/liner/AlbumVersions";
+import { AlbumVersions, VersionsList } from "@/components/liner/AlbumVersions";
+import { ThisPressing } from "@/components/liner/PressingDetails";
 import { SoundsLike } from "@/components/liner/SoundsLike";
 
 /**
@@ -387,8 +388,11 @@ function Pages({
         <PanelBody bodyRef={panel}>
           {tab === "track" && (
             <>
-              <ThisTrack subject={subject} copy={copy} />
-              <WhereMade subject={subject} copy={copy} record={record} track />
+              <ThisTrack
+                subject={subject}
+                copy={copy}
+                made={<WhereMade subject={subject} copy={copy} record={record} track />}
+              />
               {/* your own listening last, as the Album and Artist tabs end */}
               <TrackListening subject={subject} copy={copy} />
             </>
@@ -403,11 +407,15 @@ function Pages({
               under={<AlbumStars info={about.notes.info} />}
               beside={<AlbumAbout subject={subject} copy={copy} about={about} />}
               after={
+                // its tracks, how it was received, who made it and where, its editions, then where it
+                // leads (0.20.0)
                 <>
-                  {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
+                  {/* an album the library doesn't have: its tracks, and its versions in their place
+                      below, from MusicBrainz */}
                   {elsewhere && <MissingAlbum found={missing} />}
-                  <AlbumSingles subject={subject} copy={copy} />
                   <AlbumLoudness subject={subject} copy={copy} />
+                  <AlbumSingles subject={subject} copy={copy} />
+                  <ListsAndAwards info={about.notes.info} />
                   <CreditGrid
                     subject={subject}
                     copy={copy}
@@ -420,7 +428,8 @@ function Pages({
                     record={record}
                     given={elsewhere ? (missing?.places ?? null) : undefined}
                   />
-                  <ListsAndAwards info={about.notes.info} />
+                  {copy && <ThisPressing subject={subject} copy={copy} record={record ?? null} />}
+                  {elsewhere && missing && <VersionsList versions={missing.versions} />}
                   <AlbumVersions subject={subject} copy={copy} record={record} />
                   <RelatedAlbums info={about.notes.info} />
                   <SoundsLike subject={subject} copy={copy} />
