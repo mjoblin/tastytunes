@@ -5,9 +5,10 @@
  * retired settings (that switch, the ambient art's coverage and vignette) leave the file at the next
  * write.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { MCP_RENAMED_TOOLS } from "@shared/mcpCatalog";
 import { DEFAULT_SETTINGS } from "@shared/model";
 
 /** getSettings on a fresh module, reading the given file from the stub's data folder. */
@@ -130,5 +131,73 @@ describe("an accent, scene or face this version doesn't read is kept in the file
     persist.updateSettings({});
     expect(written(path)).toMatchObject({ accent: "teal", displayScene: "tide" });
     expect(written(path).displayFont).toBe(DEFAULT_SETTINGS.displayFont);
+  });
+});
+
+describe("settings changed by a restore", () => {
+  const written = (path: string) =>
+    JSON.parse(readFileSync(path, "utf-8")) as Record<string, unknown>;
+
+  it("are written and read again at once, with the checks a launch makes", async () => {
+    const { persist, path } = await load({ theme: "light", accent: "sage" });
+    persist.savedSettings.reread((now) => ({
+      ...(now as object),
+      theme: "dark",
+      volumeLimitPercent: "loud",
+    }));
+    expect(persist.getSettings()).toMatchObject({
+      theme: "dark",
+      accent: "sage",
+      volumeLimitPercent: DEFAULT_SETTINGS.volumeLimitPercent,
+    });
+    expect(written(path)).toMatchObject({ theme: "dark", accent: "sage" });
+  });
+
+  it("leave tokens not yet moved out of the file where they are, and out of a backup", async () => {
+    const { persist, path } = await load({ lbToken: "a", mcp: { enabled: true, token: "b" } });
+    const raw = persist.savedSettings.raw() as Record<string, unknown>;
+    expect(JSON.stringify(raw)).not.toMatch(/token":/i);
+    persist.savedSettings.reread((now) => ({ ...(now as object), theme: "light" }));
+    expect(written(path)).toMatchObject({
+      theme: "light",
+      lbToken: "a",
+      mcp: { enabled: true, token: "b" },
+    });
+  });
+
+  it("add no token where there was none", async () => {
+    const { persist, path } = await load({ theme: "light" });
+    persist.savedSettings.reread((now) => ({ ...(now as object), theme: "dark" }));
+    expect("lbToken" in written(path)).toBe(false);
+    expect("token" in (written(path).mcp as object)).toBe(false);
+  });
+
+  it("are refused, the file untouched, when it couldn't be read this session", async () => {
+    const { persist, path } = await load({ theme: "light" });
+    // a folder where the file goes: there, and not to be read
+    rmSync(path);
+    mkdirSync(path);
+    vi.resetModules();
+    const again = await import("./persist");
+    again.getSettings();
+    expect(() => again.savedSettings.reread(() => ({}))).toThrow("couldn't be read");
+    expect(again.updateSettings({ theme: "dark" }).theme).toBe("dark");
+    expect(statSync(path).isDirectory()).toBe(true);
+    rmSync(path, { recursive: true });
+    void persist;
+  });
+
+  it("are the defaults, the file as it was kept aside, when it held something else", async () => {
+    const { settings, path } = await load([1, 2] as never);
+    expect(settings).toMatchObject({ theme: DEFAULT_SETTINGS.theme });
+    const kept = readdirSync(join(path, "..")).filter((f) => f.startsWith("settings."));
+    const other = kept.filter((f) => f !== "settings.json");
+    expect(other.some((f) => readFileSync(join(path, "..", f), "utf8") === "[1,2]")).toBe(true);
+  });
+
+  it("keep an agent tool turned off through its new name", async () => {
+    const [was, now] = Object.entries(MCP_RENAMED_TOOLS)[0];
+    const mcp = { disabledTools: [was, "set_volume"] };
+    expect((await load({ mcp })).settings.mcp.disabledTools).toEqual([now, "set_volume"]);
   });
 });

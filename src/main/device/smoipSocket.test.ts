@@ -158,4 +158,50 @@ describe("what the streamer sends", () => {
     expect(last().sent).toEqual([JSON.stringify({ path: "/queue/list" })]);
     s.close();
   });
+
+  it("is sent nothing while it is closed, and each thing as asked once open", () => {
+    const warned: string[] = [];
+    const out: unknown[] = [];
+    const s = new SmoipSocket("10.0.0.5", {
+      ...events,
+      onLog: (level, text) => void warned.push(`${level} ${text}`),
+      onOutgoing: (f) => void out.push(f),
+    });
+    s.connect();
+    expect(s.isOpen()).toBe(false);
+    s.send("/zone/state", { mute: true });
+    expect(last().sent).toEqual([]);
+    expect(warned.some((w) => w.startsWith("warn dropped /zone/state"))).toBe(true);
+    last().open();
+    expect(s.isOpen()).toBe(true);
+    last().sent = [];
+    out.length = 0;
+    s.send("/zone/state", { mute: true });
+    s.send("/queue/list");
+    const frames = [{ path: "/zone/state", params: { mute: true } }, { path: "/queue/list" }];
+    expect(last().sent.map((t) => JSON.parse(t) as unknown)).toEqual(frames);
+    expect(out).toEqual(frames);
+    s.close();
+  });
+
+  it("says why it went: its own words, else the error before, else the code", () => {
+    const s = new SmoipSocket("10.0.0.5", events);
+    s.connect();
+    last().open();
+    last().readyState = 3;
+    last().emit("close", 1000, Buffer.from("switched off"));
+    expect(said.at(-1)).toBe("gone (switched off), again");
+    s.close();
+    const t = new SmoipSocket("10.0.0.5", events);
+    t.connect();
+    last().emit("error", new Error("no route"));
+    last().drop();
+    expect(said.at(-1)).toBe("gone (no route), again");
+    t.close();
+    const u = new SmoipSocket("10.0.0.5", events);
+    u.connect();
+    last().drop();
+    expect(said.at(-1)).toBe("gone (closed (code 1006)), again");
+    u.close();
+  });
 });

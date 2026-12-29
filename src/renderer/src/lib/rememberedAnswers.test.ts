@@ -27,4 +27,12 @@ describe("the answers a view has had", () => {
     expect(hadNothing("t-none", "a")).toBe(false);
     expect(hadNothing("t-none", null)).toBe(false);
   });
+
+  it("nothing is had for a view that has no key yet", async () => {
+    await answeredOrHad("t-key", "", Promise.resolve({ n: 4 }));
+    expect(recall("t-key", "")).toBeUndefined();
+    expect(recall("t-key", null)).toBeUndefined();
+    await answeredOrHad("t-key", "", Promise.resolve(null));
+    expect(hadNothing("t-key", "")).toBe(false);
+  });
 });

@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  b64,
   featuresFromStored,
   featuresToStored,
   onsetsFromStored,
   onsetsToStored,
   stripFromStored,
+  STRIP_BAND_EDGES_HZ,
   stripToStored,
   type Features,
+  meanOf,
+  storedWidth,
+  toneOf,
+  unb64,
 } from "./analysisCodec";
 
 const features: Features = {
@@ -68,5 +74,52 @@ describe("the analysis's packed formats, read where main reads them", () => {
       loud: Uint8Array.from([9]),
     };
     expect(stripFromStored(stripToStored(strip))).toEqual(strip);
+  });
+
+  it("keeps the onsets to 10 ms through a gap longer than a step holds, and never past its data", () => {
+    const at = [0.01, 700, 700.5];
+    const stored = onsetsToStored({
+      at: Float32Array.from(at),
+      strength: Float32Array.from([-1, 0.5, 2]),
+      type: Uint8Array.from([0, 1, 2]),
+    });
+    const back = onsetsFromStored(stored);
+    // the longest gap is 655.35 s, which the next is then counted from
+    expect(back.at[1]).toBeCloseTo(655.36, 1);
+    expect(back.at[2]).toBeCloseTo(700.5, 1);
+    expect(back.strength[0]).toBe(0);
+    expect(back.strength[1]).toBeCloseTo(0.5, 2);
+    expect(back.strength[2]).toBe(1);
+    expect(onsetsFromStored({ ...stored, count: 99 }).at).toHaveLength(3);
+    expect(onsetsFromStored({ ...stored, count: 1 }).at).toHaveLength(1);
+  });
+
+  it("reads a kind of hit it doesn't know as the last it does", () => {
+    const one = { at: Float32Array.from([1]), strength: Float32Array.from([1]) };
+    const stored = onsetsToStored({ ...one, type: Uint8Array.from([9]) });
+    expect(Array.from(onsetsFromStored(stored).type)).toEqual([2]);
+  });
+
+  it("packs a long run of bytes as it does a short one", () => {
+    const long = Uint8Array.from({ length: 70_000 }, (_, i) => i % 251);
+    expect(unb64(b64(long))).toEqual(long);
+    expect(b64(Uint8Array.from([104, 105]))).toBe("aGk=");
+  });
+
+  it("says a track's balance as shares of its loudest band, and nothing of silence", () => {
+    const bands = STRIP_BAND_EDGES_HZ.length - 1;
+    const frame = (first: number) => Array.from({ length: bands }, (_, b) => (b ? 10 : first));
+    const tone = toneOf([...frame(20), ...frame(60)])!;
+    expect(tone).toHaveLength(bands);
+    expect(tone[0]).toBe(1);
+    expect(tone[1]).toBeCloseTo(0.25, 5);
+    expect([toneOf(null), toneOf([]), toneOf(new Array<number>(bands).fill(0))]).toEqual([
+      null,
+      null,
+      null,
+    ]);
+    expect([meanOf([1, 2, 6]), meanOf([]), meanOf(undefined)]).toEqual([3, null, null]);
+    expect(storedWidth(null)).toBeNull();
+    expect(storedWidth({ width: b64(Uint8Array.from([0, 255])) })).toBeCloseTo(0.5, 2);
   });
 });

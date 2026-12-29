@@ -22,12 +22,7 @@ import {
 } from "@shared/model";
 import { playlistFullSentence, resumeRun, resumeTarget } from "@shared/model";
 import { playStatsFromRecord } from "../data/playStats";
-import {
-  MCP_CLUSTERS,
-  mcpClusterEnabled,
-  type McpClusterInfo,
-  type McpToolInfo,
-} from "@shared/mcpCatalog";
+import { MCP_CLUSTERS, mcpClusterEnabled } from "@shared/mcpCatalog";
 import { app } from "electron";
 import { errorMessage } from "@shared/guards";
 import type { MenuCommand } from "@shared/ipc";
@@ -52,6 +47,7 @@ import { deviceTools } from "./mcp/deviceTools";
 import { libraryTools } from "./mcp/libraryTools";
 import { historyTools } from "./mcp/historyTools";
 import { collectionTools } from "./mcp/collectionTools";
+import { annotationsOf } from "./mcp/annotations";
 import { audioTools } from "./mcp/audioTools";
 import { editTools } from "./mcp/editTools";
 import { sceneTools } from "./mcp/sceneTools";
@@ -103,30 +99,6 @@ function tokenMatches(header: string | undefined, token: string): boolean {
   const want = Buffer.from(`Bearer ${token}`);
   const got = Buffer.from(header.trim());
   return want.length === got.length && timingSafeEqual(want, got);
-}
-
-/** A tool's MCP annotations from the catalog (its own hints, its cluster's read-only flag): every
- *  hint said outright, since a client assumes a tool may destroy and reach the world unless told. */
-function annotationsOf(
-  cluster: McpClusterInfo,
-  tool: McpToolInfo,
-): {
-  readOnlyHint: boolean;
-  destructiveHint?: boolean;
-  idempotentHint?: boolean;
-  openWorldHint: boolean;
-} {
-  const readOnly = cluster.readOnly === true || tool.hints?.readOnly === true;
-  return {
-    readOnlyHint: readOnly,
-    ...(readOnly
-      ? {}
-      : {
-          destructiveHint: tool.hints?.destructive === true,
-          idempotentHint: tool.hints?.idempotent === true,
-        }),
-    openWorldHint: tool.hints?.openWorld === true,
-  };
 }
 
 export class McpBridge {

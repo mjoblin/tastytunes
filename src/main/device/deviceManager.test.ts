@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushMessage } from "@shared/ipc";
-import type { DiscoveredDevice } from "@shared/model";
+import type { DiscoveredDevice, HeldState } from "@shared/model";
 import type { SmoipSocketEvents } from "./smoipSocket";
 
 // The window's connection over a stand-in socket, on a network of streamers the test sets.
@@ -71,6 +71,7 @@ vi.mock("./smoipHttp", () => ({
 }));
 const { DeviceManager } = await import("./deviceManager");
 const { getSettings, updateSettings } = await import("../data/persist");
+const { saveHeld } = await import("./heldState");
 
 const at = (udn: string, host: string): DiscoveredDevice => ({
   udn,
@@ -366,5 +367,139 @@ describe("the app's own preset edits", () => {
     await vi.advanceTimersByTimeAsync(11_000);
     expect(dm.snapshot().presets?.taken).toBeUndefined();
     http.presets = null;
+  });
+});
+
+describe("resuming what a streamer was doing", () => {
+  const held = (over: Partial<HeldState> = {}): HeldState => ({
+    streamer: "lounge",
+    at: 1,
+    kind: "queue",
+    sourceId: "MEDIA_PLAYER",
+    sourceName: "Media Player",
+    title: "One",
+    artist: "Band",
+    album: null,
+    artUrl: null,
+    queueId: 7,
+    position: 61.6,
+    duration: 200,
+    via: null,
+    ...over,
+  });
+  /** The lounge, holding this queue and on this source, its state after a wake as given. */
+  const woken = (h: HeldState | null, play: object, source = "MEDIA_PLAYER", ids = [6, 7]) => {
+    const dm = inTheLounge();
+    if (h) saveHeld(h);
+    const s = FakeSocket.last;
+    s.hear("/zone/state", { source });
+    s.hear("/queue/list", { total: ids.length, items: ids.map((id) => ({ id })) });
+    s.hear("/zone/play_state", play);
+    s.sent = [];
+    const done = dm.command({ type: "resumeHeld" });
+    done.catch(() => {});
+    return { s, done };
+  };
+  const sent = (s: FakeSocket) => s.sent.filter(([p]) => p.startsWith("/zone/"));
+  const control = (p: object) => ["/zone/play_control", p];
+
+  it("plays the same entry of the queue, then goes to where it was", async () => {
+    const { s, done } = woken(held(), { state: "pause", queue_id: 6 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent(s)).toEqual([control({ queue_id: 7 })]);
+    // the one before it still playing is no place to seek in
+    s.hear("/zone/play_state", { state: "play", queue_id: 6 });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(sent(s)).toHaveLength(1);
+    s.hear("/zone/play_state", { state: "play", queue_id: 7 });
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(sent(s)).toEqual([control({ queue_id: 7 }), control({ position: 62 })]);
+  });
+
+  it("carries on with the entry it is still on, never seeking when that doesn't start", async () => {
+    const { s, done } = woken(held(), { state: "pause", queue_id: 7 });
+    await vi.advanceTimersByTimeAsync(9000);
+    await done;
+    expect(sent(s)).toEqual([control({ action: "play" })]);
+  });
+
+  it("starts one barely begun or all but over from its start", async () => {
+    for (const position of [4, 197, null]) {
+      const { s, done } = woken(held({ position }), { state: "play", queue_id: 6 });
+      await vi.advanceTimersByTimeAsync(1000);
+      await done;
+      expect(sent(s), String(position)).toEqual([control({ queue_id: 7 })]);
+    }
+  });
+
+  it("plays what the streamer holds when the queue has changed since", async () => {
+    const { s, done } = woken(held(), { state: "stop" }, "MEDIA_PLAYER", [1, 2]);
+    await vi.advanceTimersByTimeAsync(1000);
+    await done;
+    expect(sent(s)).toEqual([control({ action: "play" })]);
+  });
+
+  it("asked for asleep, wakes it and comes back on its own source first, when it woke on another", async () => {
+    const dm = inTheLounge();
+    const s = FakeSocket.last;
+    s.hear("/queue/list", { total: 1, items: [{ id: 7 }] });
+    s.hear("/system/power", { power: "NETWORK" });
+    saveHeld(held());
+    s.sent = [];
+    const done = dm.command({ type: "resumeHeld" });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(sent(s)).toEqual([]);
+    expect(s.sent.map(([p]) => p)).toEqual(["/system/power"]);
+    // the television took it: what it is doing now is no longer what was asked for
+    s.hear("/system/power", { power: "ON" });
+    s.hear("/zone/state", { source: "ARC" });
+    s.hear("/zone/play_state", { state: "stop" });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(sent(s)).toEqual([["/zone/state", { source: "MEDIA_PLAYER" }]]);
+    s.hear("/zone/state", { source: "MEDIA_PLAYER" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(sent(s).slice(1)).toEqual([control({ queue_id: 7 })]);
+    await vi.advanceTimersByTimeAsync(9000);
+    await done;
+  });
+
+  it("asks a station to play only when it doesn't by itself, and an input for nothing", async () => {
+    const station = held({ kind: "radio", sourceId: "IR", queueId: null });
+    const waiting = woken(station, { state: "ready" }, "IR");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sent(waiting.s)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2000);
+    await waiting.done;
+    expect(sent(waiting.s)).toEqual([control({ action: "play" })]);
+    const back = woken(station, { state: "play" }, "IR");
+    await vi.advanceTimersByTimeAsync(4000);
+    await back.done;
+    expect(sent(back.s)).toEqual([]);
+    const input = held({ kind: "input", sourceId: "SPDIF", queueId: null });
+    const digital = woken(input, { state: "ready" }, "SPDIF");
+    await vi.advanceTimersByTimeAsync(4000);
+    await digital.done;
+    expect(sent(digital.s)).toEqual([]);
+  });
+});
+
+describe("a streamer that wakes", () => {
+  it("is asked for its queue again, twice, and not on a first word that it is on", async () => {
+    inTheLounge();
+    const s = FakeSocket.last;
+    const asks = () => s.sent.filter(([p]) => p === "/queue/list").length;
+    s.sent = [];
+    s.hear("/system/power", { power: "ON" });
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(asks()).toBe(0);
+    s.hear("/system/power", { power: "NETWORK" });
+    s.hear("/system/power", { power: "ON" });
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(asks()).toBe(1);
+    await vi.advanceTimersByTimeAsync(7500);
+    expect(asks()).toBe(2);
+    await vi.advanceTimersByTimeAsync(MIN);
+    expect(asks()).toBe(2);
   });
 });

@@ -9,7 +9,15 @@
  */
 import { fork } from "node:child_process";
 import type * as fs from "node:fs";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -172,5 +180,49 @@ describe("a save whose file another program holds", () => {
     list.set(["one"]);
     expect(said).toEqual(["Couldn't save your list."]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("is said once however many saves fail, and the list goes on here", () => {
+    const list = store();
+    path = join(path, "..", "taken", "list.json");
+    writeFileSync(join(path, ".."), "a file where the folder would be");
+    list.set(["one"]);
+    list.set(["one", "two"]);
+    expect(said).toHaveLength(1);
+    expect(list.get()).toEqual(["one", "two"]);
+  });
+
+  it("is never made over a file that couldn't be read, and none is restored over it", () => {
+    mkdirSync(path);
+    const list = store();
+    expect(list.get()).toEqual([]);
+    expect(list.set(["one"])).toEqual(["one"]);
+    expect(() => list.reread(() => ["two"])).toThrow("the list couldn't be read this session");
+    expect(readdirSync(path)).toEqual([]);
+    expect(list.readWhole()).toBe(false);
+  });
+
+  it("counts as read whole only from a file that is there, with nothing set aside", () => {
+    expect(store().readWhole()).toBe(false);
+    writeFileSync(path, '["one"]');
+    expect(store().readWhole()).toBe(true);
+    const picky = jsonFileStore<string[]>({
+      pathOf: () => path,
+      scope: "the list",
+      load: (_parsed, setAside) => (setAside.push("a row"), []),
+    });
+    expect(picky.readWhole()).toBe(false);
+  });
+
+  it("restored with nothing changed writes nothing, and with a change is read as a launch reads it", () => {
+    writeFileSync(path, '["one"]');
+    const list = store();
+    list.reread((now) => now);
+    expect(readFileSync(path, "utf-8")).toBe('["one"]');
+    rmSync(path);
+    list.reread((now) => now);
+    expect(existsSync(path)).toBe(false);
+    list.reread(() => ["two"]);
+    expect([onDisk(), list.get()]).toEqual([["two"], ["two"]]);
   });
 });

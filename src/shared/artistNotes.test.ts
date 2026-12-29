@@ -180,4 +180,54 @@ describe("an artist's place", () => {
     const none = info({ summary: "An English rock band.", wikidataFacts: wdBlur });
     expect(artistNotes(none).formedIn).toBe("London");
   });
+
+  it("read a group's end, and what a person's opening parenthesis can and can't say", () => {
+    expect(statedYear("They disbanded in 1994.", "dissolved")).toBe(1994);
+    expect(statedYear("They split up in early 2003.", "dissolved")).toBe(2003);
+    expect(statedYear(null, "formed")).toBeNull();
+    // one year with no "born" beside it is no birth, and never a death
+    expect(statedYear("Ann (active 1980) is a singer.", "born")).toBeNull();
+    expect(statedYear("Ann (born in 1980) is a singer.", "died")).toBeNull();
+    // two years with nothing between them are no life
+    expect(statedYear("Ann (1980, 1990) is a singer.", "born")).toBeNull();
+    // a group's years aren't read from a parenthesis
+    expect(statedYear("Blur (1988 – 2003) are a band.", "formed")).toBeNull();
+  });
+
+  it("take a place the summary names the start of, and none it contradicts", () => {
+    const place = (summary: string | null, beginArea: string) =>
+      artistNotes(info({ summary, musicbrainzFacts: { ...mbBlur, beginArea } })).formedIn;
+    expect(place("A band formed in New York in 1974.", "New York City")).toBe("New York City");
+    expect(place("A band formed in New York City in 1974.", "New York")).toBe("New York");
+    expect(place("A band formed in York in 1974.", "Yorkton")).toBeNull();
+    expect(place("A band formed in Leeds.", "London")).toBeNull();
+    expect(place(null, "London")).toBe("London");
+  });
+
+  it("pass over a source the summary contradicts for the other", () => {
+    const wd = { ...wdBlur, formed: { year: 1990, month: null, day: null } };
+    const mb = { ...mbBlur, begin: "1988" };
+    expect(artistNotes(info({ wikidataFacts: wd, musicbrainzFacts: mb })).formed).toBe(1988);
+  });
+
+  it("are a person's when Wikidata has only a birth, with no kind given", () => {
+    const wd = {
+      ...wdBlur,
+      kind: null,
+      formed: null,
+      formedIn: null,
+      members: [],
+      born: { year: 1968, month: 3, day: 23 },
+      birthplace: { id: "Q1", name: "Whitechapel" },
+    };
+    const n = artistNotes(info({ summary: null, wikidataFacts: wd, musicbrainzFacts: null }));
+    expect(n).toMatchObject({ kind: "person", born: 1968, birthplace: "Whitechapel" });
+    const placed = artistNotes(info({ summary: null, wikidataFacts: { ...wd, born: null } }));
+    expect(placed.kind).toBe("person");
+  });
+
+  it("leave out a member with no name", () => {
+    const wd = { ...wdBlur, members: [{ id: "Q1", name: null }, ...wdBlur.members] } as never;
+    expect(artistNotes(info({ wikidataFacts: wd })).members).toHaveLength(4);
+  });
 });

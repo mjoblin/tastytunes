@@ -124,3 +124,46 @@ describe("localOnly", () => {
     expect(localOnly("upload.wikimedia.org")).toBe(false);
   });
 });
+
+describe("the edges of what is private", () => {
+  // each range by its first and last address, and the public ones either side of it
+  it.each([
+    ["0.0.0.0", "0.255.255.255", null, "1.0.0.0"],
+    ["10.0.0.0", "10.255.255.255", "9.255.255.255", "11.0.0.0"],
+    ["100.64.0.0", "100.127.255.255", "100.63.255.255", "100.128.0.0"],
+    ["127.0.0.0", "127.255.255.255", "126.255.255.255", "128.0.0.0"],
+    ["169.254.0.0", "169.254.255.255", "169.253.255.255", "169.255.0.0"],
+    ["172.16.0.0", "172.31.255.255", "172.15.255.255", "172.32.0.0"],
+    ["192.168.0.0", "192.168.255.255", "192.167.255.255", "192.169.0.0"],
+    ["224.0.0.0", "255.255.255.255", "223.255.255.255", null],
+  ])("%s to %s, and no further", (first, last, before, after) => {
+    expect([first, last].map(privateAddress)).toEqual([true, true]);
+    for (const ip of [before, after]) if (ip) expect(privateAddress(ip), ip).toBe(false);
+  });
+
+  it("and of IPv6's own", () => {
+    for (const ip of ["fc00::", "fdff::1", "fe80::", "febf::1", "fec0::1", "feff::1", "ff00::"])
+      expect(privateAddress(ip), ip).toBe(true);
+    for (const ip of ["fbff::1", "fe7f::1", "2001:db8:ffff::1", "64:ff9c::7f00:1", "64:ff9b:1::1"])
+      expect(privateAddress(ip), ip).toBe(false);
+    // a zero group among the first six is no IPv4 address carried
+    expect(privateAddress("0:0:0:0:1:0:7f00:1")).toBe(false);
+    expect(privateAddress("0:0:0:0:0:1:7f00:1")).toBe(false);
+  });
+});
+
+describe("a name that can't be looked up", () => {
+  const none = (): boolean => false;
+  it("is not fetched, and an address on the internet needs no looking up", async () => {
+    const fail = (): Promise<never> => Promise.reject(new Error("no such name"));
+    expect(await allowed(new URL("https://art.example.com/a.jpg"), none, fail)).toBe(false);
+    expect(await allowed(new URL("https://8.8.8.8/a.jpg"), none, fail)).toBe(true);
+    expect(await allowed(new URL("https://[2606:4700::1]/a.jpg"), none, fail)).toBe(true);
+  });
+  it("a trusted IPv6 host is asked about by its address, without its brackets", async () => {
+    const asked: string[] = [];
+    const trust = (h: string): boolean => (asked.push(h), true);
+    expect(await allowed(new URL("http://[fd12::1]/a.jpg"), trust)).toBe(true);
+    expect(asked).toEqual(["fd12::1"]);
+  });
+});

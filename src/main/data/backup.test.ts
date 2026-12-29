@@ -166,4 +166,51 @@ describe("a backup", () => {
       history: {},
     });
   });
+
+  it("is read as far as each part of it is what it should be", async () => {
+    const { readBackup, summaryOf } = (await computer()).backup;
+    const odd = {
+      format: "tastytunes.backup/1",
+      app: 5,
+      made: ["today"],
+      files: "none",
+      pictures: { "a.png": "e30=", "b.png": 7 },
+      history: { "2025": "one\n\n  \ntwo\n", "2026": null },
+    };
+    const b = readBackup(`\uFEFF${JSON.stringify(odd)}`) as Exclude<
+      ReturnType<typeof readBackup>,
+      string
+    >;
+    expect(b).toEqual({
+      format: "tastytunes.backup/1",
+      app: "",
+      made: "",
+      files: {},
+      pictures: { "a.png": "e30=" },
+      history: { "2025": "one\n\n  \ntwo\n" },
+    });
+    expect(summaryOf(b)).toEqual({ made: 0, playlists: 0, favorites: 0, plays: 2 });
+    const made = "2026-01-02T03:04:05.000Z";
+    const files = { "favorites.json": [1, 2], "playlists.json": { items: [1] } };
+    expect(summaryOf({ ...b, made, files })).toEqual({
+      made: Date.parse(made),
+      playlists: 1,
+      favorites: 2,
+      plays: 2,
+    });
+    expect(readBackup('{"format":5}')).toBe("not-a-backup");
+    expect(readBackup('{"files":{}}')).toBe("not-a-backup");
+  });
+
+  it("restored again and again keeps the files as they were from the last few times", async () => {
+    const c = await lived();
+    const b = c.backup.readBackup(await saved(c)) as never;
+    for (let day = 1; day <= 9; day++) c.backup.restoreBackup(b, new Date(2026, 0, day));
+    const held = readdirSync(at("before-restore")).sort();
+    expect(held.length).toBeLessThan(9);
+    expect(held.length).toBeGreaterThan(1);
+    expect(held.at(-1)).toContain("2026-01-09");
+    expect(existsSync(at("before-restore", held.at(-1)!, "favorites.json"))).toBe(true);
+    expect(existsSync(at("before-restore", held.at(-1)!, "history", "2025.jsonl"))).toBe(true);
+  });
 });
