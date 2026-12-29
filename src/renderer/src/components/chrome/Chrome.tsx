@@ -119,6 +119,14 @@ export function pageEdges(selecting = false): string {
 }
 
 /**
+ * What a list beside a rail or another list wears, inside a page's side padding (History, Settings,
+ * Playlists): it reaches over that padding, so its scroll bar stands at the window's edge as every
+ * screen's does, its rows ending where they would have. The bar's room is kept without one, so the
+ * rows end in one place, short list or long, under the controls that end with them (WidthRow).
+ */
+export const BAR_AT_EDGE = "-mr-8 pr-8 [scrollbar-gutter:stable]";
+
+/**
  * The h1 every screen opens with. `screen-title` is the display-font opt-out
  * (zoom 1 + a fixed line-height) that keeps every header EXACTLY the same
  * height across the seven display faces — see useDisplayFont. Because that

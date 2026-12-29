@@ -7,7 +7,11 @@ export const LINER_TITLE =
  *  and what is said of it beside, where the window has room; stacked where it hasn't. The Album
  *  tab's cover and the Artist tab's picture alike, so the two are one size. */
 export const LINER_LEAF =
-  "grid gap-5 @min-[44rem]:grid-cols-[minmax(0,250px)_minmax(0,1fr)] items-start";
+  "grid gap-5 @min-[44rem]:grid-cols-[minmax(0,250px)_minmax(0,1fr)] items-start [&_p]:max-w-[660px]";
+
+/** How wide a tab's written text runs in a panel dragged wider: no line longer than at the panel's
+ *  own default, and beside a picture (LINER_LEAF) shorter still. */
+export const TEXT_MEASURE = "[&_p]:max-w-[776px]";
 
 /** The picture in that column: square, its corners and its shadow the album's sleeve's, lifted
  *  further on a second screen (styles.css, page-lift). */

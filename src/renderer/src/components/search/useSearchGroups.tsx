@@ -271,8 +271,8 @@ export function useSearchGroups({
       ...SEARCH_CATEGORIES.radio,
       total: radio?.length ?? 0,
       pending: radioPending,
-      // Hidden and never asked, or asked and not answered: we don't KNOW the count, and printing
-      // 0 would claim we looked. The chip stays live so it can be switched back on.
+      // Hidden and never asked these words, or asked and not answered: we don't KNOW the count, and
+      // printing 0 would claim we looked. The chip stays live so it can be switched back on.
       unknown: radioFailed || (hidden.has("radio") && radio === null),
       failed: radioFailed,
       rows: (radio ?? []).map((st) => {

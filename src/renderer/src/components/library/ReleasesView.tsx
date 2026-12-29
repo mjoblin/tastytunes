@@ -3,6 +3,7 @@ import { CalendarDays, RotateCw } from "lucide-react";
 import { RELEASES_SPANS, type NewRelease, type ReleasesBy, type ReleasesSpan } from "@shared/model";
 import { useStore } from "@/store";
 import { Chip } from "@/components/chrome/Chrome";
+import { LENS_BAR_AT_EDGE } from "./lenses/lensShared";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { Segmented } from "@/components/controls/Segmented";
 import { ShowMoreChip, STEP_ROWS } from "@/components/controls/ShowMoreChip";
@@ -119,7 +120,7 @@ export function ReleasesView(): React.JSX.Element {
             key={page}
             ref={spot}
             data-new-releases-scroll
-            className="min-h-0 flex-1 overflow-y-auto px-8 -mx-8 pt-1 -mt-1 pb-2"
+            className={`min-h-0 flex-1 overflow-y-auto pl-8 -ml-8 pt-1 -mt-1 pb-2 ${LENS_BAR_AT_EDGE}`}
           >
             <List list={list} line={line} releases={releases} again={failed ? again : undefined} />
           </div>

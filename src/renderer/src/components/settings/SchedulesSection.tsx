@@ -110,7 +110,7 @@ export function SchedulesSection({ settings }: SectionProps): React.JSX.Element 
 
   return (
     <section className="space-y-3">
-      <p className="text-[11.5px] text-faint px-1">
+      <p className="max-w-2xl text-[11.5px] text-faint px-1">
         Wake the streamer (optionally recalling a preset and setting a volume) or send it to standby
         at set times. Schedules fire only while TastyTunes is running and connected.
       </p>

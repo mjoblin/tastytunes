@@ -25,6 +25,7 @@ import { useStore } from "@/store";
 import { movePreset } from "@/lib/presetEdits";
 import { useLitPresets } from "@/hooks/useLitPresets";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { flashTarget, scrollToWithContext } from "@/lib/scroll";
 import { DND_ACCESSIBILITY } from "@/lib/dnd";
@@ -58,6 +59,7 @@ export function PresetsScreen(): React.JSX.Element {
   const presetVolumeNames = useStore((s) => s.settings.presetVolumeNames);
   const presetArtists = useStore((s) => s.settings.presetArtists);
   const cards = presetsLayout === "cards";
+  const widthRoot = useWidthRoot("presets");
   const filter = useStore((s) => s.screenFilters.presets);
   const setScreenFilter = useStore((s) => s.setScreenFilter);
   const setScreen = useStore((s) => s.setScreen);
@@ -329,7 +331,7 @@ export function PresetsScreen(): React.JSX.Element {
   }
 
   return (
-    <div className="h-full flex flex-col">
+    <div {...widthRoot} className="h-full flex flex-col">
       <header className="drag-region flex items-center gap-4 px-8 pt-8 pb-4">
         <ScreenTitle>Presets</ScreenTitle>
         {/* one line that shortens rather than wraps, as the Queue's facts do */}
@@ -379,11 +381,7 @@ export function PresetsScreen(): React.JSX.Element {
           keys.container.ref(el);
         }}
         aria-label="Presets"
-        className={cx(
-          "flex-1 overflow-y-auto",
-          pageEdges(),
-          cards ? "px-8" : "px-5 divide-y divide-edge/50",
-        )}
+        className={cx("flex-1 overflow-y-auto", pageEdges(), cards ? "px-8" : "px-5")}
       >
         <ListKeysContext.Provider value={true}>
           {items.length === 0 && (
@@ -428,21 +426,23 @@ export function PresetsScreen(): React.JSX.Element {
                   ))}
                 </div>
               ) : (
-                shownItems.map((preset, i) => (
-                  <PresetRow
-                    key={preset.id}
-                    listItem={keys.item(i)}
-                    preset={preset}
-                    playing={isPresetPlaying(preset)}
-                    dead={isPresetDead(preset)}
-                    onRepaired={() => preset.id != null && noteRepair(preset.id)}
-                    tuning={tuningId === preset.id && !isPresetPlaying(preset)}
-                    onRecall={() => preset.id != null && recall(preset.id)}
-                    volume={volumeFor(preset.id as number)}
-                    canSetVolume={canSetVolume}
-                    onVolume={(level) => void saveVolume(preset.id as number, level)}
-                  />
-                ))
+                <WidthColumn of="presets" className="divide-y divide-edge/50">
+                  {shownItems.map((preset, i) => (
+                    <PresetRow
+                      key={preset.id}
+                      listItem={keys.item(i)}
+                      preset={preset}
+                      playing={isPresetPlaying(preset)}
+                      dead={isPresetDead(preset)}
+                      onRepaired={() => preset.id != null && noteRepair(preset.id)}
+                      tuning={tuningId === preset.id && !isPresetPlaying(preset)}
+                      onRecall={() => preset.id != null && recall(preset.id)}
+                      volume={volumeFor(preset.id as number)}
+                      canSetVolume={canSetVolume}
+                      onVolume={(level) => void saveVolume(preset.id as number, level)}
+                    />
+                  ))}
+                </WidthColumn>
               )}
             </SortableContext>
           </DndContext>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useKnownDrs } from "@/lib/audioAnalysis";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { useSavedPerformer } from "@/hooks/useQueuePerformer";
 import { Heart, Library, Loader2, MoreHorizontal, Play, RadioTower } from "lucide-react";
 import {
@@ -370,8 +371,9 @@ export function FavoritesScreen(): React.JSX.Element {
 
   const total = displayed.length;
 
+  const widthRoot = useWidthRoot("favorites");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <header className={`drag-region flex items-center ${GAP_BETWEEN} px-8 pt-8 pb-4`}>
         <ScreenTitle>Favorites</ScreenTitle>
         <div className="flex-1" />
@@ -432,46 +434,48 @@ export function FavoritesScreen(): React.JSX.Element {
               <div className={listHeading("first")}>Stations</div>
               {/* FROM THE KEYBOARD (0.14.0): each kind one Tab stop, Enter plays or
                   opens as a click does, "." a favorite's More menu */}
-              <KeyedList
-                label="Stations"
-                count={shownStations.length}
-                onEnter={(_i, el) => el?.click()}
-                onMenu={(i, el) => {
-                  const st = shownStations[i];
-                  if (st) setStationMenu({ station: st, ...menuAt(keyedEvent(el)) });
-                }}
-                className="space-y-1.5 max-w-2xl"
-              >
-                {(item) =>
-                  shownStations.map((st, si) => {
-                    const active = activeKeys.has(favoriteKey(st));
-                    const playing = favoriteIsPlaying(st, playState, queueSourceActive);
-                    return (
-                      <StationFavRow
-                        key={st.url}
-                        item={item(si)}
-                        station={st}
-                        active={active}
-                        playing={playing}
-                        tuning={!playing && tuning === st.url}
-                        onPlay={() =>
-                          void playStation({
-                            url: st.url,
-                            name: st.name,
-                            favicon: st.favicon,
-                            uuid: st.radioBrowserUuid ?? undefined,
-                          })
-                        }
-                        onHeart={() => toggleHeart(st)}
-                        onMenu={(e) => {
-                          e.preventDefault();
-                          setStationMenu({ station: st, ...menuAt(e) });
-                        }}
-                      />
-                    );
-                  })
-                }
-              </KeyedList>
+              <WidthColumn of="favorites">
+                <KeyedList
+                  label="Stations"
+                  count={shownStations.length}
+                  onEnter={(_i, el) => el?.click()}
+                  onMenu={(i, el) => {
+                    const st = shownStations[i];
+                    if (st) setStationMenu({ station: st, ...menuAt(keyedEvent(el)) });
+                  }}
+                  className="space-y-1.5"
+                >
+                  {(item) =>
+                    shownStations.map((st, si) => {
+                      const active = activeKeys.has(favoriteKey(st));
+                      const playing = favoriteIsPlaying(st, playState, queueSourceActive);
+                      return (
+                        <StationFavRow
+                          key={st.url}
+                          item={item(si)}
+                          station={st}
+                          active={active}
+                          playing={playing}
+                          tuning={!playing && tuning === st.url}
+                          onPlay={() =>
+                            void playStation({
+                              url: st.url,
+                              name: st.name,
+                              favicon: st.favicon,
+                              uuid: st.radioBrowserUuid ?? undefined,
+                            })
+                          }
+                          onHeart={() => toggleHeart(st)}
+                          onMenu={(e) => {
+                            e.preventDefault();
+                            setStationMenu({ station: st, ...menuAt(e) });
+                          }}
+                        />
+                      );
+                    })
+                  }
+                </KeyedList>
+              </WidthColumn>
             </>
           )}
 
@@ -554,97 +558,99 @@ export function FavoritesScreen(): React.JSX.Element {
           {shownTracks.length > 0 && (
             <>
               <div className={listHeading("next")}>Tracks</div>
-              <KeyedList
-                label="Tracks"
-                count={shownTracks.length}
-                onEnter={(_i, el) => el?.click()}
-                onMenu={(i, el) => {
-                  const f = shownTracks[i];
-                  if (f) openMenu(f, keyedEvent(el));
-                }}
-                className="space-y-1.5 max-w-2xl"
-              >
-                {(item) =>
-                  shownTracks.map((f, ti) => {
-                    const key = favoriteKey(f);
-                    const active = activeKeys.has(key);
-                    const { routed, why } = routeOf(f);
-                    return (
-                      // MediaRow's reserved duration column is what keeps every
-                      // heart on one vertical line — a track with no captured
-                      // length shows '–:––' instead of letting the heart drift
-                      <MediaRow
-                        key={key}
-                        item={item(ti)}
-                        attrs={{ "data-fav-track": f.title }}
-                        title={f.title}
-                        kind="track"
-                        artUrl={f.artUrl}
-                        artKey={playKey(f.title, f.artist, f.album)}
-                        subtitle={
-                          <KeptFact fact={why}>
-                            {(performerOf(f) ?? f.artist ?? f.album) && (
-                              <>
-                                <NameLine
-                                  artist={performerOf(f) ?? f.artist}
-                                  album={f.album}
-                                  // its album leads nowhere while it is in no library
-                                  ref={outside(f) ? null : fromFavorite(f)}
+              <WidthColumn of="favorites">
+                <KeyedList
+                  label="Tracks"
+                  count={shownTracks.length}
+                  onEnter={(_i, el) => el?.click()}
+                  onMenu={(i, el) => {
+                    const f = shownTracks[i];
+                    if (f) openMenu(f, keyedEvent(el));
+                  }}
+                  className="space-y-1.5"
+                >
+                  {(item) =>
+                    shownTracks.map((f, ti) => {
+                      const key = favoriteKey(f);
+                      const active = activeKeys.has(key);
+                      const { routed, why } = routeOf(f);
+                      return (
+                        // MediaRow's reserved duration column is what keeps every
+                        // heart on one vertical line — a track with no captured
+                        // length shows '–:––' instead of letting the heart drift
+                        <MediaRow
+                          key={key}
+                          item={item(ti)}
+                          attrs={{ "data-fav-track": f.title }}
+                          title={f.title}
+                          kind="track"
+                          artUrl={f.artUrl}
+                          artKey={playKey(f.title, f.artist, f.album)}
+                          subtitle={
+                            <KeptFact fact={why}>
+                              {(performerOf(f) ?? f.artist ?? f.album) && (
+                                <>
+                                  <NameLine
+                                    artist={performerOf(f) ?? f.artist}
+                                    album={f.album}
+                                    // its album leads nowhere while it is in no library
+                                    ref={outside(f) ? null : fromFavorite(f)}
+                                  />
+                                  {copyChip(f) ? `${FACT_SEP}${copyChip(f)}` : ""}
+                                </>
+                              )}
+                            </KeptFact>
+                          }
+                          playing={trackPlaying(f)}
+                          dimmed={!active || !routed}
+                          duration={f.durationSecs ?? null}
+                          dr={drFor(f)}
+                          onClick={(el) => playTrack(f, el)}
+                          onContextMenu={(e) => openMenu(f, e)}
+                          actions={
+                            <>
+                              {routed && active && (
+                                <RowAction
+                                  icon={Play}
+                                  label="Play"
+                                  tip={
+                                    queuedAs(f) != null
+                                      ? "Play, already in the queue"
+                                      : "Play now, slotted in after the current track"
+                                  }
+                                  pinned={menu?.fav === f}
+                                  onClick={(e: React.MouseEvent) =>
+                                    playTrack(
+                                      f,
+                                      (e.currentTarget as HTMLElement).closest("[data-fav-track]"),
+                                    )
+                                  }
                                 />
-                                {copyChip(f) ? `${FACT_SEP}${copyChip(f)}` : ""}
-                              </>
-                            )}
-                          </KeptFact>
-                        }
-                        playing={trackPlaying(f)}
-                        dimmed={!active || !routed}
-                        duration={f.durationSecs ?? null}
-                        dr={drFor(f)}
-                        onClick={(el) => playTrack(f, el)}
-                        onContextMenu={(e) => openMenu(f, e)}
-                        actions={
-                          <>
-                            {routed && active && (
-                              <RowAction
-                                icon={Play}
-                                label="Play"
-                                tip={
-                                  queuedAs(f) != null
-                                    ? "Play, already in the queue"
-                                    : "Play now, slotted in after the current track"
-                                }
-                                pinned={menu?.fav === f}
-                                onClick={(e: React.MouseEvent) =>
-                                  playTrack(
-                                    f,
-                                    (e.currentTarget as HTMLElement).closest("[data-fav-track]"),
-                                  )
-                                }
-                              />
-                            )}
-                            {/* one in no library keeps its menu: its notes, a search, its heart */}
-                            {(routed || outside(f)) && active && (
-                              <RowAction
-                                icon={MoreHorizontal}
-                                label="More actions"
-                                pinned={menu?.fav === f}
-                                onClick={(e) => openMenu(f, e)}
-                              />
-                            )}
-                            {busyKey === key && (
-                              <Loader2 size={13} className="spin text-gold/80 shrink-0" />
-                            )}
-                            {/* held: on THIS screen the heart is the state marker,
+                              )}
+                              {/* one in no library keeps its menu: its notes, a search, its heart */}
+                              {(routed || outside(f)) && active && (
+                                <RowAction
+                                  icon={MoreHorizontal}
+                                  label="More actions"
+                                  pinned={menu?.fav === f}
+                                  onClick={(e) => openMenu(f, e)}
+                                />
+                              )}
+                              {busyKey === key && (
+                                <Loader2 size={13} className="spin text-gold/80 shrink-0" />
+                              )}
+                              {/* held: on THIS screen the heart is the state marker,
                               so it stays visible even unset (soft removal keeps
                               the row; the hollow heart is the one-click undo) */}
-                            <RowHeart favorited={active} held onHeart={() => toggleHeart(f)} />
-                          </>
-                        }
-                      />
-                    );
-                  })
-                }
-              </KeyedList>
+                              <RowHeart favorited={active} held onHeart={() => toggleHeart(f)} />
+                            </>
+                          }
+                        />
+                      );
+                    })
+                  }
+                </KeyedList>
+              </WidthColumn>
             </>
           )}
         </div>

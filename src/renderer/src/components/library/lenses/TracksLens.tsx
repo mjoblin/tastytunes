@@ -41,6 +41,7 @@ import {
   filterScopeCounts,
   type FilterScope,
   COPY_BADGE_TIP,
+  LENS_BAR_AT_EDGE,
 } from "./lensShared";
 import {
   useLensTrackSelection,
@@ -570,7 +571,8 @@ export function TracksLens({
                 tracksMem.scroll = e.currentTarget.scrollTop;
               }}
               className={cx(
-                "min-h-0 flex-1 overflow-y-auto px-1.5 -mx-1.5 -my-1",
+                "min-h-0 flex-1 overflow-y-auto pl-1.5 -ml-1.5 -my-1",
+                LENS_BAR_AT_EDGE,
                 selT.size > 0 ? "pt-1 pb-24" : "py-1",
               )}
               data-lens-tracks-list

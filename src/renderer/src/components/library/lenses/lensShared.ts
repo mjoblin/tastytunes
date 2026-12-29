@@ -16,6 +16,13 @@ import { matchesWords, nameKey, queryWords, searchFold } from "@shared/keys";
 // scrollMemory pattern: leaving for an album and crumbing back restores the
 // exact spot.
 
+/** The Library page under a lens, whose own list scrolls: its side padding, and at the right the width
+ *  of the bar it has without one, so the header's controls stand still from the root to a lens. */
+export const LENS_PAGE = "pl-8 pr-[42px]";
+/** The lens's list reaches over that to the window's edge, its bar standing there as every screen's
+ *  does, its rows and cards ending with the controls over them, whether it has a bar or not. */
+export const LENS_BAR_AT_EDGE = "-mr-[42px] pr-8 [scrollbar-gutter:stable]";
+
 /** Everything a lens needs from LibraryScreen — all node-based, and every
  *  node here carries a serverUdn/serverName stamp, so the screen's existing
  *  stamp-aware handlers work unchanged. */

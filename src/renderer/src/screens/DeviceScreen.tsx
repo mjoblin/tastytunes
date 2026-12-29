@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { audioCaps } from "@shared/smoip";
 import { tt } from "@/api";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { useStore } from "@/store";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { LED_TIPS, cx } from "@/lib/format";
@@ -142,15 +143,16 @@ export function DeviceScreen(): React.JSX.Element {
     }
   })();
 
+  const widthRoot = useWidthRoot("device");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <header className="drag-region flex items-center gap-4 px-8 pt-8 pb-4">
         <ScreenTitle>Device</ScreenTitle>
       </header>
 
       {/* pinned header; only the content scrolls (house pattern) */}
       <div ref={useScrollMemory("device")} className={`flex-1 overflow-y-auto px-8 ${pageEdges()}`}>
-        <div className="max-w-2xl space-y-8">
+        <WidthColumn of="device" className="space-y-8">
           {/* ------------------------------------------------------------ connection */}
           <section className="space-y-3">
             <div className="microlabel">connection</div>
@@ -336,7 +338,7 @@ export function DeviceScreen(): React.JSX.Element {
                     // Only when it's the live path: the one question someone in
                     // this state actually has is "where do I find that?", and
                     // answering it beats another line of reassurance.
-                    <p className="text-[11.5px] text-faint leading-snug mb-2">
+                    <p className="max-w-2xl text-[11.5px] text-faint leading-snug mb-2">
                       Your streamer's display shows its IP under Settings › Network, and your router
                       lists it among connected devices.
                     </p>
@@ -503,7 +505,7 @@ export function DeviceScreen(): React.JSX.Element {
           <div className="microlabel">
             press <span className="text-dim">`</span> for the smoip payload console
           </div>
-        </div>
+        </WidthColumn>
       </div>
     </div>
   );

@@ -37,7 +37,7 @@ export function HistorySection({ settings, save }: SectionProps): React.JSX.Elem
 
   return (
     <section className="space-y-3">
-      <p className="text-[11.5px] text-faint px-1">
+      <p className="max-w-2xl text-[11.5px] text-faint px-1">
         The record is a local-only, long-term history of your listening. TastyTunes reads it for
         play counts and last-played facts in the Library and for the resume offer on Now Playing,
         and AI agents can read it (Settings › Integrations). More will build on it: a year-end

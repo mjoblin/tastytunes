@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useScrollMemory, useTopForNew } from "@/hooks/useScrollMemory";
+import { useWidthRoot } from "@/components/chrome/ScreenWidth";
 import { Search } from "lucide-react";
 import { useStore } from "@/store";
 import { EmptyState } from "@/components/chrome/EmptyState";
@@ -71,8 +72,9 @@ export function SearchScreen(): React.JSX.Element {
   useTopForNew("search", q);
   const search = useUnifiedSearch(q, scope);
 
+  const widthRoot = useWidthRoot("search");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <SearchBox query={query} setQuery={setQuery} inputRef={inputRef} />
 
       {search.overlays}
@@ -82,7 +84,10 @@ export function SearchScreen(): React.JSX.Element {
           answer and its absence would read as "we didn't look". */}
       {q && <SearchRail search={search} scope={scope} setScope={choose} />}
 
-      <div ref={resultsScroll} className={`flex-1 overflow-y-auto px-8 ${pageEdges()}`}>
+      <div
+        ref={resultsScroll}
+        className={`flex-1 overflow-y-auto px-8 [scrollbar-gutter:stable] ${pageEdges()}`}
+      >
         {!q ? (
           // Centered: with no query there is nothing else on the screen, and a
           // block hugging the top of an empty page reads as a loading state.

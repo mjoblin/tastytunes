@@ -17,7 +17,9 @@ export function SearchBox({
   return (
     <header className="drag-region flex items-center gap-4 px-8 pt-8 pb-4">
       <ScreenTitle>Search</ScreenTitle>
-      <div className="relative flex-1 max-w-xl">
+      {/* 320px, room for a long title and an artist: a set width that ends inside the narrowest list
+          (chrome/ScreenWidth), so it never reads as an edge the list has missed */}
+      <div className="relative flex-1 max-w-80">
         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
         <Field
           ref={inputRef}

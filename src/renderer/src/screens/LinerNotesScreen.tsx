@@ -18,6 +18,8 @@ import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
+import { useWidthRoot, WidthEdge } from "@/components/chrome/ScreenWidth";
+import { TEXT_MEASURE } from "@/components/liner/titles";
 import { openLibraryAt, placeOf } from "@/display/libraryPlace";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
@@ -130,9 +132,12 @@ export function LinerNotesScreen(): React.JSX.Element {
     [tabs, tab, setLinerTab],
   );
   const touch = touchSized();
+  const widthRoot = useWidthRoot("linerNotes");
   return (
     <div
       className="@container h-full flex flex-col"
+      // the panel's width in the window, its edge's to drag (WidthEdge)
+      {...widthRoot}
       data-liner-notes
       data-liner-tab={tab}
       data-liner-tabs={tabs.join(" ")}
@@ -144,11 +149,9 @@ export function LinerNotesScreen(): React.JSX.Element {
           touch ? SHEET_HEAD_GAP : GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
-          // in the window the head as wide as the panel under it (820 px and its gutters), the find
-          // ending where the panel does, as a second screen's head does
-          touch
-            ? cx(SHEET_HEAD_TOP, headerGutterOnPage)
-            : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
+          // in the window its controls end at the window's edge as every screen's do; on a second
+          // screen the head ends with the panel under it
+          touch ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
         )}
       >
         <ScreenTitle>Liner Notes</ScreenTitle>
@@ -169,7 +172,7 @@ export function LinerNotesScreen(): React.JSX.Element {
             })}
           />
         )}
-        {/* at the right, over the column's edge: a find for another artist or album (0.18.0),
+        {/* at the right: a find for another artist or album (0.18.0),
             and what the screen follows. One row with the title and the tabs: the pair takes the
             row's rest, the find narrowing to fit, and drops below only when less than its basis
             is left (a phone) */}
@@ -372,11 +375,14 @@ function Pages({
       <div
         ref={onDisplayPage() ? undefined : panel}
         className={cx(
-          "max-w-[820px] flex flex-col",
+          "flex flex-col",
           PANEL_ON_SHEET,
-          onDisplayPage() ? "w-full min-h-0 overflow-hidden" : "gap-5 p-[22px]",
+          onDisplayPage()
+            ? "max-w-[820px] w-full min-h-0 overflow-hidden"
+            : cx("relative max-w-(--screen-width) gap-5 p-[22px]", TEXT_MEASURE),
         )}
         data-liner-panel
+        data-width-column
       >
         <PanelBody bodyRef={panel}>
           {tab === "track" && (
@@ -455,6 +461,8 @@ function Pages({
           {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
           {!notesOn && <LinerHint id="notes-off" />}
         </PanelBody>
+        {/* after the sections, the first of which is told by its place (Part) */}
+        {!onDisplayPage() && <WidthEdge of="linerNotes" framed />}
       </div>
     </div>
   );

@@ -4,7 +4,7 @@ import type { CardDetails } from "@/components/library/useCardDetails";
 import { cx } from "@/lib/format";
 import { ListKeysContext, useListKeys } from "@/hooks/useListKeys";
 import { keyedEvent } from "@/lib/menuAt";
-import { type LensActions, nodeKey } from "./lensShared";
+import { LENS_BAR_AT_EDGE, type LensActions, nodeKey } from "./lensShared";
 import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGrid";
 import { CardGrid } from "./CardGrid";
 
@@ -110,7 +110,11 @@ export function TrackCards({
       onScroll={(e) => onScrolled(e.currentTarget.scrollTop)}
       // the page's side padding, spanned so a hovered card's growth and glow keep it (the Albums
       // lens's grid does the same)
-      className={cx("min-h-0 flex-1 overflow-y-auto px-8 -mx-8", roomBelow ? "pb-24" : "pb-2")}
+      className={cx(
+        "min-h-0 flex-1 overflow-y-auto pl-8 -ml-8",
+        LENS_BAR_AT_EDGE,
+        roomBelow ? "pb-24" : "pb-2",
+      )}
       style={CARD_GRID_SCROLLER}
     >
       <ListKeysContext.Provider value={true}>

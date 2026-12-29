@@ -193,6 +193,7 @@ export const THIS_COMPUTERS = [
   "diagnosticsTab",
   "diagnosticsHeight",
   "panelWidth",
+  "screenWidths",
   "tipNext",
   "trayCloseNoticeShown",
   "resumeDismissedAt",

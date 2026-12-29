@@ -155,6 +155,25 @@ export function bookAfterSweep(
  */
 export const RECONNECT_GRACE_MS = 15_000;
 
+/** A screen's width: px, or as wide as the window, whatever that comes to. */
+export type ScreenWidth = number | "window";
+/** How wide each screen of rows or words starts in the window: as wide as reads well, or the window's
+ *  own. Each can be dragged to a width of its own (the screenWidths setting). */
+export const SCREEN_WIDTHS = {
+  linerNotes: 820,
+  radio: 672,
+  favorites: 672,
+  history: 672,
+  historyStats: 768,
+  search: 672,
+  settings: 672,
+  device: 672,
+  queue: "window",
+  playlists: "window",
+  presets: "window",
+} satisfies Record<string, ScreenWidth>;
+export type ScreenWidthKey = keyof typeof SCREEN_WIDTHS;
+
 export interface AppSettings {
   lastHost: string | null;
   /** Every streamer ever connected — see KnownDevice. */
@@ -620,6 +639,8 @@ export interface AppSettings {
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
   panelWidth: number;
+  /** The width each screen was dragged to; none kept, SCREEN_WIDTHS'. */
+  screenWidths: Partial<Record<ScreenWidthKey, ScreenWidth>>;
   /** Remembered mini-player window position. */
   miniBounds: { x: number; y: number } | null;
   /** Remembered main-window bounds — reopened at this size/position. */
@@ -813,6 +834,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   linerBandChartBy: "member",
   deviceTab: "streamer",
   panelWidth: 400,
+  screenWidths: {},
   miniBounds: null,
   mainBounds: null,
   mainZoom: 1,

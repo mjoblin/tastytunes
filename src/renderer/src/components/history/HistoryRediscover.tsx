@@ -339,26 +339,28 @@ export function HistoryRediscover({
       {verbs.popovers}
       {/* overflow-hidden: a heading row pushed off the top is clipped at the
           list's edge, as a scroll container clips its own sticky header. The RING
-          ROOM (-mx-4, the scroller's px-4) lives out here, so the cards' hover
-          lift and glow still have room inside the scrollport. */}
+          ROOM (-ml-4, the scroller's pl-4; at the right the page's own padding, the
+          bar at the window's edge) lives out here, so the cards' hover lift and glow
+          still have room inside the scrollport. */}
       <div
         ref={frameRef}
         data-rediscover-held={held ?? undefined}
-        className="relative flex-1 min-w-0 min-h-0 overflow-hidden -mx-4"
+        className="relative flex-1 min-w-0 min-h-0 overflow-hidden -ml-4 -mr-8"
       >
         {/* THE HEADING LAYER: one row per section, the same face as the heading
             row in the list (whose own is invisible), placed by measure(). Only
             the held row's title and Collapse take the pointer. h-8: the ROW keeps
             ONE height whether or not Collapse is on it, so the label never moves
-            when a section grows. px-5 meets the scroller's px-4 + the heading's
-            px-1, so a row sits on its twin to the pixel. */}
+            when a section grows. pl-5 meets the scroller's pl-4 + the heading's
+            px-1, so a row sits on its twin to the pixel; at the right the cards'
+            edge, past the scroller's padding and its bar. */}
         {sections.map((s) => {
           const isHeld = held === s.id;
           return (
             <div
               key={s.id}
               data-rediscover-row={s.id}
-              className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-5 h-8"
+              className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 pl-5 pr-[42px] h-8"
             >
               {/* THE TITLE TAKES THE POINTER and sends the section back to its
                   first row (the click fell through to the card
@@ -431,7 +433,7 @@ export function HistoryRediscover({
         <div
           ref={attachScroller}
           onScroll={onScroll}
-          className="h-full overflow-y-auto px-4 pb-8 fade-top"
+          className="h-full overflow-y-auto pl-4 pr-8 pb-8 fade-top"
           // the first twin rests exactly at the label's home, so the first row is
           // simply the first heading; measure() keeps this in step with the rows'
           // geometry rather than two numbers agreeing

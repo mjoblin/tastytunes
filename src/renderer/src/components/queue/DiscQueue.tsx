@@ -4,6 +4,7 @@ import { useStore } from "@/store";
 import type { Disc } from "@/hooks/useDisc";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { ScreenTitle } from "@/components/chrome/Chrome";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { MediaArt } from "@/components/media/MediaArt";
 import { Eqbars } from "@/components/media/Eqbars";
 import { DurationCell } from "@/components/media/DurationCell";
@@ -36,6 +37,7 @@ export function DiscQueue({
   viewSwitch: React.ReactNode;
 }): React.JSX.Element {
   const followQueue = useStore((s) => s.settings.followQueue);
+  const widthRoot = useWidthRoot("queue");
   const currentRow = useRef<HTMLDivElement | null>(null);
   // land on the playing track, and follow it when the Queue follows (the same setting)
   useEffect(() => {
@@ -82,7 +84,7 @@ export function DiscQueue({
   }
 
   return (
-    <div className="h-full flex flex-col" data-disc-queue>
+    <div {...widthRoot} className="h-full flex flex-col" data-disc-queue>
       {header}
       <div className="flex-1 overflow-y-auto px-6 pt-1 pb-6">
         <div className="flex items-start gap-4 px-2 pb-4">
@@ -103,7 +105,7 @@ export function DiscQueue({
           </div>
         </div>
 
-        <div className="divide-y divide-edge/50">
+        <WidthColumn of="queue" className="divide-y divide-edge/50">
           {disc.rows.map((row, i) => {
             const current = disc.head === i;
             return (
@@ -132,7 +134,7 @@ export function DiscQueue({
               </div>
             );
           })}
-        </div>
+        </WidthColumn>
       </div>
     </div>
   );

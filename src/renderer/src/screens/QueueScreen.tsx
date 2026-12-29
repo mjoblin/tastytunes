@@ -93,6 +93,7 @@ import {
 import { artSrc } from "@/lib/artSrc";
 import { useQueueDrag } from "@/components/queue/useQueueDrag";
 import { DiscQueue } from "@/components/queue/DiscQueue";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { Segmented } from "@/components/controls/Segmented";
 import { useDisc } from "@/hooks/useDisc";
 import { useQueueSelection, type SelectionLate } from "@/components/queue/useQueueSelection";
@@ -629,6 +630,8 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
     menuOpen: rowMenu?.item.id === item.id,
   });
 
+  const widthRoot = useWidthRoot("queue");
+
   if (allItems.length === 0) {
     return (
       <div className="h-full flex flex-col">
@@ -659,6 +662,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
 
   return (
     <div
+      {...widthRoot}
       className="relative h-full flex flex-col"
       onClick={(e) => {
         // blank-space click clears the selection (the Finder rule); chords
@@ -906,9 +910,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
           // when rows reorder above the viewport, dragging the Move-to-bottom
           // jump back up — this list manages its own scrolling
           "flex-1 overflow-y-auto [overflow-anchor:none]",
-          // the albums view separates by its header surface, not by rules —
-          // dividers would double the boundary the veil bar already draws
-          cards ? "px-8" : albums ? "px-5" : "px-5 divide-y divide-edge/50",
+          cards ? "px-8" : "px-5",
           // the floating bar overlaps the last rows at full scroll: selection
           // mode adds scroll-room below the content so every row can clear it
           pageEdges(selected.size > 0),
@@ -933,23 +935,27 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
               strategy={cards ? rectSortingStrategy : verticalListSortingStrategy}
             >
               {albums ? (
-                <QueueAlbumGroups
-                  groups={groups}
-                  groupItem={keys.item}
-                  playId={playId}
-                  drFor={drFor}
-                  sourceActive={queueSourceActive}
-                  currentRef={currentRef}
-                  selectedIds={selected}
-                  menuId={rowMenu?.item.id ?? null}
-                  onRowClick={rowClick}
-                  onGroupModClick={groupModClick}
-                  onMenu={(item, e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setRowMenu({ item, ...menuAt(e) });
-                  }}
-                />
+                // the albums view separates by its header surface, not by rules —
+                // dividers would double the boundary the veil bar already draws
+                <WidthColumn of="queue">
+                  <QueueAlbumGroups
+                    groups={groups}
+                    groupItem={keys.item}
+                    playId={playId}
+                    drFor={drFor}
+                    sourceActive={queueSourceActive}
+                    currentRef={currentRef}
+                    selectedIds={selected}
+                    menuId={rowMenu?.item.id ?? null}
+                    onRowClick={rowClick}
+                    onGroupModClick={groupModClick}
+                    onMenu={(item, e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      setRowMenu({ item, ...menuAt(e) });
+                    }}
+                  />
+                </WidthColumn>
               ) : cards ? (
                 <div
                   ref={cardGridRef}
@@ -966,7 +972,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                   ))}
                 </div>
               ) : (
-                <>
+                <WidthColumn of="queue" className="divide-y divide-edge/50">
                   {leanRows && leanRange[0] > 0 && (
                     <div data-lean-spacer="top" style={{ height: leanWin.padTop }} />
                   )}
@@ -989,7 +995,7 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
                   {leanRows && leanRange[1] < items.length - 1 && (
                     <div data-lean-spacer="bottom" style={{ height: leanWin.padBottom }} />
                   )}
-                </>
+                </WidthColumn>
               )}
             </SortableContext>
             {/* the batch drag's cursor chip: the active track as a stacked card
