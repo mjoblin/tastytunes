@@ -27,6 +27,8 @@ export const queueMove = (host: string, id: number, from: number, to: number): P
 export const presetDelete = (host: string, presetId: number): Promise<void> =>
   smoipPost(host, "/presets/delete", { preset: presetId });
 
+/** One preset to a slot, ERASING whatever is in it: only device/presetReorder sends it, and only into
+ *  an empty one. */
 export const presetMove = (host: string, from: number, to: number): Promise<void> =>
   smoipPost(host, "/presets/move", { from, to });
 

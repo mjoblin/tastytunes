@@ -730,6 +730,11 @@ function buildDemo(host: string): {
         res.writeHead(200, { "content-type": "application/json" });
         return res.end(JSON.stringify({ zone: "ZONE1", data: DATA["/zone/audio"] }));
       }
+      // The presets asked for over HTTP, which a reorder does before its first move.
+      if (u.pathname === "/smoip/presets/list" && req.method === "GET") {
+        res.writeHead(200, { "content-type": "application/json" });
+        return res.end(JSON.stringify({ zone: "ZONE1", data: DATA["/presets/list"] }));
+      }
       // Rename a preset in place (mirrors the real Evo's GET verb).
       if (u.pathname === "/smoip/presets/rename") {
         const slot = Number(u.searchParams.get("preset"));
@@ -743,28 +748,22 @@ function buildDemo(host: string): {
         res.writeHead(200, { "content-type": "application/json" });
         return res.end('{"zone": "ZONE1"}');
       }
-      // Reorder: a POST with {from, to} as PRESET IDS. The entry moves to the
-      // target's position and the slot numbers stay put, the presets re-seating
-      // into the existing slots, which is how /presets/list reads back after a
-      // real move (the mock does the same).
+      // Move: a POST with {from, to} as PRESET IDS. The entry takes the slot it is sent to and
+      // whatever was there is gone, the slot it left staying empty (the mock does the same).
       if (u.pathname === "/smoip/presets/move" && req.method === "POST") {
         const body = JSON.parse((await readBody(req)) || "{}") as Dict;
         const from = Number(body["from"]);
         const to = Number(body["to"]);
-        const list = (DATA["/presets/list"] as { presets: Array<Dict & { id: number }> }).presets;
-        const fromIdx = list.findIndex((x) => x.id === from);
-        const toIdx = list.findIndex((x) => x.id === to);
-        if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx) {
-          const slots = list.map((x) => x.id);
-          const [moved] = list.splice(fromIdx, 1);
-          list.splice(toIdx, 0, moved);
-          list.forEach((x, i) => {
-            x.id = slots[i];
-          });
+        const list = DATA["/presets/list"] as { presets: Array<Dict & { id: number }> };
+        const moved = list.presets.find((x) => x.id === from);
+        if (moved && from !== to) {
+          const rest = list.presets.filter((x) => x.id !== from && x.id !== to);
+          const presets = [...rest, { ...moved, id: to }].toSorted((a, b) => a.id - b.id);
+          DATA["/presets/list"] = { ...list, presets };
           broadcast("/presets/list");
         }
         res.writeHead(200, { "content-type": "application/json" });
-        return res.end('{"zone": "ZONE1"}');
+        return res.end();
       }
       // Delete: a POST with {preset: id}; the slot empties and leaves the list.
       if (u.pathname === "/smoip/presets/delete" && req.method === "POST") {

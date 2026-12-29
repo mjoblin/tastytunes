@@ -234,7 +234,7 @@ export function PresetsScreen(): React.JSX.Element {
   const moveItem = (from: number, to: number): void => {
     const b = items[to]?.id;
     if (items[from]?.id == null || b == null) return setMovePreview(null);
-    movePreset(items[from], b, showMoved);
+    if (!movePreset(items[from], b, showMoved)) setMovePreview(null);
   };
   // read when a move is undone, by then another list
   const itemsNow = useRef(items);

@@ -68,18 +68,21 @@ describe("startDemoStreamer: every preset write the app posts is answered", () =
     stopDemoStreamer();
   });
 
-  it("moves a preset, the entry re-seating into the target's slot and the slot numbers staying put", async () => {
+  it("moves a preset to an empty slot, and onto a filled one erases what was there", async () => {
     const [a, b] = before;
-    const res = await post("/presets/move", { from: a?.id, to: b?.id });
-    const moved = await until(presets, (l) => l?.find((x) => x.id === a?.id)?.name === b?.name);
-    expect(res.ok).toBe(true);
-    expect(moved?.find((x) => x.id === a?.id)?.name).toBe(b?.name);
-    expect(moved?.find((x) => x.id === b?.id)?.name).toBe(a?.name);
-    expect(moved?.length).toBe(before.length);
+    await post("/presets/move", { from: a?.id, to: 90 });
+    const out = await until(presets, (l) => !!l?.some((x) => x.id === 90));
+    expect(out?.find((x) => x.id === 90)?.name).toBe(a?.name);
+    expect([out?.length, out?.some((x) => x.id === a?.id)]).toEqual([before.length, false]);
+    await post("/presets/move", { from: 90, to: b?.id });
+    const onto = await until(presets, (l) => l?.length === before.length - 1);
+    expect(onto?.find((x) => x.id === b?.id)?.name).toBe(a?.name);
+    expect(onto?.some((x) => x.name === b?.name)).toBe(false);
+    before = onto ?? [];
   });
 
   it("deletes a preset, its slot leaving the list", async () => {
-    const gone = before[2];
+    const gone = before[1];
     const res = await post("/presets/delete", { preset: gone?.id });
     const after = await until(presets, (l) => l != null && !l.some((x) => x.id === gone?.id));
     expect(res.ok).toBe(true);

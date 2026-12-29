@@ -56,14 +56,22 @@ export function renamePreset(preset: PresetItem, name: string): void {
 }
 
 /** One preset from its slot to another's, those between closing up; `shown` draws it where it went
- *  until the streamer's list arrives, there and back alike. */
+ *  until the streamer's list arrives, there and back alike. False when it isn't moved: a reorder goes
+ *  by way of an empty slot (main's device/presetReorder), and with every slot filled there is none. */
 export function movePreset(
   preset: PresetItem,
   to: number,
   shown: (from: number, to: number) => void,
-): void {
+): boolean {
   const { id: from, name } = preset;
-  if (from == null || from === to) return;
+  if (from == null || from === to) return false;
+  const { presets, showToast } = useStore.getState();
+  const slots = presets?.max_presets ?? 99;
+  if ((presets?.presets?.length ?? 0) >= slots) {
+    const text = `Moving a preset needs an empty slot, and all ${slots} are in use.`;
+    showToast({ kind: "error", text });
+    return false;
+  }
   shown(from, to);
   const sent = tt.command({ type: "presetMove", from, to }).catch(() => {});
   undoable(
@@ -75,4 +83,5 @@ export function movePreset(
     },
     STREAMER,
   );
+  return true;
 }

@@ -107,6 +107,7 @@ import {
   renamedSlotFacts,
   slotsAfterMove,
 } from "./presetSlots";
+import { reorderPresets } from "./presetReorder";
 import { EDIT_STANDS_MS, PresetsExpected } from "./presetsExpected";
 import { RecallWatch, recallSignature, recallsWhatPlays } from "./recallWatch";
 import { commandAsksForMusic, queueWritePlays } from "./playAsked";
@@ -134,6 +135,8 @@ export class DeviceManager {
   /** The presets as the streamer last listed them, and the app's edits it doesn't show yet: the
    *  cache holds the two together (showPresets). */
   private presetsHeard: Presets | null = null;
+  /** A reorder is part way through its moves. */
+  private presetsMoving = false;
   private readonly presetsExpected = new PresetsExpected();
   /** The host connect() was asked to remember, stamped as lastHost once it connects. */
   private remembering: string | null = null;
@@ -898,7 +901,7 @@ export class DeviceManager {
         const moved = slotsAfterMove(this.cache.presets?.presets ?? [], cmd.from, cmd.to);
         return this.presetWrite(
           socket,
-          () => smoipHttp.presetMove(host, cmd.from, cmd.to),
+          () => this.reorderPreset(host, cmd.from, cmd.to),
           () => {
             if (moved.size > 0)
               this.saveSlotFacts(moveSlotFacts(this.cache.systemInfo?.udn, moved, getSettings()));
@@ -1134,8 +1137,10 @@ export class DeviceManager {
    *  the app's edits it doesn't show yet (device/presetsExpected). */
   private showPresets(heard: Presets | null = this.presetsHeard): void {
     if (!heard) return;
-    this.presetsHeard = heard;
-    this.cache.presets = this.presetsExpected.over(heard);
+    // a list from part way through a reorder has presets in slots they only pass through: the one
+    // from before it stands (the frame has filled the cache already), and it is read again after
+    if (!this.presetsMoving) this.presetsHeard = heard;
+    this.cache.presets = this.presetsExpected.over(this.presetsHeard ?? heard);
     this.healSlotFacts(this.cache.presets);
     this.push({ kind: "presets", data: this.cache.presets });
   }
@@ -1183,6 +1188,7 @@ export class DeviceManager {
     } catch (err) {
       takeBack();
       if (this.socket === socket) this.showPresets();
+      void this.refreshPresets(socket);
       throw err;
     } finally {
       this.presetWrites--;
@@ -1192,6 +1198,26 @@ export class DeviceManager {
       if (this.presetsHeard) void this.refreshPresets(socket);
     }, EDIT_STANDS_MS + 500).unref?.();
     return this.refreshPresets(socket);
+  }
+
+  /** One preset to another's place (device/presetReorder): several moves, the streamer listing the
+   *  presets after each, so its lists are passed over until the last (showPresets). */
+  private async reorderPreset(host: string, from: number, to: number): Promise<void> {
+    this.presetsMoving = true;
+    try {
+      await reorderPresets(
+        {
+          list: async () =>
+            checkDocument<Presets>("/presets/list", await smoipHttp.getPresets(host)),
+          move: (a, b) => smoipHttp.presetMove(host, a, b),
+        },
+        from,
+        to,
+        this.cache.presets?.presets ?? [],
+      );
+    } finally {
+      this.presetsMoving = false;
+    }
   }
 
   /** A save to `slot`, or to one the streamer chooses, which it doesn't name. */

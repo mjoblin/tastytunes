@@ -284,6 +284,15 @@ describe("the streamer's presets", () => {
     expect(names()).toBe("1Jazz 4Rain 5Dub 9News");
   });
 
+  it("aren't moved with every slot filled, and say so", () => {
+    useStore.setState((s) => ({ presets: { ...s.presets!, max_presets: 4 } }));
+    expect(movePreset(slot(4), 9, () => expect.unreachable())).toBe(false);
+    expect([names(), steps()]).toEqual(["1Jazz 4Rain 5Dub 9News", []]);
+    expect(useStore.getState().toast?.text).toBe(
+      "Moving a preset needs an empty slot, and all 4 are in use.",
+    );
+  });
+
   it("are left as they are once changed elsewhere, and their steps go with the streamer", async () => {
     renamePreset(slot(4), "Storm");
     list([1, "Jazz"], [4, "Hail"]);
