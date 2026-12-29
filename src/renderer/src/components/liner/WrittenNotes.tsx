@@ -248,6 +248,11 @@ export function ThisTrack({
         <PageAlbumPlay key={`${held.serverUdn ?? ""}|${held.id}`} copy={copy} from={copy.at + 1} />
       )}
       {held && <HeldMeasures track={held} />}
+      {/* over the credits, being what a track is opened for more often. One box whether they are asked
+          for or here, so their heading eases in once */}
+      <div className="empty:hidden">
+        <TrackLyrics subject={subject} />
+      </div>
       {info && (
         <TrackCredits
           info={info}
@@ -258,7 +263,6 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
-      <TrackLyrics subject={subject} />
       {/* where the song came from and who did it since, under its own words */}
       {info && <Lineage info={info} subject={subject} />}
       {info && <CoveredBy info={info} subject={subject} />}
