@@ -28,7 +28,7 @@ company running it.
 | Liner notes | musicbrainz.org · wikidata.org · wikipedia.org | artist, album and track names, and a CD's MusicBrainz ID | on by default; toggleable |
 | Album matching | musicbrainz.org | artist and album names, and the codes in your files' tags (such as a barcode) | with Liner notes on, for every album in your library |
 | Artist photos | musicbrainz.org · wikidata.org · wikipedia.org · upload.wikimedia.org · thumb.wikimedia.org | artist names | with Liner notes on, for every artist in your library |
-| Related artists | listenbrainz.org · wikidata.org · commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | artists' MusicBrainz and Wikidata IDs | with Liner notes on, when you open the Artist tab or the Track tab |
+| Related artists | listenbrainz.org · wikidata.org · wikipedia.org · commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | artists' MusicBrainz and Wikidata IDs, and the titles of their Wikipedia articles | with Liner notes on, when you open the Artist tab or the Track tab |
 | Most-played songs | listenbrainz.org | the artist's MusicBrainz ID, with your token | with Liner notes on, when you open the Artist tab; off until you add your token |
 | Picture suggestions | commons.wikimedia.org · upload.wikimedia.org · thumb.wikimedia.org | the artist's name | with Liner notes on, when you look for an artist's picture |
 | Artist logos | commons.wikimedia.org · thumb.wikimedia.org, and fanart.tv with your key | the logo's file name, and the artist's MusicBrainz ID to fanart.tv | with Liner notes on, when you open an artist's page or the Artist tab |
