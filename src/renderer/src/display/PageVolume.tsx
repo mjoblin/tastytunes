@@ -65,7 +65,7 @@ function Step({
       aria-busy={busy || undefined}
       onClick={() => press(verb)}
       className={cx(
-        "grid touch-manipulation place-items-center rounded-full text-ink [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-90 motion-reduce:transition-none",
+        "grid place-items-center rounded-full text-ink [-webkit-tap-highlight-color:transparent] transition-transform duration-100 active:scale-90 motion-reduce:transition-none",
         CAPSULE[size].step,
       )}
     >
@@ -171,7 +171,7 @@ export function DialStep({
       data-page-dial-step={up ? "up" : "down"}
       aria-label={up ? "Volume up" : "Volume down"}
       onClick={onStep}
-      className="group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
+      className="group grid place-items-center p-1 [-webkit-tap-highlight-color:transparent]"
     >
       <span className={discFace(size, false)}>{children}</span>
     </button>
