@@ -7,7 +7,6 @@ const fetched = vi.hoisted(() => ({
   answer: (): Response => new Response("{}", { status: 200 }),
 }));
 vi.mock("../netlog", () => ({
-  USER_AGENT: "TastyTunes/test (https://github.com/mjoblin/tastytunes)",
   loggedFetch: (_service: string, url: string, init?: RequestInit) => {
     fetched.calls.push({ url, init });
     return Promise.resolve(fetched.answer());
@@ -277,7 +276,7 @@ describe("a request to Discogs", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("carries the token in a header, never the address, with the app's User-Agent", async () => {
+  it("carries the token in a header, never the address", async () => {
     fetched.answer = () => new Response("{}", { status: 200 });
     const got = askDiscogs("/oauth/identity", "secret-token-1234");
     await vi.runAllTimersAsync();
@@ -287,7 +286,6 @@ describe("a request to Discogs", () => {
     expect(call.url).not.toContain("secret-token");
     const headers = call.init?.headers as Record<string, string>;
     expect(headers.authorization).toBe("Discogs token=secret-token-1234");
-    expect(headers["user-agent"]).toMatch(/^TastyTunes\//);
     expect(headers.accept).toBe("application/vnd.discogs.v2.plaintext+json");
   });
 

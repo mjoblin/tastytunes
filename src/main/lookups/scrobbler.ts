@@ -9,7 +9,7 @@ import { isRadioMetadata, trackTitle, type ZonePlayState } from "@shared/smoip";
 import { isListen } from "@shared/model";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
-import { loggedFetch } from "../netlog";
+import { askService } from "./askService";
 import { LB, postWithToken } from "./listenbrainz";
 
 const PENDING_MAX = 100;
@@ -77,27 +77,41 @@ async function refusedForEmail(res: Response): Promise<boolean> {
   return typeof said?.error === "string" && /verified email/i.test(said.error);
 }
 
-async function post(body: unknown): Promise<boolean> {
+/** Taken; refused for what it says, which asking again won't change; or to be sent again later (no
+ *  answer, a pause, a server in trouble, or a no to the account, which may yet be put right). */
+type Told = "taken" | "refused" | "later";
+
+async function post(body: unknown): Promise<Told> {
   const res = await postWithToken("/1/submit-listens", body);
-  if (!res) return false;
+  if (!res) return "later";
   if (res.ok) setEmailNeeded(false);
   else if (await refusedForEmail(res)) setEmailNeeded(true);
-  return res.ok;
+  if (res.ok) return "taken";
+  const account = [401, 403, 408, 429].includes(res.status);
+  return res.status >= 400 && res.status < 500 && !account ? "refused" : "later";
 }
 
 async function submitListen(listen: Listen): Promise<void> {
-  const ok = await post({ listen_type: "single", payload: [listen] });
-  if (!ok) {
-    pending.push(listen);
-    if (pending.length > PENDING_MAX) pending.shift();
-    return;
-  }
-  // A success means we're reachable again — flush anything that queued up.
-  if (pending.length > 0) {
-    const batch = pending.splice(0, pending.length);
-    const flushed = await post({ listen_type: "import", payload: batch });
-    if (!flushed) pending.push(...batch.slice(-PENDING_MAX));
-  }
+  if ((await post({ listen_type: "single", payload: [listen] })) === "later") return keep([listen]);
+  // An answer means we're reachable again — flush anything that queued up.
+  if (pending.length > 0) await flush(pending.splice(0, pending.length));
+}
+
+function keep(listens: Listen[]): void {
+  pending.push(...listens);
+  pending.splice(0, pending.length - PENDING_MAX);
+}
+
+/** Sends the listens that waited. ONE IT REFUSES NEVER HOLDS THE REST (0.20.0): ListenBrainz turns a
+ *  whole batch away for one listen in it, so a batch refused is sent again in halves until that one
+ *  is alone, and it is let go. */
+async function flush(batch: Listen[]): Promise<void> {
+  const told = await post({ listen_type: "import", payload: batch });
+  if (told === "later") return keep(batch);
+  if (told === "taken" || batch.length === 1) return;
+  const half = Math.ceil(batch.length / 2);
+  await flush(batch.slice(0, half));
+  await flush(batch.slice(half));
 }
 
 /** Tells ListenBrainz what is playing now. */
@@ -226,16 +240,22 @@ export const scrobbler = {
     const token = candidate ?? (await getSecret("lbToken")) ?? "";
     if (!token) return { valid: false, userName: null };
     try {
-      const res = await loggedFetch("listenbrainz", `${LB}/1/validate-token`, {
-        headers: { authorization: `Token ${token}` },
-        signal: AbortSignal.timeout(10_000),
-      });
-      // only ListenBrainz's own no is a refusal: a busy or failing server is "couldn't ask", so
-      // a good token is not turned away while it is down (a refused one is not kept)
-      if (res.status === 429 || res.status >= 500) return null;
-      if (!res.ok) return { valid: false, userName: null };
-      const body = (await res.json()) as { valid?: boolean; user_name?: string };
-      return { valid: !!body.valid, userName: body.user_name ?? null };
+      return await askService(
+        "listenbrainz",
+        `${LB}/1/validate-token`,
+        () => ({
+          headers: { authorization: `Token ${token}` },
+          signal: AbortSignal.timeout(10_000),
+        }),
+        async (res) => {
+          // only ListenBrainz's own no is a refusal: a busy or failing server is "couldn't ask", so
+          // a good token is not turned away while it is down (a refused one is not kept)
+          if (res.status === 429 || res.status >= 500) return null;
+          if (!res.ok) return { valid: false, userName: null };
+          const body = (await res.json()) as { valid?: boolean; user_name?: string };
+          return { valid: !!body.valid, userName: body.user_name ?? null };
+        },
+      );
     } catch {
       return null;
     }

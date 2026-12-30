@@ -33,7 +33,7 @@ const searchedName = (url: string): string =>
   "";
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   for (const f of ["artist.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });
   asked = [];

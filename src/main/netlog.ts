@@ -6,7 +6,7 @@ import { webContents } from "electron";
 import { NET_RING_SIZE, type NetRequestEntry } from "@shared/model";
 import { REPO_URL } from "@shared/ipc";
 import { version } from "../../package.json";
-import type { ServiceId } from "@shared/services";
+import { SERVICES, type ServiceId } from "@shared/services";
 
 /**
  * The identifying User-Agent every external service sees (MusicBrainz
@@ -15,6 +15,16 @@ import type { ServiceId } from "@shared/services";
  * discipline, not by construction.
  */
 export const USER_AGENT = `TastyTunes/${version} (${REPO_URL})`;
+
+/** What a request is sent with: to a service beyond the local network, always the app's name
+ *  (0.20.0: a caller that forgot it went out as the runtime's own, which ListenBrainz may turn
+ *  away unsaid). */
+function named(service: ServiceId, init?: RequestInit): RequestInit | undefined {
+  if (SERVICES[service].where === "lan") return init;
+  const headers = new Headers(init?.headers);
+  if (!headers.has("user-agent")) headers.set("user-agent", USER_AGENT);
+  return { ...init, headers };
+}
 
 let nextId = 1;
 const entries: NetRequestEntry[] = [];
@@ -73,7 +83,7 @@ export async function loggedFetch(
 
   const started = Date.now();
   try {
-    const res = await fetch(url, init);
+    const res = await fetch(url, named(service, init));
     entry.status = res.status;
     entry.ms = Date.now() - started;
     broadcast(entry);

@@ -42,11 +42,15 @@ export class TrackNotifier {
         // through the one picture fetch: every hop checked, capped (0.16.0: any host, an
         // unbounded body)
         const got = md?.art_url
-          ? await fetchPicture(md.art_url, artHostTrust(this.host()), {
-              maxBytes: ART_MAX_BYTES,
-              timeoutMs: 2000,
-              logged: true,
-            })
+          ? await Promise.race([
+              fetchPicture(md.art_url, artHostTrust(this.host()), {
+                maxBytes: ART_MAX_BYTES,
+                timeoutMs: 2000,
+                logged: true,
+              }),
+              // its host's turn may be some way off, and the notification doesn't wait for it
+              new Promise<null>((late) => setTimeout(late, 2500, null).unref?.()),
+            ])
           : null;
         if (got) icon = nativeImage.createFromBuffer(got.bytes);
       } catch {

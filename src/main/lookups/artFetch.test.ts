@@ -126,12 +126,12 @@ describe("a StreamMagic command given as a picture's address", () => {
 
 // The Cover Art Archive refuses part of a burst of covers with a 429 and "Retry-After: 2"; the
 // refused cover is asked again after it, and the row's other covers wait it out (lookups/
-// servicePause). The pause is module state: each test takes fresh copies, on a fake clock.
+// askService). The pause is module state: each test takes fresh copies, on a fake clock.
 describe("the archive's refusal", () => {
   let sent: { url: string; at: number }[] = [];
   let refuse: (url: string, n: number) => string | null = () => null;
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
     sent = [];
     refuse = () => null;
     vi.stubGlobal("fetch", (url: string | URL) => {

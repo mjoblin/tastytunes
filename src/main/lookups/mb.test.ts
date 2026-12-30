@@ -10,7 +10,7 @@ let plan: (url: string) => number = () => 200;
 let said: Record<string, string> = {};
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   log = [];
   plan = () => 200;
   said = {};

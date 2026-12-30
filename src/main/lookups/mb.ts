@@ -2,10 +2,9 @@
 // (artist bios, album details). MusicBrainz enforces ONE request per second
 // per IP and an identifying User-Agent (violators get 100% declined) — every
 // MB call from anywhere in the app goes through the single spacing gate here.
-import { loggedFetch, USER_AGENT } from "../netlog";
 import type { ServiceId } from "@shared/services";
 import { enwikiTitleOf, entityIn, type WdEntity } from "./wikidataFacts";
-import { askPaused, pauseOfService, retryAfterMs } from "./servicePause";
+import { askService, retryAfterMs } from "./askService";
 
 // Env overrides let test harnesses point each hop at a local server.
 export const MB = process.env["TASTYTUNES_MB_URL"] ?? "https://musicbrainz.org";
@@ -21,10 +20,8 @@ export type Fetched =
   | { kind: "missing" }
   | { kind: "error"; status?: number; dropped?: boolean; againMs?: number };
 
-/** A JSON answer from one of the lookups' services. Wikimedia's and the Cover Art Archive's 429s
- *  hold their services' requests until the Retry-After (lookups/servicePause), the refused one
- *  asked again after a short pause; a request asked during a long pause answers as a failure,
- *  which no lookup keeps. */
+/** A JSON answer from a service, asked under its rules (lookups/askService): a request asked during a
+ *  long pause answers as a failure, which no lookup keeps. */
 export async function getJson(
   service: ServiceId,
   url: string,
@@ -36,25 +33,28 @@ export async function getJson(
   token?: string,
 ): Promise<Fetched> {
   try {
-    const res = await askPaused(pauseOfService(service), () =>
-      loggedFetch(service, url, {
+    const got = await askService<Fetched>(
+      service,
+      url,
+      () => ({
         ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
         headers: {
-          "user-agent": USER_AGENT,
           accept: "application/json",
           ...(body === undefined ? {} : { "content-type": "application/json" }),
           ...(token ? { authorization: `Token ${token}` } : {}),
         },
         signal: AbortSignal.timeout(timeoutMs),
       }),
+      async (res) => {
+        if (res.status === 404) return { kind: "missing" };
+        if (!res.ok) {
+          const againMs = busyWithAll(res);
+          return { kind: "error", status: res.status, ...(againMs === null ? {} : { againMs }) };
+        }
+        return { kind: "ok", body: await res.json() };
+      },
     );
-    if (!res) return { kind: "error", status: 429 };
-    if (res.status === 404) return { kind: "missing" };
-    if (!res.ok) {
-      const againMs = busyWithAll(res);
-      return { kind: "error", status: res.status, ...(againMs === null ? {} : { againMs }) };
-    }
-    return { kind: "ok", body: await res.json() };
+    return got ?? { kind: "error", status: 429 };
   } catch {
     return { kind: "error" };
   }

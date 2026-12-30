@@ -54,7 +54,8 @@ const track = (title: string, over: Partial<FavoriteMedia> = {}): FavoriteMedia 
   titlePath: null,
   ...over,
 });
-const settled = (): Promise<unknown> => vi.advanceTimersByTimeAsync(50);
+/** Long enough for a heart's requests, a second apart and after a pause (lookups/askService). */
+const settled = (): Promise<unknown> => vi.advanceTimersByTimeAsync(10_000);
 const scores = (): number[] => sent.map((s) => s.score);
 
 let heartChanged: (fav: Favorite | undefined, hearts: readonly Favorite[]) => void;

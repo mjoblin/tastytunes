@@ -2,7 +2,7 @@ import type { DiscogsPressing } from "@shared/model";
 import { isRecord } from "@shared/guards";
 import { getSecret } from "../data/secrets";
 import { devOverride } from "../app/devOverride";
-import { loggedFetch, USER_AGENT } from "../netlog";
+import { askService } from "./askService";
 import { releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
 
 /**
@@ -16,61 +16,42 @@ import { releaseTracks, type MbReleaseAnswer } from "./releaseMatch";
  *
  * Discogs's terms, kept here: nothing it answers is shown or kept more than six hours old, so its
  * answers live in memory, six hours at most; no pictures, marketplace or community figures are
- * read; every request carries the app's own User-Agent; and its rate limit (60 a minute with a
- * token, over a moving minute) is kept with room to spare: requests in turn, a second apart, a
- * minute's pause when what remains runs low or it answers 429 (a look during a pause is no answer,
- * asked again on the next).
+ * read; every request carries the app's own User-Agent; and its rate limit is kept with room to
+ * spare (lookups/askService: a look during a pause is no answer, asked again on the next).
  */
 export const DISCOGS = devOverride("TASTYTUNES_DISCOGS_URL") ?? "https://api.discogs.com";
 
 /** Discogs's own limit on how old a shown or kept answer may be. */
 const KEEP_MS = 6 * 60 * 60 * 1000;
-const SPACING_MS = 1100;
-const PAUSE_MS = 60_000;
-/** Below this many requests left in its minute, the next waits out a pause. */
-const REMAINING_LOW = 5;
-/** A wait longer than this is no answer now, rather than a screen kept waiting. */
-const WAIT_MAX_MS = 3000;
 
 export type DiscogsGot =
   { kind: "ok"; body: unknown } | { kind: "missing" } | { kind: "error"; status?: number };
 
 export type DiscogsAsk = (path: string, token: string) => Promise<DiscogsGot>;
 
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-
-let notBefore = 0;
-let line: Promise<unknown> = Promise.resolve();
-
-/** One request to Discogs, in turn behind the others, spaced and paused as its limit asks. */
-export const askDiscogs: DiscogsAsk = (path, token) => {
-  const run = async (): Promise<DiscogsGot> => {
-    const wait = notBefore - Date.now();
-    if (wait > WAIT_MAX_MS) return { kind: "error", status: 429 };
-    if (wait > 0) await sleep(wait);
-    notBefore = Date.now() + SPACING_MS;
-    try {
-      const res = await loggedFetch("discogs", `${DISCOGS}${path}`, {
+/** One request to Discogs, under its limit (lookups/askService). */
+export const askDiscogs: DiscogsAsk = async (path, token) => {
+  try {
+    const got = await askService<DiscogsGot>(
+      "discogs",
+      `${DISCOGS}${path}`,
+      () => ({
         headers: {
-          "user-agent": USER_AGENT,
           accept: "application/vnd.discogs.v2.plaintext+json",
           authorization: `Discogs token=${token}`,
         },
         signal: AbortSignal.timeout(10_000),
-      });
-      const remaining = res.headers.get("x-discogs-ratelimit-remaining");
-      if (res.status === 429 || (remaining != null && Number(remaining) < REMAINING_LOW))
-        notBefore = Date.now() + PAUSE_MS;
-      if (res.status === 404) return { kind: "missing" };
-      if (!res.ok) return { kind: "error", status: res.status };
-      return { kind: "ok", body: await res.json() };
-    } catch {
-      return { kind: "error" };
-    }
-  };
-  const next = line.then(run, run);
-  line = next.catch(() => {});
-  return next;
+      }),
+      async (res) => {
+        if (res.status === 404) return { kind: "missing" };
+        if (!res.ok) return { kind: "error", status: res.status };
+        return { kind: "ok", body: await res.json() };
+      },
+    );
+    return got ?? { kind: "error", status: 429 };
+  } catch {
+    return { kind: "error" };
+  }
 };
 
 /** Whether Discogs takes a token: asked once, as it is saved. */

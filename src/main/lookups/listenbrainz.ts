@@ -2,7 +2,7 @@ import { isRecord } from "@shared/guards";
 import { mbidOf } from "@shared/mbid";
 import { devOverride } from "../app/devOverride";
 import { getSecret } from "../data/secrets";
-import { loggedFetch } from "../netlog";
+import { askService } from "./askService";
 import { getJson, type Fetched } from "./mb";
 
 /** ListenBrainz's service: the scrobbles, and how known an artist is. TASTYTUNES_LB_URL lets the
@@ -11,17 +11,22 @@ export const LB = devOverride("TASTYTUNES_LB_URL") ?? "https://api.listenbrainz.
 
 /** Tells ListenBrainz something of the listener's own (a listen, a heart), with their token; null
  *  when there is no token to send it with (one this system could not decrypt counts as none, and
- *  reads as unsaved from then on) or it couldn't be reached. */
+ *  reads as unsaved from then on), it couldn't be reached, or it asked for a pause. */
 export async function postWithToken(path: string, body: unknown): Promise<Response | null> {
   const token = await getSecret("lbToken");
   if (!token) return null;
   try {
-    return await loggedFetch("listenbrainz", `${LB}${path}`, {
-      method: "POST",
-      headers: { authorization: `Token ${token}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
-    });
+    return await askService(
+      "listenbrainz",
+      `${LB}${path}`,
+      () => ({
+        method: "POST",
+        headers: { authorization: `Token ${token}`, "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(10_000),
+      }),
+      (res) => res,
+    );
   } catch {
     return null;
   }

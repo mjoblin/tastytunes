@@ -36,7 +36,7 @@ describe("the station directory", () => {
   it("rejects when it can't be reached or answers with an error, whatever was asked", async () => {
     for (const failing of [
       () => Promise.reject(new TypeError("fetch failed")),
-      () => Promise.resolve(answers([], 503)),
+      () => Promise.resolve(answers([], 500)),
     ]) {
       answer.mockImplementation(failing);
       await expect(radioSearch("jazz")).rejects.toThrow();

@@ -15,7 +15,7 @@ import type { MbCredit } from "./leadCredit";
 import type { MbRelation } from "./mb";
 import { copyOf, libraryCopies } from "./artistAlbums";
 import { matchedGroupOf } from "./releaseAnswers";
-import { CAA } from "./servicePause";
+import { CAA } from "./askService";
 
 /**
  * WHERE AN ALBUM STANDS (0.20.0): the lists and awards it is on, the albums tied to it, and what

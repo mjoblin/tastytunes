@@ -1,6 +1,6 @@
-// LRCLIB lyrics lookup (lrclib.net) — keyless, no rate limits; they ask only
-// for an identifying User-Agent, which is why this lives in the main process
-// (renderer fetch can't set one). Results are cached per track in a bounded
+// LRCLIB lyrics lookup (lrclib.net) — keyless; they ask for an identifying
+// User-Agent (which is why this lives in the main process: renderer fetch can't
+// set one) and a gentle pace (lookups/askService). Results are cached per track in a bounded
 // disk-persisted LRU (diskCache.ts) — including DEFINITIVE misses ("LRCLIB
 // answered: no lyrics"), which stand a few days (missLife.ts: LRCLIB gains a
 // new song's words after its release) — but transient failures (unreachable, timeout, 5xx)
@@ -10,7 +10,7 @@
 // off and on. `force` bypasses the cache read for a
 // user-driven refresh; its fresh answer overwrites the entry.
 import type { LyricsQuery, LyricsResult } from "@shared/model";
-import { loggedFetch, USER_AGENT } from "../netlog";
+import { askService } from "./askService";
 import { DiskCache } from "./diskCache";
 import { filedTitle } from "@shared/versionNotes";
 import { songVerdict, type SongVerdict } from "./lyricsMatch";
@@ -48,13 +48,17 @@ type Fetched = { kind: "ok"; body: unknown } | { kind: "missing" } | { kind: "er
 
 async function getJson(url: string): Promise<Fetched> {
   try {
-    const res = await loggedFetch("lrclib", url, {
-      headers: { "user-agent": USER_AGENT, accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (res.status === 404) return { kind: "missing" };
-    if (!res.ok) return { kind: "error" };
-    return { kind: "ok", body: await res.json() };
+    const got = await askService<Fetched>(
+      "lrclib",
+      url,
+      () => ({ headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) }),
+      async (res) => {
+        if (res.status === 404) return { kind: "missing" };
+        if (!res.ok) return { kind: "error" };
+        return { kind: "ok", body: await res.json() };
+      },
+    );
+    return got ?? { kind: "error" };
   } catch {
     return { kind: "error" };
   }

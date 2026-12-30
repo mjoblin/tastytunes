@@ -77,7 +77,7 @@ const cacheDir = (): string => join(app.getPath("userData"), "cache");
 const kindOf = (url: string): string => new URL(url).pathname.replace(/^\/ws\/2\//, "");
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   mkdirSync(cacheDir(), { recursive: true });
   rmSync(join(cacheDir(), "album.json"), { force: true });
   asked = [];

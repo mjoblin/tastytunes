@@ -53,7 +53,7 @@ function answer(url: string): { status: number; body: unknown } {
 }
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   // each test from nothing known (the caches live on disk across a file's tests)
   for (const f of ["artist.json", "artistMatchChecked.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });

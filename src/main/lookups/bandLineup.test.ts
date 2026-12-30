@@ -388,7 +388,7 @@ describe("a band's answer as someone looks", () => {
   beforeEach(() => {
     asked = [];
     vi.resetModules();
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
     vi.stubGlobal("fetch", (url: string) => {
       asked.push(String(url));
       return answer();
@@ -422,7 +422,9 @@ describe("a band's answer as someone looks", () => {
     expect(neil(await withBandLineup(held))).toBe("1985");
     expect(asked).toHaveLength(1);
     expect(asked[0]).toContain("Q900001");
-    await withBandLineup(held, true);
+    const again = withBandLineup(held, true);
+    await vi.advanceTimersByTimeAsync(500);
+    await again;
     expect(asked).toHaveLength(2);
     await withBandLineup(info(null));
     await withBandLineup(info("Q900002", "person"));
@@ -512,6 +514,7 @@ describe("a band's answer as someone looks", () => {
     vi.setSystemTime(new Date("2026-02-15T00:00:00Z"));
     answer = () => new Promise(() => {});
     expect(neil(await withBandLineup(info("Q900005")))).toBe("1985");
+    await vi.advanceTimersByTimeAsync(500);
     expect(asked).toHaveLength(2);
   });
 });

@@ -22,7 +22,7 @@ import { EntryStore } from "./entryStore";
 import { LB } from "./listenbrainz";
 import { getJson, type Fetched } from "./mb";
 import { matchedGroupOf } from "./releaseAnswers";
-import { CAA } from "./servicePause";
+import { CAA } from "./askService";
 
 /**
  * NEW RELEASES (0.19.0, the Library's): the albums and EPs out lately (30 days, or as far back as a

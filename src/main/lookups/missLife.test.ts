@@ -75,7 +75,7 @@ function answer(url: string): Response {
 const cacheDir = (): string => join(app.getPath("userData"), "cache");
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   rmSync(cacheDir(), { recursive: true, force: true });
   asked = [];
   listed = false;

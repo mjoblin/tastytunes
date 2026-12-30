@@ -76,7 +76,7 @@ function seed(file: string, version: number, key: string, value: unknown): void 
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   for (const f of ["album.json", "wikidataNames.json"])
     rmSync(join(cacheDir(), f), { force: true });
   asked = [];

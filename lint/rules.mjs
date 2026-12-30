@@ -1062,18 +1062,20 @@ export const ONE_HOME = [
     },
   },
   {
-    id: "archive-paused",
-    was: "none (0.18.0: the Cover Art Archive refuses part of a burst of covers with a 429, and a refusal read as no picture left a cover a plain disc)",
-    // the archive is asked under its pause (lookups/servicePause archiveFetch, getJson and the
-    // picture fetch by its host), so one caller's refusal holds them all for its Retry-After
-    selector: "CallExpression[callee.name='loggedFetch'][arguments.0.value='caa']",
+    id: "service-asked",
+    was: "archive-paused (0.18.0: the Cover Art Archive's refusal read as no picture), widened to every service (0.20.0: five kept no pause when asked to slow down)",
+    // a service on the internet is asked under its rules (lookups/askService: its pause, how many
+    // at once, how far apart), so one caller's refusal holds them all; the bare fetch is for the
+    // local network's, and for a picture by its address (lookups/artFetch, under the same rules)
+    selector:
+      "CallExpression[callee.name='loggedFetch'][arguments.0.value!=/^(upnp|ssdp|demo|art|media-.+)$/]",
     files: ["^src/main/"],
-    allow: ["^src/main/lookups/servicePause\\.ts$"],
+    allow: ["^src/main/lookups/askService\\.ts$", "^src/main/lookups/audioBlocks\\.ts$"],
     message:
-      "The Cover Art Archive is asked through archiveFetch (lookups/servicePause), under its pause, never by a bare loggedFetch",
+      "A service on the internet is asked through askService (lookups/askService), under its rules, never by a bare loggedFetch",
     bad: {
-      file: "src/main/lookups/coverArt.ts",
-      code: 'const res = await loggedFetch("caa", url, {});',
+      file: "src/main/lookups/lyrics.ts",
+      code: 'const res = await loggedFetch("lrclib", url, {});',
     },
   },
   {

@@ -95,7 +95,7 @@ function plant(entries: [string, ArtistInfo | null][]): void {
 }
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   const data = app.getPath("userData");
   rmSync(join(data, "album-matches.json"), { force: true });
   for (const f of ["releases", "releases-index.json", "artist.json", "artistMatchChecked.json"])

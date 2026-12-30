@@ -8,7 +8,7 @@
 // it would report listening activity to a third party; revisit only as an
 // opt-in (PRIVACY.md is a promise).
 import type { RadioStation } from "@shared/model";
-import { loggedFetch, USER_AGENT } from "../netlog";
+import { askService } from "./askService";
 import { getSettings } from "../data/persist";
 import { nameKey } from "@shared/keys";
 
@@ -69,12 +69,18 @@ function directoryAllowed(): boolean {
  *  both had come back empty, so a search with the directory away read "No stations"). */
 async function fetchRaw(path: string): Promise<ApiStation[]> {
   if (!directoryAllowed()) return [];
-  const res = await loggedFetch("radio-browser", `${BASE}${path}`, {
-    headers: { "user-agent": USER_AGENT, accept: "application/json" },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!res.ok) throw new Error(`radio-browser.info answered ${res.status}`);
-  return (await res.json()) as ApiStation[];
+  const got = await askService(
+    "radio-browser",
+    `${BASE}${path}`,
+    () => ({ headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) }),
+    async (res) => {
+      if (!res.ok) throw new Error(`radio-browser.info answered ${res.status}`);
+      return (await res.json()) as ApiStation[];
+    },
+  );
+  // still within a pause it asked for
+  if (!got) throw new Error("radio-browser.info answered 429");
+  return got;
 }
 
 /** Map + dedupe (the directory holds many duplicate registrations of one stream). */

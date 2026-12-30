@@ -15,10 +15,15 @@ let up = true;
 let on = true;
 /** ListenBrainz's answer to a listen it refuses, null when it takes them. */
 let refuses: string | null = null;
+/** The song whose listen it takes for a bad one, with every listen sent beside it. */
+let bad: string | null = null;
 vi.mock("../netlog", () => ({
   loggedFetch: (_service: string, _url: string, init: RequestInit) => {
     if (!up) return Promise.reject(new TypeError("fetch failed"));
-    sent.push(JSON.parse(init.body as string) as Sent);
+    const said = JSON.parse(init.body as string) as Sent;
+    sent.push(said);
+    if (said.payload.some((l) => l.track_metadata.track_name === bad))
+      return Promise.resolve(new Response(JSON.stringify({ code: 400 }), { status: 400 }));
     return Promise.resolve(
       refuses
         ? new Response(JSON.stringify({ code: 401, error: refuses }), { status: 401 })
@@ -58,6 +63,7 @@ beforeEach(async () => {
   up = true;
   on = true;
   refuses = null;
+  bad = null;
   vi.useFakeTimers({ now: Date.UTC(2026, 0, 1, 20) });
   vi.resetModules();
   ({ scrobbler } = await import("./scrobbler"));
@@ -163,6 +169,50 @@ describe("what ListenBrainz is told", () => {
     scrobbler.onPlayState(playing("Another"));
     await pass(105);
     expect(listens()).toEqual(["single Heard", "import Missed", "single Another"]);
+  });
+});
+
+describe("a listen ListenBrainz won't take", () => {
+  /** Played while it is out of reach, so each waits. */
+  const missed = async (titles: string[]): Promise<void> => {
+    up = false;
+    for (const title of titles) {
+      scrobbler.onPlayState(playing(title));
+      await pass(110);
+    }
+    up = true;
+    sent = [];
+  };
+  /** The songs of the listens it took. */
+  const taken = (): string[] =>
+    sent
+      .filter((s) => s.listen_type !== "playing_now")
+      .map((s) => s.payload.map((l) => l.track_metadata.track_name))
+      .filter((names) => !names.includes(bad ?? ""))
+      .flat();
+
+  it("is let go, and those that waited with it all land", async () => {
+    await missed(["One", "Two", "Bad", "Three", "Four"]);
+    bad = "Bad";
+    scrobbler.onPlayState(playing("Heard"));
+    await pass(120);
+    expect(taken()).toEqual(["Heard", "One", "Two", "Three", "Four"]);
+    sent = [];
+    scrobbler.onPlayState(playing("Another"));
+    await pass(120);
+    expect(listens()).toEqual(["single Another"]);
+  });
+
+  it("is an answer all the same: those that waited are sent after it", async () => {
+    await missed(["One", "Two"]);
+    bad = "Bad";
+    scrobbler.onPlayState(playing("Bad"));
+    await pass(120);
+    expect(taken()).toEqual(["One", "Two"]);
+    sent = [];
+    scrobbler.onPlayState(playing("Another"));
+    await pass(120);
+    expect(listens()).toEqual(["single Another"]);
   });
 });
 

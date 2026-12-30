@@ -56,7 +56,7 @@ beforeEach(() => {
   asked = [];
   entries = ["Q77"];
   down = null;
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   vi.stubGlobal("fetch", (input: string | URL) => {
     asked.push(String(input));
     const body = answer(String(input));

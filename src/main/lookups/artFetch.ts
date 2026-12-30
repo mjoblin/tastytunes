@@ -1,7 +1,7 @@
 import { knownServerHost, serversListed } from "../media/upnpBrowser";
 import { loggedFetch, USER_AGENT } from "../netlog";
 import { allowed, localOnly, streamerCommand } from "./fetchGuard";
-import { askPaused, pauseOfUrl } from "./servicePause";
+import { askPaused, groupOfPicture, inTurn } from "./askService";
 import { ART_MAX_BYTES } from "@shared/artUrl";
 import { mediaType } from "@shared/keys";
 import { pictureType } from "@shared/pictureType";
@@ -152,7 +152,9 @@ const SCAN_TIME_MS = 30_000;
 /** How long the picture at `raw` may take: `usual`, but for a scan from the archive. */
 export function pictureTimeMs(raw: string, usual: number): number {
   const url = URL.canParse(raw) ? new URL(raw) : null;
-  return url && pauseOfUrl(url) === "caa" && ARCHIVE_SCAN.test(url.pathname) ? SCAN_TIME_MS : usual;
+  return url && groupOfPicture(url) === "caa" && ARCHIVE_SCAN.test(url.pathname)
+    ? SCAN_TIME_MS
+    : usual;
 }
 
 /**
@@ -305,7 +307,10 @@ async function connected(send: () => Promise<Response>, signal: AbortSignal): Pr
   }
 }
 
-/** The hops of one picture fetch (fetchPicture), each failure said by its kind (`miss`). */
+/** The hops of one picture fetch (fetchPicture), each failure said by its kind (`miss`). A hop to the
+ *  Cover Art Archive or to Wikimedia goes under its rules (lookups/askService): a row of covers is a
+ *  burst the archive refuses in part with a 429, which waited out is a picture, and read as "not
+ *  there" was a plain disc until the row was drawn again. */
 async function fetchHops(
   raw: string,
   start: URL,
@@ -318,78 +323,99 @@ async function fetchHops(
   // a redirect that isn't a lasting one can lead elsewhere the next time, so what it led to isn't
   // kept under the first address (the archive's always leads to the same picture)
   let lasting = true;
-  const signal = AbortSignal.timeout(limits.timeoutMs);
-  const deadline = Date.now() + limits.timeoutMs;
+  // the picture's own time, across its hops: a wait for its turn is not counted
+  let left = limits.timeoutMs;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (streamerCommand(url) || !(await allowed(url, trusted))) return miss("not allowed");
+    const here = url;
+    const group = groupOfPicture(here);
+    const got = await inTurn(group, "picture", async () => {
+      const began = Date.now();
+      try {
+        return await oneHop(raw, here, group, left, limits, outside, miss);
+      } finally {
+        left = Math.max(0, left - (Date.now() - began));
+      }
+    });
+    if (!got || !("to" in got))
+      return got && { ...got, keepMs: outside && lasting ? got.keepMs : 0 };
+    url = new URL(got.to, here);
+    if (!got.lasting && groupOfPicture(start) !== "caa") lasting = false;
+  }
+  return miss("other");
+}
+
+/** One hop: the picture, where it sends us, or null for a failure (said by `miss`). */
+async function oneHop(
+  raw: string,
+  here: URL,
+  group: ReturnType<typeof groupOfPicture>,
+  timeMs: number,
+  limits: PictureLimits,
+  outside: boolean,
+  miss: (kind: PictureMiss) => null,
+): Promise<Picture | { to: string; lasting: boolean } | null> {
+  const signal = AbortSignal.timeout(timeMs);
+  const deadline = Date.now() + timeMs;
   // the app's own User-Agent, as every lookup sends: Wikimedia refuses a generic one, and a
   // media server is none the worse for it
   const headers = { "User-Agent": USER_AGENT };
   const init: RequestInit = { signal, redirect: "manual", headers };
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (streamerCommand(url) || !(await allowed(url, trusted))) return miss("not allowed");
-    const here = url;
-    // a hop that leaves the local network is always logged: the requests console lists every
-    // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it). A hop
-    // to the Cover Art Archive keeps its pause (lookups/servicePause): a row of covers is a burst
-    // it refuses in part with a 429, which waited out is a picture, and read as "not there" was a
-    // plain disc until the row was drawn again
-    const res = await askPaused(
-      pauseOfUrl(here),
-      () =>
-        connected(
-          () =>
-            limits.logged || !localOnly(here.hostname)
-              ? loggedFetch("art", here.href, init)
-              : fetch(here, init),
-          signal,
-        ),
-      // a wait leaves a second of the fetch's own time for the picture itself
-      { waitMs: () => deadline - Date.now() - 1_000 },
-    );
-    if (!res) return miss("refused");
-    if (res.status >= 300 && res.status < 400) {
-      const next = res.headers.get("location");
-      if (!next) return miss("other");
-      url = new URL(next, url);
-      if (res.status !== 301 && res.status !== 308 && pauseOfUrl(start) !== "caa") lasting = false;
-      continue;
-    }
-    if (!res.ok || !res.body) {
-      if (res.status === 404 || res.status === 410) {
-        if (outside) noteMiss(raw);
-        return miss("not there");
-      }
-      return miss(
-        res.status === 429 || res.status === 503
-          ? "refused"
-          : `answered ${res.status} by ${here.hostname}`,
-      );
-    }
-    const length = Number(res.headers.get("content-length") ?? 0);
-    if (length > limits.maxBytes) return miss("too big");
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    const reader = res.body.getReader();
-    for (;;) {
-      // a fetch body's chunks are bytes; node's typings leave the stream's element untyped
-      const { done, value } = (await reader.read()) as { done: boolean; value?: Uint8Array };
-      if (done || !value) break;
-      total += value.byteLength;
-      if (total > limits.maxBytes) {
-        await reader.cancel();
-        return miss("too big");
-      }
-      chunks.push(value);
-    }
-    const bytes = Buffer.concat(chunks);
-    const declared = mediaType(res.headers.get("content-type"));
-    // the type as sent when it names a kind; else ("image/*", none at all) what the bytes say
-    const named = /^image\/[\w.+-]+$/.test(declared);
-    const said = declared.startsWith("image/") ? declared : null;
-    const type = named ? declared : (pictureType(bytes) ?? said);
-    if (!type) return miss("not a picture");
-    return { bytes, type, keepMs: outside && lasting ? keepMs(res.headers) : 0 };
+  // a hop that leaves the local network is always logged: the requests console lists every
+  // request to the internet (0.16.0 left the thumbnail cache's origin fetches out of it)
+  const res = await askPaused(
+    group,
+    () =>
+      connected(
+        () =>
+          limits.logged || !localOnly(here.hostname)
+            ? loggedFetch("art", here.href, init)
+            : fetch(here, init),
+        signal,
+      ),
+    // a wait leaves a second of the fetch's own time for the picture itself
+    { waitMs: () => deadline - Date.now() - 1_000 },
+  );
+  if (!res) return miss("refused");
+  if (res.status >= 300 && res.status < 400) {
+    const to = res.headers.get("location");
+    return to ? { to, lasting: res.status === 301 || res.status === 308 } : miss("other");
   }
-  return miss("other");
+  if (!res.ok || !res.body) {
+    if (res.status === 404 || res.status === 410) {
+      if (outside) noteMiss(raw);
+      return miss("not there");
+    }
+    return miss(
+      res.status === 429 || res.status === 503
+        ? "refused"
+        : `answered ${res.status} by ${here.hostname}`,
+    );
+  }
+  const length = Number(res.headers.get("content-length") ?? 0);
+  if (length > limits.maxBytes) return miss("too big");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  const reader = res.body.getReader();
+  for (;;) {
+    // a fetch body's chunks are bytes; node's typings leave the stream's element untyped
+    const { done, value } = (await reader.read()) as { done: boolean; value?: Uint8Array };
+    if (done || !value) break;
+    total += value.byteLength;
+    if (total > limits.maxBytes) {
+      await reader.cancel();
+      return miss("too big");
+    }
+    chunks.push(value);
+  }
+  const bytes = Buffer.concat(chunks);
+  const declared = mediaType(res.headers.get("content-type"));
+  // the type as sent when it names a kind; else ("image/*", none at all) what the bytes say
+  const named = /^image\/[\w.+-]+$/.test(declared);
+  const said = declared.startsWith("image/") ? declared : null;
+  const type = named ? declared : (pictureType(bytes) ?? said);
+  if (!type) return miss("not a picture");
+  return { bytes, type, keepMs: keepMs(res.headers) };
 }
 
 /** The renderer's ask: a picture as a data URL, quick, a scan given its own time. */
