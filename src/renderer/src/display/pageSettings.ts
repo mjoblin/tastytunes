@@ -1,5 +1,6 @@
 import {
   ALBUM_KINDS,
+  DEFAULT_SETTINGS,
   DISPLAY_TEXT_SIZES,
   RELEASES_BY,
   RELEASES_SPANS,
@@ -49,13 +50,16 @@ const SCENES = {
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 /** Every setting a screen may keep: the scenes', the kinds of album Liner Notes' Discography shows
  *  (ArtistRun's chips), its lyrics opened whole (TrackLyrics) and how its Lineup is laid out
- *  (BandChart), which otherwise went back to the app's at its next settings push. */
+ *  (BandChart), which otherwise went back to the app's at its next settings push; and the tab
+ *  Liner Notes was left on. */
 const OWN = {
   ...SCENES,
   linerAlbumKinds: (v: unknown) =>
     Array.isArray(v) && v.every((k) => ALBUM_KINDS.some((a) => a === k)),
   linerLyricsOpen: isBool,
   linerBandChartBy: (v: unknown) => v === "member" || v === "instrument",
+  // the tab Liner Notes was left on; the Gallery is the window's alone
+  linerTab: (v: unknown) => v === "artist" || v === "album" || v === "track",
 } satisfies Partial<Record<keyof AppSettings, (v: unknown) => boolean>>;
 export type OwnKey = keyof typeof OWN;
 
@@ -377,7 +381,10 @@ export function listeningAllowedHere(on: boolean): void {
 }
 
 export function forThisPage(s: AppSettings): AppSettings {
-  const out: AppSettings = { ...s, ...ownSettings() };
+  const own = ownSettings();
+  const out: AppSettings = { ...s, ...own };
+  // where the window left Liner Notes says nothing of this screen
+  out.linerTab = own.linerTab ?? DEFAULT_SETTINGS.linerTab;
   if (!scenesHere) out.displayScene = "sleeve";
   if (!listeningHere) {
     out.listeningRecord = false;

@@ -54,6 +54,16 @@ describe("the Discography's kinds on a screen", () => {
     expect(forThisPage({ ...app, linerBandChartBy: "member" }).linerBandChartBy).toBe("instrument");
   });
 
+  it("keeps the tab its Liner Notes was left on, never the window's", () => {
+    store();
+    expect(forThisPage({ ...app, linerTab: "gallery" }).linerTab).toBe("track");
+    keepOwn({ linerTab: "album" });
+    expect(forThisPage({ ...app, linerTab: "artist" }).linerTab).toBe("album");
+    // the Gallery is no tab here
+    keepOwn({ linerTab: "gallery" });
+    expect(ownSettings().linerTab).toBe("album");
+  });
+
   it("keeps only real kinds, and isn't among the scenes' settings a screen lets go of", () => {
     store();
     keepOwn({

@@ -16,6 +16,7 @@ import type {
   DiscoveredDevice,
   FirmwareStatus,
   FrameEntry,
+  LinerTab,
   LogEntry,
   McpStatus,
   MediaIndexStatus,
@@ -76,12 +77,11 @@ export type LinerHold =
   | { artist: string; mbid?: string }
   | { track: MediaRef };
 
-/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
- *  playing, and the Gallery. */
-export type LinerTab = "artist" | "album" | "track" | "gallery";
+export type { LinerTab };
 
-/** The tab Liner Notes opens on: what it was opened for (an album's way in, an artist's, a track's,
- *  or the music it follows). */
+/** The tab Liner Notes opens on for what it was opened for: an album's way in, an artist's, a
+ *  track's, or the one beside the playing track (Now Playing's book). Opened for nothing in
+ *  particular it opens where it was left (setScreen). */
 export const linerTabOf = (hold: LinerHold | null): LinerTab =>
   hold == null || "track" in hold ? "track" : "album" in hold ? "album" : "artist";
 
@@ -1006,16 +1006,16 @@ export const useStore = create<TTState>((set, get) => ({
       ...navTo(s, screen),
       // the screen's own letter on a held Liner Notes follows the music again as a step Back
       // retraces, as any change of what it holds is
-      ...(screen === "liner-notes" && (s.linerHold != null || s.linerTab !== "track")
-        ? linerStep(s)
-        : {}),
+      ...(screen === "liner-notes" && s.linerHold != null ? linerStep(s) : {}),
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
-      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on
-      // the track's tab
+      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on the
+      // tab it was left on; already there, it keeps the tab being read
       linerHold: null,
-      linerTab: "track",
+      ...(screen === "liner-notes" && s.screen !== "liner-notes"
+        ? { linerTab: s.settings.linerTab }
+        : {}),
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too

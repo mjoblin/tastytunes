@@ -52,8 +52,8 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * calls): what is known of the music, a tab each for the song, its album, the artist and the
  * Gallery, in the Library's order (artist, album, track), each one column at the screen's left (no
  * wider than reads well). It
- * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
- * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
+ * opens on what it was opened for (the store's linerTab: an album's way in on Album, an artist's on
+ * Artist), else on the tab it was left on; [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
  * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
  * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
@@ -110,6 +110,13 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 export function LinerNotesScreen(): React.JSX.Element {
   const { subject, copy, hold, tab: wanted, finding, now } = useLinerSubject();
   const setLinerTab = useStore((s) => s.setLinerTab);
+  // the tab it is on is the one it opens on next. The one asked for, not one standing in for it: a
+  // station has the Track tab alone, and the Album tab is back with the next album
+  const asked = useStore((s) => s.linerTab);
+  useEffect(() => {
+    const { settings, saveSettings } = useStore.getState();
+    if (settings.linerTab !== asked) void saveSettings({ linerTab: asked });
+  }, [asked]);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
   // the Gallery is no spot: a tab chosen from it starts at its top, as one chosen from any other does

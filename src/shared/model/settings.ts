@@ -174,6 +174,10 @@ export const SCREEN_WIDTHS = {
 } satisfies Record<string, ScreenWidth>;
 export type ScreenWidthKey = keyof typeof SCREEN_WIDTHS;
 
+/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
+ *  playing, and the Gallery. */
+export type LinerTab = "artist" | "album" | "track" | "gallery";
+
 export interface AppSettings {
   lastHost: string | null;
   /** Every streamer ever connected — see KnownDevice. */
@@ -635,6 +639,9 @@ export interface AppSettings {
   /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
    *  players in turn. */
   linerBandChartBy: "member" | "instrument";
+  /** The tab Liner Notes was left on (0.20.0), which it opens on when it is opened for nothing in
+   *  particular. A second screen keeps its own (display/pageSettings). */
+  linerTab: LinerTab;
   /** Last-selected Device-screen tab (tabs appear only on tone-capable streamers). */
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
@@ -832,6 +839,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   linerAlbumKinds: ["studio"],
   linerLyricsOpen: false,
   linerBandChartBy: "member",
+  linerTab: "track",
   deviceTab: "streamer",
   panelWidth: 400,
   screenWidths: {},

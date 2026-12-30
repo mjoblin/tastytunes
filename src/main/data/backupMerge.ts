@@ -191,6 +191,7 @@ export const THIS_COMPUTERS = [
   "trayTab",
   "deviceTab",
   "diagnosticsTab",
+  "linerTab",
   "diagnosticsHeight",
   "panelWidth",
   "screenWidths",
