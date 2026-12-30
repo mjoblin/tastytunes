@@ -32,6 +32,14 @@ export async function postWithToken(path: string, body: unknown): Promise<Respon
   }
 }
 
+/** Whether a no is to what was sent, which asking again won't change; one to the account (a token no
+ *  longer good, an email not verified) may yet be put right, and a busy server answers later. */
+export const refusedForGood = (status: number | undefined): boolean =>
+  status != null && status >= 400 && status < 500 && ![401, 403, 408, 429].includes(status);
+
+/** What ListenBrainz couldn't be told of is tried again this long after. */
+export const TELL_AGAIN_MS = 10 * 60 * 1000;
+
 /** The most artists one ask names. */
 const LISTENERS_PER_ASK = 500;
 

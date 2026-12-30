@@ -10,6 +10,7 @@ import {
   type MediaNode,
 } from "@shared/model";
 import { setMatch } from "../data/albumMatches";
+import { anyWaiting, holdListen } from "../lookups/lbWaiting";
 import type { MbReleaseAnswer } from "../lookups/releaseMatch";
 import { ask, methods } from "./__fixtures__/handlers";
 
@@ -364,6 +365,36 @@ describe("a key or token a person gives", () => {
     expect(await answered("setLbToken", [null])).toMatchObject({ verdict: "removed" });
     expect(asked).toEqual([]);
     expect(kept.get("lbToken")).toBeNull();
+  });
+
+  it("a ListenBrainz token: what waits to be sent goes with its account, never to another's", async () => {
+    const listen = {
+      listened_at: 1,
+      track_metadata: { artist_name: "Band", track_name: "Song" },
+    };
+    answer = () => json({ code: 200, valid: true, user_name: "me" });
+    kept.set("lbToken", "mine");
+    holdListen(listen);
+    expect((await answered("setLbToken", ["mine-new"])) as object).toMatchObject({
+      verdict: "works",
+    });
+    expect(anyWaiting()).toBe(true);
+    // the new token's account is asked for first, then the saved one's
+    let asks = 0;
+    answer = () => json({ code: 200, valid: true, user_name: asks++ === 0 ? "them" : "me" });
+    await answered("setLbToken", ["theirs"]);
+    expect(anyWaiting()).toBe(false);
+    // one no longer good says nothing of whose it was, so what waited is kept
+    holdListen(listen);
+    asks = 0;
+    answer = () =>
+      asks++ === 0
+        ? json({ code: 200, valid: true, user_name: "me" })
+        : json({ code: 200, valid: false });
+    await answered("setLbToken", ["renewed"]);
+    expect(anyWaiting()).toBe(true);
+    await answered("setLbToken", [null]);
+    expect(anyWaiting()).toBe(false);
   });
 
   it("is never told to a window: that one is saved, and how it ends", async () => {

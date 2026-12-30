@@ -3,16 +3,15 @@
 // once it has actually PLAYED for half its length or 4 minutes, whichever is
 // first — accumulated wallclock while state is 'play', so pauses don't count
 // and seeks can't cheat. Radio and metadata-less sources are never scrobbled.
-// Failed listens queue in memory (bounded) and flush with the next success.
+// Failed listens wait in a file (lookups/lbWaiting) and flush with the next success.
 import { version } from "../../../package.json";
 import { isRadioMetadata, trackTitle, type ZonePlayState } from "@shared/smoip";
 import { isListen } from "@shared/model";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
 import { askService } from "./askService";
-import { LB, postWithToken } from "./listenbrainz";
-
-const PENDING_MAX = 100;
+import { holdListen, letListensGo, listensWaiting, type Listen } from "./lbWaiting";
+import { LB, postWithToken, refusedForGood, TELL_AGAIN_MS } from "./listenbrainz";
 
 interface TrackMeta {
   artist: string;
@@ -31,13 +30,7 @@ interface CurrentTrack {
   submitted: boolean;
 }
 
-interface Listen {
-  listened_at: number;
-  track_metadata: Record<string, unknown>;
-}
-
 let current: CurrentTrack | null = null;
-const pending: Listen[] = [];
 let timer: NodeJS.Timeout | null = null;
 
 function enabled(): boolean {
@@ -86,29 +79,45 @@ async function post(body: unknown): Promise<Told> {
   if (!res) return "later";
   if (res.ok) setEmailNeeded(false);
   else if (await refusedForEmail(res)) setEmailNeeded(true);
-  if (res.ok) return "taken";
-  const account = [401, 403, 408, 429].includes(res.status);
-  return res.status >= 400 && res.status < 500 && !account ? "refused" : "later";
+  return res.ok ? "taken" : refusedForGood(res.status) ? "refused" : "later";
 }
 
-async function submitListen(listen: Listen): Promise<void> {
-  if ((await post({ listen_type: "single", payload: [listen] })) === "later") return keep([listen]);
-  // An answer means we're reachable again — flush anything that queued up.
-  if (pending.length > 0) await flush(pending.splice(0, pending.length));
-}
+// one at a time, so nothing is sent beside itself
+let line: Promise<void> = Promise.resolve();
+let again: NodeJS.Timeout | null = null;
 
-function keep(listens: Listen[]): void {
-  pending.push(...listens);
-  pending.splice(0, pending.length - PENDING_MAX);
+/** Sends the listens that wait (lookups/lbWaiting): the one just heard first, on its own. Any left
+ *  are tried again a while later, after the next listen, and as the app next starts. */
+function sendListens(heard?: Listen): Promise<void> {
+  const run = async (): Promise<void> => {
+    if (!enabled() || listensWaiting().length === 0) return;
+    if (again) clearTimeout(again);
+    again = null;
+    try {
+      if (heard && listensWaiting().includes(heard)) {
+        if ((await post({ listen_type: "single", payload: [heard] })) === "later") return;
+        letListensGo([heard]);
+      }
+      // an answer means it is there again: whatever queued up goes too
+      if (listensWaiting().length > 0) await flush(listensWaiting());
+    } finally {
+      if (listensWaiting().length > 0) {
+        again = setTimeout(() => void sendListens(), TELL_AGAIN_MS);
+        again.unref?.();
+      }
+    }
+  };
+  line = line.then(run, run);
+  return line;
 }
 
 /** Sends the listens that waited. ONE IT REFUSES NEVER HOLDS THE REST (0.20.0): ListenBrainz turns a
  *  whole batch away for one listen in it, so a batch refused is sent again in halves until that one
  *  is alone, and it is let go. */
-async function flush(batch: Listen[]): Promise<void> {
+async function flush(batch: readonly Listen[]): Promise<void> {
   const told = await post({ listen_type: "import", payload: batch });
-  if (told === "later") return keep(batch);
-  if (told === "taken" || batch.length === 1) return;
+  if (told === "later") return;
+  if (told === "taken" || batch.length === 1) return letListensGo(batch);
   const half = Math.ceil(batch.length / 2);
   await flush(batch.slice(0, half));
   await flush(batch.slice(half));
@@ -130,10 +139,9 @@ function checkThreshold(): void {
   // track or four minutes of real played time, short tracks never count.
   if (isListen(playedSecs(current), current.meta.durationSecs)) {
     current.submitted = true;
-    void submitListen({
-      listened_at: current.startedAt,
-      track_metadata: trackMetadata(current.meta),
-    });
+    const heard = { listened_at: current.startedAt, track_metadata: trackMetadata(current.meta) };
+    holdListen(heard);
+    void sendListens(heard);
   }
 }
 
@@ -223,6 +231,9 @@ export const scrobbler = {
     this.pause();
     current = null;
   },
+
+  /** The listens the last run couldn't send, as the app starts. */
+  sendWaiting: (): void => void sendListens(),
 
   /** Whether listens are being refused until the account's email is verified. */
   emailNeeded: (): boolean => emailNeeded,
