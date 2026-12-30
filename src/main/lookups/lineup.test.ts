@@ -135,6 +135,7 @@ describe("a band's lineup", () => {
       wikipediaUrl: null,
       musicbrainzUrl: null,
       wikidata: null,
+      entryAsked: true,
       wikidataFacts: null,
       musicbrainzFacts: { ...mbArtistFacts(weezer), lineup: undefined },
     } satisfies ArtistInfo;
@@ -151,6 +152,7 @@ describe("a band's lineup", () => {
       wikipediaUrl: null,
       musicbrainzUrl: null,
       wikidata: null,
+      entryAsked: true,
       wikidataFacts: null,
       musicbrainzFacts: {
         ...facts,

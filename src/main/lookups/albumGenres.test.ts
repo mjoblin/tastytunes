@@ -22,7 +22,13 @@ describe("an album's genres", () => {
   });
 
   it("are asked again for an answer saved from the tags", () => {
-    const saved = { wikidata: null, secondaryTypes: [], series: [] } as unknown as AlbumInfo;
+    const saved = {
+      wikidata: null,
+      entryAsked: true,
+      yearLabels: [],
+      secondaryTypes: [],
+      series: [],
+    } as unknown as AlbumInfo;
     expect(albumBehind(saved)).toBe(true);
     expect(albumBehind({ ...saved, genresCurated: true })).toBe(false);
   });

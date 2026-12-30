@@ -1,6 +1,6 @@
 // Album context: MusicBrainz release-group search -> release-group lookup
-// (genres + Wikipedia via url-rels) -> earliest release lookup (label +
-// release-level credits). Shares mb.ts's 1 rps MusicBrainz gate. Results
+// (genres + Wikipedia via url-rels) -> its releases (label, and the earliest
+// one's credits). Shares mb.ts's 1 rps MusicBrainz gate. Results
 // cache per artist+album in a bounded disk-persisted LRU (diskCache.ts),
 // including DEFINITIVE misses; transient failures return the best partial
 // answer but are never cached, so the next request retries. `force` bypasses
@@ -11,6 +11,7 @@ import { nameKey } from "@shared/keys";
 import { albumCoreKey } from "@shared/songNotes";
 import { mbIdIn } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
+import { withEntryLink } from "./entryLink";
 import { creditsLead, joinedLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import { standingIn } from "./missLife";
 import { STANDING_INC, standingOf, type MbStanding } from "./albumStanding";
@@ -24,6 +25,7 @@ import {
   wikipediaFromRels,
   type Fetched,
 } from "./mb";
+import { yearLabelsIn, type MbLabeled } from "./releaseLabels";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readAlbumFacts } from "./wikidataFacts";
 
@@ -196,9 +198,8 @@ interface MbTag {
   count?: number;
 }
 
-interface MbRelease {
-  id?: string;
-  date?: string;
+interface MbRelease extends MbLabeled {
+  relations?: MbCreditRel[];
 }
 
 interface MbCreditRel {
@@ -207,14 +208,16 @@ interface MbCreditRel {
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before its secondary
- *  types, its Wikidata entry or where it stands (albumStanding) were read. The one test the lookup
- *  and the export share. */
+ *  types, its Wikidata entry, where it stands (albumStanding) or its label (releaseLabels) were read
+ *  as they are now. The one test the lookup and the export share. */
 export function albumBehind(a: AlbumInfo): boolean {
   return (
     a.wikidata === undefined ||
     a.secondaryTypes === undefined ||
     a.genresCurated === undefined ||
-    a.series === undefined
+    a.series === undefined ||
+    a.yearLabels === undefined ||
+    (a.wikidata === null && !a.entryAsked)
   );
 }
 
@@ -237,7 +240,8 @@ export function albumNeedsLook(a: AlbumInfo): boolean {
 
 /**
  * A HELD ANSWER TOPPED UP (0.17.0-rc.5): asked again by its release group's id, for what is new
- * alone (its secondary types, where it stands and its Wikidata link, then the entry and the names).
+ * alone (its secondary types, where it stands, its label and its Wikidata link, then the entry and
+ * the names, and the article's words where it had none).
  * Everything held
  * is kept, and no search is made, so an album once found is never saved as nothing found. A
  * request that fails keeps the held answer (asked again on the next look); an id MusicBrainz no
@@ -254,6 +258,8 @@ async function toppedUp(
     : ({ kind: "missing" } as const);
   if (got.kind === "error") return held;
   let next: AlbumInfo;
+  // an article that didn't answer is asked for again on the next look
+  let whole = true;
   if (got.kind === "missing") {
     next = {
       ...held,
@@ -261,6 +267,8 @@ async function toppedUp(
       wikidata: null,
       wikidataFacts: null,
       genresCurated: true,
+      yearLabels: [],
+      entryAsked: true,
       ...standingOf({}),
     };
   } else {
@@ -268,10 +276,24 @@ async function toppedUp(
       "secondary-types"?: string[];
       genres?: MbTag[];
     };
-    const qid = wikidataIdIn(body.relations ?? []);
-    const entity = qid ? await wikidataEntity(qid) : null;
+    const releases = held.yearLabels ? null : await releasesOf(id, ask);
+    if (releases === undefined) return held;
+    const yearLabels = yearLabelsIn(releases ?? []);
+    const links = await withEntryLink(body.relations ?? [], "release-group", id);
+    const qid = wikidataIdIn(links.rels);
+    // an article found now, where it had no words
+    const wiki = held.summary ? null : await wikipediaFromRels(links.rels, { readEntity: true });
+    whole = wiki?.definitive ?? true;
+    const entity = wiki ? wiki.entity : qid ? await wikidataEntity(qid) : null;
     next = {
       ...held,
+      ...(releases && {
+        yearLabels,
+        // none known to MusicBrainz: the one held stands
+        label: releases.length ? (yearLabels[0]?.name ?? null) : held.label,
+      }),
+      ...(wiki?.summary && { summary: wiki.summary, wikipediaUrl: wiki.wikipediaUrl }),
+      entryAsked: links.settled,
       secondaryTypes: body["secondary-types"] ?? [],
       genres: genresOf(body),
       genresCurated: true,
@@ -281,13 +303,27 @@ async function toppedUp(
     };
   }
   next = await withFacts(next, readAlbumFacts);
-  cache.set(key, next);
+  if (whole) cache.set(key, next);
   return next;
 }
 
-/** A release group's own lookup: its links, its genres, its releases and where it stands. */
+/** An album's releases, a page of them, with their labels and credits; undefined when MusicBrainz
+ *  didn't answer. */
+async function releasesOf(
+  id: string | null,
+  ask: (url: string) => Promise<Fetched>,
+): Promise<MbRelease[] | undefined> {
+  if (!id) return [];
+  const got = await ask(
+    `${MB}/ws/2/release?release-group=${encodeURIComponent(id)}&inc=labels+artist-rels&limit=100&fmt=json`,
+  );
+  if (got.kind === "error") return undefined;
+  return got.kind === "ok" ? ((got.body as { releases?: MbRelease[] }).releases ?? []) : [];
+}
+
+/** A release group's own lookup: its links, its genres and where it stands. */
 const groupLookupUrl = (id: string): string =>
-  `${MB}/ws/2/release-group/${encodeURIComponent(id)}?inc=url-rels+genres+releases+${STANDING_INC}&fmt=json`;
+  `${MB}/ws/2/release-group/${encodeURIComponent(id)}?inc=url-rels+genres+${STANDING_INC}&fmt=json`;
 
 /** An answer's start from a release group as a search or its own lookup names it. */
 function baseOf(g: MbReleaseGroup): AlbumInfo {
@@ -297,6 +333,7 @@ function baseOf(g: MbReleaseGroup): AlbumInfo {
     type: g["primary-type"] ?? null,
     secondaryTypes: g["secondary-types"] ?? [],
     label: null,
+    yearLabels: [],
     genres: [],
     genresCurated: true,
     credits: [],
@@ -310,7 +347,7 @@ function baseOf(g: MbReleaseGroup): AlbumInfo {
 
 /**
  * Fills an answer from its group's lookup: its genres, its Wikipedia summary and Wikidata entry,
- * and the earliest dated release's label and release-level credits (recording-level credits would
+ * its label (releaseLabels) and the earliest dated release's credits (recording-level credits would
  * cost a query burst against MusicBrainz's one a second, so they stay out). Whether every answer
  * came (an unanswered one shows the partial, and is asked again later).
  */
@@ -324,7 +361,6 @@ async function filledFrom(
   const body = lookupGot.body as Partial<MbReleaseGroup> &
     MbStanding & {
       genres?: MbTag[];
-      releases?: MbRelease[];
     };
   // a group found through one of its releases (byEdition) came without them
   result.year ??= body["first-release-date"]?.slice(0, 4) || null;
@@ -332,38 +368,31 @@ async function filledFrom(
   result.genres = genresOf(body);
   Object.assign(result, standingOf(body));
 
-  const wiki = await wikipediaFromRels(body.relations ?? [], { readEntity: true });
+  const id = mbIdIn(result.musicbrainzUrl, "release-group");
+  const links = await withEntryLink(body.relations ?? [], "release-group", id);
+  result.entryAsked = links.settled;
+  const wiki = await wikipediaFromRels(links.rels, { readEntity: true });
   result.summary = wiki.summary;
   result.wikipediaUrl = wiki.wikipediaUrl;
   result.wikidata = wiki.wikidata;
   result.wikidataFacts = factsOfEntry(wiki.wikidata, wiki.entity, readAlbumFacts);
   if (!wiki.definitive) definitive = false;
 
-  const releases = (body.releases ?? []).filter((r) => r.id);
-  releases.sort((a, b) => ((a.date || "9999") < (b.date || "9999") ? -1 : 1));
-  const first = releases[0];
-  if (first?.id) {
-    const relGot = await ask(`${MB}/ws/2/release/${first.id}?inc=labels+artist-rels&fmt=json`);
-    if (relGot.kind !== "ok") {
-      definitive = false;
-    } else {
-      const rel = relGot.body as {
-        "label-info"?: Array<{ label?: { name?: string } }>;
-        relations?: MbCreditRel[];
-      };
-      result.label = rel["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
-      const seen = new Set<string>();
-      for (const r of rel.relations ?? []) {
-        const name = r.artist?.name;
-        if (!r.type || !name) continue;
-        const role = r.type[0].toUpperCase() + r.type.slice(1);
-        const dedupe = `${role}|${name}`;
-        if (seen.has(dedupe)) continue;
-        seen.add(dedupe);
-        result.credits.push({ role, name });
-        if (result.credits.length >= MAX_CREDITS) break;
-      }
-    }
+  const releases = await releasesOf(id, ask);
+  if (!releases) return false;
+  result.yearLabels = yearLabelsIn(releases);
+  result.label = result.yearLabels[0]?.name ?? null;
+  const first = [...releases].sort((a, b) => ((a.date || "9999") < (b.date || "9999") ? -1 : 1))[0];
+  const seen = new Set<string>();
+  for (const r of first?.relations ?? []) {
+    const name = r.artist?.name;
+    if (!r.type || !name) continue;
+    const role = r.type[0].toUpperCase() + r.type.slice(1);
+    const dedupe = `${role}|${name}`;
+    if (seen.has(dedupe)) continue;
+    seen.add(dedupe);
+    result.credits.push({ role, name });
+    if (result.credits.length >= MAX_CREDITS) break;
   }
   return definitive;
 }

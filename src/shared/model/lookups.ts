@@ -154,9 +154,12 @@ export interface ArtistInfo {
   /** The artist's photo: the lead picture of their Wikipedia article (0.11.0), or null when
    *  the article has none. Absent on an answer cached before it was read (asked again). */
   image?: string | null;
-  /** Its Wikidata entry's id (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
+  /** Its Wikidata entry's id (0.17.0-rc.5), null when there is none. Absent on an answer
    *  saved before it was read: asked again when someone looks. */
   wikidata?: string | null;
+  /** With no entry linked by MusicBrainz, Wikidata was asked for one by the MusicBrainz id (0.20.0).
+   *  Absent where it wasn't: asked when someone looks. */
+  entryAsked?: boolean;
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: ArtistFacts | null;
@@ -210,6 +213,12 @@ export interface ChosenPicture {
   photoAfter: boolean;
 }
 
+/** A label, and how many of an album's first year's releases name it. */
+export interface YearLabel {
+  name: string;
+  releases: number;
+}
+
 export interface AlbumInfo {
   /** MusicBrainz's canonical title for the matched release group. */
   title: string;
@@ -220,8 +229,12 @@ export interface AlbumInfo {
   /** Its secondary types, e.g. "Compilation", "Live" (0.17.0-rc.5). Absent on an answer saved
    *  before (asked again when someone looks). */
   secondaryTypes?: string[];
-  /** Label of the earliest release, when known. */
+  /** MusicBrainz's label for it, when known: the one most releases of its first year name. */
   label: string | null;
+  /** Every label those releases name, the most named first (shared/albumNotes picks among them).
+   *  Absent on an answer saved before, whose label is the earliest release's, whichever country's
+   *  that was: asked again when someone looks. */
+  yearLabels?: YearLabel[];
   /** MusicBrainz genre tags, most-voted first. */
   genres: string[];
   /** The genres are MusicBrainz's curated ones (its free tags before). Absent on an answer saved
@@ -233,9 +246,11 @@ export interface AlbumInfo {
   summary: string | null;
   wikipediaUrl: string | null;
   musicbrainzUrl: string | null;
-  /** Its Wikidata entry's id (0.17.0-rc.5), null when MusicBrainz links none. Absent on an answer
+  /** Its Wikidata entry's id (0.17.0-rc.5), null when there is none. Absent on an answer
    *  saved before it was read: asked again when someone looks. */
   wikidata?: string | null;
+  /** As an artist's (ArtistInfo.entryAsked). */
+  entryAsked?: boolean;
   /** What that entry says: null with no entry; absent while it hasn't been read (a lookup no one
    *  is waiting on reads only an entry it downloads anyway, and the first look reads the rest). */
   wikidataFacts?: AlbumFacts | null;

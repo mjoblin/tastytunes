@@ -1,9 +1,8 @@
 import type { WdRef } from "@shared/model";
-import { isRecord } from "@shared/guards";
 import { isMbid, mbidOf } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
-import { getJson } from "./mb";
 import { commonsThumbs } from "./commons";
+import { askWikidata, rowsIn } from "./wdqs";
 
 /**
  * WHO NAMES AN ARTIST AS AN INFLUENCE (0.18.0, the Artist tab, from the architecture calls): the
@@ -11,8 +10,6 @@ import { commonsThumbs } from "./commons";
  * query service once an artist (one small query, their Wikidata id alone) and kept 30 days. Their
  * own influences come with their entry's facts (wikidataFacts).
  */
-export const WDQS = process.env["TASTYTUNES_WDQS_URL"] ?? "https://query.wikidata.org";
-
 const FOLLOWERS_STAND_MS = 30 * 24 * 60 * 60 * 1000;
 /** The most followers asked for: a giant's list runs to hundreds, and the tab shows a few. */
 const FOLLOWERS_MAX = 300;
@@ -21,18 +18,13 @@ const cache = new DiskCache<{ rows: WdRef[]; at: number }>("artistFollowers", 20
 
 /** The query's rows as references, each once, a row whose label is only its id unnamed. */
 export function followersIn(body: unknown): WdRef[] {
-  const bindings =
-    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
-      ? body.results.bindings
-      : [];
   const seen = new Set<string>();
   const out: WdRef[] = [];
-  for (const b of bindings) {
-    if (!isRecord(b) || !isRecord(b.item)) continue;
-    const id = /\/(Q\d+)$/.exec(String(b.item.value ?? ""))?.[1];
+  for (const said of rowsIn(body)) {
+    const id = /\/(Q\d+)$/.exec(said("item"))?.[1];
     if (!id || seen.has(id)) continue;
     seen.add(id);
-    const label = isRecord(b.itemLabel) ? String(b.itemLabel.value ?? "") : "";
+    const label = said("itemLabel");
     out.push({ id, name: label && label !== id ? label : null });
   }
   return out;
@@ -45,10 +37,7 @@ export async function followersOf(qid: string): Promise<WdRef[] | null> {
   const kept = cache.get(qid);
   if (kept && Date.now() - kept.at < FOLLOWERS_STAND_MS) return kept.rows;
   const query = `SELECT ?item ?itemLabel WHERE { ?item wdt:P737 wd:${qid} . SERVICE wikibase:label { bd:serviceParam wikibase:language "en". } } LIMIT ${FOLLOWERS_MAX}`;
-  const got = await getJson(
-    "wikidata",
-    `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
-  );
+  const got = await askWikidata(query);
   if (got.kind !== "ok") return kept?.rows ?? null;
   const rows = followersIn(got.body);
   cache.set(qid, { rows, at: Date.now() });
@@ -88,20 +77,11 @@ const fileOf = (img: string): string | null => {
  *  An entry the rows leave out has neither. */
 export function peopleIn(body: unknown): Map<string, { mbid: string | null; file: string | null }> {
   const out = new Map<string, { mbid: string | null; file: string | null }>();
-  const bindings =
-    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
-      ? body.results.bindings
-      : [];
-  for (const b of bindings) {
-    if (!isRecord(b) || !isRecord(b.item)) continue;
-    const id = /\/(Q\d+)$/.exec(String(b.item.value ?? ""))?.[1];
+  for (const said of rowsIn(body)) {
+    const id = /\/(Q\d+)$/.exec(said("item"))?.[1];
     if (!id) continue;
     const had = out.get(id) ?? { mbid: null, file: null };
-    const img = isRecord(b.img) ? String(b.img.value ?? "") : "";
-    out.set(id, {
-      mbid: had.mbid ?? mbidOf(isRecord(b.mbid) ? b.mbid.value : null),
-      file: had.file ?? fileOf(img),
-    });
+    out.set(id, { mbid: had.mbid ?? mbidOf(said("mbid")), file: had.file ?? fileOf(said("img")) });
   }
   return out;
 }
@@ -109,15 +89,10 @@ export function peopleIn(body: unknown): Map<string, { mbid: string | null; file
 /** The query's rows as picture files by MusicBrainz id (the first each has). */
 export function picturesByMbidIn(body: unknown): Map<string, string | null> {
   const out = new Map<string, string | null>();
-  const bindings =
-    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
-      ? body.results.bindings
-      : [];
-  for (const b of bindings) {
-    if (!isRecord(b) || !isRecord(b.mbid)) continue;
-    const mbid = String(b.mbid.value ?? "").toLowerCase();
+  for (const said of rowsIn(body)) {
+    const mbid = said("mbid").toLowerCase();
     if (!mbid || out.get(mbid)) continue;
-    out.set(mbid, fileOf(isRecord(b.img) ? String(b.img.value ?? "") : ""));
+    out.set(mbid, fileOf(said("img")));
   }
   return out;
 }
@@ -145,10 +120,7 @@ export async function peopleOf(qids: readonly string[]): Promise<Map<string, WdP
     const batch = ask.slice(i, i + PEOPLE_PER_ASK);
     const values = batch.map((q) => `wd:${q}`).join(" ");
     const query = `SELECT ?item ?mbid ?img WHERE { VALUES ?item { ${values} } OPTIONAL { ?item wdt:P434 ?mbid } OPTIONAL { ?item wdt:P18 ?img } }`;
-    const got = await getJson(
-      "wikidata",
-      `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
-    );
+    const got = await askWikidata(query);
     if (got.kind !== "ok") continue;
     const found = peopleIn(got.body);
     const files = [...found.values()].flatMap((p) => (p.file ? [p.file] : []));
@@ -189,10 +161,7 @@ export async function picturesByMbid(
     const batch = ask.slice(i, i + PEOPLE_PER_ASK);
     const values = batch.map((m) => `"${m}"`).join(" ");
     const query = `SELECT ?mbid ?img WHERE { VALUES ?mbid { ${values} } ?item wdt:P434 ?mbid . OPTIONAL { ?item wdt:P18 ?img } }`;
-    const got = await getJson(
-      "wikidata",
-      `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`,
-    );
+    const got = await askWikidata(query);
     if (got.kind !== "ok") continue;
     const found = picturesByMbidIn(got.body);
     const files = [...found.values()].flatMap((f) => (f ? [f] : []));

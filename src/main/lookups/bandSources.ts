@@ -1,10 +1,9 @@
-import { isRecord } from "@shared/guards";
 import { nameKey } from "@shared/keys";
 import { mbidOf } from "@shared/mbid";
 import { memberListIn, membersIn, type ArticleMember } from "./bandArticle";
 import { DiskCache } from "./diskCache";
-import { WDQS } from "./influences";
 import { getJson, WIKI } from "./mb";
+import { askWikidata, rowsIn } from "./wdqs";
 
 /**
  * WHO TWO MORE SOURCES SAY WAS IN A BAND (0.20.0, the Liner Notes band chart): Wikidata, by the
@@ -102,22 +101,13 @@ function paired(begins: ReadonlySet<string>, ends: ReadonlySet<string>): Years[]
 
 /** The query's rows as people: the years the band's entry gives, else those their own does. */
 export function bandPeopleIn(body: unknown): BandPerson[] {
-  const rows =
-    isRecord(body) && isRecord(body.results) && Array.isArray(body.results.bindings)
-      ? body.results.bindings
-      : [];
   interface Said {
     own: boolean;
     begins: Set<string>;
     ends: Set<string>;
   }
   const people = new Map<string, Omit<BandPerson, "years"> & { said: Map<string, Said> }>();
-  for (const row of rows) {
-    if (!isRecord(row)) continue;
-    const text = (k: string): string => {
-      const v = row[k];
-      return isRecord(v) && typeof v.value === "string" ? v.value : "";
-    };
+  for (const text of rowsIn(body)) {
     const id = /\/(Q\d+)$/.exec(text("item"))?.[1];
     if (!id) continue;
     const label = text("itemLabel").trim();
@@ -156,11 +146,9 @@ export function bandPeopleIn(body: unknown): BandPerson[] {
 
 /** Who Wikidata says was in the band, by its Wikidata id. */
 export const wikidataBand = sourceOf<BandPerson[]>("bandYears", 2, async (qid) => {
-  const got = await getJson("wikidata", sparql(queryFor(qid)));
+  const got = await askWikidata(queryFor(qid));
   return got.kind === "ok" ? bandPeopleIn(got.body) : undefined;
 });
-const sparql = (query: string): string =>
-  `${WDQS}/sparql?format=json&query=${encodeURIComponent(query)}`;
 
 /** Someone the band's article lists, with their MusicBrainz ids where their own article's Wikidata
  *  entry gives them. */
@@ -218,20 +206,14 @@ async function mbidsOf(titles: readonly string[]): Promise<Map<string, string[]>
   const out = new Map<string, string[]>();
   if (titles.length === 0) return out;
   const names = titles.slice(0, 60).map((t) => `${JSON.stringify(t)}@en`);
-  const got = await getJson(
-    "wikidata",
-    sparql(
-      `SELECT ?t ?mbid WHERE { VALUES ?t { ${names.join(" ")} } ` +
-        `?a schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?item . ` +
-        `?item wdt:P434 ?mbid }`,
-    ),
+  const got = await askWikidata(
+    `SELECT ?t ?mbid WHERE { VALUES ?t { ${names.join(" ")} } ` +
+      `?a schema:name ?t ; schema:isPartOf <https://en.wikipedia.org/> ; schema:about ?item . ` +
+      `?item wdt:P434 ?mbid }`,
   );
   if (got.kind !== "ok") return undefined;
-  const rows =
-    (got.body as { results?: { bindings?: Array<Record<string, { value?: string }>> } } | null)
-      ?.results?.bindings ?? [];
-  for (const r of rows) {
-    const [title, id] = [r.t?.value, mbidOf(r.mbid?.value ?? "")];
+  for (const said of rowsIn(got.body)) {
+    const [title, id] = [said("t"), mbidOf(said("mbid"))];
     if (title && id) out.set(title, [...(out.get(title) ?? []), id]);
   }
   return out;

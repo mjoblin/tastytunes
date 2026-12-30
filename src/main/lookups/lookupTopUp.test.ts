@@ -46,6 +46,20 @@ function answer(url: string): { status: number; body: unknown } {
           },
         }
       : { status: byIdStatus, body: {} };
+  if (url.includes(`/ws/2/release?release-group=${RG}&`))
+    return {
+      status: 200,
+      body: {
+        releases: [
+          {
+            date: "2000-10-20",
+            "label-info": [{ label: { name: "EMI Music Group Australasia" } }],
+          },
+          { date: "2000-10-30", "label-info": [{ label: { name: "Food" } }] },
+          { date: "2000", "label-info": [{ label: { name: "Food" } }] },
+        ],
+      },
+    };
   const entry = /Special:EntityData\/(Q\d+)\.json/.exec(url);
   if (entry) return { status: 200, body: fixture(`${entry[1]}.json`) };
   if (url.includes("action=wbgetentities")) return { status: 200, body: fixture("labels.json") };
@@ -115,7 +129,12 @@ describe("an album saved before rc.5", () => {
     expect(searched()).toBe(false);
     expect(asked[0]).toContain(`/ws/2/release-group/${RG}?`);
     expect(a).toMatchObject({
-      label: "EMI Music Group Australasia",
+      // the earliest release's label made the one its first year's releases name
+      label: "Food",
+      yearLabels: [
+        { name: "Food", releases: 2 },
+        { name: "EMI Music Group Australasia", releases: 1 },
+      ],
       summary: "A greatest hits album, as saved.",
       // the saved tags' genres made the curated ones
       genres: ["alternative rock", "britpop", "indie rock", "rock"],
@@ -159,7 +178,7 @@ describe("a matched album's notes, by its release group", () => {
     const { fetchAlbumInfoOfGroup } = await import("./albumInfo");
     const a = await settle(fetchAlbumInfoOfGroup(RG));
     expect(searched()).toBe(false);
-    expect(asked[0]).toContain(`/ws/2/release-group/${RG}?inc=url-rels+genres+releases`);
+    expect(asked[0]).toContain(`/ws/2/release-group/${RG}?inc=url-rels+genres+`);
     expect(a?.musicbrainzUrl).toBe(`https://musicbrainz.org/release-group/${RG}`);
     expect(a?.secondaryTypes).toEqual(["Compilation"]);
     // kept: a second look asks MusicBrainz nothing more
