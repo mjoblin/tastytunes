@@ -1,0 +1,173 @@
+==Members==
+=== Current members ===
+{| class="wikitable" border="1" width="100%"
+! width="75" |Image
+! width="140" |Name
+! width="90" |Years active
+! width="160" |Instruments
+!Release contributions
+|-
+|{{CSS image crop|Image=FleetMacTulsa031018-45 (44511289974) (Cropped).jpg|bSize=425|cWidth=75|cHeight=75|oTop=120|oLeft=152}}
+|[[Neil Finn]] 
+| rowspan="2" |{{Hlist|1985–1996|2006–2011|2016|2020–present}}
+|{{Hlist|lead and backing vocals|guitars|keyboards|percussion|bass}}
+| rowspan="2" |[[Crowded House discography|all releases]]
+|-
+|{{CSS image crop|Image=NickSeymour2007.jpg|bSize=425|cWidth=75|cHeight=75|oTop=40|oLeft=140}}
+|[[Nick Seymour]] 
+|{{Hlist|bass|backing vocals|keyboards}}
+|-
+|
+|[[Mitchell Froom]]
+|2020–present {{Small|(session 1986, 1987–1988, 1989–1991)}}
+|keyboards 
+|{{flatlist|
+* ''[[Crowded House (album)|Crowded House]]'' (1986)
+* ''[[Temple of Low Men]]'' (1988)
+* ''[[Woodface]]'' (1991)
+* ''[[Dreamers Are Waiting]]'' (2021)
+* ''[[Gravity Stairs]]'' (2024)}}
+|-
+|{{CSS image crop|Image=Liam_Finn_shot_by_Kris_Krug.jpg|bSize=280|cWidth=75|cHeight=75|oTop=45|oLeft=94}}
+|[[Liam Finn]]
+|2020–present {{Small|(touring member 2007–2008)}}
+|{{Hlist|guitars|drums|backing and lead vocals}}
+|{{flatlist|
+* ''[[Time on Earth]]'' (2007)
+* ''[[Intriguer]]'' (2010)
+* ''[[Dreamers Are Waiting]]'' (2021)
+* ''[[Gravity Stairs]]'' (2024)}}
+|-
+|
+|Elroy Finn
+|2020–present {{Small|(touring member 2008, 2016)}}
+|{{Hlist|drums|backing vocals|guitars|keyboards}}
+|{{flatlist|
+* ''[[Time on Earth]]'' (2007)
+* ''[[Dreamers Are Waiting]]'' (2021)
+* ''[[Gravity Stairs]]'' (2024)}}
+|}
+=== Current touring members ===
+{| class="wikitable" border="1" width="100%"
+! width="75" |Image
+! width="140" |Name
+! width="90" |Years active
+! width="160" |Instruments
+!Release contributions
+|-
+|
+|Paul Taylor
+|2021–present 
+|{{Hlist|drums|percussion}}
+|{{flatlist|
+* ''[[Gravity Stairs]]'' (2024)}}
+|}
+
+=== Former members ===
+{| class="wikitable" border="1" width="100%"
+! width="75" |Image
+! width="140" |Name
+! width="90" |Years active
+! width="160" |Instruments
+!Release contributions
+|-
+|{{CSS image crop|Image=Paul-hester-sf-np1.jpg|bSize=115|cWidth=75|cHeight=75|oTop=20|oLeft=5}}
+|[[Paul Hester]] 
+|{{Hlist|1985–1994|1996 {{small|(died 2005)}}}}
+|{{Hlist|drums|percussion|keyboards|backing and lead vocals}}
+|all releases from ''Crowded House'' (1986) to ''[[Farewell to the World]]'' (1996)
+|-
+|
+|[[Craig Hooper]] 
+|1985
+|{{Hlist|guitars|backing vocals}}
+|''Recurring Dream'' ''[[Afterglow (Crowded House album)]]''
+|-
+|{{CSS image crop|Image=Tim Finn @ Sir Stewart Bovell Park (8 1 12) (6693050143).jpg|bSize=400|cWidth=75|cHeight=75|oTop=20|oLeft=94}}
+|[[Tim Finn]]
+|1990–1991 {{Small|(session 1987–1988; live guest 1996, 2016)}}
+|{{Hlist|lead and backing vocals|keyboards|guitars}}
+|{{flatlist|
+* ''Temple of Low Men'' (1988)
+* ''Woodface'' (1991)
+* ''[[Together Alone]]'' (1993)
+* ''[[Farewell to the World]]'' (2006)
+* ''[[Dreamers Are Waiting]]'' (2021)
+* ''[[Gravity Stairs]]'' (2024)}}
+|-
+|{{CSS image crop|Image=MarkHartKeys2010A.jpg|bSize=250|cWidth=75|cHeight=75|oTop=22|oLeft=75}}
+|[[Mark Hart]]
+|{{Hlist|1992–1996|2007–2011|2016 {{small|(touring member 1989–1992)}}}}
+|{{Hlist|keyboards|guitar|lap steel|backing vocals}}
+|all releases from ''Woodface'' (1991) to ''[[Intriguer]]'' (2010)
+|-
+|
+|[[Peter Jones (drummer)|Peter Jones]] 
+|1994–1996 {{Small|(died 2012)}}
+|drums 
+|''[[Farewell to the World]]'' (1996) {{Small|one track}}
+|-
+|{{CSS image crop|Image=Matt_Sherrod.jpg|bSize=120|cWidth=75|cHeight=75|oTop=25|oLeft=35}}
+|[[Matt Sherrod]] 
+|{{Hlist|2007–2011|2016}}
+|{{Hlist|drums|percussion|backing vocals}}
+|{{flatlist|
+* ''[[Time on Earth]]'' (2007)
+* ''[[Intriguer]]'' (2010)}}
+|}
+
+=== Former touring musicians ===
+{| class="wikitable" border="1" width="100%"
+! width="75" |Image
+! width="140" |Name
+! width="90" |Years active
+! width="160" |Instruments
+!Release contributions
+|-
+|
+|Gill Civil 
+| rowspan="2" |1986
+| rowspan="4" |keyboards 
+| rowspan="2" |none
+|-
+|
+|Miffy Smith
+|-
+|{{CSS image crop|Image=Eddie_Rayner_and_Alastair_Riddell.jpg|bSize=350|cWidth=75|cHeight=75|oTop=50|oLeft=100}}
+|[[Eddie Rayner]]
+|{{Hlist|1987|1988}}
+|{{flatlist|
+* ''Crowded House'' (1986) 
+* ''Together Alone'' (1993)
+* ''Time on Earth'' (2007)}}
+|-
+|
+|Mike Gubb
+|1988
+| rowspan="4" |none
+|-
+|
+|Wally Ingram
+|1994
+|drums 
+|-
+|
+|Jules Bowen
+|1994–1996
+|keyboards 
+|-
+|{{CSS image crop|Image=David_Lane.jpg|bSize=160|cWidth=75|cHeight=75|oTop=25|oLeft=65}}
+|[[Davey Lane]]
+|2007
+|{{Hlist|guitars|keyboards|backing vocals}}
+|-
+|{{CSS image crop|Image=Don_McGlashan_in_Raglan_(cropped_mug).JPG|bSize=200|cWidth=75|cHeight=75|oTop=25|oLeft=60}}
+|[[Don McGlashan]] 
+|2008
+|{{Hlist|guitars|keyboards|mandolin|euphonium|vocals}}
+|{{flatlist|
+* ''Time on Earth'' (2007)
+* ''Intriguer'' (2010)}}
+|}
+
+=== Timeline ===

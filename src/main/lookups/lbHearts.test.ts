@@ -1,3 +1,6 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { app } from "electron";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Favorite, FavoriteMedia, MediaIndexPools } from "@shared/model";
 
@@ -54,11 +57,21 @@ const track = (title: string, over: Partial<FavoriteMedia> = {}): FavoriteMedia 
   titlePath: null,
   ...over,
 });
-const settled = (): Promise<unknown> => vi.advanceTimersByTimeAsync(50);
+/** Long enough for a heart's requests, a second apart and after a pause (lookups/askService). */
+const settled = (): Promise<unknown> => vi.advanceTimersByTimeAsync(10_000);
 const scores = (): number[] => sent.map((s) => s.score);
 
 let heartChanged: (fav: Favorite | undefined, hearts: readonly Favorite[]) => void;
+let sendHeartsWaiting: () => void;
+/** The app quit and started again: nothing it held in memory is left. */
+const startAgain = async (): Promise<void> => {
+  vi.clearAllTimers();
+  vi.resetModules();
+  ({ heartChanged, sendHeartsWaiting } = await import("./lbHearts"));
+  sent = [];
+};
 beforeEach(async () => {
+  rmSync(join(app.getPath("userData"), "listenbrainz-waiting.json"), { force: true });
   on = true;
   held = null;
   named = ID;
@@ -68,7 +81,7 @@ beforeEach(async () => {
   gate = null;
   vi.useFakeTimers();
   vi.resetModules();
-  ({ heartChanged } = await import("./lbHearts"));
+  ({ heartChanged, sendHeartsWaiting } = await import("./lbHearts"));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -149,5 +162,48 @@ describe("a heart told to ListenBrainz", () => {
     await settled();
     await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
     expect(sent).toHaveLength(4);
+  });
+
+  it("that couldn't be sent outlasts the app: the last word on each track is sent as it starts", async () => {
+    answers = [0, 0, 0, 0];
+    const [one, two] = [track("Song 1"), track("Song 2")];
+    heartChanged(one, [one]);
+    heartChanged(two, [one, two]);
+    heartChanged(one, [two]);
+    await settled();
+    expect(sent).toEqual([]);
+    answers = [];
+    await startAgain();
+    sendHeartsWaiting();
+    await settled();
+    expect(scores()).toEqual([1, 0]);
+    await startAgain();
+    sendHeartsWaiting();
+    await settled();
+    expect(sent).toEqual([]);
+  });
+
+  it("waits while the account is refused, and is let go once changed with the switch off", async () => {
+    answers = [401];
+    const [one, two] = [track("Song 1"), track("Song 2")];
+    heartChanged(one, [one]);
+    await settled();
+    answers = [401, 401];
+    heartChanged(two, [one, two]);
+    await settled();
+    on = false;
+    heartChanged(two, [one]);
+    on = true;
+    await startAgain();
+    answers = [];
+    sendHeartsWaiting();
+    await settled();
+    expect(scores()).toEqual([1]);
+    on = false;
+    answers = [0];
+    await startAgain();
+    sendHeartsWaiting();
+    await settled();
+    expect(sent).toEqual([]);
   });
 });

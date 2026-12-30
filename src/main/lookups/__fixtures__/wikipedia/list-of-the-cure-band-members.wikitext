@@ -1,0 +1,156 @@
+==Members==
+===Current===
+{| class="wikitable" border="1" width=100%
+|-
+!width="75"|Image
+!width="120"|Name
+!width="90"|Years active
+!width="140"|Instruments
+!Release contributions
+|-
+|{{CSS image crop |Image=The Cure at Xcel Energy Center - 6-7-16 033.DSC 6401 (27466552531).jpg |bSize=400 |cWidth=75 |cHeight=75 |oTop=60 |oLeft=185 }}
+|[[Robert Smith (singer)|Robert Smith]]
+|1976–present
+|{{hlist|guitar|vocals|keyboards|[[six-string bass]]<ref>{{Cite web |title=12 Incredible Bass VI Performances |url=https://www.fender.com/articles/fender-performances/12-incredible-bass-vi-performances |website=Fender |access-date=2025-02-08}}</ref>|harmonica|recorder|violin<ref>{{cite web|title= seventeen seconds - the cure | date=1994 | url=https://www.allmusic.com/album/seventeen-seconds-mw0000194817  |access-date=November 25, 2026}}</ref><ref>{{cite web|title=The Top| date=2026| url=https://www.thecure.com/release/the-top/  |access-date=November 29, 2026 }}</ref>|sitar|tambourine|11=percussion|12=cello}}
+|all [[The Cure discography|Cure releases]] to date
+|-
+|{{CSS image crop |Image=The Cure at Xcel Energy Center - 6-7-16 062.DSC 6470 (26930415513).jpg |bSize=475 |cWidth=75 |cHeight=75 |oTop=70 |oLeft=160 }}
+|[[Simon Gallup]]
+|{{hlist|1979–1982|1984–present (guest earlier in 1979)<!--do not add till 2021 and from 2021, no official statement was ever made on the departure-->}}
+|{{hlist|bass|keyboards|occasional guitar and backing vocals<ref name="Tidal">{{cite web |title=The Cure - Pornography (Deluxe Edition)|url=https://tidal.com/album/pornography-deluxe-edition/34954127|website=[[Tidal (service)|Tidal]] |access-date=December 27, 2026}}</ref><ref name="Peel Sessions">{{cite web |title= Radio 1 - Keeping It Peel - The Cure|url=https://www.bbc.co.uk/radio1/johnpeel/sessions/1980s/1981/Jan07thecure/|website=bbc.co.uk|access-date=December 28, 2026}}</ref>}}
+|{{hlist|''[[Seventeen Seconds]]'' (1980)|''[[Faith (The Cure album)|Faith]]'' (1981)|''[[Pornography (album)|Pornography]]'' (1982)|all Cure releases from ''[[The Head on the Door]]'' (1985) onwards}}
+|-
+|{{CSS image crop |Image=The Cure 059.DSC 6456 (26930415563) (cropped).jpg |bSize=250 |cWidth=75 |cHeight=75 |oTop=35 |oLeft=90 }}
+|[[Roger O'Donnell]]
+|{{hlist|1987–1989 (touring)|1989–1990|1995–2005|2011–present (guest earlier in 2011)}}
+|{{hlist|keyboards|tambourine|percussion {{small|(2011 [[The Cure: 'Reflections'|Reflections]] shows)}}}}
+|{{hlist|''[[Disintegration (The Cure album)|Disintegration]]'' (1989)|''[[Entreat]]'' (1990)|all Cure releases from ''[[Wild Mood Swings]]'' (1996) to ''[[The Cure (The Cure album)|The Cure]]'' (2004)|''[[Bestival Live 2011]]'' (2011)|''40 Live (Curætion-25 + Anniversary)'' (2019)|"Novembre: Live in France 2022" (2024)|''[[Songs of a Lost World]]'' (2024)}}
+|-
+|{{CSS image crop |Image=The Cure at Xcel Energy Center - 6-7-16 052.DSC 6439 (27262319480).jpg |bSize=400 |cWidth=75 |cHeight=75 |oTop=95 |oLeft=175 }}
+|[[Jason Cooper]]
+|1995–present
+|{{hlist|drums|percussion|occasional samples}}
+|all Cure releases from ''Wild Mood Swings'' (1996) onwards
+|-
+|{{CSS image crop |Image=The Cure at Xcel Energy Center - 6-7-16 104.DSC 6638 (26930414013).jpg |bSize=430 |cWidth=75 |cHeight=75 |oTop=16 |oLeft=135 }}
+|[[Reeves Gabrels]]
+|2012–present (guest in 1997)
+|{{hlist|guitar|six-string bass|electric sitar}}
+|{{flatlist|
+* "[[Wrong Number (The Cure song)|Wrong Number]]" (1997)
+* ''40 Live (Curætion-25 + Anniversary)'' (2019)
+* "Novembre: Live in France 2022" (2024)
+* ''Songs of a Lost World'' (2024)}}
+|}
+
+===Former===
+{| class="wikitable" border="1" width=100%
+|-
+!width="75"|Image
+!width="120"|Name
+!width="90"|Years active
+!width="140"|Instruments
+!Release contributions
+|-
+|{{CSS image crop |Image=Lol Tolhurst (cropped).jpg |bSize=175 |cWidth=75 |cHeight=75 |oTop=50 |oLeft=58 }}
+|[[Lol Tolhurst]]
+|1976–1989 {{small|(guest in 2011)}}
+|{{hlist|drums {{small|(1976–1982)}}|keyboards {{small|(1982–1989, 2011)}}|percussion {{small|(1982,<ref name="Tidal">{{cite web |title=The Cure - Pornography (Deluxe Edition)|url=https://tidal.com/album/pornography-deluxe-edition/34954127|website=[[Tidal (service)|Tidal]] |access-date=December 27, 2026}}</ref> 2011 [[The Cure: 'Reflections'|Reflections]] shows)}}|bass {{small|(1982)<ref>{{cite web|title=35 Years Ago: THE CURE end the Pornography tour in Belgium and almost split for good
+| date=2017 | url=https://todestrieb.co.uk/blogs/daily-noise/35-years-ago-the-cure-end-the-pornography-tour-in-belgium-and-almost-split-for-good  |access-date=November 25, 2026}}</ref>}}|vibraphone {{small|(1983)}}| occasional backing vocals<ref>{{Cite AV media notes |title=The Peel Sessions |others=[[The Cure]] |date=1988 |type=EP liner notes}}</ref><ref name="Tidal">{{cite web |title=The Cure - Pornography (Deluxe Edition)|url=https://tidal.com/album/pornography-deluxe-edition/34954127|website=[[Tidal (service)|Tidal]] |access-date=December 27, 2026}}</ref><ref name="Peel Sessions">{{cite web |title= Radio 1 - Keeping It Peel - The Cure|url=https://www.bbc.co.uk/radio1/johnpeel/sessions/1980s/1981/Jan07thecure/|website=bbc.co.uk|access-date=December 28, 2026}}</ref>}}
+|all Cure releases from "[[Killing an Arab]]" (1978) to ''Disintegration'' (1989)
+|-
+|
+|[[Michael Dempsey]]
+|1976–1979 (guest in 1986)
+|{{hlist|bass|backing and occasional lead vocals}}
+|{{hlist|"Killing an Arab" (1978)|''[[Three Imaginary Boys]]'' (1979)|"[[Boys Don't Cry (The Cure song)|Boys Don't Cry]]" (1979)|"[[Jumping Someone Else's Train]]" (1979)}}
+|-
+|
+|[[Matthieu Hartley]]
+|1979–1980 (guest earlier in 1979)
+|keyboards • backing vocals (1979)
+|''Seventeen Seconds'' (1980)
+|-
+|
+|[[Andy Anderson (drummer)|Andy Anderson]]
+|1983–1984 (guest earlier in 1983) {{small|(died 2019)}}
+|{{hlist|drums|percussion}}
+| rowspan="2" |{{hlist|''[[The Top (album)|The Top]]'' (1984)|''[[Concert: The Cure Live]]'' (1984)|''Live in Japan'' (1985)}}
+|-
+|{{CSS image crop |Image=Phil_Thornalley_as_Young_Dracula.jpg |bSize=230 |cWidth=75 |cHeight=75 |oTop=75 |oLeft=85 }}
+|[[Phil Thornalley]]
+|1983–1984
+|bass • double bass,<ref>{{cite web|title=Phil Thornalley recalls playing bass on The Cure's Love Cats: “I’m sure jazz players feel like crying whenever they hear that line!”
+| date=March 7, 2022| url=https://www.guitarworld.com/features/phil-thornalley-the-cure  |access-date=November 28, 2026}}</ref> keyboards (1983)
+|-
+|{{CSS image crop |Image=Porl Thompson di Cure Zugn 2008.jpg |bSize=400 |cWidth=75 |cHeight=75 |oTop=80 |oLeft=139 }}
+|[[Pearl Thompson|Porl Thompson]]
+|{{hlist|1976-1978|1984–1993|2005–2011, (guest in 1979, 1983 and earlier in 1984){{small|}}}}
+|{{hlist|guitar|keyboards|saxophone|six-string bass|backing vocals|trumpet<ref>{{cite web |url=https://tidal.com/album/the-top/34454103 |title=the cure - the top|website=[[Tidal (service)|Tidal]] |access-date=3 December 2026}}</ref>}}
+|{{hlist||''[[Three Imaginary Boys]]'' (1979)|all Cure releases from ''The Top'' (1984) to ''[[Paris (The Cure album)|Paris]]'' (1993)|''Festival 2005'' (2006)|''[[4:13 Dream]]'' (2008)}}
+|-
+|{{CSS image crop |Image=Boris Williams photo.jpg |bSize=145 |cWidth=75 |cHeight=75 |oTop=40 |oLeft=38 }}
+|[[Boris Williams]]
+|1984–1994 {{small|(guest in 2001)}}
+|{{hlist|drums|percussion|kazoo (1991)}}
+|{{hlist|all Cure releases from ''The Head on the Door'' (1985) to ''Paris'' (1993)|''[[Greatest Hits (The Cure album)#Bonus disc (Acoustic Hits)|Acoustic Hits]]'' (2001)}}
+|-
+|{{CSS image crop |Image=PerryBamonte-6-29-23-Amalie Arena-Tampa, FL.jpg |bSize=340 |cWidth=75 |cHeight=75 |oTop=130 |oLeft=205 }}
+|[[Perry Bamonte]]
+|{{hlist|1990–2005|2022–2025}} {{small|(died 2025)}}
+|{{hlist|guitar|keyboards|six-string bass}}
+|{{hlist|all Cure releases from ''Play Out'' (1991) to ''The Cure'' (2004)|"Novembre: Live in France 2022" (2024)}}
+|}
+
+===Substitute performers===
+{| class="wikitable" border="1" width=100%
+|-
+!width="75"|Image
+!width="120"|Name
+!width="90"|Years active
+!width="140"|Instruments
+!Details
+|-
+|
+|The Venomettes
+| rowspan="3" |1983
+|strings
+| rowspan="2" |Severin and the Venomettes performed with the band during early 1983 for the [[BBC Two]] show ''Riverside''.<ref name="historypart2"/>
+|-
+|{{CSS image crop |Image=Siouxsie-steve-severin-oakland.jpg |bSize=185 |cWidth=75 |cHeight=75 |oTop=44 |oLeft=58 }}
+|[[Steven Severin]]
+| rowspan="3" |bass
+|-
+|
+|[[Hoodlum Priest (musician)|Derek Thompson]]
+|Thompson performed one show with the Cure in April 1983 for the BBC Two show the ''[[Oxford Road Show]]''.<ref name="historypart2"/>
+|-
+|{{CSS image crop |Image=Magazine_(5900356383).jpg |bSize=210 |cWidth=75 |cHeight=75 |oTop=35 |oLeft=97 }}
+|[[Noko|Norman Fisher]]
+|rowspan="2"|1984
+|Fisher substituted for Phil Thornalley in March 1984 for a second performance on the ''Oxford Road Show''.<ref name="historypart2"/>
+|-
+|
+|Vince Ely
+|drums
+|After Andy Anderson left the band due to issues with alcohol abuse, he was temporarily replaced by Ely.<ref name="historypart2"/>
+|-
+|
+|Roberto Soave
+|1992
+|bass
+|Soave substituted for Simon Gallup, who had contracted [[pleurisy]], for several shows in November 1992.<ref>{{cite magazine |title=Gallup home for The Cure |magazine=[[NME]] |date=14 November 1992 |location=London, England |publisher=[[TI Media|IPC Magazines]] |url=http://www.thecure.cz/resources/PRESS/UNITED-KINGDOM/19921114.nme.uk-x02.jpeg |access-date=25 June 2019 }}</ref>
+|-
+|
+|Eden Gallup
+|{{hlist|2019|2026}}
+|{{hlist|bass|keyboards and guitar {{small|(2026)}}}}
+|Simon Gallup's son and bass tech, substituted for his father for a performance at the [[Fuji Rock Festival]] in July 2019 and [[Austin City Limits Festival]] in October 2019.<ref>{{cite web |last1=Corcoran |first1=Nina |title=The Cure bassist Simon Gallup replaced by his son for Fuji Rock performance: Watch |url=https://consequenceofsound.net/2019/07/bassist-simon-gallup-son-the-cure-fuji-rock/ |website=Consequence of Sound |accessdate=5 August 2019 |date=29 July 2019}}</ref> On 5 June 2026 he rejoined the band playing guitar and keyboards at [[Primavera Sound|Primavera Sound Festival]].
+|-
+|
+|Mike Lord
+|2023
+|keyboards
+|Due to health reasons, keyboard tech Mike Lord stepped in for Roger O'Donnell on the Latin American leg of the 2023 Shows of A Lost World Tour<ref>{{cite web |last1=Skinner |first1=Tom |title=The Cure's Roger O'Donnell to sit out upcoming Latin America tour dates |website=[[NME]] |url=https://www.nme.com/news/music/the-cure-roger-odonnell-to-sit-out-upcoming-latin-america-tour-dates-3540026 |date=15 November 2023}}</ref>
+
+|}

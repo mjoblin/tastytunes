@@ -63,6 +63,7 @@ import {
   mbidOf,
 } from "../lookups/fanart";
 import { checkDiscogsToken, forgetDiscogs } from "../lookups/discogs";
+import { anyWaiting, letAllGo } from "../lookups/lbWaiting";
 import { fetchArtistLogo, forgetArtistLogo } from "../lookups/artistLogo";
 import { readKeptArt } from "../lookups/keptArt";
 import { isKeptArt } from "@shared/artUrl";
@@ -320,12 +321,16 @@ export function registerLookupsIpc(): void {
   handle(IPC.setLbToken, async (_e, token: unknown) => {
     if (token === null) {
       await setSecret("lbToken", null);
+      letAllGo();
       scrobbler.forgetEmailNeeded();
       return { verdict: "removed", userName: null };
     }
     if (typeof token !== "string" || !token.trim()) return { verdict: "refused", userName: null };
     const got = await scrobbler.validateToken(token.trim());
     if (got && !got.valid) return { verdict: "refused", userName: null };
+    // what still waits to be sent is the last account's: another's never gets it
+    const last = got && anyWaiting() ? await scrobbler.validateToken() : null;
+    if (last?.valid && last.userName !== got?.userName) letAllGo();
     await setSecret("lbToken", token.trim());
     // another account's, perhaps: its first listen says
     scrobbler.forgetEmailNeeded();

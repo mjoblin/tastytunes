@@ -100,7 +100,7 @@ function answer(url: string): { status: number; body: unknown } {
 }
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   asked = [];
   category = "Band";
   vi.stubGlobal("fetch", (url: string | URL) => {

@@ -1,3 +1,4 @@
+import { ORDER, ROLES, rolesOf, type RoleKey } from "@shared/bandRoles";
 import { FACT_SEP, type BandMember } from "@shared/model";
 
 /*
@@ -9,35 +10,10 @@ import { FACT_SEP, type BandMember } from "@shared/model";
  * a person's own overlapping instruments stacked into lanes that read as a second member. So a
  * person is one bar along the years their stints cover, in the main instrument of each stretch,
  * with a thin stripe for another only where they played it (as Wikipedia draws a band's members);
- * and by instrument they are a player only of their main one.
+ * and by instrument they are a player only of their main one. A member no one dates still has a
+ * row by member, its years in words where the bar would be: a band drawn without its singer read
+ * as though they had never been in it.
  */
-
-export type RoleKey = "voc" | "drm" | "bass" | "gtr" | "key" | "other";
-/** The instruments, in the order that picks a member's main one, and how each reads. A bass
- *  guitar (MusicBrainz's name for most bassists' instrument) is a bass alone, never a guitar too:
- *  it had drawn a guitar stripe on their bar. A bass drum is a drum, and a bass clarinet, a bass
- *  voice and the like no bass at all. */
-export const ROLES: ReadonlyArray<readonly [RoleKey, RegExp, string]> = [
-  ["voc", /^(lead )?vocals?$/i, "Vocals"],
-  ["drm", /drum|percussion/i, "Drums"],
-  [
-    "bass",
-    /bass(?! (drum|clarinet|flute|oboe|recorder|saxophone|trombone|trumpet|vocal))/i,
-    "Bass",
-  ],
-  ["gtr", /(?<!bass )guitar|banjo|mandolin/i, "Guitar"],
-  ["key", /keyboard|piano|synth|organ|mellotron/i, "Keyboards"],
-];
-const ORDER: readonly RoleKey[] = ["voc", "drm", "bass", "gtr", "key", "other"];
-/** Instruments as role keys, the main one first; background vocals aren't one (where nothing
- *  else is named they are "other"). */
-export function rolesOf(m: Pick<BandMember, "roles">): RoleKey[] {
-  const keys = ROLES.filter(([, re]) => m.roles.some((r) => re.test(r))).map(([k]) => k);
-  const other = m.roles.some(
-    (r) => !/background vocals/i.test(r) && !ROLES.some(([, re]) => re.test(r)),
-  );
-  return other ? [...keys, "other"] : keys.length ? keys : ["other"];
-}
 
 /** A thin stripe on a bar: another instrument, its height on the bar (its row's slot), and the
  *  years it covers there. */
@@ -65,6 +41,10 @@ export interface Row {
   additional: boolean;
   /** Lanes of bars that don't overlap: by member one, by instrument a lane a player at once. */
   lanes: Bar[][];
+  /** Whose row it is, by member (a persona's, the person). */
+  m?: BandMember;
+  /** A member with no bar to draw: what is known of their years in words, and their tip. */
+  undated?: { said: string; tip: string };
 }
 
 /** A MusicBrainz date as a fraction of years ("1998-02" is early 1998). */
@@ -87,6 +67,32 @@ export function yearsOf(d: Date): number {
 
 /** Who a stint is: the person, by their id where MusicBrainz gives one. */
 const personOf = (m: BandMember): string => m.id ?? m.name;
+
+/** Whether a stint can be drawn: it has a beginning, and an end unless they're in the band still. */
+export const isDated = (m: BandMember): boolean => !!m.begin && (!!m.end || !m.ended);
+
+/** The members with no bar anywhere on the chart, each once by name: whoever has a dated stint is
+ *  drawn by it, whatever else MusicBrainz lists of them. */
+export function undrawn(members: readonly BandMember[]): BandMember[] {
+  const drawn = new Set(members.filter(isDated).map(personOf));
+  const seen = new Set<string>();
+  return members.filter((m) => {
+    if (drawn.has(personOf(m)) || seen.has(m.name)) return false;
+    seen.add(m.name);
+    return true;
+  });
+}
+/** A member's years in words, where there is no bar to say them: what is known of one end of them,
+ *  and that they were on tour or an additional member. */
+function yearsSaid(m: BandMember): string {
+  const years = m.end
+    ? `until ${m.end.slice(0, 4)}`
+    : m.begin
+      ? `from ${m.begin.slice(0, 4)}`
+      : "years unknown";
+  const how = m.supporting ? "touring" : m.additional ? "additional" : null;
+  return [how, years].filter(Boolean).join(", ");
+}
 
 /**
  * THE NAME A STINT IS DRAWN UNDER: the member's own, or for a person the band credits under more
@@ -244,7 +250,7 @@ function placeInLane(lanes: Row["lanes"], item: Bar): void {
  *  the others where they played them (a row's instruments each at one height, three at most);
  *  a person credited under several names a row a name, kept together where they first joined. */
 export function byMember(members: readonly BandMember[], now: number): Row[] {
-  return tracksOf(members, now).map((t) => {
+  const rows = tracksOf(members.filter(isDated), now).map((t): Row => {
     const m = t.spans[0].m;
     const striped = new Set(t.pieces.flatMap((p) => p.roles.slice(1)));
     const slots = ORDER.filter((k) => striped.has(k)).slice(0, 3);
@@ -255,14 +261,24 @@ export function byMember(members: readonly BandMember[], now: number): Row[] {
           stripes.push({ key: k, slot, b: run.of[0].b, e: run.of[run.of.length - 1].e });
       return { m, name: t.name, tip: t.tip, key, b: of[0].b, e: of[of.length - 1].e, stripes };
     });
-    return { label: t.name, additional: m.additional, lanes: [bars] };
+    return { label: t.name, additional: m.additional, lanes: [bars], m };
   });
+  // the members no one dates, the band's after the band and the rest last
+  const others = undrawn(members).map((m): Row => ({
+    label: m.name,
+    additional: m.additional,
+    lanes: [[]],
+    m,
+    undated: { said: yearsSaid(m), tip: memberTip([m], now) },
+  }));
+  const all = [...rows, ...others];
+  return [...all.filter((r) => !r.additional), ...all.filter((r) => r.additional)];
 }
 
 /** A row an instrument, a bar a player along the years it was their main one, players at once in
  *  lanes, and players handing over in a year meeting where they do. */
 export function byInstrument(members: readonly BandMember[], now: number): Row[] {
-  const tracks = tracksOf(members, now);
+  const tracks = tracksOf(members.filter(isDated), now);
   const out: Row[] = [];
   for (const [key, , label] of [...ROLES, ["other", /./, "Other"] as const]) {
     const bars = tracks.flatMap((t) =>
@@ -303,8 +319,13 @@ function rank(role: string): number {
 export function memberTip(stints: readonly BandMember[], now: number, name?: string): string {
   const m = stints[0];
   if (!m) return name ?? "";
-  const span = (s: BandMember): string =>
-    `${s.begin?.slice(0, 4) ?? "?"}–${s.end ? s.end.slice(0, 4) : until(s, now) >= now ? "today" : "?"}`;
+  const span = (s: BandMember): string => {
+    if (!isDated(s)) return yearsSaid({ ...s, additional: false, supporting: false });
+    const from = s.begin?.slice(0, 4) ?? "?";
+    const to = s.end ? s.end.slice(0, 4) : until(s, now) >= now ? "today" : "?";
+    // a stint within one year is that year ("2001")
+    return from === to ? from : `${from}–${to}`;
+  };
   const years = new Map<string, string[]>();
   for (const s of stints) {
     const roles = s.roles.map((r) => r.replace(/\s*\(.*\)$/, ""));

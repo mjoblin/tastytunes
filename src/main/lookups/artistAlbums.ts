@@ -12,7 +12,7 @@ import type {
   MediaNode,
 } from "@shared/model";
 import { DiskCache } from "./diskCache";
-import { CAA } from "./servicePause";
+import { CAA } from "./askService";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchOf } from "../data/albumMatches";
 import { albumKind, keptRelease, matchedGroupOf, matchedKindOf } from "./releaseAnswers";

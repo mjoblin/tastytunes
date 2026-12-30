@@ -2,7 +2,7 @@ import type { PictureOffer } from "@shared/model";
 import { isRecord } from "@shared/guards";
 import { DiskCache } from "./diskCache";
 import { fetchArtistInfo } from "./artistInfo";
-import { getJson, WIKI, wikidataEntity } from "./mb";
+import { getJson, WIKI, wikidataEntity, articleTitleOf, decoded } from "./mb";
 import { commonsCategoryOf } from "./wikidataFacts";
 import { nameKey } from "@shared/keys";
 import { COMMONS_CHOSEN_PX } from "./commonsSizes";
@@ -91,9 +91,7 @@ export async function fetchCommonsPhotos(artist: string): Promise<PictureOffer[]
   const key = nameKey(artist);
   if (cache.has(key)) return cache.get(key) ?? [];
   const info = await fetchArtistInfo(artist);
-  const article = info?.wikipediaUrl
-    ? decoded((info.wikipediaUrl.split("/wiki/")[1] ?? "").split(/[?#]/)[0])
-    : "";
+  const article = articleTitleOf(info?.wikipediaUrl);
   if (!article) return [];
   const category = await categoryOf(article);
   if (category === false) return [];
@@ -121,15 +119,6 @@ export async function fetchCommonsPhotos(artist: string): Promise<PictureOffer[]
     .slice(0, COMMONS_MAX);
   cache.set(key, offers);
   return offers;
-}
-
-/** A URL's part as text; a malformed escape stays as it was rather than throwing. */
-function decoded(s: string): string {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
 }
 
 /** A Wikimedia file's name from any of its URLs (thumbnail or original), spaces for

@@ -15,7 +15,7 @@ import { app } from "electron";
 import { fetchAlbumInfo } from "./albumInfo";
 import { registerCache } from "./diskCache";
 import { EntryStore } from "./entryStore";
-import { archiveFetch, CAA } from "./servicePause";
+import { archiveFetch, CAA } from "./askService";
 import { albumInfoKnown, albumKey } from "./albumInfo";
 import { missStands } from "./missLife";
 import { mbIdIn } from "@shared/mbid";

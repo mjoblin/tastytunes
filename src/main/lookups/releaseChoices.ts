@@ -37,6 +37,7 @@ import {
 // a pick's too (trackInfo's onMatchKept)
 import "./trackInfo";
 import { MB, mbFetch, type Fetched } from "./mb";
+import { labelsOf } from "./releaseLabels";
 import {
   keepRelease,
   keptRelease,
@@ -90,7 +91,7 @@ export function choiceOf(r: MbReleaseRow | MbReleaseAnswer, copyTracks: number):
   const tracks = answer.media?.some((m) => m.tracks)
     ? releaseTracks(answer).length
     : listedTracks(r);
-  const label = r["label-info"]?.find((l) => l.label?.name)?.label?.name ?? null;
+  const label = labelsOf(r)[0] ?? null;
   const catalog = r["label-info"]?.find((l) => l["catalog-number"])?.["catalog-number"] ?? null;
   return {
     id: r.id,

@@ -81,7 +81,7 @@ function plant(entries: [string, ArtistInfo | null][], checked: string[] = []): 
 }
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   for (const f of ["artist.json", "artistMatchChecked.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });
   asked = [];

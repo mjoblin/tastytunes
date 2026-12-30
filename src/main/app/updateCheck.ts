@@ -4,7 +4,7 @@ import { version as appVersion } from "../../../package.json";
 import { REPO_URL } from "@shared/ipc";
 import { type UpdateCheckResult, type UpdateInfo } from "@shared/model";
 import { getSettings } from "../data/persist";
-import { loggedFetch } from "../netlog";
+import { askService } from "../lookups/askService";
 import { isNewer } from "@shared/version";
 
 // TASTYTUNES_UPDATE_URL lets test harnesses point the check at a local server.
@@ -28,13 +28,21 @@ export function currentUpdate(): UpdateInfo | null {
 /** One release-feed round trip. null = nothing newer than this build
  *  (a 404 means no releases published yet); throws on network/HTTP trouble. */
 async function fetchLatest(): Promise<UpdateInfo | null> {
-  const res = await loggedFetch("github", RELEASES_URL, {
-    headers: { accept: "application/vnd.github+json" },
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
-  const body = (await res.json()) as { tag_name?: string; html_url?: string };
+  const body = await askService(
+    "github",
+    RELEASES_URL,
+    () => ({
+      headers: { accept: "application/vnd.github+json" },
+      signal: AbortSignal.timeout(10_000),
+    }),
+    async (res) => {
+      if (res.status === 404) return {};
+      if (!res.ok) throw new Error(`GitHub answered ${res.status}`);
+      return (await res.json()) as { tag_name?: string; html_url?: string };
+    },
+  );
+  // still within a pause it asked for
+  if (!body) throw new Error("GitHub answered 429");
   if (!body.tag_name || !isNewer(body.tag_name, appVersion)) return null;
   // the link is the project's own releases page, whatever the answer names (an overridden check
   // address may point the check elsewhere, never the page it opens)

@@ -9,6 +9,7 @@
 import { creditNames, creditParts } from "@shared/credits";
 import { type ArtistInfo, type BandMember, type MbArtistFacts } from "@shared/model";
 import { DiskCache } from "./diskCache";
+import { withEntryLink } from "./entryLink";
 import {
   MB,
   WIKI,
@@ -20,7 +21,10 @@ import {
   wikipediaFromRels,
   type Fetched,
   type MbRelation,
+  articleTitleOf,
+  decoded,
 } from "./mb";
+import { byJoining, withBandLineup } from "./bandLineup";
 import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
@@ -127,12 +131,7 @@ export function lineupOf(body: MbArtistAnswer): BandMember[] {
         supporting,
       });
   }
-  return [...stints.values()].sort(
-    (a, b) =>
-      Number(a.additional) - Number(b.additional) ||
-      (a.begin ?? "9999").localeCompare(b.begin ?? "9999") ||
-      a.name.localeCompare(b.name),
-  );
+  return [...stints.values()].sort(byJoining);
 }
 
 const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
@@ -181,6 +180,8 @@ const asking = new Map<string, Promise<ArtistInfo | null | undefined>>();
  * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
  * Null is no such artist, an answer and kept; undefined is a search MusicBrainz never answered,
  * and an answer with a request unanswered is marked incomplete, neither of them kept.
+ * Someone looking has a band's lineup with what MusicBrainz leaves out (lookups/bandLineup),
+ * filled as the answer is handed out, never in what is kept.
  */
 export function fetchArtistInfo(
   artist: string,
@@ -190,13 +191,17 @@ export function fetchArtistInfo(
    *  the best match for the name (a namesake), kept apart from the name's own answer. */
   mbid: string | null = null,
 ): Promise<ArtistInfo | null | undefined> {
-  if (force) return lookUpArtist(artist, true, lane, mbid);
+  const dressed = async (a: ArtistInfo | null | undefined, anew: boolean) =>
+    a && lane === "urgent" ? withBandLineup(a, anew) : a;
+  if (force) return lookUpArtist(artist, true, lane, mbid).then((a) => dressed(a, true));
   const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
   const going = asking.get(at);
   if (going) return going;
-  const p = lookUpArtist(artist, false, lane, mbid).finally(() => {
-    if (asking.get(at) === p) asking.delete(at);
-  });
+  const p = lookUpArtist(artist, false, lane, mbid)
+    .then((a) => dressed(a, false))
+    .finally(() => {
+      if (asking.get(at) === p) asking.delete(at);
+    });
   asking.set(at, p);
   return p;
 }
@@ -322,8 +327,11 @@ async function lookUpArtist(
       // second screen sent) for every later visit
       if (mbid && body.name) result.name = body.name;
       result.musicbrainzFacts = mbArtistFacts(body);
-      const rels: MbRelation[] = body.relations ?? [];
-      const wiki = await wikipediaFromRels(rels, { readEntity: urgent });
+      const own: MbRelation[] = body.relations ?? [];
+      // asked for someone looking alone: the background pass leaves it to the first look
+      const links = urgent ? await withEntryLink(own, "artist", match.id) : null;
+      if (links?.settled) result.entryAsked = true;
+      const wiki = await wikipediaFromRels(links?.rels ?? own, { readEntity: urgent });
       result.summary = wiki.summary;
       result.wikipediaUrl = wiki.wikipediaUrl;
       result.image = wiki.image;
@@ -341,6 +349,7 @@ async function lookUpArtist(
           ...stale,
           image: stale.image ?? null,
           wikidata: stale.wikidata ?? null,
+          entryAsked: true,
           wikidataFacts: stale.wikidataFacts ?? null,
           musicbrainzFacts: stale.musicbrainzFacts ?? null,
         }
@@ -450,11 +459,13 @@ export function artistMatchUnchecked(artist: string): boolean {
 }
 
 /** Whether a held answer is behind what a look now shows (0.17.0-rc.5): saved before MusicBrainz's
- *  facts, the Wikidata entry or the lineup were read. The one test the lookup and the export
+ *  facts, the Wikidata entry (one MusicBrainz doesn't link too, lookups/entryLink) or the lineup were
+ *  read. The one test the lookup and the export
  *  share. */
 export function artistBehind(a: ArtistInfo): boolean {
   return (
     a.wikidata === undefined ||
+    (a.wikidata === null && !a.entryAsked) ||
     a.musicbrainzFacts === undefined ||
     // the lineup (0.18.0) is read from the same answer: one saved before it is asked again once
     (a.musicbrainzFacts !== null && a.musicbrainzFacts.lineup === undefined) ||
@@ -480,7 +491,8 @@ export function artistNeedsLook(a: ArtistInfo): boolean {
  * new alone: one MusicBrainz request (its facts, its members, its Wikidata link), then the entry
  * and the names. The name, summary, article and photo held are kept as they are (decision 0013: a
  * photo changes only when asked; Refresh details asks for everything), the same artist by
- * construction, and nothing asks Wikipedia. A request that fails keeps the held answer as it was
+ * construction, and Wikipedia is asked only for an article an entry found now has, where there were
+ * no words. A request that fails keeps the held answer as it was
  * (asked again on the next look); an id MusicBrainz no longer knows marks the new facts as none.
  */
 async function toppedUp(
@@ -490,25 +502,38 @@ async function toppedUp(
 ): Promise<ArtistInfo> {
   const mbid = mbIdIn(held.musicbrainzUrl, "artist");
   let next: ArtistInfo;
+  // an article that didn't answer is asked for again on the next look
+  let whole = true;
   const got = mbid
     ? await ask(`${MB}/ws/2/artist/${mbid}?inc=url-rels+artist-rels&fmt=json`)
     : ({ kind: "missing" } as const);
   if (got.kind === "error") return held;
   if (got.kind === "missing") {
-    next = { ...held, wikidata: null, wikidataFacts: null, musicbrainzFacts: null };
-  } else {
-    const body = got.body as MbArtistAnswer;
-    const qid = wikidataIdIn(body.relations ?? []);
-    const entity = qid ? await wikidataEntity(qid) : null;
     next = {
       ...held,
+      wikidata: null,
+      entryAsked: true,
+      wikidataFacts: null,
+      musicbrainzFacts: null,
+    };
+  } else {
+    const body = got.body as MbArtistAnswer;
+    const links = await withEntryLink(body.relations ?? [], "artist", mbid);
+    const qid = wikidataIdIn(links.rels);
+    const wiki = held.summary ? null : await wikipediaFromRels(links.rels, { readEntity: true });
+    whole = wiki?.definitive ?? true;
+    const entity = wiki ? wiki.entity : qid ? await wikidataEntity(qid) : null;
+    next = {
+      ...held,
+      ...(wiki?.summary && { summary: wiki.summary, wikipediaUrl: wiki.wikipediaUrl }),
+      entryAsked: links.settled,
       musicbrainzFacts: mbArtistFacts(body),
       wikidata: qid,
       wikidataFacts: factsOfEntry(qid, entity, readArtistFacts),
     };
   }
   next = await withFacts(next, readArtistFacts);
-  cache.set(key, next);
+  if (whole) cache.set(key, next);
   return next;
 }
 
@@ -616,15 +641,6 @@ interface MediaItem {
   srcset?: Array<{ src?: string; scale?: string }>;
 }
 
-/** A URL's part as text; a malformed escape stays as it was rather than throwing. */
-function decoded(s: string): string {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-}
-
 /** Asks in flight, by artist: the chooser's tabs and a choice's check ask together (0.14.0, the
  *  Commons tab leaves out the article's photos), and ask the article once. */
 const imagesAsked = new Map<string, Promise<string[]>>();
@@ -641,9 +657,7 @@ export function fetchArtistImages(artist: string): Promise<string[]> {
 
 async function articleImages(artist: string): Promise<string[]> {
   const info = await fetchArtistInfo(artist);
-  const title = info?.wikipediaUrl
-    ? decoded((info.wikipediaUrl.split("/wiki/")[1] ?? "").split(/[?#]/)[0])
-    : "";
+  const title = articleTitleOf(info?.wikipediaUrl);
   const lead = info?.image ?? null;
   if (!title) return lead ? [lead] : [];
   const stale = mediaStale.delete(nameKey(artist));

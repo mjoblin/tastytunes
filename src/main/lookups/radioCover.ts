@@ -29,7 +29,7 @@ import { EntryStore } from "./entryStore";
 import { creditsLead, leadArtist, looseKey, type MbCredit } from "./leadCredit";
 import { troubleOf } from "./lookupReport";
 import { MB, hitsWithoutVideos, mbFetch } from "./mb";
-import { archiveFetch, CAA } from "./servicePause";
+import { archiveFetch, CAA } from "./askService";
 import { getSettings } from "../data/persist";
 import { MISS_LIFE_MS, missStands } from "./missLife";
 

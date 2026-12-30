@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AlbumFacts } from "./model";
+import type { AlbumFacts, YearLabel } from "./model";
 import { albumKind, albumLabel, albumNeighbors } from "./albumNotes";
 
 const wd = (labels: string[], follows: string | null, followedBy: string | null): AlbumFacts => ({
@@ -20,6 +20,22 @@ describe("an album's kind", () => {
 });
 
 describe("an album's label", () => {
+  it("is Wikidata's one where a release of its first year names it, else the one most of them do", () => {
+    const said = (theirs: string, ...yearLabels: YearLabel[]): string | null =>
+      albumLabel({
+        label: yearLabels[0]?.name ?? null,
+        yearLabels,
+        wikidataFacts: wd([theirs], null, null),
+      });
+    const geffen = { name: "Geffen", releases: 5 };
+    expect(said("DGC Records", geffen, { name: "DGC", releases: 2 })).toBe("DGC Records");
+    // a reissue's, or a country's arm
+    expect(said("Hollywood Records", { name: "EMI", releases: 4 })).toBe("EMI");
+    // one release alone may be any country's
+    expect(said("Columbia", { name: "Sony Records International", releases: 1 })).toBe("Columbia");
+    expect(said("Columbia")).toBe("Columbia");
+  });
+
   it("is Wikidata's when it names exactly one, else MusicBrainz's", () => {
     const mb = "EMI Music Group Australasia";
     expect(albumLabel({ label: mb, wikidataFacts: wd(["Food Records"], null, null) })).toBe(

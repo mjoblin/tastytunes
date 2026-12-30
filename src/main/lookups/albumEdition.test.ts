@@ -77,7 +77,7 @@ const cacheDir = (): string => join(app.getPath("userData"), "cache");
 const kindOf = (url: string): string => new URL(url).pathname.replace(/^\/ws\/2\//, "");
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   mkdirSync(cacheDir(), { recursive: true });
   rmSync(join(cacheDir(), "album.json"), { force: true });
   asked = [];
@@ -85,7 +85,7 @@ beforeEach(() => {
   releaseStatus = 200;
   vi.stubGlobal("fetch", (input: string | URL) => {
     const url = String(input);
-    asked.push(kindOf(url));
+    if (!url.includes("/sparql")) asked.push(kindOf(url));
     const json = (status: number, body: unknown): Promise<Response> =>
       Promise.resolve(
         new Response(JSON.stringify(body), {
@@ -94,6 +94,11 @@ beforeEach(() => {
         }),
       );
     if (kindOf(url) === "release-group") return json(200, { "release-groups": [] });
+    // the group's releases, for its label (not the search by the edition's name)
+    if (url.includes("release?release-group=")) {
+      asked.pop();
+      return json(200, { releases: [{ "label-info": [{ label: { name: "Lantern" } }] }] });
+    }
     if (kindOf(url) === "release") return json(releaseStatus, { releases });
     if (kindOf(url) === `release-group/${HARBOR}`)
       return json(200, {
@@ -101,7 +106,6 @@ beforeEach(() => {
         "first-release-date": "2021-05-07",
         "primary-type": "Album",
         relations: [],
-        releases: [],
       });
     return json(404, {});
   });
@@ -126,7 +130,12 @@ describe("an album looked at by an edition's name", () => {
   it("is found by its release, with the album's own year and kind, and kept", async () => {
     const { fetchAlbumInfo, knownAlbumGroup } = await import("./albumInfo");
     const a = await settle(fetchAlbumInfo(ARTIST, EDITION, ...LOOKING));
-    expect(a).toMatchObject({ title: "Harbor Lights", year: "2021", type: "Album" });
+    expect(a).toMatchObject({
+      title: "Harbor Lights",
+      year: "2021",
+      type: "Album",
+      label: "Lantern",
+    });
     expect(a?.musicbrainzUrl).toBe(`https://musicbrainz.org/release-group/${HARBOR}`);
     expect(asked).toEqual(["release-group", "release", `release-group/${HARBOR}`]);
     asked = [];

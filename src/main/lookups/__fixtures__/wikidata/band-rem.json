@@ -1,0 +1,497 @@
+{
+  "head": {
+    "vars": ["st", "item", "itemLabel", "mbid", "own", "s", "sp", "e", "ep", "plays"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-040144b6-4fcb-709c-3147-34ee59a3363d"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q215182"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "905a8f9b-03dc-4f47-b9bb-ecce7ea13ab1"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Michael Stipe"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q215182-f00598e9-43b9-2e80-0746-e4b4c8438446"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q215182"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "905a8f9b-03dc-4f47-b9bb-ecce7ea13ab1"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Michael Stipe"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-8572c37d-4fee-2964-c9fa-0595f655addc"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q346801"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "2bab20bf-8dab-4af8-b7b0-ba8e30860261"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Peter Buck"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q346801-92d8584c-451f-7b2e-7a3f-5b211440a052"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q346801"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "2bab20bf-8dab-4af8-b7b0-ba8e30860261"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Peter Buck"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-9d5f6318-4b4e-382a-5c0f-0fe12bb33840"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q364864"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "525d2a4a-3d81-4d96-9581-3442feed3d2e"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Mike Mills"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q364864-93a65f9c-40a0-b691-40bb-d80bd17aa76a"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q364864"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "525d2a4a-3d81-4d96-9581-3442feed3d2e"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Mike Mills"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-1c709ebf-45fe-714e-479d-33dd76f31002"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1997-10-30T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q364873"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "098ae3cc-2ca3-4fb2-a6d8-2a7c1a6b3565"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Bill Berry"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q364873-e59d6b0d-489b-11f1-83d6-49ccc9ec7a83"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1997-10-30T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "10"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q364873"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "098ae3cc-2ca3-4fb2-a6d8-2a7c1a6b3565"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Bill Berry"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-3d79bf3f-46ff-bb73-857a-ff51f1345a25"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1982-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4895719"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Bertis Downs IV"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "false"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q4895719-d4e0603e-4943-eaf4-f5f6-2a3d69ab5310"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2011-09-21T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "11"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1981-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q4895719"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Bertis Downs IV"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "false"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q134969-08024271-405e-d69f-b347-e371a4ec37c3"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1996-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1981-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q6175502"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Jefferson Holt"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "false"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q6175502-fa04ae7e-4c41-f279-e1bf-0d7784957872"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1996-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1981-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q6175502"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Jefferson Holt"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "false"
+        }
+      }
+    ]
+  }
+}

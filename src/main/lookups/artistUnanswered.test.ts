@@ -12,7 +12,7 @@ const ID = "1e2d3c4b-0000-4000-8000-000000000002";
 let refuse: (url: string) => boolean = () => false;
 
 beforeEach(async () => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   for (const f of ["artist.json", "wikidataNames.json"])
     rmSync(join(app.getPath("userData"), "cache", f), { force: true });
   vi.stubGlobal("fetch", (url: string | URL) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FACT_SEP, type BandMember } from "@shared/model";
-import { byInstrument, byMember, memberTip, rolesOf } from "./bandLayout";
+import { rolesOf } from "@shared/bandRoles";
+import { byInstrument, byMember, memberTip, undrawn } from "./bandLayout";
 
 const NOW = 2026.9;
 const stint = (
@@ -236,6 +237,14 @@ describe("the band chart's rows", () => {
     expect(rows.find((r) => r.label === "Keyboards")?.additional).toBe(true);
   });
 
+  it("tells a stint within one year as that year", () => {
+    const back = [
+      stint("Ira Quill", "1985", "1994", ["drums"]),
+      stint("Ira Quill", "2001-03", "2001-06", ["drums"]),
+    ];
+    expect(memberTip(back, NOW)).toBe(facts("Ira Quill · drums · 1985–1994, 2001"));
+  });
+
   it("tells each group of instruments' own years in a tip where they differ", () => {
     expect(
       memberTip(
@@ -247,5 +256,53 @@ describe("the band chart's rows", () => {
         "Alex Turner · lead vocals, guitar 2002–today · percussion 2002–2006 · keyboard 2006–2009, 2017–today",
       ),
     );
+  });
+});
+
+describe("a member no one dates", () => {
+  const none = (name: string, over: Partial<BandMember> = {}): BandMember => ({
+    ...stint(name, "", null, []),
+    begin: null,
+    ...over,
+  });
+  const band = [
+    stint("Ann", "1990", null, ["guitar"]),
+    // out and back: the first stint without a beginning, the person drawn by the second
+    none("Ann", { end: "1988", ended: true }),
+    none("Bo", { roles: ["guitar", "drums (drum set)"] }),
+    none("Cy", { end: "1994", ended: true }),
+    { ...none("Di", { ended: true }), begin: "1992" },
+    { ...stint("Ed", "1995", "1996", []), additional: true },
+    none("Fay", { additional: true, supporting: true }),
+  ];
+
+  it("has a row all the same, its years in words, the band's before the additional members'", () => {
+    const rows = byMember(band, NOW);
+    expect(rows.map((r) => [r.label, r.lanes.flat().length, r.undated?.said ?? null])).toEqual([
+      ["Ann", 1, null],
+      ["Bo", 0, "years unknown"],
+      ["Cy", 0, "until 1994"],
+      ["Di", 0, "from 1992"],
+      ["Ed", 1, null],
+      ["Fay", 0, "touring, years unknown"],
+    ]);
+    expect(rows[1].m?.id).toBe("id-Bo");
+    expect(rows[1].undated?.tip).toBe(facts("Bo · drums, guitar · years unknown"));
+    expect(rows[5].undated?.tip).toBe(facts("Fay · touring · years unknown"));
+  });
+
+  it("is on no instrument's row, and is one name where several people share it", () => {
+    expect(byInstrument(band, NOW).flatMap((r) => r.lanes.flat().map((b) => b.name))).toEqual([
+      "Ann",
+      "Ed",
+    ]);
+    const ghouls = [none("Nameless Ghoul", { id: "g1" }), none("Nameless Ghoul", { id: "g2" })];
+    expect(undrawn([...band, ...ghouls]).map((m) => m.name)).toEqual([
+      "Bo",
+      "Cy",
+      "Di",
+      "Fay",
+      "Nameless Ghoul",
+    ]);
   });
 });

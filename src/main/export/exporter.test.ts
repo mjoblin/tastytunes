@@ -787,11 +787,11 @@ describe("the notes' facts from Wikidata and MusicBrainz", () => {
       previous_album: null,
       next_album: "Think Tank",
     });
-    // MusicBrainz's 1990 is not the year the summary states, so no year: never a contradiction
+    // MusicBrainz's 1990 is not the year the summary states: the summary's, never a contradiction
     expect(track["artist_notes"]).toMatchObject({
       facts: {
         kind: "group",
-        formed: null,
+        formed: 1988,
         dissolved: null,
         formed_in: "London",
         members: ["Damon Albarn", "Graham Coxon"],

@@ -47,7 +47,7 @@ function answer(url: string): Response {
 const hosts = (): string[] => [...new Set(asked.map((u) => new URL(u).hostname))];
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
   rmSync(join(app.getPath("userData"), "cache"), { recursive: true, force: true });
   asked = [];
   archive = 200;

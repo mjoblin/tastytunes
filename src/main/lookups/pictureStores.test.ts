@@ -24,8 +24,8 @@ vi.mock("./mb", async (original) => ({
     return Promise.resolve({ kind: "error", status: 503 });
   },
 }));
-vi.mock("./servicePause", async (original) => ({
-  ...(await original<typeof import("./servicePause")>()),
+vi.mock("./askService", async (original) => ({
+  ...(await original<typeof import("./askService")>()),
   archiveFetch: () => {
     h.archiveAsks++;
     return Promise.resolve(null);

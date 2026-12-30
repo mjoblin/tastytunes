@@ -11,7 +11,17 @@ import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
 import { comingLine } from "./releaseLine";
-import { ROLES, at, byInstrument, byMember, until, yearsOf, type Row } from "./bandLayout";
+import { ROLES } from "@shared/bandRoles";
+import {
+  at,
+  byInstrument,
+  byMember,
+  isDated,
+  undrawn,
+  until,
+  yearsOf,
+  type Row,
+} from "./bandLayout";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
 import { PersonLink } from "./PersonLink";
 
@@ -25,7 +35,8 @@ import { PersonLink } from "./PersonLink";
  * shelf shows (its kind toggles) are lines where they came out, a small cover above each (too small
  * for the shelf's library mark), yours solid and the rest dashed, staggered where they come close. An artist
  * with no dated lineup (a person, a band MusicBrainz lists no years for) gets the albums alone on
- * the years, so the gaps between them still show. A member with no years is named under it.
+ * the years, so the gaps between them still show. A member with no years has a row all the same,
+ * the words where the bar would be; by instrument, or with no one to draw, they are named under it.
  */
 export function BandChart({
   albums,
@@ -55,8 +66,7 @@ export function BandChart({
   const [peek, setPeek] = useState<string | null>(null);
   const measure = useNameMeasure();
   const lineup = useMemo(() => facts?.lineup ?? [], [facts]);
-  const dated = lineup.filter((m) => m.begin && (m.end || !m.ended));
-  const undated = lineup.filter((m) => !dated.includes(m));
+  const dated = lineup.filter(isDated);
   const list = useMemo(
     () => (albums ?? []).filter((a) => shown.includes(a.kind) && a.year != null),
     [albums, shown],
@@ -76,7 +86,11 @@ export function BandChart({
   const x = (t: number): number => ((t - t0) / Math.max(t1 - t0, 1)) * 100;
 
   const rows =
-    dated.length === 0 ? [] : by === "instrument" ? byInstrument(dated, now) : byMember(dated, now);
+    dated.length === 0
+      ? []
+      : by === "instrument"
+        ? byInstrument(lineup, now)
+        : byMember(lineup, now);
   const plotW = Number.isFinite(width) ? width : 600;
   // surnames two people share, so each is told apart by an initial (fitName), among the names
   // the bars are drawn under (a persona's, for a person the band credits under several)
@@ -97,6 +111,8 @@ export function BandChart({
   const height = rowsBottom + 22;
   const ticks = yearTicks(t0, t1);
   const solo = rows.length === 0;
+  // named under the chart where they have no row of their own: by instrument, or with no one drawn
+  const named = solo || by === "instrument" ? undrawn(lineup) : [];
   return (
     <section
       className="liner-arrives flex flex-col gap-3 pt-2"
@@ -148,8 +164,8 @@ export function BandChart({
                 {by === "member" ? (
                   // a persona's row leads to the person, under their own name
                   <PersonLink
-                    name={r.lanes.flat()[0]?.m.name ?? r.label}
-                    id={r.lanes.flat()[0]?.m.id}
+                    name={r.m?.name ?? r.label}
+                    id={r.m?.id}
                     className="max-w-full truncate text-right"
                   >
                     {r.label}
@@ -271,6 +287,22 @@ export function BandChart({
                 }),
               ),
             )}
+            {/* a member no one dates: what is known, in words where the bar would be, on a ground of
+                their own that the albums' lines pass behind */}
+            {rows.map(
+              (r, ri) =>
+                r.undated && (
+                  <span
+                    key={`u${r.label}|${ri}`}
+                    className="absolute z-[1] left-0 flex items-center px-1.5 rounded-[3px] bg-raised text-[10.5px] text-dim whitespace-nowrap tip-bottom tip-start"
+                    style={{ top: rowTops[ri], height: BAR }}
+                    data-tip={r.undated.tip}
+                    data-liner-band-undated={r.label}
+                  >
+                    {r.undated.said}
+                  </span>
+                ),
+            )}
             {/* the albums: a line where each came out, its cover above */}
             {list.map((a, i) => {
               const left = `${x(a.year as number)}%`;
@@ -343,13 +375,13 @@ export function BandChart({
       {/* the members without years in words, and the touring players without years apart (they
           weren't in the band) */}
       {[
-        ["Also in the band", undated.filter((m) => !m.supporting)] as const,
-        ["Also on tour", undated.filter((m) => m.supporting)] as const,
+        [solo ? "In the band" : "Also in the band", named.filter((m) => !m.supporting)] as const,
+        [solo ? "On tour" : "Also on tour", named.filter((m) => m.supporting)] as const,
       ]
         .filter(([, who]) => who.length > 0)
         .map(([lead, who]) => (
           <div key={lead} className="text-[11.5px] text-faint">
-            {`${lead}, years unknown: ${[...new Set(who.map((m) => m.name))].join(", ")}`}
+            {`${lead}, years unknown: ${who.map((m) => m.name).join(", ")}`}
           </div>
         ))}
     </section>

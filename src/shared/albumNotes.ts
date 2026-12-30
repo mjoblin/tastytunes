@@ -1,4 +1,5 @@
 import type { AlbumInfo } from "./model";
+import { nameKey } from "./keys";
 
 /**
  * AN ALBUM'S KIND, LABEL AND NEIGHBORS (0.17.0-rc.5). Pure, shared by the Album tab and the export.
@@ -13,11 +14,23 @@ export function albumKind(info: Pick<AlbumInfo, "type" | "secondaryTypes">): str
   return info.type;
 }
 
-/** Its label: Wikidata's when the entry names exactly one (the home label, where MusicBrainz's
- *  earliest release may carry a regional one), else MusicBrainz's. */
-export function albumLabel(info: Pick<AlbumInfo, "label" | "wikidataFacts">): string | null {
-  const labels = info.wikidataFacts?.labels ?? [];
-  return (labels.length === 1 ? labels[0].name : null) ?? info.label;
+/** A label's name as two sources spell it: "Merge" is "Merge Records". */
+const labelKey = (name: string): string =>
+  nameKey(name).replace(/\s+(?:records|recordings|music)$/, "");
+
+/** Its label. Wikidata's, when the entry names exactly one: the home label, unless it is a
+ *  country's arm or a reissue's, so where MusicBrainz's releases of the album's first year name
+ *  others instead, the one most of them name (two at least: one alone may be any country's). Else
+ *  MusicBrainz's. */
+export function albumLabel(
+  info: Pick<AlbumInfo, "label" | "yearLabels" | "wikidataFacts">,
+): string | null {
+  const entrys = info.wikidataFacts?.labels ?? [];
+  const theirs = entrys.length === 1 ? entrys[0].name : null;
+  if (!theirs) return info.label;
+  const named = info.yearLabels ?? [];
+  const backed = named.some((l) => labelKey(l.name) === labelKey(theirs));
+  return !backed && named[0]?.releases > 1 ? named[0].name : theirs;
 }
 
 /** The albums before and after it in the artist's run, by name, when Wikidata knows them. */

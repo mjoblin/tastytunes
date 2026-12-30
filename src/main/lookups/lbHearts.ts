@@ -11,7 +11,8 @@ import { matchOf } from "../data/albumMatches";
 import { getSettings } from "../data/persist";
 import { getSecret, hasSecret } from "../data/secrets";
 import { pools as indexPools } from "../media/mediaIndex";
-import { LB, postWithToken } from "./listenbrainz";
+import { heartsWaiting, holdHeart, letHeartGo, letHeartsGo, type WaitingHeart } from "./lbWaiting";
+import { LB, postWithToken, refusedForGood, TELL_AGAIN_MS } from "./listenbrainz";
 import { getJson } from "./mb";
 import { matchedTrackOf } from "./releaseTrack";
 
@@ -22,13 +23,9 @@ import { matchedTrackOf } from "./releaseTrack";
  * on. A recording is named by its MusicBrainz id: the one the library's matched album already says,
  * else ListenBrainz's own answer for the track's names; a track neither knows is not sent.
  * One goes at a time and the last word on a track is the one sent, so a heart taken straight back
- * never lands the wrong way round. One ListenBrainz couldn't be told of is kept while the app runs
+ * never lands the wrong way round. One ListenBrainz couldn't be told of is kept (lookups/lbWaiting)
  * and tried again; one it refuses is let go.
  */
-const PENDING_MAX = 100;
-const RETRY_MS = 10 * 60 * 1000;
-
-const pending = new Map<string, { track: FavoriteMedia; loved: boolean }>();
 let sending = false;
 /** A heart changed since the sending under way began. */
 let changed = false;
@@ -71,16 +68,12 @@ async function recordingNamed(track: FavoriteMedia): Promise<string | null | und
     undefined,
     token,
   );
-  if (got.kind === "error") return refused(got.status) ? null : undefined;
+  if (got.kind === "error") return refusedForGood(got.status) ? null : undefined;
   return got.kind === "ok" && isRecord(got.body) ? mbidOf(got.body.recording_mbid) : null;
 }
 
-/** An answer that asking again won't change. */
-const refused = (status: number | undefined): boolean =>
-  status != null && status >= 400 && status < 500 && status !== 429;
-
 /** Whether the heart is settled: told, refused, or not a track ListenBrainz knows. */
-async function told({ track, loved }: { track: FavoriteMedia; loved: boolean }): Promise<boolean> {
+async function told({ track, loved }: WaitingHeart): Promise<boolean> {
   const id = (await recordingHeld(track, indexPools())) ?? (await recordingNamed(track));
   if (id === undefined) return false;
   if (id === null) return true;
@@ -88,7 +81,7 @@ async function told({ track, loved }: { track: FavoriteMedia; loved: boolean }):
     recording_mbid: id,
     score: loved ? 1 : 0,
   });
-  return res != null && (res.ok || refused(res.status));
+  return res != null && (res.ok || refusedForGood(res.status));
 }
 
 async function send(): Promise<void> {
@@ -101,18 +94,20 @@ async function send(): Promise<void> {
     // for the next time
     do {
       changed = false;
-      for (const [key, heart] of [...pending]) {
-        if (!enabled()) return pending.clear();
-        if (pending.get(key) !== heart) continue;
+      for (const heart of heartsWaiting()) {
+        // switched off, what waited is let go: only hearts made while it is on are told
+        if (!getSettings().lbHearts) return letHeartsGo();
+        if (!enabled()) return;
+        if (!heartsWaiting().includes(heart)) continue;
         const done = await told(heart).catch(() => false);
-        if (done && pending.get(key) === heart) pending.delete(key);
+        if (done && heartsWaiting().includes(heart)) letHeartGo(heart.track);
       }
     } while (changed);
   } finally {
     sending = false;
   }
-  if (pending.size === 0) return;
-  retry = setTimeout(() => void send(), RETRY_MS);
+  if (heartsWaiting().length === 0) return;
+  retry = setTimeout(() => void send(), TELL_AGAIN_MS);
   retry.unref?.();
 }
 
@@ -121,15 +116,16 @@ async function send(): Promise<void> {
  * list as it now stands: another copy of the track still hearted keeps it loved.
  */
 export function heartChanged(fav: Favorite | undefined, hearts: readonly Favorite[]): void {
-  if (fav?.kind !== "track" || !fav.artist || !enabled()) return;
+  if (fav?.kind !== "track" || !fav.artist) return;
+  // one changed while it isn't told leaves nothing out of date waiting
+  if (!enabled()) return letHeartGo(fav);
   const key = favoriteContentKey(fav);
-  const loved = hearts.some((f) => favoriteContentKey(f) === key);
-  pending.delete(key);
-  pending.set(key, { track: fav, loved });
-  for (const old of pending.keys()) {
-    if (pending.size <= PENDING_MAX) break;
-    pending.delete(old);
-  }
+  holdHeart({ track: fav, loved: hearts.some((f) => favoriteContentKey(f) === key) });
   changed = true;
   void send();
+}
+
+/** The hearts the last run couldn't tell of, as the app starts. */
+export function sendHeartsWaiting(): void {
+  if (heartsWaiting().length > 0) void send();
 }

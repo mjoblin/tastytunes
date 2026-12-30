@@ -46,12 +46,12 @@ export const SERVICES = {
     where: "internet",
     hosts: ["wikidata.org"],
     uses: ["Liner notes", "Artist photos", "Related artists"],
-    sent: "an artist's or album's MusicBrainz link, and an artist's Wikidata identifier when the Liner Notes screen asks who names them as an influence",
+    sent: "an artist's or album's identifier from MusicBrainz, and an artist's Wikidata identifier or Wikipedia article when the Liner Notes screen asks who names them as an influence, or who was in a band",
   },
   wikipedia: {
     where: "internet",
     hosts: ["wikipedia.org"],
-    uses: ["Liner notes", "Artist photos"],
+    uses: ["Liner notes", "Artist photos", "Related artists"],
     sent: "an article's title",
   },
   commons: {

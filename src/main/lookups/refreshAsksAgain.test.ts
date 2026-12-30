@@ -45,6 +45,7 @@ vi.mock("./mb", async (importOriginal) => ({
     asked.push({ url, fresh });
     return Promise.resolve(answer(url));
   },
+  getJson: () => Promise.resolve({ kind: "missing" }),
 }));
 
 const { fetchArtistInfo } = await import("./artistInfo");
@@ -55,14 +56,15 @@ const track = { artist: "Band", album: "LP", title: "Song", duration: 200 };
 const looks: Array<[string, (force: boolean) => Promise<unknown>, number]> = [
   ["an artist by name", (f) => fetchArtistInfo("Band", f), 2],
   ["an artist by their id", (f) => fetchArtistInfo("Band", f, "urgent", ARTIST), 1],
-  ["an album by its names", (f) => fetchAlbumInfo("Band", "LP", f, true), 2],
-  ["an album by its release group", (f) => fetchAlbumInfoOfGroup(GROUP, f), 1],
+  ["an album by its names", (f) => fetchAlbumInfo("Band", "LP", f, true), 3],
+  ["an album by its release group", (f) => fetchAlbumInfoOfGroup(GROUP, f), 2],
   ["a track by its names", (f) => fetchTrackInfo(track, f, null), 3],
 ];
 
 beforeEach(() => {
   asked = [];
   finds = true;
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("nothing past the fake")));
 });
 
 describe("a refresh asks MusicBrainz again", () => {

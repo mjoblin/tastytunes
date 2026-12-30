@@ -54,6 +54,8 @@ import {
   albumMatchPassResume,
   startAlbumMatchPass,
 } from "./lookups/albumMatchPass";
+import { sendHeartsWaiting } from "./lookups/lbHearts";
+import { scrobbler } from "./lookups/scrobbler";
 import { flushArtThumbs } from "./lookups/artThumbs";
 import { flushLookupCaches } from "./lookups/diskCache";
 import { remoteStreamers } from "./device/remoteStreamer";
@@ -221,6 +223,14 @@ if (!gotLock) {
           albumMatchPassAfterIndex();
         }),
       );
+      // the listens and hearts the last run couldn't tell ListenBrainz of (lookups/lbWaiting), once
+      // the start has settled: a heart's recording is read from the library
+      lateStep("what waits for ListenBrainz", () => {
+        setTimeout(() => {
+          scrobbler.sendWaiting();
+          sendHeartsWaiting();
+        }, 10_000);
+      });
 
       // Node timers stall during system sleep. The sleep timer fires what came
       // due a few minutes ago and drops what is later (device/sleepCountdown);
