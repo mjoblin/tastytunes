@@ -1,0 +1,1013 @@
+{
+  "head": {
+    "vars": ["st", "item", "itemLabel", "mbid", "own", "s", "sp", "e", "ep", "plays"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/q436150-cb68977d-460d-bf48-af00-81998f3b8fb8"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q436150"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "c53f2749-4c19-48fa-b99b-5f4c11297b2c"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Simon Le Bon"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-ee205724-4430-fdb5-6745-8ae26a6db506"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q436150"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "c53f2749-4c19-48fa-b99b-5f4c11297b2c"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Simon Le Bon"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q540283-a8d4d985-47d7-c7bd-3c98-5549a08e4f95"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q540283"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "11433f50-a7da-4dc2-8ca8-84b5d160e20e"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "John Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-8b293ac9-42bf-f29a-ae9b-695f76ae574f"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q723826"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "72935855-cfc9-4e02-a6cc-249fc9d09044"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Nick Rhodes"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q723826-f3200da0-4cd6-3ef6-4e7c-328a822c94c3"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q723826"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "72935855-cfc9-4e02-a6cc-249fc9d09044"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Nick Rhodes"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q968955-BB8E3DF3-9F64-4676-93D6-3F8B63156669"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q968955"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "f2b7fc94-1e8d-4f4d-9a3f-620c1a5ac564"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Roger Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q48890314-bac90784-41b7-142b-067f-d23e2a96bf8d"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q48890314"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "dbab7c2e-6bf5-420d-8682-1b2b95652267"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Alan Curtis"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q527834-D80ED835-BEE4-456C-A70C-04CBA16839C9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q527834-DA0F911B-20DF-43BA-BB7A-60F41FE1F398"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-9300b07c-4de4-de8a-001b-808603ad4f65"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-9300b07c-4de4-de8a-001b-808603ad4f65"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1980-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-9300b07c-4de4-de8a-001b-808603ad4f65"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-9300b07c-4de4-de8a-001b-808603ad4f65"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q527834"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "bcdcfdc7-0b3c-4f95-9224-f4a8cd71bb61"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Andy Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2006-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-1f06839e-4b98-0bb6-1db0-12f4e2bbcb23"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q540283"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "11433f50-a7da-4dc2-8ca8-84b5d160e20e"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "John Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1997-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-1f06839e-4b98-0bb6-1db0-12f4e2bbcb23"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q540283"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "11433f50-a7da-4dc2-8ca8-84b5d160e20e"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "John Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1997-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-ec7aa8dd-488a-ac41-71bc-6c43ba1990a8"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q968955"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "f2b7fc94-1e8d-4f4d-9a3f-620c1a5ac564"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Roger Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-ec7aa8dd-488a-ac41-71bc-6c43ba1990a8"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q968955"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "f2b7fc94-1e8d-4f4d-9a3f-620c1a5ac564"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Roger Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q968955-97C07A6C-3F20-4F14-BAC0-94F95657CE5F"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q968955"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "f2b7fc94-1e8d-4f4d-9a3f-620c1a5ac564"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Roger Taylor"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1986-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2000460-ECE12317-9AAF-4FA9-BBEE-FC076730307F"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2000460"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "a0580131-73f3-49c8-aac5-2c478f64a363"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Stephen Duffy"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-e32f7980-4ff0-ab43-2de3-66b4d116d9a8"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2000460"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "a0580131-73f3-49c8-aac5-2c478f64a363"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Stephen Duffy"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2000460-ECE12317-9AAF-4FA9-BBEE-FC076730307F"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2000460"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "4e0e884d-099b-4ca9-bf4d-bcb31e739540"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Stephen Duffy"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-e32f7980-4ff0-ab43-2de3-66b4d116d9a8"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2000460"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "4e0e884d-099b-4ca9-bf4d-bcb31e739540"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Stephen Duffy"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1978-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1979-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2706686-ae5eb05c-42ce-fde1-65a1-4fe28831ae65"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2706686"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "a49a9a95-33fb-4d21-9139-9ced074feb58"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Warren Cuccurullo"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1989-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-5f906b14-48e5-1078-68c0-332eb788d769"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2706686"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "a49a9a95-33fb-4d21-9139-9ced074feb58"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Warren Cuccurullo"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1989-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "2001-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q3314869-a032e8f2-43b0-b0e4-01f3-5626432ff748"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3314869"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "d96968ed-5487-43ea-8318-bfccd58b34c9"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Sterling Campbell"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1989-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1991-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q58381-8e208782-49a0-b286-b5af-201b0188556c"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3314869"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "d96968ed-5487-43ea-8318-bfccd58b34c9"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Sterling Campbell"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1989-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1991-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        }
+      }
+    ]
+  }
+}

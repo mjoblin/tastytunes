@@ -21,6 +21,7 @@ import {
   type Fetched,
   type MbRelation,
 } from "./mb";
+import { byJoining, withBandYears } from "./bandYears";
 import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
@@ -127,12 +128,7 @@ export function lineupOf(body: MbArtistAnswer): BandMember[] {
         supporting,
       });
   }
-  return [...stints.values()].sort(
-    (a, b) =>
-      Number(a.additional) - Number(b.additional) ||
-      (a.begin ?? "9999").localeCompare(b.begin ?? "9999") ||
-      a.name.localeCompare(b.name),
-  );
+  return [...stints.values()].sort(byJoining);
 }
 
 const GROUP_TYPES = new Set(["group", "orchestra", "choir"]);
@@ -181,6 +177,8 @@ const asking = new Map<string, Promise<ArtistInfo | null | undefined>>();
  * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
  * Null is no such artist, an answer and kept; undefined is a search MusicBrainz never answered,
  * and an answer with a request unanswered is marked incomplete, neither of them kept.
+ * Someone looking has a band's lineup with the years MusicBrainz leaves out (lookups/bandYears),
+ * filled as the answer is handed out, never in what is kept.
  */
 export function fetchArtistInfo(
   artist: string,
@@ -190,13 +188,17 @@ export function fetchArtistInfo(
    *  the best match for the name (a namesake), kept apart from the name's own answer. */
   mbid: string | null = null,
 ): Promise<ArtistInfo | null | undefined> {
-  if (force) return lookUpArtist(artist, true, lane, mbid);
+  const dressed = async (a: ArtistInfo | null | undefined, anew: boolean) =>
+    a && lane === "urgent" ? withBandYears(a, anew) : a;
+  if (force) return lookUpArtist(artist, true, lane, mbid).then((a) => dressed(a, true));
   const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
   const going = asking.get(at);
   if (going) return going;
-  const p = lookUpArtist(artist, false, lane, mbid).finally(() => {
-    if (asking.get(at) === p) asking.delete(at);
-  });
+  const p = lookUpArtist(artist, false, lane, mbid)
+    .then((a) => dressed(a, false))
+    .finally(() => {
+      if (asking.get(at) === p) asking.delete(at);
+    });
   asking.set(at, p);
   return p;
 }

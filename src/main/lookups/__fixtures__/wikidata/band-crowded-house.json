@@ -1,0 +1,587 @@
+{
+  "head": {
+    "vars": ["st", "item", "itemLabel", "mbid", "own", "s", "sp", "e", "ep", "plays"]
+  },
+  "results": {
+    "bindings": [
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/q550436-61f0a82f-4723-189d-1d5d-ef5fa662a94d"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1996-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q550436"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "3b7c93ab-40a5-4745-ab6b-eaafed2308bb"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Neil Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-7ec8e003-4c72-0aab-8aac-a740dd47c8bf"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1994-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2142982"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "eb668359-d335-427e-8a64-f317454714b5"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Paul Hester"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2142982-7d51c64b-4e17-1f96-5581-0dbab36cb033"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1994-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2142982"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "eb668359-d335-427e-8a64-f317454714b5"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Paul Hester"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-e6e2e519-48b4-e5c5-3e67-fb671be362dc"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1996-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1994-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2654746"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "33ed76d6-762a-4e0b-af9d-cb795f565e45"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Peter Jones"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2654746-d4127740-41e8-eb6b-6fe2-458da0ec07f8"
+        },
+        "e": {
+          "type": "literal",
+          "value": "1996-01-01T00:00:00Z"
+        },
+        "ep": {
+          "type": "literal",
+          "value": "9"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1994-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2654746"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "33ed76d6-762a-4e0b-af9d-cb795f565e45"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Peter Jones"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-1BD1F1D5-0AAB-4853-BD74-F3BE3BAA7996"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q550436"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "3b7c93ab-40a5-4745-ab6b-eaafed2308bb"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Neil Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-6288c401-4979-e954-e7b1-24082c4adb54"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1990-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1955143"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "380221b2-54de-4801-b256-6a0f28e28d6f"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Tim Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1955143-81cb38b4-4008-423f-d444-1bd16fd1b671"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1990-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q1955143"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "380221b2-54de-4801-b256-6a0f28e28d6f"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Tim Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2142982-b3be4e74-498c-ef08-7e2d-6c7f8f2a3438"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2142982"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "eb668359-d335-427e-8a64-f317454714b5"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Paul Hester"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-be4faa5d-4e62-e7af-f0d9-61f9dad04419"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2708494"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "842e1b63-9a2f-4964-801c-8bb9326585f9"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Liam Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2708494-a3e0ca20-4260-868c-32bf-384914431169"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2708494"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "842e1b63-9a2f-4964-801c-8bb9326585f9"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Liam Finn"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-559c54fb-4f16-89d3-3366-96be7da21ca0"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2747098"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "294b8b6f-c8cd-482b-9535-8123de5b6f5b"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Nick Seymour"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q2747098-8f7f53ab-468b-dab5-2b3a-08fa2e92f823"
+        },
+        "s": {
+          "type": "literal",
+          "value": "1985-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q2747098"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "294b8b6f-c8cd-482b-9535-8123de5b6f5b"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Nick Seymour"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q3113012-69E1ECFA-266B-4844-BF39-8A0156437541"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q3113012"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "96977b08-ffea-4500-b6e9-718e38f426ce"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Mark Hart"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q6789329-00F5B2FB-7384-41FC-B1FB-2BB9D5DC44D1"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q6789329"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "d1d2bf17-891c-4f4f-ab6d-2dc7c7fdf819"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Matt Sherrod"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q1128045-e520c8b0-47aa-8bf1-94cf-c8f5e268e288"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q6881218"
+        },
+        "own": {
+          "type": "literal",
+          "value": "false"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "0af28ac4-6fcf-402d-a188-50c6b910e0bf"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Mitchell Froom"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      },
+      {
+        "st": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/statement/Q6881218-b395a4ce-4533-75c5-f28c-ca4f9efc84fa"
+        },
+        "s": {
+          "type": "literal",
+          "value": "2020-01-01T00:00:00Z"
+        },
+        "sp": {
+          "type": "literal",
+          "value": "9"
+        },
+        "item": {
+          "type": "uri",
+          "value": "http://www.wikidata.org/entity/Q6881218"
+        },
+        "own": {
+          "type": "literal",
+          "value": "true"
+        },
+        "mbid": {
+          "type": "literal",
+          "value": "0af28ac4-6fcf-402d-a188-50c6b910e0bf"
+        },
+        "itemLabel": {
+          "type": "literal",
+          "value": "Mitchell Froom"
+        },
+        "plays": {
+          "type": "literal",
+          "value": "true"
+        }
+      }
+    ]
+  }
+}

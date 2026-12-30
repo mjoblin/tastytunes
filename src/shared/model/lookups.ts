@@ -131,8 +131,9 @@ export interface MbArtistFacts {
   members: string[];
   /** A group's whole lineup over the years (0.18.0, the Liner Notes band chart): every member's
    *  stints with their dates and instruments, the band first by when they joined, additional
-   *  members after; empty for a person. Absent on an answer saved before it was read: asked again
-   *  when someone looks. */
+   *  members after; empty for a person. The years MusicBrainz leaves out are filled from Wikidata as
+   *  someone looks (0.20.0, lookups/bandYears), and so are the members. Absent on an answer saved
+   *  before it was read: asked again when someone looks. */
   lineup?: BandMember[];
   /** Its links by kind: the official homepage and its Bandcamp page. */
   website: string | null;
