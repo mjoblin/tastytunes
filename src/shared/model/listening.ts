@@ -82,12 +82,17 @@ export function playKey(
  * (an empty pair would match every untitled play).
  */
 export function playAlbumKey(key: string): string | null {
+  const of = playAlbum(key);
+  return of ? `${of.artist}|${of.album}` : null;
+}
+/** The same two told apart, as the key spells them (lowercased): what an album's cover is asked for by. */
+export function playAlbum(key: string): { artist: string; album: string } | null {
   const last = key.lastIndexOf("|");
   const before = last > 0 ? key.lastIndexOf("|", last - 1) : -1;
   if (before < 0) return null;
   const artist = key.slice(before + 1, last);
   const album = key.slice(last + 1);
-  return artist && album ? `${artist}|${album}` : null;
+  return artist && album ? { artist, album } : null;
 }
 
 /** One track's tally in the record: recorded plays (each ≥ the 30s floor),

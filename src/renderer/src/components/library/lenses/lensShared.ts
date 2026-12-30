@@ -16,6 +16,13 @@ import { matchesWords, nameKey, queryWords, searchFold } from "@shared/keys";
 // scrollMemory pattern: leaving for an album and crumbing back restores the
 // exact spot.
 
+/** The Library page under a lens, whose own list scrolls: its side padding, and at the right the width
+ *  of the bar it has without one, so the header's controls stand still from the root to a lens. */
+export const LENS_PAGE = "pl-8 pr-[42px]";
+/** The lens's list reaches over that to the window's edge, its bar standing there as every screen's
+ *  does, its rows and cards ending with the controls over them, whether it has a bar or not. */
+export const LENS_BAR_AT_EDGE = "-mr-[42px] pr-8 [scrollbar-gutter:stable]";
+
 /** Everything a lens needs from LibraryScreen — all node-based, and every
  *  node here carries a serverUdn/serverName stamp, so the screen's existing
  *  stamp-aware handlers work unchanged. */
@@ -210,6 +217,8 @@ export const PLAY_THESE_MAX = 50;
  *  then which copy it is, shown only when there is another copy; 0.13.0-rc.4: what "FLAC · 24/96"
  *  on one album was saying took working out). */
 export const COPY_BADGE_TIP = "There's another copy of this album";
+/** The same of an artist's (artistBadge). */
+export const ARTIST_BADGE_TIP = "Another library has this artist too";
 
 /**
  * WHICH COPY an album is among its copies on one server, for its chip (0.13.0-rc.4: the chip says

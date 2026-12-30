@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import { Disc3, RadioTower, X } from "lucide-react";
 import { playKey, playlistsInOrder, playlistTotalSecs, type ScreenLayout } from "@shared/model";
+import { playlistFaces } from "@shared/savedFaces";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -17,6 +18,7 @@ import { scrollToVisible } from "@/lib/scroll";
 import { cx, fmtDuration, fmtRelative } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
 import { useLitPresets } from "@/hooks/useLitPresets";
+import { usePresetArtKey } from "@/hooks/usePresetArtKey";
 import { useDisc, type Disc } from "@/hooks/useDisc";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { CARD_HOVER, CARD_TRANSITION } from "@/lib/cardHover";
@@ -247,6 +249,7 @@ export function QueueTab({
                 }
                 kind="track"
                 artUrl={md?.art_url ?? null}
+                fallbackArt={{ artist: md?.artist, album: md?.album }}
                 playing={playing}
                 duration={md?.duration ?? null}
                 onClick={play}
@@ -360,6 +363,7 @@ export function PresetsTab({
   // screen has always used, now shared.
   const lit = useLitPresets(items);
   const isPlaying = (id: number | null): boolean => id != null && lit.has(id);
+  const artKeyOf = usePresetArtKey();
 
   if (offline) return <OfflineTab icon={screenIcon("presets")} what="Presets" they="They live" />;
   if (items.length === 0) {
@@ -405,6 +409,7 @@ export function PresetsTab({
               title={p.name ?? `Preset ${p.id}`}
               kind="preset"
               artUrl={p.art_url ?? p.art_urls?.[0] ?? null}
+              artKey={artKeyOf(p)}
               playing={isPlaying(p.id)}
               onClick={recall(p.id as number)}
             />
@@ -449,7 +454,12 @@ export function PresetsTab({
                 presets — and the main grid has always drawn the radio mark for
                 every one of them. Guessing radio-vs-album here made a TV ARC
                 input a disc in this window and a radio in the other. */}
-            <MediaArt src={p.art_url ?? p.art_urls?.[0] ?? null} kind="preset" size="card" />
+            <MediaArt
+              src={p.art_url ?? p.art_urls?.[0] ?? null}
+              artKey={artKeyOf(p)}
+              kind="preset"
+              size="card"
+            />
           </div>
           {!compact && (
             <div
@@ -510,6 +520,7 @@ export function PlaylistsTab({
         // its length; constant through activation so the right edge never
         // reshapes with the state.
         const total = playlistTotalSecs(p);
+        const face = playlistFaces(p.items, 1).at(0);
         const runtime = total > 0 ? fmtDuration(total) : undefined;
         // Another playlist's run is in flight: starting a second would fight it
         // for the queue, and the door is closed at the preload anyway. Dim
@@ -553,7 +564,8 @@ export function PlaylistsTab({
             subtitle={progress}
             meta={runtime}
             kind="album"
-            artUrl={p.items.find((i) => i.artUrl)?.artUrl ?? null}
+            artUrl={face?.artUrl ?? null}
+            artKey={face ? playKey(face.title, face.artist, face.album) : null}
             // `tuning` is the row layer's own in-flight affordance (the spinner
             // before the title) — the same one a station shows while it tunes.
             tuning={!!mine}

@@ -34,7 +34,7 @@ import { MOD } from "@/lib/screens";
 import { isAlbumClass, isArtistClass, stripFurniture } from "@/lib/media";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ContainerCard, ContainerRow, TrackRow } from "@/components/library/LibraryCards";
-import { COPY_BADGE_TIP } from "@/components/library/lenses/lensShared";
+import { COPY_BADGE_TIP, LENS_PAGE } from "@/components/library/lenses/lensShared";
 import { Crumbs } from "@/components/library/Crumbs";
 import type { LandingTrack } from "@/components/library/landing";
 import { SortChip } from "@/components/controls/SortChip";
@@ -1269,16 +1269,17 @@ export function LibraryScreen(): React.JSX.Element {
         // Under the mask ArtImage looks ahead for its lazy pictures itself (S84).
         style={{ "--fade-top-clear": "12px", "--fade-top-solid": "24px" } as React.CSSProperties}
         className={cx(
-          // stable gutter: without it the scrollbar's appearance shifts every
-          // right-aligned control as listings shrink/grow (macOS always-on
-          // scrollbars)
-          "flex-1 px-8 [scrollbar-gutter:stable]",
+          "flex-1",
           // every lens scrolls its own column under its toolbar (the miller view's columns, the
           // tracks list, the albums grid since 2026-10-11) — the page must not; the artist page
           // is a page, and scrolls as one
           atRoot && lens != null && !searchMode && !artistPage
-            ? "pt-1 overflow-hidden min-h-0 pb-6"
+            ? cx(LENS_PAGE, "pt-1 overflow-hidden min-h-0 pb-6")
             : cx(
+                // stable gutter: without it the scrollbar's appearance shifts every
+                // right-aligned control as listings shrink/grow (macOS always-on
+                // scrollbars)
+                "px-8 [scrollbar-gutter:stable]",
                 "-mt-6 pt-7 scroll-pt-6 scroll-pb-8 fade-edges",
                 // the strip lies over the header's drag region (chrome/Chrome pageEdges)
                 "no-drag",

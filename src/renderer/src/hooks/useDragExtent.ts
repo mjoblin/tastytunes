@@ -14,7 +14,8 @@ const SNAP_RANGE = 12;
  * the extent puts one entry on the undo stack (2026-09-13, the user's ask
  * after the art grip): Cmd-Z saves the size the drag started from, one home
  * for the art, the panels and the drawer alike; no entry for a release that
- * landed where it began.
+ * landed where it began. A double-click puts the default back, one entry on the
+ * stack as well.
  */
 export function useDragExtent({
   saved,
@@ -24,9 +25,10 @@ export function useDragExtent({
   max,
   axis,
   grow,
+  fills = false,
   undoLabel,
 }: {
-  /** The persisted value. */
+  /** The persisted value; Infinity, all its room (`fills`). */
   saved: number;
   save(next: number): Promise<void>;
   /** The default, and the detent the drag snaps to. */
@@ -41,17 +43,21 @@ export function useDragExtent({
    *  (y, -1). */
   axis: "x" | "y";
   grow: 1 | -1;
+  /** Dragged to the end of its room it takes all of it from then on, as Infinity: the room can grow
+   *  and the size with it. */
+  fills?: boolean;
   /** The undo entry's label ("Resize Album Art"); none means no undo entry. */
   undoLabel?: string;
 }): {
   size: number;
   dragging: boolean;
-  /** Sitting on the detent. */
+  /** Sitting on the detent, or taking all its room. */
   snapped: boolean;
   handleProps: {
     onPointerDown(e: React.PointerEvent<HTMLDivElement>): void;
     onPointerMove(e: React.PointerEvent<HTMLDivElement>): void;
     onPointerUp(e: React.PointerEvent<HTMLDivElement>): void;
+    onDoubleClick(): void;
   };
 } {
   const [draft, setDraft] = useState<number | null>(null);
@@ -64,17 +70,33 @@ export function useDragExtent({
 
   const clampSnap = (v: number, most: number): number => {
     const clamped = Math.max(min, Math.min(most, v));
-    return Math.abs(clamped - detent) <= SNAP_RANGE ? detent : clamped;
+    const toDetent = Math.abs(clamped - detent);
+    const toEnd = fills ? most - clamped : Infinity;
+    // the nearer of the two, where the default comes close to filling the room
+    if (toDetent <= SNAP_RANGE && toDetent <= toEnd) return detent;
+    return toEnd <= SNAP_RANGE ? Infinity : clamped;
+  };
+  // the draft is held until the LAST save lands: an earlier one landing first would show its size
+  const saves = useRef(0);
+  const settle = (next: number, from: number): void => {
+    const mine = ++saves.current;
+    void save(next).then(() => {
+      if (mine === saves.current) setDraft(null);
+    });
+    if (undoLabel && next !== from) useStore.getState().pushUndo(undoLabel, () => save(from));
   };
   const at = (e: React.PointerEvent): number => (axis === "x" ? e.clientX : e.clientY);
 
   return {
     size,
     dragging,
-    snapped: size === detent,
+    snapped: size === detent || size === Infinity,
     handleProps: {
       onPointerDown: (e) => {
         e.preventDefault();
+        // the press is kept from moving the focus, so a text box holding it lets go here: Cmd-Z in
+        // one takes back typing (store.ts), and what was done last is this
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
         e.currentTarget.setPointerCapture(e.pointerId);
         // from the size it is drawn at: one saved in a wider window is held to this one's cap, and
         // the pointer had that difference to cross before the edge moved
@@ -99,9 +121,15 @@ export function useDragExtent({
         const from = start.current.saved;
         start.current = null;
         setDragging(false);
-        void save(latest.current).then(() => setDraft(null));
-        if (undoLabel && latest.current !== from)
-          useStore.getState().pushUndo(undoLabel, () => save(from));
+        // a press that has not moved has nothing to save: a double-click is two of them, and a save
+        // of the old size landing after the default's would show it again
+        if (draft != null) settle(latest.current, from);
+      },
+      onDoubleClick: () => {
+        const from = latest.current;
+        if (from === detent) return;
+        setDraft(detent);
+        settle(detent, from);
       },
     },
   };

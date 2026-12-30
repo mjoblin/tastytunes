@@ -160,8 +160,11 @@ export function AzRail({
 const REVEAL_PAD = 48;
 /** The rail's room at the grid's right edge, inside the scroller's padding. */
 const RAIL_ROOM = 24;
-/** The page's own side padding, which the scroller spans so a card's hover glow keeps it. */
+/** The page's own side padding, which the scroller spans so a card's hover glow keeps it; at the
+ *  right the page has its bar's width more, where the scroller's own bar stands (lensShared's
+ *  LENS_PAGE). */
 const PAGE_PAD = 32;
+const BAR = 10;
 
 export function ArtistCards({
   artists,
@@ -277,7 +280,8 @@ export function ArtistCards({
         className="h-full overflow-y-auto pb-2"
         style={{
           ...CARD_GRID_SCROLLER,
-          marginInline: -PAGE_PAD,
+          marginLeft: -PAGE_PAD,
+          marginRight: -(PAGE_PAD + BAR),
           paddingLeft: PAGE_PAD,
           paddingRight: PAGE_PAD + (letterStarts ? RAIL_ROOM : 0),
         }}

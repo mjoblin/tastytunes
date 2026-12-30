@@ -1548,6 +1548,21 @@ img {
    scene with nothing to draw stands in with the Sleeve's face, whose text the higher buttons met) */
 .display-page {
   --page-transport-lift: 0.75rem;
+  /* a finger resting on a cover brings up no menu to save it (display/longPress); a field keeps its own */
+  -webkit-touch-callout: none;
+}
+.display-page :is(input, textarea) {
+  -webkit-touch-callout: default;
+}
+/* two fingers never zoom the page: zoomed by accident it stayed so, its buttons off the screen, until
+   another pinch. Said for every element, since Safari starts over at each thing that scrolls, and in
+   the base layer, so a slider's own rule (touch-none) stands. A booklet's page opens on a pinch
+   instead (liner/ScanReader) */
+@layer base {
+  .display-page,
+  .display-page * {
+    touch-action: pan-x pan-y;
+  }
 }
 /* the page never scrolls as a whole: its root is fixed to the screen's edges (display/page) and
    the document's own scroller is held. In a browser's tab a pull at its top is never Safari's pull

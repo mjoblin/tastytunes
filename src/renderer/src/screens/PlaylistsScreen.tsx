@@ -45,6 +45,7 @@ import {
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
+import { useWidthRoot, WidthColumn, WidthRow } from "@/components/chrome/ScreenWidth";
 import { SortChip } from "@/components/controls/SortChip";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { RowAction } from "@/components/media/RowAction";
@@ -66,7 +67,7 @@ import { NameLine } from "@/components/media/NameLine";
 import { trackMenuItems } from "@/lib/mediaMenus";
 import { OrderHandle } from "@/components/controls/OrderHandle";
 import { ListKeysContext, useListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
-import { ArtImage } from "@/components/media/ArtImage";
+import { SavedArt } from "@/components/media/SavedArt";
 import { MediaArt } from "@/components/media/MediaArt";
 import { DurationCell } from "@/components/media/DurationCell";
 import { PresetPicker } from "@/components/library/LibraryMenus";
@@ -80,14 +81,15 @@ import {
   ScreenTitle,
   GAP_BETWEEN,
   GAP_WITHIN,
+  BAR_AT_EDGE,
 } from "@/components/chrome/Chrome";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
-import { artSrc } from "@/lib/artSrc";
 import { FACT_SEP, MONO_SEP } from "@/lib/mediaFacts";
 import { useQueueSourceActive } from "@/hooks/useQueueSourceActive";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { nameKey } from "@shared/keys";
+import { playlistFaces } from "@shared/savedFaces";
 
 /**
  * Stored playlists: the collection on the left, the selected playlist's tracks
@@ -102,6 +104,7 @@ export function PlaylistsScreen(): React.JSX.Element {
   // the performer the library knows for an entry saved from a compilation queue (display only)
   const performerOf = useSavedPerformer();
   const playlists = useStore((s) => s.playlists);
+  const widthRoot = useWidthRoot("playlists");
   const activation = useStore((s) => s.playlistActivation);
   const queue = useStore((s) => s.queue);
   /**
@@ -450,13 +453,13 @@ export function PlaylistsScreen(): React.JSX.Element {
             // window. The rail takes up to 280px, so a wide window can still
             // leave this column cramped — viewport breakpoints (sm:) answered
             // the wrong question and let the metadata strangle the title.
-            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+            <div {...widthRoot} className="flex-1 min-w-0 min-h-0 flex flex-col">
               {/* Two columns: the title AND the fact line share one right
                   boundary and can never run under the buttons — the same
                   text-cluster/actions anatomy every row follows. @container
                   sits on the LEFT COLUMN so the fact gates measure the space
                   the facts actually have, not the pane behind the buttons. */}
-              <div className="flex items-start gap-4 mb-3">
+              <WidthRow className="flex items-start gap-4 mb-3">
                 <div className="@container flex-1 min-w-0">
                   <div className="flex items-center min-h-8 mb-1 gap-2">
                     {renaming === selected.id ? (
@@ -572,10 +575,10 @@ export function PlaylistsScreen(): React.JSX.Element {
                   </div>
                   {confirmDelete.popover}
                 </div>
-              </div>
+              </WidthRow>
 
               {stillMissing.length > 0 && (
-                <div className="mb-2 text-[11.5px] text-dim">
+                <div className="max-w-(--screen-width) mb-2 text-[11.5px] text-dim">
                   Last played, {stillMissing.length} could not be found:{" "}
                   <span className="text-faint">{stillMissing.join(", ")}</span>
                 </div>
@@ -589,7 +592,7 @@ export function PlaylistsScreen(): React.JSX.Element {
                   trackKeys.container.ref(el);
                 }}
                 aria-label="Tracks"
-                className="@container flex-1 min-h-0 overflow-y-auto px-1.5 -mx-1.5 py-1 -my-1 divide-y divide-edge/50"
+                className={`flex-1 min-h-0 overflow-y-auto pl-1.5 -ml-1.5 py-1 -my-1 ${BAR_AT_EDGE}`}
               >
                 <ListKeysContext.Provider value={true}>
                   <DndContext
@@ -599,20 +602,22 @@ export function PlaylistsScreen(): React.JSX.Element {
                     onDragEnd={onDragEnd}
                   >
                     <SortableContext items={shownIds} strategy={verticalListSortingStrategy}>
-                      {shownTracks.map((item, i) => (
-                        <TrackRow
-                          key={shownIds[i]}
-                          id={shownIds[i]}
-                          listItem={trackKeys.item(i)}
-                          index={i}
-                          dr={drFor(item)}
-                          item={item}
-                          current={queuedId === selected.id && playingIndex === i}
-                          sourceActive={queueSourceActive}
-                          onRemove={() => removeFromPlaylist(selected, i)}
-                          onMenu={(e) => setTrackMenu({ item, index: i, ...menuAt(e) })}
-                        />
-                      ))}
+                      <WidthColumn of="playlists" className="@container divide-y divide-edge/50">
+                        {shownTracks.map((item, i) => (
+                          <TrackRow
+                            key={shownIds[i]}
+                            id={shownIds[i]}
+                            listItem={trackKeys.item(i)}
+                            index={i}
+                            dr={drFor(item)}
+                            item={item}
+                            current={queuedId === selected.id && playingIndex === i}
+                            sourceActive={queueSourceActive}
+                            onRemove={() => removeFromPlaylist(selected, i)}
+                            onMenu={(e) => setTrackMenu({ item, index: i, ...menuAt(e) })}
+                          />
+                        ))}
+                      </WidthColumn>
                     </SortableContext>
                   </DndContext>
                   {selected.items.length === 0 && (
@@ -648,28 +653,36 @@ const artistCount = (p: Playlist, performerOf: (i: PlaylistItem) => string | nul
   new Set(p.items.map((i) => nameKey(performerOf(i) ?? i.artist)).filter(Boolean)).size;
 
 /**
- * The first few covers, stacked. Playlists are far easier to recognise by their
- * art than by a line of text, and we already store artUrl per entry — so this
- * costs nothing but makes the collection scannable.
+ * The first few covers, stacked. Playlists are far easier to recognize by their
+ * art than by a line of text, and we already store artUrl per entry, so this
+ * costs nothing but makes the collection scannable. The icon stands in the first
+ * one's place where its cover isn't found.
  */
 function ArtStack({ playlist }: { playlist: Playlist }): React.JSX.Element {
-  const covers = [...new Set(playlist.items.map((i) => i.artUrl).filter(Boolean))].slice(0, 3);
-  if (covers.length === 0) {
+  const faces = playlistFaces(playlist.items, 3);
+  const icon = <ListOrdered size={14} className="text-faint" />;
+  if (faces.length === 0) {
     return (
       <div className="h-10 w-10 shrink-0 rounded bg-raised ring-1 ring-edge flex items-center justify-center">
-        <ListOrdered size={14} className="text-faint" />
+        {icon}
       </div>
     );
   }
   return (
-    <div className="relative h-10 w-10 shrink-0">
-      {covers.map((src, i) => (
+    <div data-playlist-stack className="relative h-10 w-10 shrink-0">
+      {faces.map((t, i) => (
         <div
-          key={src}
-          className="absolute h-8 w-8 rounded overflow-hidden ring-1 ring-edge2 bg-raised"
-          style={{ left: i * 4, top: i * 2, zIndex: covers.length - i }}
+          key={t.artUrl ?? playKey(t.title, t.artist, t.album)}
+          className="absolute h-8 w-8 rounded overflow-hidden ring-1 ring-edge2 bg-raised flex items-center justify-center"
+          style={{ left: i * 4, top: i * 2, zIndex: faces.length - i }}
         >
-          <ArtImage src={artSrc(src, 32)} fallback={<span />} />
+          <SavedArt
+            src={t.artUrl}
+            artKey={playKey(t.title, t.artist, t.album)}
+            px={32}
+            lazy
+            fallback={i === 0 ? icon : null}
+          />
         </div>
       ))}
     </div>

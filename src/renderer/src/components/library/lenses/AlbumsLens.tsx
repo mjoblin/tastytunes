@@ -34,6 +34,7 @@ import {
   formatOptionsOf,
   RECORD_SORTS,
   PLAY_THESE_MAX,
+  LENS_BAR_AT_EDGE,
 } from "./lensShared";
 import { useRowSelection } from "@/components/library/useRowSelection";
 import { useCardDetails } from "@/components/library/useCardDetails";
@@ -588,7 +589,7 @@ export function AlbumsLens({
           }}
           // pt-1 with its matching negative margin: room inside the scrollport for the playing
           // row's 2px ring above the first row (box-shadows clip at the padding box)
-          className="min-h-0 flex-1 overflow-y-auto px-8 -mx-8 pt-1 -mt-1 pb-2"
+          className={`min-h-0 flex-1 overflow-y-auto pl-8 -ml-8 pt-1 -mt-1 pb-2 ${LENS_BAR_AT_EDGE}`}
           style={CARD_GRID_SCROLLER}
         >
           <ListKeysContext.Provider value={true}>

@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Heart, Info } from "lucide-react";
 import { tt } from "@/api";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { version } from "../../../../package.json";
 import { useStore } from "@/store";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cx } from "@/lib/format";
-import { PrimaryButton, ScreenTitle } from "@/components/chrome/Chrome";
+import { BAR_AT_EDGE, PrimaryButton, ScreenTitle } from "@/components/chrome/Chrome";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { AppearanceSection } from "@/components/settings/AppearanceSection";
 import { BehaviorSection } from "@/components/settings/BehaviorSection";
@@ -99,8 +100,9 @@ export function SettingsScreen(): React.JSX.Element {
     { clear: clearSettingsJump },
   );
 
+  const widthRoot = useWidthRoot("settings");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <header className="drag-region flex items-center gap-4 px-8 pt-8 pb-4">
         <ScreenTitle>Settings</ScreenTitle>
         <span className="font-mono text-[11px] text-faint">saved automatically</span>
@@ -168,11 +170,15 @@ export function SettingsScreen(): React.JSX.Element {
 
         {/* keyed by tab so each tab keeps its own scroll position */}
         {/* p-px: the cards' 1px ring must not sit flush against the scrollport,
-            or it clips when the panel narrows to exactly max-w-2xl */}
-        <div key={tab} ref={panelRef} className="flex-1 min-w-0 overflow-y-auto p-px">
-          <div className="max-w-2xl space-y-8">
+            or it clips when the panel narrows to exactly the column's width */}
+        <div
+          key={tab}
+          ref={panelRef}
+          className={`flex-1 min-w-0 overflow-y-auto p-px ${BAR_AT_EDGE}`}
+        >
+          <WidthColumn of="settings" className="space-y-8">
             <Panel settings={settings} save={save} />
-          </div>
+          </WidthColumn>
         </div>
       </div>
     </div>

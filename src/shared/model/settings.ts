@@ -155,6 +155,29 @@ export function bookAfterSweep(
  */
 export const RECONNECT_GRACE_MS = 15_000;
 
+/** A screen's width: px, or as wide as the window, whatever that comes to. */
+export type ScreenWidth = number | "window";
+/** How wide each screen of rows or words starts in the window: as wide as reads well, or the window's
+ *  own. Each can be dragged to a width of its own (the screenWidths setting). */
+export const SCREEN_WIDTHS = {
+  linerNotes: 820,
+  radio: 672,
+  favorites: 672,
+  history: 672,
+  historyStats: 768,
+  search: 672,
+  settings: 672,
+  device: 672,
+  queue: "window",
+  playlists: "window",
+  presets: "window",
+} satisfies Record<string, ScreenWidth>;
+export type ScreenWidthKey = keyof typeof SCREEN_WIDTHS;
+
+/** The Liner Notes screen's tabs (0.18.0, a tab a subject): the artist, the album, the track
+ *  playing, and the Gallery. */
+export type LinerTab = "artist" | "album" | "track" | "gallery";
+
 export interface AppSettings {
   lastHost: string | null;
   /** Every streamer ever connected — see KnownDevice. */
@@ -616,10 +639,15 @@ export interface AppSettings {
   /** The Liner Notes band chart's rows (0.18.0): a row a member, or a row an instrument with its
    *  players in turn. */
   linerBandChartBy: "member" | "instrument";
+  /** The tab Liner Notes was left on (0.20.0), which it opens on when it is opened for nothing in
+   *  particular. A second screen keeps its own (display/pageSettings). */
+  linerTab: LinerTab;
   /** Last-selected Device-screen tab (tabs appear only on tone-capable streamers). */
   deviceTab: "streamer" | "sources" | "tone";
   /** Width (px) of the Now Playing drawers (lyrics/artist), drag-resizable. */
   panelWidth: number;
+  /** The width each screen was dragged to; none kept, SCREEN_WIDTHS'. */
+  screenWidths: Partial<Record<ScreenWidthKey, ScreenWidth>>;
   /** Remembered mini-player window position. */
   miniBounds: { x: number; y: number } | null;
   /** Remembered main-window bounds — reopened at this size/position. */
@@ -811,8 +839,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
   linerAlbumKinds: ["studio"],
   linerLyricsOpen: false,
   linerBandChartBy: "member",
+  linerTab: "track",
   deviceTab: "streamer",
   panelWidth: 400,
+  screenWidths: {},
   miniBounds: null,
   mainBounds: null,
   mainZoom: 1,

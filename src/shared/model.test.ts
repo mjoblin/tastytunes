@@ -41,7 +41,9 @@ import {
   queuedFavorite,
   performerLine,
   PLAY_STATS_RECENT,
+  playAlbum,
   playAlbumKey,
+  savedArtKey,
   playKey,
   resumeRun,
   resumeTarget,
@@ -646,6 +648,16 @@ describe("playAlbumKey: the part of a play's key its picture shares with its alb
   });
   it("keeps a title that holds the separator out of the album", () => {
     expect(playAlbumKey(playKey("A | B", "Band", "Record"))).toBe("band|record");
+  });
+  it("is a favorite album's own, as it is its tracks'", () => {
+    const of = { artist: "Band", title: "Record", album: null };
+    expect(playAlbum(savedArtKey({ kind: "album", ...of }))).toEqual({
+      artist: "band",
+      album: "record",
+    });
+    expect(savedArtKey({ kind: "track", ...of, title: "Song", album: "Record" })).toBe(
+      playKey("Song", "Band", "Record"),
+    );
   });
   it("names no album without an artist or an album", () => {
     expect(playAlbumKey(playKey("Song", "Band", null))).toBeNull();

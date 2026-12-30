@@ -116,6 +116,11 @@ export function FilterInput({
         onBlur={() => document.documentElement.classList.remove("filter-focused")}
         placeholder={placeholder}
         spellCheck={false}
+        // names as they were typed: a tablet's keyboard changed an artist's to an ordinary word, and
+        // its return key says what it does here
+        autoCorrect="off"
+        autoCapitalize="off"
+        enterKeyHint="search"
         // 128px of text (0.16.0-rc.8; 80 since 0.12.0 held ten characters, and two words like a
         // title scrolled): a word or two, not long strings, the count's slot beside it sized
         // separately, so a toolbar still fits most before it wraps

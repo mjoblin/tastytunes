@@ -99,10 +99,10 @@ export function useSearchResults(
   const [radio, setRadio] = useState<RadioAnswer | null>(() =>
     seed.current?.radio ? { of: q, stations: seed.current.radio } : null,
   );
-  // The query this mount was SEEDED for: its library and radio effects skip the
-  // fetch while q is still that query (the rows are already the answer; the
-  // radio lookup is a network call and showed as a fresh search on every
-  // return). A different query lifts the skip INSIDE the effects, never in a
+  // The query this mount was SEEDED for: its library effect skips the fetch while
+  // q is still that query (the rows are already the answer; radio's keeps its
+  // own, radioOf below, a network call that showed as a fresh search on every
+  // return). A different query lifts the skip INSIDE the effect, never in a
   // cleanup: StrictMode's simulated unmount runs every cleanup and re-runs
   // every effect, and a cleanup that nulled this ref made every history return
   // refetch under `npm run dev` while the built app was fine.
@@ -114,27 +114,28 @@ export function useSearchResults(
   const [radioPending, setRadioPending] = useState(false);
   const [radioFailed, setRadioFailed] = useState(false);
   const radioSeq = useRef(0);
+  // the words the stations held answer, asked here or kept from the last visit: asked once, they
+  // are never asked again while they stand, whatever the scope is narrowed to and back
+  const radioOf = useRef<string | null>(seed.current?.radio ? q : null);
   useEffect(() => {
     // Hidden means DON'T ASK. radio-browser is the only third party this screen
     // touches, and the app promises that a lookup you've turned off makes zero
     // requests — hiding the group while still querying every keystroke would
     // break that quietly. There is no separate "disable radio" setting; this
     // chip is it, and it persists for the session like the rest of the rail.
-    if (!radioDirectory || hidden.has("radio") || q.length < MIN_RADIO_CHARS) {
-      radioSeq.current++;
-      // the stations shown are gone, so the memory this mount was seeded from no longer answers:
-      // radio shown again asks again (0.16.0: a return narrowed and widened read 0 stations)
-      seed.current = null;
-      setRadio(null);
+    // What it already answered for these words is kept: its count stays on the rail.
+    const seq = ++radioSeq.current;
+    const off = !radioDirectory || q.length < MIN_RADIO_CHARS;
+    const answered = !off && radioOf.current === q;
+    if (answered || off || hidden.has("radio")) {
+      if (!answered) {
+        radioOf.current = null;
+        setRadio(null);
+      }
       setRadioPending(false);
       setRadioFailed(false);
       return;
     }
-    if (seededQuery.current != null && seededQuery.current !== q) seededQuery.current = null; // a different query lifts the skip
-    // seeded from memory: no lookup, no spinner, unless the memory never asked (radio was hidden,
-    // "+N more" narrowing for now, so its stations read 0 on the return until the query changed)
-    if (seededQuery.current === q && seed.current?.radio != null) return;
-    const seq = ++radioSeq.current;
     setRadioPending(true);
     setRadioFailed(false);
     const t = setTimeout(() => {
@@ -142,9 +143,11 @@ export function useSearchResults(
         try {
           const stations = await tt.radioSearch(q);
           if (seq !== radioSeq.current) return;
+          radioOf.current = q;
           setRadio({ of: q, stations });
         } catch {
           if (seq !== radioSeq.current) return;
+          radioOf.current = null;
           setRadio(null);
           setRadioFailed(true);
         } finally {
@@ -160,6 +163,7 @@ export function useSearchResults(
     tt.radioSearch(q).then(
       (stations) => {
         if (seq !== radioSeq.current) return;
+        radioOf.current = q;
         setRadio({ of: q, stations });
         setRadioFailed(false);
       },

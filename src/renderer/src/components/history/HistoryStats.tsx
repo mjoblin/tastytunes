@@ -2,9 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { BarChart3, ChevronLeft, ChevronRight, ImageDown } from "lucide-react";
 import { LISTEN_DEFINITION, eventsOfYears, yearsOldestFirst } from "@shared/model";
 import { useStore } from "@/store";
+import { useWidthRoot, WidthColumn, WidthRow } from "@/components/chrome/ScreenWidth";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { Segmented } from "@/components/controls/Segmented";
-import { Chip, HeaderChip } from "@/components/chrome/Chrome";
+import { BAR_AT_EDGE, Chip, HeaderChip } from "@/components/chrome/Chrome";
 import { tt } from "@/api";
 import { errorMessage } from "@shared/guards";
 import { renderStatsCard } from "@/lib/statsCard";
@@ -136,6 +137,7 @@ export function HistoryStats({
   const loadYear = useStore((s) => s.loadHistoryYear);
   const recordOn = useStore((s) => s.settings.listeningRecord);
   const scrollRef = useScrollMemory("history:stats");
+  const widthRoot = useWidthRoot("historyStats");
   const [unit, setUnitState] = useState<Unit>(statsMem.unit);
   const [back, setBackState] = useState(statsMem.back);
   const setUnit = (u: Unit): void => {
@@ -249,64 +251,71 @@ export function HistoryStats({
   const empty = stats.plays === 0 && total === 0;
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex items-center gap-2 pb-3 px-1 flex-wrap" data-history-stats-toolbar>
-        <Segmented<Unit>
-          value={unit}
-          onChange={setUnit}
-          options={(["week", "month", "year", "all"] as Unit[]).map((u) => ({
-            value: u,
-            label: UNIT_LABEL[u],
-          }))}
-        />
-        {unit !== "all" && inst && (
-          <div className="flex items-center gap-1.5" data-stats-stepper>
-            {/* the steppers' one look, a ringed disc as Info's and the Gallery's (0.18.0) */}
-            <HeaderChip
-              shape="full"
-              type="button"
-              data-stats-step="back"
-              aria-label={`The previous ${unit}`}
-              disabled={!canBack}
-              onClick={() => setBack(back + 1)}
-              className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
-            >
-              <ChevronLeft size={14} />
-            </HeaderChip>
-            <span
-              data-stats-instance
-              className="min-w-[7.5rem] text-center text-[12.5px] text-dim tabular-nums"
-            >
-              {instanceLabel(unit, inst, back, now)}
-            </span>
-            <HeaderChip
-              shape="full"
-              type="button"
-              data-stats-step="forward"
-              aria-label={`The next ${unit}`}
-              disabled={!canForward}
-              onClick={() => setBack(back - 1)}
-              className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
-            >
-              <ChevronRight size={14} />
-            </HeaderChip>
-          </div>
-        )}
-        {!allLoaded && <span className="microlabel motion-safe:animate-pulse">reading…</span>}
-        <Chip
-          data-stats-card
-          state={!empty && !cardBusy ? "idle" : "disabled"}
-          disabled={empty || cardBusy}
-          onClick={() => void saveCard()}
-          className="ml-auto gap-1.5"
-          title="Save this period as an image"
-        >
-          <ImageDown size={14} />
-          {cardBusy ? "Drawing…" : "Save image"}
-        </Chip>
+    <div className="h-full flex flex-col" {...widthRoot}>
+      {/* pl-1: the scroller's ring room under it */}
+      <div className="pl-1">
+        <WidthRow className="flex items-center gap-2 pb-3 flex-wrap" data-history-stats-toolbar>
+          <Segmented<Unit>
+            value={unit}
+            onChange={setUnit}
+            options={(["week", "month", "year", "all"] as Unit[]).map((u) => ({
+              value: u,
+              label: UNIT_LABEL[u],
+            }))}
+          />
+          {unit !== "all" && inst && (
+            <div className="flex items-center gap-1.5" data-stats-stepper>
+              {/* the steppers' one look, a ringed disc as Info's and the Gallery's (0.18.0) */}
+              <HeaderChip
+                shape="full"
+                type="button"
+                data-stats-step="back"
+                aria-label={`The previous ${unit}`}
+                disabled={!canBack}
+                onClick={() => setBack(back + 1)}
+                className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <ChevronLeft size={14} />
+              </HeaderChip>
+              <span
+                data-stats-instance
+                className="min-w-[7.5rem] text-center text-[12.5px] text-dim tabular-nums"
+              >
+                {instanceLabel(unit, inst, back, now)}
+              </span>
+              <HeaderChip
+                shape="full"
+                type="button"
+                data-stats-step="forward"
+                aria-label={`The next ${unit}`}
+                disabled={!canForward}
+                onClick={() => setBack(back - 1)}
+                className="h-8 w-8 flex items-center justify-center disabled:opacity-40 disabled:pointer-events-none"
+              >
+                <ChevronRight size={14} />
+              </HeaderChip>
+            </div>
+          )}
+          {!allLoaded && <span className="microlabel motion-safe:animate-pulse">reading…</span>}
+          <Chip
+            data-stats-card
+            state={!empty && !cardBusy ? "idle" : "disabled"}
+            disabled={empty || cardBusy}
+            onClick={() => void saveCard()}
+            className="ml-auto gap-1.5"
+            title="Save this period as an image"
+          >
+            <ImageDown size={14} />
+            {cardBusy ? "Drawing…" : "Save image"}
+          </Chip>
+        </WidthRow>
       </div>
-      <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-1 pb-8" data-history-stats>
-        <div className="max-w-3xl space-y-8">
+      <div
+        ref={scrollRef}
+        className={`flex-1 min-h-0 overflow-y-auto pl-1 pb-8 ${BAR_AT_EDGE}`}
+        data-history-stats
+      >
+        <WidthColumn of="historyStats" className="space-y-8">
           {empty ? (
             allLoaded && (
               <div className="text-[15px] text-faint pt-6 px-1">Nothing in this period.</div>
@@ -420,7 +429,7 @@ export function HistoryStats({
               <WeekGrid stats={stats} />
             </>
           )}
-        </div>
+        </WidthColumn>
       </div>
     </div>
   );

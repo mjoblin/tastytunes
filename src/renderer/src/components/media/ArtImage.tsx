@@ -5,7 +5,7 @@ import { usePictureTurn } from "@/hooks/usePictureTurn";
 import { useArtFallback } from "@/lib/artFallback";
 import { drawSrc } from "@/lib/artSrc";
 import { keepArt, shownBefore } from "@/lib/artKeep";
-import { ART_RETRY_MS, artRetriable, artRetryUrl } from "@/lib/artRetry";
+import { artRetriable, artRetryUrl, retriesOf } from "@/lib/artRetry";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 
 /**
@@ -141,6 +141,7 @@ export function ArtImage({
   standIn = false,
   portraitTop = false,
   onGiveUp,
+  elsewhere = fallbackArt != null || onGiveUp != null,
 }: {
   src: string | null | undefined;
   fallback: React.ReactNode;
@@ -163,7 +164,8 @@ export function ArtImage({
   /** The fallback stands in while a slow picture is on its way (0.18.0, Liner Notes' rows of
    *  covers, which the Cover Art Archive answers slowly): after SLOW_MS in view, as the shimmer,
    *  it shows in the picture's place, and the picture eases in over it when it lands. An empty
-   *  box read as a cover that would never come; the caller's box is positioned to hold it. */
+   *  box read as a cover that would never come. It stands in a box of its own, whatever the
+   *  caller's is: laid over one that didn't hold it, every one went to the middle of the screen. */
   standIn?: boolean;
   /** Crop a portrait picture from near its top rather than its middle (PORTRAIT_POSITION): an
    *  artist's photo. A square picture, every album cover, is drawn as before. */
@@ -171,6 +173,9 @@ export function ArtImage({
   /** Told when the picture at `src` has failed for good (after its retries), so a caller with
    *  another way to the picture can take it (MediaArt's library fallback). */
   onGiveUp?: () => void;
+  /** Whether it is looked for elsewhere once given up on, which it then is sooner (lib/artRetry's
+   *  retriesOf): with a fallbackArt or an onGiveUp, unless the caller says. */
+  elsewhere?: boolean;
 }): React.JSX.Element {
   const src = drawSrc(given);
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -251,7 +256,7 @@ export function ArtImage({
     imgRef,
   );
   if (!drawn || !shown) return <>{fallback}</>;
-  return (
+  const picture = (
     <>
       <img
         ref={imgRef}
@@ -289,12 +294,13 @@ export function ArtImage({
         }}
         onError={() => {
           turn.done();
-          if (base === src && artRetriable(base) && attempt < ART_RETRY_MS.length) {
+          const waits = retriesOf(elsewhere);
+          if (base === src && artRetriable(base) && attempt < waits.length) {
             if (timer.current) clearTimeout(timer.current);
             setRetry({ src: base, n: attempt, waiting: true });
             timer.current = setTimeout(
               () => setRetry({ src: base, n: attempt + 1, waiting: false }),
-              ART_RETRY_MS[attempt],
+              waits[attempt],
             );
             return;
           }
@@ -312,5 +318,10 @@ export function ArtImage({
         </span>
       )}
     </>
+  );
+  return standIn && fallback != null ? (
+    <span className="relative block h-full w-full">{picture}</span>
+  ) : (
+    picture
   );
 }

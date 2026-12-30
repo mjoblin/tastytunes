@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronRight, History, MoreHorizontal, Play, Trash2 } from "lucide-react";
 import { HISTORY_VIEWS } from "@/components/history/historyViews";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { playKey, recentMatchesPlayState, MAX_RECENTS, type RecentTrack } from "@shared/model";
 import { useStore } from "@/store";
 import { Eqbars } from "@/components/media/Eqbars";
@@ -27,7 +28,13 @@ import { CLEAR_RECENTS } from "@/lib/recents";
 import { buildBlocks, byDay, songText, type RecentBlock } from "@/lib/recentBlocks";
 import { useConfirmPopover } from "@/components/chrome/Confirm";
 import { FilterInput } from "@/components/controls/FilterInput";
-import { HeaderChip, listHeading, ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
+import {
+  BAR_AT_EDGE,
+  HeaderChip,
+  listHeading,
+  ScreenTitle,
+  GAP_BETWEEN,
+} from "@/components/chrome/Chrome";
 import { HistoryTimeline, filterEvents } from "@/components/history/HistoryTimeline";
 import { HistoryStats } from "@/components/history/HistoryStats";
 import { HistoryRediscover } from "@/components/history/HistoryRediscover";
@@ -189,8 +196,9 @@ export function HistoryScreen(): React.JSX.Element {
     });
   };
 
+  const widthRoot = useWidthRoot("history");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <header className={`drag-region flex items-center ${GAP_BETWEEN} px-8 pt-8 pb-4`}>
         <ScreenTitle>History</ScreenTitle>
         <div className="flex-1" />
@@ -321,64 +329,66 @@ export function HistoryScreen(): React.JSX.Element {
           ) : (
             <div
               ref={scrollRef}
-              className="flex-1 overflow-y-auto px-1" /* px-1: ring room at the scrollport's edges */
+              className={`flex-1 overflow-y-auto pl-1 ${BAR_AT_EDGE}`} /* pl-1: ring room at the scrollport's edge */
             >
               {/* FROM THE KEYBOARD (0.14.0): the list one Tab stop, up and down
                   through its sessions and tracks across the days, Enter opens or closes a
                   session as its click does, "." a track's More menu */}
-              <KeyedList
-                label="Recent"
-                count={recentLines}
-                onEnter={(_i, el) => el?.click()}
-                onMenu={(_i, el) => openMenuOn(el)}
-                className="max-w-2xl space-y-6"
-              >
-                {(item) => {
-                  let line = 0;
-                  return (
-                    <>
-                      {days.length === 0 && (
-                        <div className="text-[15px] text-faint pt-6 px-1">
-                          No matches for “{filter}”
-                        </div>
-                      )}
-                      {days.map((day) => (
-                        <div key={day.label}>
-                          <div className={listHeading("none")}>{day.label}</div>
-                          <div className="space-y-1 divide-y divide-edge/50">
-                            {day.blocks.map((block) =>
-                              grouped && block.session != null ? (
-                                <SessionRow
-                                  key={block.id}
-                                  item={item(line++)}
-                                  block={block}
-                                  now={now}
-                                  live={headIsLive && block === blocks[0]}
-                                  expanded={expanded.has(block.id)}
-                                  onToggle={() => toggleExpand(block.id)}
-                                />
-                              ) : (
-                                // Discrete track, or "All songs" mode: one row per entry.
-                                block.entries.map((entry, i) => (
-                                  <TrackRow
-                                    key={`${block.id}-${i}`}
-                                    item={item(line++)}
-                                    entry={entry}
-                                    now={now}
-                                    live={headIsLive && block === blocks[0] && i === 0}
-                                    hearted={heartedOf(entry)}
-                                    onMenu={openRowMenu}
-                                  />
-                                ))
-                              ),
-                            )}
+              <WidthColumn of="history">
+                <KeyedList
+                  label="Recent"
+                  count={recentLines}
+                  onEnter={(_i, el) => el?.click()}
+                  onMenu={(_i, el) => openMenuOn(el)}
+                  className="space-y-6"
+                >
+                  {(item) => {
+                    let line = 0;
+                    return (
+                      <>
+                        {days.length === 0 && (
+                          <div className="text-[15px] text-faint pt-6 px-1">
+                            No matches for “{filter}”
                           </div>
-                        </div>
-                      ))}
-                    </>
-                  );
-                }}
-              </KeyedList>
+                        )}
+                        {days.map((day) => (
+                          <div key={day.label}>
+                            <div className={listHeading("none")}>{day.label}</div>
+                            <div className="space-y-1 divide-y divide-edge/50">
+                              {day.blocks.map((block) =>
+                                grouped && block.session != null ? (
+                                  <SessionRow
+                                    key={block.id}
+                                    item={item(line++)}
+                                    block={block}
+                                    now={now}
+                                    live={headIsLive && block === blocks[0]}
+                                    expanded={expanded.has(block.id)}
+                                    onToggle={() => toggleExpand(block.id)}
+                                  />
+                                ) : (
+                                  // Discrete track, or "All songs" mode: one row per entry.
+                                  block.entries.map((entry, i) => (
+                                    <TrackRow
+                                      key={`${block.id}-${i}`}
+                                      item={item(line++)}
+                                      entry={entry}
+                                      now={now}
+                                      live={headIsLive && block === blocks[0] && i === 0}
+                                      hearted={heartedOf(entry)}
+                                      onMenu={openRowMenu}
+                                    />
+                                  ))
+                                ),
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    );
+                  }}
+                </KeyedList>
+              </WidthColumn>
               <div className="microlabel mt-6 px-1">
                 up to {MAX_RECENTS} entries{FACT_SEP}stored locally{FACT_SEP}clears on demand
               </div>

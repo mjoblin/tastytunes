@@ -10,10 +10,15 @@ vi.mock("@/api", () => ({
     albumArtHeld: (a: string, b: string) => held(a, b),
   },
 }));
-const { hearCover } = await import("./artFallback");
+const { DWELL_MS, hearCover } = await import("./artFallback");
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 10; i++) await Promise.resolve();
+};
+/** Long enough on screen to be looked up online. */
+const stay = async (): Promise<void> => {
+  await flush();
+  await vi.advanceTimersByTimeAsync(DWELL_MS);
 };
 
 describe("a missing cover looked up", () => {
@@ -29,7 +34,7 @@ describe("a missing cover looked up", () => {
       .mockResolvedValueOnce("data:image/png;base64,A");
     const heard: (string | null)[] = [];
     hearCover("A", "Unanswered once", null, (u) => heard.push(u));
-    await flush();
+    await stay();
     expect(heard).toEqual([]);
     await vi.advanceTimersByTimeAsync(NOTES_RETRY_MS[0]);
     expect(heard).toEqual(["data:image/png;base64,A"]);
@@ -38,7 +43,7 @@ describe("a missing cover looked up", () => {
   it("is asked for by the next to draw it once the first gave up", async () => {
     albumArt.mockResolvedValue(NOTES_UNANSWERED);
     const gone = hearCover("A", "Never answered", null, () => {});
-    await flush();
+    await stay();
     gone();
     expect(albumArt).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(NOTES_RETRY_MS[0]);
@@ -46,7 +51,7 @@ describe("a missing cover looked up", () => {
     albumArt.mockResolvedValue("data:image/png;base64,B");
     const heard: (string | null)[] = [];
     hearCover("A", "Never answered", null, (u) => heard.push(u));
-    await flush();
+    await stay();
     expect(heard).toEqual(["data:image/png;base64,B"]);
   });
 
@@ -54,7 +59,7 @@ describe("a missing cover looked up", () => {
     const ends: Array<() => void> = [];
     albumArt.mockImplementation(() => new Promise((r) => ends.push(() => r(null))));
     const gone = Array.from({ length: 12 }, (_, i) => hearCover("Slow", `${i}`, null, () => {}));
-    await flush();
+    await stay();
     held.mockResolvedValue("data:image/png;base64,C");
     const heard: (string | null)[] = [];
     hearCover("A", "In another library", null, (u) => heard.push(u));
@@ -70,16 +75,32 @@ describe("a missing cover looked up", () => {
     albumArt.mockResolvedValue(null);
     const heard: (string | null)[] = [];
     for (let i = 0; i < 3; i++) hearCover("A", "Has none", null, (u) => heard.push(u));
-    await flush();
+    await stay();
     hearCover("A", "Has none", null, (u) => heard.push(u));
     expect(heard).toEqual([null, null, null, null]);
     expect(albumArt).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing online for one that only passed by, and what the app has at once", async () => {
+    albumArt.mockResolvedValue("data:image/png;base64,D");
+    const passed = hearCover("A", "Scrolled past", null, () => {});
+    await flush();
+    await vi.advanceTimersByTimeAsync(DWELL_MS - 1);
+    passed();
+    await stay();
+    expect(albumArt).not.toHaveBeenCalled();
+    held.mockResolvedValue("data:image/png;base64,E");
+    const heard: (string | null)[] = [];
+    hearCover("A", "Held", null, (u) => heard.push(u));
+    await flush();
+    expect(heard).toEqual(["data:image/png;base64,E"]);
   });
 
   it("looks up every album of a full grid, and none that was scrolled past before its turn", async () => {
     const ends: Array<() => void> = [];
     albumArt.mockImplementation(() => new Promise((r) => ends.push(() => r(null))));
     const gone = Array.from({ length: 35 }, (_, i) => hearCover("Grid", `${i}`, null, () => {}));
+    await stay();
     gone.slice(20).forEach((leave) => leave());
     for (let i = 0; i < 40; i++) {
       ends.splice(0).forEach((end) => end());

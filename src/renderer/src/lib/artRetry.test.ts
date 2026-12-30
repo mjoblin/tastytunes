@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artRetriable, artRetryUrl } from "./artRetry";
+import { ART_RETRY_MS, artRetriable, artRetryUrl, retriesOf } from "./artRetry";
 
 describe("a picture that fails is asked for again", () => {
   it("retries a server's picture and the display page's own", () => {
@@ -29,5 +29,12 @@ describe("a picture that fails is asked for again", () => {
     );
     expect(artRetryUrl("http://h/a.jpg?size=200", 2)).toBe("http://h/a.jpg?size=200&tt_retry=2");
     expect(artRetryUrl("data:image/png;base64,AAAA", 1)).toBe("data:image/png;base64,AAAA");
+  });
+});
+
+describe("how long a failed picture is waited for", () => {
+  it("is every wait with nowhere else to look, and not the late one with somewhere", () => {
+    expect(retriesOf(false)).toEqual(ART_RETRY_MS);
+    expect(retriesOf(true)).toEqual(ART_RETRY_MS.slice(0, 2));
   });
 });

@@ -10,6 +10,7 @@ import { useHeight, useWidth } from "@/hooks/useWidth";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useSeekHere } from "@/lib/pageSeek";
 import { scrollToVisible } from "@/lib/scroll";
+import { Gliding, useWaited } from "./Arriving";
 import { MoreLine } from "./MoreLine";
 import type { LinerSubject } from "./useLinerSubject";
 import { LINE_PX, SHOWN, VERSE_GAP, WINDOW_PX, lyricWindow } from "./lyricWindow";
@@ -41,6 +42,7 @@ export function TrackLyrics({ subject }: { subject: LinerSubject }): React.JSX.E
 /** The playing track's. */
 function Following(): React.JSX.Element | null {
   const { status, result, synced, currentIndex } = useLyrics();
+  if (status === "loading") return <OnTheirWay />;
   if (status !== "ready" || !result) return null;
   return <Lyrics result={result} synced={synced} sung={currentIndex} live />;
 }
@@ -54,9 +56,36 @@ function Standing({ subject }: { subject: LinerSubject }): React.JSX.Element | n
     album,
     duration,
   });
+  if (status === "loading") return <OnTheirWay />;
   if (status !== "ready" || !result) return null;
   return <Lyrics result={result} synced={synced} sung={-1} live={false} />;
 }
+
+/** Their place while they are asked for, as tall as they stand folded, so the credits under them
+ *  don't move down the page as they land; past a moment its heading and the gliding line say what
+ *  it is for (Arriving). */
+function OnTheirWay(): React.JSX.Element {
+  const shown = useWaited();
+  return (
+    <section
+      className={cx(SECTION, shown ? "liner-arrive" : "invisible")}
+      aria-busy
+      data-liner-asking="Lyrics"
+    >
+      <Heading />
+      <div style={{ height: WINDOW_PX }}>
+        <Gliding />
+      </div>
+      <div className="invisible flex" aria-hidden>
+        <MoreLine open={false} onToggle={() => {}} more={SHOW_ALL} />
+      </div>
+    </section>
+  );
+}
+
+const SECTION = "flex flex-col gap-1 pt-4";
+const SHOW_ALL = "Show all lyrics";
+const Heading = (): React.JSX.Element => <div className="microlabel text-dim pb-1">Lyrics</div>;
 
 function Lyrics({
   result,
@@ -149,10 +178,10 @@ function Lyrics({
   return (
     <section
       ref={section}
-      className="flex flex-col gap-1 pt-4"
+      className={cx(SECTION, "liner-arrives")}
       data-liner-lyrics={windowed ? "window" : "whole"}
     >
-      <div className="microlabel text-dim pb-1">Lyrics</div>
+      <Heading />
       {live && !timed && (
         <div className="text-[11.5px] text-faint pb-1" data-no-timing-note>
           {NO_TIMING}
@@ -203,7 +232,7 @@ function Lyrics({
             closing.current = open;
             void saveSettings({ linerLyricsOpen: !open });
           }}
-          more="Show all lyrics"
+          more={SHOW_ALL}
           data-lyrics-more
         />
       )}

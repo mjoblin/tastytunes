@@ -16,6 +16,11 @@ import { isUnanswered, NOTES_UNANSWERED } from "@shared/model";
  */
 const memo = new Lru<string, string | null>(500);
 
+/** How long a picture stays before it is looked up online: a flick through a long list asks for
+ *  nothing, and stopping on ten rows asks for ten. MusicBrainz is asked once a second, and every row
+ *  that merely passed was in its line. */
+export const DWELL_MS = 500;
+
 /** One album's ask, and every picture waiting on it. */
 interface Ask {
   heard: Set<(url: string | null) => void>;
@@ -68,7 +73,13 @@ function begin(key: string, artist: string, album: string, failed: string | null
   };
   // what the app has already waits for no turn: another library's, or one looked up before
   void answered((...a) => tt.albumArtHeld(...a)).then((yes) => {
-    if (!yes) online(0);
+    if (yes) return;
+    const dwell = setTimeout(() => online(0), DWELL_MS);
+    ask.leave = () => {
+      clearTimeout(dwell);
+      asks.delete(key);
+    };
+    if (ask.heard.size === 0) ask.leave();
   });
   return ask;
 }

@@ -13,6 +13,7 @@ import { useInListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
 import { cx } from "@/lib/format";
 import { MONO_SEP } from "@/lib/mediaFacts";
 import { ArtImage } from "@/components/media/ArtImage";
+import { SavedArt } from "@/components/media/SavedArt";
 import { cardChip } from "@/components/chrome/Chrome";
 import { artSrc } from "@/lib/artSrc";
 import { CARD_HOVER, CARD_MOTION } from "@/lib/cardHover";
@@ -75,6 +76,7 @@ function PresetNameEdit({
 /** Row view of a preset — mirrors the queue row's anatomy. */
 export function PresetRow({
   preset,
+  artKey,
   playing,
   dead,
   onRepaired,
@@ -88,6 +90,8 @@ export function PresetRow({
   /** In the keyed list (hooks/useListKeys, 0.14.0): the item's id and index. */
   listItem?: ListItemAttrs;
   preset: PresetItem;
+  /** What its cover is looked for by where that is gone (hooks/usePresetArtKey). */
+  artKey: string | null;
   playing: boolean;
   /** Recall was accepted and then silently ignored — see RepairChip. */
   dead?: boolean;
@@ -148,8 +152,10 @@ export function PresetRow({
       </OrderHandle>
 
       <div className="h-10 w-10 rounded overflow-hidden ring-1 ring-edge bg-raised flex items-center justify-center">
-        <ArtImage
-          src={artSrc(preset.art_url, 40)}
+        <SavedArt
+          src={preset.art_url}
+          artKey={artKey}
+          px={40}
           lazy
           fallback={<PresetGlyph size={16} className="text-faint" />}
         />
@@ -217,6 +223,7 @@ export function PresetRow({
 
 export function PresetCard({
   preset,
+  artKey,
   playing,
   dead,
   onRepaired,
@@ -230,6 +237,8 @@ export function PresetCard({
   /** In the keyed list (hooks/useListKeys, 0.14.0): the item's id and index. */
   listItem?: ListItemAttrs;
   preset: PresetItem;
+  /** What its cover is looked for by where that is gone (hooks/usePresetArtKey). */
+  artKey: string | null;
   playing: boolean;
   /** Recall was accepted and then silently ignored — see RepairChip. */
   dead?: boolean;
@@ -306,8 +315,10 @@ export function PresetCard({
                 ))}
               </div>
             ) : (
-              <ArtImage
-                src={artSrc(preset.art_url, 240)}
+              <SavedArt
+                src={preset.art_url}
+                artKey={artKey}
+                px={240}
                 lazy
                 fallback={
                   <PresetGlyph size={34} strokeWidth={CARD_GLYPH_STROKE} className="text-faint" />

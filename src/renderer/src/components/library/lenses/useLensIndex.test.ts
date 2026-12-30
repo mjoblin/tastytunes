@@ -127,6 +127,22 @@ describe("lensIndexOf", () => {
     expect(ix.trackCopyBadge(two[1].tracks[0], { libraryShown: true })).toBeUndefined();
   });
 
+  it("names an artist's library only where another has them too", () => {
+    const artist = (title: string, udn: string, serverName: string) => ({
+      ...node({ id: `ar-${title}-${udn}`, title, upnpClass: "object.container.person" }),
+      serverUdn: udn,
+      serverName,
+    });
+    const [a, b] = [artist("The Cure", "s1", "One"), artist("the cure", "s2", "Two")];
+    const alone = artist("Can", "s2", "Two");
+    const both: MediaIndexPools[] = [
+      { udn: "s1", serverName: "One", albums: [], artists: [a], tracks: [] },
+      { udn: "s2", serverName: "Two", albums: [], artists: [b, alone], tracks: [] },
+    ];
+    const ix = lensIndexOf(both);
+    expect([a, b, alone].map((x) => ix.artistBadge(x))).toEqual(["One", "Two", undefined]);
+  });
+
   it("makes every performer an artist, never the packed string", () => {
     const names = lensIndexOf(pools).artists.map((a) => a.name);
     expect(names).toContain("Guest Singer");

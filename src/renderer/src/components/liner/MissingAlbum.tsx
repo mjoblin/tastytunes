@@ -5,13 +5,12 @@ import { fmtTime } from "@/lib/format";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
-import { VersionsList } from "./AlbumVersions";
 
 /**
  * AN ALBUM THE LIBRARY DOESN'T HAVE (0.18.0, Liner Notes: a cover of the artist's missing albums
  * opens its page): what MusicBrainz lists of it, asked once by its release group (the shelf's own
  * id) for the whole page (useMissingAlbum, in Liner Notes' Pages): the head's line and booklet,
- * the credits and places, and here its tracks and versions. Nothing to play, measure or count:
+ * the credits, places and versions, and here its tracks. Nothing to play, measure or count:
  * those are a copy's. undefined while asked, null when there is nothing to ask or nothing came.
  */
 export function useMissingAlbum(
@@ -24,7 +23,7 @@ export function useMissingAlbum(
   );
 }
 
-/** Its tracks, then its versions. */
+/** Its tracks, or where they will be. */
 export function MissingAlbum({
   found,
 }: {
@@ -32,12 +31,7 @@ export function MissingAlbum({
 }): React.JSX.Element | null {
   if (found === undefined) return <Asking label="Tracks" />;
   if (!found) return null;
-  return (
-    <>
-      <MissingTracks tracks={found.tracks} />
-      <VersionsList versions={found.versions} />
-    </>
-  );
+  return <MissingTracks tracks={found.tracks} />;
 }
 
 /** Its tracks, by disc where there are several: the number, the title, the length. */

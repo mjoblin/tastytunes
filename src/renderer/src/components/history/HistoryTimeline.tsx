@@ -12,6 +12,7 @@ import {
 } from "@shared/model";
 import { listed } from "@shared/listed";
 import { useStore } from "@/store";
+import { WidthColumn } from "@/components/chrome/ScreenWidth";
 import { Chip } from "@/components/chrome/Chrome";
 import { narrowToStreamer } from "@/lib/historyStreamers";
 import { EmptyState } from "@/components/chrome/EmptyState";
@@ -25,7 +26,7 @@ import { useIndexPools } from "@/hooks/useIndexPools";
 import { useOneShotAsk } from "@/hooks/useOneShotAsk";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { useWindowedList } from "@/hooks/useWindowedList";
-import { useArtByKeys } from "@/lib/artByKey";
+import { libraryHasNoArt, useArtByKeys } from "@/lib/artByKey";
 import { fromPlayEvent, refToFavorite, refToPlaylistItem, type MediaRef } from "@/lib/mediaRef";
 import { isFavorited, toggleFavorite } from "@/lib/favorites";
 import { RowHeart } from "@/components/media/RowHeart";
@@ -556,6 +557,14 @@ export function HistoryTimeline({
     const k = playKey(e.title, e.artist, e.album);
     return artByKey[k] ?? recentArt.get(k) ?? null;
   };
+  // a play with no picture here has its album's looked for, once the library has said it has none
+  const coverOf = (
+    e: ListeningEvent,
+  ): { artist: string | null; album: string | null } | undefined =>
+    (e.kind === "play" || e.kind === "external") &&
+    (artOf(e) != null || libraryHasNoArt(playKey(e.title, e.artist, e.album)))
+      ? { artist: e.artist, album: e.album }
+      : undefined;
 
   const [rowMenu, setRowMenu] = useState<{
     title: string;
@@ -680,166 +689,172 @@ export function HistoryTimeline({
           Listens only
         </Chip>
       </div>
-      <div className="flex-1 min-h-0 flex gap-3">
-        {/* overflow-hidden: the pushed-away header is clipped at the list's top
-            edge, as a scroll container clips its own sticky header — without it
-            the header rose over the toolbar */}
-        <div className="relative flex-1 min-w-0 min-h-0 overflow-hidden">
-          {/* the sticky day header (see the effect above): the same face as a
+      {/* overflow-hidden: the pushed-away header is clipped at the list's top
+          edge, as a scroll container clips its own sticky header — without it
+          the header rose over the toolbar. Out to the window's edge, the list's bar there
+          and the month rail over the list's right padding */}
+      <div className="relative flex-1 min-h-0 overflow-hidden -mr-8">
+        {/* the sticky day header (see the effect above): the same face as a
               day header in the list, on the bare ground; the scroller's fade-top
               dissolves the rows before they reach it */}
-          <div
-            ref={overlayRef}
-            data-history-floating-day
-            hidden={overlayDay == null}
-            className="pointer-events-none absolute inset-x-1 top-0 z-10 flex items-center gap-3 px-1 pt-1 pb-2"
-          >
-            <span className="microlabel microlabel-strong">
-              {overlayDay != null ? dayLabel(overlayDay, now) : ""}
-            </span>
-            <span aria-hidden className="flex-1 border-t border-edge/60" />
-          </div>
-          {/* fade-top only while a day is held: at rest the first header must
+        <div
+          ref={overlayRef}
+          data-history-floating-day
+          hidden={overlayDay == null}
+          // as wide as the days in the list: past its padding and its bar
+          className={cx(
+            "pointer-events-none absolute left-1 top-0 z-10 flex max-w-(--screen-width) items-center gap-3 px-1 pt-1 pb-2",
+            rail.length > 0 ? "right-[106px]" : "right-[42px]",
+          )}
+        >
+          <span className="microlabel microlabel-strong">
+            {overlayDay != null ? dayLabel(overlayDay, now) : ""}
+          </span>
+          <span aria-hidden className="flex-1 border-t border-edge/60" />
+        </div>
+        {/* fade-top only while a day is held: at rest the first header must
               not dissolve; scrolled, the rows dissolve before they reach the label */}
-          <div
-            {...keys.container}
-            ref={(el) => {
-              attachScroller(el);
-              keys.container.ref(el);
-            }}
-            aria-label="Timeline"
-            className={cx("h-full overflow-y-auto px-1", overlayDay != null && "fade-top")}
-            data-history-timeline
-          >
-            <ListKeysContext.Provider value={true}>
-              <div className="max-w-2xl">
-                {items.length === 0 && years != null && (newest == null || loaded[newest]) && (
-                  <div className="text-[15px] text-faint pt-6 px-1">
-                    {narrowed ? "Nothing matches these filters" : "Nothing this year yet"}
-                  </div>
-                )}
-                {win.padTop > 0 && <div data-win-spacer="top" style={{ height: win.padTop }} />}
-                {slice.map((it, i) => {
-                  const index = win.first + i;
-                  if (it.kind === "month") {
-                    const d = new Date(it.month);
-                    const thisYear = d.getFullYear() === new Date(now).getFullYear();
-                    return (
-                      <div
-                        key={it.key}
-                        data-win-kind="month"
-                        data-win-index={index}
-                        data-history-month-divider
-                        className="flex items-baseline gap-3 px-1 pt-6 pb-1 first:pt-1"
-                      >
-                        <span className="shrink-0 font-display text-[15px] text-ink">
-                          {d.toLocaleDateString(undefined, {
-                            month: "long",
-                            ...(thisYear ? {} : { year: "numeric" }),
-                          })}
-                        </span>
-                        {it.line && (
-                          <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">
-                            {it.line}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  }
-                  if (it.kind === "day")
-                    return (
-                      <div
-                        key={it.key}
-                        data-win-kind="day"
-                        data-win-index={index}
-                        className="flex items-center gap-3 pt-5 pb-2 px-1 first:pt-1"
-                      >
-                        <span className="microlabel microlabel-strong">
-                          {dayLabel(it.day, now)}
-                        </span>
-                        {/* a hairline to the edge: the day boundary reads at a
-                          glance, at no cost in height */}
-                        <span aria-hidden className="flex-1 border-t border-edge/60" />
-                      </div>
-                    );
-                  if (it.kind === "session") {
-                    const s = it.session;
-                    return (
-                      <button
-                        key={it.key}
-                        {...lineItem(index)}
-                        tabIndex={-1}
-                        type="button"
-                        data-win-kind="session"
-                        data-win-index={index}
-                        data-history-session
-                        data-open={it.open ? "true" : "false"}
-                        onClick={() => toggle(it.key)}
-                        className="w-full flex items-baseline gap-3 px-1 pt-2 pb-1.5 text-left rounded-lg transition-colors hover:bg-veil"
-                      >
-                        <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink">
-                          {fmtClock(s.startAt)}
-                        </span>
-                        <span className="min-w-0 flex-1 truncate text-[12.5px] text-dim">
-                          {sessionSummary(s)}
-                        </span>
-                        <span className="shrink-0 text-[11px] text-faint tabular-nums">
-                          {fmtDuration((s.endAt - s.startAt) / 1000)}
-                        </span>
-                        <ChevronRight
-                          size={14}
-                          className={cx(
-                            "shrink-0 self-center text-faint transition-transform",
-                            it.open && "rotate-90",
-                          )}
-                        />
-                      </button>
-                    );
-                  }
-                  const flashed = flash != null && it.event.at === flash;
+        <div
+          {...keys.container}
+          ref={(el) => {
+            attachScroller(el);
+            keys.container.ref(el);
+          }}
+          aria-label="Timeline"
+          className={cx(
+            "h-full overflow-y-auto pl-1",
+            rail.length > 0 ? "pr-24" : "pr-8",
+            overlayDay != null && "fade-top",
+          )}
+          data-history-timeline
+        >
+          <ListKeysContext.Provider value={true}>
+            <WidthColumn of="history">
+              {items.length === 0 && years != null && (newest == null || loaded[newest]) && (
+                <div className="text-[15px] text-faint pt-6 px-1">
+                  {narrowed ? "Nothing matches these filters" : "Nothing this year yet"}
+                </div>
+              )}
+              {win.padTop > 0 && <div data-win-spacer="top" style={{ height: win.padTop }} />}
+              {slice.map((it, i) => {
+                const index = win.first + i;
+                if (it.kind === "month") {
+                  const d = new Date(it.month);
+                  const thisYear = d.getFullYear() === new Date(now).getFullYear();
                   return (
                     <div
                       key={it.key}
-                      data-win-kind="play"
+                      data-win-kind="month"
                       data-win-index={index}
-                      data-history-flash={flashed ? "true" : undefined}
-                      className={cx("pb-1", flashed && "rounded-xl ring-2 ring-accent/60")}
+                      data-history-month-divider
+                      className="flex items-baseline gap-3 px-1 pt-6 pb-1 first:pt-1"
                     >
-                      <EventRow
-                        item={lineItem(index)}
-                        event={it.event}
-                        artUrl={artOf(it.event)}
-                        onMenu={openRowMenu}
-                      />
+                      <span className="shrink-0 font-display text-[15px] text-ink">
+                        {d.toLocaleDateString(undefined, {
+                          month: "long",
+                          ...(thisYear ? {} : { year: "numeric" }),
+                        })}
+                      </span>
+                      {it.line && (
+                        <span className="min-w-0 flex-1 truncate text-[11.5px] text-faint">
+                          {it.line}
+                        </span>
+                      )}
                     </div>
                   );
-                })}
-                {win.padBottom > 0 && (
-                  <div data-win-spacer="bottom" style={{ height: win.padBottom }} />
-                )}
-                <div className="flex items-center gap-4 pt-5 pb-8 px-1">
-                  <span className="microlabel">
-                    {total > 0
-                      ? `${fmtCount(total)} ${total === 1 ? "line" : "lines"}${FACT_SEP}${loadedYears.length === 1 ? String(loadedYears[0]) : `${loadedYears[loadedYears.length - 1]} to ${loadedYears[0]}`}`
-                      : "…"}
-                  </span>
-                  {nextEarlier != null && (
-                    <button
-                      onClick={() => void loadYear(nextEarlier)}
-                      data-history-earlier
-                      className="text-[12px] text-dim hover:text-ink underline-offset-2 hover:underline transition-colors"
+                }
+                if (it.kind === "day")
+                  return (
+                    <div
+                      key={it.key}
+                      data-win-kind="day"
+                      data-win-index={index}
+                      className="flex items-center gap-3 pt-5 pb-2 px-1 first:pt-1"
                     >
-                      Show {nextEarlier}
+                      <span className="microlabel microlabel-strong">{dayLabel(it.day, now)}</span>
+                      {/* a hairline to the edge: the day boundary reads at a
+                          glance, at no cost in height */}
+                      <span aria-hidden className="flex-1 border-t border-edge/60" />
+                    </div>
+                  );
+                if (it.kind === "session") {
+                  const s = it.session;
+                  return (
+                    <button
+                      key={it.key}
+                      {...lineItem(index)}
+                      tabIndex={-1}
+                      type="button"
+                      data-win-kind="session"
+                      data-win-index={index}
+                      data-history-session
+                      data-open={it.open ? "true" : "false"}
+                      onClick={() => toggle(it.key)}
+                      className="w-full flex items-baseline gap-3 px-1 pt-2 pb-1.5 text-left rounded-lg transition-colors hover:bg-veil"
+                    >
+                      <span className="shrink-0 font-mono text-[11.5px] tabular-nums text-ink">
+                        {fmtClock(s.startAt)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[12.5px] text-dim">
+                        {sessionSummary(s)}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-faint tabular-nums">
+                        {fmtDuration((s.endAt - s.startAt) / 1000)}
+                      </span>
+                      <ChevronRight
+                        size={14}
+                        className={cx(
+                          "shrink-0 self-center text-faint transition-transform",
+                          it.open && "rotate-90",
+                        )}
+                      />
                     </button>
-                  )}
-                </div>
+                  );
+                }
+                const flashed = flash != null && it.event.at === flash;
+                return (
+                  <div
+                    key={it.key}
+                    data-win-kind="play"
+                    data-win-index={index}
+                    data-history-flash={flashed ? "true" : undefined}
+                    className={cx("pb-1", flashed && "rounded-xl ring-2 ring-accent/60")}
+                  >
+                    <EventRow
+                      item={lineItem(index)}
+                      event={it.event}
+                      artUrl={artOf(it.event)}
+                      fallbackArt={coverOf(it.event)}
+                      onMenu={openRowMenu}
+                    />
+                  </div>
+                );
+              })}
+              {win.padBottom > 0 && (
+                <div data-win-spacer="bottom" style={{ height: win.padBottom }} />
+              )}
+              <div className="flex items-center gap-4 pt-5 pb-8 px-1">
+                <span className="microlabel">
+                  {total > 0
+                    ? `${fmtCount(total)} ${total === 1 ? "line" : "lines"}${FACT_SEP}${loadedYears.length === 1 ? String(loadedYears[0]) : `${loadedYears[loadedYears.length - 1]} to ${loadedYears[0]}`}`
+                    : "…"}
+                </span>
+                {nextEarlier != null && (
+                  <button
+                    onClick={() => void loadYear(nextEarlier)}
+                    data-history-earlier
+                    className="text-[12px] text-dim hover:text-ink underline-offset-2 hover:underline transition-colors"
+                  >
+                    Show {nextEarlier}
+                  </button>
+                )}
               </div>
-            </ListKeysContext.Provider>
-          </div>
+            </WidthColumn>
+          </ListKeysContext.Provider>
         </div>
         {/* the month rail: years as headings, months as landings */}
         {rail.length > 0 && (
-          <nav className="w-12 shrink-0 overflow-y-auto pt-1" data-history-months>
+          <nav className="absolute inset-y-0 right-8 w-12 overflow-y-auto pt-1" data-history-months>
             {rail.map((y) => (
               <div key={y.year} className="mb-2">
                 <div className="microlabel px-1 pb-1">{y.year}</div>
@@ -880,6 +895,7 @@ export function HistoryTimeline({
 function EventRow({
   event: e,
   artUrl,
+  fallbackArt,
   onMenu,
   item,
 }: {
@@ -887,6 +903,8 @@ function EventRow({
   item?: ListItemAttrs;
   event: ListeningEvent;
   artUrl: string | null;
+  /** The play's album, for a picture its own is missing (coverOf). */
+  fallbackArt?: { artist: string | null; album: string | null };
   onMenu(ev: ListeningPlayEvent, e: React.MouseEvent): void;
 }): React.JSX.Element {
   if (e.kind === "play") {
@@ -906,6 +924,7 @@ function EventRow({
         subtitle={<NameLine artist={e.artist} album={e.album} ref={ref} />}
         kind="track"
         artUrl={artUrl}
+        fallbackArt={fallbackArt}
         meta={<Meta at={e.at} detail={heard} faded={!listen} />}
         onContextMenu={(ev) => onMenu(e, ev)}
         actions={
@@ -955,6 +974,7 @@ function EventRow({
       subtitle={<NameLine artist={e.artist} album={e.album} />}
       kind="track"
       artUrl={artUrl}
+      fallbackArt={fallbackArt}
       meta={<Meta at={e.at} detail={e.source ?? "another source"} faded />}
     />
   );

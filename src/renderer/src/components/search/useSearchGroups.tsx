@@ -4,7 +4,7 @@
 import { useMemo } from "react";
 import { MoreHorizontal, Play } from "lucide-react";
 import type { Favorite, MediaItemAction, MediaNode, Playlist, RadioStation } from "@shared/model";
-import { favoriteKey, NOT_IN_LIBRARY, performerLine } from "@shared/model";
+import { favoriteKey, NOT_IN_LIBRARY, performerLine, savedArtKey } from "@shared/model";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import type { PresetItem } from "@shared/smoip";
 import { nameKey } from "@shared/keys";
@@ -20,6 +20,10 @@ import { activatePlaylist } from "@/lib/playlists";
 import { fromNode, refToFavorite, type MediaRef } from "@/lib/mediaRef";
 import { playingStationName, stationMenuItems } from "@/lib/radio";
 import { useFavoritesOutside } from "@/hooks/useFavoritesOutside";
+import { useIndexPools } from "@/hooks/useIndexPools";
+import { CardBadge } from "@/components/library/LibraryCards";
+import { ARTIST_BADGE_TIP, COPY_BADGE_TIP } from "@/components/library/lenses/lensShared";
+import { lensIndexOf } from "@/components/library/lenses/useLensIndex";
 import { useStationTuning } from "@/hooks/useStationTuning";
 import { useLitPresets } from "@/hooks/useLitPresets";
 import { menuAt } from "@/lib/menuAt";
@@ -78,6 +82,22 @@ export function useSearchGroups({
     return fav != null && isFavorited(fav, favorites);
   };
 
+  // WHICH COPY A RESULT IS, by the Library's one rule: the chip its card there wears, only when
+  // there is another copy (every line once named its library, with one library too)
+  const pools = useIndexPools(libShown.length > 0);
+  const copyOf = (node: MediaNode): { label: string; tip: string } | null => {
+    if (!pools) return null;
+    const index = lensIndexOf(pools);
+    const kind = nodeKind(node);
+    const label =
+      kind === "artist"
+        ? index.artistBadge(node)
+        : kind === "album"
+          ? index.copyBadge(node)
+          : index.trackCopyBadge(node);
+    return label ? { label, tip: kind === "artist" ? ARTIST_BADGE_TIP : COPY_BADGE_TIP } : null;
+  };
+
   // a found favorite in no library can't be played: its row says so, as the Favorites screen's does
   const outside = useFavoritesOutside(favResults);
 
@@ -115,6 +135,7 @@ export function useSearchGroups({
       rows: libShown.map((node) => {
         const ref = fromNode(node);
         const fav = refToFavorite(ref);
+        const copy = copyOf(node);
         return {
           key: `${node.serverUdn}:${node.id}`,
           sortKey: node.title,
@@ -122,11 +143,32 @@ export function useSearchGroups({
           node: (
             <MediaRow
               title={node.title}
-              subtitle={[performerLine(node, node.albumArtist), node.serverName]
+              // who it is by, then a track's album or an album's year, as a second screen's
+              // search says them
+              subtitle={[
+                performerLine(node, node.albumArtist),
+                nodeKind(node) === "track" ? node.album : node.year?.slice(0, 4),
+              ]
                 .filter(Boolean)
                 .join(FACT_SEP)}
+              meta={
+                copy && (
+                  <span className="grid max-w-40 grid-cols-[minmax(0,max-content)]">
+                    <CardBadge label={copy.label} tip={copy.tip} />
+                  </span>
+                )
+              }
               artUrl={node.artUrl}
               artistName={nodeKind(node) === "artist" ? node.title : null}
+              // a cover its library lacks, as the Library's own rows find one
+              fallbackArt={
+                nodeKind(node) === "artist"
+                  ? undefined
+                  : {
+                      artist: node.albumArtist ?? node.artist,
+                      album: nodeKind(node) === "track" ? node.album : node.title,
+                    }
+              }
               kind={nodeKind(node)}
               badge={kindLabel(nodeKind(node))}
               duration={nodeKind(node) === "track" ? node.durationSecs : undefined}
@@ -238,6 +280,8 @@ export function useSearchGroups({
               )
             }
             artUrl={f.kind === "station" ? f.favicon : f.artUrl}
+            // a saved picture that no longer answers, replaced as the Favorites screen replaces it
+            artKey={f.kind === "station" ? null : savedArtKey(f)}
             kind={f.kind === "station" ? "station" : f.kind}
             badge={f.kind === "station" ? "Station" : f.kind === "album" ? "Album" : "Track"}
             duration={f.kind === "track" ? (f.durationSecs ?? null) : undefined}
@@ -271,8 +315,8 @@ export function useSearchGroups({
       ...SEARCH_CATEGORIES.radio,
       total: radio?.length ?? 0,
       pending: radioPending,
-      // Hidden and never asked, or asked and not answered: we don't KNOW the count, and printing
-      // 0 would claim we looked. The chip stays live so it can be switched back on.
+      // Hidden and never asked these words, or asked and not answered: we don't KNOW the count, and
+      // printing 0 would claim we looked. The chip stays live so it can be switched back on.
       unknown: radioFailed || (hidden.has("radio") && radio === null),
       failed: radioFailed,
       rows: (radio ?? []).map((st) => {

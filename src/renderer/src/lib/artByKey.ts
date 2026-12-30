@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { Lru } from "@/lib/lru";
@@ -16,22 +16,28 @@ let inFlight: Set<string> = new Set();
  *  re-mints a USB drive's picture addresses and the heal moves the index's, 2026-10-11; a hit
  *  kept for the session went dead with them). */
 const stale = new Set<string>();
+/** Whether the library has answered that it has no picture for this key (not asked yet, or still
+ *  being asked, is no answer: useArtByKeys gives neither a picture). */
+export const libraryHasNoArt = (key: string): boolean => cache.has(key) && cache.get(key) == null;
+
+/** Every mounted caller, told which keys an answer has come for: one asked for by another is waited
+ *  for by all who draw it. */
+const callers = new Set<(answered: ReadonlySet<string>) => void>();
+
 /** The index status the cache last answered from (module-wide: one change, one re-ask). */
 let seenIndex: string | null = null;
 
 export function useArtByKeys(keys: readonly string[]): Record<string, string | null> {
   // a landed lookup re-renders, and the render reads the cache afresh (keys alone never change
   // across a landing)
-  const [, bump] = useState(0);
-  // re-render when a lookup lands, as long as the component is still mounted
-  // (a per-effect stale flag would swallow the landing whenever the list
-  // re-rendered mid-flight, and the art would wait for an unrelated render)
-  const mounted = useRef(true);
+  const [landed, bump] = useState(0);
+  const hear = useEffectEvent((answered: ReadonlySet<string>) => {
+    if (keys.some((k) => answered.has(k))) bump((n) => n + 1);
+  });
   useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
+    const caller = (answered: ReadonlySet<string>): void => hear(answered);
+    callers.add(caller);
+    return () => void callers.delete(caller);
   }, []);
   // a miss is only as good as the index that answered it: when the index's
   // status changes (a crawl finishing, a rescan), cached misses are forgotten
@@ -72,10 +78,13 @@ export function useArtByKeys(keys: readonly string[]): Record<string, string | n
       })
       .finally(() => {
         for (const k of missing) inFlight.delete(k);
-        if (mounted.current) bump((n) => n + 1);
+        const answered = new Set(missing);
+        for (const tell of callers) tell(answered);
       });
   });
-  useEffect(() => ask(), [missingKey]);
+  // and again at a landing: another caller's mount forgets the misses (above), and one forgotten
+  // between its answer and the render that would have read it was never asked for again
+  useEffect(() => ask(), [missingKey, landed]);
   // the pictures found, read from the cache each render and handed out as one object while they
   // stay the same, so a render between landings changes nothing downstream
   const found = keys.map((k) => cache.get(k) ?? "").join("\u0000");

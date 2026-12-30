@@ -921,7 +921,13 @@ export function TrackRow({
           {isCurrent ? <Eqbars /> : (trackPosition(node) ?? "")}
         </span>
       )}
-      {showArt && <MediaArt src={node.artUrl} kind="track" />}
+      {showArt && (
+        <MediaArt
+          src={node.artUrl}
+          fallbackArt={{ artist: node.albumArtist ?? node.artist, album: node.album }}
+          kind="track"
+        />
+      )}
       <div className="min-w-0">
         <div className="flex items-baseline gap-2 min-w-0">
           {isCurrent && !showPosition && <Eqbars />}

@@ -397,7 +397,7 @@ export function ToneEq({ label = true }: { label?: boolean } = {}): React.JSX.El
           </div>
         )}
 
-        <div className="text-[11.5px] text-faint">
+        <div className="max-w-2xl text-[11.5px] text-faint">
           Applied inside the streamer&rsquo;s DSP. Changes made in the Cambridge Audio app show up
           here too. Presets are TastyTunes&rsquo;s own. The Cambridge app keeps its presets to
           itself.

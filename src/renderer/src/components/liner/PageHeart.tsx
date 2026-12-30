@@ -15,7 +15,7 @@ export function PageHeart({ of }: { of: HeartOn }): React.JSX.Element | null {
       aria-pressed={heart.on}
       data-liner-page-heart={heart.on ? "on" : "off"}
       className={cx(
-        "grid h-11 w-11 shrink-0 touch-manipulation place-items-center rounded-full ring-1 transition-transform [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-90",
+        "grid h-11 w-11 shrink-0 place-items-center rounded-full ring-1 transition-transform [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-90",
         heart.on ? "bg-accentdim text-accent ring-accent/50" : "bg-veil text-dim ring-edge",
       )}
     >

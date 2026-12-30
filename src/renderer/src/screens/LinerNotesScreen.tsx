@@ -18,6 +18,8 @@ import { Lru } from "@/lib/lru";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
+import { useWidthRoot, WidthEdge } from "@/components/chrome/ScreenWidth";
+import { TEXT_MEASURE } from "@/components/liner/titles";
 import { openLibraryAt, placeOf } from "@/display/libraryPlace";
 import { ScreenTitle, GAP_BETWEEN } from "@/components/chrome/Chrome";
 import type { TrackOnCopy } from "@shared/model";
@@ -41,7 +43,8 @@ import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
 import { TrackListening, YourListening } from "@/components/liner/YourListening";
 import { AlbumSingles } from "@/components/liner/AlbumSingles";
-import { AlbumVersions } from "@/components/liner/AlbumVersions";
+import { AlbumVersions, VersionsList } from "@/components/liner/AlbumVersions";
+import { ThisPressing } from "@/components/liner/PressingDetails";
 import { SoundsLike } from "@/components/liner/SoundsLike";
 
 /**
@@ -49,8 +52,8 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * calls): what is known of the music, a tab each for the song, its album, the artist and the
  * Gallery, in the Library's order (artist, album, track), each one column at the screen's left (no
  * wider than reads well). It
- * opens on what it was opened for (the store's linerTab: the music it follows on Song, an album's
- * way in on Album, an artist's on Artist); [ and ] step through the tabs. It follows what is
+ * opens on what it was opened for (the store's linerTab: an album's way in on Album, an artist's on
+ * Artist), else on the tab it was left on; [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
  * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
  * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
@@ -107,6 +110,13 @@ function whyDimmed(t: LinerTab, subject: LinerSubject): string {
 export function LinerNotesScreen(): React.JSX.Element {
   const { subject, copy, hold, tab: wanted, finding, now } = useLinerSubject();
   const setLinerTab = useStore((s) => s.setLinerTab);
+  // the tab it is on is the one it opens on next. The one asked for, not one standing in for it: a
+  // station has the Track tab alone, and the Album tab is back with the next album
+  const asked = useStore((s) => s.linerTab);
+  useEffect(() => {
+    const { settings, saveSettings } = useStore.getState();
+    if (settings.linerTab !== asked) void saveSettings({ linerTab: asked });
+  }, [asked]);
   const tabs = useMemo(() => (subject ? tabsOf(subject, copy) : []), [subject, copy]);
   const tab: LinerTab = tabs.includes(wanted) ? wanted : (tabs[0] ?? "track");
   // the Gallery is no spot: a tab chosen from it starts at its top, as one chosen from any other does
@@ -130,9 +140,12 @@ export function LinerNotesScreen(): React.JSX.Element {
     [tabs, tab, setLinerTab],
   );
   const touch = touchSized();
+  const widthRoot = useWidthRoot("linerNotes");
   return (
     <div
       className="@container h-full flex flex-col"
+      // the panel's width in the window, its edge's to drag (WidthEdge)
+      {...widthRoot}
       data-liner-notes
       data-liner-tab={tab}
       data-liner-tabs={tabs.join(" ")}
@@ -144,11 +157,9 @@ export function LinerNotesScreen(): React.JSX.Element {
           touch ? SHEET_HEAD_GAP : GAP_BETWEEN,
           // on a second screen, the page's close button stands at the top right, the head level
           // with it (lib/pageSheet)
-          // in the window the head as wide as the panel under it (820 px and its gutters), the find
-          // ending where the panel does, as a second screen's head does
-          touch
-            ? cx(SHEET_HEAD_TOP, headerGutterOnPage)
-            : cx("pt-8 max-w-[calc(820px+4rem)]", gutter()),
+          // in the window its controls end at the window's edge as every screen's do; on a second
+          // screen the head ends with the panel under it
+          touch ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
         )}
       >
         <ScreenTitle>Liner Notes</ScreenTitle>
@@ -169,7 +180,7 @@ export function LinerNotesScreen(): React.JSX.Element {
             })}
           />
         )}
-        {/* at the right, over the column's edge: a find for another artist or album (0.18.0),
+        {/* at the right: a find for another artist or album (0.18.0),
             and what the screen follows. One row with the title and the tabs: the pair takes the
             row's rest, the find narrowing to fit, and drops below only when less than its basis
             is left (a phone) */}
@@ -207,7 +218,7 @@ export function LinerNotesScreen(): React.JSX.Element {
   );
 }
 
-/** NOTHING TO FOLLOW (nothing played yet this session): the screen empty-state idiom, Liner Notes'
+/** NOTHING TO FOLLOW (no track played this session): the screen empty-state idiom, Liner Notes'
  *  book over what fills it, which is any track from anywhere, not only an album. An input playing
  *  (the TV's, optical: lib/format input) has no notes and is named as the reason, never "nothing
  *  playing". The window's ways on lead to music; a second screen has its own, so none there. */
@@ -220,7 +231,7 @@ function NothingToFollow(): React.JSX.Element {
   return (
     <EmptyState
       icon={BookOpen}
-      title={input ? `${input} has no liner notes` : "Nothing playing yet"}
+      title={input ? `${input} has no liner notes` : "Nothing playing"}
       caption="Liner notes show up here for whatever plays, from the Library, the radio or another app."
       className="pb-16"
     >
@@ -372,17 +383,23 @@ function Pages({
       <div
         ref={onDisplayPage() ? undefined : panel}
         className={cx(
-          "max-w-[820px] flex flex-col",
+          "flex flex-col",
           PANEL_ON_SHEET,
-          onDisplayPage() ? "w-full min-h-0 overflow-hidden" : "gap-5 p-[22px]",
+          onDisplayPage()
+            ? "max-w-[820px] w-full min-h-0 overflow-hidden"
+            : cx("relative max-w-(--screen-width) gap-5 p-[22px]", TEXT_MEASURE),
         )}
         data-liner-panel
+        data-width-column
       >
         <PanelBody bodyRef={panel}>
           {tab === "track" && (
             <>
-              <ThisTrack subject={subject} copy={copy} />
-              <WhereMade subject={subject} copy={copy} record={record} track />
+              <ThisTrack
+                subject={subject}
+                copy={copy}
+                made={<WhereMade subject={subject} copy={copy} record={record} track />}
+              />
               {/* your own listening last, as the Album and Artist tabs end */}
               <TrackListening subject={subject} copy={copy} />
             </>
@@ -397,11 +414,15 @@ function Pages({
               under={<AlbumStars info={about.notes.info} />}
               beside={<AlbumAbout subject={subject} copy={copy} about={about} />}
               after={
+                // its tracks, how it was received, who made it and where, its editions, then where it
+                // leads (0.20.0)
                 <>
-                  {/* an album the library doesn't have: its tracks and versions from MusicBrainz */}
+                  {/* an album the library doesn't have: its tracks, and its versions in their place
+                      below, from MusicBrainz */}
                   {elsewhere && <MissingAlbum found={missing} />}
-                  <AlbumSingles subject={subject} copy={copy} />
                   <AlbumLoudness subject={subject} copy={copy} />
+                  <AlbumSingles subject={subject} copy={copy} />
+                  <ListsAndAwards info={about.notes.info} />
                   <CreditGrid
                     subject={subject}
                     copy={copy}
@@ -414,7 +435,8 @@ function Pages({
                     record={record}
                     given={elsewhere ? (missing?.places ?? null) : undefined}
                   />
-                  <ListsAndAwards info={about.notes.info} />
+                  {copy && <ThisPressing subject={subject} copy={copy} record={record ?? null} />}
+                  {elsewhere && missing && <VersionsList versions={missing.versions} />}
                   <AlbumVersions subject={subject} copy={copy} record={record} />
                   <RelatedAlbums info={about.notes.info} />
                   <SoundsLike subject={subject} copy={copy} />
@@ -442,7 +464,7 @@ function Pages({
                   name ? (
                     <>
                       {unanswered}
-                      <LocalArtist name={name} />
+                      <LocalArtist name={name} subject={subject} />
                     </>
                   ) : (
                     unanswered
@@ -450,11 +472,13 @@ function Pages({
                 }
               />
             ) : (
-              subject.artist && <LocalArtist name={subject.artist} />
+              subject.artist && <LocalArtist name={subject.artist} subject={subject} />
             ))}
           {/* Liner notes off: what the tabs could show, and where to turn it on (LinerHint) */}
           {!notesOn && <LinerHint id="notes-off" />}
         </PanelBody>
+        {/* after the sections, the first of which is told by its place (Part) */}
+        {!onDisplayPage() && <WidthEdge of="linerNotes" framed />}
       </div>
     </div>
   );
@@ -484,10 +508,16 @@ function PanelBody({
 
 /** The artist as the app knows them without asking anyone: their albums in the library and your
  *  listening (Liner notes off, or nothing known of them). */
-function LocalArtist({ name }: { name: string }): React.JSX.Element {
+function LocalArtist({
+  name,
+  subject,
+}: {
+  name: string;
+  subject: LinerSubject;
+}): React.JSX.Element {
   return (
     <>
-      <ArtistShelf name={name} />
+      <ArtistShelf name={name} head={subject} />
       <YourListening artist={name} />
     </>
   );

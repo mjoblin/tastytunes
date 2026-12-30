@@ -18,6 +18,12 @@ import { WHOLE_ART } from "@shared/artUrl";
 // remembered "not there" at once (lookups/artFetch).
 export const ART_RETRY_MS = [1500, 4000, 20000] as const;
 
+/** The waits a failed picture has before it is given up on. The late one is only for a picture with
+ *  nowhere else to be looked for: one that has (the library's, its album's from another) is looked for
+ *  there after the first two, and its own is back once its server answers (hooks/useArtBack). */
+export const retriesOf = (elsewhere: boolean): readonly number[] =>
+  elsewhere ? ART_RETRY_MS.slice(0, 2) : ART_RETRY_MS;
+
 /** Whether a failed picture is worth asking for again. */
 export const artRetriable = (url: string): boolean =>
   /^https?:/i.test(url) ||

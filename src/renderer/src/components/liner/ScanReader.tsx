@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Loader2, RotateCw } from "lucide-react";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import type { ReleaseScan } from "@shared/model";
 import { cx } from "@/lib/format";
+import { apart, pinched } from "@/lib/pinch";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { ModalShell } from "@/components/chrome/Overlay";
 import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
@@ -15,7 +16,8 @@ import { preloadScans, SCAN_FAILED, scanName, useScanPicture } from "./scans";
  * and the two arrows turning a spread; a page clicked opens alone at its full size to pan around,
  * and clicked again returns to the spread. Escape closes it. The next two spreads and the one
  * before are asked for while a spread is read, so a turn shows its pages at once. A page that
- * couldn't be had says so, and clicked is asked for again.
+ * couldn't be had says so, and clicked is asked for again. Two fingers spread over a page press it
+ * as a tap does, and closed over one read alone go back to the spread.
  */
 export function ScanReader({
   scans,
@@ -52,6 +54,23 @@ export function ScanReader({
       stale = true;
     };
   }, [at, last, scans]);
+  // the space between two fingers as they landed; null with any other number down, and once their
+  // pinch has done its one thing
+  const fingers = useRef<number | null>(null);
+  const pinch = (e: React.TouchEvent<HTMLElement>): void => {
+    const [a, b] = [e.touches[0], e.touches[1]];
+    if (fingers.current == null || !a || !b) return;
+    const way = pinched(fingers.current, apart(a, b));
+    if (way !== (zoomed != null ? "in" : "out")) return;
+    fingers.current = null;
+    // the page nearest the middle of the two
+    const [x, y] = [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2];
+    const off = (el: Element): number => {
+      const r = el.getBoundingClientRect();
+      return Math.hypot(r.left + r.width / 2 - x, r.top + r.height / 2 - y);
+    };
+    [...e.currentTarget.querySelectorAll("button")].sort((p, q) => off(p) - off(q))[0]?.click();
+  };
   const pages = zoomed != null ? [zoomed] : [at, at + 1].filter((i) => i <= last);
   const where = pages.length === 2 ? `${pages[0] + 1}–${pages[1] + 1}` : `${pages[0] + 1}`;
   return (
@@ -86,6 +105,11 @@ export function ScanReader({
           <Turn dir="back" disabled={zoomed == null && at === 0} onClick={() => turn(-2)} />
           <div
             data-scan-pages={zoomed != null ? "zoomed" : "spread"}
+            onTouchStart={(e) => {
+              const two = e.touches.length === 2;
+              fingers.current = two ? apart(e.touches[0], e.touches[1]) : null;
+            }}
+            onTouchMove={pinch}
             className={cx(
               "flex-1 min-w-0 min-h-0 flex gap-2",
               zoomed != null ? "overflow-auto" : "items-center justify-center",

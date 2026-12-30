@@ -30,7 +30,8 @@ import {
   trackLinks,
 } from "@/components/notes/NotesText";
 import { HeldMeasures, TrackMeasures } from "./TrackMeasures";
-import { LINER_LEAF, LINER_TITLE } from "./titles";
+import { LinerTitle } from "./LinerTitle";
+import { LINER_LEAF } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
 import { TrackLyrics } from "./TrackLyrics";
@@ -169,7 +170,7 @@ function TrackHead({
         />
       </div>
       <div className="flex flex-1 flex-col gap-1.5 min-w-0">
-        <div className={LINER_TITLE}>{subject.title}</div>
+        <LinerTitle subject={subject}>{subject.title}</LinerTitle>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
             {subject.isRadio ? (
@@ -197,10 +198,13 @@ function useAskedNames(subject: LinerSubject): LinerSubject["notes"] | null {
 export function ThisTrack({
   subject,
   copy,
+  made,
 }: {
   subject: LinerSubject;
   /** The copy the track is on, its place among the tracks (for its head). */
   copy: TrackOnCopy | null;
+  /** Where it was made, which stands with who made it. */
+  made?: React.ReactNode;
 }): React.JSX.Element {
   const names = useAskedNames(subject);
   const query = names ? notesQueryOf(names) : null;
@@ -248,6 +252,11 @@ export function ThisTrack({
         <PageAlbumPlay key={`${held.serverUdn ?? ""}|${held.id}`} copy={copy} from={copy.at + 1} />
       )}
       {held && <HeldMeasures track={held} />}
+      {/* over the credits, being what a track is opened for more often. One box whether they are asked
+          for or here, so their heading eases in once */}
+      <div className="empty:hidden">
+        <TrackLyrics subject={subject} />
+      </div>
       {info && (
         <TrackCredits
           info={info}
@@ -258,7 +267,7 @@ export function ThisTrack({
       )}
       {track.partial && <PartialNote className="pt-2" />}
       {leading.open}
-      <TrackLyrics subject={subject} />
+      {made}
       {/* where the song came from and who did it since, under its own words */}
       {info && <Lineage info={info} subject={subject} />}
       {info && <CoveredBy info={info} subject={subject} />}
@@ -500,7 +509,7 @@ export function TheArtist({
         <div className={LINER_LEAF}>
           <ArtistPortrait name={name} byId={byId} notes={portraitNotes} />
           <div className="flex flex-col gap-3 min-w-0">
-            <div className={LINER_TITLE}>{name}</div>
+            <LinerTitle subject={subject}>{name}</LinerTitle>
             {unanswered ?? <AskingLine key={name} />}
           </div>
         </div>
@@ -536,7 +545,7 @@ export function TheArtist({
             arrives
             head={
               <>
-                <div className={LINER_TITLE} data-liner-artist-name>
+                <LinerTitle subject={subject} data-liner-artist-name>
                   {/* names navigate (decision 0012): the artist's to their page in the Library, where
                     the library has one; else this is their page, the name as words */}
                   {/* held by id, the name is words: a Library page by the name may be a namesake's */}
@@ -552,7 +561,7 @@ export function TheArtist({
                   ) : (
                     info.name
                   )}
-                </div>
+                </LinerTitle>
                 {/* a shared credit's other names under the artist's (CreditArtist) */}
                 {shared?.alongside.length ? <AlongsideLine names={shared.alongside} /> : null}
               </>
@@ -599,7 +608,6 @@ export function TheArtist({
       {albums !== undefined && !albumsUnanswered && libraryTheirs && (
         <ArtistShelf
           name={name}
-          head={false}
           exclude={shown}
           excludeTitles={shownTitles}
           label={albums?.length ? "Also in your library" : "In your library"}
@@ -619,8 +627,9 @@ export function TheArtist({
         kind={info.musicbrainzFacts?.kind ?? null}
         lineup={info.musicbrainzFacts?.lineup ?? NO_LINEUP}
       />
-      <Influences name={name} subject={subject} />
+      {/* who shares a player or a producer with them, beside the bands that share a member */}
       {libraryTheirs && <WorkedWith name={name} />}
+      <Influences name={name} subject={subject} />
       <SimilarArtists name={name} subject={subject} />
       {/* the listening last, the artist's story first (0.18.0): everyone's, then your own */}
       <TopSongs name={name} subject={subject} />

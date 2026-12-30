@@ -12,10 +12,9 @@ import { pressWord, pressed, steer, wasDone, type ButtonVerb } from "./control";
  */
 
 /** A disc's button: its touch target a little larger than the disc. */
-const DISC_BUTTON =
-  "group grid touch-manipulation place-items-center p-1 [-webkit-tap-highlight-color:transparent]";
+const DISC_BUTTON = "group grid place-items-center p-1 [-webkit-tap-highlight-color:transparent]";
 /** The power disc's button: a disc's, but a finger on it is never the browser's to pan with, so one
- *  that drifts during the hold doesn't end it (touch-none in place of touch-manipulation). */
+ *  that drifts during the hold doesn't end it. */
 export const HOLD_BUTTON =
   "group grid touch-none place-items-center p-1 [-webkit-tap-highlight-color:transparent]";
 

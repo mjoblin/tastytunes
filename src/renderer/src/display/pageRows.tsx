@@ -73,6 +73,7 @@ export function PresetLine({
       subtitle={p.dead && !tuning ? "Nothing played" : undefined}
       kind="preset"
       artUrl={p.art}
+      artKey={p.artKey}
       playing={p.lit}
       tuning={tuning && !p.lit}
       onClick={() => onPlay(p.id)}
@@ -178,6 +179,7 @@ export function PlaylistLine({
       meta={p.secs != null ? fmtDuration(p.secs) : undefined}
       kind="album"
       artUrl={p.art}
+      artKey={p.artKey}
       tuning={loadingId === p.id}
       dimmed={playlistRests(p, loadingId)}
       actions={

@@ -3,6 +3,7 @@ import { Heart, RadioTower, RotateCw } from "lucide-react";
 import type { RadioStation } from "@shared/model";
 import type { Favorite } from "@shared/model";
 import { tt } from "@/api";
+import { useWidthRoot, WidthColumn } from "@/components/chrome/ScreenWidth";
 import { useStore } from "@/store";
 import { nameSavedPreset } from "@/lib/presetEdits";
 import { toggleFavorite } from "@/lib/favorites";
@@ -285,8 +286,9 @@ export function RadioScreen(): React.JSX.Element {
 
   const heading = results != null ? "Search results" : (waiting?.as ?? listedAs);
 
+  const widthRoot = useWidthRoot("radio");
   return (
-    <div className="h-full flex flex-col">
+    <div className="h-full flex flex-col" {...widthRoot}>
       <header className="drag-region flex items-center gap-3 px-8 pt-8 pb-4">
         <ScreenTitle>Radio</ScreenTitle>
         <div className="flex-1" />
@@ -389,7 +391,7 @@ export function RadioScreen(): React.JSX.Element {
         </div>
       ) : (
         <div ref={scrollRef} className={`flex-1 overflow-y-auto px-8 ${pageEdges()}`}>
-          <div className="max-w-2xl">
+          <WidthColumn of="radio">
             <div className="microlabel mb-2 px-1 flex items-center gap-2">
               {heading}
               {searching && <span className="motion-safe:animate-pulse">searching…</span>}
@@ -444,7 +446,7 @@ export function RadioScreen(): React.JSX.Element {
             <div className="microlabel mt-6 px-1">
               stations from radio-browser.info{FACT_SEP}community directory
             </div>
-          </div>
+          </WidthColumn>
         </div>
       )}
 

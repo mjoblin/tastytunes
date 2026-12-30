@@ -1,4 +1,4 @@
-import { ArtImage } from "@/components/media/ArtImage";
+import { SavedArt } from "@/components/media/SavedArt";
 
 /**
  * A preset as a row's face (0.17.0): its art, its number and its name, or for a free slot its
@@ -10,16 +10,19 @@ export function PresetFace({
   slot,
   name,
   art,
+  artKey,
 }: {
   slot: number | null;
   /** null: a free slot. */
   name: string | null;
   art?: string | null;
+  /** What its cover is looked for by where that is gone (hooks/usePresetArtKey). */
+  artKey?: string | null;
 }): React.JSX.Element {
   return (
     <>
       <span className="w-8 h-8 shrink-0 rounded overflow-hidden ring-1 ring-edge bg-panel">
-        {art && <ArtImage src={art} lazy fallback={null} />}
+        {(art || artKey) && <SavedArt src={art} artKey={artKey} px={32} lazy fallback={null} />}
       </span>
       <span className="w-5 shrink-0 text-right font-mono text-[11px] tabular-nums text-faint">
         {slot ?? ""}

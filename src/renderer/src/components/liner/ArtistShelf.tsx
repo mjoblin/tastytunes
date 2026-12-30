@@ -5,12 +5,13 @@ import { useAlbumPools } from "@/hooks/useIndexPools";
 import { NameBesideLogo } from "@/components/media/ArtistAbout";
 import { NameLink } from "@/components/media/NameLine";
 import { cx } from "@/lib/format";
-import { LINER_LEAF, LINER_TITLE } from "./titles";
+import { LINER_LEAF } from "./titles";
+import { LinerTitle } from "./LinerTitle";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { Covers } from "./ArtistRun";
 import { albumsUnder, asListed } from "./heldAlbums";
 import { playingAlbum } from "./playingAlbum";
-import type { NowOn } from "./useLinerSubject";
+import type { LinerSubject, NowOn } from "./useLinerSubject";
 
 /**
  * AN ARTIST HELD (0.18.0, Liner Notes step 3), the left leaf: their name, and their albums in the
@@ -23,15 +24,16 @@ import type { NowOn } from "./useLinerSubject";
  */
 export function ArtistShelf({
   name,
-  head = true,
+  head = null,
   exclude,
   excludeTitles,
   label = "In your library",
   now,
 }: {
   name: string;
-  /** Their mark and name above the sleeves (the Artist tab's own head, with nothing else known). */
-  head?: boolean;
+  /** Their mark and name above the sleeves, by what the screen is about (the Artist tab's own head,
+   *  with nothing else known). */
+  head?: LinerSubject | null;
   /** Copies already shown (the discography's, by server and id): only the rest are sleeves here. */
   exclude?: ReadonlySet<string>;
   /** Albums already shown by title (albumCoreKey): their other copies aren't sleeves here either. */
@@ -60,7 +62,7 @@ export function ArtistShelf({
         <div className={cx(LINER_LEAF, "pt-1")}>
           <ArtistPortrait name={name} />
           <NameBesideLogo name={name}>
-            <div className={LINER_TITLE}>
+            <LinerTitle subject={head}>
               {/* names navigate (decision 0012): the artist's to their page in the Library */}
               <NameLink
                 kind="artist"
@@ -68,7 +70,7 @@ export function ArtistShelf({
                 className="text-left hover:underline decoration-1 decoration-accent/50 underline-offset-[6px]"
                 data-liner-name="artist"
               />
-            </div>
+            </LinerTitle>
           </NameBesideLogo>
         </div>
       )}
@@ -83,7 +85,7 @@ export function ArtistShelf({
             albums={albums.map(asListed)}
             playing={playing}
             shelved
-            eased={head}
+            eased={!!head}
             onOpen={(a) => {
               const album = albums.find((x) => asListed(x).id === a.id);
               if (album) setLinerHold({ album });

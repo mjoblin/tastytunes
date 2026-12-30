@@ -4,6 +4,7 @@ import { type Schedule } from "@shared/model";
 import type { PresetItem } from "@shared/smoip";
 import { PopoverCard } from "@/components/chrome/Overlay";
 import { PresetFace } from "@/components/presets/PresetFace";
+import { usePresetArtKey } from "@/hooks/usePresetArtKey";
 import { useStreamerList } from "@/components/device/DeviceSwitcher";
 import { isAnotherStreamer } from "@shared/streamerHost";
 import { streamerPatch, streamersToName, type NamedStreamer } from "@/lib/scheduleStreamers";
@@ -110,7 +111,7 @@ export function SchedulesSection({ settings }: SectionProps): React.JSX.Element 
 
   return (
     <section className="space-y-3">
-      <p className="text-[11.5px] text-faint px-1">
+      <p className="max-w-2xl text-[11.5px] text-faint px-1">
         Wake the streamer (optionally recalling a preset and setting a volume) or send it to standby
         at set times. Schedules fire only while TastyTunes is running and connected.
       </p>
@@ -394,6 +395,7 @@ function PresetChoice({
   const chosen = presetId != null ? listed.find((p) => p.id === presetId) : undefined;
   const nameOf = (p: PresetItem): string => p.name ?? `Preset ${p.id}`;
   const artOf = (p: PresetItem): string | null => p.art_urls?.[0] ?? p.art_url ?? null;
+  const artKeyOf = usePresetArtKey();
   const pick = (id: number | null): void => {
     onChoose(id);
     setAt(null);
@@ -420,6 +422,7 @@ function PresetChoice({
             slot={presetId}
             name={chosen ? nameOf(chosen) : missing}
             art={chosen ? artOf(chosen) : null}
+            artKey={chosen ? artKeyOf(chosen, other?.udn) : null}
           />
         )}
         <ChevronDown size={13} className="shrink-0 text-faint" />
@@ -447,7 +450,12 @@ function PresetChoice({
                 onClick={() => pick(p.id)}
                 className={row}
               >
-                <PresetFace slot={p.id} name={nameOf(p)} art={artOf(p)} />
+                <PresetFace
+                  slot={p.id}
+                  name={nameOf(p)}
+                  art={artOf(p)}
+                  artKey={artKeyOf(p, other?.udn)}
+                />
               </button>
             ))}
             {presetId != null && !chosen && (

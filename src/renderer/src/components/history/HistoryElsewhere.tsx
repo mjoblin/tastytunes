@@ -2,8 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Globe, Library, MoreHorizontal } from "lucide-react";
 import { isUnanswered, playKey } from "@shared/model";
 import { tt } from "@/api";
+import { WidthColumn, WidthRow } from "@/components/chrome/ScreenWidth";
 import { useStore } from "@/store";
-import { Chip } from "@/components/chrome/Chrome";
+import { BAR_AT_EDGE, Chip } from "@/components/chrome/Chrome";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { SortChip } from "@/components/controls/SortChip";
 import { MediaRow } from "@/components/media/MediaRow";
@@ -26,6 +27,7 @@ import type { MediaRef } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { Lru } from "@/lib/lru";
+import { DWELL_MS } from "@/lib/artFallback";
 import { ArtistAbout } from "@/components/media/ArtistAbout";
 import { menuAt, openMenuOn } from "@/lib/menuAt";
 import { ListKeysContext, useListKeys, type ListItemAttrs } from "@/hooks/useListKeys";
@@ -118,13 +120,7 @@ async function artistArt(tracks: readonly HeardTrack[]): Promise<string | null> 
   }
   return null;
 }
-/** How long a row must stay on screen before it asks for its picture: a flick
- *  through a hundred rows then asks for nothing, and stopping on ten asks for
- *  ten. Every row that merely passed through the viewport used to queue a
- *  MusicBrainz search, one a second for as long as the scroll had been, too
- *  heavy a load on MusicBrainz. */
-const DWELL_MS = 500;
-/** Asked only once the row has DWELLED on screen: a list of hundreds must not
+/** Asked only once the row has DWELLED on screen (DWELL_MS, lib/artFallback): a list of hundreds must not
  *  fire hundreds of lookups. A picture found is kept for the session; a miss
  *  is asked again on the next mount, and main answers a definitive one from
  *  its own cache at once. */
@@ -373,7 +369,7 @@ export function HistoryElsewhere({
           items={menu.items}
         />
       )}
-      <div className="flex items-center gap-3 pb-3 px-1" data-history-elsewhere-toolbar>
+      <WidthRow className="flex items-center gap-3 pb-3 pl-1" data-history-elsewhere-toolbar>
         <Chip
           state={ownedOnly ? "active" : "idle"}
           onClick={() => {
@@ -406,15 +402,15 @@ export function HistoryElsewhere({
             setReversed(!reversed);
           }}
         />
-      </div>
+      </WidthRow>
       <div
         ref={scrollRef}
         // ring room, the floating rows' idiom: their ring and hover fill sit
         // outside the border box, and a scroller clips at its padding box
-        className="flex-1 min-h-0 overflow-y-auto px-1.5 -mx-1.5 pb-8"
+        className={`flex-1 min-h-0 overflow-y-auto pl-1.5 -ml-1.5 pb-8 ${BAR_AT_EDGE}`}
         data-history-elsewhere={ownedOnly ? "owned" : "all"}
       >
-        <div className="max-w-2xl">
+        <WidthColumn of="history">
           {summary && (
             <div className="px-1 pb-3 text-[12px] text-faint" data-elsewhere-summary>
               {summary}
@@ -447,7 +443,7 @@ export function HistoryElsewhere({
               </ListKeysContext.Provider>
             </div>
           )}
-        </div>
+        </WidthColumn>
       </div>
     </div>
   );

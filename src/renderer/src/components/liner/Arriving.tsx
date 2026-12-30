@@ -75,7 +75,8 @@ export function useWaited(ms = WAIT_MS): boolean {
   return waited;
 }
 
-function Gliding(): React.JSX.Element {
+/** The line itself, for a part that lays out its own place (TrackLyrics). */
+export function Gliding(): React.JSX.Element {
   return (
     <div className="relative h-[2px] w-48 max-w-full overflow-hidden">
       <span className="art-shimmer" />

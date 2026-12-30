@@ -13,6 +13,7 @@ export function MediaTile({
   attrs,
   art,
   artKey,
+  fallbackArt,
   kind,
   title,
   sub,
@@ -27,6 +28,8 @@ export function MediaTile({
   art: string | null;
   /** A saved track's key: its picture falls back to the library's (MediaArt), as MediaRow's. */
   artKey?: string | null;
+  /** Its album's artist and name: a missing picture is looked for by them (MediaArt), as MediaRow's. */
+  fallbackArt?: { artist: string | null | undefined; album: string | null | undefined };
   kind: MediaArtKind;
   title: string;
   sub?: string | null;
@@ -61,7 +64,7 @@ export function MediaTile({
       )}
     >
       <div className="aspect-square w-full overflow-hidden bg-raised">
-        <MediaArt src={art} artKey={artKey} kind={kind} size="card" />
+        <MediaArt src={art} artKey={artKey} fallbackArt={fallbackArt} kind={kind} size="card" />
       </div>
       <div className="px-2.5 py-2">
         <div className={cx("truncate text-[13.5px]", playing ? "text-gold" : "text-ink")}>

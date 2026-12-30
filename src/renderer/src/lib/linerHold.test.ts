@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MediaNode } from "@shared/model";
+import { DEFAULT_SETTINGS, type MediaNode } from "@shared/model";
 import type { ZonePlayState } from "@shared/smoip";
 import { heldUnlessPlaying, sameHold } from "./linerHold";
 import type { MediaRef } from "./mediaRef";
@@ -113,6 +113,31 @@ describe("opening Liner Notes, and Back", () => {
     at().setLinerTab("gallery");
     at().setLinerHold(null);
     expect(at().linerTab).toBe("gallery");
+  });
+
+  it("opens where it was left when opened for nothing in particular, and keeps the tab being read", () => {
+    useStore.setState({ settings: { ...DEFAULT_SETTINGS, linerTab: "album" } });
+    at().setScreen("liner-notes");
+    expect([at().linerTab, at().linerHold]).toEqual(["album", null]);
+    at().openLinerNotes({ artist: "Saltmarsh" });
+    at().setScreen("liner-notes");
+    expect([at().linerTab, at().linerHold]).toEqual(["artist", null]);
+    expect(at().navBackStack.at(-1)?.liner).toEqual({
+      tab: "artist",
+      hold: { artist: "Saltmarsh" },
+    });
+    const before = steps();
+    at().setScreen("liner-notes");
+    expect(steps()).toEqual(before);
+  });
+
+  it("opens on the thing's own tab when opened for one, and on Track beside the playing track", () => {
+    useStore.setState({ settings: { ...DEFAULT_SETTINGS, linerTab: "album" } });
+    at().openLinerNotes({ artist: "Saltmarsh" });
+    expect(at().linerTab).toBe("artist");
+    at().setScreen("library");
+    at().openLinerNotes(null);
+    expect(at().linerTab).toBe("track");
   });
 
   it("takes no step to what it already shows", () => {

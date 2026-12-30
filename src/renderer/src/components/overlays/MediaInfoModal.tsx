@@ -521,6 +521,14 @@ function MediaInfoBody({
         <div className="h-[128px] w-[128px] shrink-0 rounded-xl overflow-hidden ring-1 ring-edge bg-raised flex items-center justify-center">
           <ArtImage
             src={artSrc(node.artUrl, 128)}
+            fallbackArt={
+              kind === "artist"
+                ? undefined
+                : {
+                    artist: node.albumArtist ?? node.artist,
+                    album: kind === "album" ? node.title : node.album,
+                  }
+            }
             className="h-full w-full object-cover"
             fallback={<Icon size={40} strokeWidth={1} className="text-faint" />}
           />

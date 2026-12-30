@@ -329,6 +329,7 @@ function Found({ words }: { words: string }): React.JSX.Element {
             subtitle={[t.artist, t.album].filter(Boolean).join(FACT_SEP) || undefined}
             kind="track"
             artUrl={t.artUrl}
+            fallbackArt={{ artist: t.albumArtist ?? t.artist, album: t.album }}
             duration={t.durationSecs ?? null}
             onClick={() => open({ track: fromNode(t) })}
           />

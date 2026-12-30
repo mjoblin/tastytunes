@@ -389,6 +389,7 @@ function QueueRows({
             <MediaTile
               attrs={{ "data-page-queue-row": String(r.id) }}
               art={r.art}
+              fallbackArt={{ artist: r.artist, album: r.album }}
               kind="track"
               title={r.title}
               sub={r.artist}
@@ -411,6 +412,7 @@ function QueueRows({
             subtitle={[r.artist, r.album].filter(Boolean).join(FACT_SEP) || undefined}
             kind="track"
             artUrl={r.art}
+            fallbackArt={{ artist: r.artist, album: r.album }}
             playing={r.playing}
             parked={r.parked}
             duration={r.duration}
@@ -467,6 +469,7 @@ function PresetRows({
             <MediaTile
               attrs={{ "data-page-preset-row": String(p.id) }}
               art={p.art}
+              artKey={p.artKey}
               kind="preset"
               title={p.name}
               sub={p.dead && tuning !== p.id ? "Nothing played" : null}
