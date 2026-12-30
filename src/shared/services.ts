@@ -51,7 +51,7 @@ export const SERVICES = {
   wikipedia: {
     where: "internet",
     hosts: ["wikipedia.org"],
-    uses: ["Liner notes", "Artist photos"],
+    uses: ["Liner notes", "Artist photos", "Related artists"],
     sent: "an article's title",
   },
   commons: {
