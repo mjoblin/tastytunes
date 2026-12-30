@@ -1,3 +1,4 @@
+import { ORDER, ROLES, rolesOf, type RoleKey } from "@shared/bandRoles";
 import { FACT_SEP, type BandMember } from "@shared/model";
 
 /*
@@ -13,33 +14,6 @@ import { FACT_SEP, type BandMember } from "@shared/model";
  * row by member, its years in words where the bar would be: a band drawn without its singer read
  * as though they had never been in it.
  */
-
-export type RoleKey = "voc" | "drm" | "bass" | "gtr" | "key" | "other";
-/** The instruments, in the order that picks a member's main one, and how each reads. A bass
- *  guitar (MusicBrainz's name for most bassists' instrument) is a bass alone, never a guitar too:
- *  it had drawn a guitar stripe on their bar. A bass drum is a drum, and a bass clarinet, a bass
- *  voice and the like no bass at all. */
-export const ROLES: ReadonlyArray<readonly [RoleKey, RegExp, string]> = [
-  ["voc", /^(lead )?vocals?$/i, "Vocals"],
-  ["drm", /drum|percussion/i, "Drums"],
-  [
-    "bass",
-    /bass(?! (drum|clarinet|flute|oboe|recorder|saxophone|trombone|trumpet|vocal))/i,
-    "Bass",
-  ],
-  ["gtr", /(?<!bass )guitar|banjo|mandolin/i, "Guitar"],
-  ["key", /keyboard|piano|synth|organ|mellotron/i, "Keyboards"],
-];
-const ORDER: readonly RoleKey[] = ["voc", "drm", "bass", "gtr", "key", "other"];
-/** Instruments as role keys, the main one first; background vocals aren't one (where nothing
- *  else is named they are "other"). */
-export function rolesOf(m: Pick<BandMember, "roles">): RoleKey[] {
-  const keys = ROLES.filter(([, re]) => m.roles.some((r) => re.test(r))).map(([k]) => k);
-  const other = m.roles.some(
-    (r) => !/background vocals/i.test(r) && !ROLES.some(([, re]) => re.test(r)),
-  );
-  return other ? [...keys, "other"] : keys.length ? keys : ["other"];
-}
 
 /** A thin stripe on a bar: another instrument, its height on the bar (its row's slot), and the
  *  years it covers there. */
@@ -345,10 +319,13 @@ function rank(role: string): number {
 export function memberTip(stints: readonly BandMember[], now: number, name?: string): string {
   const m = stints[0];
   if (!m) return name ?? "";
-  const span = (s: BandMember): string =>
-    !isDated(s)
-      ? yearsSaid({ ...s, additional: false, supporting: false })
-      : `${s.begin?.slice(0, 4) ?? "?"}–${s.end ? s.end.slice(0, 4) : until(s, now) >= now ? "today" : "?"}`;
+  const span = (s: BandMember): string => {
+    if (!isDated(s)) return yearsSaid({ ...s, additional: false, supporting: false });
+    const from = s.begin?.slice(0, 4) ?? "?";
+    const to = s.end ? s.end.slice(0, 4) : until(s, now) >= now ? "today" : "?";
+    // a stint within one year is that year ("2001")
+    return from === to ? from : `${from}–${to}`;
+  };
   const years = new Map<string, string[]>();
   for (const s of stints) {
     const roles = s.roles.map((r) => r.replace(/\s*\(.*\)$/, ""));

@@ -8,10 +8,13 @@ import { yearOf } from "./dates";
  * matched, Wikidata a few in five fewer). The two can disagree (Wikidata has Blur forming in
  * 1988, MusicBrainz in 1990, the year the band took its name), and the line sits right above the
  * Wikipedia summary, so a year the summary states otherwise is never shown: the next source's is
- * tried, and with none that agrees, nothing. A place the same (0.18.0): where a group formed or a
- * person was born, when the summary names it, is shown only from a source that names the same
- * place (MusicBrainz's begin area can be coarser, or another town). A missing fact is simply
- * absent. Pure, shared by the Artist tab, the artist's page and the export.
+ * tried, and with none that agrees, the summary's own (0.20.0: Green Day had no year at all, its two
+ * sources saying 1982 and 1989 over a summary that says 1987). A place the same (0.18.0): where a
+ * group formed or a person was born, when the summary names it, is shown from a source that names
+ * the same place (MusicBrainz's begin area can be coarser, or another town), else as the summary
+ * has it. Only the year a group ended is never the summary's alone: the one it states may be the
+ * first of two ("split up in 1988 and came back in 2004"), so with no source agreeing there is none.
+ * A missing fact is simply absent. Pure, shared by the Artist tab, the artist's page and the export.
  */
 export interface ArtistNotes {
   kind: "group" | "person" | null;
@@ -90,25 +93,27 @@ export function statedPlace(summary: string | null, place: Place): string | null
 /** Whether a source's place is the one the summary names: the same name, or one the start of the
  *  other ("New York" and "New York City", "London" and "London, England"). */
 function samePlace(a: string, b: string): boolean {
-  const x = nameKey(a);
-  const y = nameKey(b);
+  // "Abingdon-on-Thames" starts with "Abingdon" as "New York City" does with "New York"
+  const [x, y] = [a, b].map((n) => nameKey(n).replace(/-/g, " "));
   return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
 }
 
-/** The first candidate place the summary doesn't contradict. */
+/** The first candidate place the summary doesn't contradict, else the one it names. */
 function agreedPlace(
   summary: string | null,
   place: Place,
   ...names: Array<string | null>
 ): string | null {
   const stated = statedPlace(summary, place);
-  return names.find((n) => n != null && (stated == null || samePlace(n, stated))) ?? null;
+  return names.find((n) => n != null && (stated == null || samePlace(n, stated))) ?? stated;
 }
 
-/** The first candidate year the summary doesn't contradict. */
+/** The first candidate year the summary doesn't contradict, else the one it states (never a group's
+ *  end). */
 function agreed(summary: string | null, fact: Fact, ...years: Array<number | null>): number | null {
   const stated = statedYear(summary, fact);
-  return years.find((y) => y != null && (stated == null || y === stated)) ?? null;
+  const year = years.find((y) => y != null && (stated == null || y === stated));
+  return year ?? (fact === "dissolved" ? null : stated);
 }
 
 export function artistNotes(info: ArtistInfo): ArtistNotes {

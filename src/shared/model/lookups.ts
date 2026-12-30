@@ -95,7 +95,8 @@ export interface ArtistLogo {
 /** One stint of a member in a band, as MusicBrainz's "member of band" relation says it. */
 export interface BandMember {
   name: string;
-  /** Their MusicBrainz id, when the answer gives one. */
+  /** Their MusicBrainz id, when the answer gives one; none for someone only the band's Wikipedia
+   *  article names, whom MusicBrainz may not know. */
   id: string | null;
   /** When they joined and left, as MusicBrainz dates them ("1992-02-14", "1993"); end null while
    *  they're in the band, or when it doesn't know. */
@@ -131,8 +132,9 @@ export interface MbArtistFacts {
   members: string[];
   /** A group's whole lineup over the years (0.18.0, the Liner Notes band chart): every member's
    *  stints with their dates and instruments, the band first by when they joined, additional
-   *  members after; empty for a person. The years MusicBrainz leaves out are filled from Wikidata as
-   *  someone looks (0.20.0, lookups/bandYears), and so are the members. Absent on an answer saved
+   *  members after; empty for a person. What MusicBrainz leaves out is filled from the
+   *  band's Wikipedia article and Wikidata as someone looks (0.20.0, lookups/bandLineup), and so
+   *  are the members. Absent on an answer saved
    *  before it was read: asked again when someone looks. */
   lineup?: BandMember[];
   /** Its links by kind: the official homepage and its Bandcamp page. */

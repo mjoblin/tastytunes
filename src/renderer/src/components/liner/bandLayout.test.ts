@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FACT_SEP, type BandMember } from "@shared/model";
-import { byInstrument, byMember, memberTip, rolesOf, undrawn } from "./bandLayout";
+import { rolesOf } from "@shared/bandRoles";
+import { byInstrument, byMember, memberTip, undrawn } from "./bandLayout";
 
 const NOW = 2026.9;
 const stint = (
@@ -234,6 +235,14 @@ describe("the band chart's rows", () => {
       ["Clive Burr", "Nicko McBrain", "Simon Dawson"],
     ]);
     expect(rows.find((r) => r.label === "Keyboards")?.additional).toBe(true);
+  });
+
+  it("tells a stint within one year as that year", () => {
+    const back = [
+      stint("Ira Quill", "1985", "1994", ["drums"]),
+      stint("Ira Quill", "2001-03", "2001-06", ["drums"]),
+    ];
+    expect(memberTip(back, NOW)).toBe(facts("Ira Quill · drums · 1985–1994, 2001"));
   });
 
   it("tells each group of instruments' own years in a tip where they differ", () => {

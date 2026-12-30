@@ -44,13 +44,22 @@ describe("an artist's facts", () => {
     expect(n.website).toBe("http://www.blur.co.uk/");
   });
 
-  it("never state a year the summary states otherwise: MusicBrainz's 1990 against its 1988", () => {
-    expect(artistNotes(info({ wikidataFacts: null, musicbrainzFacts: mbBlur })).formed).toBeNull();
+  it("never state a year the summary states otherwise: its own 1988, not MusicBrainz's 1990", () => {
+    expect(artistNotes(info({ wikidataFacts: null, musicbrainzFacts: mbBlur })).formed).toBe(1988);
     // with no summary to contradict, MusicBrainz's year stands, and its place and members
     const bare = artistNotes(
       info({ summary: null, wikidataFacts: null, musicbrainzFacts: mbBlur }),
     );
     expect(bare).toMatchObject({ formed: 1990, formedIn: "London", members: mbBlur.members });
+  });
+
+  it("have the year a band ended only from a source: the one its summary states may be the first of two", () => {
+    const summary = "A band formed in 1980. They split up in 1988 and came back in 2004.";
+    const ended = (end: string | null) =>
+      artistNotes(info({ summary, wikidataFacts: null, musicbrainzFacts: { ...mbBlur, end } }));
+    expect(ended(null)).toMatchObject({ formed: 1980, dissolved: null });
+    expect(ended("2012").dissolved).toBeNull();
+    expect(ended("1988-05").dissolved).toBe(1988);
   });
 
   it("read a person's years from the summary's opening parenthesis", () => {
@@ -141,7 +150,7 @@ describe("an artist's place", () => {
     expect(statedPlace(null, "birthplace")).toBeNull();
   });
 
-  it("is never one the summary names otherwise: the next source's is tried, and with none, nothing", () => {
+  it("is never one the summary names otherwise: the next source's is tried, and with none, its own", () => {
     const colchester = "Blur are an English rock band formed in Colchester in 1988.";
     // Wikidata's London against the summary's Colchester: MusicBrainz's Colchester stands
     const mbColchester = { ...mbBlur, begin: "1988", beginArea: "Colchester" };
@@ -150,11 +159,11 @@ describe("an artist's place", () => {
         info({ summary: colchester, wikidataFacts: wdBlur, musicbrainzFacts: mbColchester }),
       ).formedIn,
     ).toBe("Colchester");
-    // both name somewhere else: nothing
+    // both name somewhere else: the summary's
     expect(
       artistNotes(info({ summary: colchester, wikidataFacts: wdBlur, musicbrainzFacts: mbBlur }))
         .formedIn,
-    ).toBeNull();
+    ).toBe("Colchester");
     // a coarser place than the summary's town is not shown as if it were it
     const person = {
       ...wdBlur,
@@ -168,7 +177,7 @@ describe("an artist's place", () => {
       wikidataFacts: { ...person, birthplace: null },
       musicbrainzFacts: { ...mbBlur, kind: "person", begin: "1947", beginArea: "England" },
     });
-    expect(artistNotes(born).birthplace).toBeNull();
+    expect(artistNotes(born).birthplace).toBe("Brixton");
   });
 
   it("takes a longer or shorter name of the same place, and any source when the summary names none", () => {
@@ -199,8 +208,11 @@ describe("an artist's place", () => {
       artistNotes(info({ summary, musicbrainzFacts: { ...mbBlur, beginArea } })).formedIn;
     expect(place("A band formed in New York in 1974.", "New York City")).toBe("New York City");
     expect(place("A band formed in New York City in 1974.", "New York")).toBe("New York");
-    expect(place("A band formed in York in 1974.", "Yorkton")).toBeNull();
-    expect(place("A band formed in Leeds.", "London")).toBeNull();
+    expect(place("A band formed in Abingdon, Oxfordshire, in 1985.", "Abingdon-on-Thames")).toBe(
+      "Abingdon-on-Thames",
+    );
+    expect(place("A band formed in York in 1974.", "Yorkton")).toBe("York");
+    expect(place("A band formed in Leeds.", "London")).toBe("Leeds");
     expect(place(null, "London")).toBe("London");
   });
 
@@ -244,7 +256,7 @@ describe("an artist's place", () => {
     expect(born("Her album Born to Sing was made in New York.")).toBeNull();
     const mb = { ...mbBlur, beginArea: "London" };
     const summary = "Blur are a band. Formed in Leeds in 1977, they are loud.";
-    expect(artistNotes(info({ summary, musicbrainzFacts: mb })).formedIn).toBeNull();
+    expect(artistNotes(info({ summary, musicbrainzFacts: mb })).formedIn).toBe("Leeds");
   });
 
   it("never take a month for a place", () => {

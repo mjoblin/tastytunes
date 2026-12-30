@@ -69,6 +69,19 @@ function busyWithAll(res: Response): number | null {
     : null;
 }
 
+/** A URL's part as text; a malformed escape stays as it was rather than throwing. */
+export function decoded(s: string): string {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+}
+
+/** An article's title from its address, or empty for none. */
+export const articleTitleOf = (url: string | null | undefined): string =>
+  decoded((url?.split("/wiki/")[1] ?? "").split(/[?#]/)[0]);
+
 /** A Wikidata entry, downloaded whole: the entry, null when Wikidata has no such entry, undefined
  *  when it couldn't be asked (no answer to keep). */
 export async function wikidataEntity(qid: string): Promise<WdEntity | null | undefined> {

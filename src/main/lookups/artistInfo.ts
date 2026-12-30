@@ -20,8 +20,10 @@ import {
   wikipediaFromRels,
   type Fetched,
   type MbRelation,
+  articleTitleOf,
+  decoded,
 } from "./mb";
-import { byJoining, withBandYears } from "./bandYears";
+import { byJoining, withBandLineup } from "./bandLineup";
 import { bestOther, isNamed, knownAs, namesAnother, type MbArtistHit } from "./artistMatch";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readArtistFacts } from "./wikidataFacts";
@@ -177,7 +179,7 @@ const asking = new Map<string, Promise<ArtistInfo | null | undefined>>();
  * background one (0.18.0), behind anything a person is waiting on and the covers on screen.
  * Null is no such artist, an answer and kept; undefined is a search MusicBrainz never answered,
  * and an answer with a request unanswered is marked incomplete, neither of them kept.
- * Someone looking has a band's lineup with the years MusicBrainz leaves out (lookups/bandYears),
+ * Someone looking has a band's lineup with what MusicBrainz leaves out (lookups/bandLineup),
  * filled as the answer is handed out, never in what is kept.
  */
 export function fetchArtistInfo(
@@ -189,7 +191,7 @@ export function fetchArtistInfo(
   mbid: string | null = null,
 ): Promise<ArtistInfo | null | undefined> {
   const dressed = async (a: ArtistInfo | null | undefined, anew: boolean) =>
-    a && lane === "urgent" ? withBandYears(a, anew) : a;
+    a && lane === "urgent" ? withBandLineup(a, anew) : a;
   if (force) return lookUpArtist(artist, true, lane, mbid).then((a) => dressed(a, true));
   const at = `${mbid ? `mbid:${mbid}` : nameKey(artist)}|${lane}`;
   const going = asking.get(at);
@@ -618,15 +620,6 @@ interface MediaItem {
   srcset?: Array<{ src?: string; scale?: string }>;
 }
 
-/** A URL's part as text; a malformed escape stays as it was rather than throwing. */
-function decoded(s: string): string {
-  try {
-    return decodeURIComponent(s);
-  } catch {
-    return s;
-  }
-}
-
 /** Asks in flight, by artist: the chooser's tabs and a choice's check ask together (0.14.0, the
  *  Commons tab leaves out the article's photos), and ask the article once. */
 const imagesAsked = new Map<string, Promise<string[]>>();
@@ -643,9 +636,7 @@ export function fetchArtistImages(artist: string): Promise<string[]> {
 
 async function articleImages(artist: string): Promise<string[]> {
   const info = await fetchArtistInfo(artist);
-  const title = info?.wikipediaUrl
-    ? decoded((info.wikipediaUrl.split("/wiki/")[1] ?? "").split(/[?#]/)[0])
-    : "";
+  const title = articleTitleOf(info?.wikipediaUrl);
   const lead = info?.image ?? null;
   if (!title) return lead ? [lead] : [];
   const stale = mediaStale.delete(nameKey(artist));

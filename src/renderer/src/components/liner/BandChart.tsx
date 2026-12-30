@@ -11,8 +11,8 @@ import { ArtImage } from "@/components/media/ArtImage";
 import { useAlbumKinds } from "./ArtistRun";
 import { fitName, sharedSurnames } from "./bandNames";
 import { comingLine } from "./releaseLine";
+import { ROLES } from "@shared/bandRoles";
 import {
-  ROLES,
   at,
   byInstrument,
   byMember,
