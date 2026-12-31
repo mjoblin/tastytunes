@@ -644,19 +644,20 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("plays a playlist by its own id only, letters, digits and dashes; no other verb takes one", async () => {
+  it("plays and deletes a playlist by its own id only, letters, digits and dashes; no other verb takes one", async () => {
     const { steer, steered } = await rig();
     const id = "0b8e2c4a-1f2d-4c3b-9a8e-7d6c5b4a3f21";
-    expect((await steer("playPlaylist")).status).toBe(400);
-    expect((await steer("playPlaylist", { id: 7 })).status).toBe(400);
-    expect((await steer("playPlaylist", { id: "../x" })).status).toBe(400);
-    expect((await steer("playPlaylist", { id: "a".repeat(65) })).status).toBe(400);
+    for (const verb of ["playPlaylist", "deletePlaylist"])
+      for (const sent of [undefined, { id: 7 }, { id: "../x" }, { id: "a".repeat(65) }])
+        expect((await steer(verb, sent)).status, verb).toBe(400);
     expect((await steer("playQueue", { id })).status).toBe(400);
     expect((await steer("playPlaylist", { id })).status).toBe(200);
+    expect((await steer("deletePlaylist", { id })).status).toBe(200);
     // stopping one on its way in takes nothing
     expect((await steer("stopPlaylist", { id })).status).toBe(200);
     expect(steered.map((x) => [x.verb, x.playlist, x.id])).toEqual([
       ["playPlaylist", id, undefined],
+      ["deletePlaylist", id, undefined],
       ["stopPlaylist", undefined, undefined],
     ]);
   });

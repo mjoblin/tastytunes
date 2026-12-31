@@ -7,12 +7,14 @@ import { ASIDE_GAP_PX, ASIDE_PX, asideAt, axisOf, staysOpen } from "./rowSwipe";
  * A LIST'S ROWS SLID ASIDE FOR A BUTTON (0.20.0, the queue's on a second screen): a row swiped left
  * shows its Remove, and only a tap on that takes it out, so neither a swipe nor a missed tap ever
  * does. One stands open at a time: a tap anywhere else in the list, a scroll or another row's swipe
- * shuts it, and does nothing more. The Delete key opens the row it is on, for a keyboard.
+ * shuts it, and does nothing more. The Delete key opens the row it is on, for a keyboard. The
+ * playlists' rows too, whose button asks first (`asks`).
  */
+type RowId = number | string;
 export interface RowSwipes {
   /** The row that stands open, by its id. */
-  open: number | null;
-  setOpen(id: number | null): void;
+  open: RowId | null;
+  setOpen(id: RowId | null): void;
   /** A finger that slid a row has just lifted: the click its lift makes is no tap. */
   slid: React.RefObject<boolean>;
   /** What the list's scrolling body wears. */
@@ -20,7 +22,7 @@ export interface RowSwipes {
 }
 
 export function useRowSwipes(): RowSwipes {
-  const [open, setOpen] = useState<number | null>(null);
+  const [open, setOpen] = useState<RowId | null>(null);
   const slid = useRef(false);
   return {
     open,
@@ -49,16 +51,23 @@ export function SwipeRow({
   id,
   swipes,
   label,
+  asks,
   onRemove,
+  stays = false,
   rowRef,
   children,
 }: {
-  id: number;
+  id: RowId;
   swipes: RowSwipes;
   /** What the button says ("Remove Low Water from the queue"). */
   label: string;
+  /** What the button asks before it takes a whole collection out (a playlist), the row standing open
+   *  meanwhile; whether it is to go. None for an item, whose swipe and tap are enough. */
+  asks?(): Promise<boolean>;
   /** Takes it out; whether the app did. */
   onRemove(): Promise<boolean>;
+  /** It can't be taken out now, so it doesn't slide. */
+  stays?: boolean;
   rowRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -97,6 +106,13 @@ export function SwipeRow({
     if (stays) setOpen(id);
     else if (open) setOpen(null);
   };
+  const take = async (): Promise<void> => {
+    const goes = asks ? await asks() : true;
+    setOpen(null);
+    if (!goes) return;
+    setGoing(true);
+    if (!(await onRemove())) setGoing(false);
+  };
   return (
     <div
       ref={rowRef}
@@ -117,7 +133,7 @@ export function SwipeRow({
         onDragStart={(e) => e.preventDefault()}
         onPointerDown={(e) => {
           hold.current = null;
-          if (!e.isPrimary || e.button !== 0 || going) return;
+          if (!e.isPrimary || e.button !== 0 || going || stays) return;
           if (button.current?.contains(e.target as Node)) return;
           hold.current = {
             fromX: e.clientX,
@@ -170,7 +186,7 @@ export function SwipeRow({
           hold.current = null;
         }}
         onKeyDown={(e) => {
-          if (e.key === "Delete" && !open) {
+          if (e.key === "Delete" && !open && !stays) {
             e.preventDefault();
             setOpen(id);
             button.current?.focus({ preventScroll: true });
@@ -186,13 +202,7 @@ export function SwipeRow({
           data-swipe-remove
           aria-label={label}
           tabIndex={open ? 0 : -1}
-          onClick={() => {
-            setGoing(true);
-            setOpen(null);
-            void onRemove().then((done) => {
-              if (!done) setGoing(false);
-            });
-          }}
+          onClick={() => void take()}
           className="absolute inset-y-0 right-0 grid place-items-center rounded-xl bg-alert/15 text-alert ring-1 ring-inset ring-alert/40 transition-[clip-path] duration-200 ease-out group-data-swiping/swipe:transition-none active:bg-alert/25 motion-reduce:transition-none [-webkit-tap-highlight-color:transparent]"
           style={{
             width: ASIDE_PX - ASIDE_GAP_PX,

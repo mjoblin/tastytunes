@@ -26,9 +26,9 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
  *   app's or taken off its favorites, from any screen allowed to control.
  * - THE QUEUE, BUILT FROM THE COUCH (0.20.0): a track of the library added to its end, one of its
  *   tracks taken out (a swipe and a tap, so never by a missed one), and the whole of it kept as one of
- *   the app's playlists.
- *   Nothing else is reachable: no level, no order of the queue, no preset's or playlist's edits, no
- *   settings.
+ *   the app's playlists. And one of those deleted, by a swipe, a tap and the answer to a question.
+ *   Nothing else is reachable: no level, no order of the queue, no preset's edits, nothing in a
+ *   playlist's own tracks or name, no settings.
  * - Each screen is told where it stands (DisplayControl), over its own line of the live channel,
  *   so it draws only what it may do.
  */
@@ -59,6 +59,7 @@ export const DISPLAY_VERBS = [
   "playPreset",
   "playPlaylist",
   "stopPlaylist",
+  "deletePlaylist",
   "playAlbum",
   "playTrack",
   "queueTrack",
@@ -206,6 +207,11 @@ const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
 
 const steering: DisplayVerbRule = { takes: nothing, rate: "control", needs: null };
 const starting: DisplayVerbRule = { takes: nothing, rate: "control", needs: "presets" };
+/** One of the app's playlists, by its own id. */
+const listed: DisplayVerbRule = {
+  ...starting,
+  takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null),
+};
 const volume: DisplayVerbRule = { takes: steps, rate: "volume", needs: "volume" };
 /** Made a favorite or taken off them, never a toggle, so a screen a moment behind can't do the
  *  other. No switch past Playback controls: it neither starts music nor changes the volume. */
@@ -259,8 +265,10 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
     takes: ({ playlistName }) => (isPlaylistName(playlistName) ? { playlistName } : null),
   },
   playPreset: { ...starting, takes: row },
-  playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
+  playPlaylist: listed,
   stopPlaylist: starting,
+  // with the switch that shows them, whose words in Settings say it
+  deletePlaylist: listed,
   playAlbum: {
     ...starting,
     takes: ({ album }) => {
@@ -394,9 +402,9 @@ export interface DisplayPresetRow {
   dead: boolean;
 }
 
-/** One of the app's playlists as a screen sees it: view and select, nothing edited. */
+/** One of the app's playlists as a screen sees it: played or deleted, nothing in it edited. */
 export interface DisplayPlaylistRow {
-  /** Its id: the only thing a screen sends back (playPlaylist). */
+  /** Its id: the only thing a screen sends back (playPlaylist, deletePlaylist). */
   id: string;
   name: string;
   /** Its first picture (the menu bar panel's row), by the display server's id on the wire. */

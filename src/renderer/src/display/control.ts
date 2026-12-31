@@ -132,14 +132,15 @@ export const POST_MS = 4_000;
  *  answer says whether it was done, or why not (the screen asked the app, the app said not now,
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
- *  playlist, which carries its own id (playPlaylist), the queue's, its name (saveQueue), the sleep
- *  timer, its length (sleepIn), and a heart, what it is on (setHeart). */
+ *  playlist, which carries its own id (playPlaylist, deletePlaylist), the queue's, its name
+ *  (saveQueue), the sleep timer, its length (sleepIn), and a heart, what it is on (setHeart). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
   | "seek"
   | "favorite"
   | "unfavorite"
   | "playPlaylist"
+  | "deletePlaylist"
   | "playAlbum"
   | "playTrack"
   | "queueTrack"
@@ -173,6 +174,10 @@ export const setHeart = (
 /** One of the app's playlists, by its id: the window's Play, which replaces the queue. */
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playPlaylist", id });
+
+/** One of the app's playlists deleted, by its id, once the page has asked (DeletePlaylistCard). */
+export const deletePlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "deletePlaylist", id });
 
 /** An album of the library, from the Liner Notes Album tab: the window's Play, which replaces the
  *  queue. */

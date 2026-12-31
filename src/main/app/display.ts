@@ -805,6 +805,23 @@ function steer(
     deviceManager.cancelPlaylistActivation();
     return { done: true };
   }
+  if (verb === "deletePlaylist") {
+    // one of the app's playlists deleted (0.20.0), the page having asked first; never the one on its
+    // way into the queue, which has only its row there to be stopped from
+    const p = getPlaylists().find((x) => x.id === playlist);
+    const run = deviceManager.playlistActivation;
+    const why = !p
+      ? "nothing to do"
+      : run && !run.finished && run.playlistId === p.id
+        ? "nothing to do (still loading)"
+        : null;
+    log(
+      `delete playlist ${p ? `${p.name} (${p.items.length} tracks)` : playlist} from ${name}: ${why ?? "playlistDelete"}`,
+    );
+    if (why || !p) return { refused: "nothing" };
+    deviceManager.collections.playlistDelete(p.id);
+    return { done: true };
+  }
   if (verb === "playPlaylist") {
     // one of the app's playlists, the window's own Play: it replaces the queue, a track at a
     // time; never two at once, never into a sleeping streamer, never an empty one

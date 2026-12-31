@@ -41,6 +41,8 @@ const h = vi.hoisted(() => ({
   favorites: [] as Favorite[],
   saved: [] as Array<[string, PlaylistItem[]]>,
   full: null as string | null,
+  playlists: [] as Array<{ id: string; name: string; items: PlaylistItem[] }>,
+  activation: null as { playlistId: string; name: string; finished: boolean } | null,
 }));
 
 vi.mock("./runtime", () => ({
@@ -71,9 +73,13 @@ vi.mock("./runtime", () => ({
         h.saved.push([name, items]);
         return { id: "p1", name: `${name} (2)`, items };
       },
+      playlistDelete: (id: string) => (h.playlists = h.playlists.filter((p) => p.id !== id)),
     },
     get connectionNow() {
       return h.connection;
+    },
+    get playlistActivation() {
+      return h.activation;
     },
   },
 }));
@@ -114,7 +120,7 @@ vi.mock("../data/persist", () => ({
   displayToken: () => h.token(),
   newDisplayToken: () => h.renew(),
 }));
-vi.mock("../data/playlists", () => ({ getPlaylists: () => [] }));
+vi.mock("../data/playlists", () => ({ getPlaylists: () => h.playlists }));
 vi.mock("../data/favorites", () => ({ getFavorites: () => h.favorites }));
 vi.mock("../lookups/artFetch", () => ({ artHostTrust: () => null, fetchPicture: () => null }));
 vi.mock("../lookups/artThumbs", () => ({ artThumb: () => null }));
@@ -388,6 +394,26 @@ describe("the queue built from a screen", () => {
     h.queue = { play_id: null, items: [] };
     expect(save()).toEqual({ refused: "nothing" });
     expect(h.saved).toHaveLength(1);
+  });
+
+  it("deletes a playlist it has, never the one on its way into the queue, with the switch that shows them", async () => {
+    await ready();
+    const rainy = { id: "p1", name: "Rainy days", items: [] };
+    const other = { id: "p2", name: "Low tide", items: [] };
+    h.playlists = [rainy, other];
+    const del = (playlist: string) => h.deps!.steer(A, "iPad", "deletePlaylist", { playlist });
+    expect(del("made-up")).toEqual({ refused: "nothing" });
+    h.activation = { playlistId: "p1", name: "Rainy days", finished: false };
+    expect(del("p1")).toEqual({ refused: "nothing" });
+    expect(h.playlists).toEqual([rainy, other]);
+    h.activation.finished = true;
+    expect(del("p1")).toEqual({ done: true });
+    expect(h.playlists).toEqual([other]);
+    h.settings.displayControlPresets = false;
+    expect(del("p2")).toEqual({ refused: "presets" });
+    expect(h.playlists).toEqual([other]);
+    h.playlists = [];
+    h.activation = null;
   });
 });
 

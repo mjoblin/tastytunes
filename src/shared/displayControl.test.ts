@@ -244,14 +244,25 @@ describe("each verb's rules", () => {
     sleep: { minutes: "track" },
   } as Record<string, unknown>;
 
+  const byPlaylist: DisplayVerb[] = ["playPlaylist", "deletePlaylist"];
+
+  it("change nothing by name but the queue's own two and a playlist deleted", () => {
+    expect(
+      DISPLAY_VERBS.filter((v) =>
+        /^(set|remove|move|clear|add|reorder|save|rename|delete)/i.test(v),
+      ),
+    ).toEqual(["removeQueue", "saveQueue", "deletePlaylist"]);
+  });
+
   it("take what the verb plays or sets out of a post, and nothing else of it", () => {
-    for (const v of DISPLAY_VERBS.filter((x) => x !== "playPlaylist"))
+    for (const v of DISPLAY_VERBS.filter((x) => !byPlaylist.includes(x)))
       expect(DISPLAY_VERB_RULES[v].takes(all), v).toEqual(taken[v] ?? {});
-    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: "pl-1" })).toEqual({ playlist: "pl-1" });
+    for (const v of byPlaylist)
+      expect(DISPLAY_VERB_RULES[v].takes({ id: "pl-1" }), v).toEqual({ playlist: "pl-1" });
   });
 
   it("refuse a post without it, but for a volume step, which is one when not said", () => {
-    for (const v of [...Object.keys(taken), "playPlaylist"] as Array<
+    for (const v of [...Object.keys(taken), ...byPlaylist] as Array<
       keyof typeof DISPLAY_VERB_RULES
     >)
       expect(DISPLAY_VERB_RULES[v].takes({}), v).toEqual(
@@ -261,7 +272,7 @@ describe("each verb's rules", () => {
       expect(DISPLAY_VERB_RULES.volumeUp.takes({ count }), String(count)).toBeNull();
     expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
     expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
-    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: 7 })).toBeNull();
+    for (const v of byPlaylist) expect(DISPLAY_VERB_RULES[v].takes({ id: 7 }), v).toBeNull();
     for (const heart of [
       "a",
       null,
