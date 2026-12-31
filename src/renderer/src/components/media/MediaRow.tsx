@@ -38,6 +38,7 @@ export function MediaRow({
   tuning,
   dimmed,
   actions,
+  grip,
   onClick,
   onContextMenu,
   attrs,
@@ -81,6 +82,8 @@ export function MediaRow({
   dimmed?: boolean;
   /** Hover-revealed RowActions + RowHeart, as every list has. */
   actions?: React.ReactNode;
+  /** At the row's very end: what a finger moves it by (display/useRowOrder RowGrip). */
+  grip?: React.ReactNode;
   onClick?(el: HTMLElement | null): void;
   onContextMenu?(e: React.MouseEvent): void;
   /** data-* passthrough for flash targets and harnesses. */
@@ -258,6 +261,7 @@ export function MediaRow({
         </span>
       )}
       {duration !== undefined && <DurationCell secs={duration} />}
+      {grip}
     </div>
   );
 }

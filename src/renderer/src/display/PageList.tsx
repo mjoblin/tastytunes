@@ -17,7 +17,7 @@ import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
 import { SourceRow } from "@/components/device/SourceRow";
 import { useTapWait } from "@/hooks/useTapWait";
-import { steer, switchSource, useControl, wasDone } from "./control";
+import { moveQueue, steer, switchSource, useControl, wasDone } from "./control";
 import { useListTab } from "./controlSettings";
 import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
 import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS } from "./PageTabs";
@@ -31,6 +31,7 @@ import {
 } from "./pageSettings";
 import { saidPress } from "./pagePress";
 import { SwipeRow, useRowSwipes } from "./SwipeRow";
+import { RowGrip, useRowOrder } from "./useRowOrder";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
@@ -286,7 +287,8 @@ function useLandOn(ref: React.RefObject<HTMLDivElement | null>): void {
   }, [ref]);
 }
 
-/** The queue's rows: the playing track marked and in view as they open. */
+/** The queue's rows: the playing track marked and in view as they open, each swiped to its Remove and
+ *  moved by its grip. As cards they are only to look at and play. */
 function QueueRows({
   rows,
   cards,
@@ -300,6 +302,9 @@ function QueueRows({
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
   const swipes = useRowSwipes();
+  const order = useRowOrder(rows, swipes, async ({ id, beside, below }) =>
+    wasDone(await saidPress(() => moveQueue(id, beside, below))),
+  );
   if (cards)
     return (
       <div className={cardsBody}>
@@ -321,12 +326,13 @@ function QueueRows({
       </div>
     );
   return (
-    <div className={rowsBody} {...swipes.list}>
-      {rows.map((r) => (
+    <div className={rowsBody} {...swipes.list} onKeyDown={order.onKeyDown}>
+      {order.rows.map((r) => (
         <SwipeRow
           key={r.id}
           id={r.id}
           swipes={swipes}
+          moves
           label={`Remove ${r.title} from the queue`}
           onRemove={async () => wasDone(await saidPress(() => steer("removeQueue", r.id)))}
           rowRef={r.playing || r.parked ? playingRow : undefined}
@@ -342,6 +348,7 @@ function QueueRows({
             playing={r.playing}
             parked={r.parked}
             duration={r.duration}
+            grip={rows.length > 1 && <RowGrip title={r.title} {...order.grip(r.id)} />}
             onClick={() => void saidPress(() => steer("playQueue", r.id))}
           />
         </SwipeRow>

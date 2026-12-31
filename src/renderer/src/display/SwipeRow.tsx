@@ -54,6 +54,7 @@ export function SwipeRow({
   asks,
   onRemove,
   stays = false,
+  moves = false,
   rowRef,
   children,
 }: {
@@ -68,6 +69,8 @@ export function SwipeRow({
   onRemove(): Promise<boolean>;
   /** It can't be taken out now, so it doesn't slide. */
   stays?: boolean;
+  /** One of the rows a grip moves (display/useRowOrder). */
+  moves?: boolean;
   rowRef?: React.Ref<HTMLDivElement>;
   children: React.ReactNode;
 }): React.JSX.Element {
@@ -116,9 +119,13 @@ export function SwipeRow({
   return (
     <div
       ref={rowRef}
+      data-order-row={moves || undefined}
       className={cx(
-        "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
-        going ? "mb-0! grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]",
+        "grid duration-200 ease-out motion-reduce:transition-none",
+        // (its margin eased only as it goes: a last row moved up takes one on, at once)
+        going
+          ? "mb-0! grid-rows-[0fr] opacity-0 transition-[grid-template-rows,opacity,margin]"
+          : "grid-rows-[1fr] transition-[grid-template-rows,opacity]",
       )}
     >
       <div

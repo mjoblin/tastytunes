@@ -25,9 +25,9 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
  * - AND THE HEART (0.20.0): what plays, or an album or a track of the library, made a favorite of the
  *   app's or taken off its favorites, from any screen allowed to control.
  * - THE QUEUE, BUILT FROM THE COUCH (0.20.0): a track of the library added to its end, one of its
- *   tracks taken out (a swipe and a tap, so never by a missed one), and the whole of it kept as one of
- *   the app's playlists. And one of those deleted, by a swipe, a tap and the answer to a question.
- *   Nothing else is reachable: no level, no order of the queue, no preset's edits, nothing in a
+ *   tracks taken out (a swipe and a tap, so never by a missed one) or moved by its grip, and the whole
+ *   of it kept as one of the app's playlists. And one of those deleted, by a swipe, a tap and the
+ *   answer to a question. Nothing else is reachable: no level, no preset's edits, nothing in a
  *   playlist's own tracks or name, no settings.
  * - Each screen is told where it stands (DisplayControl), over its own line of the live channel,
  *   so it draws only what it may do.
@@ -55,6 +55,7 @@ export const DISPLAY_VERBS = [
   "unfavorite",
   "playQueue",
   "removeQueue",
+  "moveQueue",
   "saveQueue",
   "playPreset",
   "playPlaylist",
@@ -88,7 +89,8 @@ export const VOLUME_COUNT_MAX = 10;
  *  `track`, the track (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
- *  said); `playlistName`, what the queue's playlist is called (saveQueue). */
+ *  said); `beside` and `below`, the queue's row a moved one was let go next to and on which side of
+ *  it (moveQueue); `playlistName`, what the queue's playlist is called (saveQueue). */
 export interface DisplayVerbArgs {
   id?: number;
   count?: number;
@@ -103,6 +105,8 @@ export interface DisplayVerbArgs {
   /** An input by the streamer's id for it (switchSource). */
   source?: string;
   heart?: DisplayHeartAsk;
+  beside?: number;
+  below?: boolean;
   playlistName?: string;
 }
 
@@ -195,8 +199,8 @@ export interface DisplayVerbRule {
 
 const nothing = (): DisplayVerbArgs => ({});
 /** A queue row or a preset, by its id: a whole number. */
-const row = ({ id }: VerbBody): DisplayVerbArgs | null =>
-  typeof id === "number" && Number.isSafeInteger(id) ? { id } : null;
+const isRow = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+const row = ({ id }: VerbBody): DisplayVerbArgs | null => (isRow(id) ? { id } : null);
 /** A turn of the ring's steps, one when not said. */
 const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
   typeof count === "number" &&
@@ -268,6 +272,12 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   unfavorite: hearting,
   playQueue: { ...steering, takes: row },
   removeQueue: { ...steering, takes: row },
+  // by its neighbor, never a place in the count: a screen has a part of a long queue, a moment late
+  moveQueue: {
+    ...steering,
+    takes: ({ id, beside, below }) =>
+      isRow(id) && isRow(beside) && typeof below === "boolean" ? { id, beside, below } : null,
+  },
   // the app's playlists are what it adds to, so it is with the switch that shows them
   saveQueue: {
     ...starting,

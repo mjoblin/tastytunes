@@ -302,6 +302,8 @@ async function rig(
       count?: unknown;
       heart?: unknown;
       playlistName?: unknown;
+      beside?: unknown;
+      below?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -329,6 +331,7 @@ async function rig(
         ...("count" in opts ? { count: opts.count } : {}),
         ...("heart" in opts ? { heart: opts.heart } : {}),
         ...("playlistName" in opts ? { playlistName: opts.playlistName } : {}),
+        ...("beside" in opts ? { beside: opts.beside, below: opts.below } : {}),
       }),
     });
   /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
@@ -700,6 +703,8 @@ describe("Display on other screens' server", () => {
     expect((await steer("removeQueue")).status).toBe(400);
     expect((await steer("removeQueue", { id: "7" })).status).toBe(400);
     expect((await steer("removeQueue", { id: 7 })).status).toBe(200);
+    expect((await steer("moveQueue", { id: 7 })).status).toBe(400);
+    expect((await steer("moveQueue", { id: 7, beside: 9, below: false })).status).toBe(200);
     // plain text with something in it, no longer than the field that asks takes
     for (const playlistName of [undefined, 7, "", "  ", "a\nb", "a".repeat(201)])
       expect((await steer("saveQueue", { playlistName })).status).toBe(400);
@@ -707,6 +712,7 @@ describe("Display on other screens' server", () => {
     expect((await steer("saveQueue", { playlistName: "Été à la mer" })).status).toBe(200);
     expect(steered.map((x) => [x.verb, x.id, x.playlistName])).toEqual([
       ["removeQueue", 7, undefined],
+      ["moveQueue", 7, undefined],
       ["saveQueue", undefined, "a".repeat(200)],
       ["saveQueue", undefined, "Été à la mer"],
     ]);

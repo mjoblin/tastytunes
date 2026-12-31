@@ -64,6 +64,7 @@ vi.mock("./runtime", () => ({
       return h.started;
     },
     fire: (cmd: object) => void h.fired.push(cmd),
+    command: (cmd: object) => Promise.resolve(void h.fired.push(cmd)),
     collections: {
       favoriteAdd: (f: Favorite) => (h.favorites = [f, ...h.favorites]),
       favoriteRemove: (key: string) =>
@@ -404,6 +405,26 @@ describe("the queue built from a screen", () => {
     expect(remove(9)).toEqual({ refused: "nothing" });
     expect(remove(7)).toEqual({ done: true });
     expect(h.fired).toEqual([{ type: "queueDelete", id: 7 }]);
+  });
+
+  it("moves a row beside another that is there, one after another, with Playback controls alone", async () => {
+    await ready();
+    h.settings.displayControlPresets = false;
+    h.queue = { play_id: 7, items: [{ id: 7 }, { id: 8 }, { id: 9 }] };
+    const move = (id: number, beside: number, below: boolean) =>
+      h.deps!.steer(A, "iPad", "moveQueue", { id, beside, below });
+    expect(move(5, 7, true)).toEqual({ refused: "nothing" });
+    expect(move(7, 5, true)).toEqual({ refused: "nothing" });
+    // where it is already: done, and nothing sent
+    expect(move(8, 7, true)).toEqual({ done: true });
+    // the second by the order the first leaves
+    expect(move(9, 7, false)).toEqual({ done: true });
+    expect(move(7, 8, true)).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.fired).toHaveLength(2));
+    expect(h.fired).toEqual([
+      { type: "queueMove", id: 9, from: 2, to: 0 },
+      { type: "queueMove", id: 7, from: 1, to: 2 },
+    ]);
   });
 
   it("keeps the queue as a playlist by the screen's name, answering the one it is stored under, or why there is no room", async () => {

@@ -1103,6 +1103,39 @@ img {
   }
 }
 
+/* a row moved by its grip (display/useRowOrder): the others glide aside, the one held follows the
+   finger with no ease of its own, over them, on a ground of its own (its fill is see-through), and
+   glides to its place once let go. The ground is the swipe's box, 4px wider all round. */
+[data-ordering] > [data-order-row] {
+  transition: transform 180ms ease-out;
+}
+[data-ordering] > [data-order-row][data-lifted] {
+  position: relative;
+  z-index: 1;
+}
+[data-ordering] > [data-order-row][data-lifted=""] {
+  transition: none;
+}
+[data-order-row][data-lifted] > .swipe-fade {
+  border-radius: 16px;
+  background: var(--color-raised) padding-box;
+}
+[data-order-row][data-lifted] [data-media-row] {
+  --tw-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+}
+[data-order-row][data-lifted] [data-media-row]:not(.row-playing) {
+  background-color: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+[data-order-row][data-lifted] [data-row-grip] {
+  color: var(--color-ink);
+}
+:root.light [data-order-row][data-lifted] [data-media-row] {
+  --tw-shadow: 0 8px 22px rgb(60 42 8 / 0.28);
+}
+:root.reduce-motion [data-ordering] > [data-order-row] {
+  transition: none;
+}
+
 /* display mode hides the cursor after idle */
 .cursor-hidden,
 .cursor-hidden * {

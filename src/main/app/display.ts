@@ -77,6 +77,7 @@ import { queueAsPlaylist } from "@shared/queuePlaylist";
 import { playlistFaces, presetArtKey } from "@shared/savedFaces";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
+import { placesBeside } from "../device/queuePlaces";
 import { awayLibrary, poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
@@ -361,6 +362,37 @@ async function actHere(fav: FavoriteMedia, act: FavoriteAct): Promise<void> {
     throw new Error("not found on any media server");
 }
 
+/** The moves screens asked for, sent one after another: each one's places are as the one before it left
+ *  them (device/queuePlaces). */
+let moving: Promise<unknown> = Promise.resolve();
+
+/** A track of the queue moved next to another, the one move to the streamer the window's drag sends. */
+function moveQueueHere(
+  name: string,
+  id: number | undefined,
+  beside: number | undefined,
+  below: boolean,
+): DisplayControlAnswer {
+  const { queue } = deviceManager.streamerNow;
+  const title = queue?.items?.find((it) => it.id === id)?.metadata?.title ?? `queue row ${id}`;
+  const places =
+    id == null || beside == null || deviceManager.connectionNow.phase !== "connected"
+      ? null
+      : placesBeside(queue, id, beside, below);
+  const does = !places
+    ? "nothing to do"
+    : places.from === places.to
+      ? "there already"
+      : `queueMove ${places.from} to ${places.to}`;
+  log(`move ${title} in the queue from ${name}: ${does}`);
+  if (id == null || !places) return { refused: "nothing" };
+  if (places.from !== places.to)
+    moving = moving
+      .then(() => deviceManager.command({ type: "queueMove", id, ...places }))
+      .catch((e: unknown) => log(`move ${title} from ${name} stopped: ${errorMessage(e)}`));
+  return { done: true };
+}
+
 /** The queue kept as one of the app's playlists by the name given there, its stored name (a second of
  *  one name gets a number) the answer. */
 function saveQueueHere(name: string, playlistName: string): DisplayControlAnswer {
@@ -606,6 +638,8 @@ function steer(
     source,
     count,
     heart,
+    beside,
+    below,
   }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
@@ -683,6 +717,8 @@ function steer(
     deviceManager.fire({ type: "queueDelete", id });
     return { done: true };
   }
+  // MOVED IN THE QUEUE (0.20.0): one track, let go of below or above another
+  if (verb === "moveQueue") return moveQueueHere(name, id, beside, below === true);
   // THE QUEUE KEPT AS A PLAYLIST (0.20.0), as the window's Queue keeps it: the whole of it, more
   // than a screen is sent of a long one
   if (verb === "saveQueue") return saveQueueHere(name, playlistName ?? "");

@@ -223,6 +223,8 @@ describe("each verb's rules", () => {
     heart: { kind: "album", server: "s", id: "a", title: "made up" },
     track: { server: "s", id: "t", title: "made up" },
     playlistName: "Rainy days",
+    beside: 9,
+    below: true,
     touch: true,
   };
   const taken = {
@@ -233,6 +235,7 @@ describe("each verb's rules", () => {
     unfavorite: { heart: { kind: "album", server: "s", id: "a" } },
     playQueue: { id: 7 },
     removeQueue: { id: 7 },
+    moveQueue: { id: 7, beside: 9, below: true },
     playPreset: { id: 7 },
     playAlbum: { album: { server: "s", id: "a" } },
     playTrack: { track: { server: "s", id: "t" } },
@@ -247,12 +250,12 @@ describe("each verb's rules", () => {
 
   const byPlaylist: DisplayVerb[] = ["playPlaylist", "deletePlaylist"];
 
-  it("change nothing by name but the queue's own two and a playlist deleted", () => {
+  it("change nothing by name but the queue's own three and a playlist deleted", () => {
     expect(
       DISPLAY_VERBS.filter((v) =>
         /^(set|remove|move|clear|add|reorder|save|rename|delete)/i.test(v),
       ),
-    ).toEqual(["removeQueue", "saveQueue", "deletePlaylist"]);
+    ).toEqual(["removeQueue", "moveQueue", "saveQueue", "deletePlaylist"]);
   });
 
   it("take what the verb plays or sets out of a post, and nothing else of it", () => {
@@ -273,6 +276,15 @@ describe("each verb's rules", () => {
       expect(DISPLAY_VERB_RULES.volumeUp.takes({ count }), String(count)).toBeNull();
     expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
     expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
+    for (const move of [
+      { id: 7 },
+      { id: 7, beside: 9 },
+      { id: 7, below: true },
+      { id: 7, beside: "9", below: true },
+      { id: 7, beside: 9, below: "yes" },
+      { id: 7.5, beside: 9, below: true },
+    ])
+      expect(DISPLAY_VERB_RULES.moveQueue.takes(move), JSON.stringify(move)).toBeNull();
     for (const v of byPlaylist) expect(DISPLAY_VERB_RULES[v].takes({ id: 7 }), v).toBeNull();
     for (const heart of [
       "a",
@@ -315,6 +327,7 @@ describe("each verb's rules", () => {
       "unfavorite",
       "playQueue",
       "removeQueue",
+      "moveQueue",
     ]);
   });
 });

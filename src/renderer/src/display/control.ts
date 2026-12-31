@@ -134,7 +134,7 @@ export const POST_MS = 4_000;
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
  *  playlist, which carries its own id (playPlaylist, deletePlaylist), the queue's, its name
- *  (saveQueue), the sleep timer, its length (sleepIn), and a heart, what it is on (setHeart). */
+ *  (saveQueue), a track moved in it, where to (moveQueue), the sleep timer, its length (sleepIn), and a heart, what it is on (setHeart). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
   | "seek"
@@ -147,6 +147,7 @@ export type ButtonVerb = Exclude<
   | "queueAlbum"
   | "queueTrack"
   | "saveQueue"
+  | "moveQueue"
   | "playFavorite"
   | "playStation"
   | "switchSource"
@@ -198,6 +199,13 @@ export const queueAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnsw
 /** A track of the library, from its own page in Liner Notes, added to the end of the queue. */
 export const queueTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "queueTrack", track });
+
+/** A track of the queue moved to just below another, or just above it. */
+export const moveQueue = (
+  id: number,
+  beside: number,
+  below: boolean,
+): Promise<DisplayControlAnswer | null> => post({ verb: "moveQueue", id, beside, below });
 
 /** The queue kept as one of the app's playlists, by the name it was given here. */
 export const saveQueue = (playlistName: string): Promise<DisplayControlAnswer | null> =>
@@ -302,6 +310,8 @@ async function post(what: {
   source?: string;
   count?: number;
   heart?: DisplayHeartAsk;
+  beside?: number;
+  below?: boolean;
   playlistName?: string;
 }): Promise<DisplayControlAnswer | null> {
   try {
