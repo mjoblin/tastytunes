@@ -18,6 +18,8 @@ interface Rec {
 let exact: Rec | null = null;
 let list: Rec[] = [];
 let asked: string[] = [];
+/** Whether /search answers with a server's error. */
+let searchDown = false;
 /** What /search answers for one title alone. */
 let byTitle: Record<string, Rec[]> = {};
 vi.mock("../netlog", () => ({
@@ -25,7 +27,9 @@ vi.mock("../netlog", () => ({
   loggedFetch: (_service: string, url: string) => {
     asked.push(url);
     const named = new URL(url).searchParams.get("track_name") ?? "";
-    const body = url.includes("/search?") ? (byTitle[named] ?? list) : exact;
+    const searched = url.includes("/search?");
+    if (searched && searchDown) return Promise.resolve(new Response("", { status: 500 }));
+    const body = searched ? (byTitle[named] ?? list) : exact;
     return Promise.resolve(
       new Response(JSON.stringify(body ?? {}), { status: body == null ? 404 : 200 }),
     );
@@ -55,6 +59,7 @@ beforeEach(async () => {
   exact = null;
   list = [];
   asked = [];
+  searchDown = false;
   vi.resetModules();
   lyrics = await import("./lyrics");
 });
@@ -109,13 +114,53 @@ describe("a song's lyrics", () => {
     expect(await lyrics.fetchLyrics(song("Gruppa Krovi", 290, "Кино"))).toBeNull();
   });
 
-  it("kept before the names were compared are asked for again", async () => {
+  it("keep their words and lose their times when those are another recording's", async () => {
+    const studio = "[00:26.00] one\n[01:58.00] two\n[03:27.60] three";
+    const taken = (duration: number): Rec => ({
+      ...rec("Home", duration, false),
+      syncedLyrics: studio,
+    });
+    exact = taken(337);
+    list = [taken(337), taken(230), taken(230), taken(231)];
+    const words = { plain: "the words of Home", synced: null };
+    expect(await lyrics.fetchLyrics(song("Home", 337))).toMatchObject(words);
+    // the search's own find is held to it too, and what was settled is kept
+    exact = null;
+    expect(await lyrics.fetchLyrics(song("Home", 338))).toMatchObject(words);
+    asked = [];
+    expect(await lyrics.fetchLyrics(song("Home", 337))).toMatchObject(words);
+    expect(asked).toEqual([]);
+    // the studio one itself keeps them, with no second question
+    exact = taken(230);
+    expect(await lyrics.fetchLyrics(song("Home", 230))).toMatchObject({ synced: studio });
+    expect(asked).toHaveLength(1);
+    // another song on the search's list says nothing about this one's
+    exact = taken(337);
+    list = [230, 230, 231].map((d) => ({ ...taken(d), trackName: "Coming Home" }));
+    expect(await lyrics.fetchLyrics(song("Home", 337), true)).toMatchObject({ synced: studio });
+  });
+
+  it("whose times couldn't be checked are shown, and checked at the next ask", async () => {
+    const studio = "[00:26.00] one\n[03:27.60] three";
+    const taken = (duration: number): Rec => ({
+      ...rec("Home", duration, false),
+      syncedLyrics: studio,
+    });
+    exact = taken(337);
+    searchDown = true;
+    expect(await lyrics.fetchLyrics(song("Home", 337))).toMatchObject({ synced: studio });
+    searchDown = false;
+    list = [taken(230), taken(230)];
+    expect(await lyrics.fetchLyrics(song("Home", 337))).toMatchObject({ synced: null });
+  });
+
+  it("kept before the names and the times were compared are asked for again", async () => {
     mkdirSync(cacheDir(), { recursive: true });
     const wrong = { plain: "the words of Coming Home", synced: null, instrumental: false };
     writeFileSync(
       join(cacheDir(), "lyrics2.json"),
       JSON.stringify({
-        version: 1,
+        version: 2,
         entries: [["a band|home||200", { v: wrong, at: Date.now() }]],
       }),
     );
