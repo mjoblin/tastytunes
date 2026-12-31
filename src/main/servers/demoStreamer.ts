@@ -236,6 +236,8 @@ function buildDemo(host: string): {
         // rebuilds metadata per track (library tracks carry no station)
         metadata: { ...(ps.metadata as Dict), station: null, radio_id: null, ...md },
       };
+      // from the start of the song, whatever the last one had reached
+      DATA["/zone/play_state/position"] = { position: 0 };
       const np = DATA["/zone/now_playing"];
       DATA["/zone/now_playing"] = {
         ...np,
@@ -260,6 +262,7 @@ function buildDemo(host: string): {
         broadcast("/zone/state");
       }
       broadcast("/zone/play_state");
+      broadcast("/zone/play_state/position");
       broadcast("/zone/now_playing");
     }
     // what a real one pushes: the change, never the list, which the app then asks for

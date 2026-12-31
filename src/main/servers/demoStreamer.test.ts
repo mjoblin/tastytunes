@@ -187,13 +187,18 @@ describe("startDemoStreamer: music started from paused", () => {
     expect((await reads("pause"))?.state).toBe("pause");
     send("/zone/play_control", { position: 60 });
     expect((await reads("play"))?.state).toBe("play");
+    const reached = (): number | undefined =>
+      (seen.get("/zone/play_state/position") as { position?: number } | undefined)?.position;
     for (const how of ["pause", "stop"]) {
+      send("/zone/play_control", { position: 60 });
+      expect(await until(reached, (at) => (at ?? 0) >= 60)).toBeGreaterThanOrEqual(60);
       send("/zone/play_control", { action: how });
       expect((await reads(how))?.state).toBe(how);
       const didl = encodeURIComponent('<container id="lib-singles">');
       const res = await fetch(`http://${host}/smoip/queue/add?action=REPLACE&didl=${didl}`);
       expect(res.ok).toBe(true);
       expect((await reads("play"))?.state).toBe("play");
+      expect(await until(reached, (at) => (at ?? 60) < 30)).toBeLessThan(30);
     }
     ws.close();
     stopDemoStreamer();
