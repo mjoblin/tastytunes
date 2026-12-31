@@ -85,6 +85,13 @@ export function scrollToCentered(el: HTMLElement | null, behavior?: ScrollBehavi
   });
 }
 
+/** Whether the whole element is in sight in its nearest scroll container. */
+export function inView(el: HTMLElement): boolean {
+  const box = el.closest(".overflow-y-auto")?.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  return box != null && r.top >= box.top && r.bottom <= box.bottom;
+}
+
 /** The container taken to `top`, gliding there unless motion is reduced. */
 export function glideTo(container: HTMLElement, top: number): void {
   const reduced = document.documentElement.classList.contains("reduce-motion");

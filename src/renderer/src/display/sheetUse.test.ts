@@ -28,6 +28,20 @@ describe("whether someone is at a screen open over the page", () => {
     expect(w.said).toEqual([true, false]);
   });
 
+  it("counts for as long as it is asked to", () => {
+    const said: boolean[] = [];
+    const stop = whileTouched(
+      (there) => said.push(there),
+      () => () => {},
+      60_000,
+    );
+    vi.advanceTimersByTime(59_999);
+    expect(said).toEqual([true]);
+    vi.advanceTimersByTime(1);
+    expect(said).toEqual([true, false]);
+    stop();
+  });
+
   it("counts again from each touch, and comes back at one after it stopped", () => {
     const w = watch();
     vi.advanceTimersByTime(SHEET_IDLE_MS - 1000);

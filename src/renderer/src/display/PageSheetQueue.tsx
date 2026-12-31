@@ -16,8 +16,7 @@ import { Disc } from "./pagePress";
  * switched off), opens the page's one list over the screen being read, on the queue, and closing it
  * comes back to that screen as it was: as a screen of its own over the bar (PageListScreen), or where
  * there is none as the panel it is on a phone (QueueOverSheet). The list is the page's own layer
- * (display/layers), so Back, a minute with nobody there and the streamer going to sleep close it as
- * they do on the display.
+ * (display/layers), so Back and the streamer going to sleep close it as they do on the display.
  */
 export interface SheetQueue {
   /** The list is open over the screen. */

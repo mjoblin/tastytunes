@@ -21,6 +21,12 @@ export const layerAfter = (
   open: boolean,
 ): PageLayer | null => (open ? which : was === which ? null : was);
 
+/** Whether a layer is left open with nobody at the screen, as the screens over the page are: the list,
+ *  which is one of them where they have their bar, open until it is closed (0.20.0; it closed after a
+ *  minute, from when it was only a panel over the display). The others are a choice made and done, and
+ *  let go (display/touch HOLD_IDLE_MS). */
+export const staysOpen = (layer: PageLayer | null): boolean => layer === "list";
+
 /** Whether a screen of the store is one of those over the page. */
 export const isPageSheet = (screen: string): screen is PageSheet =>
   (PAGE_SHEETS as readonly string[]).includes(screen);
@@ -36,7 +42,7 @@ export interface PageLayers {
   arrowsFree: boolean;
   /** Opens or closes one of the page's layers. */
   setLayer(which: PageLayer, open: boolean): void;
-  /** Closes the page's layers (a minute with nobody at the screen, a screen opening over it). */
+  /** Closes the page's layers (a minute with nobody at the screen, for all but the list; a screen opening over it). */
   closeLayers(): void;
   /** Opens a screen over the page, closing its layers. */
   openSheet(sheet: PageSheet): void;

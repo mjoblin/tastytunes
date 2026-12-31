@@ -77,7 +77,8 @@ import { installFastTap } from "./fastTap";
 import { installLongPress } from "./longPress";
 import { installTapTip } from "./tapTip";
 import { useSheetInUse } from "./sheetUse";
-import { useTouchShown } from "./touch";
+import { staysOpen } from "./layers";
+import { useTouchShown, useWakingTouch } from "./touch";
 import { cueShows, holdsAwake } from "./awake";
 import { darkCloses } from "./dark";
 import { useKeepAwake } from "./useKeepAwake";
@@ -209,8 +210,9 @@ function Page(): React.JSX.Element {
   // over it (Liner Notes, the Library, Radio, on the window's one history: the page's store shows
   // one of them while it is open). Liner Notes is open until closed: someone reading it is at the
   // screen, and the page's own buttons under it can't be seen, so no tap there is swallowed
-  // (display/touch, covered); its booklet opens from the Album tab's cover. A minute with nobody at
-  // the screen closes the layers (display/touch), the buttons going as after any touch
+  // (display/touch, covered); its booklet opens from the Album tab's cover. So is the list. A minute
+  // with nobody at the screen closes the other layers (display/touch), the buttons going as after any
+  // touch
   const layers = usePageLayers();
   const { layer, sheet, setLayer, closeLayers, closeAll, closeSheet } = layers;
   const panelOpen = layer === "panel";
@@ -381,11 +383,16 @@ function Page(): React.JSX.Element {
   };
   // and the queue's button over the screens on the page, the phone remote's too
   const sheetQueue = useSheetQueue(layers, closeList);
+  // the list stays open with nobody there, as the screens over the page do (display/layers); not over
+  // the sleeping screen's black, which it would light all night
+  const listStays = awake && staysOpen(layer);
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
   const { shown, putAway } = useTouchShown(
     layer != null,
-    closeLayers,
+    () => {
+      if (!listStays) closeLayers();
+    },
     linerOpen || listScreen,
     remote,
   );
@@ -412,17 +419,16 @@ function Page(): React.JSX.Element {
   useEffect(() => {
     if (offering && !volumeHere) setLayer("volume", false);
   }, [offering, volumeHere, setLayer]);
-  // the panel in use (a touch in the last few seconds, or open) keeps the page awake, so a
-  // resting screen can be set up; so does a touch or an open list on the sleeping screen, where
-  // the panel isn't drawn
-  const [panelInUse, setPanelInUse] = useState(false);
-  // (a layer closes itself after a minute with nobody at the screen, display/touch; a screen open
-  // over the page stays open, so it counts only for a while after the last touch, display/sheetUse)
-  const sheetInUse = useSheetInUse(linerOpen);
-  const inUse = panelInUse || shown || layer != null || sheetInUse;
+  // IN USE, which keeps the page awake, so a resting screen can be set up: a touch in the last few
+  // seconds, or a small layer open, which closes itself after a minute with nobody at the screen
+  // (display/touch). A screen open over the page and the list stay open, a phone's buttons up with the
+  // list, so they count only for a while after the last touch (display/sheetUse)
+  const sheetInUse = useSheetInUse(linerOpen || listStays);
+  const inUse = sheetInUse || (!listStays && (shown || layer != null));
   // a screen left on: dimmed and drifting while the music is stopped and nobody is at it
   // (display/rest)
   const { resting, offset, dark, still } = useRest(going || inUse);
+  useWakingTouch(resting, linerOpen || listStays);
   // the screen held on while the music plays and the page hasn't rested, unless this screen's
   // switch is off (display/awake; a tablet otherwise dims and locks in the middle of an album)
   const [awakeOn] = useKeepAwakeSetting();
@@ -512,7 +518,6 @@ function Page(): React.JSX.Element {
               setLayer("panel", open);
               if (!open) putAway();
             }}
-            onAwake={setPanelInUse}
             extra={
               <>
                 <ControlsSetting />

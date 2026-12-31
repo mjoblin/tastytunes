@@ -64,7 +64,6 @@ export function ScenePanel({
   shown,
   open,
   onOpen,
-  onAwake,
   extra,
 }: {
   /** This screen's scene, or null when it shows the app's. */
@@ -82,9 +81,6 @@ export function ScenePanel({
   shown: boolean;
   open: boolean;
   onOpen(open: boolean): void;
-  /** Whether the panel is in use (a touch in the last few seconds, or open): the page stays
-   *  awake while it is, so a resting screen can be set up (display/rest). */
-  onAwake(awake: boolean): void;
   /** More of this screen's own settings, under the scenes' (its controls' lock). */
   extra?: React.ReactNode;
 }): React.JSX.Element {
@@ -101,9 +97,6 @@ export function ScenePanel({
       document.removeEventListener("webkitfullscreenchange", heard);
     };
   }, []);
-  useEffect(() => onAwake(shown || open), [shown, open, onAwake]);
-  // gone with the awake screen, it is in use no longer
-  useEffect(() => () => onAwake(false), [onAwake]);
   const chosen = sceneDef(own ?? appScene);
   const pick = (id: DisplayScene | null): void => {
     onPick(id);

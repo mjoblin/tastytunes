@@ -31,6 +31,7 @@ import {
 } from "./pageSettings";
 import { saidPress } from "./pagePress";
 import { SwipeRow, useRowSwipes } from "./SwipeRow";
+import { useFollowPlaying } from "./useFollowPlaying";
 import { RowGrip, useRowOrder } from "./useRowOrder";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
@@ -152,7 +153,8 @@ export function useListShown(lines: ListLines): ListShown {
   // the playing one, which each tab's rows land on as they open: the target button takes the list
   // back to it after a finger has scrolled away, gliding there unless motion is reduced; on the
   // tabs that can have one playing, dimmed while none does, keeping its place as the transport's
-  // discs do (never following on its own: the list never moves under a finger)
+  // discs do (the list never moves under a finger; the queue left alone follows by itself,
+  // display/useFollowPlaying)
   const playingRow = useRef<HTMLDivElement | null>(null);
   const still = useReducedMotion();
   const locate = LOCATE[showing];
@@ -301,6 +303,7 @@ function QueueRows({
 }): React.JSX.Element {
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
+  useFollowPlaying(playingRow, rows.find((r) => r.playing || r.parked)?.id ?? null, LIST_EDGE_PX);
   const swipes = useRowSwipes();
   const order = useRowOrder(rows, swipes, async ({ id, beside, below }) =>
     wasDone(await saidPress(() => moveQueue(id, beside, below))),
