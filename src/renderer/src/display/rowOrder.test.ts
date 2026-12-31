@@ -5,6 +5,7 @@ import {
   edgeSpeed,
   movedTo,
   moveFor,
+  offSide,
   placeOver,
   sameOrder,
   stepsAside,
@@ -41,6 +42,18 @@ describe("a row moved by its grip", () => {
     // taken up at an end, it stays till the finger goes further into it
     expect(Math.abs(at(690, 0))).toBe(0);
     expect(Math.abs(at(690, -10))).toBe(0);
+  });
+
+  it("is put back past the list's side, or at the screen's edge where nothing is beside it", () => {
+    const wide = (x: number, was = false) => offSide(x, 180, 1000, 1180, was);
+    expect([1000, 1040, 180, 140].map((x) => wide(x))).toEqual([false, false, false, false]);
+    expect([1041, 139].map((x) => wide(x))).toEqual([true, true]);
+    // out there, it takes coming a little further in
+    expect([1030, 150, 1020, 160].map((x) => wide(x, true))).toEqual([true, true, false, false]);
+    const phone = (x: number, was = false) => offSide(x, 12, 378, 390, was);
+    expect([378, 384, 6].map((x) => phone(x))).toEqual([false, false, false]);
+    expect([385, 5].map((x) => phone(x))).toEqual([true, true]);
+    expect([369, 368].map((x) => phone(x, true))).toEqual([true, false]);
   });
 
   it("asks to go beside the row over it, or at the top beside the one under it", () => {

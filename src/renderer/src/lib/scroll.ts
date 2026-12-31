@@ -85,6 +85,12 @@ export function scrollToCentered(el: HTMLElement | null, behavior?: ScrollBehavi
   });
 }
 
+/** The container taken to `top`, gliding there unless motion is reduced. */
+export function glideTo(container: HTMLElement, top: number): void {
+  const reduced = document.documentElement.classList.contains("reduce-motion");
+  container.scrollTo({ top, behavior: reduced ? "auto" : "smooth" });
+}
+
 /**
  * Bring the element to the top of the given scroll container, and only that container (the
  * container-scoped equivalent of scrollIntoView's block: 'start'; see scrollToCentered for why

@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { GripVertical } from "lucide-react";
+import { glideTo } from "@/lib/scroll";
 import {
   edgeSpeed,
   moveFor,
+  offSide,
   placeOver,
   sameOrder,
   stepsAside,
@@ -37,6 +39,10 @@ interface Held {
   startTop: number;
   /** The finger is plainly going along the list, not across it. */
   along: boolean;
+  /** It is off the list's side, the row back in its own place. */
+  out: boolean;
+  /** The row gliding to a finger come back in. */
+  joining?: number;
   frame: number;
   letGo: boolean;
 }
@@ -47,8 +53,10 @@ interface Held {
  * underneath. The rest of the row stays the list's scroll, the tap that plays it and the swipe to its
  * Remove (display/SwipeRow), and a stroke across from the grip is that swipe too. While a row is held
  * the rows keep the order they had, whatever the queue does meanwhile, still saying what plays. Let
- * go, it asks for ONE move, beside a row and not at a number (shared/displayControl moveQueue), and
- * the rows stand as left until the app's line says the same, or it wasn't done. Option with the up
+ * TAKEN OFF THE LIST'S SIDE, either one, the row goes back to its place, and let go out there nothing
+ * is moved and the list is as it was: the way out of a drag not meant, there being no undo here. The
+ * finger back over the list has it again. Let go over it, it asks for ONE move, beside a row and not
+ * at a number (shared/displayControl moveQueue), and the rows stand as left until the app's line says the same, or it wasn't done. Option with the up
  * and down arrows moves the row a keyboard is on, as in the window. The rows are placed by hand while
  * held, so a finger's every move draws no list again.
  */
@@ -99,6 +107,7 @@ export function useRowOrder<T extends { id: number }>(
   };
 
   const place = (h: Held): void => {
+    if (h.out) return;
     const last = h.all.length - 1;
     // scrolled by something else (a wheel)
     if (Math.abs(h.box.scrollTop - h.top) >= 2) h.top = h.box.scrollTop;
@@ -115,13 +124,30 @@ export function useRowOrder<T extends { id: number }>(
     h.to = to;
   };
 
+  /** The row put back as the finger goes off the list's side, and with it again as it comes back. */
+  const sided = (h: Held, x: number): void => {
+    const { left, right } = h.box.getBoundingClientRect();
+    const out = offSide(x, left, right, window.innerWidth, h.out);
+    if (out === h.out) return;
+    h.out = out;
+    clearTimeout(h.joining);
+    h.row.setAttribute("data-lifted", out ? "out" : "joining");
+    if (out) {
+      h.to = h.from;
+      for (const el of h.all) el.style.transform = "";
+    } else
+      h.joining = window.setTimeout(() => {
+        if (!h.letGo && !h.out) h.row.setAttribute("data-lifted", "");
+      }, SETTLE_MS);
+  };
+
   /** The list brought along while the finger stays near an end of it. */
   const bring = (h: Held): void => {
-    if (h.frame || !h.along) return;
+    if (h.frame || !h.along || h.out) return;
     let last = performance.now();
     const go = (at: number): void => {
       h.frame = 0;
-      if (h.letGo) return;
+      if (h.letGo || h.out) return;
       const { top, bottom } = h.box.getBoundingClientRect();
       const speed = edgeSpeed(h.y, top, bottom, h.y - h.downY);
       const end = h.box.scrollHeight - h.box.clientHeight;
@@ -139,12 +165,18 @@ export function useRowOrder<T extends { id: number }>(
   };
 
   /** Let go: to its new place, or back to its own. */
-  const letGo = (back: boolean): void => {
+  const letGo = (cancelled: boolean): void => {
     const h = held.current;
     if (!h || h.letGo) return;
     h.letGo = true;
     cancelAnimationFrame(h.frame);
-    if (back) for (const el of h.all) if (el !== h.row) el.style.transform = "";
+    clearTimeout(h.joining);
+    const back = cancelled || h.out;
+    if (back) {
+      for (const el of h.all) if (el !== h.row) el.style.transform = "";
+      // the list where it was when the row was taken up, the row's own place in view
+      if (h.top !== h.startTop) glideTo(h.box, h.startTop);
+    }
     const to = back ? h.from : h.to;
     h.row.setAttribute("data-lifted", "settling");
     h.row.style.transform = `translateY(${(to - h.from) * h.step}px)`;
@@ -199,6 +231,7 @@ export function useRowOrder<T extends { id: number }>(
         top: box.scrollTop,
         startTop: box.scrollTop,
         along: false,
+        out: false,
         frame: 0,
         letGo: false,
       };
@@ -220,6 +253,7 @@ export function useRowOrder<T extends { id: number }>(
           swipes.slid.current = true;
         }
       }
+      if (h.along) sided(h, e.clientX);
       place(h);
       bring(h);
     },

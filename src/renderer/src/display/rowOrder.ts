@@ -35,6 +35,28 @@ export function edgeSpeed(y: number, top: number, bottom: number, gone: number):
   return Math.sign(gone) * Math.min(1, Math.max(0, into)) ** 2 * EDGE_SPEED;
 }
 
+/** How far past the list's side a finger puts its row back, how near the screen's own edge where
+ *  there is no such room beside it, and how much further in it has to come to take the row again (so
+ *  a finger at the line doesn't have it come and go). */
+export const OUT_PX = 40;
+export const RIM_PX = 6;
+export const AGAIN_PX = 16;
+
+/** Whether a finger at `x` is off the list's side, `was` it there already. */
+export function offSide(
+  x: number,
+  left: number,
+  right: number,
+  screen: number,
+  was: boolean,
+): boolean {
+  const more = was ? AGAIN_PX : 0;
+  return (
+    x < Math.max(left - OUT_PX, RIM_PX) + more ||
+    x > Math.min(right + OUT_PX, screen - RIM_PX) - more
+  );
+}
+
 /** The rows with the one at `from` in place `to`. */
 export function movedTo<T>(rows: readonly T[], from: number, to: number): T[] {
   const next = [...rows];
