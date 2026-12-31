@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { nameKey, trackNames } from "@shared/keys";
+import { nameKey } from "@shared/keys";
 import {
-  albumOnCopy,
-  heartFacts,
-  type MediaIndexPools,
   type MediaNode,
   playingCopyOf,
   playingIsAlbum,
@@ -13,7 +10,6 @@ import {
 import { libraryHeartKey } from "@shared/displayControl";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
-import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -25,6 +21,7 @@ import {
   type NotesNames,
   type PlayFacts,
 } from "@/components/notes/useNotes";
+import { copyOfHold, holdPlays } from "./heldCopy";
 import { heldSubject } from "./heldSubject";
 
 /**
@@ -328,12 +325,10 @@ export function useLinerSubject(
   }, [foundCopy, lastCopy, subject]);
   const heldCopy = useMemo(() => (hold && pools ? copyOfHold(hold, pools) : null), [hold, pools]);
   // the album or the track held is the one playing: follow it (so the next one is followed too)
-  const heldPlaying =
-    subject?.playing === true &&
-    hold != null &&
-    ("track" in hold
-      ? !subject.isRadio && trackNames(subject) === trackNames(hold.track)
-      : heldCopy != null && sameCopy(playingCopy, heldCopy));
+  const heldPlaying = useMemo(
+    () => hold != null && subject != null && holdPlays(hold, heldCopy, subject, playingCopy),
+    [hold, heldCopy, subject, playingCopy],
+  );
   useEffect(() => {
     if (heldPlaying) releaseLinerHold();
   }, [heldPlaying, releaseLinerHold]);
@@ -345,16 +340,4 @@ export function useLinerSubject(
   );
   const nowOn = useMemo((): NowOn => ({ subject, copy: playingCopy }), [subject, playingCopy]);
   return { ...useOnceFound(found, hold, ready), now: nowOn };
-}
-
-/** The library's copy of what the screen holds on: an album by its page's node, a track on the copy
- *  its own facts name (playingCopyOf, the rule a playing track is found by); an artist has none. */
-function copyOfHold(hold: LinerHold, pools: MediaIndexPools[]): TrackOnCopy | null {
-  if ("album" in hold) return albumOnCopy(hold.album, pools);
-  if (!("track" in hold) || !hold.track.artist) return null;
-  const { artist, title, album, durationSecs } = hold.track;
-  return playingCopyOf(
-    { artist, title, album, duration: durationSecs, facts: heartFacts(hold.track) },
-    pools,
-  );
 }
