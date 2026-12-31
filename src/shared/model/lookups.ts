@@ -488,8 +488,15 @@ export interface AlbumOfGroup {
   versions: AlbumVersions["versions"];
   /** The version read: its label, catalog number, date, country and formats. */
   release: ReleaseChoice | null;
-  /** That version's tracks: the disc, the track's number as printed, its title and its length. */
-  tracks: Array<{ disc: number; number: string; title: string; seconds: number | null }>;
+  /** That version's tracks: the disc, the track's number as printed, its title and its length, and
+   *  whose it is where that isn't the album's own artist (a compilation's, a guest's). */
+  tracks: Array<{
+    disc: number;
+    number: string;
+    title: string;
+    seconds: number | null;
+    artist?: string;
+  }>;
   /** Who played on which track, from that version's credits, as a copy's grid. */
   credits: AlbumCreditGrid | null;
   /** Where it was made, as a copy's. */

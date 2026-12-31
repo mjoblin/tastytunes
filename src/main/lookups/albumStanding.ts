@@ -11,7 +11,7 @@ import type {
   MediaIndexPools,
   RelatedAlbum,
 } from "@shared/model";
-import type { MbCredit } from "./leadCredit";
+import { creditPhrase, type MbCredit } from "./leadCredit";
 import type { MbRelation } from "./mb";
 import { copyOf, libraryCopies } from "./artistAlbums";
 import { matchedGroupOf } from "./releaseAnswers";
@@ -93,9 +93,7 @@ function relatedOf(rels: readonly MbStandingRelation[]): RelatedAlbum[] {
       id: g.id,
       title: g.title,
       year: yearOf(g["first-release-date"]),
-      artist:
-        credit.map((a) => `${a.name ?? a.artist?.name ?? ""}${a.joinphrase ?? ""}`).join("") ||
-        null,
+      artist: creditPhrase(credit) || null,
       artistId: credit.length === 1 ? (credit[0].artist?.id ?? null) : null,
       how,
     });

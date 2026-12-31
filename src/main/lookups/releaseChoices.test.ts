@@ -473,13 +473,30 @@ describe("an album the library doesn't have", () => {
           kind: "ok",
           body: {
             id: "first",
+            "artist-credit": [{ name: "Blur" }],
             media: [
               {
                 position: 1,
                 format: "CD",
                 tracks: [
-                  { position: 2, number: "2", title: "Popscene", length: 194_000 },
-                  { position: 1, number: "1", title: "For Tomorrow", length: 259_600 },
+                  {
+                    position: 2,
+                    number: "2",
+                    title: "Popscene",
+                    length: 194_000,
+                    // a guest beside them: whose the track is, as the release writes it
+                    "artist-credit": [
+                      { name: "Blur", joinphrase: " feat. " },
+                      { artist: { name: "Someone" } },
+                    ],
+                  },
+                  {
+                    position: 1,
+                    number: "1",
+                    title: "For Tomorrow",
+                    length: 259_600,
+                    "artist-credit": [{ name: "Blur" }],
+                  },
                 ],
               },
             ],
@@ -495,7 +512,7 @@ describe("an album the library doesn't have", () => {
     expect(got?.scans).toBeNull();
     expect(got?.tracks).toEqual([
       { disc: 1, number: "1", title: "For Tomorrow", seconds: 260 },
-      { disc: 1, number: "2", title: "Popscene", seconds: 194 },
+      { disc: 1, number: "2", title: "Popscene", seconds: 194, artist: "Blur feat. Someone" },
     ]);
     // the page kept in its own cache: asked again, no release read; and the release store, the
     // library's own matched releases, holds nothing of it
@@ -519,14 +536,14 @@ describe("an album the library doesn't have", () => {
 describe("a missing album's kept page", () => {
   const day = 24 * 60 * 60 * 1000;
   const now = 1_800_000_000_000;
-  const page = { release: { id: "first" }, at: now - 2 * day, read: 1 };
+  const page = { release: { id: "first" }, at: now - 2 * day, read: 2 };
   it("stands while it is of the version chosen, read at this build's level, within thirty days", () => {
     expect(rc.groupPageStands(page, "first", now)).toBe(true);
   });
 
   it("is read again past thirty days, behind the level, kept before either was kept, or for another version", () => {
     expect(rc.groupPageStands({ ...page, at: now - 31 * day }, "first", now)).toBe(false);
-    expect(rc.groupPageStands({ ...page, read: 0 }, "first", now)).toBe(false);
+    expect(rc.groupPageStands({ ...page, read: 1 }, "first", now)).toBe(false);
     expect(rc.groupPageStands({ release: { id: "first" } }, "first", now)).toBe(false);
     expect(rc.groupPageStands(page, "later", now)).toBe(false);
     expect(rc.groupPageStands(undefined, "first", now)).toBe(false);

@@ -1,5 +1,12 @@
-import type { ArtistAlbum, MediaNode } from "@shared/model";
+import {
+  isVariousArtists,
+  type AlbumOfGroup,
+  type ArtistAlbum,
+  type MediaNode,
+} from "@shared/model";
+import { fromNames } from "@/lib/mediaRef";
 import type { LinerHold } from "@/store";
+import type { LinerSubject } from "./useLinerSubject";
 
 // AN ALBUM THE LIBRARY DOESN'T HAVE, AS LINER NOTES HOLDS IT (0.18.0): pure, apart from the opener
 // (AlbumCard useAlbumOpen), so its shape is tested.
@@ -36,5 +43,35 @@ export function missingAlbumHold(
     album: missingAlbumNode(album, artist),
     group: album.id,
     ...(artistId ? { artistMbid: artistId } : {}),
+  };
+}
+
+/** The hold for one of that album's tracks, opened from its page: the song by its names, and the
+ *  album with it, so the track's Album tab is the page it was opened from. Null where nobody says
+ *  whose it is (a compilation's track with no credit of its own). */
+export function missingTrackHold(
+  subject: Pick<
+    LinerSubject,
+    "artist" | "album" | "artUrl" | "group" | "albumArtist" | "artistId" | "year"
+  >,
+  track: AlbumOfGroup["tracks"][number],
+): LinerHold | null {
+  const whose = subject.albumArtist ?? { name: subject.artist, mbid: subject.artistId ?? null };
+  const artist = track.artist ?? whose.name;
+  if (!subject.group || !track.title || !artist || isVariousArtists(artist)) return null;
+  const song = fromNames({
+    title: track.title,
+    artist,
+    album: subject.album,
+    durationSecs: track.seconds,
+  });
+  return {
+    track: { ...song, artUrl: subject.artUrl },
+    from: {
+      group: subject.group,
+      artist: whose.name,
+      artistMbid: whose.mbid,
+      year: subject.year,
+    },
   };
 }

@@ -11,8 +11,12 @@ import { withoutAccents } from "@shared/keys";
 export interface MbCredit {
   name?: string;
   joinphrase?: string;
-  artist?: { name?: string };
+  artist?: { id?: string; name?: string };
 }
+
+/** A credit as it is written on the record: each name with what joins it to the next. */
+export const creditPhrase = (credit: readonly MbCredit[] | null | undefined): string =>
+  (credit ?? []).map((a) => `${a.name ?? a.artist?.name ?? ""}${a.joinphrase ?? ""}`).join("");
 
 /** Letters and digits only, lower-cased, marks dropped: "Hey, Soul Sister" and "Hey Soul
  *  Sister" agree, and so do "Beyoncé" and "Beyonce". */
@@ -36,9 +40,7 @@ export function joinedLead(artist: string): string | null {
  *  the credit as written starting with it ("Mumford & Sons" for "Mumford"). */
 export function creditsLead(credit: MbCredit[] | undefined, lead: string): boolean {
   if (!lead || !credit?.length) return false;
-  const phrase = looseKey(
-    credit.map((a) => `${a.name ?? a.artist?.name ?? ""}${a.joinphrase ?? ""}`).join(""),
-  );
+  const phrase = looseKey(creditPhrase(credit));
   return (
     credit.some(
       (a) => looseKey(a.name ?? "") === lead || looseKey(a.artist?.name ?? "") === lead,

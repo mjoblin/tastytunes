@@ -75,7 +75,16 @@ import { tt } from "./api";
 export type LinerHold =
   | { album: MediaNode; group?: string; artistMbid?: string }
   | { artist: string; mbid?: string }
-  | { track: MediaRef };
+  | { track: MediaRef; from?: NotHeldAlbum };
+
+/** The album a track was opened from, where the library doesn't have it: what its page was held by,
+ *  so the track's own Album tab is that page still. */
+export interface NotHeldAlbum {
+  group: string;
+  artist: string | null;
+  artistMbid?: string | null;
+  year?: string | null;
+}
 
 export type { LinerTab };
 

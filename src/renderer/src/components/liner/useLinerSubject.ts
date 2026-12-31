@@ -3,7 +3,6 @@ import { nameKey, trackNames } from "@shared/keys";
 import {
   albumOnCopy,
   heartFacts,
-  isCompilation,
   type MediaIndexPools,
   type MediaNode,
   playingCopyOf,
@@ -26,6 +25,7 @@ import {
   type NotesNames,
   type PlayFacts,
 } from "@/components/notes/useNotes";
+import { heldSubject } from "./heldSubject";
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
@@ -60,9 +60,12 @@ export interface LinerSubject {
   /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
    *  artist to write about (shared/model isCompilation). */
   compilation?: boolean;
-  /** An album held that the library doesn't have: its MusicBrainz release group (its page lists
-   *  its tracks and versions from there, with nothing to play). */
+  /** An album the library doesn't have, held or the one a held track was opened from: its
+   *  MusicBrainz release group (its page lists its tracks and versions from there, with nothing to
+   *  play). */
   group?: string | null;
+  /** Whose that album is, where a track of it is another's (a compilation's). */
+  albumArtist?: { name: string | null; mbid: string | null } | null;
   /** A held album's year, as its page knows it (the library's copy says it where there is one). */
   year?: string | null;
   /** An artist held by their MusicBrainz id (a name in credits or a lineup): every lookup of the
@@ -354,51 +357,4 @@ function copyOfHold(hold: LinerHold, pools: MediaIndexPools[]): TrackOnCopy | nu
     { artist, title, album, duration: durationSecs, facts: heartFacts(hold.track) },
     pools,
   );
-}
-
-/** The subject a way in holds on: an album (its page's node), a track (its menu's), or an artist by
- *  name. */
-function heldSubject(hold: LinerHold): LinerSubject {
-  const none = { isRadio: false, duration: null, playing: false };
-  if ("track" in hold) {
-    const { title, album, artUrl, durationSecs } = hold.track;
-    const artist = hold.track.artist?.trim() || null;
-    return {
-      ...none,
-      title,
-      artist,
-      album,
-      artUrl,
-      duration: durationSecs,
-      notes: { artist, album, title, duration: durationSecs, facts: heartFacts(hold.track) },
-      held: "track",
-    };
-  }
-  if ("album" in hold) {
-    const a = hold.album;
-    const artist = a.artist?.trim() || null;
-    return {
-      ...none,
-      compilation: isCompilation(a),
-      title: a.title,
-      artist,
-      album: a.title,
-      artUrl: a.artUrl ?? null,
-      notes: { artist, album: a.title, title: null, duration: null },
-      held: "album",
-      group: hold.group ?? null,
-      year: a.year ?? null,
-      artistId: hold.artistMbid ?? null,
-    };
-  }
-  return {
-    ...none,
-    title: hold.artist,
-    artist: hold.artist,
-    album: null,
-    artUrl: null,
-    notes: { artist: hold.artist, album: null, title: null, duration: null },
-    held: "artist",
-    artistId: hold.mbid ?? null,
-  };
 }

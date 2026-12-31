@@ -2,6 +2,8 @@ import type { AlbumOfGroup, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
 import { listHeading } from "@/components/chrome/Chrome";
 import { fmtTime } from "@/lib/format";
+import { useStore } from "@/store";
+import { missingTrackHold } from "./missingHold";
 import type { LinerSubject } from "./useLinerSubject";
 import { useSettledAsk } from "./useSettledAsk";
 import { Asking } from "./Arriving";
@@ -25,17 +27,27 @@ export function useMissingAlbum(
 
 /** Its tracks, or where they will be. */
 export function MissingAlbum({
+  subject,
   found,
 }: {
+  subject: LinerSubject;
   found: AlbumOfGroup | null | undefined;
 }): React.JSX.Element | null {
   if (found === undefined) return <Asking label="Tracks" />;
   if (!found) return null;
-  return <MissingTracks tracks={found.tracks} />;
+  return <MissingTracks subject={subject} tracks={found.tracks} />;
 }
 
-/** Its tracks, by disc where there are several: the number, the title, the length. */
-function MissingTracks({ tracks }: { tracks: AlbumOfGroup["tracks"] }): React.JSX.Element | null {
+/** Its tracks, by disc where there are several: the number, the title, the length. A row opens its
+ *  track (0.20.0), as a library album's does. */
+function MissingTracks({
+  subject,
+  tracks,
+}: {
+  subject: LinerSubject;
+  tracks: AlbumOfGroup["tracks"];
+}): React.JSX.Element | null {
+  const setLinerHold = useStore((s) => s.setLinerHold);
   if (tracks.length === 0) return null;
   const discs = [...new Set(tracks.map((t) => t.disc))];
   return (
@@ -52,25 +64,34 @@ function MissingTracks({ tracks }: { tracks: AlbumOfGroup["tracks"] }): React.JS
               Disc {d}
             </div>
           )}
-          <ol className="flex flex-col">
+          <ol className="-mx-2 flex flex-col">
             {tracks
               .filter((t) => t.disc === d)
-              .map((t, i) => (
-                <li
-                  key={`${d}|${t.number}|${i}`}
-                  className="flex items-baseline gap-3 py-1 text-[13px] leading-snug"
-                >
-                  <span className="w-6 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
-                    {t.number}
-                  </span>
-                  <span className="min-w-0 flex-1 text-ink">{t.title}</span>
-                  {t.seconds != null && (
-                    <span className="shrink-0 font-mono text-[11px] text-faint tabular-nums">
-                      {fmtTime(t.seconds)}
-                    </span>
-                  )}
-                </li>
-              ))}
+              .map((t, i) => {
+                const hold = missingTrackHold(subject, t);
+                return (
+                  <li key={`${d}|${t.number}|${i}`}>
+                    <button
+                      type="button"
+                      disabled={!hold}
+                      onClick={() => setLinerHold(hold)}
+                      aria-label={`Liner Notes for ${t.title}`}
+                      data-liner-missing-track={i}
+                      className="flex w-full items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-[13px] leading-snug enabled:hover:bg-veil2"
+                    >
+                      <span className="w-6 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+                        {t.number}
+                      </span>
+                      <span className="min-w-0 flex-1 text-ink">{t.title}</span>
+                      {t.seconds != null && (
+                        <span className="shrink-0 font-mono text-[11px] text-faint tabular-nums">
+                          {fmtTime(t.seconds)}
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
           </ol>
         </div>
       ))}

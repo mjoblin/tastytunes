@@ -419,7 +419,7 @@ function Pages({
                 <>
                   {/* an album the library doesn't have: its tracks, and its versions in their place
                       below, from MusicBrainz */}
-                  {elsewhere && <MissingAlbum found={missing} />}
+                  {elsewhere && <MissingAlbum subject={subject} found={missing} />}
                   <AlbumLoudness subject={subject} copy={copy} />
                   <AlbumSingles subject={subject} copy={copy} />
                   <ListsAndAwards info={about.notes.info} />

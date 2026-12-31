@@ -1,6 +1,7 @@
 import type { LineageLine } from "@shared/model";
 import { isMbid } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
+import { creditPhrase } from "./leadCredit";
 import { MB, mbFetch, type Fetched } from "./mb";
 
 /**
@@ -80,11 +81,7 @@ export function lineageIn(body: unknown): LineageLine[] {
     const key = `${kind}|${r.id}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const artist =
-      (r["artist-credit"] ?? [])
-        .map((c) => `${c.name ?? ""}${c.joinphrase ?? ""}`)
-        .join("")
-        .trim() || null;
+    const artist = creditPhrase(r["artist-credit"]).trim() || null;
     // one artist alone credited: their id, so their name can lead to them (never a shared credit's)
     const credits = r["artist-credit"] ?? [];
     const artistId = credits.length === 1 ? (credits[0].artist?.id ?? null) : null;
