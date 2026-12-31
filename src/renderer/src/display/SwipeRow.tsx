@@ -111,7 +111,7 @@ export function SwipeRow({
         // never a step of the screens under the list, nor the browser's to pan with but up and down
         data-own-slide
         className={cx(
-          "group/swipe relative min-h-0 min-w-0 touch-pan-y",
+          "group/swipe swipe-fade relative min-h-0 min-w-0 touch-pan-y",
           going && "overflow-hidden",
         )}
         onDragStart={(e) => e.preventDefault()}

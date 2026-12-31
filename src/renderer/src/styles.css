@@ -1072,6 +1072,37 @@ img {
   mask-image: var(--fade-edges);
 }
 
+/* a row slid aside for its button (display/SwipeRow): what goes past the list's left edge dissolves
+   over its last 36px, so a title isn't cut through its letters. The ramp comes in with the row, a
+   finger's every move or the 200ms it settles in, and a row at rest wears no mask at all (a long
+   queue would pay for each one's): it is dropped once the row is home. The clear border, given
+   back by the margin, keeps the row's outline inside the mask's box; left unclipped instead
+   (mask-clip: no-clip), the playing row's moving bars showed past its edge. */
+.swipe-fade {
+  --swipe-fade: 40px;
+  margin: -4px;
+  border: 4px solid transparent;
+  mask-image: none;
+  mask-repeat: no-repeat;
+  mask-size: calc(100% + var(--swipe-fade)) 100%;
+  mask-position: calc(min(var(--aside, 0px), var(--swipe-fade)) - var(--swipe-fade)) 0;
+  transition:
+    mask-position 200ms ease-out,
+    mask-image 0s 200ms allow-discrete;
+}
+.swipe-fade:is([data-swiping], [data-swipe-row="open"], [data-swipe-row="going"]) {
+  mask-image: linear-gradient(to right, transparent 4px, #000 var(--swipe-fade));
+  transition: mask-position 200ms ease-out;
+}
+.swipe-fade[data-swiping] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-fade:is(*, [data-swipe-row]) {
+    transition: none;
+  }
+}
+
 /* display mode hides the cursor after idle */
 .cursor-hidden,
 .cursor-hidden * {
