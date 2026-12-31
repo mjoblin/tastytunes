@@ -38,7 +38,7 @@ import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_LEAF, LINER_SLEEVE } from "./titles";
 import { LinerTitle } from "./LinerTitle";
-import { PageAlbumVerbs } from "./PageAlbumPlay";
+import { PageAlbumVerbs } from "./PagePlay";
 import { useArtistGo } from "./useArtistGo";
 
 /**

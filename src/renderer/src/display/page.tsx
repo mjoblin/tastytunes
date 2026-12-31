@@ -31,6 +31,7 @@ import {
   hearHearts,
   hearVolume,
   playAlbum,
+  playTrack,
   seekTo,
   setHeart,
   steer,
@@ -40,7 +41,7 @@ import {
   useVolumeHere,
   wasDone,
 } from "./control";
-import { offerAlbumPlay } from "@/lib/pageAlbumPlay";
+import { offerPlay } from "@/lib/pagePlay";
 import { offerHearts } from "@/lib/pageHeart";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
@@ -252,17 +253,16 @@ function Page(): React.JSX.Element {
     if (appSettings)
       useStore.getState().applyPush({ kind: "settings", settings: forThisPage(appSettings) });
   }, [listening]);
-  // an album played from the Liner Notes Album tab, where the app lets this screen start music
-  // (lib/pageAlbumPlay: the screen's components read the offer, never the page's control)
+  // an album or a track played from Liner Notes, where the app lets this screen start music
+  // (lib/pagePlay: the screen's components read the offer, never the page's control)
   useEffect(() => {
-    offerAlbumPlay(
+    offerPlay(
       control.albums && !locked
-        ? (album, from) =>
-            album.serverUdn
-              ? playAlbum({
-                  server: album.serverUdn,
-                  id: album.id,
-                  ...(from != null ? { from } : {}),
+        ? (of) =>
+            of.serverUdn
+              ? (of.isContainer ? playAlbum : playTrack)({
+                  server: of.serverUdn,
+                  id: of.id,
                 }).then((a) =>
                   a == null
                     ? "unheard"
@@ -275,7 +275,7 @@ function Page(): React.JSX.Element {
               : Promise.resolve("refused")
         : null,
     );
-    return () => offerAlbumPlay(null);
+    return () => offerPlay(null);
   }, [control.albums, locked]);
   // what plays, and the album or track Liner Notes shows, made favorites or taken off them, where
   // the app lets this screen control (lib/pageHeart: the controls' heart and Liner Notes' read it)

@@ -49,7 +49,6 @@ import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
-import { PageAlbumPlay } from "./PageAlbumPlay";
 import { PageHeart } from "./PageHeart";
 import { YourListening } from "./YourListening";
 import { Influences } from "./Influences";
@@ -271,18 +270,7 @@ export function ThisTrack({
       )}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
-      {held &&
-        copy &&
-        (onDisplayPage() ? (
-          // a track found in a second screen's Library plays from here, as the Album tab's album does
-          <PageAlbumPlay
-            key={`${held.serverUdn ?? ""}|${held.id}`}
-            copy={copy}
-            from={copy.at + 1}
-          />
-        ) : (
-          <TrackPlay copy={copy} />
-        ))}
+      {held && copy && <TrackPlay key={`${held.serverUdn ?? ""}|${held.id}`} copy={copy} />}
       {held && <HeldMeasures track={held} />}
       {/* over the credits, being what a track is opened for more often. One box whether they are asked
           for or here, so their heading eases in once */}

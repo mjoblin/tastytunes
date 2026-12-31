@@ -732,9 +732,9 @@ export class DisplayServer {
     const verb = body.verb;
     const args = DISPLAY_VERB_RULES[verb].takes(body);
     if (!args) {
-      // said in the log, unlike a malformed button's verb: an album ask carries what a page made
-      if (verb === "playAlbum")
-        this.deps.log("an album to play from a screen refused: not a server, an id and a place");
+      // said in the log, unlike a malformed button's verb: these carry what a page made
+      if (verb === "playAlbum" || verb === "playTrack")
+        this.deps.log(`${verb} from a screen refused: not a server and an id`);
       return this.refuse(res, 400);
     }
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);

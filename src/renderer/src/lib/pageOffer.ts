@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
  * the app lets it (an album played, a seek), offered by the page (display/page) and read by the
  * screen's components, so they never reach into the page's own control (display/control). In the
  * window, and on a page not allowed, there is no offer: null. One home for the mechanism; each
- * offer is its own module (lib/pageAlbumPlay, lib/pageSeek).
+ * offer is its own module (lib/pagePlay, lib/pageSeek).
  */
 export function pageOffer<T>(): {
   offer(value: T | null): void;

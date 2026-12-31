@@ -36,6 +36,7 @@ const h = vi.hoisted(() => ({
   nowPlaying: null as object | null,
   /** What the streamer says it plays, the station the app started, and the app's favorites. */
   playState: null as object | null,
+  queue: null as object | null,
   started: null as object | null,
   favorites: [] as Favorite[],
 }));
@@ -53,7 +54,7 @@ vi.mock("./runtime", () => ({
   deviceManager: {
     log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
     get streamerNow() {
-      return { playState: h.playState, nowPlaying: h.nowPlaying };
+      return { playState: h.playState, nowPlaying: h.nowPlaying, queue: h.queue };
     },
     get startedStation() {
       return h.started;
@@ -123,6 +124,7 @@ vi.mock("../media/mediaIndex", () => ({
 }));
 vi.mock("../media/upnpBrowser", async (importActual) => ({
   ...(await importActual<typeof import("../media/upnpBrowser")>()),
+  refreshServers: () => Promise.resolve([{ udn: "nas", name: "Shelf", searchable: true }]),
   listContainer: () => Promise.resolve([{ id: "t1", title: "One", isContainer: false }]),
 }));
 
@@ -251,6 +253,62 @@ describe("an album played from a screen", () => {
     expect(play("al1")).toEqual({ refused: "away", library: "Shelf" });
     expect(h.queued).toHaveLength(1);
     h.away.clear();
+    h.settings.displayControlPresets = false;
+  });
+});
+
+describe("a track played from a screen", () => {
+  const A = "a".repeat(32);
+  const track = (id: string, title: string): object => ({
+    id,
+    title,
+    artist: "Band",
+    album: "Record",
+    isContainer: false,
+    serverUdn: "nas",
+  });
+
+  it("goes in after what plays, the queue kept; one the queue has is gone to, never added again", async () => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.settings.displayControlPresets = true;
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [],
+        tracks: [track("t1", "Low Water"), track("t2", "High Water")],
+      },
+    ];
+    h.queued = [];
+    h.fired = [];
+    h.queue = {
+      play_id: 7,
+      items: [
+        { id: 7, metadata: { title: "Something", artist: "Else", album: "Other" } },
+        { id: 8, metadata: { title: "High Water", artist: "Band", album: "Record" } },
+      ],
+    };
+    await fresh();
+    const play = (id: string) =>
+      h.deps!.steer(A, "iPad", "playTrack", { track: { server: "nas", id } });
+    expect(play("t1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "t1", "PLAY_NOW"]);
+    expect(h.fired).toEqual([]);
+    expect(play("t2")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.fired).toEqual([{ type: "playQueueId", queueId: 8 }]));
+    expect(h.queued).toHaveLength(1);
+    // one no index has, and one whose library is off the network
+    expect(play("made-up")).toEqual({ refused: "nothing" });
+    h.away.set("nas", "Shelf");
+    expect(play("t1")).toEqual({ refused: "away", library: "Shelf" });
+    h.away.clear();
+    h.queue = null;
     h.settings.displayControlPresets = false;
   });
 });

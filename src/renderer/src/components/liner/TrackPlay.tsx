@@ -3,13 +3,15 @@ import type { TrackOnCopy } from "@shared/model";
 import { nameKey } from "@shared/keys";
 import { fromNode } from "@/lib/mediaRef";
 import { playRefNow } from "@/lib/mediaActions";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useTrackJump } from "@/lib/useTrackJump";
+import { PageTrackPlay } from "./PagePlay";
 
 /**
- * PLAY, ON A TRACK'S PAGE IN THE WINDOW (0.20.0): what "Play now" does in every track's menu, and
- * named as it is: the track joins the queue after the one playing and starts, the rest kept. One
- * the queue has already is moved to there, never added a second time. A second screen's plays its
- * album from the track instead (PageAlbumPlay).
+ * PLAY, ON A TRACK'S PAGE (0.20.0): what "Play now" does in every track's menu, and named as it is:
+ * the track joins the queue after the one playing and starts, the rest kept. One the queue has
+ * already is moved to there, never added a second time. A second screen's does the same through the
+ * app (PageTrackPlay), where it may start music.
  */
 export function TrackPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element {
   const jumpOn = useTrackJump();
@@ -21,6 +23,7 @@ export function TrackPlay({ copy }: { copy: TrackOnCopy }): React.JSX.Element {
     place: twins.indexOf(track),
     of: twins.length,
   });
+  if (onDisplayPage()) return <PageTrackPlay copy={copy} jump={jump} />;
   return (
     <button
       type="button"

@@ -17,6 +17,7 @@ import {
   VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayHeartAsk,
+  type DisplayLibraryAsk,
   type DisplayVerb,
 } from "@shared/displayControl";
 import {
@@ -112,7 +113,8 @@ async function rig(
     secs?: number;
     playlist?: string;
     minutes?: number | "track";
-    album?: { server: string; id: string; from?: number };
+    album?: DisplayLibraryAsk;
+    track?: DisplayLibraryAsk;
     favorite?: string;
     station?: string;
     source?: string;
@@ -206,7 +208,7 @@ async function rig(
       screen,
       name,
       verb,
-      { id, secs, playlist, minutes, album, favorite, station, source, count, heart },
+      { id, secs, playlist, minutes, album, track, favorite, station, source, count, heart },
     ) => {
       steered.push({
         screen,
@@ -217,6 +219,7 @@ async function rig(
         ...(playlist !== undefined ? { playlist } : {}),
         ...(minutes !== undefined ? { minutes } : {}),
         ...(album !== undefined ? { album } : {}),
+        ...(track !== undefined ? { track } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
         ...(station !== undefined ? { station } : {}),
         ...(source !== undefined ? { source } : {}),
@@ -277,6 +280,7 @@ async function rig(
       secs?: unknown;
       minutes?: unknown;
       album?: unknown;
+      track?: unknown;
       favorite?: unknown;
       station?: unknown;
       source?: unknown;
@@ -302,6 +306,7 @@ async function rig(
         ...("secs" in opts ? { secs: opts.secs } : {}),
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
         ...("album" in opts ? { album: opts.album } : {}),
+        ...("track" in opts ? { track: opts.track } : {}),
         ...("favorite" in opts ? { favorite: opts.favorite } : {}),
         ...("station" in opts ? { station: opts.station } : {}),
         ...("source" in opts ? { source: opts.source } : {}),
@@ -639,28 +644,30 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("plays an album by its server and index id, from a track's place or its start; no other verb takes one", async () => {
+  it("plays an album or a track by its server and index id; no other verb takes one", async () => {
     const { steer, steered } = await rig();
     const album = { server: "uuid:4d696e69-444c-164e-9d41-001c42b1d5f6", id: "1$12$3" };
     expect((await steer("playAlbum")).status).toBe(400);
+    // neither takes the other's
+    expect((await steer("playTrack", { album })).status).toBe(400);
     for (const bad of [
       "1$12$3",
       { server: "", id: "1" },
       { server: album.server },
-      { ...album, from: 0 },
-      { ...album, from: 2.5 },
-      { ...album, from: "2" },
       { ...album, id: "a\u0000b" },
-    ])
+    ]) {
       expect((await steer("playAlbum", { album: bad })).status).toBe(400);
+      expect((await steer("playTrack", { track: bad })).status).toBe(400);
+    }
     expect((await steer("playAlbum", { album })).status).toBe(200);
-    expect((await steer("playAlbum", { album: { ...album, from: 4 } })).status).toBe(200);
+    // nothing else a page sends with one goes on
+    expect((await steer("playTrack", { track: { ...album, from: 4 } })).status).toBe(200);
     // a playlist's verb never carries an album
     await steer("playPlaylist", { id: "0b8e2c4a", album });
-    expect(steered.map((x) => [x.verb, x.album])).toEqual([
-      ["playAlbum", album],
-      ["playAlbum", { ...album, from: 4 }],
-      ["playPlaylist", undefined],
+    expect(steered.map((x) => [x.verb, x.album, x.track])).toEqual([
+      ["playAlbum", album, undefined],
+      ["playTrack", undefined, album],
+      ["playPlaylist", undefined, undefined],
     ]);
   });
 

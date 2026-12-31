@@ -24,7 +24,6 @@ import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
   FACT_SEP,
   favoriteIsPlaying,
-  albumStart,
   favoriteKey,
   playlistsInOrder,
   playlistTotalSecs,
@@ -333,12 +332,16 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     });
     return;
   }
-  if (fav.kind === "track") {
-    const there = inQueue(fav);
-    if (there?.id != null) {
-      deviceManager.fire({ type: "playQueueId", queueId: there.id });
-      return;
-    }
+  await playMediaHere(fav);
+}
+
+/** An album or a track by what a favorite of it holds: a track the queue has already is gone to,
+ *  never added a second time, and else goes in after the one playing and starts, the rest kept. */
+async function playMediaHere(fav: FavoriteMedia): Promise<void> {
+  const there = fav.kind === "track" ? inQueue(fav) : null;
+  if (there?.id != null) {
+    deviceManager.fire({ type: "playQueueId", queueId: there.id });
+    return;
   }
   const got = await actOnFavorite(streamerPlayer(), fav, { kind: "play" });
   if (got.result === "missing" || got.result === "no-server")
@@ -546,18 +549,10 @@ function sayVolume(screen: string, name: string, delta: number): void {
   volumeSaid.set(screen, said);
 }
 
-/**
- * An album of the library played from a screen, as the window plays one (media/albumPlay): from the
- * track at `from` on it or from its first; a large album's ask taken as no (a screen has nothing to
- * confirm it with).
- */
-async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
-  const played = await playAlbum(streamerPlayer(), udn, id, {
-    pick:
-      from == null
-        ? undefined
-        : (tracks) => albumStart(tracks, { place: from }) ?? tracks[0] ?? null,
-  });
+/** An album of the library played from a screen, as the window plays one (media/albumPlay): from its
+ *  first track, a large album's ask taken as no (a screen has nothing to confirm it with). */
+async function playAlbumHere(udn: string, id: string): Promise<void> {
+  const played = await playAlbum(streamerPlayer(), udn, id);
   if (!played.ok) throw new Error("the album was not found again on its server");
 }
 
@@ -566,7 +561,19 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite, station, source, count, heart }: DisplayVerbArgs,
+  {
+    id,
+    secs,
+    playlist,
+    minutes,
+    album,
+    track,
+    favorite,
+    station,
+    source,
+    count,
+    heart,
+  }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -661,34 +668,31 @@ function steer(
   }
   // THE CONTROLS THAT START MUSIC (step three), with their own switch: a preset (a recall on a
   // sleeping streamer wakes it first, as in the window), Wake, picking up where it left off
-  if (verb === "playAlbum") {
-    // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
-    // row's, from there); only one the index knows, never an id the page made up. From the pools
-    // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
-    // looked for in pools() its Play was refused until the rebuild ended
-    const known = album
-      ? (poolsKept()
-          .find((p) => p.udn === album.server)
-          ?.albums.find((a) => a.id === album.id) ?? null)
-      : null;
+  if (verb === "playAlbum" || verb === "playTrack") {
+    // an album or a track of the library, from Liner Notes: the window's Play album and Play now
+    // there; only one the index knows, never an id the page made up
+    const kind = verb === "playAlbum" ? "album" : "track";
+    const ask = verb === "playAlbum" ? album : track;
+    const known = ask ? libraryNode(kind, ask.server, ask.id) : null;
     // its server off the network: said at once, as the window's Library does, where the play would
     // have failed unheard
-    const away = album && known ? awayLibrary(album.server) : null;
+    const away = ask && known ? awayLibrary(ask.server) : null;
     const why = !known
-      ? "nothing to do (not an album of the library)"
+      ? `nothing to do (not ${kind === "album" ? "an album" : "a track"} of the library)`
       : deviceManager.connectionNow.phase !== "connected"
         ? "nothing to do (no streamer)"
         : away != null
           ? "nothing to do (its library is off the network)"
           : null;
-    const at = album?.from != null ? ` from track ${album.from}` : "";
-    log(
-      `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
-    );
+    log(`${kind} ${known ? known.title : (ask?.id ?? "?")} from ${name}: ${why ?? "queueAdd"}`);
     if (known && away != null) return { refused: "away", library: away };
-    if (why || !known || !album) return { refused: "nothing" };
-    void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
-      log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
+    if (why || !known || !ask) return { refused: "nothing" };
+    const play =
+      kind === "album"
+        ? playAlbumHere(ask.server, known.id)
+        : playMediaHere({ ...nodeFavorite(known), addedAt: 0 });
+    void play.catch((e: unknown) =>
+      log(`${kind} ${known.title} from ${name} stopped: ${errorMessage(e)}`),
     );
     return { done: true };
   }

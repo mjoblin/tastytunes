@@ -54,6 +54,7 @@ export const DISPLAY_VERBS = [
   "playPlaylist",
   "stopPlaylist",
   "playAlbum",
+  "playTrack",
   "playFavorite",
   "playStation",
   "switchSource",
@@ -74,7 +75,7 @@ export const VOLUME_COUNT_MAX = 10;
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
+ *  timer's length; `album`, the album to play (playAlbum); `track`, the track (playTrack); `favorite`, a favorite's own key
  *  (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
@@ -85,7 +86,8 @@ export interface DisplayVerbArgs {
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;
-  album?: DisplayAlbumAsk;
+  album?: DisplayLibraryAsk;
+  track?: DisplayLibraryAsk;
   favorite?: string;
   /** A station of the directory by its id there (playStation). */
   station?: string;
@@ -98,18 +100,16 @@ export interface DisplayVerbArgs {
  *  a tap made as the track changes never lands on the next one; or an album or a track of the
  *  library, by its server and its index id. */
 export type DisplayHeartAsk =
-  { playing: string } | { kind: "album" | "track"; server: string; id: string };
+  { playing: string } | ({ kind: "album" | "track" } & DisplayLibraryAsk);
 
 /** A library copy's key among a screen's hearts (the display server's hearts line). */
 export const libraryHeartKey = (server: string, id: string): string => `${server}|${id}`;
 
-/** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
- *  holds it, and `from`, the track to start at by its place on the album (1 the first), else the
- *  album from its start. Main plays only an album its index knows. */
-export interface DisplayAlbumAsk {
+/** An album or a track of the library as a screen names it: its server and its index id, as the
+ *  Liner Notes screen holds it. Main acts only on one its index knows. */
+export interface DisplayLibraryAsk {
   server: string;
   id: string;
-  from?: number;
 }
 
 /** Plain text of a sane length: something in it, no line break or other control character. */
@@ -119,27 +119,21 @@ const isPlain = (v: unknown, max: number): v is string =>
   v.length <= max &&
   ![...v].some((c) => c.charCodeAt(0) < 32);
 
-/** An album ask as a screen may send it: a server and an id of plain text of a sane length, and a
- *  place a whole number from 1. */
-export const isAlbumAsk = (v: unknown): v is DisplayAlbumAsk => {
-  if (typeof v !== "object" || v == null) return false;
-  const a = v as Record<string, unknown>;
-  return (
-    isPlain(a.server, 256) &&
-    isPlain(a.id, 1024) &&
-    (a.from === undefined ||
-      (typeof a.from === "number" && Number.isSafeInteger(a.from) && a.from >= 1 && a.from <= 999))
-  );
-};
+/** An album or a track out of a page's post, a server and an id of plain text of a sane length and
+ *  nothing else of it, or null for anything else. */
+export function libraryAsk(v: unknown): DisplayLibraryAsk | null {
+  if (typeof v !== "object" || v == null) return null;
+  const { server, id } = v as Record<string, unknown>;
+  return isPlain(server, 256) && isPlain(id, 1024) ? { server, id } : null;
+}
 
 /** What a heart is for out of a page's post, only its own fields, or null for anything else. */
 export function heartAsk(v: unknown): DisplayHeartAsk | null {
   if (typeof v !== "object" || v == null) return null;
-  const { playing, kind, server, id } = v as Record<string, unknown>;
+  const { playing, kind } = v as Record<string, unknown>;
   if (isPlain(playing, 2048)) return { playing };
-  return (kind === "album" || kind === "track") && isPlain(server, 256) && isPlain(id, 1024)
-    ? { kind, server, id }
-    : null;
+  const of = libraryAsk(v);
+  return of && (kind === "album" || kind === "track") ? { kind, ...of } : null;
 }
 
 /** A sleep timer's length as a screen may ask for it: one of the window's (SLEEP_DURATIONS), in
@@ -240,10 +234,17 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   stopPlaylist: starting,
   playAlbum: {
     ...starting,
-    takes: ({ album }) =>
-      isAlbumAsk(album)
-        ? { album: { server: album.server, id: album.id, from: album.from } }
-        : null,
+    takes: ({ album }) => {
+      const of = libraryAsk(album);
+      return of && { album: of };
+    },
+  },
+  playTrack: {
+    ...starting,
+    takes: ({ track }) => {
+      const of = libraryAsk(track);
+      return of && { track: of };
+    },
   },
   playFavorite: {
     ...starting,
@@ -316,7 +317,7 @@ export interface DisplayControl {
   /** The streamer's inputs (0.20.0), under the same switch, while it is on and has more than one to
    *  choose from; null otherwise. Absent from a line before them. */
   sources?: DisplaySourceRow[] | null;
-  /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
+  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
   albums?: boolean;

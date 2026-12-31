@@ -221,6 +221,7 @@ describe("each verb's rules", () => {
     source: "TV",
     count: 3,
     heart: { kind: "album", server: "s", id: "a", title: "made up" },
+    track: { server: "s", id: "t", title: "made up" },
     touch: true,
   };
   const taken = {
@@ -231,7 +232,8 @@ describe("each verb's rules", () => {
     unfavorite: { heart: { kind: "album", server: "s", id: "a" } },
     playQueue: { id: 7 },
     playPreset: { id: 7 },
-    playAlbum: { album: { server: "s", id: "a", from: 2 } },
+    playAlbum: { album: { server: "s", id: "a" } },
+    playTrack: { track: { server: "s", id: "t" } },
     playFavorite: { favorite: "album:x" },
     playStation: { station: "ab-12" },
     switchSource: { source: "TV" },

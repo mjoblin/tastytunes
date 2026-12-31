@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 import type {
-  DisplayAlbumAsk,
   DisplayControl,
   DisplayControlAnswer,
   DisplayHeartAsk,
+  DisplayLibraryAsk,
   DisplayVerb,
   SleepChoice,
 } from "@shared/displayControl";
@@ -139,6 +139,7 @@ export type ButtonVerb = Exclude<
   | "unfavorite"
   | "playPlaylist"
   | "playAlbum"
+  | "playTrack"
   | "playFavorite"
   | "playStation"
   | "switchSource"
@@ -169,10 +170,15 @@ export const setHeart = (
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playPlaylist", id });
 
-/** An album of the library, from the Liner Notes Album tab: the window's Play, from its first track
- *  or from the one at `from` (its place on the album, 1 the first). */
-export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | null> =>
-  post({ verb: "playAlbum", album: ask });
+/** An album of the library, from the Liner Notes Album tab: the window's Play, which replaces the
+ *  queue. */
+export const playAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playAlbum", album });
+
+/** A track of the library, from its own page in Liner Notes: the window's Play now, which keeps the
+ *  queue. */
+export const playTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playTrack", track });
 
 /** One of the app's favorites, by its key: the window's Favorites screen's own play. */
 export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
@@ -224,7 +230,8 @@ async function post(what: {
   id?: number | string;
   secs?: number;
   minutes?: SleepChoice;
-  album?: DisplayAlbumAsk;
+  album?: DisplayLibraryAsk;
+  track?: DisplayLibraryAsk;
   favorite?: string;
   station?: string;
   source?: string;
