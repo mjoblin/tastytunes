@@ -1,4 +1,5 @@
-import type { LineageLine } from "@shared/model";
+import { nameKey } from "@shared/keys";
+import { saidArtistOn, type LineageLine, type MediaIndexPools } from "@shared/model";
 import { isMbid } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
 import { creditPhrase } from "./leadCredit";
@@ -143,4 +144,22 @@ export async function recordingLineage(
   ask?: (url: string, urgent: boolean) => Promise<Fetched>,
 ): Promise<LineageLine[] | null> {
   return (await recordingLinks(id, ask))?.lines ?? null;
+}
+
+/** Each line with the library's copy of its recording, where it has one: a track of the artist's by
+ *  its whole title, since a remix is told from its original by the words after it. */
+export function withLineCopies(
+  lines: readonly LineageLine[],
+  pools: readonly MediaIndexPools[],
+): LineageLine[] {
+  const wanted = new Set(lines.map((l) => nameKey(l.title)));
+  const titled = pools.flatMap((p) => p.tracks).filter((t) => wanted.has(nameKey(t.title)));
+  return lines.map((l) => ({
+    ...l,
+    copy:
+      titled.find(
+        (t) =>
+          nameKey(t.title) === nameKey(l.title) && l.artist != null && saidArtistOn(l.artist, t),
+      ) ?? null,
+  }));
 }

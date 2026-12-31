@@ -1,39 +1,20 @@
-import { holdName, sameHold } from "@/lib/linerHold";
-import type { LinerHold, LinerTab, NavEntry } from "@/store";
+import { holdName } from "@/lib/linerHold";
+import { stepName, TAB_NAMES } from "@/lib/backStep";
+import type { LinerHold, NavEntry } from "@/store";
 import { overPage } from "./sheetSwipe";
 
 /**
  * THE WAY BACK, NAMED (0.18.0): a step back within the screens over the page (Liner Notes, the
- * Library, Radio, Search, one history) is a button before the screen's title, named for where it goes, as
- * the swipe goes there: another screen by its name, the album, the artist or the track Liner Notes
- * held before by theirs, and a tab of the same one by the tab's. Null where back would close the screens
- * (the swipe's close; the X says that).
+ * Library, Radio, Search, one history) is a button before the screen's title, named for where it goes
+ * (lib/backStep), as the swipe goes there. Null where back would close the screens (the swipe's
+ * close; the X says that).
  */
 export function backLabel(
   back: NavEntry | undefined,
   here: { screen: string; linerHold: LinerHold | null },
 ): string | null {
-  if (!back || !overPage(back)) return null;
-  if (back.screen !== here.screen) return SCREEN_NAMES[back.screen] ?? "Back";
-  if (back.screen !== "liner-notes" || !back.liner) return SCREEN_NAMES[back.screen] ?? "Back";
-  const was = back.liner.hold;
-  if (!sameHold(was, here.linerHold)) return was == null ? "Now playing" : holdName(was);
-  return TAB_NAMES[back.liner.tab];
+  return back && overPage(back) ? stepName(back, here) : null;
 }
-
-const SCREEN_NAMES: Record<string, string> = {
-  "liner-notes": "Liner Notes",
-  library: "Library",
-  radio: "Radio",
-  search: "Search",
-};
-
-const TAB_NAMES: Record<LinerTab, string> = {
-  track: "Track",
-  album: "Album",
-  artist: "Artist",
-  gallery: "Gallery",
-};
 
 /** What a swipe shows of a Liner Notes step it would take (display/PageLiner SheetPeek), where the
  *  screen itself can't be drawn underneath: the album or the artist by name ("Now playing" for the

@@ -120,3 +120,28 @@ describe("the mini player's key", () => {
     expect(h.mini).toBe(1);
   });
 });
+
+describe("⌘F", () => {
+  const field = { focused: 0, selected: 0 };
+  const input = { focus: () => field.focused++, select: () => field.selected++ };
+  beforeEach(() => {
+    vi.stubGlobal("document", {
+      querySelector: (sel: string) => (sel === "[data-filter-input]" ? input : null),
+    });
+    Object.assign(field, { focused: 0, selected: 0 });
+  });
+
+  it("goes to Liner Notes' find on Liner Notes, and to Search with Shift or from elsewhere", () => {
+    useStore.setState({ screen: "liner-notes" });
+    press("f", { metaKey: true });
+    expect([useStore.getState().screen, field]).toEqual([
+      "liner-notes",
+      { focused: 1, selected: 1 },
+    ]);
+    press("f", { metaKey: true, shiftKey: true });
+    expect([useStore.getState().screen, field.focused]).toEqual(["search", 1]);
+    useStore.setState({ screen: "queue" });
+    press("f", { metaKey: true });
+    expect([useStore.getState().screen, field.focused]).toEqual(["search", 1]);
+  });
+});

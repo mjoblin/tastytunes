@@ -1,6 +1,12 @@
 import { useMemo, useState } from "react";
 import { Disc3, RadioTower, RotateCw } from "lucide-react";
-import type { AlbumInfo, AlbumNotesRef, BandMember, TrackOnCopy } from "@shared/model";
+import type {
+  AlbumInfo,
+  AlbumNotesRef,
+  AlbumOfGroup,
+  BandMember,
+  TrackOnCopy,
+} from "@shared/model";
 import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -35,6 +41,9 @@ import { LINER_LEAF } from "./titles";
 import { ArtistPortrait } from "./ArtistPortrait";
 import { AlbumRun } from "./AlbumRun";
 import { TrackLyrics } from "./TrackLyrics";
+import { TrackPlay } from "./TrackPlay";
+import { TrackAfter, TrackSteps } from "./TrackSteps";
+import { trackPlace, type TrackPlace } from "./trackPlace";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
@@ -142,10 +151,13 @@ function RefreshDetails({
 function TrackHead({
   subject,
   copy,
+  place,
   links,
 }: {
   subject: LinerSubject;
   copy: TrackOnCopy | null;
+  /** Where it stands on its album, for the arrows either side of it. */
+  place: TrackPlace | null;
   /** Its links out, under the names: to hand at the top, and a line's height. */
   links?: React.ReactNode;
 }): React.JSX.Element {
@@ -153,7 +165,7 @@ function TrackHead({
   const track = copy?.tracks[copy.at];
   const ref = useMemo(() => (track ? fromNode(track) : null), [track]);
   return (
-    <div className="flex items-start gap-5 min-w-0">
+    <div className="flex items-start gap-5 min-w-0 @max-[560px]:flex-wrap">
       <div
         className="relative shrink-0 w-[112px] aspect-square rounded-lg overflow-hidden ring-1 ring-edge2 bg-raised shadow-[0_12px_32px_rgb(0_0_0/0.38)] page-lift-card"
         data-liner-track-cover
@@ -169,7 +181,13 @@ function TrackHead({
           }
         />
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 min-w-0">
+      <div
+        className={cx(
+          "flex flex-1 flex-col gap-1.5 min-w-0",
+          // a phone's words take the row beside the cover, the arrows and the heart the one under it
+          place && "@max-[560px]:basis-[calc(100%-112px-1.25rem)]",
+        )}
+      >
         <LinerTitle subject={subject}>{subject.title}</LinerTitle>
         {(subject.artist || subject.album) && (
           <div className="text-[13px] text-dim" data-liner-track-names>
@@ -182,6 +200,7 @@ function TrackHead({
         )}
         {links}
       </div>
+      {place && <TrackSteps place={place} />}
       {/* a second screen's heart, at the end of the head whether the track plays or is held (the
           window's is beside the song in its playback bar, always there); renders nothing here */}
       {subject.playing ? <PageHeart of="playing" /> : track && <PageHeart of={track} />}
@@ -198,11 +217,14 @@ function useAskedNames(subject: LinerSubject): LinerSubject["notes"] | null {
 export function ThisTrack({
   subject,
   copy,
+  missing,
   made,
 }: {
   subject: LinerSubject;
   /** The copy the track is on, its place among the tracks (for its head). */
   copy: TrackOnCopy | null;
+  /** Its album as MusicBrainz lists it, where the library doesn't have it (useMissingAlbum). */
+  missing: AlbumOfGroup | null | undefined;
   /** Where it was made, which stands with who made it. */
   made?: React.ReactNode;
 }): React.JSX.Element {
@@ -218,11 +240,13 @@ export function ThisTrack({
   const live = subject.playing && !subject.isRadio;
   // a track opened from its menu while something else plays, on the library's copy of it
   const held = subject.held === "track" ? (copy?.tracks[copy.at] ?? null) : null;
+  const place = useMemo(() => trackPlace(subject, copy, missing), [subject, copy, missing]);
   return (
     <Part data-liner-track arrives>
       <TrackHead
         subject={subject}
         copy={copy}
+        place={place}
         links={
           hasLinks(links) ? (
             <LinkRow>
@@ -247,15 +271,26 @@ export function ThisTrack({
       )}
       {info && <TrackLead info={info} album={names?.album ?? null} />}
       {live && <TrackMeasures />}
-      {held && copy && onDisplayPage() && (
-        // a track found in a second screen's Library plays from here, as the Album tab's album does
-        <PageAlbumPlay key={`${held.serverUdn ?? ""}|${held.id}`} copy={copy} from={copy.at + 1} />
-      )}
+      {held &&
+        copy &&
+        (onDisplayPage() ? (
+          // a track found in a second screen's Library plays from here, as the Album tab's album does
+          <PageAlbumPlay
+            key={`${held.serverUdn ?? ""}|${held.id}`}
+            copy={copy}
+            from={copy.at + 1}
+          />
+        ) : (
+          <TrackPlay copy={copy} />
+        ))}
       {held && <HeldMeasures track={held} />}
       {/* over the credits, being what a track is opened for more often. One box whether they are asked
           for or here, so their heading eases in once */}
       <div className="empty:hidden">
-        <TrackLyrics subject={subject} />
+        <TrackLyrics
+          subject={subject}
+          after={place?.after ? <TrackAfter to={place.after} /> : null}
+        />
       </div>
       {info && (
         <TrackCredits

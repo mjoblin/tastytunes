@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
-import type { AlbumCreditGrid, AlbumRecord, TrackOnCopy } from "@shared/model";
+import type { AlbumOfGroup, AlbumRecord, TrackOnCopy } from "@shared/model";
 import { tt } from "@/api";
+import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -9,6 +10,7 @@ import { useMatchedAsk } from "./useMatchedAsk";
 import { Asking } from "./Arriving";
 import { PersonLink } from "./PersonLink";
 import { MoreLine } from "./MoreLine";
+import { gridTrackHold } from "./trackPlace";
 
 /**
  * WHO PLAYED ON WHICH TRACK (0.18.0, the Album tab, from the architecture calls; the classic liner
@@ -27,13 +29,14 @@ export function CreditGrid({
   subject: LinerSubject;
   copy: TrackOnCopy | null;
   record: AlbumRecord | null | undefined;
-  /** An album the library doesn't have: its grid as its own read gave it (useMissingAlbum). */
-  given?: AlbumCreditGrid | null;
+  /** An album the library doesn't have: its own read, the grid with it (useMissingAlbum). */
+  given?: AlbumOfGroup | null;
 }): React.JSX.Element | null {
   const page = onDisplayPage();
   const asked = useMatchedAsk("album-credits", subject, copy, record, tt.albumCredits);
-  const grid = given !== undefined ? given : asked;
+  const grid = given !== undefined ? (given?.credits ?? null) : asked;
   const [all, setAll] = useState(false);
+  const setLinerHold = useStore((s) => s.setLinerHold);
   if (grid === undefined) return <Asking label="Who played what" />;
   if (!grid) return null;
   const n = grid.tracks.length;
@@ -51,19 +54,36 @@ export function CreditGrid({
           <thead>
             <tr>
               <th />
-              {grid.tracks.map((t, i) => (
-                <th
-                  key={i}
-                  scope="col"
-                  data-tip={t.title}
-                  className={cx(
-                    "tip-top w-[22px] pb-1 font-mono text-[10px] font-normal tabular-nums",
-                    i === now ? "text-accent" : "text-faint",
-                  )}
-                >
-                  {t.number}
-                </th>
-              ))}
+              {grid.tracks.map((t, i) => {
+                // a number opens its track in the window; under a finger, too small to be a button,
+                // it says its title (display/tapTip)
+                const hold = page ? null : gridTrackHold(grid, i, subject, copy, given);
+                return (
+                  <th
+                    key={i}
+                    scope="col"
+                    data-tip={t.title}
+                    className={cx(
+                      "tip-top w-[22px] p-0 font-mono text-[10px] font-normal tabular-nums",
+                      i === now ? "text-accent" : "text-faint",
+                    )}
+                  >
+                    {hold ? (
+                      <button
+                        type="button"
+                        onClick={() => setLinerHold(hold)}
+                        aria-label={`Liner Notes for ${t.title}`}
+                        data-liner-credit-track={i}
+                        className="block w-full rounded-sm py-1 hover:bg-veil2 hover:text-ink"
+                      >
+                        {t.number}
+                      </button>
+                    ) : (
+                      <span className="block py-1">{t.number}</span>
+                    )}
+                  </th>
+                );
+              })}
               <th />
             </tr>
           </thead>

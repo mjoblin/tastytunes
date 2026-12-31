@@ -18,6 +18,7 @@ export function useTrackJump(): (track: JumpTrack) => (() => void) | null {
         id: it.id as number,
         title: it.metadata?.title ?? null,
         album: it.metadata?.album ?? null,
+        artist: it.metadata?.artist ?? null,
         duration: it.metadata?.duration ?? null,
       }));
       const id = queueRowFor(rows, playId, track);

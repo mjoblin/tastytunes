@@ -698,6 +698,8 @@ export interface LineageLine {
   artistId?: string | null;
   /** The other recording's MusicBrainz id. */
   recording: string;
+  /** The library's copy of it, where it has one. */
+  copy?: MediaNode | null;
 }
 
 /** An album of the library a person is on (0.18.0, Liner Notes step 4): the album, and their roles
