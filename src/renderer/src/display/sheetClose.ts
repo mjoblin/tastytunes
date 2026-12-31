@@ -8,13 +8,14 @@
 
 /** What a tap inside the host keeps the screen open on (an element within any of these). */
 export const SHEET_KEEPS =
-  "[data-liner-panel], [data-page-library-panel], [data-page-radio-panel], [data-page-radio-chips], [data-page-search-panel], [data-page-sheet-bar], [data-page-sheet-queue], header, button, a, input, [role=slider]";
+  "[data-liner-panel], [data-page-library-panel], [data-page-radio-panel], [data-page-radio-chips], [data-page-search-panel], [data-page-list-panel], [data-page-sheet-bar], [data-page-sheet-queue], header, button, a, input, [role=slider]";
 
 /** Each screen by the name a sentence gives it. */
 const NAMES: Record<string, string> = {
   library: "the Library",
   radio: "Radio",
   search: "Search",
+  list: "the list",
 };
 const nameOf = (screen: string): string => NAMES[screen] ?? "Liner Notes";
 
@@ -22,6 +23,6 @@ const nameOf = (screen: string): string => NAMES[screen] ?? "Liner Notes";
  *  window's own words for a surface that failed ("Couldn't show"), by the screen's name. */
 export const sheetFailedLine = (screen: string): string => `Couldn't show ${nameOf(screen)}.`;
 
-/** The close's name, by the screen it closes. */
+/** The close's name, by the screen it closes (the list's as its button and its panel say it). */
 export const sheetCloseLabel = (screen: string): string =>
-  `Close ${nameOf(screen).replace(/^the /, "")}`;
+  screen === "list" ? "Close the list" : `Close ${nameOf(screen).replace(/^the /, "")}`;

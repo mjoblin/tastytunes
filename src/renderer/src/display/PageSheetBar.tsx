@@ -41,11 +41,11 @@ export function PageSheetBar({
       // under it (less the 4px each disc's target adds), where all of it stood under the bar and
       // its content sat high; the column over it keeps none while the bar shows (PageLiner)
       // PLAY IN THE MIDDLE while the end fits its half; where it doesn't (the smallest iPad upright)
-      // the end keeps its size and the song's name gives way
-      className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
+      // the end keeps its size and the song's name gives way, the three nearer each other first
+      className="relative grid shrink-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)] items-center gap-4 max-[1079px]:gap-2.5 border-t border-edge px-8 py-[max(10px,calc(env(safe-area-inset-bottom,0px)-4px))] select-none"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <PageBarNow />
+        <PageBarNow list={queue?.open ? () => queue.onOpen(false) : null} />
         <PageHeartDisc bare="panel" />
       </div>
       <div className="flex items-center gap-[var(--bar-gap,8px)]">

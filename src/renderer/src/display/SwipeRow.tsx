@@ -124,8 +124,9 @@ export function SwipeRow({
       <div
         ref={box}
         data-swipe-row={going ? "going" : open ? "open" : "shut"}
-        // never a step of the screens under the list, nor the browser's to pan with but up and down
-        data-own-slide
+        // standing open, a stroke either way is the row's; shut, one to the right is the screen's step
+        // back (PageLiner). Never the browser's to pan with but up and down
+        data-own-slide={open || undefined}
         className={cx(
           "group/swipe swipe-fade relative min-h-0 min-w-0 touch-pan-y",
           going && "overflow-hidden",

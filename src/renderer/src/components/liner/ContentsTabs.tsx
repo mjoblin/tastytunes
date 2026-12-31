@@ -10,6 +10,8 @@ export interface ContentsTab<T extends string> {
   disabled?: boolean;
   /** The words shown on hover (why a tab is dimmed). */
   tip?: string;
+  /** data-* for harnesses. */
+  attrs?: Record<`data-${string}`, string>;
 }
 
 /**
@@ -56,6 +58,7 @@ export function ContentsTabs<T extends string>({
             aria-pressed={on}
             aria-disabled={t.disabled || undefined}
             data-tip={t.tip}
+            {...t.attrs}
             onClick={() => {
               if (!t.disabled) onChange(t.value);
             }}

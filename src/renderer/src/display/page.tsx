@@ -69,6 +69,7 @@ import { ControlsSetting } from "./ControlsSetting";
 import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
 import { PageLiner, PageLinerButtons } from "./PageLiner";
+import { useBarPlace } from "./sheetBar";
 import { saidPress, sayLine } from "./pagePress";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
@@ -370,13 +371,26 @@ function Page(): React.JSX.Element {
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
   // the list's button in the corner beside Liner Notes, on every screen but the phone remote
   const cornerList = useCornerList(layers, remote);
-  // and the queue's over the screens on the page, the phone remote's too
-  const sheetQueue = useSheetQueue(layers);
+  // THE LIST AS A SCREEN LIKE THE OTHERS (display/PageListScreen), where their bar has its place; a
+  // phone has it as a panel over the buttons (display/PageTransport)
+  const barPlace = useBarPlace();
+  const listScreen = queueOpen && barPlace;
+  const closeList = (): void => {
+    setQueueOpen(false);
+    if (!linerOpen) putAwayRef.current?.();
+  };
+  // and the queue's button over the screens on the page, the phone remote's too
+  const sheetQueue = useSheetQueue(layers, closeList);
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
-  const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
+  const { shown, putAway } = useTouchShown(
+    layer != null,
+    closeLayers,
+    linerOpen || listScreen,
+    remote,
+  );
   putAwayRef.current = putAway;
-  const transportShown = transport && (shown || remote) && !panelOpen;
+  const transportShown = transport && (shown || remote) && !panelOpen && !listScreen;
   // the list closes when there is nothing to show (another source with no presets, the controls
   // off or locked)
   const listHere =
@@ -416,7 +430,7 @@ function Page(): React.JSX.Element {
   // and its scene holds its last picture rather than drawing every frame behind the dimming, once
   // a light page's turn to dark has been drawn (a held scene keeps the picture it last drew)
   // and while Liner Notes or the Library covers it, so a tablet draws one picture at a time
-  const covered = linerOpen;
+  const covered = linerOpen || listScreen;
   useEffect(() => holdStages(still || covered), [still, covered]);
   // a light page turns dark once its dimming is done (display/rest), and the black screen is dark
   // too, so its mark and its line read on black
@@ -477,7 +491,13 @@ function Page(): React.JSX.Element {
           {/* the hold waiting for a tap while the music plays: said on a touch screen till the
               first (display/awake cueShows) */}
           {cueShows(awakeHow, going, touchScreen()) && <AwakeCue />}
-          <PageTransport shown={transportShown} layers={layers} remote={remote} putAway={putAway} />
+          <PageTransport
+            shown={transportShown}
+            layers={layers}
+            listScreen={listScreen}
+            remote={remote}
+            putAway={putAway}
+          />
           <ScenePanel
             own={own}
             appScene={appScene}
@@ -501,7 +521,7 @@ function Page(): React.JSX.Element {
             }
           />
           <PageLinerButtons
-            shown={shown && !panelOpen}
+            shown={shown && !panelOpen && !listScreen}
             onLiner={() => layers.openSheet("liner-notes")}
             // the phone remote's tiles open these three, so its corner has Liner Notes alone
             browse={!remote}
@@ -519,8 +539,9 @@ function Page(): React.JSX.Element {
               shown={shown && layer == null && !linerOpen}
             />
           )}
-          {linerOpen && (
+          {(linerOpen || listScreen) && (
             <PageLiner
+              list={listScreen ? closeList : null}
               queue={sheetQueue}
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner
               // Notes, the Library or Radio comes back to the display playing, not to the buttons
@@ -530,7 +551,8 @@ function Page(): React.JSX.Element {
                 putAway();
               }}
               onFail={(failed) => {
-                layers.closeSheet();
+                if (failed === "list") closeLayers();
+                else layers.closeSheet();
                 setFailedLine(sheetFailedLine(failed));
               }}
             />

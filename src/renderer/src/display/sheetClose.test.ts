@@ -10,6 +10,7 @@ describe("closing the screens over the page", () => {
       "[data-page-radio-panel]",
       "[data-page-radio-chips]",
       "[data-page-search-panel]",
+      "[data-page-list-panel]",
       "[data-page-sheet-bar]",
       "[data-page-sheet-queue]",
       "header",
@@ -26,6 +27,7 @@ describe("closing the screens over the page", () => {
     expect(sheetCloseLabel("library")).toBe("Close Library");
     expect(sheetCloseLabel("radio")).toBe("Close Radio");
     expect(sheetCloseLabel("search")).toBe("Close Search");
+    expect(sheetCloseLabel("list")).toBe("Close the list");
   });
 
   it("says which screen failed, in the window's words for a surface that failed", () => {
@@ -33,5 +35,6 @@ describe("closing the screens over the page", () => {
     expect(sheetFailedLine("library")).toBe("Couldn't show the Library.");
     expect(sheetFailedLine("radio")).toBe("Couldn't show Radio.");
     expect(sheetFailedLine("search")).toBe("Couldn't show Search.");
+    expect(sheetFailedLine("list")).toBe("Couldn't show the list.");
   });
 });

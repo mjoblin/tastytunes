@@ -13,6 +13,9 @@ import { useWashArt } from "@/hooks/useWashArt";
 import { LinerNotesScreen } from "@/screens/LinerNotesScreen";
 import { screenIcon } from "@/lib/screens";
 import { PageLibrary } from "./PageLibrary";
+import { isPageSheet } from "./layers";
+import { useListTabShown } from "./PageList";
+import { PageListScreen } from "./PageListScreen";
 import { PageRadio } from "./PageRadio";
 import { PageSearch } from "./PageSearch";
 import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
@@ -141,6 +144,9 @@ const LibraryIcon = screenIcon("library");
 const RadioIcon = screenIcon("radio");
 const SearchIcon = screenIcon("search");
 
+/** One of the slots the screens over the page stand in: theirs, or the list's in front of them. */
+type Slot = Sheet | "list";
+
 /** The screens over the page in a steady order, so one kept underneath (the Library or Radio a swipe
  *  goes back to) keeps its place, and with it its state and its scroll, as it comes to the front. */
 const SHEETS = ["library", "radio", "search", "liner-notes"] as const;
@@ -151,12 +157,16 @@ type Sheet = (typeof SHEETS)[number];
 type Drag = { step: "back" | "forward" | "close"; entry: NavEntry | null };
 
 /** The screen over the page, Liner Notes, the Library (display/PageLibrary) or Radio
- *  (display/PageRadio) as the page's store shows, with its close at the top right. */
+ *  (display/PageRadio) as the page's store shows, with its close at the top right; and the list in
+ *  front of it, or over the display alone, where it is a screen too (display/PageListScreen). */
 export function PageLiner({
+  list = null,
   queue = null,
   onClose,
   onFail,
 }: {
+  /** The list is open as a screen, in front of whichever is here: closes it alone. */
+  list?: (() => void) | null;
   /** The queue over it, a tap away (PageSheetQueue), where this screen may have it. */
   queue?: SheetQueue | null;
   onClose(): void;
@@ -171,13 +181,21 @@ export function PageLiner({
   const wash = useWashArt(washOn ? (artUrl ?? null) : null);
   const page = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
-  const swipe = useSwipeHistory(page, onClose, setDrag);
+  const swipe = useSwipeHistory(page, list, onClose, setDrag);
   // the Library and Radio stay loaded while a step back or forward leads to them; Liner Notes is
   // drawn at the front alone (it shows one subject at a time), a step to it shown by SheetPeek
+  const over = isPageSheet(screen);
   const kept = (s: Sheet): boolean =>
-    s === screen || (s !== "liner-notes" && (back?.screen === s || forward?.screen === s));
+    over &&
+    (s === screen || (s !== "liner-notes" && (back?.screen === s || forward?.screen === s)));
   const goesTo = drag?.entry?.screen;
   const peek = drag?.entry != null && (goesTo === "liner-notes" || goesTo === screen);
+  // the screen the list is over stands ready under it, as it was, and a swipe back uncovers it
+  const roleOf = (s: Sheet): SlotRole => {
+    if (s !== screen) return drag && goesTo === s && !peek ? "under" : "hidden";
+    if (!list) return "front";
+    return drag?.step === "back" ? "under" : "covered";
+  };
   return (
     <div
       ref={page}
@@ -192,7 +210,7 @@ export function PageLiner({
           <SheetSlot
             key={s}
             screen={s}
-            role={s === screen ? "front" : drag && goesTo === s && !peek ? "under" : "hidden"}
+            role={roleOf(s)}
             wash={wash}
             washOn={washOn}
             queue={queue}
@@ -200,6 +218,17 @@ export function PageLiner({
             onFail={onFail}
           />
         ) : null,
+      )}
+      {list && (
+        <SheetSlot
+          screen="list"
+          role="front"
+          wash={wash}
+          washOn={washOn}
+          queue={queue}
+          onClose={list}
+          onFail={onFail}
+        />
       )}
       {peek && drag?.entry && <SheetPeek entry={drag.entry} wash={wash} washOn={washOn} />}
       {/* the step underneath darkens as the screen in front covers it, lifting as it's uncovered */}
@@ -215,10 +244,15 @@ export function PageLiner({
   );
 }
 
+/** In front; under it, uncovered by a swipe; under the list, whole but out of sight; or kept for a
+ *  step to it. */
+type SlotRole = "front" | "under" | "covered" | "hidden";
+
 /**
  * ONE OF THE SCREENS OVER THE PAGE, in front or kept underneath (0.18.0): in front with its wash, its
  * way back, its controls bar and its close; underneath, shown only while a swipe uncovers it, inert
- * and with nothing of its own on top; otherwise hidden, its scroll kept.
+ * and with nothing of its own on top; under the list, all of it as it was, for the list's close to
+ * come back to without a thing drawn again; otherwise hidden, its scroll kept.
  */
 function SheetSlot({
   screen,
@@ -229,8 +263,8 @@ function SheetSlot({
   onClose,
   onFail,
 }: {
-  screen: Sheet;
-  role: "front" | "under" | "hidden";
+  screen: Slot;
+  role: SlotRole;
   wash: string | null | undefined;
   washOn: boolean;
   queue: SheetQueue | null;
@@ -239,9 +273,14 @@ function SheetSlot({
 }): React.JSX.Element {
   const front = role === "front";
   const bar = useBarShows();
+  // the list's, the panel's own marks (display/PageList), for what looks for the list in either form
+  const tab = useListTabShown();
+  const listAttrs =
+    screen === "list" ? { "data-page-queue": true, "data-page-list": tab } : undefined;
   return (
     <div
       data-sheet-slot={role}
+      {...listAttrs}
       inert={!front}
       // A TAP OUTSIDE THE PANEL CLOSES IT, as its X does (sheetClose): on the wash around the
       // panel, never on the panel, its head, Radio's categories, the bar below, a control, or what
@@ -258,7 +297,7 @@ function SheetSlot({
       className={cx(
         "absolute inset-0 bg-bg",
         front ? "z-20" : "z-10",
-        role === "hidden" && "invisible",
+        (role === "hidden" || role === "covered") && "invisible",
       )}
     >
       {role !== "hidden" && <AmbientArt src={washOn ? (wash ?? null) : null} />}
@@ -269,7 +308,7 @@ function SheetSlot({
             bar where this screen has the room (display/sheetBar) */}
         <div className="relative min-h-0 flex-1">
           {/* out of reach while the queue is over it: a field in it lets its keyboard go */}
-          <div className="h-full" inert={front && queue?.open === true}>
+          <div className="h-full" inert={screen !== "list" && queue?.open === true}>
             <SurfaceBoundary
               surface="this screen"
               shape="quiet"
@@ -280,16 +319,17 @@ function SheetSlot({
               {screen === "library" && <PageLibrary />}
               {screen === "radio" && <PageRadio />}
               {screen === "search" && <PageSearch />}
+              {screen === "list" && <PageListScreen />}
             </SurfaceBoundary>
           </div>
-          {front && queue && <QueueOverSheet queue={queue} />}
+          {front && screen !== "list" && queue && <QueueOverSheet queue={queue} />}
           {front && <SheetLine />}
         </div>
         {/* drawn underneath too (inert there), so a swipe's step lands still, the bar not
             popping in and shortening the screen above it */}
         {role !== "hidden" && <PageSheetBar queue={queue} />}
       </div>
-      {front && <SheetBack screen={screen} />}
+      {front && screen !== "list" && <SheetBack screen={screen} />}
       {role !== "hidden" && !bar && queue && <QueueCorner queue={queue} />}
       {role !== "hidden" && (
         <CloseButton
@@ -435,6 +475,8 @@ const EDGE_PX = 28;
  */
 function useSwipeHistory(
   page: React.RefObject<HTMLDivElement | null>,
+  /** The list is in front: a stroke to the right closes it, and there is nothing forward of it. */
+  list: (() => void) | null,
   onClose: () => void,
   setDrag: (d: Drag | null) => void,
 ): {
@@ -535,7 +577,13 @@ function useSwipeHistory(
         const s = useStore.getState();
         // within the screens over the page (Liner Notes and the Library, one history), and back
         // from the first of them to the display they opened over (display/sheetSwipe)
-        const step = swipeStep(dx, s.navBackStack.at(-1), s.navForwardStack.at(-1));
+        const step = list
+          ? dx < 0
+            ? null
+            : isPageSheet(s.screen)
+              ? "back"
+              : "close"
+          : swipeStep(dx, s.navBackStack.at(-1), s.navForwardStack.at(-1));
         if (!step) {
           at.current = null;
           return;
@@ -544,7 +592,7 @@ function useSwipeHistory(
         setDrag({
           step,
           entry:
-            step === "back"
+            step === "back" && !list
               ? (s.navBackStack.at(-1) ?? null)
               : step === "forward"
                 ? (s.navForwardStack.at(-1) ?? null)
@@ -571,7 +619,8 @@ function useSwipeHistory(
       place(step === "forward" ? -w : w, true);
       window.setTimeout(() => {
         const s = useStore.getState();
-        if (step === "back") s.goBack();
+        if (list) list();
+        else if (step === "back") s.goBack();
         else if (step === "close") onClose();
         else if (step === "forward") s.goForward();
         // the step drawn, then every piece back in its place

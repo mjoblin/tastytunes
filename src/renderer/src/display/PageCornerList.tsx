@@ -8,7 +8,8 @@ import { listButton, listTabs } from "./PageList";
  * a phone, the queue, presets and playlists' button stands at the top left beside Liner Notes
  * (PageLinerButtons), with the other screens over the page, so it is in one place wherever it is
  * looked for: what it opens on (PageList listButton: the queue where there is one), open or closed,
- * on this screen's layers.
+ * on this screen's layers. Under the list as a tablet has it (PageListScreen) it is put away with the
+ * rest, and that screen's own close and button close it.
  * Nothing in the phone remote, whose tiles open the list on each of its tabs (display/PageRemote),
  * nor where the transport draws nothing (locked, the controls off, declined, or waiting to be
  * allowed).

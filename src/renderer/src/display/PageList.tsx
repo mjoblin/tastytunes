@@ -3,7 +3,6 @@ import { Cable, Crosshair, LayoutGrid, List } from "lucide-react";
 import type {
   DisplayControl,
   DisplayFavoriteRow,
-  DisplayModes,
   DisplayPresetRow,
   DisplayQueueRow,
   DisplaySourceRow,
@@ -11,7 +10,6 @@ import type {
 import { NOT_IN_LIBRARY } from "@shared/model";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
-import { CloseButton, PAGE_DISC } from "@/components/controls/CloseButton";
 import { Chip } from "@/components/chrome/Chrome";
 import { MediaRow } from "@/components/media/MediaRow";
 import { FACT_SEP } from "@/lib/mediaFacts";
@@ -19,12 +17,11 @@ import { scrollToTop } from "@/lib/scroll";
 import { MediaTile } from "@/components/media/MediaTile";
 import { SourceRow } from "@/components/device/SourceRow";
 import { useTapWait } from "@/hooks/useTapWait";
-import { steer, switchSource, wasDone } from "./control";
-import { setListTab, useListTab } from "./controlSettings";
+import { steer, switchSource, useControl, wasDone } from "./control";
+import { useListTab } from "./controlSettings";
 import { FavoriteLine, PresetLine, useFavoriteTap, usePresetTap } from "./pageRows";
-import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS, PageTabs } from "./PageTabs";
+import { PANEL_BODY, PANEL_CARDS, PANEL_EDGE_PX, PANEL_ROWS } from "./PageTabs";
 import { PlaylistRows } from "./PagePlaylists";
-import { PANEL_FLOATING } from "@/lib/pageSheet";
 import {
   keepListView,
   listView,
@@ -33,13 +30,13 @@ import {
   type ViewedTab,
 } from "./pageSettings";
 import { saidPress } from "./pagePress";
-import { QueueTools } from "./QueueTools";
 import { SwipeRow, useRowSwipes } from "./SwipeRow";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
- * THE LIST (0.18.0, display/PageTransport's seams): the queue view and its neighbors as tabs in one
- * panel above the buttons, its modes, and its five kinds of row (the queue, the playlists, the
+ * THE LIST (0.18.0, display/PageTransport's seams): what the queue view and its neighbors show, the
+ * tabs, their buttons and their rows, in either of its forms: a panel above the page's buttons
+ * (display/PageListPanel) or a screen like the others (display/PageListScreen). Its five kinds of row (the queue, the playlists, the
  * presets, the favorites, the inputs; the middle three's taps and rows are display/pageRows).
  */
 
@@ -96,6 +93,9 @@ export const listTabs = (lines: ListLines): typeof LIST_TABS =>
 const tabShown = (here: typeof LIST_TABS, kept: ListTab | null): ListTab =>
   (here.find((t) => t.id === kept) ?? here[0])?.id ?? "queue";
 
+/** The tab the list shows on this screen, whichever form it has. */
+export const useListTabShown = (): ListTab => tabShown(listTabs(useControl()), useListTab());
+
 /** The same, at a tile's size. */
 export const TILE_ICON: Record<ListTab, React.ReactNode> = {
   queue: <QueueIcon size={22} />,
@@ -115,47 +115,23 @@ const LOCATE: Record<ListTab, string | null> = {
   sources: null,
 };
 
-/**
- * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
- * server sent, the presets and the app's playlists, as tabs where there is more than one (Presets
- * and Playlists alone where there is no queue), opening on the queue from its buttons, or with none on
- * the one it was left on, the playing one marked and in view when it opens,
- * each row the app's own (components/media/MediaRow, the menu bar panel's rows: one home) at its
- * full, finger-sized height. A tap plays that row. The queue alone is edited here (0.20.0): one of its
- * rows swiped left shows its Remove (display/SwipeRow), and Save as playlist keeps the whole of it.
- * Above the buttons, so play and pause stay in reach; a touch outside closes it.
- */
-export function ListPanel({
-  lines,
-  modes,
-  saves = false,
-  over = "display",
-  bottom,
-  open,
-  faded,
-  onClose,
-}: {
-  lines: ListLines;
-  /** Shuffle and repeat, drawn over the queue's rows while they are the queue's. */
-  modes: DisplayModes | null;
-  /** Whether the queue may be kept as a playlist from here. */
-  saves?: boolean;
-  /** Over the display, or over a screen on it (PageSheetQueue), whose place is under the status bar
-   *  already: the panel's top is one height either way. */
-  over?: "display" | "sheet";
-  /** The top of the buttons: the panel keeps above them. */
-  bottom: string;
-  /** Whether it is open: a closing panel is still drawn while it fades (hooks/useFadePresence). */
-  open: boolean;
-  /** Its fade's classes. */
-  faded: string;
-  onClose(): void;
-}): React.JSX.Element {
+/** What the list shows, in either of its forms: the panel or the screen. */
+export interface ListShown {
+  /** The tabs there is something for, and the one shown. */
+  here: typeof LIST_TABS;
+  showing: ListTab;
+  /** Rows or cards, and the other; null on a tab that is only rows. */
+  view: ListView | null;
+  flip(): void;
+  /** Back to the playing one, on the tabs that can have one: dimmed while none does. */
+  locate: { label: string; on: boolean; go(): void } | null;
+  /** The tab's rows or cards. */
+  body: React.JSX.Element;
+}
+
+export function useListShown(lines: ListLines): ListShown {
   const { queue, presets, playlists, favorites, sources } = lines;
   const here = listTabs(lines);
-  const many = here.length > 3;
-  // on a phone three are too many as well: their words and the list's buttons don't share a line
-  const phoneLines = here.length > 2;
   const showing = tabShown(here, useListTab());
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
   const [views, setViews] = useState<Record<ViewedTab, ListView>>(() => ({
@@ -196,120 +172,87 @@ export function ListPanel({
             (f) => f.playing && (favoriteKind === "all" || f.kind === favoriteKind),
           ) ??
             false);
+  return {
+    here,
+    showing,
+    view: viewed ? view : null,
+    flip,
+    locate: locate
+      ? {
+          label: locate,
+          on: somethingPlaying,
+          go: () => scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth"),
+        }
+      : null,
+    body:
+      showing === "queue" && queue ? (
+        <QueueRows
+          key={`queue-${view}`}
+          rows={queue}
+          cards={view === "cards"}
+          playingRow={playingRow}
+        />
+      ) : showing === "playlists" && playlists ? (
+        <PlaylistRows key={`playlists-${view}`} rows={playlists} cards={view === "cards"} />
+      ) : showing === "favorites" && favorites ? (
+        <FavoriteRows
+          key={`favorites-${view}`}
+          rows={favorites}
+          showing={favoriteKind}
+          setKind={setFavoriteKind}
+          cards={view === "cards"}
+          playingRow={playingRow}
+        />
+      ) : showing === "sources" && sources ? (
+        <SourceRows rows={sources} />
+      ) : (
+        <PresetRows
+          key={`presets-${view}`}
+          rows={presets ?? []}
+          cards={view === "cards"}
+          playingRow={playingRow}
+        />
+      ),
+  };
+}
+
+/** The list's own buttons, its target and rows or cards (the button showing the other), as discs of
+ *  the form's own look. */
+export function ListButtons({
+  list,
+  className,
+  size,
+}: {
+  list: ListShown;
+  className: string;
+  size: number;
+}): React.JSX.Element {
+  const { locate, view } = list;
   return (
     <>
-      {/* a touch outside closes it; gone the moment it closes, so a touch during the fade-out
-          reaches the page */}
-      {open && <div className="absolute inset-0 z-[45]" onClick={onClose} />}
-      <div
-        // marked open only while it is: a closing panel, still drawn as it fades, is not the list
-        data-page-queue={open || undefined}
-        data-page-list={showing}
-        className={cx(
-          "@container absolute left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
-          over === "display"
-            ? "top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))]"
-            : "top-[calc(1.5rem+var(--page-corner))]",
-          PANEL_FLOATING,
-          faded,
-        )}
-        style={{ bottom }}
-      >
-        {/* 8px from the panel's edge all round */}
-        {/* with four tabs or five a phone gives them the line with the close button, the queue's
-            modes and the other buttons sharing the one under it; how the tabs are drawn where they
-            don't all fit is styles.css's (data-page-list-head="many") */}
-        <div
-          data-page-list-head={many ? "many" : phoneLines ? "three" : ""}
-          className="flex shrink-0 flex-wrap items-center gap-2 p-2 pb-0"
+      {locate && (
+        <button
+          type="button"
+          data-page-list-locate={list.showing}
+          aria-label={locate.label}
+          disabled={!locate.on}
+          onClick={locate.go}
+          className={className}
         >
-          {here.length > 1 ? (
-            <div
-              className={cx(
-                "min-w-0 flex-1 overflow-x-auto",
-                phoneLines && "max-[520px]:basis-[calc(100%-3.25rem)]",
-              )}
-            >
-              <PageTabs<ListTab>
-                tabs={here.map((t) => ({ ...t, attrs: { "data-page-list-tab": t.id } }))}
-                value={showing}
-                onChange={setListTab}
-              />
-            </div>
-          ) : (
-            <span className="flex-1 pl-3 text-[15px] font-medium text-ink">
-              {LIST_TABS.find((t) => t.id === showing)?.label}
-            </span>
-          )}
-          {/* the header's buttons the close's ringed disc, so the three read as one set, evenly
-              apart (a plain glyph beside a disc read as nearer the disc) */}
-          {locate && (
-            <button
-              type="button"
-              data-page-list-locate={showing}
-              aria-label={locate}
-              disabled={!somethingPlaying}
-              onClick={() =>
-                scrollToTop(playingRow.current, LIST_EDGE_PX, still ? "auto" : "smooth")
-              }
-              className={cx(
-                PAGE_DISC,
-                "disabled:opacity-40 disabled:active:scale-100",
-                phoneLines && "max-[520px]:order-3 max-[520px]:ml-auto",
-              )}
-            >
-              <Crosshair size={20} />
-            </button>
-          )}
-          {viewed && (
-            <button
-              type="button"
-              data-page-list-view={view}
-              aria-label={view === "cards" ? "View as rows" : "View as cards"}
-              onClick={flip}
-              className={cx(
-                PAGE_DISC,
-                phoneLines && "max-[520px]:order-3",
-                phoneLines && !locate && "max-[520px]:ml-auto",
-              )}
-            >
-              {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
-            </button>
-          )}
-          <CloseButton label="Close the list" onClick={onClose} />
-          {showing === "queue" && (modes?.queue || saves) && (
-            <QueueTools modes={modes?.queue ? modes : null} saves={saves} />
-          )}
-        </div>
-        {showing === "queue" && queue ? (
-          <QueueRows
-            key={`queue-${view}`}
-            rows={queue}
-            cards={view === "cards"}
-            playingRow={playingRow}
-          />
-        ) : showing === "playlists" && playlists ? (
-          <PlaylistRows key={`playlists-${view}`} rows={playlists} cards={view === "cards"} />
-        ) : showing === "favorites" && favorites ? (
-          <FavoriteRows
-            key={`favorites-${view}`}
-            rows={favorites}
-            showing={favoriteKind}
-            setKind={setFavoriteKind}
-            cards={view === "cards"}
-            playingRow={playingRow}
-          />
-        ) : showing === "sources" && sources ? (
-          <SourceRows rows={sources} />
-        ) : (
-          <PresetRows
-            key={`presets-${view}`}
-            rows={presets ?? []}
-            cards={view === "cards"}
-            playingRow={playingRow}
-          />
-        )}
-      </div>
+          <Crosshair size={size} />
+        </button>
+      )}
+      {view && (
+        <button
+          type="button"
+          data-page-list-view={view}
+          aria-label={view === "cards" ? "View as rows" : "View as cards"}
+          onClick={list.flip}
+          className={className}
+        >
+          {view === "cards" ? <List size={size} /> : <LayoutGrid size={size} />}
+        </button>
+      )}
     </>
   );
 }

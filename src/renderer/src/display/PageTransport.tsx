@@ -33,7 +33,8 @@ import { HeartBeside, useHeartPlace } from "./PageHeartDisc";
 import { PageModeDisc } from "./PageModeDisc";
 import { PowerDisc } from "./PagePower";
 import { SleepBadge, SleepSheet, useSheetOverSide, useSheetPlace } from "./PageSleep";
-import { ListPanel, listTabs, PresetsIcon } from "./PageList";
+import { listTabs, PresetsIcon } from "./PageList";
+import { ListPanel } from "./PageListPanel";
 import { RemoteControls, RemoteDial, RemoteHead, RemoteTiles } from "./PageRemote";
 import { useFaderScreen, useSideVolume, VolumeFader } from "./VolumeFader";
 import { PowerCorner } from "./PowerCorner";
@@ -58,10 +59,11 @@ import { PowerCorner } from "./PowerCorner";
  *   its browser passes them on. No single-letter keys, no volume keys, a held key never repeats.
  * - Locked (this screen's Settings), a touch shows only the corner buttons, and keys do nothing.
  * - THE QUEUE VIEW (step two, view and select): while the queue is what plays, a list button in the
- *   corner beside Liner Notes (PageCornerList), one over the other screens (PageSheetQueue), and the next track's line, open the queue around the playing track (the
- *   display server sends allowed screens a window of it); a tap on a row plays that track. Nothing
- *   here adds, removes, reorders or clears. It opens only from its button, never from a swipe (a
- *   tap on a row jumps the music), and holds the buttons up while it is open.
+ *   corner beside Liner Notes (PageCornerList), one over the other screens (PageSheetQueue), and the
+ *   next track's line, open the queue around the playing track (the display server sends allowed
+ *   screens a window of it); a tap on a row plays that track. It opens only from a button, never from
+ *   a swipe (a tap on a row jumps the music). A phone has it as a panel over the buttons, which it
+ *   holds up; a tablet as a screen like the others (display/PageListScreen).
  * - PRESETS AND WAKE (step three, with their own switch in the app): the presets beside the queue,
  *   as tabs in the one list (Presets alone where there is no queue, a station playing or the
  *   streamer asleep); a tap plays that preset, shows it tuning, and the row says so when the
@@ -128,6 +130,7 @@ const BOTTOM_ROW =
 export function PageTransport({
   shown,
   layers,
+  listScreen = false,
   remote = false,
   putAway,
 }: {
@@ -136,14 +139,18 @@ export function PageTransport({
   /** What is open over the page (display/layers): the list, the sleep timer's sheet and the volume
    *  ring are three of its layers, one at a time; a tile's Library or Radio opens over the page. */
   layers: PageLayers;
+  /** The list has a screen of its own here (display/PageListScreen), so it is not drawn over the
+   *  buttons. */
+  listScreen?: boolean;
   /** The phone remote layout (display/page): the tiles over the buttons, which stay up. */
   remote?: boolean;
   /** Put the page's buttons away at once (display/touch): the list closed by its X, or a tap
    *  beside it, comes back to the plain display, as the Settings panel does. */
   putAway?: () => void;
 }): React.JSX.Element | null {
-  // the list over the display; over a screen on it, it is that screen's to draw (PageSheetQueue)
-  const queueOpen = layers.layer === "list" && layers.sheet == null;
+  // the list as a panel over the display; over a screen on it, it is that screen's to draw
+  // (PageSheetQueue)
+  const queueOpen = layers.layer === "list" && layers.sheet == null && !listScreen;
   const sleepOpen = layers.layer === "sleep";
   const volumeOpen = layers.layer === "volume";
   const { setLayer } = layers;

@@ -2,9 +2,11 @@
  * WHAT IS OPEN OVER THE PAGE, ONE HOME (0.18.0, Display on other screens): the page's own layers
  * (the scene panel, the list, the sleep timer's sheet, the volume ring), one at a time, opening one
  * closing another; and the screens over it (Liner Notes, the Library, Radio, Search), which are the store's
- * screen on the window's one history. The list alone opens over a screen too (PageSheetQueue). Back, the touch rule, the resting screen, the keys and the
- * line above the buttons each ask here whether anything is open, and what. They each spelled it out
- * before (the keys' list without the scene panel, Back's with it), and a new way to leave the page
+ * screen on the window's one history. The list alone opens over a screen too (PageSheetQueue), and
+ * where the screens have their bar it is drawn as one of them (PageListScreen) while staying a layer:
+ * closing it comes back to what it was opened over, and no step of the history leads to it. Back, the
+ * touch rule, the resting screen, the keys and the line above the buttons each ask here whether
+ * anything is open, and what. They each spelled it out before (the keys' list without the scene panel, Back's with it), and a new way to leave the page
  * had to know everything that could be open with nothing saying what that was.
  */
 

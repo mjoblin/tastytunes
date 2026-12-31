@@ -5,7 +5,8 @@ import { PAGE_DISC } from "@/components/controls/CloseButton";
 import { setListTab, useLocked } from "./controlSettings";
 import { useControl } from "./control";
 import type { PageLayers } from "./layers";
-import { ListPanel, listTabs, QueueIcon } from "./PageList";
+import { listTabs, QueueIcon } from "./PageList";
+import { ListPanel } from "./PageListPanel";
 import { Disc } from "./pagePress";
 
 /**
@@ -13,8 +14,10 @@ import { Disc } from "./pagePress";
  * Search it was four (the close, a touch for the buttons, the list's own, its Queue tab). A button in
  * their controls bar beside the volume, or beside the close where there is no bar (a phone, the bar
  * switched off), opens the page's one list over the screen being read, on the queue, and closing it
- * comes back to that screen as it was. The list is the page's own layer (display/layers), so Back, a
- * minute with nobody there and the streamer going to sleep close it as they do on the display.
+ * comes back to that screen as it was: as a screen of its own over the bar (PageListScreen), or where
+ * there is none as the panel it is on a phone (QueueOverSheet). The list is the page's own layer
+ * (display/layers), so Back, a minute with nobody there and the streamer going to sleep close it as
+ * they do on the display.
  */
 export interface SheetQueue {
   /** The list is open over the screen. */
@@ -24,8 +27,9 @@ export interface SheetQueue {
   onOpen(open: boolean): void;
 }
 
-/** What the button does on this screen, or null where the app doesn't let it steer. */
-export function useSheetQueue(layers: PageLayers): SheetQueue | null {
+/** What the button does on this screen, or null where the app doesn't let it steer; `close` closes
+ *  the list. */
+export function useSheetQueue(layers: PageLayers, close: () => void): SheetQueue | null {
   const control = useControl();
   const [locked] = useLocked();
   if (locked || control.state !== "allowed") return null;
@@ -33,8 +37,9 @@ export function useSheetQueue(layers: PageLayers): SheetQueue | null {
     open: layers.layer === "list",
     has: control.queue != null,
     onOpen: (open) => {
-      if (open) setListTab("queue");
-      layers.setLayer("list", open);
+      if (!open) return close();
+      setListTab("queue");
+      layers.setLayer("list", true);
     },
   };
 }
@@ -80,7 +85,7 @@ export function QueueCorner({ queue }: { queue: SheetQueue }): React.JSX.Element
   );
 }
 
-/** The list over the screen, down to the bar's top, the screen dimmed under it. A touch beside it, on
+/** The list as a panel over the screen, the screen dimmed under it. A touch beside it, on
  *  the screen's own close too, closes the list and nothing else (SHEET_KEEPS), and a sideways stroke
  *  on it is its rows' (data-own-slide), never a step back. */
 export function QueueOverSheet({ queue }: { queue: SheetQueue }): React.JSX.Element {
