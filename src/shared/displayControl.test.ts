@@ -236,6 +236,7 @@ describe("each verb's rules", () => {
     playPreset: { id: 7 },
     playAlbum: { album: { server: "s", id: "a" } },
     playTrack: { track: { server: "s", id: "t" } },
+    queueAlbum: { album: { server: "s", id: "a" } },
     queueTrack: { track: { server: "s", id: "t" } },
     saveQueue: { playlistName: "Rainy days" },
     playFavorite: { favorite: "album:x" },

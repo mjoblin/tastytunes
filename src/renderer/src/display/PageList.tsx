@@ -48,17 +48,18 @@ export const QueueIcon = screenIcon("queue");
 export const PresetsIcon = screenIcon("presets");
 export const PlaylistsIcon = screenIcon("playlists");
 
-/** The list's button, in the corner beside Liner Notes: named for the tab it opens on (the one the
- *  list was left on, tabShown), "Close the list" while it is open. Its sign stays the queue's (else
- *  the presets', else the playlists') whichever tab that is, so the button is found where it was: as
- *  the favorites' heart it would read as a button that favorites what plays. */
+/** The list's button, in the corner beside Liner Notes: the queue's, which it opens on whichever tab
+ *  the list was left on (0.20.0: what plays and what comes next is what it is pressed for); with no
+ *  queue, named for the tab it opens on, the one the list was left on (tabShown). "Close the list"
+ *  while it is open. Its sign is the queue's, else the presets', else the playlists', whichever tab
+ *  that is: as the favorites' heart it would read as a button that favorites what plays. */
 export function listButton(
   control: ListLines,
   kept: ListTab | null,
   open: boolean,
   size: number,
 ): { label: string; icon: React.ReactNode } {
-  const opensOn = tabShown(listTabs(control), kept);
+  const opensOn = control.queue ? "queue" : tabShown(listTabs(control), kept);
   const label = open
     ? "Close the list"
     : (LIST_TABS.find((t) => t.id === opensOn)?.label ?? "Queue");
@@ -117,8 +118,8 @@ const LOCATE: Record<ListTab, string | null> = {
 /**
  * THE LIST, VIEWED (steps two and three, and the playlists after): the queue's window the display
  * server sent, the presets and the app's playlists, as tabs where there is more than one (Presets
- * and Playlists alone where there is no queue), opening on the one it was left on, the playing one
- * marked and in view when it opens,
+ * and Playlists alone where there is no queue), opening on the queue from its buttons, or with none on
+ * the one it was left on, the playing one marked and in view when it opens,
  * each row the app's own (components/media/MediaRow, the menu bar panel's rows: one home) at its
  * full, finger-sized height. A tap plays that row. The queue alone is edited here (0.20.0): one of its
  * rows swiped left shows its Remove (display/SwipeRow), and Save as playlist keeps the whole of it.
@@ -128,6 +129,7 @@ export function ListPanel({
   lines,
   modes,
   saves = false,
+  over = "display",
   bottom,
   open,
   faded,
@@ -138,6 +140,9 @@ export function ListPanel({
   modes: DisplayModes | null;
   /** Whether the queue may be kept as a playlist from here. */
   saves?: boolean;
+  /** Over the display, or over a screen on it (PageSheetQueue), whose place is under the status bar
+   *  already: the panel's top is one height either way. */
+  over?: "display" | "sheet";
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
   /** Whether it is open: a closing panel is still drawn while it fades (hooks/useFadePresence). */
@@ -201,7 +206,10 @@ export function ListPanel({
         data-page-queue={open || undefined}
         data-page-list={showing}
         className={cx(
-          "@container absolute top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))] left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
+          "@container absolute left-1/2 z-50 flex w-[min(max(36rem,60vw),60rem,calc(100%_-_2rem))] -translate-x-1/2 flex-col select-none",
+          over === "display"
+            ? "top-[calc(env(safe-area-inset-top,0px)+1.5rem+var(--page-corner))]"
+            : "top-[calc(1.5rem+var(--page-corner))]",
           PANEL_FLOATING,
           faded,
         )}

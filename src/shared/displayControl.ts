@@ -62,6 +62,7 @@ export const DISPLAY_VERBS = [
   "deletePlaylist",
   "playAlbum",
   "playTrack",
+  "queueAlbum",
   "queueTrack",
   "playFavorite",
   "playStation",
@@ -83,8 +84,8 @@ export const VOLUME_COUNT_MAX = 10;
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length; `album`, the album to play (playAlbum); `track`, the track to play or to add to
- *  the queue (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
+ *  timer's length; `album`, the album to play or to add to the queue (playAlbum, queueAlbum);
+ *  `track`, the track (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
  *  said); `playlistName`, what the queue's playlist is called (saveQueue). */
@@ -223,7 +224,15 @@ const hearting: DisplayVerbRule = {
   },
 };
 
-/** A track of the library, played or added to the queue: adding wakes the streamer as playing does. */
+/** An album or a track of the library, played or added to the queue: adding wakes the streamer as
+ *  playing does. */
+const albumed: DisplayVerbRule = {
+  ...starting,
+  takes: ({ album }) => {
+    const of = libraryAsk(album);
+    return of && { album: of };
+  },
+};
 const tracked: DisplayVerbRule = {
   ...starting,
   takes: ({ track }) => {
@@ -269,14 +278,9 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   stopPlaylist: starting,
   // with the switch that shows them, whose words in Settings say it
   deletePlaylist: listed,
-  playAlbum: {
-    ...starting,
-    takes: ({ album }) => {
-      const of = libraryAsk(album);
-      return of && { album: of };
-    },
-  },
+  playAlbum: albumed,
   playTrack: tracked,
+  queueAlbum: albumed,
   queueTrack: tracked,
   playFavorite: {
     ...starting,
@@ -349,8 +353,8 @@ export interface DisplayControl {
   /** The streamer's inputs (0.20.0), under the same switch, while it is on and has more than one to
    *  choose from; null otherwise. Absent from a line before them. */
   sources?: DisplaySourceRow[] | null;
-  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack), a track added to the
-   *  queue there (queueTrack) and the queue kept as a playlist (saveQueue): under the same switch,
+  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack), either added to the
+   *  queue there (queueAlbum, queueTrack) and the queue kept as a playlist (saveQueue): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
   albums?: boolean;

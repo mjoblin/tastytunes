@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { SHEET_KEEPS, sheetCloseLabel, sheetFailedLine } from "./sheetClose";
 
 describe("closing the screens over the page", () => {
-  it("keeps the screen open on a tap on any panel, its header, the bar below or a control", () => {
+  it("keeps the screen open on a tap on any panel, its header, the bar below, the queue over it or a control", () => {
     const keeps = SHEET_KEEPS.split(",").map((s) => s.trim());
     for (const k of [
       "[data-liner-panel]",
@@ -11,6 +11,7 @@ describe("closing the screens over the page", () => {
       "[data-page-radio-chips]",
       "[data-page-search-panel]",
       "[data-page-sheet-bar]",
+      "[data-page-sheet-queue]",
       "header",
       "button",
       "a",

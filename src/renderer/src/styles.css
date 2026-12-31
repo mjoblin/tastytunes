@@ -1730,6 +1730,24 @@ html [data-text-peek-host]:has([data-text-peek]) {
     --page-corner-icon: 22px;
   }
 }
+/* THE QUEUE'S BUTTON BESIDE THE CLOSE where a screen over the page has no controls bar to hold it (a
+   phone on its side, the bar switched off: display/PageSheetQueue): the heads, whose controls end
+   4.5rem in to clear the close (lib/pageSheet), end clear of both. An upright phone's title has the
+   row to itself (below) */
+@media (min-width: 521px) {
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    :is([data-liner-notes], [data-page-radio], [data-page-search])
+    > header {
+    padding-right: max(7.75rem, calc((100% - 820px) / 2));
+  }
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    [data-page-library]
+    > header {
+    padding-right: 7.75rem;
+  }
+}
 /* THE CORNER BUTTONS ON THE NARROWEST PHONES (0.20.0): with the list's button at the left and Full
    screen at the right there are seven, more than a 360-point phone holds at their usual gaps, so the
    five at the left close up, 4 points apart and 8 in from the edge, each still 44 */
@@ -1959,6 +1977,14 @@ html [data-text-peek-host]:has([data-text-peek]) {
     > header
     > h1 {
     padding-left: 48px;
+  }
+  /* and of the queue's button beside the close (display/PageSheetQueue), its 44px and 8 more */
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    :is([data-liner-notes], [data-page-library], [data-page-radio], [data-page-search])
+    > header
+    > h1 {
+    padding-right: 6.75rem;
   }
   /* Liner Notes' head picture (the Album tab's cover, the Artist tab's photo) the column's width,
      stacked over the words on a phone, where 250px at the left left a quarter of the panel empty */

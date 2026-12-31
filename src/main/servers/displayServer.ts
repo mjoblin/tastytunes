@@ -733,7 +733,12 @@ export class DisplayServer {
     const args = DISPLAY_VERB_RULES[verb].takes(body);
     if (!args) {
       // said in the log, unlike a malformed button's verb: these carry what a page made
-      if (verb === "playAlbum" || verb === "playTrack" || verb === "queueTrack")
+      if (
+        verb === "playAlbum" ||
+        verb === "playTrack" ||
+        verb === "queueAlbum" ||
+        verb === "queueTrack"
+      )
         this.deps.log(`${verb} from a screen refused: not a server and an id`);
       return this.refuse(res, 400);
     }

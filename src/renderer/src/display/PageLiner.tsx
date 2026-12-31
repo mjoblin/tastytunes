@@ -19,6 +19,8 @@ import { OWN_SLIDE, swipeStep } from "./sheetSwipe";
 import { SHEET_KEEPS, sheetCloseLabel } from "./sheetClose";
 import { backLabel, peekWords } from "./sheetBack";
 import { PageSheetBar } from "./PageSheetBar";
+import { QueueCorner, QueueOverSheet, type SheetQueue } from "./PageSheetQueue";
+import { useBarShows } from "./sheetBar";
 import { CORNER_ROUND, HINT_PILL, usePressLine } from "./pagePress";
 
 /**
@@ -151,9 +153,12 @@ type Drag = { step: "back" | "forward" | "close"; entry: NavEntry | null };
 /** The screen over the page, Liner Notes, the Library (display/PageLibrary) or Radio
  *  (display/PageRadio) as the page's store shows, with its close at the top right. */
 export function PageLiner({
+  queue = null,
   onClose,
   onFail,
 }: {
+  /** The queue over it, a tap away (PageSheetQueue), where this screen may have it. */
+  queue?: SheetQueue | null;
   onClose(): void;
   /** The screen failed: closed, and the page says so (sheetClose's sheetFailedLine). */
   onFail(screen: string): void;
@@ -190,6 +195,7 @@ export function PageLiner({
             role={s === screen ? "front" : drag && goesTo === s && !peek ? "under" : "hidden"}
             wash={wash}
             washOn={washOn}
+            queue={queue}
             onClose={onClose}
             onFail={onFail}
           />
@@ -219,6 +225,7 @@ function SheetSlot({
   role,
   wash,
   washOn,
+  queue,
   onClose,
   onFail,
 }: {
@@ -226,10 +233,12 @@ function SheetSlot({
   role: "front" | "under" | "hidden";
   wash: string | null | undefined;
   washOn: boolean;
+  queue: SheetQueue | null;
   onClose(): void;
   onFail(screen: string): void;
 }): React.JSX.Element {
   const front = role === "front";
+  const bar = useBarShows();
   return (
     <div
       data-sheet-slot={role}
@@ -259,24 +268,29 @@ function SheetSlot({
             the page says why (it had vanished without a word); under it, in front, the controls
             bar where this screen has the room (display/sheetBar) */}
         <div className="relative min-h-0 flex-1">
-          <SurfaceBoundary
-            surface="this screen"
-            shape="quiet"
-            resetKey={screen}
-            onFail={() => onFail(screen)}
-          >
-            {screen === "liner-notes" && <LinerNotesScreen />}
-            {screen === "library" && <PageLibrary />}
-            {screen === "radio" && <PageRadio />}
-            {screen === "search" && <PageSearch />}
-          </SurfaceBoundary>
+          {/* out of reach while the queue is over it: a field in it lets its keyboard go */}
+          <div className="h-full" inert={front && queue?.open === true}>
+            <SurfaceBoundary
+              surface="this screen"
+              shape="quiet"
+              resetKey={screen}
+              onFail={() => onFail(screen)}
+            >
+              {screen === "liner-notes" && <LinerNotesScreen />}
+              {screen === "library" && <PageLibrary />}
+              {screen === "radio" && <PageRadio />}
+              {screen === "search" && <PageSearch />}
+            </SurfaceBoundary>
+          </div>
+          {front && queue && <QueueOverSheet queue={queue} />}
           {front && <SheetLine />}
         </div>
         {/* drawn underneath too (inert there), so a swipe's step lands still, the bar not
             popping in and shortening the screen above it */}
-        {role !== "hidden" && <PageSheetBar />}
+        {role !== "hidden" && <PageSheetBar queue={queue} />}
       </div>
       {front && <SheetBack screen={screen} />}
+      {role !== "hidden" && !bar && queue && <QueueCorner queue={queue} />}
       {role !== "hidden" && (
         <CloseButton
           label={sheetCloseLabel(screen)}

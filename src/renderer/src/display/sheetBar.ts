@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import type { DisplayControlState } from "@shared/displayControl";
+import { useControl } from "./control";
+import { useLocked, useSheetBarSetting } from "./controlSettings";
 
 /**
  * THE CONTROLS ALONG THE FOOT OF THE SCREENS OVER THE PAGE (0.18.0): a bar docked under Liner Notes,
@@ -20,6 +22,16 @@ export function barShows(at: {
   state: DisplayControlState;
 }): boolean {
   return at.room && at.on && !at.locked && (at.state === "allowed" || at.state === "ask");
+}
+
+/** Whether the bar shows on this screen now: the bar's own question, and that of what stands beside
+ *  a screen's close where there is none (PageSheetQueue). */
+export function useBarShows(): boolean {
+  const { state } = useControl();
+  const [locked] = useLocked();
+  const [on] = useSheetBarSetting();
+  const room = useBarRoom();
+  return barShows({ room, on, locked, state });
 }
 
 /** Whether this screen has the room for the bar, heard as it turns or resizes. */

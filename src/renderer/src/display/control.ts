@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { nameKey } from "@shared/keys";
+import { playingIsAlbum, type MediaNode } from "@shared/model";
 import { QUEUE_AFTER } from "@shared/displayControl";
 import type {
   DisplayControl,
@@ -143,6 +144,7 @@ export type ButtonVerb = Exclude<
   | "deletePlaylist"
   | "playAlbum"
   | "playTrack"
+  | "queueAlbum"
   | "queueTrack"
   | "saveQueue"
   | "playFavorite"
@@ -189,6 +191,10 @@ export const playAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswe
 export const playTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playTrack", track });
 
+/** An album of the library, from the Liner Notes Album tab, added to the end of the queue. */
+export const queueAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "queueAlbum", album });
+
 /** A track of the library, from its own page in Liner Notes, added to the end of the queue. */
 export const queueTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "queueTrack", track });
@@ -198,7 +204,7 @@ export const saveQueue = (playlistName: string): Promise<DisplayControlAnswer | 
   post({ verb: "saveQueue", playlistName });
 
 /** How long an add the app took waits to be seen in the queue: the streamer's wake, the search for
- *  the track and the queue's write come after the app's "done". */
+ *  the track or album and the queue's write come after the app's "done". */
 const JOIN_MS = 30_000;
 /** And where the queue is too long for its end to be on this screen, so nothing would be seen. */
 const UNSEEN_MS = 2_500;
@@ -206,12 +212,22 @@ const UNSEEN_MS = 2_500;
 /** What the queue this screen was sent holds, before an add (joined). */
 export const queueHeld = (): ReadonlySet<number> => new Set((control.queue ?? []).map((r) => r.id));
 
-/** WHETHER AN ADD REACHED THE QUEUE: a row by its title that wasn't there before it, by the
- *  streamer's own ids, on a line from the app; false once JOIN_MS pass with none. */
-export function joined(title: string, had: ReadonlySet<number>): Promise<boolean> {
+/** WHETHER AN ADD REACHED THE QUEUE: a row of it that wasn't there before, by the streamer's own ids,
+ *  on a line from the app: a track's by its title, an album's by the album it names; false once
+ *  JOIN_MS pass with none. */
+export function joined(
+  of: Pick<MediaNode, "title" | "isContainer">,
+  had: ReadonlySet<number>,
+): Promise<boolean> {
   const seesEnd = had.size <= QUEUE_AFTER;
   const there = (): boolean =>
-    (control.queue ?? []).some((r) => !had.has(r.id) && nameKey(r.title) === nameKey(title));
+    (control.queue ?? []).some(
+      (r) =>
+        !had.has(r.id) &&
+        (of.isContainer
+          ? playingIsAlbum(r.album, of.title)
+          : nameKey(r.title) === nameKey(of.title)),
+    );
   return new Promise((resolve) => {
     const end = (is: boolean): void => {
       heard.delete(look);

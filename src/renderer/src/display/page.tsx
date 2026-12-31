@@ -35,6 +35,7 @@ import {
   playAlbum,
   playTrack,
   pressed,
+  queueAlbum,
   queueHeld,
   queueTrack,
   seekTo,
@@ -46,7 +47,7 @@ import {
   useVolumeHere,
   wasDone,
 } from "./control";
-import { offerAdd, offerPlay, type PlayHeard } from "@/lib/pagePlay";
+import { offerAdd, offerPlay, playWhy, type PlayHeard } from "@/lib/pagePlay";
 import { offerHearts } from "@/lib/pageHeart";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
@@ -63,11 +64,12 @@ import {
 } from "./pageSettings";
 import { PageTransport, SleepControls } from "./PageTransport";
 import { useCornerList } from "./PageCornerList";
+import { useSheetQueue } from "./PageSheetQueue";
 import { ControlsSetting } from "./ControlsSetting";
 import { useKeepAwakeSetting, useLocked, useRemoteLayout } from "./controlSettings";
 import { ScenePanel } from "./ScenePanel";
 import { PageLiner, PageLinerButtons } from "./PageLiner";
-import { saidPress } from "./pagePress";
+import { saidPress, sayLine } from "./pagePress";
 import { reloadSoon } from "./reload";
 import { musicGoing, REST_FADE_MS, REST_OPACITY, useRest } from "./rest";
 import { installFastTap } from "./fastTap";
@@ -155,6 +157,12 @@ const askedOf = (
       )
     : Promise.resolve("refused");
 
+/** What an album that didn't join the queue says. */
+const ALBUM_NOT_ADDED = {
+  refused: "TastyTunes couldn't add this album.",
+  late: "The album wasn't added.",
+};
+
 /** The app's settings as last heard, for the scene it shows (this screen may show another). */
 let appSettings: AppSettings | null = null;
 const appHeard = new Set<() => void>();
@@ -229,7 +237,7 @@ function Page(): React.JSX.Element {
   // THE BROWSER'S BACK (display/browserBack): what is open over the page holds an entry of the
   // browser's history for each step, so Back steps back within the screens over the page as a
   // swipe does (display/sheetSwipe), or closes what is open, and never leaves the page. The steps:
-  // a layer is one; a screen over the page one, and one more for each step forward within the
+  // a layer is one, the queue over a screen too; a screen over the page one, and one more for each step forward within the
   // screens over it (the steps a swipe back walks before it closes them); and one for each modal
   // open over them (the booklet, the card before a link leaves: lib/keyboardOwner), which Back
   // closes first, the newest first
@@ -237,18 +245,23 @@ function Page(): React.JSX.Element {
     overPage({ screen: s.screen }) ? 1 + stepsWithin(s.navBackStack) : 0,
   );
   const modals = useSyncExternalStore(onHoldersChange, closableModals);
-  const steps = (sheetSteps || (layer != null ? 1 : 0)) + modals;
+  const steps = sheetSteps + (layer != null ? 1 : 0) + modals;
   const back = useRef<BrowserBack | null>(null);
   // the page's buttons put away (display/touch, below): a layer closed by Back comes back to the
   // plain display, as its X and a tap beside it do
   const putAwayRef = useRef<(() => void) | null>(null);
+  const layerRef = useRef(layer);
+  layerRef.current = layer;
   useEffect(() => {
     const b = browserBack(window, () => {
       if (closeTopModal()) return;
       const s = useStore.getState();
-      if (!overPage({ screen: s.screen })) {
+      const over = overPage({ screen: s.screen });
+      if (!over || layerRef.current != null) {
+        // closed now, so a second Back before the page is drawn again steps from there
+        layerRef.current = null;
         closeLayers();
-        putAwayRef.current?.();
+        if (!over) putAwayRef.current?.();
       } else if (swipeStep(1, s.navBackStack.at(-1), undefined) === "back") s.goBack();
       else {
         s.setScreen("now-playing");
@@ -282,10 +295,12 @@ function Page(): React.JSX.Element {
     offerPlay(may ? (of) => askedOf(of, of.isContainer ? playAlbum : playTrack) : null);
     offerAdd(
       may
-        ? async (track) => {
+        ? async (of) => {
             const had = queueHeld();
-            const heard = await askedOf(track, queueTrack);
-            return heard !== "done" || (await joined(track.title, had)) ? heard : "late";
+            const heard = await askedOf(of, of.isContainer ? queueAlbum : queueTrack);
+            const came = heard !== "done" || (await joined(of, had)) ? heard : "late";
+            if (of.isContainer) sayLine(playWhy(came, ALBUM_NOT_ADDED) ?? "Added to queue");
+            return came;
           }
         : null,
     );
@@ -355,6 +370,8 @@ function Page(): React.JSX.Element {
   const remote = remoteOn && upright && control.state === "allowed" && !locked;
   // the list's button in the corner beside Liner Notes, on every screen but the phone remote
   const cornerList = useCornerList(layers, remote);
+  // and the queue's over the screens on the page, the phone remote's too
+  const sheetQueue = useSheetQueue(layers);
   // the page's own buttons at a touch (display/touch): standing in the remote layout, a first tap
   // on one is meant, not swallowed
   const { shown, putAway } = useTouchShown(layer != null, closeLayers, linerOpen, remote);
@@ -504,6 +521,7 @@ function Page(): React.JSX.Element {
           )}
           {linerOpen && (
             <PageLiner
+              queue={sheetQueue}
               // CLOSED, BACK TO THE DISPLAY AT REST (0.18.0): its X, a swipe or Back closing Liner
               // Notes, the Library or Radio comes back to the display playing, not to the buttons
               // the touch that opened it brought up

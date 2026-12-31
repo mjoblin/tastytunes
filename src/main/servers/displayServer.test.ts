@@ -662,7 +662,7 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("plays an album or a track by its server and index id; no other verb takes one", async () => {
+  it("plays or adds an album or a track by its server and index id; no other verb takes one", async () => {
     const { steer, steered } = await rig();
     const album = { server: "uuid:4d696e69-444c-164e-9d41-001c42b1d5f6", id: "1$12$3" };
     expect((await steer("playAlbum")).status).toBe(400);
@@ -676,17 +676,20 @@ describe("Display on other screens' server", () => {
     ]) {
       expect((await steer("playAlbum", { album: bad })).status).toBe(400);
       expect((await steer("playTrack", { track: bad })).status).toBe(400);
+      expect((await steer("queueAlbum", { album: bad })).status).toBe(400);
       expect((await steer("queueTrack", { track: bad })).status).toBe(400);
     }
     expect((await steer("playAlbum", { album })).status).toBe(200);
     // nothing else a page sends with one goes on
     expect((await steer("playTrack", { track: { ...album, from: 4 } })).status).toBe(200);
+    expect((await steer("queueAlbum", { album })).status).toBe(200);
     expect((await steer("queueTrack", { track: album })).status).toBe(200);
     // a playlist's verb never carries an album
     await steer("playPlaylist", { id: "0b8e2c4a", album });
     expect(steered.map((x) => [x.verb, x.album, x.track])).toEqual([
       ["playAlbum", album, undefined],
       ["playTrack", undefined, album],
+      ["queueAlbum", album, undefined],
       ["queueTrack", undefined, album],
       ["playPlaylist", undefined, undefined],
     ]);

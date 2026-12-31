@@ -350,7 +350,8 @@ async function playMediaHere(fav: FavoriteMedia): Promise<void> {
 }
 
 /** The same, added to the end of the queue, whether or not the queue has it already: asked for twice
- *  it is there twice, as the window's Add to end of queue has it. */
+ *  it is there twice, as the window's Add to end of queue has it. A large album's ask is taken as no
+ *  (playAlbumHere). */
 const queueMediaHere = (fav: FavoriteMedia): Promise<void> =>
   actHere(fav, { kind: "queue", action: "APPEND" });
 
@@ -713,11 +714,17 @@ function steer(
   }
   // THE CONTROLS THAT START MUSIC (step three), with their own switch: a preset (a recall on a
   // sleeping streamer wakes it first, as in the window), Wake, picking up where it left off
-  if (verb === "playAlbum" || verb === "playTrack" || verb === "queueTrack") {
+  if (
+    verb === "playAlbum" ||
+    verb === "playTrack" ||
+    verb === "queueAlbum" ||
+    verb === "queueTrack"
+  ) {
     // an album or a track of the library, from Liner Notes: the window's Play album and Play now
     // there, and its Add to end of queue; only one the index knows, never an id the page made up
-    const kind = verb === "playAlbum" ? "album" : "track";
-    const ask = verb === "playAlbum" ? album : track;
+    const kind = verb === "playAlbum" || verb === "queueAlbum" ? "album" : "track";
+    const adds = verb === "queueAlbum" || verb === "queueTrack";
+    const ask = kind === "album" ? album : track;
     const known = ask ? libraryNode(kind, ask.server, ask.id) : null;
     // its server off the network: said at once, as the window's Library does, where the play would
     // have failed unheard
@@ -729,16 +736,15 @@ function steer(
         : away != null
           ? "nothing to do (its library is off the network)"
           : null;
-    const what = `${verb === "queueTrack" ? "add " : ""}${kind} ${known ? known.title : (ask?.id ?? "?")}`;
+    const what = `${adds ? "add " : ""}${kind} ${known ? known.title : (ask?.id ?? "?")}`;
     log(`${what} from ${name}: ${why ?? "queueAdd"}`);
     if (known && away != null) return { refused: "away", library: away };
     if (why || !known || !ask) return { refused: "nothing" };
-    const play =
-      kind === "album"
+    const play = adds
+      ? queueMediaHere({ ...nodeFavorite(known), addedAt: 0 })
+      : kind === "album"
         ? playAlbumHere(ask.server, known.id)
-        : verb === "playTrack"
-          ? playMediaHere({ ...nodeFavorite(known), addedAt: 0 })
-          : queueMediaHere({ ...nodeFavorite(known), addedAt: 0 });
+        : playMediaHere({ ...nodeFavorite(known), addedAt: 0 });
     void play.catch((e: unknown) => log(`${what} from ${name} stopped: ${errorMessage(e)}`));
     return { done: true };
   }

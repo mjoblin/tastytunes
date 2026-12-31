@@ -168,24 +168,29 @@ describe("a press's ask", () => {
   });
 });
 
-describe("a track added to the queue", () => {
-  const rows = (titles: string[], from = 1): NonNullable<DisplayControl["queue"]> =>
+describe("a track or an album added to the queue", () => {
+  const LOW = { title: "Low Water", isContainer: false };
+  const rows = (
+    titles: string[],
+    album: string | null = null,
+    from = 1,
+  ): NonNullable<DisplayControl["queue"]> =>
     titles.map((title, i) => ({
       id: from + i,
       title,
       artist: null,
-      album: null,
+      album,
       art: null,
       duration: null,
       playing: false,
       parked: false,
     }));
-  const queue = (titles: string[] | null): void =>
+  const queue = (titles: string[] | null, after: ReturnType<typeof rows> = []): void =>
     hearControl({
       state: "allowed",
       volume: null,
       next: null,
-      queue: titles && rows(titles),
+      queue: titles && [...rows(titles), ...after],
       presets: null,
       playlists: null,
       wake: null,
@@ -200,7 +205,7 @@ describe("a track added to the queue", () => {
     queue(["Low Water", "High Water"]);
     const had = queueHeld();
     let there: boolean | null = null;
-    void joined("Low Water", had).then((is) => (there = is));
+    void joined(LOW, had).then((is) => (there = is));
     await vi.advanceTimersByTimeAsync(3_000);
     // the copy it had already is not the one added, nor is another track
     expect(there).toBeNull();
@@ -212,16 +217,37 @@ describe("a track added to the queue", () => {
     expect(there).toBe(true);
   });
 
+  it("is there for an album once a row names it, with the disc its tags add or without", async () => {
+    vi.useFakeTimers();
+    const tides = { title: "Tides", isContainer: true };
+    // one of the album's own is there already, and a track by the album's name is not the album
+    queue(["Tides"], rows(["Ebb"], "Tides", 2));
+    for (const [album, is] of [
+      ["Neap Tides", null],
+      ["Tides", true],
+      ["Tides (Disc 2)", true],
+    ] as const) {
+      const was = rows(["Ebb"], "Tides", 2);
+      queue(["Tides"], was);
+      let there: boolean | null = null;
+      void joined(tides, queueHeld()).then((x) => (there = x));
+      queue(["Tides"], [...was, ...rows(["Flood"], album, 3)]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(there, album).toBe(is);
+      await vi.advanceTimersByTimeAsync(31_000);
+    }
+  });
+
   it("never came when it isn't seen in time, but for a queue whose end this screen isn't sent", async () => {
     vi.useFakeTimers();
     queue(["High Water"]);
     let there: boolean | null = null;
-    void joined("Low Water", queueHeld()).then((is) => (there = is));
+    void joined(LOW, queueHeld()).then((is) => (there = is));
     await vi.advanceTimersByTimeAsync(31_000);
     expect(there).toBe(false);
     queue(Array.from({ length: 250 }, (_, i) => `Track ${i}`));
     there = null;
-    void joined("Low Water", queueHeld()).then((is) => (there = is));
+    void joined(LOW, queueHeld()).then((is) => (there = is));
     await vi.advanceTimersByTimeAsync(3_000);
     expect(there).toBe(true);
   });

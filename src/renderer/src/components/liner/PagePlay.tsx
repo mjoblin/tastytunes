@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 import { Check, ListPlus, Loader2, Play } from "lucide-react";
 import { playingIsAlbum, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { nameKey } from "@shared/keys";
-import { useAddHere, usePlayHere, type PlayHeard } from "@/lib/pagePlay";
-import { awayLine } from "@/lib/libraryAway";
+import { playWhy, useAddHere, usePlayHere, type PlayHeard } from "@/lib/pagePlay";
 import { useHeartsHere } from "@/lib/pageHeart";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
 import { PageHeart } from "./PageHeart";
 
-/** A second screen's verbs for an album, under its cover: Play where the app lets it start music, and
- *  the heart where it lets it control. Nothing, and no room kept, where it may do neither. */
+/** A second screen's verbs for an album, under its cover: Play and Add to queue where the app lets it
+ *  start music, and the heart where it lets it control. Nothing, and no room kept, where it may do
+ *  none. The three fill the cover's width (244 of a tablet's 250), so Add to queue is a sign alone. */
 export function PageAlbumVerbs({ copy }: { copy: TrackOnCopy }): React.JSX.Element | null {
   const playing = useStore((s) =>
     playingIsAlbum(s.playState?.metadata?.album ?? null, copy.album.title),
@@ -21,6 +21,7 @@ export function PageAlbumVerbs({ copy }: { copy: TrackOnCopy }): React.JSX.Eleme
   return (
     <div className="flex items-start gap-2.5" data-liner-page-verbs>
       <PagePlay of={copy.album} playing={playing} />
+      <PageAlbumAdd album={copy.album} />
       <PageHeart of={copy.album} />
     </div>
   );
@@ -61,13 +62,7 @@ const WHY_MS = 4_000;
  *  of the queue, whether or not it is there already, as the window's Add to end of queue has it. It
  *  says "Added" once the queue has it. */
 function PageAdd({ track }: { track: MediaNode }): React.JSX.Element | null {
-  const add = useAddHere();
-  const [heard, setHeard] = useState<PlayHeard | "asking" | "late" | null>(null);
-  useEffect(() => {
-    if (heard == null || heard === "asking") return;
-    const t = window.setTimeout(() => setHeard(null), heard === "done" ? ADDED_MS : WHY_MS);
-    return () => window.clearTimeout(t);
-  }, [heard]);
+  const { heard, add } = useAdding(track);
   if (!add) return null;
   return (
     <div
@@ -77,23 +72,10 @@ function PageAdd({ track }: { track: MediaNode }): React.JSX.Element | null {
       <button
         type="button"
         disabled={heard === "asking" || heard === "done"}
-        onClick={() => {
-          setHeard("asking");
-          void add(track).then(setHeard);
-        }}
+        onClick={add}
         className="inline-flex h-11 items-center gap-2 rounded-full bg-panel/70 px-5 text-[14px] text-ink ring-1 ring-edge2 motion-safe:active:scale-95"
       >
-        {heard === "asking" ? (
-          <Loader2
-            size={17}
-            className="motion-safe:animate-spin"
-            aria-label="Adding to the queue"
-          />
-        ) : heard === "done" ? (
-          <Check size={17} className="text-accent" />
-        ) : (
-          <ListPlus size={17} />
-        )}{" "}
+        <AddSign heard={heard} size={17} />{" "}
         {/* both words' room kept, so the button never changes its width */}
         <span className="grid" aria-live="polite">
           <span className={cx("col-start-1 row-start-1", heard === "done" && "invisible")}>
@@ -113,27 +95,70 @@ function PageAdd({ track }: { track: MediaNode }): React.JSX.Element | null {
   );
 }
 
-/** Why a press came to nothing, under its button: the app said no, the library is off the network,
- *  nothing came of it, or no answer. */
+/** AN ALBUM ADDED TO THE END OF THE QUEUE, all of it, beside its Play: the same sign on a round button
+ *  the heart's size, ticked once the queue has it. What came of it is said on the screen's own line
+ *  (display/page), there being no room for a word here. */
+function PageAlbumAdd({ album }: { album: MediaNode }): React.JSX.Element | null {
+  const { heard, add } = useAdding(album);
+  if (!add) return null;
+  return (
+    <button
+      type="button"
+      aria-label={heard === "done" ? "Added to queue" : "Add to queue"}
+      data-liner-page-add-album={typeof heard === "object" && heard ? "away" : (heard ?? "ready")}
+      disabled={heard === "asking" || heard === "done"}
+      onClick={add}
+      className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-veil text-dim ring-1 ring-edge transition-transform [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-90"
+    >
+      <AddSign heard={heard} size={18} />
+    </button>
+  );
+}
+
+type Adding = PlayHeard | "asking" | "late" | null;
+
+/** An album or a track on its way into the queue: how it stands, and the press that adds it, or null
+ *  where the app doesn't let this screen. */
+function useAdding(of: MediaNode): { heard: Adding; add: (() => void) | null } {
+  const here = useAddHere();
+  const [heard, setHeard] = useState<Adding>(null);
+  useEffect(() => {
+    if (heard == null || heard === "asking") return;
+    const t = window.setTimeout(() => setHeard(null), heard === "done" ? ADDED_MS : WHY_MS);
+    return () => window.clearTimeout(t);
+  }, [heard]);
+  return {
+    heard,
+    add:
+      here &&
+      (() => {
+        setHeard("asking");
+        void here(of).then(setHeard);
+      }),
+  };
+}
+
+/** Add to queue's sign: a list with a plus, turning while it is on its way, ticked once it is there. */
+function AddSign({ heard, size }: { heard: Adding; size: number }): React.JSX.Element {
+  if (heard === "asking")
+    return (
+      <Loader2 size={size} className="motion-safe:animate-spin" aria-label="Adding to the queue" />
+    );
+  if (heard === "done") return <Check size={size} className="text-accent" />;
+  return <ListPlus size={size} />;
+}
+
+/** Why a press came to nothing, under its button (lib/pagePlay). */
 function WhyNot({
   heard,
   refused,
   late,
 }: {
-  heard: PlayHeard | "asking" | "late" | null;
+  heard: Adding;
   refused: string;
   late: string;
 }): React.JSX.Element | null {
-  const why =
-    typeof heard === "object" && heard
-      ? awayLine([heard.away]).state
-      : heard === "refused"
-        ? refused
-        : heard === "late"
-          ? late
-          : heard === "unheard"
-            ? "TastyTunes didn't answer."
-            : null;
+  const why = heard && heard !== "asking" ? playWhy(heard, { refused, late }) : null;
   if (!why) return null;
   return (
     <span className="text-[12px] text-dim" aria-live="polite">

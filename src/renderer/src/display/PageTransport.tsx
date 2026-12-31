@@ -58,7 +58,7 @@ import { PowerCorner } from "./PowerCorner";
  *   its browser passes them on. No single-letter keys, no volume keys, a held key never repeats.
  * - Locked (this screen's Settings), a touch shows only the corner buttons, and keys do nothing.
  * - THE QUEUE VIEW (step two, view and select): while the queue is what plays, a list button in the
- *   corner beside Liner Notes (PageCornerList), and the next track's line, open the queue around the playing track (the
+ *   corner beside Liner Notes (PageCornerList), one over the other screens (PageSheetQueue), and the next track's line, open the queue around the playing track (the
  *   display server sends allowed screens a window of it); a tap on a row plays that track. Nothing
  *   here adds, removes, reorders or clears. It opens only from its button, never from a swipe (a
  *   tap on a row jumps the music), and holds the buttons up while it is open.
@@ -142,7 +142,8 @@ export function PageTransport({
    *  beside it, comes back to the plain display, as the Settings panel does. */
   putAway?: () => void;
 }): React.JSX.Element | null {
-  const queueOpen = layers.layer === "list";
+  // the list over the display; over a screen on it, it is that screen's to draw (PageSheetQueue)
+  const queueOpen = layers.layer === "list" && layers.sheet == null;
   const sleepOpen = layers.layer === "sleep";
   const volumeOpen = layers.layer === "volume";
   const { setLayer } = layers;

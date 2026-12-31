@@ -371,6 +371,32 @@ describe("the queue built from a screen", () => {
     expect(add("t1")).toEqual({ refused: "presets" });
   });
 
+  it("adds an album to the end whole, by its own ask, a track's id no album's", async () => {
+    await ready();
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [{ id: "al1", title: "Tides", isContainer: true, serverUdn: "nas" }],
+        tracks: [{ id: "t1", ...LOW, isContainer: false, serverUdn: "nas" }],
+      },
+    ];
+    const add = (id: string) =>
+      h.deps!.steer(A, "iPad", "queueAlbum", { album: { server: "nas", id } });
+    expect(add("al1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "al1", "APPEND"]);
+    expect(h.fired).toEqual([]);
+    expect(add("t1")).toEqual({ refused: "nothing" });
+    h.away.set("nas", "Shelf");
+    expect(add("al1")).toEqual({ refused: "away", library: "Shelf" });
+    h.away.clear();
+    h.settings.displayControlPresets = false;
+    expect(add("al1")).toEqual({ refused: "presets" });
+    expect(h.queued).toHaveLength(1);
+  });
+
   it("takes out only a row that is there, with Playback controls alone", async () => {
     await ready();
     h.settings.displayControlPresets = false;

@@ -169,6 +169,44 @@ describe("the screens over the page", () => {
     expect(phone.match(line)).toHaveLength(1);
   });
 
+  it("have the queue a tap away: in the bar, else beside the close, dimmed while there is none", async () => {
+    const { useStore } = await import("@/store");
+    const { PageLiner } = await import("./PageLiner");
+    const first = useStore.getInitialState();
+    const was = { ...first };
+    const drawn = (queue: { open: boolean; has: boolean } | null): string => {
+      Object.assign(first, { screen: "search", navBackStack: [] });
+      const html = renderToString(
+        createElement(PageLiner, {
+          queue: queue && { ...queue, onOpen: () => {} },
+          onClose: () => {},
+          onFail: () => {},
+        }),
+      );
+      Object.assign(first, was);
+      return html;
+    };
+    const button = (html: string): string =>
+      /<button[^>]*data-page-sheet-queue-button[^>]*>/.exec(html)?.[0] ?? "";
+    const inBar = drawn({ open: false, has: true });
+    expect(button(inBar)).toContain('aria-label="Queue"');
+    expect(button(inBar)).not.toContain("disabled");
+    expect(inBar).not.toContain("data-page-sheet-queue-corner");
+    expect(button(drawn({ open: false, has: false }))).toContain("disabled");
+    // open, it closes the list, one emptied since too, and the screen under it is out of reach
+    const open = drawn({ open: true, has: false });
+    expect(button(open)).toContain('aria-label="Close the list"');
+    expect(button(open)).not.toContain("disabled");
+    expect(open).toMatch(/inert[^>]*>.*data-page-search-field/);
+    // none on a screen that may not steer
+    expect(button(drawn(null))).toBe("");
+    const media = globalThis.matchMedia;
+    vi.stubGlobal("matchMedia", () => ({ ...media(""), matches: false }));
+    const phone = drawn({ open: false, has: true });
+    vi.stubGlobal("matchMedia", media);
+    expect(button(phone)).toContain("data-page-sheet-queue-corner");
+  });
+
   it("draw the sleeping screen with its own line for one", async () => {
     const { SleepControls } = await import("./PageTransport");
     const html = renderToString(

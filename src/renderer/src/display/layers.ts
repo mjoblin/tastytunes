@@ -2,7 +2,7 @@
  * WHAT IS OPEN OVER THE PAGE, ONE HOME (0.18.0, Display on other screens): the page's own layers
  * (the scene panel, the list, the sleep timer's sheet, the volume ring), one at a time, opening one
  * closing another; and the screens over it (Liner Notes, the Library, Radio, Search), which are the store's
- * screen on the window's one history. Back, the touch rule, the resting screen, the keys and the
+ * screen on the window's one history. The list alone opens over a screen too (PageSheetQueue). Back, the touch rule, the resting screen, the keys and the
  * line above the buttons each ask here whether anything is open, and what. They each spelled it out
  * before (the keys' list without the scene panel, Back's with it), and a new way to leave the page
  * had to know everything that could be open with nothing saying what that was.
@@ -38,7 +38,7 @@ export interface PageLayers {
   closeLayers(): void;
   /** Opens a screen over the page, closing its layers. */
   openSheet(sheet: PageSheet): void;
-  /** Closes the screen over the page, back to the display. */
+  /** Closes the screen over the page, and the list over it, back to the display. */
   closeSheet(): void;
   /** Closes everything over the page, back to the display (the screen gone dark). */
   closeAll(): void;

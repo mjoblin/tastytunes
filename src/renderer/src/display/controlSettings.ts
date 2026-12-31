@@ -126,11 +126,13 @@ export function useSheetBarSetting(): [boolean, (on: boolean) => void] {
   ];
 }
 
-/** The tab this screen's list opens on, the one it was left on (display/pageSettings), heard by the
- *  list and its button alike; null until a tab is chosen here. */
+/** The tab this screen's list is on, kept (display/pageSettings), heard by the list and its button
+ *  alike; null until a tab is chosen here. The list's buttons turn it to the queue where there is
+ *  one, so it opens where it was left only where there is none. */
 let listTab = keptListTab();
 const listTabHeard = new Set<() => void>();
-/** Turn the list to a tab, open or not: a tab pressed, a remote's tile, the next track's line. */
+/** Turn the list to a tab, open or not: a tab pressed, a remote's tile, the next track's line, a
+ *  queue button. */
 export function setListTab(next: ListTab): void {
   listTab = next;
   keepListTab(next);

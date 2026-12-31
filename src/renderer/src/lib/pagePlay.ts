@@ -1,4 +1,5 @@
 import type { MediaNode } from "@shared/model";
+import { awayLine } from "./libraryAway";
 import { pageOffer } from "./pageOffer";
 
 /**
@@ -23,9 +24,24 @@ export const offerPlay = play.offer;
 /** The play a second screen offers, or null where none is. */
 export const usePlayHere = play.useHere;
 
-/** A TRACK ADDED TO THE END OF THE QUEUE FROM ITS PAGE THERE (0.20.0), offered as the play is, under
- *  the same switch. "done" once the queue is seen to have it, "late" when it never is. */
-export type PageAdd = (track: MediaNode) => Promise<PlayHeard | "late">;
+/** Why a press came to nothing, in words: the app said no (`refused`), its library is off the
+ *  network, nothing came of it (`late`), or no answer; null where it did what was asked. */
+export const playWhy = (
+  heard: PlayHeard | "late",
+  words: { refused: string; late: string },
+): string | null =>
+  typeof heard === "object"
+    ? awayLine([heard.away]).state
+    : heard === "done"
+      ? null
+      : heard === "unheard"
+        ? "TastyTunes didn't answer."
+        : words[heard];
+
+/** AN ALBUM OR A TRACK ADDED TO THE END OF THE QUEUE FROM ITS PAGE THERE (0.20.0), offered as the
+ *  play is, under the same switch. "done" once the queue is seen to have it, "late" when it never
+ *  is. A track's button says which itself; an album's is a sign alone, so the page says it. */
+export type PageAdd = (of: MediaNode) => Promise<PlayHeard | "late">;
 
 const add = pageOffer<PageAdd>();
 export const offerAdd = add.offer;
