@@ -10,7 +10,8 @@ import "@fontsource-variable/schibsted-grotesk";
 import "../styles.css";
 
 import { Component, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import type { AppSettings, DisplayScene } from "@shared/model";
+import type { AppSettings, DisplayScene, MediaNode } from "@shared/model";
+import type { DisplayControlAnswer, DisplayLibraryAsk } from "@shared/displayControl";
 import ReactDOM from "react-dom/client";
 import { tt } from "@/api";
 import { useStore } from "@/store";
@@ -30,8 +31,12 @@ import {
   hearControl,
   hearHearts,
   hearVolume,
+  joined,
   playAlbum,
   playTrack,
+  pressed,
+  queueHeld,
+  queueTrack,
   seekTo,
   setHeart,
   steer,
@@ -41,7 +46,7 @@ import {
   useVolumeHere,
   wasDone,
 } from "./control";
-import { offerPlay } from "@/lib/pagePlay";
+import { offerAdd, offerPlay, type PlayHeard } from "@/lib/pagePlay";
 import { offerHearts } from "@/lib/pageHeart";
 import { offerSeek } from "@/lib/pageSeek";
 import { offerQueueJump, queueRowFor } from "@/lib/queueJump";
@@ -132,6 +137,23 @@ drawsScenes(SCENES_HERE);
  *  (components/media/waveformAnalysis). */
 const ASK_AGAIN_MS = [20_000, 60_000, 180_000] as const;
 askAgainForStored(ASK_AGAIN_MS);
+
+/** An album or a track of the library asked of the app, and what came of it as Liner Notes says it. */
+const askedOf = (
+  { serverUdn, id }: MediaNode,
+  ask: (of: DisplayLibraryAsk) => Promise<DisplayControlAnswer | null>,
+): Promise<PlayHeard> =>
+  serverUdn
+    ? pressed(() => ask({ server: serverUdn, id })).then((a) =>
+        a == null
+          ? "unheard"
+          : "done" in a
+            ? "done"
+            : a.refused === "away"
+              ? { away: a.library }
+              : "refused",
+      )
+    : Promise.resolve("refused");
 
 /** The app's settings as last heard, for the scene it shows (this screen may show another). */
 let appSettings: AppSettings | null = null;
@@ -256,26 +278,21 @@ function Page(): React.JSX.Element {
   // an album or a track played from Liner Notes, where the app lets this screen start music
   // (lib/pagePlay: the screen's components read the offer, never the page's control)
   useEffect(() => {
-    offerPlay(
-      control.albums && !locked
-        ? (of) =>
-            of.serverUdn
-              ? (of.isContainer ? playAlbum : playTrack)({
-                  server: of.serverUdn,
-                  id: of.id,
-                }).then((a) =>
-                  a == null
-                    ? "unheard"
-                    : "done" in a
-                      ? "done"
-                      : a.refused === "away"
-                        ? { away: a.library }
-                        : "refused",
-                )
-              : Promise.resolve("refused")
+    const may = control.albums && !locked;
+    offerPlay(may ? (of) => askedOf(of, of.isContainer ? playAlbum : playTrack) : null);
+    offerAdd(
+      may
+        ? async (track) => {
+            const had = queueHeld();
+            const heard = await askedOf(track, queueTrack);
+            return heard !== "done" || (await joined(track.title, had)) ? heard : "late";
+          }
         : null,
     );
-    return () => offerPlay(null);
+    return () => {
+      offerPlay(null);
+      offerAdd(null);
+    };
   }, [control.albums, locked]);
   // what plays, and the album or track Liner Notes shows, made favorites or taken off them, where
   // the app lets this screen control (lib/pageHeart: the controls' heart and Liner Notes' read it)

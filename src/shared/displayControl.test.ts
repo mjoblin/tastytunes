@@ -231,9 +231,11 @@ describe("each verb's rules", () => {
     favorite: { heart: { kind: "album", server: "s", id: "a" } },
     unfavorite: { heart: { kind: "album", server: "s", id: "a" } },
     playQueue: { id: 7 },
+    removeQueue: { id: 7 },
     playPreset: { id: 7 },
     playAlbum: { album: { server: "s", id: "a" } },
     playTrack: { track: { server: "s", id: "t" } },
+    queueTrack: { track: { server: "s", id: "t" } },
     playFavorite: { favorite: "album:x" },
     playStation: { station: "ab-12" },
     switchSource: { source: "TV" },
@@ -298,6 +300,7 @@ describe("each verb's rules", () => {
       "favorite",
       "unfavorite",
       "playQueue",
+      "removeQueue",
     ]);
   });
 });

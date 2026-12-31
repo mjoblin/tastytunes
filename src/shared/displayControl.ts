@@ -24,7 +24,11 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
  *   the end of the track, the action and the fade the app's own settings).
  * - AND THE HEART (0.20.0): what plays, or an album or a track of the library, made a favorite of the
  *   app's or taken off its favorites, from any screen allowed to control.
- *   Nothing else is reachable: no level, no queue, preset or playlist edits, no settings.
+ * - THE QUEUE, BUILT FROM THE COUCH (0.20.0): a track of the library added to its end, one of its
+ *   tracks taken out (a swipe and a tap, so never by a missed one), and the whole of it kept as one of
+ *   the app's playlists.
+ *   Nothing else is reachable: no level, no order of the queue, no preset's or playlist's edits, no
+ *   settings.
  * - Each screen is told where it stands (DisplayControl), over its own line of the live channel,
  *   so it draws only what it may do.
  */
@@ -50,11 +54,14 @@ export const DISPLAY_VERBS = [
   "favorite",
   "unfavorite",
   "playQueue",
+  "removeQueue",
+  "saveQueue",
   "playPreset",
   "playPlaylist",
   "stopPlaylist",
   "playAlbum",
   "playTrack",
+  "queueTrack",
   "playFavorite",
   "playStation",
   "switchSource",
@@ -75,8 +82,8 @@ export const VOLUME_COUNT_MAX = 10;
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length; `album`, the album to play (playAlbum); `track`, the track (playTrack); `favorite`, a favorite's own key
- *  (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
+ *  timer's length; `album`, the album to play (playAlbum); `track`, the track to play or to add to
+ *  the queue (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
  *  said). */
@@ -203,6 +210,15 @@ const hearting: DisplayVerbRule = {
   },
 };
 
+/** A track of the library, played or added to the queue: adding wakes the streamer as playing does. */
+const tracked: DisplayVerbRule = {
+  ...starting,
+  takes: ({ track }) => {
+    const of = libraryAsk(track);
+    return of && { track: of };
+  },
+};
+
 /** EVERY VERB'S RULES, ONE LINE EACH: what it takes, its budget and its switch, so a new verb
  *  can't be written without all three. The display server reads the first two at the door and
  *  main (app/display steer) the third before it acts. */
@@ -229,6 +245,9 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   favorite: hearting,
   unfavorite: hearting,
   playQueue: { ...steering, takes: row },
+  removeQueue: { ...steering, takes: row },
+  // the app's playlists are what it adds to, so it is with the switch that shows them
+  saveQueue: starting,
   playPreset: { ...starting, takes: row },
   playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
   stopPlaylist: starting,
@@ -239,13 +258,8 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
       return of && { album: of };
     },
   },
-  playTrack: {
-    ...starting,
-    takes: ({ track }) => {
-      const of = libraryAsk(track);
-      return of && { track: of };
-    },
-  },
+  playTrack: tracked,
+  queueTrack: tracked,
   playFavorite: {
     ...starting,
     takes: ({ favorite }) => (isFavoriteKey(favorite) ? { favorite } : null),
@@ -317,7 +331,8 @@ export interface DisplayControl {
   /** The streamer's inputs (0.20.0), under the same switch, while it is on and has more than one to
    *  choose from; null otherwise. Absent from a line before them. */
   sources?: DisplaySourceRow[] | null;
-  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack): under the same switch,
+  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack), a track added to the
+   *  queue there (queueTrack) and the queue kept as a playlist (saveQueue): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
   albums?: boolean;
@@ -552,10 +567,13 @@ export function powerVerb(
 
 /** What the route answers: done, or why not. */
 export type DisplayControlAnswer =
-  | { done: true }
+  /** `saved`: the name of the playlist the queue was kept as (saveQueue). */
+  | { done: true; saved?: string }
   | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" }
   /** An album whose media server is off the network, and the library's name to say it with. */
-  | { refused: "away"; library: string };
+  | { refused: "away"; library: string }
+  /** No room for another playlist, or in one, and the app's sentence for it (saveQueue). */
+  | { refused: "full"; why: string };
 
 /** A screen as Settings lists it, and as the app asks about it. */
 export interface DisplayScreen {

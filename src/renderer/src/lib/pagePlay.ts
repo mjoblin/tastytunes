@@ -22,3 +22,11 @@ export const offerPlay = play.offer;
 
 /** The play a second screen offers, or null where none is. */
 export const usePlayHere = play.useHere;
+
+/** A TRACK ADDED TO THE END OF THE QUEUE FROM ITS PAGE THERE (0.20.0), offered as the play is, under
+ *  the same switch. "done" once the queue is seen to have it, "late" when it never is. */
+export type PageAdd = (track: MediaNode) => Promise<PlayHeard | "late">;
+
+const add = pageOffer<PageAdd>();
+export const offerAdd = add.offer;
+export const useAddHere = add.useHere;

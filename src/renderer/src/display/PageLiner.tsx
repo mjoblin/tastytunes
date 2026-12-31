@@ -301,7 +301,10 @@ function SheetLine(): React.JSX.Element {
       className="pointer-events-none absolute bottom-2 left-1/2 z-[51] -translate-x-1/2"
     >
       {line && (
-        <div data-page-sheet-bar-hint className={cx(HINT_PILL, "whitespace-nowrap")}>
+        <div
+          data-page-sheet-bar-hint
+          className={cx(HINT_PILL, "w-max max-w-[calc(100vw-2rem)] text-center")}
+        >
           {line}
         </div>
       )}

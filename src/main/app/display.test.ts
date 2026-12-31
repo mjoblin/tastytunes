@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplayStatus } from "@shared/ipc";
 import type { DisplayHeartAsk } from "@shared/displayControl";
-import { favoriteKey, type Favorite } from "@shared/model";
+import { favoriteKey, PLAYLIST_FULL_TOKEN, type Favorite, type PlaylistItem } from "@shared/model";
 import type { DisplayDeps } from "../servers/displayServer";
 
 // Second screen's wiring over stand-ins: a server that "listens" at once and opens no port, an
@@ -39,6 +39,8 @@ const h = vi.hoisted(() => ({
   queue: null as object | null,
   started: null as object | null,
   favorites: [] as Favorite[],
+  saved: [] as Array<[string, PlaylistItem[]]>,
+  full: null as string | null,
 }));
 
 vi.mock("./runtime", () => ({
@@ -64,6 +66,11 @@ vi.mock("./runtime", () => ({
       favoriteAdd: (f: Favorite) => (h.favorites = [f, ...h.favorites]),
       favoriteRemove: (key: string) =>
         (h.favorites = h.favorites.filter((f) => favoriteKey(f) !== key)),
+      playlistCreate: (name: string, items: PlaylistItem[]) => {
+        if (h.full) throw new Error(`${PLAYLIST_FULL_TOKEN}:${h.full}`);
+        h.saved.push([name, items]);
+        return { id: "p1", name: `${name} (2)`, items };
+      },
     },
     get connectionNow() {
       return h.connection;
@@ -310,6 +317,77 @@ describe("a track played from a screen", () => {
     h.away.clear();
     h.queue = null;
     h.settings.displayControlPresets = false;
+  });
+});
+
+describe("the queue built from a screen", () => {
+  const A = "a".repeat(32);
+  const LOW = { title: "Low Water", artist: "Band", album: "Record" };
+  const ready = async (): Promise<void> => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.settings.displayControlPresets = true;
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [],
+        tracks: [{ id: "t1", ...LOW, isContainer: false, serverUdn: "nas" }],
+      },
+    ];
+    h.queue = { play_id: 7, items: [{ id: 7, metadata: LOW }] };
+    h.queued = [];
+    h.fired = [];
+    h.saved = [];
+    h.full = null;
+    await fresh();
+  };
+  afterEach(() => {
+    h.queue = null;
+    h.settings.displayControlPresets = false;
+  });
+
+  it("adds a track to the end, one the queue has already with it", async () => {
+    await ready();
+    const add = (id: string) =>
+      h.deps!.steer(A, "iPad", "queueTrack", { track: { server: "nas", id } });
+    expect(add("t1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "t1", "APPEND"]);
+    expect(h.fired).toEqual([]);
+    expect(add("made-up")).toEqual({ refused: "nothing" });
+    // with the switch of what starts music off, none
+    h.settings.displayControlPresets = false;
+    expect(add("t1")).toEqual({ refused: "presets" });
+  });
+
+  it("takes out only a row that is there, with Playback controls alone", async () => {
+    await ready();
+    h.settings.displayControlPresets = false;
+    const remove = (id: number) => h.deps!.steer(A, "iPad", "removeQueue", { id });
+    expect(remove(9)).toEqual({ refused: "nothing" });
+    expect(remove(7)).toEqual({ done: true });
+    expect(h.fired).toEqual([{ type: "queueDelete", id: 7 }]);
+  });
+
+  it("keeps the queue as a playlist, answering the name it was given, or why there is no room", async () => {
+    await ready();
+    const save = () => h.deps!.steer(A, "iPad", "saveQueue", {});
+    const answer = save();
+    expect(h.saved).toHaveLength(1);
+    const [name, items] = h.saved[0];
+    expect(name).toMatch(/^Queue — /);
+    expect(items).toMatchObject([{ ...LOW, serverUdn: null, objectId: null }]);
+    expect(answer).toEqual({ done: true, saved: `${name} (2)` });
+    h.full = "You have 100 playlists.";
+    expect(save()).toEqual({ refused: "full", why: "You have 100 playlists." });
+    h.queue = { play_id: null, items: [] };
+    expect(save()).toEqual({ refused: "nothing" });
+    expect(h.saved).toHaveLength(1);
   });
 });
 

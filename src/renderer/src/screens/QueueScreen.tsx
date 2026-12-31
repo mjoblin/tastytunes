@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import type { QueueListItem } from "@shared/smoip";
 import { audioAnalysisKey, playlistFullSentence } from "@shared/model";
+import { queueAsPlaylist, queuePlaylistName } from "@shared/queuePlaylist";
 import { ViewOptions } from "@/components/library/lenses/ViewOptions";
 import { type Playlist } from "@shared/model";
 import { tt } from "@/api";
@@ -265,40 +266,18 @@ function MediaQueue({ viewSwitch }: { viewSwitch: React.ReactNode }): React.JSX.
   const allItems = (queue?.items ?? []).filter((i) => i.id != null);
 
   /**
-   * Snapshot the queue as a stored playlist. Entries carry CONTENT (the durable
-   * key) plus the server/object id as a fast path — the id is a hint that heals
-   * on activation, never the identity. Named for when it was taken, because the
-   * alternative is a modal in the way of a one-click action; rename is one
-   * click away on the Playlists screen.
+   * Snapshot the queue as a stored playlist (shared/queuePlaylist, as a second
+   * screen's is). Named for when it was taken, because the alternative is a
+   * modal in the way of a one-click action; rename is one click away on the
+   * Playlists screen.
    */
   const saveAsPlaylist = async (): Promise<void> => {
-    const items = allItems
-      .map((i) => i.metadata)
-      .filter((m): m is NonNullable<typeof m> => m != null)
-      .map((m) => ({
-        title: m.title ?? "Unknown track",
-        artist: m.artist ?? null,
-        album: m.album ?? null,
-        artUrl: m.art_url ?? null,
-        serverUdn: null,
-        serverName: null,
-        objectId: null,
-        durationSecs: m.duration ?? null,
-      }));
+    const items = queueAsPlaylist(allItems);
     if (items.length === 0) return;
-    // Date alone collides the second time you save in a day — and two rows
-    // reading "Queue — Jul 24" are indistinguishable. The time makes it unique
-    // in practice AND tells you which session it was.
-    const name = `Queue — ${new Date().toLocaleString(undefined, {
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    })}`;
     // Toast the STORED name (two saves in the same minute uniquify to "… (2)").
     let created: Playlist;
     try {
-      created = await createPlaylist(name, items);
+      created = await createPlaylist(queuePlaylistName(new Date()), items);
     } catch (e) {
       showToast({ kind: "error", text: playlistFullSentence(e) ?? "Couldn't save the queue" });
       return;

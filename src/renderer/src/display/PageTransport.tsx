@@ -258,6 +258,7 @@ export function PageTransport({
         <ListPanel
           lines={control}
           modes={control.modes ?? null}
+          saves={control.queue != null && control.albums === true}
           bottom={`calc(${bottom} + ${stripH + 12}px)`}
           open={queueOpen}
           faded={listFade.faded}

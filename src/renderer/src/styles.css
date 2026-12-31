@@ -1854,9 +1854,10 @@ html [data-text-peek-host]:has([data-text-peek]) {
     white-space: nowrap;
   }
 }
-/* the narrowest phones: the queue's modes as their signs, named still, so the line holds both */
-@media (max-width: 380px) {
-  .display-page [data-page-list-head="many"] [data-mode-word] {
+/* a phone: the queue's shuffle and repeat as their signs, named still, and Save as playlist as Save, so
+   they share the line with the list's other buttons */
+@media (max-width: 520px) {
+  .display-page [data-mode-word] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1881,7 +1882,7 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-page-list-head="many"] [role="tablist"] {
     gap: 2px;
   }
-  .display-page [data-page-list-head="many"] [data-page-queue-modes] {
+  .display-page [data-page-list-head]:not([data-page-list-head=""]) [data-page-queue-modes] {
     flex-basis: auto;
   }
   /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding

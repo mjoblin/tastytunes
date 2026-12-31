@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from "react";
+import { nameKey } from "@shared/keys";
+import { QUEUE_AFTER } from "@shared/displayControl";
 import type {
   DisplayControl,
   DisplayControlAnswer,
@@ -140,6 +142,7 @@ export type ButtonVerb = Exclude<
   | "playPlaylist"
   | "playAlbum"
   | "playTrack"
+  | "queueTrack"
   | "playFavorite"
   | "playStation"
   | "switchSource"
@@ -180,6 +183,40 @@ export const playAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswe
 export const playTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playTrack", track });
 
+/** A track of the library, from its own page in Liner Notes, added to the end of the queue. */
+export const queueTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "queueTrack", track });
+
+/** How long an add the app took waits to be seen in the queue: the streamer's wake, the search for
+ *  the track and the queue's write come after the app's "done". */
+const JOIN_MS = 30_000;
+/** And where the queue is too long for its end to be on this screen, so nothing would be seen. */
+const UNSEEN_MS = 2_500;
+
+/** What the queue this screen was sent holds, before an add (joined). */
+export const queueHeld = (): ReadonlySet<number> => new Set((control.queue ?? []).map((r) => r.id));
+
+/** WHETHER AN ADD REACHED THE QUEUE: a row by its title that wasn't there before it, by the
+ *  streamer's own ids, on a line from the app; false once JOIN_MS pass with none. */
+export function joined(title: string, had: ReadonlySet<number>): Promise<boolean> {
+  const seesEnd = had.size <= QUEUE_AFTER;
+  const there = (): boolean =>
+    (control.queue ?? []).some((r) => !had.has(r.id) && nameKey(r.title) === nameKey(title));
+  return new Promise((resolve) => {
+    const end = (is: boolean): void => {
+      heard.delete(look);
+      clearTimeout(cap);
+      resolve(is);
+    };
+    const look = (): void => {
+      if (there()) end(true);
+    };
+    const cap = setTimeout(() => end(!seesEnd), seesEnd ? JOIN_MS : UNSEEN_MS);
+    heard.add(look);
+    look();
+  });
+}
+
 /** One of the app's favorites, by its key: the window's Favorites screen's own play. */
 export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playFavorite", favorite: key });
@@ -217,11 +254,13 @@ export async function pressed(
 
 /** What a press that wasn't done says, or null: busy after its second ask, or no answer at all. A
  *  refusal for what the screen may do is its own line's (heard over the control line), and
- *  "nothing to do" (a step up at the volume limit) needs no word. */
+ *  "nothing to do" (a step up at the volume limit) needs no word. And one whose work is out of sight
+ *  says what it did: the queue saved, by its playlist's name. */
 export function pressWord(answer: DisplayControlAnswer | null): string | null {
   if (answer == null) return "TastyTunes didn't answer.";
-  if ("refused" in answer && answer.refused === "busy")
-    return "TastyTunes is busy. Try again in a moment.";
+  if ("done" in answer) return answer.saved ? `Saved as “${answer.saved}”` : null;
+  if (answer.refused === "full") return answer.why;
+  if (answer.refused === "busy") return "TastyTunes is busy. Try again in a moment.";
   return null;
 }
 

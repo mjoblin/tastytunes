@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
-import { Cable, Crosshair, LayoutGrid, List, Shuffle } from "lucide-react";
+import { Cable, Crosshair, LayoutGrid, List } from "lucide-react";
 import type {
   DisplayControl,
   DisplayFavoriteRow,
@@ -34,6 +33,8 @@ import {
   type ViewedTab,
 } from "./pageSettings";
 import { saidPress } from "./pagePress";
+import { QueueTools } from "./QueueTools";
+import { SwipeRow, useRowSwipes } from "./SwipeRow";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 
 /**
@@ -119,12 +120,14 @@ const LOCATE: Record<ListTab, string | null> = {
  * and Playlists alone where there is no queue), opening on the one it was left on, the playing one
  * marked and in view when it opens,
  * each row the app's own (components/media/MediaRow, the menu bar panel's rows: one home) at its
- * full, finger-sized height. A tap plays that row; nothing edits. Above the buttons, so play and
- * pause stay in reach; a touch outside closes it.
+ * full, finger-sized height. A tap plays that row. The queue alone is edited here (0.20.0): one of its
+ * rows swiped left shows its Remove (display/SwipeRow), and Save as playlist keeps the whole of it.
+ * Above the buttons, so play and pause stay in reach; a touch outside closes it.
  */
 export function ListPanel({
   lines,
   modes,
+  saves = false,
   bottom,
   open,
   faded,
@@ -133,6 +136,8 @@ export function ListPanel({
   lines: ListLines;
   /** Shuffle and repeat, drawn over the queue's rows while they are the queue's. */
   modes: DisplayModes | null;
+  /** Whether the queue may be kept as a playlist from here. */
+  saves?: boolean;
   /** The top of the buttons: the panel keeps above them. */
   bottom: string;
   /** Whether it is open: a closing panel is still drawn while it fades (hooks/useFadePresence). */
@@ -144,6 +149,8 @@ export function ListPanel({
   const { queue, presets, playlists, favorites, sources } = lines;
   const here = listTabs(lines);
   const many = here.length > 3;
+  // on a phone three are too many as well: their words and the list's buttons don't share a line
+  const phoneLines = here.length > 2;
   const showing = tabShown(here, useListTab());
   // rows or cards, each tab its own, kept in this browser (the menu bar panel's choice)
   const [views, setViews] = useState<Record<ViewedTab, ListView>>(() => ({
@@ -205,14 +212,14 @@ export function ListPanel({
             modes and the other buttons sharing the one under it; how the tabs are drawn where they
             don't all fit is styles.css's (data-page-list-head="many") */}
         <div
-          data-page-list-head={many ? "many" : ""}
+          data-page-list-head={many ? "many" : phoneLines ? "three" : ""}
           className="flex shrink-0 flex-wrap items-center gap-2 p-2 pb-0"
         >
           {here.length > 1 ? (
             <div
               className={cx(
                 "min-w-0 flex-1 overflow-x-auto",
-                many && "max-[520px]:basis-[calc(100%-3.25rem)]",
+                phoneLines && "max-[520px]:basis-[calc(100%-3.25rem)]",
               )}
             >
               <PageTabs<ListTab>
@@ -240,7 +247,7 @@ export function ListPanel({
               className={cx(
                 PAGE_DISC,
                 "disabled:opacity-40 disabled:active:scale-100",
-                many && "max-[520px]:order-3 max-[520px]:ml-auto",
+                phoneLines && "max-[520px]:order-3 max-[520px]:ml-auto",
               )}
             >
               <Crosshair size={20} />
@@ -254,15 +261,17 @@ export function ListPanel({
               onClick={flip}
               className={cx(
                 PAGE_DISC,
-                many && "max-[520px]:order-3",
-                many && !locate && "max-[520px]:ml-auto",
+                phoneLines && "max-[520px]:order-3",
+                phoneLines && !locate && "max-[520px]:ml-auto",
               )}
             >
               {view === "cards" ? <List size={20} /> : <LayoutGrid size={20} />}
             </button>
           )}
           <CloseButton label="Close the list" onClick={onClose} />
-          {showing === "queue" && modes?.queue && <QueueModes modes={modes} />}
+          {showing === "queue" && (modes?.queue || saves) && (
+            <QueueTools modes={modes?.queue ? modes : null} saves={saves} />
+          )}
         </div>
         {showing === "queue" && queue ? (
           <QueueRows
@@ -294,48 +303,6 @@ export function ListPanel({
         )}
       </div>
     </>
-  );
-}
-
-/**
- * THE QUEUE'S SHUFFLE AND REPEAT (0.18.0): two toggles over the queue's rows, as the
- * streamer and the window's bar have them, each named by what it is now (Shuffle; Repeat, Repeat
- * all, Repeat one) and in the accent while on. A tap steps it the window's way from what the
- * streamer has (main/app/display), the line bringing the new state back.
- */
-function QueueModes({ modes }: { modes: DisplayModes }): React.JSX.Element {
-  const toggle = (on: boolean): string =>
-    cx(
-      "inline-flex h-11 items-center gap-2 rounded-full px-4 max-[520px]:px-3 text-[14px] ring-1 motion-safe:active:scale-[0.97] [-webkit-tap-highlight-color:transparent]",
-      on ? "bg-accentdim text-accent ring-accent/50" : "bg-panel/70 text-dim ring-edge",
-    );
-  return (
-    <div data-page-queue-modes className="order-2 flex shrink-0 basis-full items-center gap-2 pl-1">
-      {modes.canShuffle && (
-        <button
-          type="button"
-          data-page-mode="shuffle"
-          aria-pressed={modes.shuffle}
-          onClick={() => void saidPress(() => steer("shuffle"))}
-          className={toggle(modes.shuffle)}
-        >
-          <Shuffle size={17} />
-          <span data-mode-word>Shuffle</span>
-        </button>
-      )}
-      {modes.canRepeat && (
-        <button
-          type="button"
-          data-page-mode="repeat"
-          aria-pressed={modes.repeat !== "off"}
-          onClick={() => void saidPress(() => steer("repeat"))}
-          className={toggle(modes.repeat !== "off")}
-        >
-          <RepeatGlyph size={17} mode={modes.repeat} />
-          <span data-mode-word>{REPEAT_TIP[modes.repeat]}</span>
-        </button>
-      )}
-    </div>
   );
 }
 
@@ -381,6 +348,7 @@ function QueueRows({
 }): React.JSX.Element {
   // the playing track at the top as it opens (or where the queue is parked), what comes next below
   useLandOn(playingRow);
+  const swipes = useRowSwipes();
   if (cards)
     return (
       <div className={cardsBody}>
@@ -402,9 +370,16 @@ function QueueRows({
       </div>
     );
   return (
-    <div className={rowsBody}>
+    <div className={rowsBody} {...swipes.list}>
       {rows.map((r) => (
-        <div key={r.id} ref={r.playing || r.parked ? playingRow : undefined}>
+        <SwipeRow
+          key={r.id}
+          id={r.id}
+          swipes={swipes}
+          label={`Remove ${r.title} from the queue`}
+          onRemove={async () => wasDone(await saidPress(() => steer("removeQueue", r.id)))}
+          rowRef={r.playing || r.parked ? playingRow : undefined}
+        >
           <MediaRow
             touch
             attrs={{ "data-page-queue-row": String(r.id) }}
@@ -418,7 +393,7 @@ function QueueRows({
             duration={r.duration}
             onClick={() => void saidPress(() => steer("playQueue", r.id))}
           />
-        </div>
+        </SwipeRow>
       ))}
     </div>
   );

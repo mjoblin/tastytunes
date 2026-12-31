@@ -658,16 +658,31 @@ describe("Display on other screens' server", () => {
     ]) {
       expect((await steer("playAlbum", { album: bad })).status).toBe(400);
       expect((await steer("playTrack", { track: bad })).status).toBe(400);
+      expect((await steer("queueTrack", { track: bad })).status).toBe(400);
     }
     expect((await steer("playAlbum", { album })).status).toBe(200);
     // nothing else a page sends with one goes on
     expect((await steer("playTrack", { track: { ...album, from: 4 } })).status).toBe(200);
+    expect((await steer("queueTrack", { track: album })).status).toBe(200);
     // a playlist's verb never carries an album
     await steer("playPlaylist", { id: "0b8e2c4a", album });
     expect(steered.map((x) => [x.verb, x.album, x.track])).toEqual([
       ["playAlbum", album, undefined],
       ["playTrack", undefined, album],
+      ["queueTrack", undefined, album],
       ["playPlaylist", undefined, undefined],
+    ]);
+  });
+
+  it("takes a row out of the queue by its id, and saves the queue with nothing said of it", async () => {
+    const { steer, steered } = await rig();
+    expect((await steer("removeQueue")).status).toBe(400);
+    expect((await steer("removeQueue", { id: "7" })).status).toBe(400);
+    expect((await steer("removeQueue", { id: 7 })).status).toBe(200);
+    expect((await steer("saveQueue", { id: 7 })).status).toBe(200);
+    expect(steered.map((x) => [x.verb, x.id])).toEqual([
+      ["removeQueue", 7],
+      ["saveQueue", undefined],
     ]);
   });
 
