@@ -374,15 +374,15 @@ describe("the queue built from a screen", () => {
     expect(h.fired).toEqual([{ type: "queueDelete", id: 7 }]);
   });
 
-  it("keeps the queue as a playlist, answering the name it was given, or why there is no room", async () => {
+  it("keeps the queue as a playlist by the screen's name, answering the one it is stored under, or why there is no room", async () => {
     await ready();
-    const save = () => h.deps!.steer(A, "iPad", "saveQueue", {});
+    const save = () => h.deps!.steer(A, "iPad", "saveQueue", { playlistName: "Rainy days" });
     const answer = save();
     expect(h.saved).toHaveLength(1);
     const [name, items] = h.saved[0];
-    expect(name).toMatch(/^Queue — /);
+    expect(name).toBe("Rainy days");
     expect(items).toMatchObject([{ ...LOW, serverUdn: null, objectId: null }]);
-    expect(answer).toEqual({ done: true, saved: `${name} (2)` });
+    expect(answer).toEqual({ done: true, saved: "Rainy days (2)" });
     h.full = "You have 100 playlists.";
     expect(save()).toEqual({ refused: "full", why: "You have 100 playlists." });
     h.queue = { play_id: null, items: [] };

@@ -1815,15 +1815,16 @@ html [data-text-peek-host]:has([data-text-peek]) {
     display: none;
   }
 }
-/* a link out's card (display/leaving) and the streaming services' menu (media/StreamingMenu) are
-   touched, not clicked: their buttons a finger's size */
+/* the page's cards (a link out's, display/leaving; a playlist's name, display/SaveQueueCard) and the
+   streaming services' menu (media/StreamingMenu) are touched, not clicked: their buttons a finger's
+   size */
 .display-page [data-streaming],
-.display-page [data-page-leaving] button {
+.display-page [data-page-card] button {
   min-height: 2.75rem;
   font-size: 15px;
 }
-/* the card's alone: a menu's rows start under their heading */
-.display-page [data-page-leaving] button {
+/* the cards' alone: a menu's rows start under their heading */
+.display-page [data-page-card] button {
   padding-inline: 1.25rem;
 }
 /* THE LIST'S TABS, FOUR OR FIVE OF THEM (display/PageList), by the panel's own width: with the

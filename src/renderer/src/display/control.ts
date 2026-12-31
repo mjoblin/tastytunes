@@ -132,8 +132,8 @@ export const POST_MS = 4_000;
  *  answer says whether it was done, or why not (the screen asked the app, the app said not now,
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
- *  playlist, which carries its own id (playPlaylist), the sleep timer, its length (sleepIn), and a
- *  heart, what it is on (setHeart). */
+ *  playlist, which carries its own id (playPlaylist), the queue's, its name (saveQueue), the sleep
+ *  timer, its length (sleepIn), and a heart, what it is on (setHeart). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
   | "seek"
@@ -143,6 +143,7 @@ export type ButtonVerb = Exclude<
   | "playAlbum"
   | "playTrack"
   | "queueTrack"
+  | "saveQueue"
   | "playFavorite"
   | "playStation"
   | "switchSource"
@@ -186,6 +187,10 @@ export const playTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswe
 /** A track of the library, from its own page in Liner Notes, added to the end of the queue. */
 export const queueTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
   post({ verb: "queueTrack", track });
+
+/** The queue kept as one of the app's playlists, by the name it was given here. */
+export const saveQueue = (playlistName: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "saveQueue", playlistName });
 
 /** How long an add the app took waits to be seen in the queue: the streamer's wake, the search for
  *  the track and the queue's write come after the app's "done". */
@@ -276,6 +281,7 @@ async function post(what: {
   source?: string;
   count?: number;
   heart?: DisplayHeartAsk;
+  playlistName?: string;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

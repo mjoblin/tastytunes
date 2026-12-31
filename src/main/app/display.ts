@@ -73,7 +73,7 @@ import {
 import { readKeptArt } from "../lookups/keptArt";
 import type { EntryLike } from "@shared/playingEntry";
 import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
-import { queueAsPlaylist, queuePlaylistName } from "@shared/queuePlaylist";
+import { queueAsPlaylist } from "@shared/queuePlaylist";
 import { playlistFaces, presetArtKey } from "@shared/savedFaces";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
@@ -360,18 +360,16 @@ async function actHere(fav: FavoriteMedia, act: FavoriteAct): Promise<void> {
     throw new Error("not found on any media server");
 }
 
-/** The queue kept as one of the app's playlists, its stored name the answer. */
-function saveQueueHere(name: string): DisplayControlAnswer {
+/** The queue kept as one of the app's playlists by the name given there, its stored name (a second of
+ *  one name gets a number) the answer. */
+function saveQueueHere(name: string, playlistName: string): DisplayControlAnswer {
   const items = queueAsPlaylist(deviceManager.streamerNow.queue?.items ?? []);
   if (items.length === 0) {
     log(`save the queue from ${name}: nothing to do`);
     return { refused: "nothing" };
   }
   try {
-    const saved = deviceManager.collections.playlistCreate(
-      queuePlaylistName(new Date(), app.getLocale()),
-      items,
-    ).name;
+    const saved = deviceManager.collections.playlistCreate(playlistName, items).name;
     log(`save the queue from ${name}: ${items.length} tracks as ${saved}`);
     return { done: true, saved };
   } catch (e) {
@@ -598,6 +596,7 @@ function steer(
     id,
     secs,
     playlist,
+    playlistName,
     minutes,
     album,
     track,
@@ -685,7 +684,7 @@ function steer(
   }
   // THE QUEUE KEPT AS A PLAYLIST (0.20.0), as the window's Queue keeps it: the whole of it, more
   // than a screen is sent of a long one
-  if (verb === "saveQueue") return saveQueueHere(name);
+  if (verb === "saveQueue") return saveQueueHere(name, playlistName ?? "");
   // STANDBY AND THE SLEEP TIMER, under the switch of the controls that start music: standby as the
   // window's power button and the sleep timer send it, network standby (the screen's Wake brings
   // it back); the timer the app's own, its action and fade the app's settings

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { SETTLING_MS, keptWhole, lapsed, raises, swallows } from "./touch";
+import { describe, expect, it, vi } from "vitest";
+import { SETTLING_MS, keptWhole, lapsed, onTouches, raises, swallows } from "./touch";
 
 describe("a touch that only shows the buttons", () => {
   it("is the first touch, wherever it lands", () => {
@@ -81,5 +81,21 @@ describe("a press that brings the buttons up", () => {
   it("on the remote's standing controls brings up nothing more, away from them it does", () => {
     expect(raises(false, false, true, true)).toBe(false);
     expect(raises(false, false, true, false)).toBe(true);
+  });
+});
+
+describe("a sign of someone at the screen", () => {
+  it("is a press, a scroll or a letter typed, until it is no longer listened for", () => {
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    const touched = vi.fn();
+    const stop = onTouches(touched);
+    for (const sign of ["pointerdown", "scroll", "wheel", "input"])
+      page.dispatchEvent(new Event(sign));
+    expect(touched).toHaveBeenCalledTimes(4);
+    stop();
+    page.dispatchEvent(new Event("input"));
+    expect(touched).toHaveBeenCalledTimes(4);
+    vi.unstubAllGlobals();
   });
 });

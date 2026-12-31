@@ -120,6 +120,7 @@ async function rig(
     source?: string;
     count?: number;
     heart?: DisplayHeartAsk;
+    playlistName?: string;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -208,7 +209,20 @@ async function rig(
       screen,
       name,
       verb,
-      { id, secs, playlist, minutes, album, track, favorite, station, source, count, heart },
+      {
+        id,
+        secs,
+        playlist,
+        minutes,
+        album,
+        track,
+        favorite,
+        station,
+        source,
+        count,
+        heart,
+        playlistName,
+      },
     ) => {
       steered.push({
         screen,
@@ -225,6 +239,7 @@ async function rig(
         ...(source !== undefined ? { source } : {}),
         ...(count !== undefined ? { count } : {}),
         ...(heart !== undefined ? { heart } : {}),
+        ...(playlistName !== undefined ? { playlistName } : {}),
       });
       return { done: true };
     },
@@ -286,6 +301,7 @@ async function rig(
       source?: unknown;
       count?: unknown;
       heart?: unknown;
+      playlistName?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -312,6 +328,7 @@ async function rig(
         ...("source" in opts ? { source: opts.source } : {}),
         ...("count" in opts ? { count: opts.count } : {}),
         ...("heart" in opts ? { heart: opts.heart } : {}),
+        ...("playlistName" in opts ? { playlistName: opts.playlistName } : {}),
       }),
     });
   /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
@@ -674,15 +691,20 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("takes a row out of the queue by its id, and saves the queue with nothing said of it", async () => {
+  it("takes a row out of the queue by its id, and saves the queue by the name it is given", async () => {
     const { steer, steered } = await rig();
     expect((await steer("removeQueue")).status).toBe(400);
     expect((await steer("removeQueue", { id: "7" })).status).toBe(400);
     expect((await steer("removeQueue", { id: 7 })).status).toBe(200);
-    expect((await steer("saveQueue", { id: 7 })).status).toBe(200);
-    expect(steered.map((x) => [x.verb, x.id])).toEqual([
-      ["removeQueue", 7],
-      ["saveQueue", undefined],
+    // plain text with something in it, no longer than the field that asks takes
+    for (const playlistName of [undefined, 7, "", "  ", "a\nb", "a".repeat(201)])
+      expect((await steer("saveQueue", { playlistName })).status).toBe(400);
+    expect((await steer("saveQueue", { id: 7, playlistName: "a".repeat(200) })).status).toBe(200);
+    expect((await steer("saveQueue", { playlistName: "Été à la mer" })).status).toBe(200);
+    expect(steered.map((x) => [x.verb, x.id, x.playlistName])).toEqual([
+      ["removeQueue", 7, undefined],
+      ["saveQueue", undefined, "a".repeat(200)],
+      ["saveQueue", undefined, "Été à la mer"],
     ]);
   });
 

@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { Check, Loader2, Shuffle } from "lucide-react";
+import { flushSync } from "react-dom";
+import { Check, Shuffle } from "lucide-react";
 import type { DisplayModes } from "@shared/displayControl";
 import { REPEAT_TIP, RepeatGlyph } from "@/components/playback/Transport";
 import { cx } from "@/lib/format";
 import { screenIcon } from "@/lib/screens";
-import { steer, wasDone } from "./control";
-import { sayLine, saidPress } from "./pagePress";
+import { steer } from "./control";
+import { saidPress } from "./pagePress";
+import { SaveQueueCard } from "./SaveQueueCard";
 
 /** WHAT STANDS OVER THE QUEUE'S ROWS IN THE LIST (display/PageList): its shuffle and repeat, and Save
  *  as playlist. */
@@ -34,47 +36,48 @@ export function QueueTools({
   );
 }
 
-/** How long Save as playlist rests once it has saved: the second of two quick taps saves no other. */
+/** How long Save as playlist wears a tick once it has saved. */
 const SAVED_MS = 4_000;
 
-/** The queue kept as one of the app's playlists (0.20.0), named for when it was taken as the window's
- *  Save queue as a playlist names it. The line over the buttons says the name it has. */
+/** The queue kept as one of the app's playlists (0.20.0): a tap asks for its name (SaveQueueCard), and
+ *  nothing is kept until that card's Save. */
 function SaveQueue(): React.JSX.Element {
-  const [state, setState] = useState<"ready" | "saving" | "saved">("ready");
+  const [saved, setSaved] = useState(false);
   useEffect(() => {
-    if (state !== "saved") return;
-    const t = setTimeout(() => setState("ready"), SAVED_MS);
+    if (!saved) return;
+    const t = setTimeout(() => setSaved(false), SAVED_MS);
     return () => clearTimeout(t);
-  }, [state]);
+  }, [saved]);
+  // a card for each ask, kept through its fade as it closes
+  const [ask, setAsk] = useState({ nth: 0, open: false });
   return (
-    <button
-      type="button"
-      data-page-save-queue={state}
-      aria-label="Save as playlist"
-      disabled={state !== "ready"}
-      onClick={() => {
-        setState("saving");
-        void saidPress(() => steer("saveQueue")).then((a) => {
-          setState(wasDone(a) ? "saved" : "ready");
-          if (a && "refused" in a && a.refused === "nothing") sayLine("Couldn't save the queue");
-        });
-      }}
-      className={cx(queueTool(false), "ml-auto")}
-    >
-      {state === "saving" ? (
-        <Loader2 size={17} className="motion-safe:animate-spin" />
-      ) : state === "saved" ? (
-        <Check size={17} className="text-accent" />
-      ) : (
-        <PlaylistsIcon size={17} />
-      )}
-      <span data-mode-word>Save as playlist</span>
-      {/* on a phone the sign alone would say only a list, so the short word stands by it, where the
+    <>
+      <button
+        type="button"
+        data-page-save-queue={saved ? "saved" : "ready"}
+        aria-label="Save as playlist"
+        aria-haspopup="dialog"
+        // drawn within the tap: a tablet brings its keyboard up only for a field focused in one
+        onClick={() => flushSync(() => setAsk((a) => ({ nth: a.nth + 1, open: true })))}
+        className={cx(queueTool(false), "ml-auto")}
+      >
+        {saved ? <Check size={17} className="text-accent" /> : <PlaylistsIcon size={17} />}
+        <span data-mode-word>Save as playlist</span>
+        {/* on a phone the sign alone would say only a list, so the short word stands by it, where the
           line has the room */}
-      <span aria-hidden className="hidden min-[350px]:max-[520px]:inline">
-        Save
-      </span>
-    </button>
+        <span aria-hidden className="hidden min-[350px]:max-[520px]:inline">
+          Save
+        </span>
+      </button>
+      {ask.nth > 0 && (
+        <SaveQueueCard
+          key={ask.nth}
+          open={ask.open}
+          onClose={() => setAsk((a) => ({ ...a, open: false }))}
+          onSaved={() => setSaved(true)}
+        />
+      )}
+    </>
   );
 }
 

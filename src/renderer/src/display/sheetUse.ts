@@ -36,15 +36,7 @@ export function useSheetInUse(open: boolean): boolean {
   const [there, setThere] = useState(false);
   useEffect(() => {
     if (!open) return;
-    const stop = whileTouched(setThere, (touched) => {
-      const still = onTouches(touched);
-      // typing in a screen's find box, with the keyboard over the rest of it
-      window.addEventListener("input", touched, true);
-      return () => {
-        still();
-        window.removeEventListener("input", touched, true);
-      };
-    });
+    const stop = whileTouched(setThere, onTouches);
     return () => {
       stop();
       setThere(false);

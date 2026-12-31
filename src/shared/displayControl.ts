@@ -86,7 +86,7 @@ export const VOLUME_COUNT_MAX = 10;
  *  the queue (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
- *  said). */
+ *  said); `playlistName`, what the queue's playlist is called (saveQueue). */
 export interface DisplayVerbArgs {
   id?: number;
   count?: number;
@@ -101,6 +101,7 @@ export interface DisplayVerbArgs {
   /** An input by the streamer's id for it (switchSource). */
   source?: string;
   heart?: DisplayHeartAsk;
+  playlistName?: string;
 }
 
 /** What a screen's heart is for: what plays, by the key its line gave it (DisplayControl heart), so
@@ -163,6 +164,12 @@ export const isStationId = (v: unknown): v is string =>
 /** A playlist's id as a screen may send it: the app's own (a UUID), letters, digits and dashes. */
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
+
+/** The longest name a screen may give a playlist: its field takes no more. */
+export const PLAYLIST_NAME_MAX = 200;
+/** A playlist's name as a screen may send it: plain text with something in it. */
+const isPlaylistName = (v: unknown): v is string =>
+  isPlain(v, PLAYLIST_NAME_MAX) && v.trim() !== "";
 
 /** An input's id as a screen may send it: the streamer's own word (MEDIA_PLAYER, TV), plain text of
  *  a sane length. Main switches only to an input the streamer offers. */
@@ -247,7 +254,10 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   playQueue: { ...steering, takes: row },
   removeQueue: { ...steering, takes: row },
   // the app's playlists are what it adds to, so it is with the switch that shows them
-  saveQueue: starting,
+  saveQueue: {
+    ...starting,
+    takes: ({ playlistName }) => (isPlaylistName(playlistName) ? { playlistName } : null),
+  },
   playPreset: { ...starting, takes: row },
   playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
   stopPlaylist: starting,

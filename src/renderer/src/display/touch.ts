@@ -83,7 +83,8 @@ const ON_PRESS = "[data-page-seek], [data-page-hold]";
 const onPress = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(ON_PRESS) != null;
 /** Calls `touched` at every sign of someone at the screen (a press, a pointer moved, a scroll, the
- *  wheel), until the returned stop. */
+ *  wheel, a letter typed: a tablet's keyboard is no part of the page, so typing a name touched
+ *  nothing, and the list closed under it), until the returned stop. */
 export function onTouches(touched: () => void): () => void {
   const moved = (e: PointerEvent): void => {
     // a still pointer's move is the page changing under it, nobody at the screen
@@ -95,11 +96,13 @@ export function onTouches(touched: () => void): () => void {
   window.addEventListener("pointermove", moved, opts);
   window.addEventListener("scroll", touched, opts);
   window.addEventListener("wheel", touched, opts);
+  window.addEventListener("input", touched, opts);
   return () => {
     window.removeEventListener("pointerdown", touched, opts);
     window.removeEventListener("pointermove", moved, opts);
     window.removeEventListener("scroll", touched, opts);
     window.removeEventListener("wheel", touched, opts);
+    window.removeEventListener("input", touched, opts);
   };
 }
 
