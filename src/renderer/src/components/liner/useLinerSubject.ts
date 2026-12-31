@@ -34,8 +34,8 @@ import { heldSubject } from "./heldSubject";
  * leaves can show the copy's own tracks, measures and plays.
  *
  * HELD (step 3): opened from an album's or an artist's page, or from a track's menu (0.19.0), the
- * screen holds there (the store's linerHold) until its chip, or any plain way to the screen, follows
- * the music again; an album or a track held that turns out to be the one playing is simply followed,
+ * screen holds there (the store's linerHold), left and opened again too (0.20.0), until its target
+ * button, or its letter pressed on it, follows the music again; an album or a track held that turns out to be the one playing is simply followed,
  * and an artist opened while they are the one playing (lib/linerHold heldUnlessPlaying).
  */
 export interface LinerSubject {
@@ -275,8 +275,8 @@ export function useLinerSubject(
       (lastPlayed ? { ...lastPlayed, playing: false } : null),
     [now, waiting, lastWhole, input, standing],
   );
-  // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
-  // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
+  // the hold is the screen's own: read only while Liner Notes shows, so one kept for its next
+  // opening never steers display mode's Gallery or Now Playing's tile
   const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
   const wanted = wantsCopy && ((subject != null && !subject.isRadio) || hold != null);

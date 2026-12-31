@@ -131,6 +131,53 @@ describe("opening Liner Notes, and Back", () => {
     expect(steps()).toEqual(before);
   });
 
+  it("opens on what was looked up when it was left there, until asked for while it shows", () => {
+    for (const [hold, tab] of [
+      [{ artist: "Saltmarsh" }, "artist"],
+      [album("a"), "album"],
+    ] as const) {
+      at().openLinerNotes(hold);
+      at().setScreen("queue");
+      at().setScreen("liner-notes");
+      expect([at().linerTab, at().linerHold]).toEqual([tab, hold]);
+    }
+    // on the tab turned to there, and left by Back as by a screen's letter
+    at().setLinerTab("gallery");
+    at().setScreen("queue");
+    at().setScreen("liner-notes");
+    expect([at().linerTab, at().linerHold]).toEqual(["gallery", album("a")]);
+    at().goBack();
+    at().setScreen("liner-notes");
+    expect(at().linerHold).toEqual(album("a"));
+    at().setScreen("liner-notes");
+    expect(at().linerHold).toBeNull();
+    at().setScreen("queue");
+    at().setScreen("liner-notes");
+    expect(at().linerHold).toBeNull();
+  });
+
+  it("follows an artist it was left on who has begun to play, on the tab it was left on", () => {
+    at().openLinerNotes({ artist: "Isola" });
+    at().setScreen("queue");
+    useStore.setState({ playState: isola });
+    at().setScreen("liner-notes");
+    expect([at().linerTab, at().linerHold]).toEqual(["artist", null]);
+  });
+
+  it("opens on what plays once the streamer has slept and woken, one being read left alone", () => {
+    const power = (on: string): void => useStore.setState({ systemPower: { power: on } });
+    power("ON");
+    at().openLinerNotes({ artist: "Saltmarsh" });
+    power("NETWORK");
+    power("ON");
+    expect(at().linerHold).toEqual({ artist: "Saltmarsh" });
+    at().setScreen("queue");
+    power("NETWORK");
+    expect(at().linerHold).toEqual({ artist: "Saltmarsh" });
+    power("ON");
+    expect(at().linerHold).toBeNull();
+  });
+
   it("opens on the thing's own tab when opened for one, and on Track beside the playing track", () => {
     useStore.setState({ settings: { ...DEFAULT_SETTINGS, linerTab: "album" } });
     at().openLinerNotes({ artist: "Saltmarsh" });

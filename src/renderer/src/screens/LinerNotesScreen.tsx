@@ -55,7 +55,7 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * Gallery, in the Library's order (artist, album, track), each one column at the screen's left (no
  * wider than reads well). It
  * opens on what it was opened for (the store's linerTab: an album's way in on Album, an artist's on
- * Artist), else on the tab it was left on; [ and ] step through the tabs. It follows what is
+ * Artist), else where it was left, an album, an artist or a track looked up included; [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
  * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
  * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
