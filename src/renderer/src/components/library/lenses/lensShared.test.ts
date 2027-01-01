@@ -20,13 +20,22 @@ import {
 } from "./lensShared";
 
 describe("the genre facet", () => {
-  it("counts each item once a genre, its spellings one, named by the one most use", () => {
+  it("counts each item once a genre, its spellings one, named by the one most use, A to Z", () => {
     expect(
-      genreOptionsOf([["art rock", "Pop"], ["Art Rock"], ["art rock"], [], ["Hip-Hop", "hip hop"]]),
+      genreOptionsOf([
+        ["Pop", "art rock"],
+        ["Pop"],
+        ["Art Rock"],
+        ["art rock"],
+        ["pop"],
+        ["Pop"],
+        [],
+        ["Hip-Hop", "hip hop"],
+      ]),
     ).toEqual([
       { value: "artrock", label: "Art rock", count: 3 },
       { value: "hiphop", label: "Hip hop", count: 1 },
-      { value: "pop", label: "Pop", count: 1 },
+      { value: "pop", label: "Pop", count: 4 },
     ]);
   });
 

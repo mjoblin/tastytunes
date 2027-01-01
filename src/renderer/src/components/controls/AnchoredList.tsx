@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { cx } from "@/lib/format";
 import { POPOVER_CARD } from "@/components/chrome/Overlay";
 import { PopoverChrome } from "@/hooks/usePopover";
 import { moveAmongItems, useMenuKeys } from "@/hooks/useMenuKeys";
+import { openAtChoice } from "@/lib/scroll";
 
 /**
  * THE LIST UNDER A HEADER'S CHIP (0.19.0): the facet pickers' and the sort's, as PopoverCard is the
@@ -28,6 +29,7 @@ export function AnchoredList({
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   useMenuKeys(true, ref);
+  useLayoutEffect(() => openAtChoice(ref.current), []);
   return (
     <>
       <PopoverChrome onClose={onClose} />

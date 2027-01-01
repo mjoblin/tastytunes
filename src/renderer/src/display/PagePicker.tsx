@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
+import { openAtChoice } from "@/lib/scroll";
 import { LIST_PX, listShift } from "./pickerPlace";
 
 /**
@@ -79,6 +80,10 @@ export function PagePicker<T extends string>({
     document.addEventListener("click", away, true);
     return () => document.removeEventListener("click", away, true);
   }, [open]);
+  const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (open) openAtChoice(list.current);
+  }, [open]);
   const row = (selected: boolean): string =>
     cx(
       "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
@@ -112,6 +117,7 @@ export function PagePicker<T extends string>({
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
           <div
+            ref={list}
             role="listbox"
             aria-label={listLabel}
             {...listAttrs}
@@ -127,19 +133,22 @@ export function PagePicker<T extends string>({
               maxHeight: `max(144px, calc(100dvh - ${foot + 8}px - 12px - env(safe-area-inset-bottom, 0px)))`,
             }}
           >
+            {/* (the way back out stays in sight however far down the choice is) */}
             {clearLabel && onClear && value != null && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={false}
-                onClick={() => {
-                  setOpen(false);
-                  onClear();
-                }}
-                className={row(false)}
-              >
-                {clearLabel}
-              </button>
+              <div className="sticky top-0 z-10 -mx-1.5 -mt-1.5 bg-panel px-1.5 pt-1.5">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => {
+                    setOpen(false);
+                    onClear();
+                  }}
+                  className={row(false)}
+                >
+                  {clearLabel}
+                </button>
+              </div>
             )}
             {options.map((o) => (
               <button

@@ -89,8 +89,8 @@ export const nodeKey = (n: MediaNode): string => `${n.serverUdn ?? ""}|${n.id}`;
  *  "choose one" — the explicit clear row is the discoverable way back out. */
 // ------------------------------------------------------------------- facets
 
-/** Genres by count, from each item's own (shared/genres genresOfAlbum): a genre's spellings are one,
- *  named by the one most of them use. No cap: the picker's popover scrolls, and capping OPTIONS
+/** Genres A to Z, each with its count, from each item's own (shared/genres genresOfAlbum): a genre's
+ *  spellings are one, named by the one most of them use. No cap: the picker's popover scrolls, and capping OPTIONS
  *  would strand genres. */
 export function genreOptionsOf(
   each: Iterable<readonly string[]>,
@@ -112,7 +112,7 @@ export function genreOptionsOf(
       label: [...spelled].reduce((most, x) => (x[1] > most[1] ? x : most))[0],
       count,
     }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Every track's genres, by its nodeKey: its album's as MusicBrainz has them (`albums`, each with its
