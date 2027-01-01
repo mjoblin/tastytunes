@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
-import { openAtChoice } from "@/lib/scroll";
+import { HeldRows } from "@/components/controls/HeldRows";
 import { LIST_PX, listShift } from "./pickerPlace";
 
 /**
@@ -80,10 +80,6 @@ export function PagePicker<T extends string>({
     document.addEventListener("click", away, true);
     return () => document.removeEventListener("click", away, true);
   }, [open]);
-  const list = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    if (open) openAtChoice(list.current);
-  }, [open]);
   const row = (selected: boolean): string =>
     cx(
       "flex h-11 w-full items-center justify-between rounded-xl px-3 text-left text-[15px]",
@@ -117,12 +113,11 @@ export function PagePicker<T extends string>({
         <>
           <div className="fixed inset-0 z-20" onClick={() => setOpen(false)} />
           <div
-            ref={list}
             role="listbox"
             aria-label={listLabel}
             {...listAttrs}
             className={cx(
-              "absolute top-full z-30 mt-2 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
+              "absolute top-full z-30 mt-2 flex flex-col rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
               align === "right" ? "right-0" : "left-0",
             )}
             // the visible height less the pill's foot, the list's 8px gap and 12px clear of the edge
@@ -134,38 +129,43 @@ export function PagePicker<T extends string>({
             }}
           >
             {/* (the way back out stays in sight however far down the choice is) */}
-            {clearLabel && onClear && value != null && (
-              <div className="sticky top-0 z-10 -mx-1.5 -mt-1.5 bg-panel px-1.5 pt-1.5">
+            <HeldRows
+              held={
+                clearLabel &&
+                onClear &&
+                value != null && (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      setOpen(false);
+                      onClear();
+                    }}
+                    className={row(false)}
+                  >
+                    {clearLabel}
+                  </button>
+                )
+              }
+            >
+              {options.map((o) => (
                 <button
+                  key={o.value}
                   type="button"
                   role="option"
-                  aria-selected={false}
+                  aria-selected={o.value === value}
                   onClick={() => {
                     setOpen(false);
-                    onClear();
+                    onChange(o.value);
                   }}
-                  className={row(false)}
+                  className={row(o.value === value)}
                 >
-                  {clearLabel}
+                  {o.label}
+                  {o.value === value && <Check size={16} className="text-accent" />}
                 </button>
-              </div>
-            )}
-            {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={o.value === value}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(o.value);
-                }}
-                className={row(o.value === value)}
-              >
-                {o.label}
-                {o.value === value && <Check size={16} className="text-accent" />}
-              </button>
-            ))}
+              ))}
+            </HeldRows>
           </div>
         </>
       )}

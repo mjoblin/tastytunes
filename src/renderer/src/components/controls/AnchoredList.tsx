@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { cx } from "@/lib/format";
 import { POPOVER_CARD } from "@/components/chrome/Overlay";
 import { PopoverChrome } from "@/hooks/usePopover";
 import { moveAmongItems, useMenuKeys } from "@/hooks/useMenuKeys";
-import { openAtChoice } from "@/lib/scroll";
+import { HeldRows } from "@/components/controls/HeldRows";
 
 /**
  * THE LIST UNDER A HEADER'S CHIP (0.19.0): the facet pickers' and the sort's, as PopoverCard is the
@@ -17,6 +17,7 @@ export function AnchoredList({
   onClose,
   className,
   attrs,
+  held,
   children,
 }: {
   /** The chip's edge it hangs from. */
@@ -25,11 +26,12 @@ export function AnchoredList({
   className?: string;
   /** Data attributes for the list itself (a test's handle). */
   attrs?: Record<`data-${string}`, string>;
+  /** The row that takes the choice away, held above the rest (HeldRows). */
+  held?: React.ReactNode;
   children: React.ReactNode;
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
   useMenuKeys(true, ref);
-  useLayoutEffect(() => openAtChoice(ref.current), []);
   return (
     <>
       <PopoverChrome onClose={onClose} />
@@ -41,13 +43,15 @@ export function AnchoredList({
         {...attrs}
         className={cx(
           // 224 px: the longest sorts ("Duration (longest first)") and their hint fit one line
-          "absolute top-full mt-1.5 z-30 w-56 p-1.5 space-y-0.5 outline-none",
+          "absolute top-full mt-1.5 z-30 flex w-56 flex-col p-1.5 outline-none",
           side === "right" ? "right-0" : "left-0",
           POPOVER_CARD,
           className,
         )}
       >
-        {children}
+        <HeldRows held={held} className="space-y-0.5">
+          {children}
+        </HeldRows>
       </div>
     </>
   );

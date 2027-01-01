@@ -46,6 +46,7 @@ describe("a genre", () => {
 
   it("is never Unknown, nor a blank", () => {
     expect(genresTogether(["unknown"], ["Unknown", " ", "UNKNOWN"])).toEqual([]);
+    expect(genresTogether([], ["(Unknown Genre)", "[no genre]", "None"])).toEqual([]);
     expect(genresTogether([], ["Unknown Pleasures"])).toEqual(["Unknown Pleasures"]);
   });
 

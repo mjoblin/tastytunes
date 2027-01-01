@@ -44,14 +44,15 @@ export type LibraryGenres = Readonly<Record<string, readonly string[]>>;
 
 const NONE: readonly string[] = [];
 
-/** What a tag says when its file has no genre. */
-const NO_GENRE: ReadonlySet<string> = new Set(["", "unknown"]);
+/** What a tag or a server says for a file with no genre, as genreKey has it: Asset's "(Unknown Genre)"
+ *  (live, 117 albums) and its blank node's "Unknown". */
+const NO_GENRE: ReadonlySet<string> = new Set(["", "unknown", "unknowngenre", "nogenre", "none"]);
 
 /**
  * A LIBRARY'S GENRES, ONE RULE (0.20.0), for every list, filter, agent and export that reads them:
  * MusicBrainz's, which tell a library's albums apart, and the files' own tags, which someone may
  * have set with care: neither ever hides the other. A genre in both is one, in the tag's spelling.
- * MusicBrainz's come first, and a tag saying Unknown is no genre.
+ * MusicBrainz's come first, and a tag saying there is none is none.
  */
 export function genresTogether(
   known: readonly string[],
