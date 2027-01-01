@@ -23,7 +23,6 @@ export function PageHeartDisc({ bare }: { bare: BareOn }): React.JSX.Element | n
         label={heart.on ? "Remove from favorites" : "Add to favorites"}
         size="bar"
         bare={bare}
-        says
         active={heart.on}
         onPress={heart.press}
         attrs={{ "data-page-heart": heart.on ? "on" : "off" }}

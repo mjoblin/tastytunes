@@ -60,8 +60,8 @@ export function HoldHint({
 export const CORNER_ROUND =
   "grid h-[var(--page-corner)] w-[var(--page-corner)] place-items-center rounded-full bg-panel/85 ring-1 ring-edge backdrop-blur motion-safe:active:scale-90 [&_svg]:size-[var(--page-corner-icon)]";
 
-/** What a small button beside the transport is drawn on, where it is a bare sign and no disc (the
- *  heart, shuffle and repeat): the picture, dimmed while the buttons show (black in either theme, so
+/** What a small button beside the transport is drawn on, where it is a bare sign and never a disc
+ *  (the heart, shuffle and repeat): the picture, dimmed while the buttons show (black in either theme, so
  *  the sign is white in both), or a panel, in its ink. */
 export type BareOn = "picture" | "panel";
 
@@ -69,17 +69,18 @@ export type BareOn = "picture" | "panel";
 const ON_PICTURE = "drop-shadow-[0_1px_3px_rgb(0_0_0/0.55)]";
 
 /** A disc's face, lit while what it opens is open or what it does is on. The accent's tint lies on the
- *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash,
- *  so a BARE one (0.20.0) has its disc while it is lit, and at the same size; but for the HEART, whose
- *  sign says it by itself (`says`), filled while on. Shuffle's and repeat's hardly change. */
+ *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash.
+ *  A BARE one (0.20.0) has no disc, lit or not: a lit one among them outweighed previous and next. Its
+ *  sign says it, in gold (styles.css .music-gold), the heart filled and shuffle and repeat with a dot;
+ *  and a `quiet` one, off, stands back from the three it is beside, as in the window's bar. */
 export const discFace = (
   size: DiscSize,
   lit: boolean,
   off = false,
   bare?: BareOn,
-  says = false,
+  quiet = false,
 ): string => {
-  const ground = !bare || (lit && !says);
+  const ground = !bare;
   return cx(
     "relative grid place-items-center rounded-full ring-1 transition-transform duration-100 group-active:scale-90 motion-reduce:transition-none",
     ground ? "bg-panel/85 shadow-lg backdrop-blur" : "ring-transparent",
@@ -91,8 +92,8 @@ export const discFace = (
           !ground && bare === "picture" && ON_PICTURE,
         )
       : bare === "picture"
-        ? cx("text-white", ON_PICTURE)
-        : cx("text-ink", ground && "ring-edge"),
+        ? cx(quiet ? "text-white/70" : "text-white", ON_PICTURE)
+        : cx(quiet ? "text-dim" : "text-ink", ground && "ring-edge"),
     DISC_SIZE[size],
     // a disc that can't act now keeps its place, dimmed, so the others never move round it
     off && "opacity-40 group-active:scale-100",
@@ -160,7 +161,7 @@ export function Disc({
   label,
   size,
   bare,
-  says,
+  quiet,
   disabled = false,
   children,
 }: {
@@ -175,10 +176,10 @@ export function Disc({
   buttonRef?: React.Ref<HTMLButtonElement>;
   label: string;
   size: DiscSize;
-  /** A bare sign with no disc under it but while lit, and what it stands on (discFace). */
+  /** A bare sign with no disc under it, and what it stands on (discFace). */
   bare?: BareOn;
-  /** Its sign says by itself that it is on, so it has no disc then either (the heart). */
-  says?: boolean;
+  /** A bare sign that stands back while it is off (shuffle, repeat). */
+  quiet?: boolean;
   /** It can't act now (the source offers no previous track, say): drawn dimmed in its place. */
   disabled?: boolean;
   children: React.ReactNode;
@@ -197,7 +198,7 @@ export function Disc({
       onClick={() => (onPress ? onPress() : verb && press(verb))}
       className={DISC_BUTTON}
     >
-      <span className={discFace(size, lit, disabled, bare, says)}>{children}</span>
+      <span className={discFace(size, lit, disabled, bare, quiet)}>{children}</span>
     </button>
   );
 }
