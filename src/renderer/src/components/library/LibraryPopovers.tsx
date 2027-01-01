@@ -1,11 +1,8 @@
 import type { MediaNode, MediaQueueAction, MediaServerInfo } from "@shared/model";
 import { tt } from "@/api";
-import { isAlbumClass, isArtistClass } from "@/lib/media";
+import { isAlbumClass, isPlainFolder } from "@/lib/media";
 import { trackCount } from "@/lib/releaseFacts";
 
-/** A folder, not an album or an artist: its ⋯ holds Use as Recently added alone. */
-const plainFolder = (n: MediaNode): boolean =>
-  n.isContainer && !isAlbumClass(n.upnpClass) && !isArtistClass(n.upnpClass);
 import { ItemMenu, PresetPicker } from "@/components/library/LibraryMenus";
 import { RowMenu } from "@/components/media/RowMenu";
 import { AddToPlaylistPanel, itemFromNode } from "@/components/overlays/AddToPlaylistPanel";
@@ -59,6 +56,7 @@ export function LibraryPopovers(
       /** An artist's page, when they have one (the ⋯'s first verb). */
       artistPageOf(node: MediaNode): (() => void) | undefined;
       playContainer(node: MediaNode, el: HTMLElement | null): Promise<void>;
+      queueFolder(node: MediaNode, action: "REPLACE" | "PLAY_NEXT" | "APPEND"): Promise<void>;
       playAlbumFrom(track: MediaNode): Promise<void>;
       act(
         node: MediaNode,
@@ -104,6 +102,7 @@ export function LibraryPopovers(
     goToArtistFromLens,
     artistPageOf,
     playContainer,
+    queueFolder,
     playAlbumFrom,
     act,
     playlistPicker,
@@ -140,17 +139,23 @@ export function LibraryPopovers(
           ]}
         />
       )}
-      {/* a plain folder's ⋯ (a server browsed): its one verb, Use as Recently added */}
-      {menu && plainFolder(menu.node) && (
+      {/* a plain folder's ⋯ (a server browsed): its own tracks to the queue, and its use as the
+          Recently added list. Filing, not media: no heart, no playlist, no preset */}
+      {menu && isPlainFolder(menu.node) && (
         <RowMenu
           title={menu.node.title}
           at={{ x: menu.x, y: menu.y }}
           onClose={() => setMenu(null)}
-          items={recentListVerbs(menu.node) ?? []}
+          items={[
+            { label: "Play", run: () => void queueFolder(menu.node, "REPLACE") },
+            { label: "Play next", run: () => void queueFolder(menu.node, "PLAY_NEXT") },
+            { label: "Add to end of queue", run: () => void queueFolder(menu.node, "APPEND") },
+            ...(recentListVerbs(menu.node) ?? []),
+          ]}
         />
       )}
       {menu &&
-        !plainFolder(menu.node) &&
+        !isPlainFolder(menu.node) &&
         !(!menu.node.isContainer && isPicked(menu.node) && selTracks.size > 1) && (
           <ItemMenu
             // a node browsed on a server carries no server of its own: the menu's derived verbs

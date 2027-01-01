@@ -5,19 +5,24 @@
 import {
   albumOfTrack,
   savedSlotFacts,
+  LARGE_QUEUE_TRACKS,
   type AlbumStart,
   type MediaIndexPools,
   type MediaItemAction,
   type MediaNode,
 } from "@shared/model";
-import { tt } from "@/api";
+import { QueueDeclined, tt } from "@/api";
 import { useStore } from "@/store";
 import { nameSavedPreset } from "@/lib/presetEdits";
 import { addToQueue } from "@/lib/queueEdits";
 import { flashTarget } from "@/lib/scroll";
+import { isAlbumClass } from "@/lib/media";
+import { trackCount } from "@/lib/releaseFacts";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { awayNotice } from "@/components/library/LibraryAway";
+import { askLargeQueue } from "@/components/overlays/LargeQueueConfirm";
 import { libraryWrite } from "@/components/library/libraryWrite";
+import { inListingOrder } from "@/components/library/listingOrder";
 
 /** The queue actions that start the row playing: their acknowledgment is the playing ring. */
 const STARTS_PLAYING: ReadonlySet<MediaItemAction> = new Set(["PLAY_NOW", "REPLACE"]);
@@ -76,13 +81,69 @@ export function useLibraryPlay(d: {
     if (!found) showNotice(`Couldn't find "${title}" in this library.`);
   };
 
+  /** The titles that lead to a container from its server's root: one listed here, or the one open. */
+  const walkTo = (node: MediaNode): string[] => {
+    const here = path.map((c) => c.title);
+    return path[path.length - 1]?.id === node.id ? here : [...here, node.title];
+  };
+
+  /**
+   * A FOLDER'S OWN TRACKS, AND NO MORE (0.20.0): Play, Play next and Add to end of queue on a plain
+   * folder, in the order its page lists them. What is inside the folders in it stays out, since a
+   * server's views (every album by year) hold the whole library. One of tracks alone, in the server's
+   * order, goes as one thing; otherwise its tracks go one at a time, as a selection's do, because
+   * nothing tells the streamer to leave a folder's folders out or to sort it.
+   */
+  const queueFolder = async (
+    node: MediaNode,
+    action: "REPLACE" | "PLAY_NEXT" | "APPEND",
+  ): Promise<void> => {
+    const udn = nodeUdn(node);
+    if (!udn) return;
+    let listed: MediaNode[] = [];
+    let tracks: MediaNode[] = [];
+    const outcome = await libraryWrite([udn], showNotice, async () => {
+      listed = await tt.mediaBrowse(udn, node.id, walkTo(node));
+      const own = listed.filter((n) => !n.isContainer);
+      const { librarySort, librarySortReversed } = useStore.getState().settings;
+      tracks = inListingOrder(own, librarySort, librarySortReversed);
+      if (tracks.length === 0) return;
+      if (own.length === listed.length && tracks.every((t, i) => t === own[i])) {
+        // (played by main's one album play, which finds a folder again whose id has moved)
+        if (action === "REPLACE") {
+          const played = await tt.mediaAlbumPlay(udn, node.id, { titlePath: walkTo(node) });
+          if (!played.ok) throw new Error(played.why);
+          return;
+        }
+        const whole = [{ serverUdn: udn, objectId: node.id }];
+        return addToQueue(whole, action, { title: node.title, container: true });
+      }
+      if (
+        tracks.length > LARGE_QUEUE_TRACKS &&
+        !(await askLargeQueue(tracks.length, action === "REPLACE"))
+      )
+        throw new QueueDeclined();
+      const each = tracks.map((t) => ({ serverUdn: udn, objectId: t.id }));
+      return addToQueue(each, action, { title: tracks[0].title });
+    });
+    if (outcome !== "ok") return;
+    if (tracks.length === 0) {
+      const inside = listed.every((n) => isAlbumClass(n.upnpClass)) ? "albums" : "folders";
+      return showNotice(
+        listed.length === 0
+          ? `“${node.title}” is empty.`
+          : `No tracks in “${node.title}”, only ${inside}.`,
+      );
+    }
+    if (action !== "REPLACE")
+      showToast({ kind: "success", text: `Added ${trackCount(tracks.length)} to the queue` });
+  };
+
   /** "Play" on a container: replace the queue with it and start at its first track. */
   const playContainer = async (node: MediaNode, _el: HTMLElement | null): Promise<void> => {
     const udn = nodeUdn(node);
     if (!udn) return;
-    await playAt(udn, node.id, node.title, {
-      titlePath: [...path.map((c) => c.title), node.title],
-    });
+    await playAt(udn, node.id, node.title, { titlePath: walkTo(node) });
   };
 
   /** "Play album from here" on a track: the album is the leaf on screen when the row came from
@@ -138,5 +199,5 @@ export function useLibraryPlay(d: {
     });
   };
 
-  return { act, playContainer, playAlbumFrom, savePreset };
+  return { act, playContainer, queueFolder, playAlbumFrom, savePreset };
 }

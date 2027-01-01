@@ -2,7 +2,7 @@ import { Field } from "@/components/controls/Field";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { MediaNode, MediaQueueAction } from "@shared/model";
 import { useStore } from "@/store";
-import { isAlbumClass, isArtistClass } from "@/lib/media";
+import { isArtistClass } from "@/lib/media";
 import { fromNode } from "@/lib/mediaRef";
 import {
   albumMenuItems,
@@ -60,8 +60,7 @@ export function ItemMenu({
   // The item lists come from the per-entity builders (lib/mediaMenus) — the
   // same lists every other surface composes, so a track's menu here IS a
   // track's menu everywhere. PLAIN FOLDERS stay outside the entity system on
-  // purpose: a folder is filing, not media — it gets the queue verbs and
-  // nothing content-shaped (no pivot, no heart, no playlist).
+  // purpose: a folder is filing, not media, and its menu is LibraryPopovers' own.
   const ref = fromNode(node);
   const caps: MediaMenuCaps = {
     playNow: () => onAction(node.isContainer ? "PLAY" : "PLAY_NOW"),
@@ -87,18 +86,9 @@ export function ItemMenu({
   const items: MediaMenuItem[] =
     node.isContainer && isArtistClass(node.upnpClass)
       ? artistMenuItems(ref, { openArtistPage })
-      : node.isContainer && !isAlbumClass(node.upnpClass)
-        ? [
-            // as an album's: Play already replaces the queue, so no Replace queue beside it
-            { label: "Play", run: () => onAction("PLAY") },
-            { label: "Play next", run: () => onAction("PLAY_NEXT") },
-            { label: "Add to end of queue", run: () => onAction("APPEND") },
-            { label: "Save to preset…", run: onSavePreset },
-            ...(onInfo ? [{ label: "Info…", run: onInfo }] : []),
-          ]
-        : node.isContainer
-          ? albumMenuItems(ref, caps)
-          : trackMenuItems(ref, caps);
+      : node.isContainer
+        ? albumMenuItems(ref, caps)
+        : trackMenuItems(ref, caps);
 
   return (
     <PopoverCard
