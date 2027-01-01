@@ -21,9 +21,9 @@ const PLACE = {
  * after next, as in the window's playback bar, on a screen with the room (a tablet or larger): the
  * display's row, and the bar along Liner Notes, the Library and Radio. They are set once and left,
  * where previous and next are pressed all evening, so these two are small bare signs a step out from
- * the three between them, as the window's are: quiet while off, gold with a dot under it while on
- * (the dot for an eye that can't tell the two colors apart), and fainter still in their places while
- * what plays offers neither (a station). A finger has the same 52 points on each. A phone has the two over its queue (display/PageList QueueModes), as every screen does.
+ * the three between them, as the window's are: quiet while off, gold while on, and fainter still in
+ * their places while what plays offers neither (a station). A finger has the same 52 points on each.
+ * A phone has the two over its queue (display/PageList QueueModes), as every screen does.
  */
 export function PageModeDisc({
   mode,
@@ -63,13 +63,6 @@ export function PageModeDisc({
         disabled={!usable}
       >
         {mode === "shuffle" ? <Shuffle size={sign} /> : <RepeatGlyph size={sign} mode={repeat} />}
-        {on && (
-          <span
-            aria-hidden
-            data-page-mode-dot
-            className="absolute bottom-1.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-current"
-          />
-        )}
       </Disc>
     </span>
   );

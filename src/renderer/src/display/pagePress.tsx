@@ -71,7 +71,7 @@ const ON_PICTURE = "drop-shadow-[0_1px_3px_rgb(0_0_0/0.55)]";
 /** A disc's face, lit while what it opens is open or what it does is on. The accent's tint lies on the
  *  ground every disc has: alone, a lit disc on the light theme was all but gone over the cover's wash.
  *  A BARE one (0.20.0) has no disc, lit or not: a lit one among them outweighed previous and next. Its
- *  sign says it, in gold (styles.css .music-gold), the heart filled and shuffle and repeat with a dot;
+ *  sign says it, in gold (styles.css .music-gold), the heart filled too;
  *  and a `quiet` one, off, stands back from the three it is beside, as in the window's bar. */
 export const discFace = (
   size: DiscSize,
