@@ -2,7 +2,7 @@ import type { CreditArtist } from "@shared/model";
 import { tt } from "@/api";
 import { useStore } from "@/store";
 import { creditParts } from "@shared/credits";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { listed } from "@shared/listed";
 import { artistHad, artistKey } from "@/lib/artistAnswers";
 import { useSettledAsk } from "./useSettledAsk";
@@ -13,7 +13,7 @@ import type { LinerSubject } from "./useLinerSubject";
  *  before. A featured credit's notes are had under its lead's name, so they never say so. */
 export const oneArtist = (credit: string): boolean =>
   creditParts(credit).length < 2 ||
-  nameKey(artistHad(artistKey(credit, null))?.name) === nameKey(credit);
+  plainKey(artistHad(artistKey(credit, null))?.name) === plainKey(credit);
 
 /**
  * WHO THE ARTIST TAB IS ABOUT ON A SHARED CREDIT (0.18.0-rc.4): a track several names are credited

@@ -12,6 +12,28 @@
 export const nameKey = (s: string | null | undefined): string =>
   (s ?? "").trim().toLowerCase().normalize("NFC");
 
+/** The typography two spellings of one name differ by (MusicBrainz's hyphens, dashes and curly quotes,
+ *  a file's plain ones, an ellipsis). */
+const TYPOGRAPHY: ReadonlyArray<[RegExp, string]> = [
+  [/[\u2010-\u2015\u2212]/g, "-"],
+  [/[\u2018\u2019\u201A\u201B\u2032\u02BB\u02BC\u0060\u00B4]/g, "'"],
+  [/[\u201C-\u201F\u2033]/g, '"'],
+  [/\u2026/g, "..."],
+  [/\s+/g, " "],
+];
+
+/** Words with their typography folded: MusicBrainz's curly quotes and dashes as a file has them. */
+export const plainWords = (s: string): string =>
+  TYPOGRAPHY.reduce((t, [re, to]) => t.replace(re, to), s);
+
+/**
+ * How a name or a title FROM OUTSIDE meets the library's (0.20.0): nameKey with the typography folded,
+ * so MusicBrainz's Guns N\u2019 Roses, a\u2010ha and JAY\u2010Z are the ones a file's tags spell with a plain
+ * apostrophe and hyphen. For comparing only, both sides by it: what is stored under a name (a picture
+ * chosen, an album's match, the day it arrived) stays nameKey's, or it would be lost at an update.
+ */
+export const plainKey = (s: string | null | undefined): string => nameKey(plainWords(s ?? ""));
+
 /** The letters an NFD decomposition leaves whole, as a search reads them. */
 const UNMARKED: Record<string, string> = {
   ø: "o",

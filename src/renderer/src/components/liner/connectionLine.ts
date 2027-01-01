@@ -1,5 +1,5 @@
 import { FACT_SEP, type WorkedWith } from "@shared/model";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 
 /** Who links two artists on a Connections card (components/liner/WorkedWith), as a line: "On
  *  Blur's albums" for a person on this artist's albums who has records of their own, read from
@@ -10,7 +10,7 @@ export function linkLine(row: WorkedWith, artist: string): string {
   const own = row.people.some((p) => !p.role);
   const through = row.people
     .flatMap((p) =>
-      p.role && nameKey(p.name) !== nameKey(row.artist)
+      p.role && plainKey(p.name) !== plainKey(row.artist)
         ? [`${p.name}, ${p.role.toLowerCase()}`]
         : [],
     )

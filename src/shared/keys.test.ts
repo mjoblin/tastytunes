@@ -5,6 +5,7 @@ import {
   matchesWords,
   mediaType,
   nameKey,
+  plainKey,
   queryWords,
   searchFold,
   tooShort,
@@ -113,5 +114,27 @@ describe("a record folded once and searched many times", () => {
     const folded = foldFields(fields);
     for (const q of ["motorhead", "ace spades", "kilmister", "!!!", "beatles", "Motör"])
       expect(matchesWords(queryWords(q), fields, folded)).toBe(matchesQuery(q, fields));
+  });
+});
+
+describe("plainKey: a name from outside against the library's", () => {
+  it("reads MusicBrainz's typography as a file's", () => {
+    for (const [theirs, ours] of [
+      ["Guns N\u2019 Roses", "Guns N' Roses"],
+      ["a\u2010ha", "a-ha"],
+      ["JAY\u2010Z", "Jay-Z"],
+      ["Undone \u2013 The Sweater Song", "Undone - The Sweater Song"],
+      ["\u201CHeroes\u201D", '"Heroes"'],
+      ["Israel Kamakawiwo\u02BBole", "Israel Kamakawiwo'ole"],
+      ["Wait for It\u2026", "Wait for It..."],
+      ["Sigur\u00A0R\u00F3s", "sigur r\u00F3s"],
+    ])
+      expect(plainKey(theirs)).toBe(plainKey(ours));
+  });
+  it("leaves names that differ by more apart, and a stored name's key as it was", () => {
+    expect(plainKey("Wham!")).not.toBe(plainKey("Wham"));
+    expect(plainKey("Cant Stop")).not.toBe(plainKey("Can't Stop"));
+    expect(nameKey("Guns N\u2019 Roses")).toBe("guns n\u2019 roses");
+    expect(plainKey(null)).toBe("");
   });
 });

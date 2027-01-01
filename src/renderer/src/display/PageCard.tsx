@@ -83,7 +83,8 @@ export function PageCard({
           fallback={<Blank size={34} strokeWidth={1.2} className="text-dim" />}
         />
       </div>
-      <div className={cx("min-w-0", round ? "w-full" : "px-0.5")}>
+      {/* over the picture's shadow (styles.css page-lift) */}
+      <div className={cx("relative min-w-0", round ? "w-full" : "px-0.5")}>
         <div className={cx(TITLE_LINE, playing ? "text-gold" : "text-ink")}>{title || BLANK}</div>
         {line !== undefined && <div className={SECOND_LINE}>{line || BLANK}</div>}
         {foot !== undefined && (

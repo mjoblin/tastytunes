@@ -218,6 +218,7 @@ const NO_SWITCH: Partial<Record<InvokeMethod, string>> = {
   soundsLike: "asks nothing",
   albumKinds: "asks nothing: what is kept",
   artistWorkedWith: "asks nothing: what is kept",
+  artistAppearsOn: "asks nothing: the library's own",
   albumsOfPeople: "asks nothing: what is kept",
   chooseAlbumRelease: "refused in words",
   albumArtHeld: "asks nothing: what is kept",

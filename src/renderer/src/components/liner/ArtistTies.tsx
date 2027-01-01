@@ -114,7 +114,13 @@ export function ArtistTies({
             )}
           >
             <TieFace name={t.name} image={t.image ?? null} namesake={t.namesake === true} />
-            <span className={cx("flex min-w-0 flex-col gap-1", beside ? "flex-1 pt-1" : "w-full")}>
+            {/* over the face's shadow (relative), which darkened a name's first line (styles.css page-lift) */}
+            <span
+              className={cx(
+                "relative flex min-w-0 flex-col gap-1",
+                beside ? "flex-1 pt-1" : "w-full",
+              )}
+            >
               <span
                 className={cx(
                   "w-full text-[12px] leading-tight line-clamp-2 transition-colors",

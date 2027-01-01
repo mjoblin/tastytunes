@@ -1,5 +1,4 @@
-import { nameKey } from "@shared/keys";
-import { plainTitle } from "@shared/songNotes";
+import { nameKey, plainWords } from "@shared/keys";
 import type { FileTags } from "./fileTags";
 import type { MbCredit } from "./leadCredit";
 
@@ -132,7 +131,7 @@ export function listedTracks(r: MbReleaseListed): number {
 /** A title without what an edition adds to it ("Song 2 (2012 Remaster)", "Song 2 [Live]",
  *  "Song 2 - Remastered"), as a key; MusicBrainz's curly quotes read as a file's straight ones. */
 export const titleCore = (t: string | null | undefined): string => {
-  const plain = plainTitle(t ?? "");
+  const plain = plainWords(t ?? "");
   return nameKey(plain.replace(/\s*(?:[([].*|\s-\s.*)$/, "") || plain);
 };
 

@@ -103,6 +103,7 @@ import type {
   ReleasesBy,
   ReleasesSpan,
   ArtistInfluences,
+  AppearsOnAlbum,
   ArtistTie,
   CreditArtist,
   SoundsLike,
@@ -667,6 +668,9 @@ export interface TastyTunesApi {
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
+  /** The library's albums by others that have songs of theirs, oldest first; empty for an artist on
+   *  none. */
+  artistAppearsOn(name: string): Promise<AppearsOnAlbum[]>;
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
@@ -1038,6 +1042,7 @@ export const IPC = {
   popularReleases: "tt:popularReleases",
   albumKinds: "tt:albumKinds",
   artistWorkedWith: "tt:artistWorkedWith",
+  artistAppearsOn: "tt:artistAppearsOn",
   similarArtists: "tt:similarArtists",
   artistTopSongs: "tt:artistTopSongs",
   artistReleases: "tt:artistReleases",

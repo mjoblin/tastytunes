@@ -45,8 +45,9 @@ describe("where an artist's name leads", () => {
   it("is their Library page where the library has an album or a track of theirs", async () => {
     await openArtist("Glass Orchard");
     expect(at()).toEqual(["library", "Glass Orchard", ["queue"]]);
+    // by the library's own name for them, however the name came
     await openArtist("tern vale ");
-    expect(at().slice(0, 2)).toEqual(["library", "tern vale "]);
+    expect(at().slice(0, 2)).toEqual(["library", "Tern Vale"]);
   });
 
   it("is their Liner Notes, opened from any screen, where it has nothing of theirs", async () => {

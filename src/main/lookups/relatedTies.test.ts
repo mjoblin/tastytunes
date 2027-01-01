@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
+import { plainKey } from "@shared/keys";
 import { relatedTies } from "./relatedTies";
 
 describe("related artists against the library", () => {
-  const library = new Set(["glass orchard", "low harbour", "the lanterns"]);
+  const library = new Map(
+    ["Glass Orchard", "Low Harbour", "The Lanterns", "Salt N' Ember"].map((n) => [plainKey(n), n]),
+  );
+  const spelled = (name: string): string | null => library.get(plainKey(name)) ?? null;
   const ids: Record<string, string> = { "Glass Orchard": "id-1", "Low Harbour": "id-2" };
   const said = (list: Array<{ name: string; mbid?: string | null }>): string[] =>
-    relatedTies(list, library, (name) => ids[name]).map(
+    relatedTies(list, spelled, (name) => ids[name]).map(
       (t) => `${t.name}${t.inLibrary ? " library" : ""}${t.namesake ? " namesake" : ""}`,
     );
 
@@ -22,5 +26,11 @@ describe("related artists against the library", () => {
     expect(said([{ name: "Glass Orchard", mbid: null }])).toEqual(["Glass Orchard library"]);
     expect(said([{ name: "The Lanterns", mbid: "id-3" }])).toEqual(["The Lanterns library"]);
     expect(said([{ name: "Kestrel Bay", mbid: "id-4" }])).toEqual(["Kestrel Bay"]);
+  });
+
+  it("knows one MusicBrainz spells with a curly apostrophe, and names them as the library does", () => {
+    expect(said([{ name: "Salt N\u2019 Ember", mbid: "id-5" }])).toEqual(["Salt N' Ember library"]);
+    // a namesake keeps the name it came with: it isn't the library's
+    expect(said([{ name: "GLASS ORCHARD", mbid: "id-9" }])).toEqual(["GLASS ORCHARD namesake"]);
   });
 });

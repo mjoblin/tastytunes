@@ -6,7 +6,7 @@ import {
   type MediaIndexPools,
 } from "./model";
 import { editionless } from "./versionNotes";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { isStationLine, radioTrackTitle } from "./smoip";
 
 /**
@@ -188,12 +188,12 @@ export function heardElsewhere(
   const creditsBy = new Map<string, number>();
   for (const pool of pools ?? []) {
     for (const a of pool.albums) {
-      const k = nameKey(a.artist);
+      const k = plainKey(a.artist);
       if (k) albumsBy.set(k, (albumsBy.get(k) ?? 0) + 1);
     }
     for (const t of pool.tracks)
       for (const name of trackArtists(t)) {
-        const k = nameKey(name);
+        const k = plainKey(name);
         if (k) creditsBy.set(k, (creditsBy.get(k) ?? 0) + 1);
       }
   }
@@ -209,7 +209,7 @@ export function heardElsewhere(
     at: number,
     owned: () => boolean,
   ): void => {
-    const key = `${editionless(title)}|${nameKey(artist)}`;
+    const key = `${editionless(title)}|${plainKey(artist)}`;
     let t = tracks.get(key);
     if (!t) {
       t = {
@@ -261,7 +261,7 @@ export function heardElsewhere(
 
   const byArtist = new Map<string, Array<HeardTrack & { places: Tally }>>();
   for (const t of tracks.values()) {
-    const k = nameKey(t.artist) || "unknown";
+    const k = plainKey(t.artist) || "unknown";
     const list = byArtist.get(k);
     if (list) list.push(t);
     else byArtist.set(k, [t]);

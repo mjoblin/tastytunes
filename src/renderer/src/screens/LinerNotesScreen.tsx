@@ -40,6 +40,7 @@ import {
   useAlbumAbout,
 } from "@/components/liner/WrittenNotes";
 import { AlbumStars, ListsAndAwards, RelatedAlbums } from "@/components/liner/AlbumStanding";
+import { AppearsOn } from "@/components/liner/AppearsOn";
 import { ArtistShelf } from "@/components/liner/ArtistShelf";
 import { CreditGrid } from "@/components/liner/CreditGrid";
 import { WhereMade } from "@/components/liner/WhereMade";
@@ -553,6 +554,7 @@ function LocalArtist({
   return (
     <>
       <ArtistShelf name={name} head={subject} />
+      <AppearsOn name={name} />
       <YourListening artist={name} />
     </>
   );

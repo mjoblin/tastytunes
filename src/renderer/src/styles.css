@@ -1735,12 +1735,19 @@ html [data-text-peek-host]:has([data-text-peek]) {
    (the Library's covers and pictures, the Artist tab's shelf, a person's picture beside their
    words), the sleeve (the Album tab's cover, the Artist tab's photo) and the small covers (a run of
    albums, Sounds like). Only the shadow's own variable changes, so each picture's ring (also a
-   box-shadow) stays; the window keeps each picture's own shadow. */
+   box-shadow) stays; the window keeps each picture's own shadow. A picture with pictures of its own
+   inside is positioned, and a positioned box is drawn over plain words, its shadow with it: words
+   under one are positioned too, or their first line comes out darker than the next. */
 .display-page .page-lift-small {
   --tw-shadow: 0 1px 4px rgb(0 0 0 / 0.4), 0 8px 20px rgb(0 0 0 / 0.55);
 }
 .display-page .page-lift-card {
   --tw-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 14px 34px rgb(0 0 0 / 0.6);
+}
+/* Liner Notes' parts follow one another down a tab, each drawn over the one before: a heading under
+   the sleeve or the artist's photo stood in its shadow, dimmer than the headings below it. */
+[data-liner-page] section {
+  position: relative;
 }
 /* THE SCREENS OVER THE PAGE'S LEFT SIDE (0.18.0): one margin for Liner Notes, the Library and
    Radio, the way back hanging in it (display/PageLiner SheetBack) as the close stands at the

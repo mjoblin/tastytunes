@@ -1,5 +1,5 @@
 import type { SongVideo, TrackInfo } from "./model";
-import { nameKey } from "./keys";
+import { nameKey, plainWords } from "./keys";
 import { yearOf } from "./dates";
 
 /**
@@ -79,26 +79,12 @@ export function songAlbum(info: SongYears): string | null {
   return known ? name : null;
 }
 
-/** The typography two spellings of one title differ by (MusicBrainz's dashes and curly quotes, a
- *  file's hyphen and straight ones, an ellipsis), folded for a title's key. */
-const TYPOGRAPHY: ReadonlyArray<[RegExp, string]> = [
-  [/[\u2010-\u2015\u2212]/g, "-"],
-  [/[\u2018\u2019\u201B\u2032]/g, "'"],
-  [/[\u201C\u201D\u201F\u2033]/g, '"'],
-  [/\u2026/g, "..."],
-  [/\s+/g, " "],
-];
-
-/** A title with its typography folded: MusicBrainz's curly quotes and dashes as a file has them. */
-export const plainTitle = (title: string): string =>
-  TYPOGRAPHY.reduce((t, [re, to]) => t.replace(re, to), title);
-
 /** An album's title without what a release adds to it ("Blur (Remastered)", "Blur [Disc 1]"), as
  *  a key: so the album a song first came out on is the one playing whatever edition it is, and a
  *  copy's hyphen is MusicBrainz's en dash (0.18.0: the dash left an album unlit in an artist's
  *  discography and listed again under it). */
 export function albumCoreKey(title: string): string {
-  const plain = plainTitle(title);
+  const plain = plainWords(title);
   return nameKey(plain.replace(/(\s*[([][^)\]]*[)\]])+\s*$/, "") || plain);
 }
 

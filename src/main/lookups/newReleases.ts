@@ -3,7 +3,7 @@ import { app } from "electron";
 import { creditNames } from "@shared/credits";
 import { dayOf } from "@shared/dates";
 import { isRecord } from "@shared/guards";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { isMbid, mbidOf } from "@shared/mbid";
 import {
   MOST_PLAYED_FROM,
@@ -158,9 +158,9 @@ export function monthsOf(span: ReleasesSpan, now: number): string[] {
 
 /** What is known of the listener, none of it sent. */
 export interface Listener {
-  /** Plays by artist (nameKey). */
+  /** Plays by artist (plainKey). */
   plays: ReadonlyMap<string, number>;
-  /** The artists the library has albums by (nameKey). */
+  /** The artists the library has albums by (plainKey). */
   library: ReadonlySet<string>;
   /** The MusicBrainz artist the app already knows a name for, asking nothing. */
   knownId(name: string): string | null;
@@ -172,7 +172,7 @@ export function playsByArtist(events: readonly ListeningEvent[]): Map<string, nu
   const out = new Map<string, number>();
   for (const e of events) {
     if (e.kind !== "play" && e.kind !== "external") continue;
-    const key = nameKey(e.artist);
+    const key = plainKey(e.artist);
     if (key) out.set(key, (out.get(key) ?? 0) + 1);
   }
   return out;
@@ -184,7 +184,7 @@ function weightFor(row: ReleaseRow, by: "most" | "library", who: Listener): numb
   const names = new Set([row.artist, ...(row.artistIds.length > 1 ? creditNames(row.artist) : [])]);
   let most: number | null = null;
   for (const name of names) {
-    const key = nameKey(name);
+    const key = plainKey(name);
     const plays = who.plays.get(key) ?? 0;
     if (by === "most" ? plays < MOST_PLAYED_FROM : !who.library.has(key)) continue;
     const known = who.knownId(name);
@@ -345,7 +345,7 @@ export async function newReleases(
     const who: Listener = {
       plays: playsByArtist(events),
       // whoever an album is by: a server's list of artists also names every guest on a compilation
-      library: new Set(pools.flatMap((p) => p.albums.map((a) => nameKey(a.artist)))),
+      library: new Set(pools.flatMap((p) => p.albums.map((a) => plainKey(a.artist)))),
       knownId: deps.knownId,
     };
     return shown(
@@ -415,9 +415,9 @@ export async function releasesOfArtist(
     listed(lists, "coming", listUrl(COMING_DAYS, true), releasesIn, LISTS_STAND, ask),
   ]);
   if (!out || !coming) return undefined;
-  const want = nameKey(name);
+  const want = plainKey(name);
   const theirs = (r: ReleaseRow): boolean =>
-    id && r.artistIds.length > 0 ? r.artistIds.includes(id) : nameKey(r.artist) === want;
+    id && r.artistIds.length > 0 ? r.artistIds.includes(id) : plainKey(r.artist) === want;
   const picked = pickReleases(
     [...out, ...coming],
     (r) => (theirs(r) ? 0 : null),
@@ -438,12 +438,12 @@ function withCopies(
 ): NewRelease[] {
   // each artist's copies found once, from their own albums: a year is several hundred releases, and
   // each looked for in the whole library held the window up
-  const wanted = new Set(picked.map((r) => nameKey(r.artist)));
+  const wanted = new Set(picked.map((r) => plainKey(r.artist)));
   const theirs = new Map<string, MediaIndexPools[]>();
   for (const p of pools) {
     const byArtist = new Map<string, MediaIndexPools["albums"]>();
     for (const a of p.albums) {
-      const key = nameKey(a.artist);
+      const key = plainKey(a.artist);
       if (!wanted.has(key)) continue;
       const had = byArtist.get(key);
       if (had) had.push(a);
@@ -455,7 +455,7 @@ function withCopies(
   return picked.map((r) => {
     const { byGroup, byTitle } = libraryCopies(
       r.artist,
-      theirs.get(nameKey(r.artist)) ?? [],
+      theirs.get(plainKey(r.artist)) ?? [],
       matchedGroupOf,
     );
     const held =

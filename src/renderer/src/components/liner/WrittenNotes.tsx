@@ -47,6 +47,7 @@ import { trackPlace, type TrackPlace } from "./trackPlace";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
+import { AppearsOn } from "./AppearsOn";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
 import { PageHeart } from "./PageHeart";
@@ -547,6 +548,7 @@ export function TheArtist({
             playing={playing}
           />
         )}
+        {unanswered && libraryTheirs && <AppearsOn name={name} now={now} />}
         {unanswered && libraryTheirs && <YourListening artist={name} />}
       </Part>
     );
@@ -637,6 +639,7 @@ export function TheArtist({
           now={playing ? undefined : now}
         />
       )}
+      {!resolving && libraryTheirs && <AppearsOn name={name} now={playing ? undefined : now} />}
       <BandChart
         albums={albums}
         facts={info.musicbrainzFacts ?? null}

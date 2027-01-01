@@ -1,4 +1,4 @@
-import { nameKey } from "./keys";
+import { plainKey } from "./keys";
 
 /**
  * A TITLE'S VERSION NOTE ("(Remastered 2011)", " - Live at Wembley", "[Cydelix Remix]"), read in one
@@ -58,7 +58,7 @@ const EDITION =
  *  ("(Remastered 2011)", "[Deluxe Edition]", " - Live") and its guests ("(feat. …)"), since a
  *  streaming service and a file rarely agree on those. */
 export function editionless(title: string): string {
-  const whole = nameKey(title);
+  const whole = plainKey(title);
   const parts = whole.replace(EDITION, "").split(/\s+-\s+/);
   const note = parts.findIndex((part, i) => i > 0 && (isVersionNote(part) || sameTake(part)));
   const song = (note < 0 ? parts : parts.slice(0, note)).join(" - ").replace(/\s+/g, " ").trim();

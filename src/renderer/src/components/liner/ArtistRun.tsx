@@ -201,6 +201,7 @@ export function Covers({
   albums,
   playing,
   kindNamed,
+  lines,
   shelved = false,
   eased = true,
   onOpen,
@@ -213,6 +214,8 @@ export function Covers({
   eased?: boolean;
   /** An album's kind, where it is to be named. */
   kindNamed?: (a: ArtistAlbum) => string | null;
+  /** What else is said under an album's title, a line each. */
+  lines?: (a: ArtistAlbum) => readonly string[];
   onOpen(a: ArtistAlbum): void;
 }): React.JSX.Element {
   return (
@@ -222,6 +225,7 @@ export function Covers({
         const lit = a.id === playing;
         const named = a.note ? `${a.title} (${a.note})` : a.title;
         const kind = kindNamed?.(a);
+        const said = lines?.(a) ?? [];
         return (
           <li
             key={cellKey(a)}
@@ -242,7 +246,7 @@ export function Covers({
             <button
               type="button"
               onClick={() => onOpen(a)}
-              aria-label={`${named}${lit ? ", playing" : ""}${owned ? ", in your library" : a.coming ? ", not out yet" : ", not in your library"}`}
+              aria-label={`${[named, ...said].join(", ")}${lit ? ", playing" : ""}${owned ? ", in your library" : a.coming ? ", not out yet" : ", not in your library"}`}
               data-liner-sleeve-of={shelved ? a.title : undefined}
               data-tip={
                 shelved
@@ -272,7 +276,9 @@ export function Covers({
                 />
               </span>
             </button>
-            <div className="flex flex-col min-w-0">
+            {/* over the cover's shadow (relative), which is drawn on top of plain words and darkened
+                a title's first line (styles.css page-lift) */}
+            <div className="relative flex flex-col min-w-0">
               <span
                 className={cx(
                   "text-[12px] leading-snug line-clamp-2",
@@ -292,6 +298,11 @@ export function Covers({
               {a.note && (
                 <span className="text-[11px] leading-snug text-faint truncate">{a.note}</span>
               )}
+              {said.map((line) => (
+                <span key={line} className="text-[11px] leading-snug text-faint truncate">
+                  {line}
+                </span>
+              ))}
               {owned && !shelved && <InLibrary />}
             </div>
           </li>

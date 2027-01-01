@@ -1,5 +1,5 @@
 import { listed } from "@shared/listed";
-import { nameKey } from "@shared/keys";
+import { nameKey, plainKey } from "@shared/keys";
 import type { CopyFacts } from "./copies";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
@@ -498,6 +498,37 @@ export function artistGroups(pools: readonly MediaIndexPools[]): Map<string, Art
   return map;
 }
 
+const plainNamesByPools = new WeakMap<readonly MediaIndexPools[], Map<string, ArtistGroup>>();
+
+/**
+ * THE LIBRARY'S ARTIST OF A NAME FROM OUTSIDE (0.20.0): as spelled, else by plainKey, so the Guns N\u2019
+ * Roses MusicBrainz names is the library's Guns N' Roses, its name then the one everything kept for
+ * them goes by. Null with nothing of theirs in the library, an album or a track they play on (a
+ * server's list of artists may hold a name that is on neither).
+ */
+export function libraryArtist(
+  pools: readonly MediaIndexPools[],
+  name: string | null | undefined,
+): ArtistGroup | null {
+  const groups = artistGroups(pools);
+  const has = (g: ArtistGroup | undefined): g is ArtistGroup =>
+    g != null && (g.albums.length > 0 || g.tracks.length > 0);
+  const spelled = groups.get(nameKey(name));
+  if (has(spelled)) return spelled;
+  let plain = plainNamesByPools.get(pools);
+  if (!plain) {
+    plain = new Map();
+    // one the library spells two ways is the spelling with more albums
+    for (const g of groups.values()) {
+      const key = plainKey(g.name);
+      const had = plain.get(key);
+      if (has(g) && (!had || had.albums.length < g.albums.length)) plain.set(key, g);
+    }
+    plainNamesByPools.set(pools, plain);
+  }
+  return plain.get(plainKey(name)) ?? null;
+}
+
 /**
  * The album node a pool track belongs to — the inverse of albumTracksOf:
  * same title, and the track's performers pass trackInAlbumOf against the
@@ -681,8 +712,8 @@ export function saidArtistOn(
   said: string,
   n: Pick<MediaNode, "artist" | "artists" | "albumArtist">,
 ): boolean {
-  const there = new Set([n.artist, ...trackArtists(n), n.albumArtist].map(nameKey));
-  return [said, ...said.split(";")].some((a) => a.trim() !== "" && there.has(nameKey(a)));
+  const there = new Set([n.artist, ...trackArtists(n), n.albumArtist].map(plainKey));
+  return [said, ...said.split(";")].some((a) => a.trim() !== "" && there.has(plainKey(a)));
 }
 
 /**

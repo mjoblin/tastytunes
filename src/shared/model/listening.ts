@@ -14,7 +14,7 @@ import {
   nodeFacts,
   sameCopyRow,
 } from "./copies";
-import { nameKey } from "@shared/keys";
+import { nameKey, plainKey } from "@shared/keys";
 
 /**
  * The ONE definition of "a listen", shared by the scrobbler and the listening
@@ -274,7 +274,7 @@ function artistsIn(index: Map<string, MediaNode[]>): Set<string> {
     names = new Set();
     for (const list of index.values())
       for (const n of list)
-        for (const a of [...trackArtists(n), n.albumArtist]) if (a) names.add(nameKey(a));
+        for (const a of [...trackArtists(n), n.albumArtist]) if (a) names.add(plainKey(a));
     indexArtists.set(index, names);
   }
   return names;
@@ -294,11 +294,11 @@ export function inLibraryIndex(
   const candidates = index.get(editionless(title));
   if (!candidates || candidates.length === 0) return false;
   if (!artist) return true;
-  const joins = bothInLibrary((name) => artistsIn(index).has(nameKey(name)));
-  const names = new Set(creditNames(artist, joins).map(nameKey));
-  names.add(nameKey(artist));
+  const joins = bothInLibrary((name) => artistsIn(index).has(plainKey(name)));
+  const names = new Set(creditNames(artist, joins).map(plainKey));
+  names.add(plainKey(artist));
   return candidates.some((n) =>
-    [...trackArtists(n), n.albumArtist].some((a) => a != null && names.has(nameKey(a))),
+    [...trackArtists(n), n.albumArtist].some((a) => a != null && names.has(plainKey(a))),
   );
 }
 /** Fold one record line into the stats. Library plays only: an "external"
