@@ -20,6 +20,7 @@ const track = (n: number, over: Partial<MediaNode> = {}, analyzed = true, missin
 const build = (over: Partial<AlbumInputs> = {}) =>
   buildAlbumRecord({
     album,
+    genres: [],
     serverUdn: "s",
     serverName: "Shelf",
     tracks: [track(1, { durationSecs: 100.4 }), track(2, { durationSecs: 50.4, discNumber: 2 })],
@@ -56,13 +57,13 @@ describe("an album exported", () => {
     ]);
   });
 
-  it("takes its year and genres from the notes only where the library has none", () => {
+  it("takes its year from the notes only where the library has none, and its genres from both", () => {
     const notes = { kind: "found", value: { year: 1989, genres: ["rock"] } } as never;
     expect(build({ notes }).album.identity).toMatchObject({ year: 1989, genres: ["rock"] });
-    const tagged = { ...album, year: 1990, genre: ["pop"] } as never;
-    expect(build({ notes, album: tagged }).album.identity).toMatchObject({
+    const dated = { ...album, year: 1990 } as never;
+    expect(build({ notes, album: dated, genres: ["Rock", "pop"] }).album.identity).toMatchObject({
       year: 1990,
-      genres: ["pop"],
+      genres: ["Rock", "pop"],
     });
   });
 

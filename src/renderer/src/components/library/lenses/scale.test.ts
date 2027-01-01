@@ -13,6 +13,8 @@ import {
 import { shelvesFor } from "@shared/rediscover";
 import { scaleLibrary, scaleRecord } from "@shared/scaleFixture";
 import { talliesOf, viewOf } from "@/lib/playStatsView";
+import { genreReader } from "@shared/genreReader";
+import { hasGenre } from "@shared/genres";
 import { genreOptionsOf } from "./lensShared";
 import { lensIndexOf } from "./useLensIndex";
 
@@ -101,6 +103,22 @@ describe("the Library at 50,000 tracks", { timeout: 30_000 }, () => {
       genreOptionsOf(index.albums.map((a) => a.genre ?? []));
       void index.trackDecades;
     }, 300);
+  });
+
+  it("reads every track's genres, MusicBrainz's of its album among them, and counts them", () => {
+    scales((pools) => {
+      const copies = pools.map((p) => ({
+        ...p,
+        albums: p.albums.map((x) => ({ ...x, copy: { key: x.id, tracks: 10, secs: null } })),
+      }));
+      const known = Object.fromEntries(
+        pools.flatMap((p) => p.albums.map((x) => [x.id, ["art rock", "dream pop", "pop rock"]])),
+      );
+      const read = genreReader(copies, known);
+      const all = copies.flatMap((p) => p.tracks);
+      expect(genreOptionsOf(all.map(read.track))[0].count).toBeGreaterThan(0);
+      all.filter((t) => hasGenre(read.track(t), "dreampop"));
+    }, 1_000);
   });
 
   it("finds every album's own tracks and its copy chip", () => {

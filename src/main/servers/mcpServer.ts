@@ -67,7 +67,7 @@ const INSTRUCTIONS = [
   "TastyTunes controls a Cambridge Audio StreamMagic streamer and knows the user's local music library, listening history, playlists, favorites and presets.",
   "Call get_status first: it gives the local time and today's date, what is playing, and which tool groups are off.",
   "Library items are addressed by server_udn and object_id, from search_library, list_albums or list_tracks; a tool that takes tracks takes those ids, or a title with an artist and album.",
-  "To find music by style or era, read library_facets and list_artists and use what you know about the artists, because genre tags are often missing.",
+  "To find music by style or era, read library_facets and list_artists and use what you know about the artists, because an album's genres can be missing or broad.",
   "Dynamic range, loudness, tempo and key exist only for analyzed tracks, and answers that use them say how many were measured.",
   "Don't replace the queue unless the user asks.",
   "A tool that takes device acts on that streamer, by its name from list_devices, without moving the TastyTunes window; a tool that doesn't acts on the window's streamer, and connect_device is the one tool that moves the window.",

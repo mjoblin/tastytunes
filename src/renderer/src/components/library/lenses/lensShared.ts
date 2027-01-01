@@ -7,7 +7,7 @@ import {
   type MediaNode,
 } from "@shared/model";
 import { compareRecentlyAdded, knownRecent } from "@shared/recentlyAdded";
-import { genreKey, genreLabel, genresOfAlbum, type LibraryGenres } from "@shared/genres";
+import { genreKey, genreLabel } from "@shared/genres";
 import { matchesWords, nameKey, queryWords, searchFold } from "@shared/keys";
 
 // The library lenses: OUR views over the union of every ready index —
@@ -89,7 +89,7 @@ export const nodeKey = (n: MediaNode): string => `${n.serverUdn ?? ""}|${n.id}`;
  *  "choose one" — the explicit clear row is the discoverable way back out. */
 // ------------------------------------------------------------------- facets
 
-/** Genres A to Z, each with its count, from each item's own (shared/genres genresOfAlbum): a genre's
+/** Genres A to Z, each with its count, from each item's own (shared/genreReader): a genre's
  *  spellings are one, named by the one most of them use. No cap: the picker's popover scrolls, and capping OPTIONS
  *  would strand genres. */
 export function genreOptionsOf(
@@ -113,20 +113,6 @@ export function genreOptionsOf(
       count,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-/** Every track's genres, by its nodeKey: its album's as MusicBrainz has them (`albums`, each with its
- *  own tracks), so the Tracks view and the Albums view sort the same music alike; a track of an album
- *  it has none for keeps its file's own. */
-export function trackGenresOf(
-  index: { albums: readonly MediaNode[]; tracksOf(a: MediaNode): readonly MediaNode[] },
-  known: LibraryGenres,
-): ReadonlyMap<string, readonly string[]> {
-  const out = new Map<string, readonly string[]>();
-  for (const a of index.albums)
-    if (a.copy && known[a.copy.key])
-      for (const t of index.tracksOf(a)) out.set(nodeKey(t), genresOfAlbum(a, known));
-  return out;
 }
 
 /** Decades from dc:date years, newest first. */

@@ -1,10 +1,12 @@
 import { join } from "node:path";
 import { app } from "electron";
+import { genreReader, type GenreReader } from "@shared/genreReader";
 import type { LibraryGenres } from "@shared/genres";
 import { isRecord } from "@shared/guards";
 import type { AlbumCopy, MediaIndexPools } from "@shared/model";
 import type { MatchCopy } from "../data/albumMatches";
 import { jsonFileStore } from "../data/jsonStore";
+import { getSettings } from "../data/persist";
 import { genresOf } from "./albumInfo";
 import { MB, mbFetch, type Fetched } from "./mb";
 import { matchedGroupOf } from "./releaseAnswers";
@@ -16,8 +18,8 @@ import { matchedGroupOf } from "./releaseAnswers";
  * background lane by a quiet pass after the match pass (lookups/albumMatchPass), and kept in one
  * small file beside the settings. An album's own tags were too coarse to tell two albums' music
  * apart (a pop-rock record and a heavy-metal one both "Rock"); the measured sound alone found
- * albums mastered alike. The Library's Genre picker reads them too, and the genres in Liner Notes
- * that lead to it (0.20.0, libraryGenres).
+ * albums mastered alike. Everything that says a library album's genres reads them too, beside its
+ * files' own tags (0.20.0, libraryGenres and shared/genres).
  */
 
 /** What is kept: each release group's genres and its first artist; each artist's genres. An
@@ -83,6 +85,17 @@ export function libraryGenres(
     }
   return out;
 }
+
+/** What is known of these libraries' albums now: nothing with Liner notes off. */
+export const libraryGenresNow = (
+  pools: ReadonlyArray<Pick<MediaIndexPools, "albums">>,
+): LibraryGenres => (getSettings().artistInfo ? libraryGenres(pools) : {});
+
+/** Their genres by the one rule (shared/genres), for what main answers itself: Info, the agents'
+ *  tools, the exports. */
+export const genresIn = (
+  pools: ReadonlyArray<Pick<MediaIndexPools, "udn" | "albums">>,
+): GenreReader => genreReader(pools, libraryGenresNow(pools));
 
 /**
  * What one release group's asks add to the kept genres: its own genres and its first artist (one

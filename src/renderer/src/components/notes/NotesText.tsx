@@ -292,6 +292,57 @@ export function TrackNotesText({
 }
 
 /**
+ * An album's genres, in its own light tint, told apart from the link chips above them: a ring where
+ * one opens the library's other albums of it, as what can be pressed has, none where it is a word
+ * about the album alone. Nothing for an album with none.
+ */
+export function AlbumGenres({
+  genres,
+  door,
+}: {
+  genres: readonly string[];
+  /** What a press on a genre opens (the library's albums of it, lib/libraryGenres); null for one
+   *  that leads nowhere, which is no button. */
+  door: (genre: string) => (() => void) | null;
+}): React.JSX.Element | null {
+  // a link chip's height on a second screen, for a finger
+  const touch = onDisplayPage();
+  const pill = cx(
+    "microlabel rounded-full bg-accent/[0.12] text-dim",
+    touch ? "px-2.5 py-1.5" : "px-2 py-0.5",
+  );
+  if (genres.length === 0) return null;
+  return (
+    <div className={cx("flex flex-wrap", touch ? "gap-2" : "gap-1.5")} data-album-genres>
+      {genres.map((g) => {
+        const open = door(g);
+        return open ? (
+          <button
+            key={g}
+            type="button"
+            data-album-genre={g}
+            aria-label={`Show your ${g} albums`}
+            data-tip={`Show your ${g} albums`}
+            onClick={open}
+            className={cx(
+              "tip-top",
+              pill,
+              "ring-1 ring-edge2 transition-colors hover:bg-accent/20 hover:text-ink motion-safe:active:scale-95",
+            )}
+          >
+            {g}
+          </button>
+        ) : (
+          <span key={g} className={pill}>
+            {g}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
  * An album's notes under the surface's own heading: its facts (year, kind, label), its genres, its
  * summary and its credits. With no summary linked, a line saying
  * so unless quiet.
@@ -301,7 +352,7 @@ export function AlbumNotesText({
   head,
   quiet = false,
   facts: withFacts = true,
-  genreDoor,
+  genres,
 }: {
   info: AlbumInfo;
   head?: React.ReactNode;
@@ -309,17 +360,10 @@ export function AlbumNotesText({
   /** Its year, kind and label in a line: none where the surface already says them (the Liner
    *  Notes Album tab's etched line). */
   facts?: boolean;
-  /** What a press on a genre opens (the library's albums of it, lib/libraryGenres); null for one
-   *  that leads nowhere, which is no button. */
-  genreDoor?: (genre: string) => (() => void) | null;
+  /** Its genres (AlbumGenres), between its facts and its summary. */
+  genres?: React.ReactNode;
 }): React.JSX.Element {
   const facts = withFacts ? albumFactsLine(info) : null;
-  // a genre's pill: a link chip's height on a second screen, for a finger
-  const touch = onDisplayPage();
-  const pill = cx(
-    "microlabel rounded-full bg-accent/[0.12] text-dim",
-    touch ? "px-2.5 py-1.5" : "px-2 py-0.5",
-  );
   return (
     <>
       {(head || facts) && (
@@ -332,37 +376,7 @@ export function AlbumNotesText({
           )}
         </div>
       )}
-      {/* the genres in the album's own light tint, told apart from the link chips above them: a ring
-          where one opens the library's other albums of it, as what can be pressed has, none where
-          it is a word about the album alone */}
-      {info.genres.length > 0 && (
-        <div className={cx("flex flex-wrap", touch ? "gap-2" : "gap-1.5")} data-album-genres>
-          {info.genres.map((g) => {
-            const open = genreDoor?.(g);
-            return open ? (
-              <button
-                key={g}
-                type="button"
-                data-album-genre={g}
-                aria-label={`Show your ${g} albums`}
-                data-tip={`Show your ${g} albums`}
-                onClick={open}
-                className={cx(
-                  "tip-top",
-                  pill,
-                  "ring-1 ring-edge2 transition-colors hover:bg-accent/20 hover:text-ink motion-safe:active:scale-95",
-                )}
-              >
-                {g}
-              </button>
-            ) : (
-              <span key={g} className={pill}>
-                {g}
-              </span>
-            );
-          })}
-        </div>
-      )}
+      {genres}
       {info.summary ? (
         <p
           className="text-[13.5px] leading-relaxed text-dim whitespace-pre-wrap"

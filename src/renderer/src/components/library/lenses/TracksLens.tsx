@@ -35,7 +35,6 @@ import {
   formatTags,
   formatOptionsOf,
   genreOptionsOf,
-  trackGenresOf,
   decadeOf,
   RECORD_SORTS,
   PLAY_THESE_MAX,
@@ -53,6 +52,7 @@ import {
 import { useLensIndex } from "./useLensIndex";
 import { TrackCards } from "./TrackCards";
 import { menuAt } from "@/lib/menuAt";
+import { genreReader } from "@shared/genreReader";
 import { hasGenre } from "@shared/genres";
 import { useLibraryGenres } from "@/lib/libraryGenres";
 import { byTrackTitle, TRACK_ORDERS, trackComparator } from "@shared/trackOrder";
@@ -175,12 +175,9 @@ export function TracksLens({
   // what the lenses derive from the pools, once per snapshot (useLensIndex)
   const index = useLensIndex(pools);
   const all = index.tracks;
-  // each track's genres, its album's first (lensShared trackGenresOf)
+  // each track's genres, its album's among them (shared/genreReader)
   const known = useLibraryGenres();
-  const genresOf = useMemo(() => {
-    const byAlbum = trackGenresOf(index, known);
-    return (t: MediaNode): readonly string[] => byAlbum.get(nodeKey(t)) ?? t.genre ?? [];
-  }, [index, known]);
+  const genresOf = useMemo(() => genreReader(pools, known).track, [pools, known]);
   const genreOptions = useMemo(() => genreOptionsOf(all.map(genresOf)), [all, genresOf]);
   // (one no track is of any more, its genres read again since, narrows nothing)
   const genre = genreOptions.some((o) => o.value === mem.genre) ? mem.genre : null;

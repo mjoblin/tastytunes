@@ -140,6 +140,8 @@ export interface Missing {
 
 export interface TrackInputs {
   node: MediaNode;
+  /** Its genres, by the library's one rule (shared/genres). */
+  genres: readonly string[];
   serverUdn: string;
   serverName: string | null;
   /** The same song elsewhere in the library (another server, another file). */
@@ -368,7 +370,7 @@ export function buildTrackRecord(i: TrackInputs): TrackRecord {
       track_number: trackPosition(n),
       disc_number: n.discNumber ?? null,
       year: n.year,
-      genres: n.genre ?? [],
+      genres: i.genres,
       composers: n.composers ?? [],
       duration_seconds: n.durationSecs != null ? r(n.durationSecs, 2) : null,
     },

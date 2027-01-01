@@ -41,6 +41,7 @@ import {
 import { audioAnalysisGet, albumDrMap, audioStatsMany } from "../../lookups/audioAnalysis";
 import { playStatsFromRecord } from "../../data/playStats";
 import { getSettings } from "../../data/persist";
+import { genresIn } from "../../lookups/groupGenres";
 import { listServers } from "../../media/serverListing";
 import { LargeQueueError, refreshServers } from "../../media/upnpBrowser";
 import { playAlbum } from "../../media/albumPlay";
@@ -79,7 +80,7 @@ import {
   decadeError,
   inDecade,
 } from "./toolkit";
-import { genreKey } from "@shared/genres";
+import { genreKey, genresTogether, hasGenre } from "@shared/genres";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
 import { compareRecentlyAdded } from "@shared/recentlyAdded";
 
@@ -347,23 +348,9 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           hit.names.set(g, (hit.names.get(g) ?? 0) + 1);
           return hit;
         };
-        const untagged = (gs: string[] | undefined): boolean =>
-          (gs ?? []).every((g) => genreKey(g) === "" || genreKey(g) === "unknown");
-        // each of an item's genres once, however many spellings of it the tags carry
-        const eachGenre = (
-          gs: string[] | undefined,
-          count: (g: { albums: number; tracks: number }) => void,
-        ) => {
-          const seen = new Set<string>();
-          for (const g of gs ?? []) {
-            const key = genreKey(g);
-            if (key === "" || seen.has(key)) continue;
-            seen.add(key);
-            count(genreOf(g));
-          }
-        };
-        for (const n of albums) eachGenre(n.genre, (g) => (g.albums += 1));
-        for (const t of tracks) eachGenre(t.genre, (g) => (g.tracks += 1));
+        const genresOf = genresIn(groups);
+        for (const n of albums) for (const g of genresOf.album(n)) genreOf(g).albums += 1;
+        for (const t of tracks) for (const g of genresOf.track(t)) genreOf(g).tracks += 1;
         const decades = new Map<number, number>();
         let noYear = 0;
         for (const n of albums) {
@@ -389,9 +376,9 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
               tracks: g.tracks,
             }))
             .sort((x, y) => y.albums - x.albums || y.tracks - x.tracks),
-          albums_without_genre: albums.filter((n) => untagged(n.genre)).length,
+          albums_without_genre: albums.filter((n) => genresOf.album(n).length === 0).length,
           genre_note:
-            "Genre tags are often missing or broad: choose by the artists too (list_artists).",
+            "Some albums have no genre, or only a broad one. Choose by the artists too (list_artists).",
           decades: [...decades]
             .sort((x, y) => x[0] - y[0])
             .map(([d, n]) => ({ decade: `${d}s`, albums: n })),
@@ -558,6 +545,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
             `"${a.added_since}" isn't a day: added_since takes a local date, YYYY-MM-DD (today is ${localToday()}).`,
           );
         const everyAlbum = groups.flatMap((p) => p.albums);
+        const genresOf = genresIn(groups).album;
         let albums = everyAlbum;
         if (titleQuery != null) albums = albums.filter((n) => matchesQuery(titleQuery, [n.title]));
         if (artistQuery != null)
@@ -565,10 +553,8 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         // a genre ignoring case, spaces and hyphens (0.16.0), and when the library has none by
         // that name, the nearest ones it has
         const genreUnknown =
-          genreWanted != null &&
-          !everyAlbum.some((n) => (n.genre ?? []).some((g) => genreKey(g) === genreWanted));
-        if (genreWanted != null)
-          albums = albums.filter((n) => (n.genre ?? []).some((g) => genreKey(g) === genreWanted));
+          genreWanted != null && !everyAlbum.some((n) => hasGenre(genresOf(n), genreWanted));
+        if (genreWanted != null) albums = albums.filter((n) => hasGenre(genresOf(n), genreWanted));
         if (decade != null) albums = albums.filter((n) => inDecade(n.year, decade));
         const yearOf = (n: MediaNode): number =>
           Number.parseInt(String(n.year ?? "").slice(0, 4), 10);
@@ -716,7 +702,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
                 genre_note: `The library has no genre "${a.genre}".`,
                 nearest_genres: nearestNames(
                   a.genre ?? "",
-                  everyAlbum.flatMap((n) => n.genre ?? []),
+                  everyAlbum.flatMap((n) => [...genresOf(n)]),
                 ),
               }
             : {}),
@@ -733,7 +719,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
               ...(full && n.titlePath?.length ? { folder: n.titlePath } : {}),
               artist: n.artist,
               year: n.year,
-              genres: n.genre ?? [],
+              genres: genresOf(n),
               // summed from the album's tracks (2026-08-16): what the app's
               // album header shows
               tracks: sum.tracks,
@@ -956,6 +942,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           );
         let tracks = groups.flatMap((p) => p.tracks);
         const everyTrack = tracks;
+        const genresOf = genresIn(groups).track;
         if (titleQuery != null) tracks = tracks.filter((t) => matchesQuery(titleQuery, [t.title]));
         if (artistQuery != null)
           tracks = tracks.filter(
@@ -964,8 +951,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
               matchesQuery(artistQuery, [t.artist]),
           );
         if (albumQuery != null) tracks = tracks.filter((t) => matchesQuery(albumQuery, [t.album]));
-        if (genreWanted != null)
-          tracks = tracks.filter((t) => (t.genre ?? []).some((g) => genreKey(g) === genreWanted));
+        if (genreWanted != null) tracks = tracks.filter((t) => hasGenre(genresOf(t), genreWanted));
         if (decade != null) tracks = tracks.filter((t) => inDecade(t.year, decade));
         if (formatNeedle != null)
           tracks = tracks.filter(
@@ -1049,8 +1035,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
         const page = tracks.slice(offset, offset + limit);
         // a genre the library lacks names the nearest, as list_albums does
         const genreUnknown =
-          genreWanted != null &&
-          !everyTrack.some((t) => (t.genre ?? []).some((g) => genreKey(g) === genreWanted));
+          genreWanted != null && !everyTrack.some((t) => hasGenre(genresOf(t), genreWanted));
         return ok({
           total: tracks.length,
           offset,
@@ -1060,7 +1045,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
                 genre_note: `The library has no genre "${a.genre}".`,
                 nearest_genres: nearestNames(
                   a.genre ?? "",
-                  everyTrack.flatMap((t) => t.genre ?? []),
+                  everyTrack.flatMap((t) => [...genresOf(t)]),
                 ),
               }
             : {}),
@@ -1350,6 +1335,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           : pool.albums.includes(node)
             ? "album"
             : "artist";
+        const genresOf = genresIn([pool]);
         const base = {
           kind,
           server_udn: pool.udn,
@@ -1362,7 +1348,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           ...(node.titlePath?.length ? { folder: node.titlePath } : {}),
           ...(node.artist ? { artist: node.artist } : {}),
           ...(node.year ? { year: node.year } : {}),
-          genres: node.genre ?? [],
+          genres: kind === "artist" ? genresTogether([], node.genre) : genresOf[kind](node),
           art_url: node.artUrl,
         };
         if (kind === "track") {
@@ -1418,7 +1404,7 @@ export function libraryTools(ctx: ToolContext): Record<string, ToolImpl> {
           });
         }
         // artist: their library page (albums, credits) — artistSummary, the modal's source
-        const summary = artistSummary(node.title, pool);
+        const summary = artistSummary(node.title, pool, genresOf.album);
         return ok({
           ...base,
           albums: summary.albums.map((x) => ({

@@ -1,4 +1,5 @@
 import type { AlbumInfo, MediaNode } from "@shared/model";
+import { genresTogether } from "@shared/genres";
 import { albumNotesOut } from "./notesOut";
 import { trackPosition } from "@shared/model";
 import {
@@ -18,6 +19,8 @@ import {
 
 export interface AlbumInputs {
   album: MediaNode;
+  /** Its genres, by the library's one rule (shared/genres); what its notes say joins them. */
+  genres: readonly string[];
   serverUdn: string;
   serverName: string | null;
   tracks: Array<{ folder: string; node: MediaNode; record: TrackRecord }>;
@@ -61,7 +64,7 @@ export function buildAlbumRecord(i: AlbumInputs): {
         title: a.title,
         artist: a.artist,
         year: a.year ?? notes?.year ?? null,
-        genres: a.genre ?? notes?.genres ?? [],
+        genres: genresTogether(notes?.genres ?? [], i.genres),
         tracks: i.tracks.length,
         discs: discs.size,
         duration_seconds: Math.round(seconds),

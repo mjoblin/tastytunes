@@ -1,5 +1,6 @@
 import { listed } from "@shared/listed";
 import { nameKey, plainKey } from "@shared/keys";
+import { genreKey, genresTogether } from "@shared/genres";
 import type { CopyFacts } from "./copies";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
@@ -542,8 +543,36 @@ export function albumOfTrack(
 ): MediaNode | null {
   if (!track.album) return null;
   const want = nameKey(track.album);
-  const matches = pool.albums.filter((a) => nameKey(a.title) === want);
-  return matches.find((a) => trackInAlbumOf(track, a.artist)) ?? matches[0] ?? null;
+  return ownOf(
+    track,
+    pool.albums.filter((a) => nameKey(a.title) === want),
+  );
+}
+
+/** Which of the albums of its title is the track's. */
+const ownOf = (
+  track: Pick<MediaNode, "artist" | "artists" | "albumArtist">,
+  titled: readonly MediaNode[],
+): MediaNode | null => titled.find((a) => trackInAlbumOf(track, a.artist)) ?? titled[0] ?? null;
+
+/** albumOfTrack for a whole list of tracks: each library's albums read once, by title. */
+export function albumFinder(
+  pools: ReadonlyArray<Pick<MediaIndexPools, "udn" | "albums">>,
+): (
+  track: Pick<MediaNode, "serverUdn" | "album" | "artist" | "artists" | "albumArtist">,
+) => MediaNode | null {
+  const titled = new Map<string, MediaNode[]>();
+  for (const { udn, albums } of pools)
+    for (const a of albums) {
+      const key = `${udn}|${nameKey(a.title)}`;
+      const same = titled.get(key);
+      if (same) same.push(a);
+      else titled.set(key, [a]);
+    }
+  return (track) => {
+    const on = track.album && titled.get(`${track.serverUdn ?? ""}|${nameKey(track.album)}`);
+    return on ? ownOf(track, on) : null;
+  };
 }
 
 /**
@@ -842,6 +871,8 @@ export interface ArtistSummary {
 export function artistSummary(
   name: string,
   pool: { albums: ReadonlyArray<MediaNode>; tracks: ReadonlyArray<MediaNode> },
+  /** An album's genres (shared/genreReader); its files' own where none is given. */
+  genresOf: (album: MediaNode) => readonly string[] = (a) => genresTogether([], a.genre),
 ): ArtistSummary {
   const key = nameKey(name);
   const same = (v: string | null | undefined): boolean => nameKey(v) === key;
@@ -882,10 +913,14 @@ export function artistSummary(
   const composed = pool.tracks
     .filter((t) => (t.composers ?? []).some(same))
     .map((t) => ({ title: t.title, album: t.album ?? null, objectId: t.id }));
-  const genreCount = new Map<string, number>();
+  const genreCount = new Map<string, { name: string; albums: number }>();
   for (const a of pool.albums.filter((x) => same(x.artist)))
-    for (const g of a.genre ?? []) genreCount.set(g, (genreCount.get(g) ?? 0) + 1);
-  const genres = [...genreCount.entries()].sort((x, y) => y[1] - x[1]).map(([g]) => g);
+    for (const g of genresOf(a)) {
+      const had = genreCount.get(genreKey(g));
+      if (had) had.albums++;
+      else genreCount.set(genreKey(g), { name: g, albums: 1 });
+    }
+  const genres = [...genreCount.values()].sort((x, y) => y.albums - x.albums).map((g) => g.name);
   const yearsList = albums
     .map((a) => a.year)
     .filter((y): y is string => !!y)
