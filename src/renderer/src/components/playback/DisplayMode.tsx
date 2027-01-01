@@ -546,9 +546,12 @@ export function DisplayMode({
               : (pct) => void tt.command({ type: "seek", positionSecs: Math.round(pct * duration) })
           }
           fallback={
-            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-veil2">
+            <div data-display-bar className="absolute inset-x-0 bottom-0 h-[3px] bg-veil2">
               <div
-                className="h-full bg-accent transition-[width] duration-300 ease-linear"
+                // no slide between the playhead's ticks, which are a pixel or two apart: one begun
+                // again at every tick never ends, and the whole screen is drawn at its full rate
+                // for it, on a tablet's battery as much as anywhere
+                className="h-full bg-accent"
                 style={{ width: `${Math.min(100, (position / duration) * 100)}%` }}
               />
             </div>
