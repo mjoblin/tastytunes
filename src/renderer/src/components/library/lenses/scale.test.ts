@@ -13,6 +13,7 @@ import {
 import { shelvesFor } from "@shared/rediscover";
 import { scaleLibrary, scaleRecord } from "@shared/scaleFixture";
 import { talliesOf, viewOf } from "@/lib/playStatsView";
+import { genreOptionsOf } from "./lensShared";
 import { lensIndexOf } from "./useLensIndex";
 
 // THE LIBRARY AT 50,000 TRACKS (0.13.0 round 2: nothing proved the app above 5,000 tracks). The
@@ -97,7 +98,7 @@ describe("the Library at 50,000 tracks", { timeout: 30_000 }, () => {
       void index.artists;
       void index.albumCodecs;
       void index.compilationKeys;
-      void index.albumGenres;
+      genreOptionsOf(index.albums.map((a) => a.genre ?? []));
       void index.trackDecades;
     }, 300);
   });

@@ -12,6 +12,7 @@ import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
 import { albumIdentity } from "@/lib/albumIdentity";
+import { useGenreDoors } from "@/lib/libraryGenres";
 import { fromNode } from "@/lib/mediaRef";
 import { NameLine, NameLink } from "@/components/media/NameLine";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
@@ -341,6 +342,8 @@ export function useAlbumAbout(
   return { names, notes, refresh: () => setRound((r) => r + 1) };
 }
 
+const NO_GENRES: readonly string[] = [];
+
 /** What is written about the album, beside its cover on the Album tab: its links, its
  *  summary and facts; where MusicBrainz has no such album, a line saying so. */
 export function AlbumAbout({
@@ -355,6 +358,11 @@ export function AlbumAbout({
   const { names, notes: asked, refresh } = about;
   const notesOn = useStore((s) => s.settings.artistInfo);
   const info = asked.status === "ready" ? asked.info : null;
+  const genreDoor = useGenreDoors(
+    info?.genres ?? NO_GENRES,
+    copy?.album.title ?? names?.album ?? null,
+    copy?.album.artist ?? names?.artist ?? null,
+  );
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
     return <AskingLine className="pt-3" data-liner-album-asking />;
@@ -416,6 +424,7 @@ export function AlbumAbout({
         quiet
         // the facts line where it says something new (components/liner/albumFacts)
         facts={showsAlbumFacts(!!copy, info)}
+        genreDoor={genreDoor}
       />
       {asked.partial && <PartialNote />}
       <AlbumRun

@@ -1,6 +1,5 @@
 import { soundsLike } from "../lookups/soundsLike";
-import { genresOfGroup, keptGenres } from "../lookups/groupGenres";
-import { matchedGroupOf } from "../lookups/releaseAnswers";
+import { genresOfCopy, keptGenres, libraryGenres } from "../lookups/groupGenres";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
@@ -536,12 +535,14 @@ export function registerLookupsIpc(): void {
     const c = copyOfRef(ref, mediaIndex.pools());
     const kept = keptGenres();
     return c
-      ? soundsLike(c.key, mediaIndex.pools(), trackSound, (copy) => {
-          const group = matchedGroupOf(copy);
-          return group ? genresOfGroup(group, kept) : null;
-        })
+      ? soundsLike(c.key, mediaIndex.pools(), trackSound, (copy) => genresOfCopy(copy, kept))
       : null;
   });
+  // THE LIBRARY'S GENRES (0.20.0, lookups/groupGenres): the same kept genres, for the Library's
+  // Genre picker and the genres in Liner Notes
+  handle(IPC.libraryGenres, () =>
+    getSettings().artistInfo ? libraryGenres(mediaIndex.pools()) : {},
+  );
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );

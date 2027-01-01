@@ -184,6 +184,8 @@ const ROWS = {
   memberBands: { cost: "counted", listening: false, refresh: null, args: [text, maybe(isMbid)] },
   songCovers: { cost: "counted", listening: false, refresh: null, args: [text] },
   creditArtist: { cost: "counted", listening: false, refresh: null, args: [text, maybe(text)] },
+  // the albums' kept genres, for the Library's Genre and the genres in Liner Notes
+  libraryGenres: { cost: "held", listening: false, refresh: null, args: [] },
   libraryArtistIs: { cost: "counted", listening: false, refresh: null, args: [text, isMbid] },
   audioLoudMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },
   audioStatsMany: { cost: "held", listening: false, refresh: null, args: [list(text)] },

@@ -19,6 +19,7 @@
 // surface (TastyTunesApi), the pushes (PushMessage), the commands
 // (StreamerCommand), the boot snapshot, and the menu relay.
 
+import type { LibraryGenres } from "./genres";
 import type {
   PresetItem,
   Presets,
@@ -640,6 +641,9 @@ export interface TastyTunesApi {
   /** The library's albums closest in measured sound to the copy's (0.18.0), from the analysis
    *  store alone; null when the copy has too few tracks measured. */
   soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
+  /** The library's albums' genres as MusicBrainz has them, by each copy's key, from what is kept,
+   *  asking nothing: the ones known, none with Liner notes off. */
+  libraryGenres(): Promise<LibraryGenres>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them or
    *  Liner notes is off, NotesUnanswered when it didn't answer. */
@@ -1035,6 +1039,7 @@ export const IPC = {
   albumVersions: "tt:albumVersions",
   artistInfluences: "tt:artistInfluences",
   soundsLike: "tt:soundsLike",
+  libraryGenres: "tt:libraryGenres",
   albumOfGroup: "tt:albumOfGroup",
   streamingPlaces: "tt:streamingPlaces",
   artistAlbums: "tt:artistAlbums",

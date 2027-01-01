@@ -34,6 +34,8 @@ import {
   tempoOptionsOf,
   formatTags,
   formatOptionsOf,
+  genreOptionsOf,
+  trackGenresOf,
   decadeOf,
   RECORD_SORTS,
   PLAY_THESE_MAX,
@@ -51,7 +53,8 @@ import {
 import { useLensIndex } from "./useLensIndex";
 import { TrackCards } from "./TrackCards";
 import { menuAt } from "@/lib/menuAt";
-import { nameKey } from "@shared/keys";
+import { hasGenre } from "@shared/genres";
+import { useLibraryGenres } from "@/lib/libraryGenres";
 import { byTrackTitle, TRACK_ORDERS, trackComparator } from "@shared/trackOrder";
 
 // The Tracks lens, split out of LibraryLenses.tsx (2026-09-13, the lenses round: three lenses of
@@ -172,7 +175,15 @@ export function TracksLens({
   // what the lenses derive from the pools, once per snapshot (useLensIndex)
   const index = useLensIndex(pools);
   const all = index.tracks;
-  const genreOptions = index.trackGenres;
+  // each track's genres, its album's first (lensShared trackGenresOf)
+  const known = useLibraryGenres();
+  const genresOf = useMemo(() => {
+    const byAlbum = trackGenresOf(index, known);
+    return (t: MediaNode): readonly string[] => byAlbum.get(nodeKey(t)) ?? t.genre ?? [];
+  }, [index, known]);
+  const genreOptions = useMemo(() => genreOptionsOf(all.map(genresOf)), [all, genresOf]);
+  // (one no track is of any more, its genres read again since, narrows nothing)
+  const genre = genreOptions.some((o) => o.value === mem.genre) ? mem.genre : null;
   const decadeOptions = index.trackDecades;
 
   // Per-track DR: one bulk cache-only read (never a fetch), refreshed each
@@ -211,7 +222,7 @@ export function TracksLens({
   const record = RECORD_SORTS.has(sort) || mem.played ? play : null;
   const { shown, scopeCounts } = useMemo(() => {
     let list = all;
-    if (mem.genre) list = list.filter((t) => (t.genre ?? []).some((g) => nameKey(g) === mem.genre));
+    if (genre) list = list.filter((t) => hasGenre(genresOf(t), genre));
     if (mem.decade) list = list.filter((t) => decadeOf(t.year) === mem.decade);
     if (mem.dr) list = list.filter((t) => String(drOf(t) ?? "") === mem.dr);
     if (mem.tempo) list = list.filter((t) => tempoBandOf(tempoOf(t)) === mem.tempo);
@@ -244,7 +255,7 @@ export function TracksLens({
       return order(a, b);
     });
     return { shown: reversed ? sorted.reverse() : sorted, scopeCounts };
-  }, [all, pools, mem, sort, reversed, drOf, lufsOf, tempoOf, record]);
+  }, [all, pools, mem, genre, genresOf, sort, reversed, drOf, lufsOf, tempoOf, record]);
   const playedOptions = useMemo(
     () => (play.ready ? playedOptionsOf(all.map((t) => play.track(t)?.lastAt ?? null)) : []),
     [all, play],
@@ -315,7 +326,7 @@ export function TracksLens({
   const start = win.first;
   const end = total === 0 ? 0 : win.last + 1;
   const narrowed = Boolean(
-    mem.filter || mem.genre || mem.decade || mem.dr || mem.tempo || mem.format || mem.played,
+    mem.filter || genre || mem.decade || mem.dr || mem.tempo || mem.format || mem.played,
   );
   const overCap = shown.length > PLAY_THESE_MAX;
   // CONSTANT GEOMETRY for the split button (popping on and off read as
@@ -343,7 +354,7 @@ export function TracksLens({
     mem.filter
       ? `"${mem.filter.trim()}"${mem.scope ? ` in ${SCOPE_LABEL[mem.scope].toLowerCase()}s` : ""}`
       : null,
-    mem.genre ? (genreOptions.find((g) => g.value === mem.genre)?.label ?? mem.genre) : null,
+    genre ? (genreOptions.find((g) => g.value === genre)?.label ?? genre) : null,
     mem.decade,
     mem.format ? (formatOptions.find((o) => o.value === mem.format)?.label ?? mem.format) : null,
     mem.dr ? `DR${mem.dr}` : null,
@@ -437,8 +448,8 @@ export function TracksLens({
                 neutral="Genre"
                 clearLabel="All genres"
                 options={genreOptions}
-                value={mem.genre}
-                onChange={(genre) => setMem({ genre })}
+                value={genre}
+                onChange={(g) => setMem({ genre: g })}
               />
               <PickerPill
                 id="format"

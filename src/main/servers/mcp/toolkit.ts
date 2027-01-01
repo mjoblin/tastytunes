@@ -213,11 +213,6 @@ export const inDecade = (year: string | null | undefined, start: number): boolea
   return Number.isFinite(y) && y >= start && y < start + 10;
 };
 
-/** A genre as a filter compares it: folded and without its spaces, so "Hip Hop", "Hip-Hop" and
- *  "hiphop" are one genre (0.16.0: the filter was an exact match, and "Hip Hop" found nothing
- *  while "Hip-Hop" found six albums). */
-export const genreKey = (g: string): string => searchFold(g).replace(/\s+/g, "");
-
 /**
  * Edits from one string to another (an insert, a delete, a change, or two neighbors swapped), or
  * more than `max` once it is sure to be: a miss's nearest names are compared against a whole

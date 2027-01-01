@@ -3,6 +3,7 @@ import type { AlbumInfo, ArtistInfo, TrackCredit, TrackInfo } from "@shared/mode
 import { tt } from "@/api";
 import { cx } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { firstRelease, recordingVideo, youtubeSearchUrl, youtubeUrl } from "@shared/songNotes";
 import { albumKind, albumLabel } from "@shared/albumNotes";
 import { yearsAgoToday } from "@shared/yearsAgo";
@@ -300,6 +301,7 @@ export function AlbumNotesText({
   head,
   quiet = false,
   facts: withFacts = true,
+  genreDoor,
 }: {
   info: AlbumInfo;
   head?: React.ReactNode;
@@ -307,8 +309,17 @@ export function AlbumNotesText({
   /** Its year, kind and label in a line: none where the surface already says them (the Liner
    *  Notes Album tab's etched line). */
   facts?: boolean;
+  /** What a press on a genre opens (the library's albums of it, lib/libraryGenres); null for one
+   *  that leads nowhere, which is no button. */
+  genreDoor?: (genre: string) => (() => void) | null;
 }): React.JSX.Element {
   const facts = withFacts ? albumFactsLine(info) : null;
+  // a genre's pill: a link chip's height on a second screen, for a finger
+  const touch = onDisplayPage();
+  const pill = cx(
+    "microlabel rounded-full bg-accent/[0.12] text-dim",
+    touch ? "px-2.5 py-1.5" : "px-2 py-0.5",
+  );
   return (
     <>
       {(head || facts) && (
@@ -321,15 +332,35 @@ export function AlbumNotesText({
           )}
         </div>
       )}
-      {/* the genres in the album's own light tint, no ring: words about the album, told apart
-          from the link chips above them, which are rings to press */}
+      {/* the genres in the album's own light tint, told apart from the link chips above them: a ring
+          where one opens the library's other albums of it, as what can be pressed has, none where
+          it is a word about the album alone */}
       {info.genres.length > 0 && (
-        <div className="flex flex-wrap gap-1.5" data-album-genres>
-          {info.genres.map((g) => (
-            <span key={g} className="microlabel px-2 py-0.5 rounded-full bg-accent/[0.12] text-dim">
-              {g}
-            </span>
-          ))}
+        <div className={cx("flex flex-wrap", touch ? "gap-2" : "gap-1.5")} data-album-genres>
+          {info.genres.map((g) => {
+            const open = genreDoor?.(g);
+            return open ? (
+              <button
+                key={g}
+                type="button"
+                data-album-genre={g}
+                aria-label={`Show your ${g} albums`}
+                data-tip={`Show your ${g} albums`}
+                onClick={open}
+                className={cx(
+                  "tip-top",
+                  pill,
+                  "ring-1 ring-edge2 transition-colors hover:bg-accent/20 hover:text-ink motion-safe:active:scale-95",
+                )}
+              >
+                {g}
+              </button>
+            ) : (
+              <span key={g} className={pill}>
+                {g}
+              </span>
+            );
+          })}
         </div>
       )}
       {info.summary ? (

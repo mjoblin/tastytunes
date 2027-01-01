@@ -32,6 +32,7 @@ import {
   nodeKey,
   drOptionsOf,
   formatOptionsOf,
+  genreOptionsOf,
   RECORD_SORTS,
   PLAY_THESE_MAX,
   LENS_BAR_AT_EDGE,
@@ -45,7 +46,8 @@ import { CARD_GRID_SCROLLER, useCardGrid, WINDOW_CARDS_ABOVE } from "./useCardGr
 import { CardGrid } from "./CardGrid";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { menuAt } from "@/lib/menuAt";
-import { nameKey } from "@shared/keys";
+import { genresOfAlbum, hasGenre } from "@shared/genres";
+import { useLibraryGenres } from "@/lib/libraryGenres";
 
 // The Albums lens, split out of LibraryLenses.tsx (2026-09-13, the lenses round: three lenses of
 // 600 to 800 lines shared one file); what the lenses share lives in ./lensShared.
@@ -102,6 +104,21 @@ let albumsMem: {
  */
 export function focusAlbumsLens(album: { serverUdn: string; id: string }): void {
   albumsMem = { ...albumsMem, reveal: `${album.serverUdn}|${album.id}` };
+}
+
+/** Point the Albums view at a genre before it opens (0.20.0, a genre in Liner Notes): every album of
+ *  it, so what else had narrowed the view goes, and it opens at its top. */
+export function focusAlbumsGenre(genre: string): void {
+  albumsMem = {
+    genre,
+    decade: null,
+    dr: null,
+    format: null,
+    played: null,
+    filter: "",
+    scroll: 0,
+    reveal: null,
+  };
 }
 
 /** How far below the grid's top a revealed album lands (the Artists view's REVEAL_PAD): a row's
@@ -164,7 +181,14 @@ export function AlbumsLens({
   // Facets from the data itself — the builders are shared with the Tracks
   // lens (genreOptionsOf / decadeOptionsOf); pickers render only when they
   // would actually distinguish (>=2 options).
-  const genreOptions = index.albumGenres;
+  // its genres as MusicBrainz has them, else its files' own (lib/libraryGenres)
+  const known = useLibraryGenres();
+  const genreOptions = useMemo(
+    () => genreOptionsOf(all.map((a) => genresOfAlbum(a, known))),
+    [all, known],
+  );
+  // (one no album is of any more, its genres read again since, narrows nothing)
+  const genre = genreOptions.some((o) => o.value === mem.genre) ? mem.genre : null;
   const decadeOptions = index.albumDecades;
   const drOptions = useMemo(() => drOptionsOf(all.map((a) => drOf(a)?.dr ?? null)), [all, drOf]);
   // an album's codecs = the union over its tracks in the pool (a mixed album
@@ -209,7 +233,7 @@ export function AlbumsLens({
     let list = all;
     if (kind === "compilations") list = list.filter((a) => compilationKeys.has(nodeKey(a)));
     else if (kind === "albums") list = list.filter((a) => !compilationKeys.has(nodeKey(a)));
-    if (mem.genre) list = list.filter((a) => (a.genre ?? []).some((g) => nameKey(g) === mem.genre));
+    if (genre) list = list.filter((a) => hasGenre(genresOfAlbum(a, known), genre));
     if (mem.decade)
       list = list.filter(
         (a) => a.year != null && `${Math.floor(Number(a.year) / 10) * 10}s` === mem.decade,
@@ -221,7 +245,7 @@ export function AlbumsLens({
     if (mem.filter)
       list = list.filter((a) => matchesFilter(mem.filter, [a.title, a.artist, a.year]));
     return sortAlbums(list, sort, reversed, { dr: drOf, play: playOf });
-  }, [all, mem, sort, reversed, kind, compilationKeys, drOf, albumCodecs, playOf]);
+  }, [all, mem, genre, known, sort, reversed, kind, compilationKeys, drOf, albumCodecs, playOf]);
 
   // box sets fold to one tile (albumOrder's albumTiles)
   const tiles = useMemo(() => albumTiles(shown), [shown]);
@@ -519,8 +543,8 @@ export function AlbumsLens({
                 neutral="Genre"
                 clearLabel="All genres"
                 options={genreOptions}
-                value={mem.genre}
-                onChange={(genre) => setMem({ genre })}
+                value={genre}
+                onChange={(g) => setMem({ genre: g })}
               />
               {/* the DR facet appears with the first analyzed album, so
                 every album at one DR is a click away */}

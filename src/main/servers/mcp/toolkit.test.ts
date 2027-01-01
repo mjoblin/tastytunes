@@ -6,7 +6,6 @@ import {
   creditedBy,
   dayRange,
   decadeStart,
-  genreKey,
   nearestNames,
   inDecade,
   localDayStart,
@@ -146,13 +145,6 @@ describe("answers", () => {
 });
 
 describe("the library's shape for an agent", () => {
-  it("joins a genre's spellings", () => {
-    expect(genreKey("Hip-Hop")).toBe(genreKey("Hip Hop"));
-    expect(genreKey("hiphop")).toBe(genreKey("HIP HOP"));
-    expect(genreKey("Électronique")).toBe("electronique");
-    expect(genreKey("Rock")).not.toBe(genreKey("Rock & Roll"));
-  });
-
   it("offers the names closest to a miss, closest first", () => {
     const artists = ["The Beatles", "Beat Happening", "Massive Attack", "Motörhead", "Keane"];
     // the closer first: one edit to "Beatles", two to "Beat"

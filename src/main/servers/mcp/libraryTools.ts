@@ -65,7 +65,6 @@ import {
   DETAIL_ARG,
   type TrackRef,
   tracksArg,
-  genreKey,
   nearestNames,
   localDayStart,
   localToday,
@@ -80,6 +79,7 @@ import {
   decadeError,
   inDecade,
 } from "./toolkit";
+import { genreKey } from "@shared/genres";
 import { matchesQuery, nameKey, searchFold } from "@shared/keys";
 import { compareRecentlyAdded } from "@shared/recentlyAdded";
 

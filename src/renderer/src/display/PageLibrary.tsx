@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowUpDown, Crosshair, LayoutGrid, List } from "lucide-react";
 import type { MediaNode } from "@shared/model";
 import type { LibraryShelf } from "@shared/pageLibrary";
+import { genresOfAlbum, hasGenre } from "@shared/genres";
 import { letterStartsOf } from "@shared/letters";
 import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
@@ -17,6 +18,7 @@ import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { fromNode } from "@/lib/mediaRef";
 import { useAlbumPools } from "@/hooks/useIndexPools";
+import { useLibraryGenres } from "@/lib/libraryGenres";
 import { PageAwayLine } from "@/components/library/LibraryAway";
 import { ScreenTitle } from "@/components/chrome/Chrome";
 import { Segmented } from "@/components/controls/Segmented";
@@ -27,7 +29,7 @@ import { DrBadge } from "@/components/media/Waveform";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
 import { useLinerSubject } from "@/components/liner/useLinerSubject";
 import { useLensIndex, type LensArtist } from "@/components/library/lenses/useLensIndex";
-import { orderArtists } from "@/components/library/lenses/lensShared";
+import { genreOptionsOf, orderArtists } from "@/components/library/lenses/lensShared";
 import { artistLine, AzRail } from "@/components/library/lenses/ArtistCards";
 import { sortAlbums, tilesBreak, type AlbumTile } from "@/components/library/lenses/albumOrder";
 import { useCardGrid, WINDOW_CARDS_ABOVE } from "@/components/library/lenses/useCardGrid";
@@ -45,7 +47,7 @@ import { CARD_GAP, CARD_PX, PageCard, PageCardWaiting } from "./PageCard";
 import { PageQuiet } from "./PageQuiet";
 import { PageReleases } from "./PageReleases";
 import { SheetPanel } from "./SheetPanel";
-import { usePhone } from "./upright";
+import { usePhone, useUpright } from "./upright";
 import { knownEnd, knownRecent } from "@shared/recentlyAdded";
 import {
   keepLibraryView,
@@ -120,8 +122,9 @@ const LINE_GAP = 6;
  *  narrower one stacks the year over the length. */
 const WIDE_LINE_PX = 520;
 /** What follows the tabs in the head (the search and the order, or whose releases): beside them where
- *  there is room for all of it, else a row of its own, whichever tab and choice is showing. */
-const HEAD_REST = "flex min-w-0 flex-1 basis-72 items-center justify-end gap-2";
+ *  there is room for all of it, the albums' genre too, else a row of its own, whichever tab and
+ *  choice is showing. */
+const HEAD_REST = "flex min-w-0 flex-1 basis-120 items-center justify-end gap-2";
 /** The frames a landing is placed in: the rows it lands on are measured in the first. */
 const LAND_FRAMES = 3;
 /** What a landing leaves over the card: clear of the scroller's fade at its top. */
@@ -129,9 +132,11 @@ const LAND_ROOM = 16;
 /** The longest a returning grid waits out of sight for its spot. */
 const RESTORE_WAIT_MS = 600;
 
-/** What the panel keeps while the page lives: the words typed, and where each view was. */
-const mem: { filter: string; scroll: Record<LibraryTab, number> } = {
+/** What the panel keeps while the page lives: the words typed, the albums' genre, and where each view
+ *  was. */
+const mem: { filter: string; genre: string | null; scroll: Record<LibraryTab, number> } = {
   filter: "",
+  genre: null,
   scroll: { artists: 0, albums: 0, tracks: 0, releases: 0 },
 };
 
@@ -148,6 +153,21 @@ export function PageLibrary(): React.JSX.Element {
     mem.scroll = { artists: 0, albums: 0, tracks: 0, releases: 0 };
     setFilterState(v);
   };
+  // THE ALBUMS OF ONE GENRE (0.20.0), the window's Genre picker: a genre in Liner Notes opens it here
+  const [picked, setPicked] = useState(mem.genre);
+  const pickGenre = (key: string | null): void => {
+    mem.genre = key;
+    mem.scroll.albums = 0;
+    setPicked(key);
+  };
+  const known = useLibraryGenres();
+  const genres = useMemo(
+    () => genreOptionsOf(index.albums.map((a) => genresOfAlbum(a, known))),
+    [index, known],
+  );
+  // (one no album is of any more, its genres read again since, narrows nothing)
+  const genre = genres.find((g) => g.value === picked) ?? null;
+  const genreKept = genre?.value ?? null;
   const choose = (patch: Partial<typeof view>): void => {
     const next = { ...view, ...patch };
     // A NEW ORDER STARTS AT THE TOP: kept, an order's offset landed mid-list in the next one (by
@@ -214,12 +234,14 @@ export function PageLibrary(): React.JSX.Element {
       tab !== "albums"
         ? []
         : sortAlbums(
-            filter
-              ? index.albums.filter((a) => matchesFilter(filter, [a.title, a.artist, a.year]))
-              : index.albums,
+            index.albums.filter(
+              (a) =>
+                (!genreKept || hasGenre(genresOfAlbum(a, known), genreKept)) &&
+                (!filter || matchesFilter(filter, [a.title, a.artist, a.year])),
+            ),
             view.albums,
           ).map((node) => ({ node })),
-    [tab, index, filter, view.albums],
+    [tab, index, filter, genreKept, known, view.albums],
   );
   const badged = useMemo(() => tiles.some((t) => index.copyBadge(t.node) != null), [tiles, index]);
   const artists = useMemo(
@@ -257,11 +279,12 @@ export function PageLibrary(): React.JSX.Element {
           ? playingTrack && { tab: "tracks", node: playingTrack }
           : null;
   // WHERE IT HAS BEEN ASKED TO SCROLL (the target; Liner Notes, which opens it at what it shows): in
-  // that place's view, among everything (words typed are cleared), once the list is in
+  // that place's view, among everything (words typed and a genre are cleared), once the list is in
   const [landing, setLanding] = useState<LibraryPlace | null>(null);
   const landed = useCallback(() => setLanding(null), []);
   const goTo = (place: LibraryPlace): void => {
     if (filter) setFilter("");
+    if (place.tab === "albums" && picked) pickGenre(null);
     if (tab !== place.tab) {
       // the view opens at the place, not at its own old spot first
       mem.scroll[place.tab] = 0;
@@ -269,15 +292,22 @@ export function PageLibrary(): React.JSX.Element {
     }
     setLanding(place);
   };
-  const go = useRef(goTo);
+  const goToGenre = (key: string): void => {
+    if (filter) setFilter("");
+    landed();
+    pickGenre(key);
+    if (tab !== "albums") choose({ tab: "albums" });
+  };
+  const go = useRef({ goTo, goToGenre });
   useLayoutEffect(() => {
-    go.current = goTo;
+    go.current = { goTo, goToGenre };
   });
   const askedPlace = useAskedPlace();
   useLayoutEffect(() => {
     if (!askedPlace) return;
     takeAskedPlace();
-    go.current(askedPlace);
+    if ("genre" in askedPlace) go.current.goToGenre(askedPlace.genre);
+    else go.current.goTo(askedPlace);
   }, [askedPlace]);
   const trackPlace = useTrackPlace(landing?.tab === "tracks" ? landing.node : null, view.tracks);
 
@@ -340,6 +370,27 @@ export function PageLibrary(): React.JSX.Element {
   useEffect(() => {
     if (landAt != null && landAt < 0) landed();
   }, [landAt, landed]);
+
+  // the genre, a filter's pill as Radio's are, beside the search. An upright phone, whose rows are
+  // full, has it only while one is chosen (from Liner Notes), in a row of its own under them
+  const upright = useUpright();
+  const genrePill = tab === "albums" && genres.length > 1 && (
+    <div className="min-w-0 max-w-44">
+      <PagePicker
+        options={genres}
+        value={genreKept}
+        label={genre?.label ?? "Genre"}
+        listLabel="Genre"
+        chevron
+        lit={genre != null}
+        clearLabel="All genres"
+        onClear={() => pickGenre(null)}
+        attrs={{ "data-page-library-genre": genreKept ?? "" }}
+        listAttrs={{ "data-page-library-genres": "" }}
+        onChange={pickGenre}
+      />
+    </div>
+  );
 
   return (
     <div data-page-library className="relative flex h-full min-h-0 flex-col">
@@ -404,6 +455,7 @@ export function PageLibrary(): React.JSX.Element {
                 total={total}
               />
             </div>
+            {!upright && genrePill}
             {/* the target, the list's own (display/PageList): dimmed, keeping its place, while
                 nothing of the library's plays */}
             <button
@@ -447,6 +499,7 @@ export function PageLibrary(): React.JSX.Element {
             />
           </div>
         )}
+        {upright && genre && genrePill}
       </header>
       {/* over the albums it has; a first build, with none yet, is the reading line below, never
           "updating" over the line for no library */}
@@ -480,7 +533,7 @@ export function PageLibrary(): React.JSX.Element {
             // a new view or order starts at its own spot, measured afresh; a letter typed keeps the
             // grid and its cards' pictures, the scroller back at the top
             key={`${tab}|${shownSort}|${layout}`}
-            top={shownWords}
+            top={`${genreKept ?? ""}|${shownWords}`}
             tab={tab}
             lines={layout === "rows"}
             count={count}

@@ -15,7 +15,39 @@ import {
   tempoBandOf,
   tempoOptionsOf,
   whichCopy,
+  genreOptionsOf,
+  trackGenresOf,
 } from "./lensShared";
+
+describe("the genre facet", () => {
+  it("counts each item once a genre, its spellings one, named by the one most use", () => {
+    expect(
+      genreOptionsOf([["art rock", "Pop"], ["Art Rock"], ["art rock"], [], ["Hip-Hop", "hip hop"]]),
+    ).toEqual([
+      { value: "artrock", label: "Art rock", count: 3 },
+      { value: "hiphop", label: "Hip hop", count: 1 },
+      { value: "pop", label: "Pop", count: 1 },
+    ]);
+  });
+
+  it("gives an album's tracks its genres as MusicBrainz has them, and leaves the rest their own", () => {
+    const node = (id: string, key?: string): MediaNode =>
+      ({ id, serverUdn: "u", copy: key ? { key } : undefined }) as unknown as MediaNode;
+    const known = node("a1", "k1");
+    const tracks = { a1: [node("t1"), node("t2")], a2: [node("t3")] };
+    const got = trackGenresOf(
+      {
+        albums: [known, node("a2", "k2")],
+        tracksOf: (a) => tracks[a.id as "a1" | "a2"],
+      },
+      { k1: ["art rock"] },
+    );
+    expect([...got]).toEqual([
+      ["u|t1", ["art rock"]],
+      ["u|t2", ["art rock"]],
+    ]);
+  });
+});
 
 describe("the tempo facet", () => {
   it("puts a tempo in its twenty-bpm band, the ends open", () => {

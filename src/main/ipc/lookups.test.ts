@@ -216,6 +216,7 @@ const NO_SWITCH: Partial<Record<InvokeMethod, string>> = {
   creditArtist: "a credit of several names alone",
   streamingPlaces: "the searches with Liner notes off, its links with it on",
   soundsLike: "asks nothing",
+  libraryGenres: "asks nothing: what is kept",
   albumKinds: "asks nothing: what is kept",
   artistWorkedWith: "asks nothing: what is kept",
   artistAppearsOn: "asks nothing: the library's own",
