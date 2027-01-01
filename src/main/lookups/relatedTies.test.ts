@@ -8,8 +8,10 @@ describe("related artists against the library", () => {
   );
   const spelled = (name: string): string | null => library.get(plainKey(name)) ?? null;
   const ids: Record<string, string> = { "Glass Orchard": "id-1", "Low Harbour": "id-2" };
+  const byId = (mbid: string | null | undefined): string | null =>
+    Object.keys(ids).find((name) => ids[name] === mbid) ?? null;
   const said = (list: Array<{ name: string; mbid?: string | null }>): string[] =>
-    relatedTies(list, spelled, (name) => ids[name]).map(
+    relatedTies(list, spelled, byId, (name) => ids[name]).map(
       (t) => `${t.name}${t.inLibrary ? " library" : ""}${t.namesake ? " namesake" : ""}`,
     );
 
@@ -26,6 +28,12 @@ describe("related artists against the library", () => {
     expect(said([{ name: "Glass Orchard", mbid: null }])).toEqual(["Glass Orchard library"]);
     expect(said([{ name: "The Lanterns", mbid: "id-3" }])).toEqual(["The Lanterns library"]);
     expect(said([{ name: "Kestrel Bay", mbid: "id-4" }])).toEqual(["Kestrel Bay"]);
+  });
+
+  it("knows one by its id under a name the library doesn't have, or has for someone else", () => {
+    expect(said([{ name: "The Orchard", mbid: "id-1" }])).toEqual(["Glass Orchard library"]);
+    expect(said([{ name: "Low Harbour", mbid: "id-1" }])).toEqual(["Glass Orchard library"]);
+    expect(said([{ name: "The Orchard", mbid: null }])).toEqual(["The Orchard"]);
   });
 
   it("knows one MusicBrainz spells with a curly apostrophe, and names them as the library does", () => {

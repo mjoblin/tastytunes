@@ -164,6 +164,8 @@ export interface Listener {
   library: ReadonlySet<string>;
   /** The MusicBrainz artist the app already knows a name for, asking nothing. */
   knownId(name: string): string | null;
+  /** The library's name for the artist of a MusicBrainz id, whatever a release calls them. */
+  nameOf(id: string): string | null;
 }
 
 /** An artist's plays, by name: the library's and what came another way (AirPlay, casting, another
@@ -181,7 +183,11 @@ export function playsByArtist(events: readonly ListeningEvent[]): Map<string, nu
 /** The plays behind a release `by` takes in, or null where it isn't one of theirs. A credit's every
  *  artist counts, the one played most speaking for it. */
 function weightFor(row: ReleaseRow, by: "most" | "library", who: Listener): number | null {
-  const names = new Set([row.artist, ...(row.artistIds.length > 1 ? creditNames(row.artist) : [])]);
+  const names = new Set([
+    row.artist,
+    ...(row.artistIds.length > 1 ? creditNames(row.artist) : []),
+    ...row.artistIds.flatMap((id) => who.nameOf(id) ?? []),
+  ]);
   let most: number | null = null;
   for (const name of names) {
     const key = plainKey(name);
@@ -311,6 +317,8 @@ export interface NewReleasesDeps {
   events(): Promise<readonly ListeningEvent[]>;
   pools(): readonly MediaIndexPools[];
   knownId(name: string): string | null;
+  /** The library's name for the artist of a MusicBrainz id (lookups/libraryById). */
+  nameOf(id: string): string | null;
   /** Missing album art is on: a release the library lacks shows the Cover Art Archive's cover. */
   covers: boolean;
   /** How far back the ones already out reach; 30 days unsaid. */
@@ -347,6 +355,7 @@ export async function newReleases(
       // whoever an album is by: a server's list of artists also names every guest on a compilation
       library: new Set(pools.flatMap((p) => p.albums.map((a) => plainKey(a.artist)))),
       knownId: deps.knownId,
+      nameOf: deps.nameOf,
     };
     return shown(
       which,
@@ -371,7 +380,7 @@ export async function newReleases(
     return shown("popular", pickReleases(rows, weigh, now, from));
   };
   const shown = (which: ReleasesBy, picked: ReturnType<typeof pickReleases>): NewReleases => {
-    const all = withCopies(picked, pools, deps.covers);
+    const all = withCopies(picked, pools, deps);
     // by date in both, as the cards read: the newest out first, the soonest coming first (0.20.0; the
     // ones out had stood by their artist's plays, which read as no order at all)
     return {
@@ -405,7 +414,7 @@ export async function newReleases(
 export async function releasesOfArtist(
   name: string,
   id: string | null,
-  deps: Pick<NewReleasesDeps, "pools" | "covers" | "ask" | "now">,
+  deps: Pick<NewReleasesDeps, "pools" | "nameOf" | "covers" | "ask" | "now">,
 ): Promise<NewRelease[] | undefined> {
   const ask =
     deps.ask ?? ((url: string) => getJson("listenbrainz", url, undefined, LIST_TIMEOUT_MS));
@@ -425,7 +434,7 @@ export async function releasesOfArtist(
     spanStart("month", now),
   );
   // one artist's stand in pickReleases' own order: out before coming, the nearest day first
-  return withCopies(picked, deps.pools(), deps.covers).filter((r) => !(r.out && r.copy));
+  return withCopies(picked, deps.pools(), deps).filter((r) => !(r.out && r.copy));
 }
 
 /** Each release as shown, in the archive's own small size ("<release>/<number>-250.jpg"), or the
@@ -434,11 +443,15 @@ export async function releasesOfArtist(
 function withCopies(
   picked: ReturnType<typeof pickReleases>,
   pools: readonly MediaIndexPools[],
-  covers: boolean,
+  { covers, nameOf }: Pick<NewReleasesDeps, "covers" | "nameOf">,
 ): NewRelease[] {
+  // whose albums to look among: the library's own name for them, where a release has another
+  const owners = new Map(
+    picked.map((r) => [r, (r.artistIds.length === 1 && nameOf(r.artistIds[0])) || r.artist]),
+  );
   // each artist's copies found once, from their own albums: a year is several hundred releases, and
   // each looked for in the whole library held the window up
-  const wanted = new Set(picked.map((r) => plainKey(r.artist)));
+  const wanted = new Set([...owners.values()].map(plainKey));
   const theirs = new Map<string, MediaIndexPools[]>();
   for (const p of pools) {
     const byArtist = new Map<string, MediaIndexPools["albums"]>();
@@ -453,9 +466,10 @@ function withCopies(
       theirs.set(key, [...(theirs.get(key) ?? []), { ...p, albums }]);
   }
   return picked.map((r) => {
+    const owner = owners.get(r) ?? r.artist;
     const { byGroup, byTitle } = libraryCopies(
-      r.artist,
-      theirs.get(plainKey(r.artist)) ?? [],
+      owner,
+      theirs.get(plainKey(owner)) ?? [],
       matchedGroupOf,
     );
     const held =

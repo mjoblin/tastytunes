@@ -4,6 +4,7 @@ import {
   trackArtists,
   type ListeningEvent,
   type MediaIndexPools,
+  type MediaNode,
 } from "./model";
 import { editionless } from "./versionNotes";
 import { plainKey } from "@shared/keys";
@@ -41,8 +42,9 @@ export interface HeardTrack {
   where: string[];
   heard: number;
   lastAt: number;
-  /** The library holds this track (content identity). */
-  owned: boolean;
+  /** The library's own copy of this track (content identity), null without one: what its row's mark
+   *  says and what its click opens, so one never stands without the other. */
+  copy: MediaNode | null;
 }
 export interface HeardArtist {
   key: string;
@@ -207,7 +209,7 @@ export function heardElsewhere(
     album: string | null,
     place: string,
     at: number,
-    owned: () => boolean,
+    held: () => MediaNode | null,
   ): void => {
     const key = `${editionless(title)}|${plainKey(artist)}`;
     let t = tracks.get(key);
@@ -220,7 +222,7 @@ export function heardElsewhere(
         where: [],
         heard: 0,
         lastAt: 0,
-        owned: owned(),
+        copy: held(),
         places: new Tally(),
       };
       tracks.set(key, t);
@@ -237,7 +239,7 @@ export function heardElsewhere(
       const source = e.source ?? "Another source";
       sources.add(source);
       note(e.title, e.artist, e.album, source, e.at, () =>
-        inLibraryIndex(index, e.title ?? "", e.artist),
+        inLibraryIndex(index, e.title ?? "", e.artist, e.album),
       );
     } else if (e.kind === "radio-track" && e.title && radioTrackTitle(e) != null) {
       // a station's own line, recorded before it was known for one (shared/smoip radioTrackTitle),
@@ -253,8 +255,8 @@ export function heardElsewhere(
         e.at,
         () =>
           // a station that sends "Song - Artist" instead is matched the other way round
-          inLibraryIndex(index, song, artist) ||
-          (artist != null && inLibraryIndex(index, artist, song)),
+          inLibraryIndex(index, song, artist) ??
+          (artist != null ? inLibraryIndex(index, artist, song) : null),
       );
     }
   }
@@ -282,7 +284,7 @@ export function heardElsewhere(
       albums,
       credits,
       inLibrary: albums > 0 || credits > 0,
-      ownedTracks: list.filter((t) => t.owned).length,
+      ownedTracks: list.filter((t) => t.copy != null).length,
     };
   });
 

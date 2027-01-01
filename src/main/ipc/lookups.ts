@@ -98,6 +98,7 @@ import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
 import { artistByAlbums } from "../lookups/libraryArtist";
+import { libraryById } from "../lookups/libraryById";
 import { relatedTies } from "../lookups/relatedTies";
 import { appearsOn } from "../media/appearsOn";
 import { setNotesReport } from "../lookups/lookupReport";
@@ -460,15 +461,12 @@ export function registerLookupsIpc(): void {
       refs.flatMap((r) =>
         r.name ? [{ name: r.name, qid: r.id, mbid: null as string | null }] : [],
       );
-    const influences = relatedTies(named(info.wikidataFacts?.influences ?? []), libraryName);
-    const following = relatedTies(named(followers), libraryName);
+    const influences = ties(named(info.wikidataFacts?.influences ?? []));
+    const following = ties(named(followers));
     const shown = [...influences.slice(0, TIES_SHOWN), ...following.slice(0, TIES_SHOWN)];
     const who = await peopleOf(shown.map((t) => t.qid));
     const dressed = (list: typeof influences) =>
-      relatedTies(
-        list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t)),
-        libraryName,
-      );
+      ties(list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t)));
     return { influences: dressed(influences), followers: dressed(following) };
   });
   // WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4, lookups/artistInfo creditArtist): the Artist
@@ -505,6 +503,7 @@ export function registerLookupsIpc(): void {
     if (typeof name !== "string" || !name.trim() || !s.artistInfo || !s.newReleases) return null;
     const theirs = await releasesOfArtist(name, await artistIdFor(name, mbid), {
       pools: () => mediaIndex.pools(),
+      nameOf: libraryById(mediaIndex.pools()),
       covers: s.albumArtLookup,
     });
     return theirs ?? null;
@@ -776,6 +775,7 @@ function askReleases(
         s.listeningRecord && s.showListeningHistory ? (await listeningRecord.readAll()).events : [],
       pools: () => mediaIndex.pools(),
       knownId: (name) => knownArtistId(libraryName(name) ?? name),
+      nameOf: libraryById(mediaIndex.pools()),
       covers: s.albumArtLookup,
       span: RELEASES_SPANS.find((x) => x === span),
     }),
@@ -787,13 +787,17 @@ function askReleases(
 const libraryName = (name: string): string | null =>
   libraryArtist(mediaIndex.pools(), name)?.name ?? null;
 
+/** Related artists against the library as it stands, by name and by MusicBrainz id. */
+const ties = <T extends { name: string; mbid?: string | null }>(list: readonly T[]) =>
+  relatedTies(list, libraryName, libraryById(mediaIndex.pools()));
+
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
  *  ones a section opens to given a picture (Wikidata asked fifty at a time). */
 async function pictured<T extends { name: string; mbid: string }>(
   list: readonly T[],
   shown = TIES_SHOWN,
 ): Promise<Array<T & { inLibrary: boolean; image?: string | null }>> {
-  const ordered = relatedTies(list, libraryName);
+  const ordered = ties(list);
   const pictures = await picturesByMbid(ordered.slice(0, shown).map((t) => t.mbid));
   return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
 }

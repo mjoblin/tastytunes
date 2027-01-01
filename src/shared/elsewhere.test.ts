@@ -128,6 +128,41 @@ describe("what was heard elsewhere", () => {
     expect(by("Unknown artist")).toMatchObject({ heard: 1, inLibrary: false });
   });
 
+  it("has the copy its mark speaks of, which its row opens, or neither", () => {
+    const pools = library(
+      [],
+      [
+        node({ id: "duo", title: "Two Lamps", artist: "Band", album: "Record" }),
+        node({ id: "far", title: "Is It Far?", artist: "Band", album: "Record" }),
+        node({ id: "slow", title: "Slow Road", artist: "Band", album: "Record" }),
+        node({ id: "slow2", title: "Slow Road (Remastered)", artist: "Band", album: "The Best" }),
+      ],
+    );
+    const got = heardElsewhere(
+      [
+        // a guest the library's copy doesn't credit, a stop its title has, another album's cut
+        external("Two Lamps", 1, { artist: "Band & Guest" }),
+        external("Is It Far", 2),
+        external("Slow Road", 3, { album: "The Best" }),
+        // a station that names the song first
+        radio("Two Lamps - Band", 4),
+        // another recording than the one there
+        external("Two Lamps (Spanish Version)", 5),
+      ],
+      pools,
+    );
+    const copies = Object.fromEntries(
+      got.artists.flatMap((a) => a.tracks.map((t) => [`${t.title} / ${t.artist}`, t.copy?.id])),
+    );
+    expect(copies).toEqual({
+      "Two Lamps / Band & Guest": "duo",
+      "Is It Far / Band": "far",
+      "Slow Road / Band": "slow2",
+      "Band / Two Lamps": "duo",
+      "Two Lamps (Spanish Version) / Band": undefined,
+    });
+  });
+
   it("is listed by how much, then how lately", () => {
     const rows = [
       { heard: 1, lastAt: 9 },
