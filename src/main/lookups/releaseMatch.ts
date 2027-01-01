@@ -1,6 +1,7 @@
 import { nameKey } from "@shared/keys";
 import { plainTitle } from "@shared/songNotes";
 import type { FileTags } from "./fileTags";
+import type { MbCredit } from "./leadCredit";
 
 /**
  * WHICH RELEASE A COPY IS (0.18.0, Liner Notes step 1), the pure part: what to ask MusicBrainz, in
@@ -31,6 +32,8 @@ export interface MbReleaseTrack {
   title?: string;
   /** In milliseconds. */
   length?: number | null;
+  /** Whose the track is, as this release credits it. */
+  "artist-credit"?: MbCredit[];
   recording?: {
     id: string;
     title?: string;
@@ -52,7 +55,11 @@ export interface MbReleaseAnswer {
   ttRead?: number;
   title?: string;
   /** Whose release it is: each artist, and the name it credits them under. */
-  "artist-credit"?: Array<{ name?: string; artist?: { id?: string; name?: string } }>;
+  "artist-credit"?: Array<{
+    name?: string;
+    joinphrase?: string;
+    artist?: { id?: string; name?: string };
+  }>;
   status?: string | null;
   date?: string | null;
   country?: string | null;

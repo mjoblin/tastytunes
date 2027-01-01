@@ -18,6 +18,10 @@ export const SHEET_HEAD_TOP = "pt-4";
  *  toolbars stack theirs closer, Chrome's GAP_BETWEEN). */
 export const SHEET_HEAD_GAP = "gap-3";
 
+/** A round button of a head on the page (the Library's and the list's target, and rows or cards). */
+export const SHEET_HEAD_DISC =
+  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100";
+
 /** The column a screen over the page reads in (Liner Notes, Radio, Search): 820px at most, centered, the
  *  screens' one margin at the left at least (the way back hangs in it) and 2rem at the right. A
  *  phone's is narrower (styles.css). */

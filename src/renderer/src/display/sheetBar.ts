@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import type { DisplayControlState } from "@shared/displayControl";
+import { useControl } from "./control";
+import { useLocked, useSheetBarSetting } from "./controlSettings";
+import { useQuery } from "./upright";
 
 /**
  * THE CONTROLS ALONG THE FOOT OF THE SCREENS OVER THE PAGE (0.18.0): a bar docked under Liner Notes,
@@ -21,6 +24,29 @@ export function barShows(at: {
 }): boolean {
   return at.room && at.on && !at.locked && (at.state === "allowed" || at.state === "ask");
 }
+
+/** Whether the bar shows on this screen now: the bar's own question, and that of what stands beside
+ *  a screen's close where there is none (PageSheetQueue). */
+export function useBarShows(): boolean {
+  const { state } = useControl();
+  const [locked] = useLocked();
+  const [on] = useSheetBarSetting();
+  const room = useBarRoom();
+  return barShows({ room, on, locked, state });
+}
+
+/** Whether the bar has its place on this screen, whatever the app lets it do: where the list is a
+ *  screen like the others, the bar under it (PageListScreen), and not a panel. */
+export function useBarPlace(): boolean {
+  const [locked] = useLocked();
+  const [on] = useSheetBarSetting();
+  const room = useBarRoom();
+  return barShows({ room, on, locked, state: "allowed" });
+}
+
+/** Whether the bar is wide enough for shuffle and repeat (PageModeDisc's own width for it), so the
+ *  list over it leaves them to it. */
+export const useBarModes = (): boolean => useQuery("(min-width: 1000px)");
 
 /** Whether this screen has the room for the bar, heard as it turns or resizes. */
 export function useBarRoom(): boolean {

@@ -15,6 +15,7 @@ vi.mock("electron", async () => {
   const app = {
     getPath: () => userData,
     getVersion: () => "0.0.0",
+    getLocale: () => "en-US",
     isPackaged: false,
     on: () => app,
     once: () => app,

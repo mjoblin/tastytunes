@@ -7,7 +7,7 @@ export const UPRIGHT = "(max-width: 520px) and (orientation: portrait)";
 const PHONE = "(max-width: 520px), (orientation: landscape) and (max-height: 500px)";
 
 /** Whether the page matches a media query, as it turns. */
-const useQuery = (query: string): boolean =>
+export const useQuery = (query: string): boolean =>
   useSyncExternalStore(
     (l) => {
       const q = window.matchMedia(query);

@@ -31,24 +31,39 @@ const TWO_COLUMNS_MIN = 720;
  * they are opened with room for them, and beside a playing track's a thin gold line that has come as
  * far as the song has.
  */
-export function TrackLyrics({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
+export function TrackLyrics({
+  subject,
+  after,
+}: {
+  subject: LinerSubject;
+  /** What follows them, at their foot (TrackSteps TrackAfter); shown where there are lyrics. */
+  after?: React.ReactNode;
+}): React.JSX.Element | null {
   const lyricsOn = useStore((s) => s.settings.lyrics);
   if (!lyricsOn || subject.isRadio) return null;
-  if (subject.playing) return <Following />;
+  if (subject.playing) return <Following after={after} />;
   const { artist, title, album } = subject;
-  return artist ? <Standing key={trackNames({ artist, title, album })} subject={subject} /> : null;
+  return artist ? (
+    <Standing key={trackNames({ artist, title, album })} subject={subject} after={after} />
+  ) : null;
 }
 
 /** The playing track's. */
-function Following(): React.JSX.Element | null {
+function Following({ after }: { after: React.ReactNode }): React.JSX.Element | null {
   const { status, result, synced, currentIndex } = useLyrics();
   if (status === "loading") return <OnTheirWay />;
   if (status !== "ready" || !result) return null;
-  return <Lyrics result={result} synced={synced} sung={currentIndex} live />;
+  return <Lyrics result={result} synced={synced} sung={currentIndex} live after={after} />;
 }
 
 /** A track's that isn't playing. */
-function Standing({ subject }: { subject: LinerSubject }): React.JSX.Element | null {
+function Standing({
+  subject,
+  after,
+}: {
+  subject: LinerSubject;
+  after: React.ReactNode;
+}): React.JSX.Element | null {
   const { title, album, duration } = subject;
   const { status, result, synced } = useTrackLyrics({
     artist: subject.artist ?? "",
@@ -58,7 +73,7 @@ function Standing({ subject }: { subject: LinerSubject }): React.JSX.Element | n
   });
   if (status === "loading") return <OnTheirWay />;
   if (status !== "ready" || !result) return null;
-  return <Lyrics result={result} synced={synced} sung={-1} live={false} />;
+  return <Lyrics result={result} synced={synced} sung={-1} live={false} after={after} />;
 }
 
 /** Their place while they are asked for, as tall as they stand folded, so the credits under them
@@ -92,6 +107,7 @@ function Lyrics({
   synced,
   sung,
   live,
+  after,
 }: {
   result: LyricsResult;
   synced: SyncedLine[] | null;
@@ -99,6 +115,7 @@ function Lyrics({
   sung: number;
   /** The track plays: its lines are places to jump to. */
   live: boolean;
+  after: React.ReactNode;
 }): React.JSX.Element | null {
   const reduced = useMotionPreference(useStore((s) => s.settings.motion));
   const open = useStore((s) => s.settings.linerLyricsOpen);
@@ -225,17 +242,22 @@ function Lyrics({
           )}
         </div>
       </div>
-      {folds && (
-        <MoreLine
-          open={open}
-          onToggle={() => {
-            closing.current = open;
-            void saveSettings({ linerLyricsOpen: !open });
-          }}
-          more={SHOW_ALL}
-          data-lyrics-more
-        />
-      )}
+      <div className="flex items-center gap-6 empty:hidden">
+        {folds && (
+          <div className="flex shrink-0">
+            <MoreLine
+              open={open}
+              onToggle={() => {
+                closing.current = open;
+                void saveSettings({ linerLyricsOpen: !open });
+              }}
+              more={SHOW_ALL}
+              data-lyrics-more
+            />
+          </div>
+        )}
+        {after}
+      </div>
     </section>
   );
 }

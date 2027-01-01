@@ -49,7 +49,7 @@ export function LeavingCard(): React.JSX.Element | null {
       className="w-80 p-4"
     >
       {url && (
-        <div data-page-leaving={host}>
+        <div data-page-card data-page-leaving={host}>
           <div className="text-[14px] text-ink leading-snug">Open {host}?</div>
           <div className="mt-1 text-[12.5px] text-dim leading-snug">
             It opens in a new browser tab, outside TastyTunes.

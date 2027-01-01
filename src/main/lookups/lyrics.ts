@@ -14,14 +14,12 @@ import { askService } from "./askService";
 import { DiskCache } from "./diskCache";
 import { filedTitle } from "@shared/versionNotes";
 import { songVerdict, type SongVerdict } from "./lyricsMatch";
+import { borrowedTimes, endsEarly, SYNC_TOLERANCE_SECS } from "./lyricsTiming";
 import { standingIn } from "./missLife";
 
 // TASTYTUNES_LYRICS_URL lets test harnesses point lookups at a local server.
 const BASE = process.env["TASTYTUNES_LYRICS_URL"] ?? "https://lrclib.net/api";
 const CACHE_MAX = 500;
-// Search fallback: a duration this far off is a different recording — its
-// synced timestamps would drift, so keep only the plain text.
-const SYNC_TOLERANCE_SECS = 10;
 
 // Generation 2: v1 predates the plain-only-/get synced upgrade below, so its
 // entries can hold plain-only results for tracks whose synced record was one
@@ -29,7 +27,8 @@ const SYNC_TOLERANCE_SECS = 10;
 // until LRU turnover (the v1 file goes with the other retired ones, retiredFiles).
 // Its version 2 (0.20.0): the ones before can hold another song's words, taken from the search by
 // their length alone, and nothing in them says which. Each is asked for again when its song plays.
-const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX, 2);
+// Version 3 (0.20.0): the ones before can hold another recording's line times (lyricsTiming).
+const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX, 3);
 // One request per track at a time: the lyric line, the panel, display mode and a scene's feed
 // each ask for the playing track, and each retries a failure, so they share one answer.
 const asking = new Map<string, Promise<LyricsResult | null | "unreachable">>();
@@ -117,16 +116,19 @@ async function lookUp(
   // the record swaps wholesale (its plain + timestamps come from the same
   // edit; never mix lines from one record with timing from another).
   const wantUpgrade = rec != null && !rec.syncedLyrics && !rec.instrumental;
-  let upgradeIncomplete = false;
+  // whether the search that would better an exact answer, or check its times, never answered
+  let searchFailed = false;
+  const search = (title: string): ReturnType<typeof getJson> => {
+    const asked = new URLSearchParams({ artist_name: q.artist, track_name: title });
+    return getJson(`${BASE}/search?${asked.toString()}`);
+  };
+  // the search matches words, so its list holds other songs too: only the song asked for
+  // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
+  const verdict = (c: ApiRecord): SongVerdict =>
+    songVerdict(q, { title: c.trackName, artist: c.artistName });
+  /** The song's records, once a search has been made for them. */
+  let records: ApiRecord[] | null = null;
   if (!rec || wantUpgrade) {
-    const search = (title: string): ReturnType<typeof getJson> => {
-      const asked = new URLSearchParams({ artist_name: q.artist, track_name: title });
-      return getJson(`${BASE}/search?${asked.toString()}`);
-    };
-    // the search matches words, so its list holds other songs too: only the song asked for
-    // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
-    const verdict = (c: ApiRecord): SongVerdict =>
-      songVerdict(q, { title: c.trackName, artist: c.artistName });
     let listGot = await search(q.title);
     // every word has to be there, so a title with a remaster's note can find nothing for a song
     // that is on record by its name alone
@@ -140,10 +142,11 @@ async function lookUp(
       listGot = await search(filed);
     if (listGot.kind !== "ok") {
       // search has no 404 shape — anything non-ok is a failure to ask
-      if (rec) upgradeIncomplete = true;
+      if (rec) searchFailed = true;
       else definitive = false;
     } else {
       const list = listGot.body as ApiRecord[];
+      records = list;
       const named = (as: "same" | "perhaps"): ApiRecord[] => list.filter((c) => verdict(c) === as);
       const delta = (c: ApiRecord): number =>
         q.duration == null ? 0 : Math.abs((c.duration ?? Infinity) - q.duration);
@@ -172,16 +175,27 @@ async function lookUp(
     }
   }
 
+  // The times it came with can be another recording's (lyricsTiming), an exact answer's too: one
+  // whose track plays on long after its last line is searched for, unless it was already.
+  if (rec?.syncedLyrics && syncTrusted && endsEarly(rec.syncedLyrics, q.duration)) {
+    if (!records) {
+      const listGot = await search(q.title);
+      if (listGot.kind === "ok") records = listGot.body as ApiRecord[];
+      else searchFailed = true;
+    }
+    const song = (records ?? []).filter((c) => verdict(c) != null);
+    if (borrowedTimes(rec.syncedLyrics, q.duration, song)) syncTrusted = false;
+  }
+
   if (rec) {
     result = {
       plain: rec.plainLyrics ?? null,
       synced: syncTrusted ? (rec.syncedLyrics ?? null) : null,
       instrumental: !!rec.instrumental,
     };
-    // a found record is an answer — unless the upgrade check never really
-    // ran, in which case the next request should get to retry it
-    if (!upgradeIncomplete) definitive = true;
-    else definitive = false;
+    // a found record is an answer — unless the search that would better or
+    // check it never really ran, in which case the next request gets to retry it
+    definitive = !searchFailed;
   }
 
   if (definitive) cache.set(key, result);

@@ -24,7 +24,11 @@ import type { QueueListItem, RepeatMode, ZoneNowPlaying, ZonePlayState } from ".
  *   the end of the track, the action and the fade the app's own settings).
  * - AND THE HEART (0.20.0): what plays, or an album or a track of the library, made a favorite of the
  *   app's or taken off its favorites, from any screen allowed to control.
- *   Nothing else is reachable: no level, no queue, preset or playlist edits, no settings.
+ * - THE QUEUE, BUILT FROM THE COUCH (0.20.0): a track of the library added to its end, one of its
+ *   tracks taken out (a swipe and a tap, so never by a missed one) or moved by its grip, and the whole
+ *   of it kept as one of the app's playlists. And one of those deleted, by a swipe, a tap and the
+ *   answer to a question. Nothing else is reachable: no level, no preset's edits, nothing in a
+ *   playlist's own tracks or name, no settings.
  * - Each screen is told where it stands (DisplayControl), over its own line of the live channel,
  *   so it draws only what it may do.
  */
@@ -50,10 +54,17 @@ export const DISPLAY_VERBS = [
   "favorite",
   "unfavorite",
   "playQueue",
+  "removeQueue",
+  "moveQueue",
+  "saveQueue",
   "playPreset",
   "playPlaylist",
   "stopPlaylist",
+  "deletePlaylist",
   "playAlbum",
+  "playTrack",
+  "queueAlbum",
+  "queueTrack",
   "playFavorite",
   "playStation",
   "switchSource",
@@ -74,42 +85,45 @@ export const VOLUME_COUNT_MAX = 10;
 
 /** What a verb carries, past the route's checks: `id`, the queue row or the preset (a whole
  *  number); `secs`, where a seek goes; `playlist`, the playlist's own id; `minutes`, the sleep
- *  timer's length; `album`, the album to play (playAlbum); `favorite`, a favorite's own key
- *  (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
+ *  timer's length; `album`, the album to play or to add to the queue (playAlbum, queueAlbum);
+ *  `track`, the track (playTrack, queueTrack); `favorite`, a favorite's own key (playFavorite); `station`, a station's id in the directory (playStation); `source`, an input's
  *  id (switchSource); `heart`, what is made a favorite or taken off them (favorite, unfavorite);
  *  `count`, how many steps a volumeUp or volumeDown takes (1 to VOLUME_COUNT_MAX, 1 when not
- *  said). */
+ *  said); `beside` and `below`, the queue's row a moved one was let go next to and on which side of
+ *  it (moveQueue); `playlistName`, what the queue's playlist is called (saveQueue). */
 export interface DisplayVerbArgs {
   id?: number;
   count?: number;
   secs?: number;
   playlist?: string;
   minutes?: SleepChoice;
-  album?: DisplayAlbumAsk;
+  album?: DisplayLibraryAsk;
+  track?: DisplayLibraryAsk;
   favorite?: string;
   /** A station of the directory by its id there (playStation). */
   station?: string;
   /** An input by the streamer's id for it (switchSource). */
   source?: string;
   heart?: DisplayHeartAsk;
+  beside?: number;
+  below?: boolean;
+  playlistName?: string;
 }
 
 /** What a screen's heart is for: what plays, by the key its line gave it (DisplayControl heart), so
  *  a tap made as the track changes never lands on the next one; or an album or a track of the
  *  library, by its server and its index id. */
 export type DisplayHeartAsk =
-  { playing: string } | { kind: "album" | "track"; server: string; id: string };
+  { playing: string } | ({ kind: "album" | "track" } & DisplayLibraryAsk);
 
 /** A library copy's key among a screen's hearts (the display server's hearts line). */
 export const libraryHeartKey = (server: string, id: string): string => `${server}|${id}`;
 
-/** An album a screen asks to play: its library server and its index id, as the Liner Notes screen
- *  holds it, and `from`, the track to start at by its place on the album (1 the first), else the
- *  album from its start. Main plays only an album its index knows. */
-export interface DisplayAlbumAsk {
+/** An album or a track of the library as a screen names it: its server and its index id, as the
+ *  Liner Notes screen holds it. Main acts only on one its index knows. */
+export interface DisplayLibraryAsk {
   server: string;
   id: string;
-  from?: number;
 }
 
 /** Plain text of a sane length: something in it, no line break or other control character. */
@@ -119,27 +133,21 @@ const isPlain = (v: unknown, max: number): v is string =>
   v.length <= max &&
   ![...v].some((c) => c.charCodeAt(0) < 32);
 
-/** An album ask as a screen may send it: a server and an id of plain text of a sane length, and a
- *  place a whole number from 1. */
-export const isAlbumAsk = (v: unknown): v is DisplayAlbumAsk => {
-  if (typeof v !== "object" || v == null) return false;
-  const a = v as Record<string, unknown>;
-  return (
-    isPlain(a.server, 256) &&
-    isPlain(a.id, 1024) &&
-    (a.from === undefined ||
-      (typeof a.from === "number" && Number.isSafeInteger(a.from) && a.from >= 1 && a.from <= 999))
-  );
-};
+/** An album or a track out of a page's post, a server and an id of plain text of a sane length and
+ *  nothing else of it, or null for anything else. */
+export function libraryAsk(v: unknown): DisplayLibraryAsk | null {
+  if (typeof v !== "object" || v == null) return null;
+  const { server, id } = v as Record<string, unknown>;
+  return isPlain(server, 256) && isPlain(id, 1024) ? { server, id } : null;
+}
 
 /** What a heart is for out of a page's post, only its own fields, or null for anything else. */
 export function heartAsk(v: unknown): DisplayHeartAsk | null {
   if (typeof v !== "object" || v == null) return null;
-  const { playing, kind, server, id } = v as Record<string, unknown>;
+  const { playing, kind } = v as Record<string, unknown>;
   if (isPlain(playing, 2048)) return { playing };
-  return (kind === "album" || kind === "track") && isPlain(server, 256) && isPlain(id, 1024)
-    ? { kind, server, id }
-    : null;
+  const of = libraryAsk(v);
+  return of && (kind === "album" || kind === "track") ? { kind, ...of } : null;
 }
 
 /** A sleep timer's length as a screen may ask for it: one of the window's (SLEEP_DURATIONS), in
@@ -163,6 +171,12 @@ export const isStationId = (v: unknown): v is string =>
 export const isPlaylistId = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9A-Za-z-]{1,64}$/.test(v);
 
+/** The longest name a screen may give a playlist: its field takes no more. */
+export const PLAYLIST_NAME_MAX = 200;
+/** A playlist's name as a screen may send it: plain text with something in it. */
+const isPlaylistName = (v: unknown): v is string =>
+  isPlain(v, PLAYLIST_NAME_MAX) && v.trim() !== "";
+
 /** An input's id as a screen may send it: the streamer's own word (MEDIA_PLAYER, TV), plain text of
  *  a sane length. Main switches only to an input the streamer offers. */
 export const isSourceId = (v: unknown): v is string => isPlain(v, 64);
@@ -185,8 +199,8 @@ export interface DisplayVerbRule {
 
 const nothing = (): DisplayVerbArgs => ({});
 /** A queue row or a preset, by its id: a whole number. */
-const row = ({ id }: VerbBody): DisplayVerbArgs | null =>
-  typeof id === "number" && Number.isSafeInteger(id) ? { id } : null;
+const isRow = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
+const row = ({ id }: VerbBody): DisplayVerbArgs | null => (isRow(id) ? { id } : null);
 /** A turn of the ring's steps, one when not said. */
 const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
   typeof count === "number" &&
@@ -198,6 +212,11 @@ const steps = ({ count = 1 }: VerbBody): DisplayVerbArgs | null =>
 
 const steering: DisplayVerbRule = { takes: nothing, rate: "control", needs: null };
 const starting: DisplayVerbRule = { takes: nothing, rate: "control", needs: "presets" };
+/** One of the app's playlists, by its own id. */
+const listed: DisplayVerbRule = {
+  ...starting,
+  takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null),
+};
 const volume: DisplayVerbRule = { takes: steps, rate: "volume", needs: "volume" };
 /** Made a favorite or taken off them, never a toggle, so a screen a moment behind can't do the
  *  other. No switch past Playback controls: it neither starts music nor changes the volume. */
@@ -206,6 +225,23 @@ const hearting: DisplayVerbRule = {
   takes: ({ heart }) => {
     const ask = heartAsk(heart);
     return ask && { heart: ask };
+  },
+};
+
+/** An album or a track of the library, played or added to the queue: adding wakes the streamer as
+ *  playing does. */
+const albumed: DisplayVerbRule = {
+  ...starting,
+  takes: ({ album }) => {
+    const of = libraryAsk(album);
+    return of && { album: of };
+  },
+};
+const tracked: DisplayVerbRule = {
+  ...starting,
+  takes: ({ track }) => {
+    const of = libraryAsk(track);
+    return of && { track: of };
   },
 };
 
@@ -235,16 +271,27 @@ export const DISPLAY_VERB_RULES: Record<DisplayVerb, DisplayVerbRule> = {
   favorite: hearting,
   unfavorite: hearting,
   playQueue: { ...steering, takes: row },
-  playPreset: { ...starting, takes: row },
-  playPlaylist: { ...starting, takes: ({ id }) => (isPlaylistId(id) ? { playlist: id } : null) },
-  stopPlaylist: starting,
-  playAlbum: {
-    ...starting,
-    takes: ({ album }) =>
-      isAlbumAsk(album)
-        ? { album: { server: album.server, id: album.id, from: album.from } }
-        : null,
+  removeQueue: { ...steering, takes: row },
+  // by its neighbor, never a place in the count: a screen has a part of a long queue, a moment late
+  moveQueue: {
+    ...steering,
+    takes: ({ id, beside, below }) =>
+      isRow(id) && isRow(beside) && typeof below === "boolean" ? { id, beside, below } : null,
   },
+  // the app's playlists are what it adds to, so it is with the switch that shows them
+  saveQueue: {
+    ...starting,
+    takes: ({ playlistName }) => (isPlaylistName(playlistName) ? { playlistName } : null),
+  },
+  playPreset: { ...starting, takes: row },
+  playPlaylist: listed,
+  stopPlaylist: starting,
+  // with the switch that shows them, whose words in Settings say it
+  deletePlaylist: listed,
+  playAlbum: albumed,
+  playTrack: tracked,
+  queueAlbum: albumed,
+  queueTrack: tracked,
   playFavorite: {
     ...starting,
     takes: ({ favorite }) => (isFavoriteKey(favorite) ? { favorite } : null),
@@ -316,7 +363,8 @@ export interface DisplayControl {
   /** The streamer's inputs (0.20.0), under the same switch, while it is on and has more than one to
    *  choose from; null otherwise. Absent from a line before them. */
   sources?: DisplaySourceRow[] | null;
-  /** An album may be played from the Liner Notes Album tab (playAlbum): under the same switch,
+  /** An album, or a track, may be played from Liner Notes (playAlbum, playTrack), either added to the
+   *  queue there (queueAlbum, queueTrack) and the queue kept as a playlist (saveQueue): under the same switch,
    *  while the app is connected (a play wakes the streamer, as the window's does); absent or false
    *  otherwise. */
   albums?: boolean;
@@ -368,9 +416,9 @@ export interface DisplayPresetRow {
   dead: boolean;
 }
 
-/** One of the app's playlists as a screen sees it: view and select, nothing edited. */
+/** One of the app's playlists as a screen sees it: played or deleted, nothing in it edited. */
 export interface DisplayPlaylistRow {
-  /** Its id: the only thing a screen sends back (playPlaylist). */
+  /** Its id: the only thing a screen sends back (playPlaylist, deletePlaylist). */
   id: string;
   name: string;
   /** Its first picture (the menu bar panel's row), by the display server's id on the wire. */
@@ -551,10 +599,13 @@ export function powerVerb(
 
 /** What the route answers: done, or why not. */
 export type DisplayControlAnswer =
-  | { done: true }
+  /** `saved`: the name of the playlist the queue was kept as (saveQueue). */
+  | { done: true; saved?: string }
   | { refused: DisplayControlState | "busy" | "nothing" | "volume" | "presets" }
   /** An album whose media server is off the network, and the library's name to say it with. */
-  | { refused: "away"; library: string };
+  | { refused: "away"; library: string }
+  /** No room for another playlist, or in one, and the app's sentence for it (saveQueue). */
+  | { refused: "full"; why: string };
 
 /** A screen as Settings lists it, and as the app asks about it. */
 export interface DisplayScreen {

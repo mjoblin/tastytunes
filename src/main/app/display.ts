@@ -24,7 +24,7 @@ import type { DisplayStatus, StreamerCommand } from "@shared/ipc";
 import {
   FACT_SEP,
   favoriteIsPlaying,
-  albumStart,
+  playlistFullSentence,
   favoriteKey,
   playlistsInOrder,
   playlistTotalSecs,
@@ -33,6 +33,7 @@ import {
   queuedFavorite,
   type AppSettings,
   type Favorite,
+  type FavoriteAct,
   type FavoriteMedia,
   type RadioStation,
   playKey,
@@ -72,9 +73,11 @@ import {
 import { readKeptArt } from "../lookups/keptArt";
 import type { EntryLike } from "@shared/playingEntry";
 import { performerFor, performerForSaved, trackIndexFor } from "@shared/queuePerformer";
+import { queueAsPlaylist } from "@shared/queuePlaylist";
 import { playlistFaces, presetArtKey } from "@shared/savedFaces";
 import { volumeCeiling } from "@shared/volumeCeiling";
 import { connectedHost, deviceManager, streamerPlayer } from "./runtime";
+import { placesBeside } from "../device/queuePlaces";
 import { awayLibrary, poolsKept } from "../media/mediaIndex";
 import { pageLibrary } from "../media/pageLibrary";
 import { PAGE_READS_STATIONS, isLibraryRead } from "@shared/pageReads";
@@ -333,16 +336,80 @@ async function playFavoriteHere(fav: Favorite): Promise<void> {
     });
     return;
   }
-  if (fav.kind === "track") {
-    const there = inQueue(fav);
-    if (there?.id != null) {
-      deviceManager.fire({ type: "playQueueId", queueId: there.id });
-      return;
-    }
+  await playMediaHere(fav);
+}
+
+/** An album or a track by what a favorite of it holds: a track the queue has already is gone to,
+ *  never added a second time, and else goes in after the one playing and starts, the rest kept. */
+async function playMediaHere(fav: FavoriteMedia): Promise<void> {
+  const there = fav.kind === "track" ? inQueue(fav) : null;
+  if (there?.id != null) {
+    deviceManager.fire({ type: "playQueueId", queueId: there.id });
+    return;
   }
-  const got = await actOnFavorite(streamerPlayer(), fav, { kind: "play" });
+  await actHere(fav, { kind: "play" });
+}
+
+/** The same, added to the end of the queue, whether or not the queue has it already: asked for twice
+ *  it is there twice, as the window's Add to end of queue has it. A large album's ask is taken as no
+ *  (playAlbumHere). */
+const queueMediaHere = (fav: FavoriteMedia): Promise<void> =>
+  actHere(fav, { kind: "queue", action: "APPEND" });
+
+async function actHere(fav: FavoriteMedia, act: FavoriteAct): Promise<void> {
+  const got = await actOnFavorite(streamerPlayer(), fav, act);
   if (got.result === "missing" || got.result === "no-server")
     throw new Error("not found on any media server");
+}
+
+/** The moves screens asked for, sent one after another: each one's places are as the one before it left
+ *  them (device/queuePlaces). */
+let moving: Promise<unknown> = Promise.resolve();
+
+/** A track of the queue moved next to another, the one move to the streamer the window's drag sends. */
+function moveQueueHere(
+  name: string,
+  id: number | undefined,
+  beside: number | undefined,
+  below: boolean,
+): DisplayControlAnswer {
+  const { queue } = deviceManager.streamerNow;
+  const title = queue?.items?.find((it) => it.id === id)?.metadata?.title ?? `queue row ${id}`;
+  const places =
+    id == null || beside == null || deviceManager.connectionNow.phase !== "connected"
+      ? null
+      : placesBeside(queue, id, beside, below);
+  const does = !places
+    ? "nothing to do"
+    : places.from === places.to
+      ? "there already"
+      : `queueMove ${places.from} to ${places.to}`;
+  log(`move ${title} in the queue from ${name}: ${does}`);
+  if (id == null || !places) return { refused: "nothing" };
+  if (places.from !== places.to)
+    moving = moving
+      .then(() => deviceManager.command({ type: "queueMove", id, ...places }))
+      .catch((e: unknown) => log(`move ${title} from ${name} stopped: ${errorMessage(e)}`));
+  return { done: true };
+}
+
+/** The queue kept as one of the app's playlists by the name given there, its stored name (a second of
+ *  one name gets a number) the answer. */
+function saveQueueHere(name: string, playlistName: string): DisplayControlAnswer {
+  const items = queueAsPlaylist(deviceManager.streamerNow.queue?.items ?? []);
+  if (items.length === 0) {
+    log(`save the queue from ${name}: nothing to do`);
+    return { refused: "nothing" };
+  }
+  try {
+    const saved = deviceManager.collections.playlistCreate(playlistName, items).name;
+    log(`save the queue from ${name}: ${items.length} tracks as ${saved}`);
+    return { done: true, saved };
+  } catch (e) {
+    log(`save the queue from ${name} stopped: ${errorMessage(e)}`);
+    const why = playlistFullSentence(e);
+    return why ? { refused: "full", why } : { refused: "nothing" };
+  }
 }
 
 /** The heart of what plays, by the window's own rule (shared/playingHeart), or null where there is
@@ -546,18 +613,10 @@ function sayVolume(screen: string, name: string, delta: number): void {
   volumeSaid.set(screen, said);
 }
 
-/**
- * An album of the library played from a screen, as the window plays one (media/albumPlay): from the
- * track at `from` on it or from its first; a large album's ask taken as no (a screen has nothing to
- * confirm it with).
- */
-async function playAlbumHere(udn: string, id: string, from: number | undefined): Promise<void> {
-  const played = await playAlbum(streamerPlayer(), udn, id, {
-    pick:
-      from == null
-        ? undefined
-        : (tracks) => albumStart(tracks, { place: from }) ?? tracks[0] ?? null,
-  });
+/** An album of the library played from a screen, as the window plays one (media/albumPlay): from its
+ *  first track, a large album's ask taken as no (a screen has nothing to confirm it with). */
+async function playAlbumHere(udn: string, id: string): Promise<void> {
+  const played = await playAlbum(streamerPlayer(), udn, id);
   if (!played.ok) throw new Error("the album was not found again on its server");
 }
 
@@ -566,7 +625,22 @@ function steer(
   screen: string,
   name: string,
   verb: DisplayVerb,
-  { id, secs, playlist, minutes, album, favorite, station, source, count, heart }: DisplayVerbArgs,
+  {
+    id,
+    secs,
+    playlist,
+    playlistName,
+    minutes,
+    album,
+    track,
+    favorite,
+    station,
+    source,
+    count,
+    heart,
+    beside,
+    below,
+  }: DisplayVerbArgs,
 ): DisplayControlAnswer {
   const s = getSettings();
   const state = screenBook.stateOf(screen, s.displayControl);
@@ -633,6 +707,21 @@ function steer(
     deviceManager.fire({ type: "playQueueId", queueId: id });
     return { done: true };
   }
+  // TAKEN OUT OF THE QUEUE (0.20.0): one track, by the row a finger slid aside and then tapped
+  if (verb === "removeQueue") {
+    const row = (deviceManager.streamerNow.queue?.items ?? []).find((it) => it.id === id);
+    log(
+      `remove ${row?.metadata?.title ?? `queue row ${id}`} from the queue from ${name}: ${row ? "queueDelete" : "nothing to do"}`,
+    );
+    if (id == null || !row) return { refused: "nothing" };
+    deviceManager.fire({ type: "queueDelete", id });
+    return { done: true };
+  }
+  // MOVED IN THE QUEUE (0.20.0): one track, let go of below or above another
+  if (verb === "moveQueue") return moveQueueHere(name, id, beside, below === true);
+  // THE QUEUE KEPT AS A PLAYLIST (0.20.0), as the window's Queue keeps it: the whole of it, more
+  // than a screen is sent of a long one
+  if (verb === "saveQueue") return saveQueueHere(name, playlistName ?? "");
   // STANDBY AND THE SLEEP TIMER, under the switch of the controls that start music: standby as the
   // window's power button and the sleep timer send it, network standby (the screen's Wake brings
   // it back); the timer the app's own, its action and fade the app's settings
@@ -661,35 +750,38 @@ function steer(
   }
   // THE CONTROLS THAT START MUSIC (step three), with their own switch: a preset (a recall on a
   // sleeping streamer wakes it first, as in the window), Wake, picking up where it left off
-  if (verb === "playAlbum") {
-    // an album of the library, from the Liner Notes Album tab: the window's Play (or a track
-    // row's, from there); only one the index knows, never an id the page made up. From the pools
-    // the page's library is answered from (poolsKept): a rebuilding index's album shows there, and
-    // looked for in pools() its Play was refused until the rebuild ended
-    const known = album
-      ? (poolsKept()
-          .find((p) => p.udn === album.server)
-          ?.albums.find((a) => a.id === album.id) ?? null)
-      : null;
+  if (
+    verb === "playAlbum" ||
+    verb === "playTrack" ||
+    verb === "queueAlbum" ||
+    verb === "queueTrack"
+  ) {
+    // an album or a track of the library, from Liner Notes: the window's Play album and Play now
+    // there, and its Add to end of queue; only one the index knows, never an id the page made up
+    const kind = verb === "playAlbum" || verb === "queueAlbum" ? "album" : "track";
+    const adds = verb === "queueAlbum" || verb === "queueTrack";
+    const ask = kind === "album" ? album : track;
+    const known = ask ? libraryNode(kind, ask.server, ask.id) : null;
     // its server off the network: said at once, as the window's Library does, where the play would
     // have failed unheard
-    const away = album && known ? awayLibrary(album.server) : null;
+    const away = ask && known ? awayLibrary(ask.server) : null;
     const why = !known
-      ? "nothing to do (not an album of the library)"
+      ? `nothing to do (not ${kind === "album" ? "an album" : "a track"} of the library)`
       : deviceManager.connectionNow.phase !== "connected"
         ? "nothing to do (no streamer)"
         : away != null
           ? "nothing to do (its library is off the network)"
           : null;
-    const at = album?.from != null ? ` from track ${album.from}` : "";
-    log(
-      `album ${known ? known.title : (album?.id ?? "?")}${at} from ${name}: ${why ?? "queueAdd"}`,
-    );
+    const what = `${adds ? "add " : ""}${kind} ${known ? known.title : (ask?.id ?? "?")}`;
+    log(`${what} from ${name}: ${why ?? "queueAdd"}`);
     if (known && away != null) return { refused: "away", library: away };
-    if (why || !known || !album) return { refused: "nothing" };
-    void playAlbumHere(album.server, known.id, album.from).catch((e: unknown) =>
-      log(`album ${known.title} from ${name} stopped: ${errorMessage(e)}`),
-    );
+    if (why || !known || !ask) return { refused: "nothing" };
+    const play = adds
+      ? queueMediaHere({ ...nodeFavorite(known), addedAt: 0 })
+      : kind === "album"
+        ? playAlbumHere(ask.server, known.id)
+        : playMediaHere({ ...nodeFavorite(known), addedAt: 0 });
+    void play.catch((e: unknown) => log(`${what} from ${name} stopped: ${errorMessage(e)}`));
     return { done: true };
   }
   if (verb === "playFavorite") {
@@ -753,6 +845,23 @@ function steer(
     );
     if (!loading) return { refused: "nothing" };
     deviceManager.cancelPlaylistActivation();
+    return { done: true };
+  }
+  if (verb === "deletePlaylist") {
+    // one of the app's playlists deleted (0.20.0), the page having asked first; never the one on its
+    // way into the queue, which has only its row there to be stopped from
+    const p = getPlaylists().find((x) => x.id === playlist);
+    const run = deviceManager.playlistActivation;
+    const why = !p
+      ? "nothing to do"
+      : run && !run.finished && run.playlistId === p.id
+        ? "nothing to do (still loading)"
+        : null;
+    log(
+      `delete playlist ${p ? `${p.name} (${p.items.length} tracks)` : playlist} from ${name}: ${why ?? "playlistDelete"}`,
+    );
+    if (why || !p) return { refused: "nothing" };
+    deviceManager.collections.playlistDelete(p.id);
     return { done: true };
   }
   if (verb === "playPlaylist") {

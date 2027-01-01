@@ -29,8 +29,11 @@ const GROUPS: Array<{ title: string; rows: Array<[string, string]> }> = [
     rows: [
       ["/", "Filter the current list, narrowing what’s already on screen"],
       ["S", "Search everything: library, playlists, presets, favorites, radio"],
-      [`${MOD}F`, "In the Library, search just the Library. Anywhere else, Search everything"],
-      [`⇧${MOD}F`, "Search everything from anywhere, even inside the Library"],
+      [
+        `${MOD}F`,
+        "In the Library, search just the Library. In Liner Notes, find an artist, album or track. Anywhere else, Search everything",
+      ],
+      [`⇧${MOD}F`, "Search everything from anywhere, even inside the Library or Liner Notes"],
     ],
   },
   {

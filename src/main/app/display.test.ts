@@ -1,10 +1,10 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { app } from "electron";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DisplayStatus } from "@shared/ipc";
 import type { DisplayHeartAsk } from "@shared/displayControl";
-import { favoriteKey, type Favorite } from "@shared/model";
+import { favoriteKey, PLAYLIST_FULL_TOKEN, type Favorite, type PlaylistItem } from "@shared/model";
 import type { DisplayDeps } from "../servers/displayServer";
 
 // Second screen's wiring over stand-ins: a server that "listens" at once and opens no port, an
@@ -36,8 +36,13 @@ const h = vi.hoisted(() => ({
   nowPlaying: null as object | null,
   /** What the streamer says it plays, the station the app started, and the app's favorites. */
   playState: null as object | null,
+  queue: null as object | null,
   started: null as object | null,
   favorites: [] as Favorite[],
+  saved: [] as Array<[string, PlaylistItem[]]>,
+  full: null as string | null,
+  playlists: [] as Array<{ id: string; name: string; items: PlaylistItem[] }>,
+  activation: null as { playlistId: string; name: string; finished: boolean } | null,
 }));
 
 vi.mock("./runtime", () => ({
@@ -53,19 +58,29 @@ vi.mock("./runtime", () => ({
   deviceManager: {
     log: (level: string, scope: string, text: string) => h.logs.push([level, scope, text]),
     get streamerNow() {
-      return { playState: h.playState, nowPlaying: h.nowPlaying };
+      return { playState: h.playState, nowPlaying: h.nowPlaying, queue: h.queue };
     },
     get startedStation() {
       return h.started;
     },
     fire: (cmd: object) => void h.fired.push(cmd),
+    command: (cmd: object) => Promise.resolve(void h.fired.push(cmd)),
     collections: {
       favoriteAdd: (f: Favorite) => (h.favorites = [f, ...h.favorites]),
       favoriteRemove: (key: string) =>
         (h.favorites = h.favorites.filter((f) => favoriteKey(f) !== key)),
+      playlistCreate: (name: string, items: PlaylistItem[]) => {
+        if (h.full) throw new Error(`${PLAYLIST_FULL_TOKEN}:${h.full}`);
+        h.saved.push([name, items]);
+        return { id: "p1", name: `${name} (2)`, items };
+      },
+      playlistDelete: (id: string) => (h.playlists = h.playlists.filter((p) => p.id !== id)),
     },
     get connectionNow() {
       return h.connection;
+    },
+    get playlistActivation() {
+      return h.activation;
     },
   },
 }));
@@ -106,7 +121,7 @@ vi.mock("../data/persist", () => ({
   displayToken: () => h.token(),
   newDisplayToken: () => h.renew(),
 }));
-vi.mock("../data/playlists", () => ({ getPlaylists: () => [] }));
+vi.mock("../data/playlists", () => ({ getPlaylists: () => h.playlists }));
 vi.mock("../data/favorites", () => ({ getFavorites: () => h.favorites }));
 vi.mock("../lookups/artFetch", () => ({ artHostTrust: () => null, fetchPicture: () => null }));
 vi.mock("../lookups/artThumbs", () => ({ artThumb: () => null }));
@@ -123,6 +138,7 @@ vi.mock("../media/mediaIndex", () => ({
 }));
 vi.mock("../media/upnpBrowser", async (importActual) => ({
   ...(await importActual<typeof import("../media/upnpBrowser")>()),
+  refreshServers: () => Promise.resolve([{ udn: "nas", name: "Shelf", searchable: true }]),
   listContainer: () => Promise.resolve([{ id: "t1", title: "One", isContainer: false }]),
 }));
 
@@ -252,6 +268,199 @@ describe("an album played from a screen", () => {
     expect(h.queued).toHaveLength(1);
     h.away.clear();
     h.settings.displayControlPresets = false;
+  });
+});
+
+describe("a track played from a screen", () => {
+  const A = "a".repeat(32);
+  const track = (id: string, title: string): object => ({
+    id,
+    title,
+    artist: "Band",
+    album: "Record",
+    isContainer: false,
+    serverUdn: "nas",
+  });
+
+  it("goes in after what plays, the queue kept; one the queue has is gone to, never added again", async () => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.settings.displayControlPresets = true;
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [],
+        tracks: [track("t1", "Low Water"), track("t2", "High Water")],
+      },
+    ];
+    h.queued = [];
+    h.fired = [];
+    h.queue = {
+      play_id: 7,
+      items: [
+        { id: 7, metadata: { title: "Something", artist: "Else", album: "Other" } },
+        { id: 8, metadata: { title: "High Water", artist: "Band", album: "Record" } },
+      ],
+    };
+    await fresh();
+    const play = (id: string) =>
+      h.deps!.steer(A, "iPad", "playTrack", { track: { server: "nas", id } });
+    expect(play("t1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "t1", "PLAY_NOW"]);
+    expect(h.fired).toEqual([]);
+    expect(play("t2")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.fired).toEqual([{ type: "playQueueId", queueId: 8 }]));
+    expect(h.queued).toHaveLength(1);
+    // one no index has, and one whose library is off the network
+    expect(play("made-up")).toEqual({ refused: "nothing" });
+    h.away.set("nas", "Shelf");
+    expect(play("t1")).toEqual({ refused: "away", library: "Shelf" });
+    h.away.clear();
+    h.queue = null;
+    h.settings.displayControlPresets = false;
+  });
+});
+
+describe("the queue built from a screen", () => {
+  const A = "a".repeat(32);
+  const LOW = { title: "Low Water", artist: "Band", album: "Record" };
+  const ready = async (): Promise<void> => {
+    writeFileSync(
+      screensPath(),
+      JSON.stringify([{ id: A, name: "iPad", firstSeen: 5, allowed: true }]),
+    );
+    h.settings.displayControlPresets = true;
+    h.connection = { phase: "connected", host: "192.168.1.20" };
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [],
+        tracks: [{ id: "t1", ...LOW, isContainer: false, serverUdn: "nas" }],
+      },
+    ];
+    h.queue = { play_id: 7, items: [{ id: 7, metadata: LOW }] };
+    h.queued = [];
+    h.fired = [];
+    h.saved = [];
+    h.full = null;
+    await fresh();
+  };
+  afterEach(() => {
+    h.queue = null;
+    h.settings.displayControlPresets = false;
+  });
+
+  it("adds a track to the end, one the queue has already with it", async () => {
+    await ready();
+    const add = (id: string) =>
+      h.deps!.steer(A, "iPad", "queueTrack", { track: { server: "nas", id } });
+    expect(add("t1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "t1", "APPEND"]);
+    expect(h.fired).toEqual([]);
+    expect(add("made-up")).toEqual({ refused: "nothing" });
+    // with the switch of what starts music off, none
+    h.settings.displayControlPresets = false;
+    expect(add("t1")).toEqual({ refused: "presets" });
+  });
+
+  it("adds an album to the end whole, by its own ask, a track's id no album's", async () => {
+    await ready();
+    h.kept = [
+      {
+        udn: "nas",
+        serverName: "Shelf",
+        artists: [],
+        albums: [{ id: "al1", title: "Tides", isContainer: true, serverUdn: "nas" }],
+        tracks: [{ id: "t1", ...LOW, isContainer: false, serverUdn: "nas" }],
+      },
+    ];
+    const add = (id: string) =>
+      h.deps!.steer(A, "iPad", "queueAlbum", { album: { server: "nas", id } });
+    expect(add("al1")).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.queued).toHaveLength(1));
+    expect(h.queued[0].slice(0, 3)).toEqual(["nas", "al1", "APPEND"]);
+    expect(h.fired).toEqual([]);
+    expect(add("t1")).toEqual({ refused: "nothing" });
+    h.away.set("nas", "Shelf");
+    expect(add("al1")).toEqual({ refused: "away", library: "Shelf" });
+    h.away.clear();
+    h.settings.displayControlPresets = false;
+    expect(add("al1")).toEqual({ refused: "presets" });
+    expect(h.queued).toHaveLength(1);
+  });
+
+  it("takes out only a row that is there, with Playback controls alone", async () => {
+    await ready();
+    h.settings.displayControlPresets = false;
+    const remove = (id: number) => h.deps!.steer(A, "iPad", "removeQueue", { id });
+    expect(remove(9)).toEqual({ refused: "nothing" });
+    expect(remove(7)).toEqual({ done: true });
+    expect(h.fired).toEqual([{ type: "queueDelete", id: 7 }]);
+  });
+
+  it("moves a row beside another that is there, one after another, with Playback controls alone", async () => {
+    await ready();
+    h.settings.displayControlPresets = false;
+    h.queue = { play_id: 7, items: [{ id: 7 }, { id: 8 }, { id: 9 }] };
+    const move = (id: number, beside: number, below: boolean) =>
+      h.deps!.steer(A, "iPad", "moveQueue", { id, beside, below });
+    expect(move(5, 7, true)).toEqual({ refused: "nothing" });
+    expect(move(7, 5, true)).toEqual({ refused: "nothing" });
+    // where it is already: done, and nothing sent
+    expect(move(8, 7, true)).toEqual({ done: true });
+    // the second by the order the first leaves
+    expect(move(9, 7, false)).toEqual({ done: true });
+    expect(move(7, 8, true)).toEqual({ done: true });
+    await vi.waitFor(() => expect(h.fired).toHaveLength(2));
+    expect(h.fired).toEqual([
+      { type: "queueMove", id: 9, from: 2, to: 0 },
+      { type: "queueMove", id: 7, from: 1, to: 2 },
+    ]);
+  });
+
+  it("keeps the queue as a playlist by the screen's name, answering the one it is stored under, or why there is no room", async () => {
+    await ready();
+    const save = () => h.deps!.steer(A, "iPad", "saveQueue", { playlistName: "Rainy days" });
+    const answer = save();
+    expect(h.saved).toHaveLength(1);
+    const [name, items] = h.saved[0];
+    expect(name).toBe("Rainy days");
+    expect(items).toMatchObject([{ ...LOW, serverUdn: null, objectId: null }]);
+    expect(answer).toEqual({ done: true, saved: "Rainy days (2)" });
+    h.full = "You have 100 playlists.";
+    expect(save()).toEqual({ refused: "full", why: "You have 100 playlists." });
+    h.queue = { play_id: null, items: [] };
+    expect(save()).toEqual({ refused: "nothing" });
+    expect(h.saved).toHaveLength(1);
+  });
+
+  it("deletes a playlist it has, never the one on its way into the queue, with the switch that shows them", async () => {
+    await ready();
+    const rainy = { id: "p1", name: "Rainy days", items: [] };
+    const other = { id: "p2", name: "Low tide", items: [] };
+    h.playlists = [rainy, other];
+    const del = (playlist: string) => h.deps!.steer(A, "iPad", "deletePlaylist", { playlist });
+    expect(del("made-up")).toEqual({ refused: "nothing" });
+    h.activation = { playlistId: "p1", name: "Rainy days", finished: false };
+    expect(del("p1")).toEqual({ refused: "nothing" });
+    expect(h.playlists).toEqual([rainy, other]);
+    h.activation.finished = true;
+    expect(del("p1")).toEqual({ done: true });
+    expect(h.playlists).toEqual([other]);
+    h.settings.displayControlPresets = false;
+    expect(del("p2")).toEqual({ refused: "presets" });
+    expect(h.playlists).toEqual([other]);
+    h.playlists = [];
+    h.activation = null;
   });
 });
 

@@ -1,9 +1,12 @@
 import { useSyncExternalStore } from "react";
+import { nameKey } from "@shared/keys";
+import { playingIsAlbum, type MediaNode } from "@shared/model";
+import { QUEUE_AFTER } from "@shared/displayControl";
 import type {
-  DisplayAlbumAsk,
   DisplayControl,
   DisplayControlAnswer,
   DisplayHeartAsk,
+  DisplayLibraryAsk,
   DisplayVerb,
   SleepChoice,
 } from "@shared/displayControl";
@@ -130,15 +133,21 @@ export const POST_MS = 4_000;
  *  answer says whether it was done, or why not (the screen asked the app, the app said not now,
  *  the source can't do it); null when the app couldn't be reached or didn't answer in POST_MS. */
 /** The verbs a button or a key sends: all but a seek, which carries its point (seekTo), a
- *  playlist, which carries its own id (playPlaylist), the sleep timer, its length (sleepIn), and a
- *  heart, what it is on (setHeart). */
+ *  playlist, which carries its own id (playPlaylist, deletePlaylist), the queue's, its name
+ *  (saveQueue), a track moved in it, where to (moveQueue), the sleep timer, its length (sleepIn), and a heart, what it is on (setHeart). */
 export type ButtonVerb = Exclude<
   DisplayVerb,
   | "seek"
   | "favorite"
   | "unfavorite"
   | "playPlaylist"
+  | "deletePlaylist"
   | "playAlbum"
+  | "playTrack"
+  | "queueAlbum"
+  | "queueTrack"
+  | "saveQueue"
+  | "moveQueue"
   | "playFavorite"
   | "playStation"
   | "switchSource"
@@ -169,10 +178,78 @@ export const setHeart = (
 export const playPlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
   post({ verb: "playPlaylist", id });
 
-/** An album of the library, from the Liner Notes Album tab: the window's Play, from its first track
- *  or from the one at `from` (its place on the album, 1 the first). */
-export const playAlbum = (ask: DisplayAlbumAsk): Promise<DisplayControlAnswer | null> =>
-  post({ verb: "playAlbum", album: ask });
+/** One of the app's playlists deleted, by its id, once the page has asked (DeletePlaylistCard). */
+export const deletePlaylist = (id: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "deletePlaylist", id });
+
+/** An album of the library, from the Liner Notes Album tab: the window's Play, which replaces the
+ *  queue. */
+export const playAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playAlbum", album });
+
+/** A track of the library, from its own page in Liner Notes: the window's Play now, which keeps the
+ *  queue. */
+export const playTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "playTrack", track });
+
+/** An album of the library, from the Liner Notes Album tab, added to the end of the queue. */
+export const queueAlbum = (album: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "queueAlbum", album });
+
+/** A track of the library, from its own page in Liner Notes, added to the end of the queue. */
+export const queueTrack = (track: DisplayLibraryAsk): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "queueTrack", track });
+
+/** A track of the queue moved to just below another, or just above it. */
+export const moveQueue = (
+  id: number,
+  beside: number,
+  below: boolean,
+): Promise<DisplayControlAnswer | null> => post({ verb: "moveQueue", id, beside, below });
+
+/** The queue kept as one of the app's playlists, by the name it was given here. */
+export const saveQueue = (playlistName: string): Promise<DisplayControlAnswer | null> =>
+  post({ verb: "saveQueue", playlistName });
+
+/** How long an add the app took waits to be seen in the queue: the streamer's wake, the search for
+ *  the track or album and the queue's write come after the app's "done". */
+const JOIN_MS = 30_000;
+/** And where the queue is too long for its end to be on this screen, so nothing would be seen. */
+const UNSEEN_MS = 2_500;
+
+/** What the queue this screen was sent holds, before an add (joined). */
+export const queueHeld = (): ReadonlySet<number> => new Set((control.queue ?? []).map((r) => r.id));
+
+/** WHETHER AN ADD REACHED THE QUEUE: a row of it that wasn't there before, by the streamer's own ids,
+ *  on a line from the app: a track's by its title, an album's by the album it names; false once
+ *  JOIN_MS pass with none. */
+export function joined(
+  of: Pick<MediaNode, "title" | "isContainer">,
+  had: ReadonlySet<number>,
+): Promise<boolean> {
+  const seesEnd = had.size <= QUEUE_AFTER;
+  const there = (): boolean =>
+    (control.queue ?? []).some(
+      (r) =>
+        !had.has(r.id) &&
+        (of.isContainer
+          ? playingIsAlbum(r.album, of.title)
+          : nameKey(r.title) === nameKey(of.title)),
+    );
+  return new Promise((resolve) => {
+    const end = (is: boolean): void => {
+      heard.delete(look);
+      clearTimeout(cap);
+      resolve(is);
+    };
+    const look = (): void => {
+      if (there()) end(true);
+    };
+    const cap = setTimeout(() => end(!seesEnd), seesEnd ? JOIN_MS : UNSEEN_MS);
+    heard.add(look);
+    look();
+  });
+}
 
 /** One of the app's favorites, by its key: the window's Favorites screen's own play. */
 export const playFavorite = (key: string): Promise<DisplayControlAnswer | null> =>
@@ -211,11 +288,13 @@ export async function pressed(
 
 /** What a press that wasn't done says, or null: busy after its second ask, or no answer at all. A
  *  refusal for what the screen may do is its own line's (heard over the control line), and
- *  "nothing to do" (a step up at the volume limit) needs no word. */
+ *  "nothing to do" (a step up at the volume limit) needs no word. And one whose work is out of sight
+ *  says what it did: the queue saved, by its playlist's name. */
 export function pressWord(answer: DisplayControlAnswer | null): string | null {
   if (answer == null) return "TastyTunes didn't answer.";
-  if ("refused" in answer && answer.refused === "busy")
-    return "TastyTunes is busy. Try again in a moment.";
+  if ("done" in answer) return answer.saved ? `Saved as “${answer.saved}”` : null;
+  if (answer.refused === "full") return answer.why;
+  if (answer.refused === "busy") return "TastyTunes is busy. Try again in a moment.";
   return null;
 }
 
@@ -224,12 +303,16 @@ async function post(what: {
   id?: number | string;
   secs?: number;
   minutes?: SleepChoice;
-  album?: DisplayAlbumAsk;
+  album?: DisplayLibraryAsk;
+  track?: DisplayLibraryAsk;
   favorite?: string;
   station?: string;
   source?: string;
   count?: number;
   heart?: DisplayHeartAsk;
+  beside?: number;
+  below?: boolean;
+  playlistName?: string;
 }): Promise<DisplayControlAnswer | null> {
   try {
     const res = await fetch("/api/control", {

@@ -40,6 +40,14 @@ const SCREEN_KEYS: Record<string, Screen> = Object.fromEntries(
   SCREENS.map((s) => [s.key.toLowerCase(), s.id]),
 );
 
+/** The keyboard to the screen's filter, what it holds selected; false where there is none. */
+function focusFilter(): boolean {
+  const input = document.querySelector<HTMLInputElement>("[data-filter-input]");
+  input?.focus();
+  input?.select();
+  return input != null;
+}
+
 /**
  * `transportOnly` is the MINI PLAYER's mode: a window with no screens, no
  * palette and no overlays has no business binding the keys that reach them, so
@@ -95,7 +103,8 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
       // find-recall. Everywhere else it opens the unified Search screen, which
       // is the "I don't know where it is" tool. Search also has 'S', the nav
       // row and the palette, so it loses no discoverability by yielding ⌘F on
-      // the one screen with a better answer.
+      // the screens with a better answer: Liner Notes too (0.20.0), whose own
+      // find opens another artist, album or track without leaving it.
       if (
         !transportOnly &&
         (e.metaKey || e.ctrlKey) &&
@@ -112,6 +121,7 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
         // belongs to the library's own search and its find-recall.
         if (e.shiftKey) s.requestSearch();
         else if (s.screen === "library") s.requestLibrarySearch();
+        else if (s.screen === "liner-notes") focusFilter();
         else s.requestSearch();
         return;
       }
@@ -256,12 +266,7 @@ export function useShortcuts(opts?: { transportOnly?: boolean }): void {
 
         // '/' focuses the list filter on screens that have one.
         if (e.key === "/") {
-          const input = document.querySelector<HTMLInputElement>("[data-filter-input]");
-          if (input) {
-            e.preventDefault();
-            input.focus();
-            input.select();
-          }
+          if (focusFilter()) e.preventDefault();
           return;
         }
       }

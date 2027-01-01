@@ -14,6 +14,17 @@ describe("a track of the playing album in the queue", () => {
     expect(queueRowFor(rows, 10, { title: "Wild World", album: "Greatest Hits" })).toBe(13);
   });
 
+  it("is never another artist's of the same names, where whose it is is asked", () => {
+    const hits = [
+      { id: 1, title: "Intro", album: "Greatest Hits", artist: "Someone Else" },
+      { id: 2, title: "Intro", album: "Greatest Hits", artist: "Saltmarsh; A Guest" },
+    ];
+    const intro = { title: "Intro", album: "Greatest Hits" };
+    expect(queueRowFor(hits, 1, { ...intro, by: { artist: "Saltmarsh" } })).toBe(2);
+    expect(queueRowFor(hits, 1, { ...intro, by: { artist: "Nobody Here" } })).toBeNull();
+    expect(queueRowFor(hits, 1, intro)).toBe(1);
+  });
+
   it("is the first at or after the playing row when it's there twice", () => {
     const twice = [...rows, { id: 14, title: "Hard Headed Woman", album: "Tea for the Tillerman" }];
     expect(queueRowFor(twice, 12, { title: "Hard Headed Woman", album: null })).toBe(14);

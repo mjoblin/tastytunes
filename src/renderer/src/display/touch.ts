@@ -1,12 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 /** How long the page's buttons stay after a touch. */
 export const SHOWN_MS = 4_000;
 /** How long after the buttons show a tap on one is still taken as only showing them: their fade
  *  in (duration-300 on each of them), when a quick second tap would press one not yet seen. */
 export const SETTLING_MS = 300;
-/** How long a panel or a list open holds the buttons up with no touch, before both close; and a
- *  finger the page never heard lift, before the buttons go as after its lift. */
+/** How long a small panel open holds the buttons up with no touch, before both close (the list stays,
+ *  display/layers staysOpen); and a finger the page never heard lift, before the buttons go as after
+ *  its lift. */
 export const HOLD_IDLE_MS = 60_000;
 
 /** Whether a press's click only shows the buttons: they were hidden when it landed, or it was a
@@ -39,8 +40,8 @@ export const raises = (
  *  let it act. */
 export const keptWhole = (swallowed: boolean, onPress: boolean): boolean => swallowed && onPress;
 
-/** What a minute with nobody at the screen lets go of: a panel or a list open closes ("close", the
- *  buttons going four seconds later as after any touch); with neither open, a finger whose lift
+/** What a minute with nobody at the screen lets go of: a panel open closes ("close", the buttons
+ *  going four seconds later as after any touch; the page leaves the list); with none open, a finger whose lift
  *  never came lets the buttons go as its lift would have ("hide"), and as they go, the controls
  *  that held it let it go too (the seek bar's mark, the power disc's press); otherwise nothing. */
 export const lapsed = (hold: boolean, down: boolean): "close" | "hide" | null =>
@@ -58,9 +59,10 @@ export const lapsed = (hold: boolean, down: boolean): "close" | "hide" | null =>
  * the picture, away from every control, lets them go at once (the dim lifting at its own pace)
  * rather than holding them up another four seconds. With a panel or a list open, a tap outside
  * only closes that.
- * THE HOLD HAS A LIMIT: a panel or a list left open lets go after HOLD_IDLE_MS with nobody at the
- * screen (`onIdle` closes them), and the four seconds run as after any touch, so the buttons of
- * a screen left with a list open still go, and it can rest (display/rest). The same minute lets go
+ * THE HOLD HAS A LIMIT: a panel left open lets go after HOLD_IDLE_MS with nobody at the screen
+ * (`onIdle` closes it), and the four seconds run as after any touch, so the buttons still go, and it
+ * can rest (display/rest). The list stays open, a phone's buttons with it, and rests as the screens
+ * over the page do (display/sheetUse). The same minute lets go
  * of a finger the page never heard lift (low on an iPad a sideways drag is the system's,
  * display/PageTransport), whether or not anything is open: it is armed at every press.
  * COVERED, NOTHING IS SWALLOWED: while Liner Notes or the booklet covers the page (`covered`), its
@@ -82,25 +84,81 @@ export const onControl = (t: EventTarget | null): boolean =>
 const ON_PRESS = "[data-page-seek], [data-page-hold]";
 const onPress = (t: EventTarget | null): boolean =>
   t instanceof Element && t.closest(ON_PRESS) != null;
+/** Until when a scroll is the page's own, and so nobody at the screen. */
+let ownScrollTill = 0;
+/** How long a glide the page makes itself may scroll. */
+const OWN_SCROLL_MS = 1_000;
+/** Says the page is about to scroll something itself (the queue following what plays). */
+export const scrollsItself = (): void => void (ownScrollTill = Date.now() + OWN_SCROLL_MS);
+
 /** Calls `touched` at every sign of someone at the screen (a press, a pointer moved, a scroll, the
- *  wheel), until the returned stop. */
+ *  wheel, a letter typed: a tablet's keyboard is no part of the page, so typing a name touched
+ *  nothing, and the list closed under it), until the returned stop. */
 export function onTouches(touched: () => void): () => void {
   const moved = (e: PointerEvent): void => {
     // a still pointer's move is the page changing under it, nobody at the screen
     if (e.pointerType === "mouse" && e.movementX === 0 && e.movementY === 0) return;
     touched();
   };
+  const scrolled = (): void => {
+    if (Date.now() >= ownScrollTill) touched();
+  };
   const opts = { capture: true, passive: true };
   window.addEventListener("pointerdown", touched, opts);
   window.addEventListener("pointermove", moved, opts);
-  window.addEventListener("scroll", touched, opts);
+  window.addEventListener("scroll", scrolled, opts);
   window.addEventListener("wheel", touched, opts);
+  window.addEventListener("input", touched, opts);
   return () => {
     window.removeEventListener("pointerdown", touched, opts);
     window.removeEventListener("pointermove", moved, opts);
-    window.removeEventListener("scroll", touched, opts);
+    window.removeEventListener("scroll", scrolled, opts);
     window.removeEventListener("wheel", touched, opts);
+    window.removeEventListener("input", touched, opts);
   };
+}
+
+/** Where the music's own buttons are, which a touch on a dimmed screen still means. */
+const PLAYBACK = "[data-page-sheet-bar], [data-page-transport]";
+
+/** Whether a press only wakes a screen: it rested, or woke so little before that the press is the one
+ *  that woke it, and it isn't on one of the music's own buttons. */
+export const onlyWakes = (resting: boolean, sinceWoke: number, playback: boolean): boolean =>
+  (resting || sinceWoke < SETTLING_MS) && !playback;
+
+/**
+ * THE FIRST TOUCH ON A DIMMED SCREEN ONLY WAKES IT (0.20.0): with the list or a screen open over the
+ * page (`open`), left till it rested, a touch to see it again landed on whatever was under it, a row of
+ * the queue among them, and played it. The music's own buttons still act: a tap on play is meant. The
+ * display itself has its own rule (useTouchShown).
+ */
+export function useWakingTouch(resting: boolean, open: boolean): void {
+  const wokeAt = useRef(-Infinity);
+  const rested = useRef(resting);
+  useLayoutEffect(() => {
+    if (rested.current && !resting) wokeAt.current = Date.now();
+    rested.current = resting;
+  }, [resting]);
+  useEffect(() => {
+    if (!open) return;
+    let swallow = false;
+    const pressed = (e: PointerEvent): void => {
+      const playback = onControl(e.target) && (e.target as Element).closest(PLAYBACK) != null;
+      swallow = onlyWakes(rested.current, Date.now() - wokeAt.current, playback);
+    };
+    const clicked = (e: MouseEvent): void => {
+      if (!swallow) return;
+      swallow = false;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("pointerdown", pressed, true);
+    window.addEventListener("click", clicked, true);
+    return () => {
+      window.removeEventListener("pointerdown", pressed, true);
+      window.removeEventListener("click", clicked, true);
+    };
+  }, [open]);
 }
 
 export function useTouchShown(

@@ -32,7 +32,7 @@ const DISC_SIZE: Record<DiscSize, string> = {
 /** The page's passing line (what a press on power is doing, a choice the app didn't do): a small
  *  pill, one look wherever it is said (over the buttons, beside power at the side). */
 export const HINT_PILL =
-  "rounded-full bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur";
+  "rounded-2xl bg-panel/75 px-3 py-0.5 text-[13px] text-dim ring-1 ring-edge backdrop-blur";
 
 /** That line drawn, while there is one to say. */
 export function HoldHint({
@@ -44,7 +44,11 @@ export function HoldHint({
 }): React.JSX.Element | null {
   if (!text) return null;
   return (
-    <div data-page-hold-hint className={cx(HINT_PILL, "whitespace-nowrap", className)}>
+    // one line, but for a sentence longer than the screen
+    <div
+      data-page-hold-hint
+      className={cx(HINT_PILL, "w-max max-w-[calc(100vw-2rem)] text-center", className)}
+    >
       {text}
     </div>
   );
@@ -111,8 +115,11 @@ export function lineInFront(say: (text: string) => void): () => void {
 /** What a press that wasn't done says (pressWord), on the line in front as its answer comes. */
 export function sayPress(answer: DisplayControlAnswer | null): void {
   const word = pressWord(answer);
-  if (word) lines.at(-1)?.(word);
+  if (word) sayLine(word);
 }
+
+/** A word said on the line in front. */
+export const sayLine = (word: string): void => lines.at(-1)?.(word);
 
 /** A PRESS'S ASK AND ITS WORD (0.18.0): asked once more after a busy answer (control's pressed),
  *  and what wasn't done said on the line above the buttons. EVERY PRESS THIS WAY, WHEREVER IT IS
@@ -230,6 +237,9 @@ export function useVerbPress(): { press(v: ButtonVerb): void; busy: boolean } {
 /** How long a passing line above the buttons stays: the hint after a short press, a standby or a
  *  sleep timer choice the app didn't do (the sheet's own, display/sleepTimer sleepRefused). */
 export const PASSING_LINE_MS = 2_000;
+/** And one that takes longer to read: a sentence, or a name in one. */
+const READING_LINE_MS = 4_000;
+const LONG_LINE = 30;
 
 /** Says `text` in the line above the buttons, for `ms` or until the next word (null: nothing). */
 export type Say = (text: string | null, ms?: number) => void;
@@ -256,7 +266,11 @@ export function useLine(): [string | null, Say] {
 /** The same, a press's word said on it while it is the line in front (lineInFront). */
 export function usePressLine(): [string | null, Say] {
   const [line, say] = useLine();
-  useEffect(() => lineInFront((text) => say(text, PASSING_LINE_MS)), [say]);
+  useEffect(
+    () =>
+      lineInFront((text) => say(text, text.length > LONG_LINE ? READING_LINE_MS : PASSING_LINE_MS)),
+    [say],
+  );
   return [line, say];
 }
 

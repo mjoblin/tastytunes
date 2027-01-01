@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Fetched } from "./mb";
-import { lineageIn, recordingLineage } from "./lineage";
+import type { LineageLine, MediaIndexPools, MediaNode } from "@shared/model";
+import { lineageIn, recordingLineage, withLineCopies } from "./lineage";
 
 // A recording's lineage: its links to other recordings read from its side, the ones it comes from
 // first, each once; one request by its id, kept, and nothing kept when MusicBrainz didn't answer.
@@ -97,5 +98,37 @@ describe("lineage", () => {
     const lines = lineageIn({ relations: [solo, link("remix", "forward", 8, "Shared")] });
     expect(lines.find((l) => l.title === "Alone")?.artistId).toBe(id(90));
     expect(lines.find((l) => l.title === "Shared")?.artistId).toBeNull();
+  });
+
+  it("gives a line the library's copy by its whole title and its artist, never the original for a remix", () => {
+    const node = (nodeId: string, title: string, artist: string): MediaNode =>
+      ({ id: nodeId, title, artist }) as MediaNode;
+    const pools = [
+      {
+        udn: "s",
+        albums: [],
+        tracks: [
+          node("original", "Slack", "Saltmarsh"),
+          node("another", "Borrowed Light", "Somebody Else"),
+          node("theirs", "Borrowed Light", "Dee Sampler"),
+        ],
+      },
+    ] as unknown as MediaIndexPools[];
+    const line = (title: string, artist: string | null): LineageLine => ({
+      kind: "sampled-in",
+      title,
+      artist,
+      recording: title,
+    });
+    const lines = [
+      line("Slack (Night Mix)", "Saltmarsh"),
+      line("Borrowed Light", "Dee Sampler"),
+      line("Slack", null),
+    ];
+    expect(withLineCopies(lines, pools).map((l) => l.copy?.id ?? null)).toEqual([
+      null,
+      "theirs",
+      null,
+    ]);
   });
 });

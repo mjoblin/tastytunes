@@ -75,7 +75,16 @@ import { tt } from "./api";
 export type LinerHold =
   | { album: MediaNode; group?: string; artistMbid?: string }
   | { artist: string; mbid?: string }
-  | { track: MediaRef };
+  | { track: MediaRef; from?: NotHeldAlbum };
+
+/** The album a track was opened from, where the library doesn't have it: what its page was held by,
+ *  so the track's own Album tab is that page still. */
+export interface NotHeldAlbum {
+  group: string;
+  artist: string | null;
+  artistMbid?: string | null;
+  year?: string | null;
+}
 
 export type { LinerTab };
 
@@ -396,7 +405,8 @@ interface TTState {
   /** Bumped by each release choice: an open panel reads the album's tracks again. */
   releaseNonce: number;
   /** What the Liner Notes screen holds on, opened from an album's or an artist's page; null = it
-   *  follows what is playing. Any plain navigation follows again (setScreen). */
+   *  follows what is playing. Kept while another screen shows, for it to open on again (setScreen),
+   *  and so read only while it is the screen. */
   linerHold: LinerHold | null;
   /** The Liner Notes tab shown: set by what opened the screen, then by the tab chosen. */
   linerTab: LinerTab;
@@ -695,6 +705,13 @@ const linerStep = (s: {
         arrivedByHistory: false,
       }
     : {};
+/** Liner Notes as it was left: what it held, unless that is who plays now, and the tab. */
+const linerAsLeft = (
+  s: Pick<TTState, "linerHold" | "linerTab" | "settings" | "playState" | "nowPlaying">,
+): Pick<TTState, "linerHold" | "linerTab"> => ({
+  linerHold: heldUnlessPlaying(s.linerHold, [s.playState, s.nowPlaying]),
+  linerTab: s.linerHold ? s.linerTab : s.settings.linerTab,
+});
 let navRestoreSeq = 0;
 
 // The pointer-vs-readout disagreement (shared/playingEntry) must PERSIST before
@@ -1010,12 +1027,14 @@ export const useStore = create<TTState>((set, get) => ({
       ...(screen === "library" && s.screen === "library"
         ? { screen, libraryResetNonce: s.libraryResetNonce + 1 }
         : { screen }),
-      // Liner Notes reached any plain way (the rail, its letter, a link) follows the music, on the
-      // tab it was left on; already there, it keeps the tab being read
-      linerHold: null,
-      ...(screen === "liner-notes" && s.screen !== "liner-notes"
-        ? { linerTab: s.settings.linerTab }
-        : {}),
+      // Liner Notes reached any plain way (the rail, its letter, a link) opens where it was left, as
+      // the Library does: what it held and its tab, else the music on the tab last read. Asked for
+      // while it shows, it follows the music, keeping the tab being read
+      ...(screen !== "liner-notes"
+        ? {}
+        : s.screen === "liner-notes"
+          ? { linerHold: null }
+          : linerAsLeft(s)),
     })),
   // a hold opens on its own tab (an album's on Album, an artist's on Artist), and a hold changed
   // from inside the screen (a sleeve, a name) shows its tab too
@@ -1493,3 +1512,11 @@ export const useStore = create<TTState>((set, get) => ({
     }
   },
 }));
+
+// WHAT LINER NOTES WAS LEFT ON LASTS A SITTING: a streamer waking begins another, and the screen then
+// opens on what plays rather than on last night's search. One being read as it wakes stays.
+useStore.subscribe((s, was) => {
+  if (s.systemPower === was.systemPower || s.screen === "liner-notes" || !s.linerHold) return;
+  if (was.systemPower && was.systemPower.power !== "ON" && s.systemPower?.power === "ON")
+    useStore.setState({ linerHold: null });
+});

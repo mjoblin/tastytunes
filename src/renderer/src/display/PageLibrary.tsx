@@ -7,7 +7,12 @@ import { useStore } from "@/store";
 import { cx, fmtAdded, fmtDayBucket, fmtTime, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useAlbumDrOf } from "@/lib/audioAnalysis";
-import { SHEET_HEAD_GAP, SHEET_HEAD_TOP, SHEET_WIDE_COLUMN } from "@/lib/pageSheet";
+import {
+  SHEET_HEAD_DISC,
+  SHEET_HEAD_GAP,
+  SHEET_HEAD_TOP,
+  SHEET_WIDE_COLUMN,
+} from "@/lib/pageSheet";
 import { artKeyOf, artSrc } from "@/lib/artSrc";
 import { useArtistPicture } from "@/lib/artistPictures";
 import { fromNode } from "@/lib/mediaRef";
@@ -107,10 +112,6 @@ const LOCATE: Record<Exclude<LibraryTab, "releases">, string> = {
   albums: "Scroll to the playing album",
   tracks: "Scroll to the playing track",
 };
-/** A round button of the head. */
-const HEAD_DISC =
-  "grid h-11 w-11 shrink-0 place-items-center rounded-full bg-panel/70 text-dim ring-1 ring-edge [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100";
-
 /** A row's height (MediaRow's touch size: its 52px picture and the padding round it) and the gap
  *  between rows, as the page's list has them. */
 const LINE_PX = 64;
@@ -411,7 +412,7 @@ export function PageLibrary(): React.JSX.Element {
               aria-label={LOCATE[tab]}
               disabled={!playingPlace}
               onClick={() => playingPlace && goTo(playingPlace)}
-              className={HEAD_DISC}
+              className={SHEET_HEAD_DISC}
             >
               <Crosshair size={18} />
             </button>
@@ -421,7 +422,7 @@ export function PageLibrary(): React.JSX.Element {
               data-page-library-view={layout}
               aria-label={layout === "cards" ? "View as rows" : "View as cards"}
               onClick={flip}
-              className={HEAD_DISC}
+              className={SHEET_HEAD_DISC}
             >
               {layout === "cards" ? <List size={18} /> : <LayoutGrid size={18} />}
             </button>

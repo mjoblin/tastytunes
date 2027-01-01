@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import { Play } from "lucide-react";
 import {
   audioAnalysisKey,
   discGroups,
@@ -13,6 +14,8 @@ import { SignalLamp } from "@/components/device/SignalLamp";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { useKnownDrs } from "@/lib/audioAnalysis";
 import { nameKey } from "@shared/keys";
+import { fromNode } from "@/lib/mediaRef";
+import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useTrackJump } from "@/lib/useTrackJump";
 import { drTone } from "@/lib/drTone";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
@@ -21,7 +24,7 @@ import type { LinerSubject } from "./useLinerSubject";
 /**
  * THE COPY'S TRACKS (0.18.0, Liner Notes step 2), the left leaf's lower half: its dynamic range
  * for each track as a row of bars (the database's bands' colors, the playing one marked), then the
- * track list, a row playing the album from there; and the signal in one line with one lamp, from
+ * track list, a row opening its track (TrackList); and the signal in one line with one lamp, from
  * the file to what the streamer does. An album of several discs is parted by them (0.20.0): the
  * list under the Library's own "Disc N" headings, the bars with a wider gap where a disc starts,
  * since each disc's tracks are numbered from one.
@@ -195,34 +198,54 @@ function TrackList({
   drs: Record<string, number>;
   keys: readonly string[];
   playing: number;
-  /** The album is what plays: a row moves to its track in the queue (lib/queueJump). */
+  /** The album is what plays: a row's button moves to its track in the queue (lib/queueJump). */
   moves: boolean;
 }): React.JSX.Element {
-  // A ROW MOVES WITHIN WHAT PLAYS, never replacing the queue (0.18.0): on the playing album, to its
-  // track's row in the queue, the window's by its own queue, a second screen's where the app lets
-  // it steer (its Queue tab's verb); on another album, or a track the queue doesn't hold, a row is
-  // only a row, Play album the way to start it
+  // A ROW OPENS ITS TRACK (0.20.0), on every album alike, as an artist's most-played songs do: its
+  // lyrics and credits were a search away, and a click on the playing album had changed the music.
+  // PLAYING IS THE ROW'S OWN BUTTON, on the playing album alone, and moves within what plays, never
+  // replacing the queue (0.18.0): to its track's row there, the window's by its own queue, a second
+  // screen's where the app lets it steer (its Queue tab's verb). A track the queue doesn't hold, and
+  // every other album's, has none: Play album is the way to start one.
+  const setLinerHold = useStore((s) => s.setLinerHold);
   const jumpOn = useTrackJump();
-  const row = (t: MediaNode, i: number): React.JSX.Element => {
+  const jumps = copy.tracks.map((t, i) => {
+    if (!moves || i === playing) return null;
     // a title the album has more than once is asked for by which of them it is
     const twins = copy.tracks.filter((o) => nameKey(o.title) === nameKey(t.title));
-    const go =
-      moves && i !== playing ? jumpOn({ ...t, place: twins.indexOf(t), of: twins.length }) : null;
+    return jumpOn({ ...t, place: twins.indexOf(t), of: twins.length });
+  });
+  // a finger has no hover to show it by: on a second screen it stands at the row's end, a finger
+  // wide, the lengths kept in line on a row without one
+  const page = onDisplayPage();
+  const atEnd = page && jumps.some((go) => go != null);
+  const row = (t: MediaNode, i: number): React.JSX.Element => {
+    const go = jumps[i];
     return (
-      <li key={t.id}>
+      <li
+        key={t.id}
+        // the playing row lit as the sung lyric line is: semibold on a band of the accent
+        className={cx(
+          "group relative flex rounded-md",
+          i !== playing && "hover:bg-veil2",
+          i === playing ? "bg-accentdim text-accent font-semibold" : "text-ink",
+        )}
+      >
         <button
           type="button"
-          disabled={!go}
-          onClick={() => go?.()}
+          onClick={() => setLinerHold({ track: fromNode(t) })}
+          aria-label={`Liner Notes for ${t.title}`}
           data-liner-track-row={i}
           data-playing={i === playing || undefined}
-          // the playing row lit as the sung lyric line is: semibold on a band of the accent
-          className={cx(
-            "w-full flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left enabled:hover:bg-veil2",
-            i === playing ? "bg-accentdim text-accent font-semibold" : "text-ink",
-          )}
+          className="flex min-w-0 flex-1 items-baseline gap-3 px-2 py-1.5 text-left"
         >
-          <span className="w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums">
+          <span
+            className={cx(
+              "w-5 shrink-0 text-right font-mono text-[11px] text-faint tabular-nums",
+              // in the window the play button takes the number's place under the pointer
+              go && !page && "group-hover:opacity-0 group-kbd:opacity-0",
+            )}
+          >
             {trackPosition(t) ?? i + 1}
           </span>
           <span className="flex-1 min-w-0 truncate text-[13px]">{t.title}</span>
@@ -235,6 +258,26 @@ function TrackList({
             {t.durationSecs != null ? fmtTime(t.durationSecs) : ""}
           </span>
         </button>
+        {go ? (
+          <button
+            type="button"
+            onClick={go}
+            aria-label={`Play ${t.title}`}
+            data-tip={page ? undefined : "Play"}
+            data-liner-track-play={i}
+            className={cx(
+              "grid items-center text-dim",
+              page
+                ? "w-11 shrink-0 justify-items-center motion-safe:active:scale-90"
+                : // ending where the number does
+                  "tip-top tip-start absolute inset-y-0 left-0 w-9 justify-items-end pr-2 opacity-0 hover:text-ink group-hover:opacity-100 group-kbd:opacity-100",
+            )}
+          >
+            <Play size={page ? 14 : 12} fill="currentColor" strokeWidth={0} />
+          </button>
+        ) : (
+          atEnd && <span className="w-11 shrink-0" />
+        )}
       </li>
     );
   };

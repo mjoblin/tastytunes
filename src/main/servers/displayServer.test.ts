@@ -17,6 +17,7 @@ import {
   VOLUME_COUNT_MAX,
   type DisplayControl,
   type DisplayHeartAsk,
+  type DisplayLibraryAsk,
   type DisplayVerb,
 } from "@shared/displayControl";
 import {
@@ -112,12 +113,14 @@ async function rig(
     secs?: number;
     playlist?: string;
     minutes?: number | "track";
-    album?: { server: string; id: string; from?: number };
+    album?: DisplayLibraryAsk;
+    track?: DisplayLibraryAsk;
     favorite?: string;
     station?: string;
     source?: string;
     count?: number;
     heart?: DisplayHeartAsk;
+    playlistName?: string;
   }> = [];
   const control: { now: DisplayControl } = {
     now: {
@@ -206,7 +209,20 @@ async function rig(
       screen,
       name,
       verb,
-      { id, secs, playlist, minutes, album, favorite, station, source, count, heart },
+      {
+        id,
+        secs,
+        playlist,
+        minutes,
+        album,
+        track,
+        favorite,
+        station,
+        source,
+        count,
+        heart,
+        playlistName,
+      },
     ) => {
       steered.push({
         screen,
@@ -217,11 +233,13 @@ async function rig(
         ...(playlist !== undefined ? { playlist } : {}),
         ...(minutes !== undefined ? { minutes } : {}),
         ...(album !== undefined ? { album } : {}),
+        ...(track !== undefined ? { track } : {}),
         ...(favorite !== undefined ? { favorite } : {}),
         ...(station !== undefined ? { station } : {}),
         ...(source !== undefined ? { source } : {}),
         ...(count !== undefined ? { count } : {}),
         ...(heart !== undefined ? { heart } : {}),
+        ...(playlistName !== undefined ? { playlistName } : {}),
       });
       return { done: true };
     },
@@ -277,11 +295,15 @@ async function rig(
       secs?: unknown;
       minutes?: unknown;
       album?: unknown;
+      track?: unknown;
       favorite?: unknown;
       station?: unknown;
       source?: unknown;
       count?: unknown;
       heart?: unknown;
+      playlistName?: unknown;
+      beside?: unknown;
+      below?: unknown;
     } = {},
   ) =>
     get("/api/control", {
@@ -302,11 +324,14 @@ async function rig(
         ...("secs" in opts ? { secs: opts.secs } : {}),
         ...("minutes" in opts ? { minutes: opts.minutes } : {}),
         ...("album" in opts ? { album: opts.album } : {}),
+        ...("track" in opts ? { track: opts.track } : {}),
         ...("favorite" in opts ? { favorite: opts.favorite } : {}),
         ...("station" in opts ? { station: opts.station } : {}),
         ...("source" in opts ? { source: opts.source } : {}),
         ...("count" in opts ? { count: opts.count } : {}),
         ...("heart" in opts ? { heart: opts.heart } : {}),
+        ...("playlistName" in opts ? { playlistName: opts.playlistName } : {}),
+        ...("beside" in opts ? { beside: opts.beside, below: opts.below } : {}),
       }),
     });
   /** A Liner Notes read, as the page asks it: by POST, its own origin, the read header, a JSON
@@ -622,45 +647,74 @@ describe("Display on other screens' server", () => {
     ]);
   });
 
-  it("plays a playlist by its own id only, letters, digits and dashes; no other verb takes one", async () => {
+  it("plays and deletes a playlist by its own id only, letters, digits and dashes; no other verb takes one", async () => {
     const { steer, steered } = await rig();
     const id = "0b8e2c4a-1f2d-4c3b-9a8e-7d6c5b4a3f21";
-    expect((await steer("playPlaylist")).status).toBe(400);
-    expect((await steer("playPlaylist", { id: 7 })).status).toBe(400);
-    expect((await steer("playPlaylist", { id: "../x" })).status).toBe(400);
-    expect((await steer("playPlaylist", { id: "a".repeat(65) })).status).toBe(400);
+    for (const verb of ["playPlaylist", "deletePlaylist"])
+      for (const sent of [undefined, { id: 7 }, { id: "../x" }, { id: "a".repeat(65) }])
+        expect((await steer(verb, sent)).status, verb).toBe(400);
     expect((await steer("playQueue", { id })).status).toBe(400);
     expect((await steer("playPlaylist", { id })).status).toBe(200);
+    expect((await steer("deletePlaylist", { id })).status).toBe(200);
     // stopping one on its way in takes nothing
     expect((await steer("stopPlaylist", { id })).status).toBe(200);
     expect(steered.map((x) => [x.verb, x.playlist, x.id])).toEqual([
       ["playPlaylist", id, undefined],
+      ["deletePlaylist", id, undefined],
       ["stopPlaylist", undefined, undefined],
     ]);
   });
 
-  it("plays an album by its server and index id, from a track's place or its start; no other verb takes one", async () => {
+  it("plays or adds an album or a track by its server and index id; no other verb takes one", async () => {
     const { steer, steered } = await rig();
     const album = { server: "uuid:4d696e69-444c-164e-9d41-001c42b1d5f6", id: "1$12$3" };
     expect((await steer("playAlbum")).status).toBe(400);
+    // neither takes the other's
+    expect((await steer("playTrack", { album })).status).toBe(400);
     for (const bad of [
       "1$12$3",
       { server: "", id: "1" },
       { server: album.server },
-      { ...album, from: 0 },
-      { ...album, from: 2.5 },
-      { ...album, from: "2" },
       { ...album, id: "a\u0000b" },
-    ])
+    ]) {
       expect((await steer("playAlbum", { album: bad })).status).toBe(400);
+      expect((await steer("playTrack", { track: bad })).status).toBe(400);
+      expect((await steer("queueAlbum", { album: bad })).status).toBe(400);
+      expect((await steer("queueTrack", { track: bad })).status).toBe(400);
+    }
     expect((await steer("playAlbum", { album })).status).toBe(200);
-    expect((await steer("playAlbum", { album: { ...album, from: 4 } })).status).toBe(200);
+    // nothing else a page sends with one goes on
+    expect((await steer("playTrack", { track: { ...album, from: 4 } })).status).toBe(200);
+    expect((await steer("queueAlbum", { album })).status).toBe(200);
+    expect((await steer("queueTrack", { track: album })).status).toBe(200);
     // a playlist's verb never carries an album
     await steer("playPlaylist", { id: "0b8e2c4a", album });
-    expect(steered.map((x) => [x.verb, x.album])).toEqual([
-      ["playAlbum", album],
-      ["playAlbum", { ...album, from: 4 }],
-      ["playPlaylist", undefined],
+    expect(steered.map((x) => [x.verb, x.album, x.track])).toEqual([
+      ["playAlbum", album, undefined],
+      ["playTrack", undefined, album],
+      ["queueAlbum", album, undefined],
+      ["queueTrack", undefined, album],
+      ["playPlaylist", undefined, undefined],
+    ]);
+  });
+
+  it("takes a row out of the queue by its id, and saves the queue by the name it is given", async () => {
+    const { steer, steered } = await rig();
+    expect((await steer("removeQueue")).status).toBe(400);
+    expect((await steer("removeQueue", { id: "7" })).status).toBe(400);
+    expect((await steer("removeQueue", { id: 7 })).status).toBe(200);
+    expect((await steer("moveQueue", { id: 7 })).status).toBe(400);
+    expect((await steer("moveQueue", { id: 7, beside: 9, below: false })).status).toBe(200);
+    // plain text with something in it, no longer than the field that asks takes
+    for (const playlistName of [undefined, 7, "", "  ", "a\nb", "a".repeat(201)])
+      expect((await steer("saveQueue", { playlistName })).status).toBe(400);
+    expect((await steer("saveQueue", { id: 7, playlistName: "a".repeat(200) })).status).toBe(200);
+    expect((await steer("saveQueue", { playlistName: "Été à la mer" })).status).toBe(200);
+    expect(steered.map((x) => [x.verb, x.id, x.playlistName])).toEqual([
+      ["removeQueue", 7, undefined],
+      ["moveQueue", 7, undefined],
+      ["saveQueue", undefined, "a".repeat(200)],
+      ["saveQueue", undefined, "Été à la mer"],
     ]);
   });
 

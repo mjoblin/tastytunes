@@ -17,7 +17,6 @@ export function usePageLayers(): PageLayers {
     useStore.getState().setScreen(s);
     setLayerState(null);
   }, []);
-  const closeSheet = useCallback((): void => useStore.getState().setScreen("now-playing"), []);
   const closeAll = useCallback((): void => {
     setLayerState(null);
     if (useStore.getState().screen !== "now-playing") useStore.getState().setScreen("now-playing");
@@ -30,7 +29,8 @@ export function usePageLayers(): PageLayers {
     setLayer,
     closeLayers,
     openSheet,
-    closeSheet,
+    // the queue open over it (PageSheetQueue) goes with it
+    closeSheet: closeAll,
     closeAll,
   };
 }

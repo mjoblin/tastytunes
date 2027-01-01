@@ -38,7 +38,7 @@ import { useLinerCover } from "./useLinerCover";
 import { useDiscArt } from "./useDiscArt";
 import { LINER_LEAF, LINER_SLEEVE } from "./titles";
 import { LinerTitle } from "./LinerTitle";
-import { PageAlbumVerbs } from "./PageAlbumPlay";
+import { PageAlbumVerbs } from "./PagePlay";
 import { useArtistGo } from "./useArtistGo";
 
 /**
@@ -96,7 +96,7 @@ export function RecordLeaf({
   const { go: goArtist } = useArtistGo();
   // an album held that the library doesn't have (its page from its release group, MissingAlbum)
   const elsewhere = !copy && subject.group != null;
-  const artist = album?.artist ?? subject.artist;
+  const artist = album?.artist ?? subject.albumArtist?.name ?? subject.artist;
   return (
     <>
       {/* the cover and its scans, the album's facts beside them where the window has room */}
@@ -166,7 +166,7 @@ export function RecordLeaf({
                   <NameLink
                     kind="artist"
                     name={artist}
-                    onGo={() => goArtist(artist, subject.artistId)}
+                    onGo={() => goArtist(artist, subject.albumArtist?.mbid ?? subject.artistId)}
                     className="hover:text-ink hover:underline underline-offset-2"
                     data-liner-name="artist"
                   />

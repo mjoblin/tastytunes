@@ -1,10 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { nameKey, trackNames } from "@shared/keys";
+import { nameKey } from "@shared/keys";
 import {
-  albumOnCopy,
-  heartFacts,
-  isCompilation,
-  type MediaIndexPools,
   type MediaNode,
   playingCopyOf,
   playingIsAlbum,
@@ -14,7 +10,6 @@ import {
 import { libraryHeartKey } from "@shared/displayControl";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
-import { sameCopy } from "@/lib/albumIdentity";
 import { deriveNowPlaying } from "@/lib/format";
 import { useAlbumPools, usePoolsWith } from "@/hooks/useIndexPools";
 import { onDisplayPage } from "@/lib/onDisplayPage";
@@ -26,6 +21,8 @@ import {
   type NotesNames,
   type PlayFacts,
 } from "@/components/notes/useNotes";
+import { copyOfHold, holdPlays } from "./heldCopy";
+import { heldSubject } from "./heldSubject";
 
 /**
  * WHAT THE LINER NOTES SCREEN IS ABOUT (0.18.0, Liner Notes step 2): the playing track by default.
@@ -37,8 +34,8 @@ import {
  * leaves can show the copy's own tracks, measures and plays.
  *
  * HELD (step 3): opened from an album's or an artist's page, or from a track's menu (0.19.0), the
- * screen holds there (the store's linerHold) until its chip, or any plain way to the screen, follows
- * the music again; an album or a track held that turns out to be the one playing is simply followed,
+ * screen holds there (the store's linerHold), left and opened again too (0.20.0), until its target
+ * button, or its letter pressed on it, follows the music again; an album or a track held that turns out to be the one playing is simply followed,
  * and an artist opened while they are the one playing (lib/linerHold heldUnlessPlaying).
  */
 export interface LinerSubject {
@@ -60,9 +57,12 @@ export interface LinerSubject {
   /** A compilation held from its page: its artist is "Various Artists" or the like, so there is no
    *  artist to write about (shared/model isCompilation). */
   compilation?: boolean;
-  /** An album held that the library doesn't have: its MusicBrainz release group (its page lists
-   *  its tracks and versions from there, with nothing to play). */
+  /** An album the library doesn't have, held or the one a held track was opened from: its
+   *  MusicBrainz release group (its page lists its tracks and versions from there, with nothing to
+   *  play). */
   group?: string | null;
+  /** Whose that album is, where a track of it is another's (a compilation's). */
+  albumArtist?: { name: string | null; mbid: string | null } | null;
   /** A held album's year, as its page knows it (the library's copy says it where there is one). */
   year?: string | null;
   /** An artist held by their MusicBrainz id (a name in credits or a lineup): every lookup of the
@@ -275,8 +275,8 @@ export function useLinerSubject(
       (lastPlayed ? { ...lastPlayed, playing: false } : null),
     [now, waiting, lastWhole, input, standing],
   );
-  // the hold is the screen's own: read only while Liner Notes shows, so one left behind (Back to
-  // the Library, a name followed out) never steers display mode's Gallery or Now Playing's tile
+  // the hold is the screen's own: read only while Liner Notes shows, so one kept for its next
+  // opening never steers display mode's Gallery or Now Playing's tile
   const hold = useStore((s) => (s.screen === "liner-notes" ? s.linerHold : null));
   const releaseLinerHold = useStore((s) => s.releaseLinerHold);
   const wanted = wantsCopy && ((subject != null && !subject.isRadio) || hold != null);
@@ -325,12 +325,10 @@ export function useLinerSubject(
   }, [foundCopy, lastCopy, subject]);
   const heldCopy = useMemo(() => (hold && pools ? copyOfHold(hold, pools) : null), [hold, pools]);
   // the album or the track held is the one playing: follow it (so the next one is followed too)
-  const heldPlaying =
-    subject?.playing === true &&
-    hold != null &&
-    ("track" in hold
-      ? !subject.isRadio && trackNames(subject) === trackNames(hold.track)
-      : heldCopy != null && sameCopy(playingCopy, heldCopy));
+  const heldPlaying = useMemo(
+    () => hold != null && subject != null && holdPlays(hold, heldCopy, subject, playingCopy),
+    [hold, heldCopy, subject, playingCopy],
+  );
   useEffect(() => {
     if (heldPlaying) releaseLinerHold();
   }, [heldPlaying, releaseLinerHold]);
@@ -342,63 +340,4 @@ export function useLinerSubject(
   );
   const nowOn = useMemo((): NowOn => ({ subject, copy: playingCopy }), [subject, playingCopy]);
   return { ...useOnceFound(found, hold, ready), now: nowOn };
-}
-
-/** The library's copy of what the screen holds on: an album by its page's node, a track on the copy
- *  its own facts name (playingCopyOf, the rule a playing track is found by); an artist has none. */
-function copyOfHold(hold: LinerHold, pools: MediaIndexPools[]): TrackOnCopy | null {
-  if ("album" in hold) return albumOnCopy(hold.album, pools);
-  if (!("track" in hold) || !hold.track.artist) return null;
-  const { artist, title, album, durationSecs } = hold.track;
-  return playingCopyOf(
-    { artist, title, album, duration: durationSecs, facts: heartFacts(hold.track) },
-    pools,
-  );
-}
-
-/** The subject a way in holds on: an album (its page's node), a track (its menu's), or an artist by
- *  name. */
-function heldSubject(hold: LinerHold): LinerSubject {
-  const none = { isRadio: false, duration: null, playing: false };
-  if ("track" in hold) {
-    const { title, album, artUrl, durationSecs } = hold.track;
-    const artist = hold.track.artist?.trim() || null;
-    return {
-      ...none,
-      title,
-      artist,
-      album,
-      artUrl,
-      duration: durationSecs,
-      notes: { artist, album, title, duration: durationSecs, facts: heartFacts(hold.track) },
-      held: "track",
-    };
-  }
-  if ("album" in hold) {
-    const a = hold.album;
-    const artist = a.artist?.trim() || null;
-    return {
-      ...none,
-      compilation: isCompilation(a),
-      title: a.title,
-      artist,
-      album: a.title,
-      artUrl: a.artUrl ?? null,
-      notes: { artist, album: a.title, title: null, duration: null },
-      held: "album",
-      group: hold.group ?? null,
-      year: a.year ?? null,
-      artistId: hold.artistMbid ?? null,
-    };
-  }
-  return {
-    ...none,
-    title: hold.artist,
-    artist: hold.artist,
-    album: null,
-    artUrl: null,
-    notes: { artist: hold.artist, album: null, title: null, duration: null },
-    held: "artist",
-    artistId: hold.mbid ?? null,
-  };
 }

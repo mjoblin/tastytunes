@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { BookOpen, Library, Locate, LocateFixed, RadioTower } from "lucide-react";
+import { BookOpen, ChevronLeft, Library, Locate, LocateFixed, RadioTower } from "lucide-react";
 import { nameKey, trackNames } from "@shared/keys";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { EmptyActions, EmptyState } from "@/components/chrome/EmptyState";
@@ -15,6 +15,8 @@ import { GalleryTab } from "@/components/liner/GalleryTab";
 import { LinerHint } from "@/components/liner/LinerHint";
 import { useStore, type LinerHold, type LinerTab } from "@/store";
 import { Lru } from "@/lib/lru";
+import { stepName } from "@/lib/backStep";
+import { IS_MAC } from "@/lib/screens";
 import { onScreenKey } from "@/lib/keyboardOwner";
 import { onDisplayPage, touchSized } from "@/lib/onDisplayPage";
 import { LinerFind } from "@/components/liner/LinerFind";
@@ -53,7 +55,7 @@ import { SoundsLike } from "@/components/liner/SoundsLike";
  * Gallery, in the Library's order (artist, album, track), each one column at the screen's left (no
  * wider than reads well). It
  * opens on what it was opened for (the store's linerTab: an album's way in on Album, an artist's on
- * Artist), else on the tab it was left on; [ and ] step through the tabs. It follows what is
+ * Artist), else where it was left, an album, an artist or a track looked up included; [ and ] step through the tabs. It follows what is
  * playing, and keeps the last thing played once nothing does. Every tab always stands, so the row
  * never reshapes; one with nothing to show is dimmed, its tip saying why: a held track has them all,
  * a held album Album, Artist and Gallery, a held artist Artist and Gallery, a station Track and
@@ -162,7 +164,14 @@ export function LinerNotesScreen(): React.JSX.Element {
           touch ? cx(SHEET_HEAD_TOP, headerGutterOnPage) : cx("pt-8", gutter()),
         )}
       >
-        <ScreenTitle>Liner Notes</ScreenTitle>
+        {onDisplayPage() ? (
+          <ScreenTitle>Liner Notes</ScreenTitle>
+        ) : (
+          <div className="relative">
+            <StepBack />
+            <ScreenTitle>Liner Notes</ScreenTitle>
+          </div>
+        )}
         {subject && (
           <ContentsTabs<LinerTab>
             value={tab}
@@ -215,6 +224,31 @@ export function LinerNotesScreen(): React.JSX.Element {
         <NothingToFollow />
       )}
     </div>
+  );
+}
+
+/** THE WAY BACK IN THE WINDOW (0.20.0): a second screen's arrow (display/PageLiner SheetBack), in the
+ *  margin before the title, which never moves for it, and gone where there is no step back. The
+ *  Command-arrow's step exactly, its tip saying where it goes. */
+function StepBack(): React.JSX.Element | null {
+  const to = useStore((s) => {
+    const back = s.navBackStack.at(-1);
+    return back ? stepName(back, { screen: s.screen, linerHold: s.linerHold }) : null;
+  });
+  const goBack = useStore((s) => s.goBack);
+  if (!to) return null;
+  return (
+    <button
+      type="button"
+      onClick={goBack}
+      aria-label={`Back to ${to}`}
+      data-tip={`Back to ${to} (${IS_MAC ? "⌘" : "Alt+"}←)`}
+      data-liner-back
+      // centered by its margins: a transform would put its tip under the panel
+      className="no-drag tip-bottom tip-start absolute inset-y-0 right-full my-auto mr-1 grid h-7 w-6 place-items-center rounded-lg text-dim transition-colors hover:bg-veil2 hover:text-ink motion-safe:active:scale-90"
+    >
+      <ChevronLeft size={18} />
+    </button>
   );
 }
 
@@ -398,6 +432,7 @@ function Pages({
               <ThisTrack
                 subject={subject}
                 copy={copy}
+                missing={missing}
                 made={<WhereMade subject={subject} copy={copy} record={record} track />}
               />
               {/* your own listening last, as the Album and Artist tabs end */}
@@ -419,7 +454,7 @@ function Pages({
                 <>
                   {/* an album the library doesn't have: its tracks, and its versions in their place
                       below, from MusicBrainz */}
-                  {elsewhere && <MissingAlbum found={missing} />}
+                  {elsewhere && <MissingAlbum subject={subject} found={missing} />}
                   <AlbumLoudness subject={subject} copy={copy} />
                   <AlbumSingles subject={subject} copy={copy} />
                   <ListsAndAwards info={about.notes.info} />
@@ -427,7 +462,7 @@ function Pages({
                     subject={subject}
                     copy={copy}
                     record={record}
-                    given={elsewhere ? (missing?.credits ?? null) : undefined}
+                    given={elsewhere ? (missing ?? null) : undefined}
                   />
                   <WhereMade
                     subject={subject}

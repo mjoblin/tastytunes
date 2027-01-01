@@ -1,4 +1,5 @@
 import { nameKey } from "@shared/keys";
+import { saidArtistOn, type MediaNode } from "@shared/model";
 import { pageOffer } from "./pageOffer";
 
 /** A track as a jump asks for it: its title and album, its length where known, and for a title the
@@ -7,6 +8,9 @@ export interface JumpTrack {
   title: string;
   album?: string | null;
   durationSecs?: number | null;
+  /** Whose it is, where the album isn't known to be what plays: another artist's album can share
+   *  its name and a title. */
+  by?: Pick<MediaNode, "artist" | "artists" | "albumArtist">;
   place?: number;
   of?: number;
 }
@@ -28,6 +32,7 @@ export function queueRowFor(
     id: number;
     title?: string | null;
     album?: string | null;
+    artist?: string | null;
     duration?: number | null;
   }>,
   playId: number | null,
@@ -35,9 +40,14 @@ export function queueRowFor(
 ): number | null {
   const same = (a: string | null | undefined, b: string | null | undefined): boolean =>
     a == null || b == null || nameKey(a) === nameKey(b);
+  const theirs = (said: string | null | undefined): boolean =>
+    track.by == null || said == null || saidArtistOn(said, track.by);
   const namesakes = rows.filter(
     (r) =>
-      r.title != null && nameKey(r.title) === nameKey(track.title) && same(r.album, track.album),
+      r.title != null &&
+      nameKey(r.title) === nameKey(track.title) &&
+      same(r.album, track.album) &&
+      theirs(r.artist),
   );
   if (namesakes.length === 0) return null;
   if (track.place != null && track.of != null && track.of > 1 && namesakes.length === track.of)

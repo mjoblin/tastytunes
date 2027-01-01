@@ -88,7 +88,7 @@ import {
   singlesQuery,
 } from "../lookups/artistAlbums";
 import { albumsOfPeople, workedWith } from "../lookups/creditIndex";
-import { recordingLineage } from "../lookups/lineage";
+import { recordingLineage, withLineCopies } from "../lookups/lineage";
 import { songCovers } from "../lookups/covers";
 import { memberBands } from "../lookups/memberBands";
 import { pictureCredit } from "../lookups/pictureCredit";
@@ -602,9 +602,11 @@ export function registerLookupsIpc(): void {
       : null,
   );
   // A RECORDING'S LINEAGE (0.18.0, Liner Notes step 4, lookups/lineage): one request by its id
-  handle(IPC.trackLineage, (_e, recording: unknown) =>
-    typeof recording === "string" && getSettings().artistInfo ? recordingLineage(recording) : null,
-  );
+  handle(IPC.trackLineage, async (_e, recording: unknown) => {
+    if (typeof recording !== "string" || !getSettings().artistInfo) return null;
+    const lines = await recordingLineage(recording);
+    return lines && withLineCopies(lines, mediaIndex.pools());
+  });
   // WHO COVERED A SONG (0.19.0, lookups/covers): by the recording showing, its song's others
   handle(IPC.songCovers, async (_e, recording: unknown) => {
     if (typeof recording !== "string" || !getSettings().artistInfo) return null;

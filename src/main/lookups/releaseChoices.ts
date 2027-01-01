@@ -52,6 +52,7 @@ import {
   releaseTracks,
   type MbReleaseAnswer,
 } from "./releaseMatch";
+import { creditPhrase } from "./leadCredit";
 import { copyForTrack } from "./releaseTrack";
 import { discogsPressingFor } from "./discogs";
 import { creditGrid } from "./albumCredits";
@@ -502,9 +503,10 @@ const groupRows = async (
 const groupPageCache = new DiskCache<
   Omit<AlbumOfGroup, "versions" | "scans"> & { at?: number; read?: number }
 >("albumOfGroup", 500);
-/** What a missing album's page is read for: 1, its tracks, credits and places. Raise it when the
- *  page reads more of its release, and the pages kept before are read again as they are looked at. */
-const GROUP_PAGE_READ = 1;
+/** What a missing album's page is read for: 1, its tracks, credits and places; 2, whose each track
+ *  is where that isn't the album's artist (a compilation's). Raise it when the page reads more of
+ *  its release, and the pages kept before are read again as they are looked at. */
+const GROUP_PAGE_READ = 2;
 
 /** Whether a kept page stands: read at this build's level, within the versions' own thirty days,
  *  of the version chosen now. */
@@ -578,18 +580,21 @@ export async function albumOfGroupFor(
 }
 
 /** A release's tracks as a missing album's page lists them: the disc, the number as printed, the
- *  title and the length. */
+ *  title and the length, and whose it is where the release credits another than its own artist. */
 function tracksOfAnswer(answer: MbReleaseAnswer): AlbumOfGroup["tracks"] {
+  const whose = nameKey(creditPhrase(answer["artist-credit"]));
   return audioMedia(answer).flatMap((m) =>
     [...(m.tracks ?? [])]
       .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
       .map((t) => {
         const ms = t.length ?? t.recording?.length ?? null;
+        const by = creditPhrase(t["artist-credit"]);
         return {
           disc: m.position ?? 1,
           number: t.number ?? String(t.position ?? ""),
           title: t.title ?? t.recording?.title ?? "",
           seconds: ms != null ? Math.round(ms / 1000) : null,
+          ...(by && nameKey(by) !== whose ? { artist: by } : {}),
         };
       }),
   );

@@ -221,6 +221,10 @@ describe("each verb's rules", () => {
     source: "TV",
     count: 3,
     heart: { kind: "album", server: "s", id: "a", title: "made up" },
+    track: { server: "s", id: "t", title: "made up" },
+    playlistName: "Rainy days",
+    beside: 9,
+    below: true,
     touch: true,
   };
   const taken = {
@@ -230,22 +234,39 @@ describe("each verb's rules", () => {
     favorite: { heart: { kind: "album", server: "s", id: "a" } },
     unfavorite: { heart: { kind: "album", server: "s", id: "a" } },
     playQueue: { id: 7 },
+    removeQueue: { id: 7 },
+    moveQueue: { id: 7, beside: 9, below: true },
     playPreset: { id: 7 },
-    playAlbum: { album: { server: "s", id: "a", from: 2 } },
+    playAlbum: { album: { server: "s", id: "a" } },
+    playTrack: { track: { server: "s", id: "t" } },
+    queueAlbum: { album: { server: "s", id: "a" } },
+    queueTrack: { track: { server: "s", id: "t" } },
+    saveQueue: { playlistName: "Rainy days" },
     playFavorite: { favorite: "album:x" },
     playStation: { station: "ab-12" },
     switchSource: { source: "TV" },
     sleep: { minutes: "track" },
   } as Record<string, unknown>;
 
+  const byPlaylist: DisplayVerb[] = ["playPlaylist", "deletePlaylist"];
+
+  it("change nothing by name but the queue's own three and a playlist deleted", () => {
+    expect(
+      DISPLAY_VERBS.filter((v) =>
+        /^(set|remove|move|clear|add|reorder|save|rename|delete)/i.test(v),
+      ),
+    ).toEqual(["removeQueue", "moveQueue", "saveQueue", "deletePlaylist"]);
+  });
+
   it("take what the verb plays or sets out of a post, and nothing else of it", () => {
-    for (const v of DISPLAY_VERBS.filter((x) => x !== "playPlaylist"))
+    for (const v of DISPLAY_VERBS.filter((x) => !byPlaylist.includes(x)))
       expect(DISPLAY_VERB_RULES[v].takes(all), v).toEqual(taken[v] ?? {});
-    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: "pl-1" })).toEqual({ playlist: "pl-1" });
+    for (const v of byPlaylist)
+      expect(DISPLAY_VERB_RULES[v].takes({ id: "pl-1" }), v).toEqual({ playlist: "pl-1" });
   });
 
   it("refuse a post without it, but for a volume step, which is one when not said", () => {
-    for (const v of [...Object.keys(taken), "playPlaylist"] as Array<
+    for (const v of [...Object.keys(taken), ...byPlaylist] as Array<
       keyof typeof DISPLAY_VERB_RULES
     >)
       expect(DISPLAY_VERB_RULES[v].takes({}), v).toEqual(
@@ -255,7 +276,16 @@ describe("each verb's rules", () => {
       expect(DISPLAY_VERB_RULES.volumeUp.takes({ count }), String(count)).toBeNull();
     expect(DISPLAY_VERB_RULES.seek.takes({ secs: -1 })).toBeNull();
     expect(DISPLAY_VERB_RULES.playQueue.takes({ id: "7" })).toBeNull();
-    expect(DISPLAY_VERB_RULES.playPlaylist.takes({ id: 7 })).toBeNull();
+    for (const move of [
+      { id: 7 },
+      { id: 7, beside: 9 },
+      { id: 7, below: true },
+      { id: 7, beside: "9", below: true },
+      { id: 7, beside: 9, below: "yes" },
+      { id: 7.5, beside: 9, below: true },
+    ])
+      expect(DISPLAY_VERB_RULES.moveQueue.takes(move), JSON.stringify(move)).toBeNull();
+    for (const v of byPlaylist) expect(DISPLAY_VERB_RULES[v].takes({ id: 7 }), v).toBeNull();
     for (const heart of [
       "a",
       null,
@@ -296,6 +326,8 @@ describe("each verb's rules", () => {
       "favorite",
       "unfavorite",
       "playQueue",
+      "removeQueue",
+      "moveQueue",
     ]);
   });
 });

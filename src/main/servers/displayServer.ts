@@ -732,15 +732,22 @@ export class DisplayServer {
     const verb = body.verb;
     const args = DISPLAY_VERB_RULES[verb].takes(body);
     if (!args) {
-      // said in the log, unlike a malformed button's verb: an album ask carries what a page made
-      if (verb === "playAlbum")
-        this.deps.log("an album to play from a screen refused: not a server, an id and a place");
+      // said in the log, unlike a malformed button's verb: these carry what a page made
+      if (
+        verb === "playAlbum" ||
+        verb === "playTrack" ||
+        verb === "queueAlbum" ||
+        verb === "queueTrack"
+      )
+        this.deps.log(`${verb} from a screen refused: not a server and an id`);
       return this.refuse(res, 400);
     }
     if (!this.withinRate(screen, verb)) return this.json(res, { refused: "busy" }, 429);
     const name = screenName(req.headers["user-agent"] ?? "", body.touch === true);
     const answer = this.deps.steer(screen, name, verb, args);
-    this.json(res, answer, "done" in answer ? 200 : answer.refused === "nothing" ? 409 : 403);
+    // 409, what it asked can't be done now; 403, this screen may not ask it
+    const cant = "refused" in answer && (answer.refused === "nothing" || answer.refused === "full");
+    this.json(res, answer, "done" in answer ? 200 : cant ? 409 : 403);
     // the screen hears where it stands now (an ask raised, say)
     this.pushControl();
   }

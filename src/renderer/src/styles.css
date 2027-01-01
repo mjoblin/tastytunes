@@ -1072,6 +1072,70 @@ img {
   mask-image: var(--fade-edges);
 }
 
+/* a row slid aside for its button (display/SwipeRow): what goes past the list's left edge dissolves
+   over its last 36px, so a title isn't cut through its letters. The ramp comes in with the row, a
+   finger's every move or the 200ms it settles in, and a row at rest wears no mask at all (a long
+   queue would pay for each one's): it is dropped once the row is home. The clear border, given
+   back by the margin, keeps the row's outline inside the mask's box; left unclipped instead
+   (mask-clip: no-clip), the playing row's moving bars showed past its edge. */
+.swipe-fade {
+  --swipe-fade: 40px;
+  margin: -4px;
+  border: 4px solid transparent;
+  mask-image: none;
+  mask-repeat: no-repeat;
+  mask-size: calc(100% + var(--swipe-fade)) 100%;
+  mask-position: calc(min(var(--aside, 0px), var(--swipe-fade)) - var(--swipe-fade)) 0;
+  transition:
+    mask-position 200ms ease-out,
+    mask-image 0s 200ms allow-discrete;
+}
+.swipe-fade:is([data-swiping], [data-swipe-row="open"], [data-swipe-row="going"]) {
+  mask-image: linear-gradient(to right, transparent 4px, #000 var(--swipe-fade));
+  transition: mask-position 200ms ease-out;
+}
+.swipe-fade[data-swiping] {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .swipe-fade:is(*, [data-swipe-row]) {
+    transition: none;
+  }
+}
+
+/* a row moved by its grip (display/useRowOrder): the others glide aside, the one held follows the
+   finger with no ease of its own, over them, on a ground of its own (its fill is see-through), and
+   glides to its place once let go. The ground is the swipe's box, 4px wider all round. */
+[data-ordering] > [data-order-row] {
+  transition: transform 180ms ease-out;
+}
+[data-ordering] > [data-order-row][data-lifted] {
+  position: relative;
+  z-index: 1;
+}
+[data-ordering] > [data-order-row][data-lifted=""] {
+  transition: none;
+}
+[data-order-row][data-lifted] > .swipe-fade {
+  border-radius: 16px;
+  background: var(--color-raised) padding-box;
+}
+[data-order-row][data-lifted]:not([data-lifted="out"]) [data-media-row] {
+  --tw-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+}
+[data-order-row][data-lifted]:not([data-lifted="out"]) [data-media-row]:not(.row-playing) {
+  background-color: color-mix(in srgb, var(--color-ink) 7%, transparent);
+}
+[data-order-row][data-lifted]:not([data-lifted="out"]) [data-row-grip] {
+  color: var(--color-ink);
+}
+:root.light [data-order-row][data-lifted]:not([data-lifted="out"]) [data-media-row] {
+  --tw-shadow: 0 8px 22px rgb(60 42 8 / 0.28);
+}
+:root.reduce-motion [data-ordering] > [data-order-row] {
+  transition: none;
+}
+
 /* display mode hides the cursor after idle */
 .cursor-hidden,
 .cursor-hidden * {
@@ -1699,6 +1763,24 @@ html [data-text-peek-host]:has([data-text-peek]) {
     --page-corner-icon: 22px;
   }
 }
+/* THE QUEUE'S BUTTON BESIDE THE CLOSE where a screen over the page has no controls bar to hold it (a
+   phone on its side, the bar switched off: display/PageSheetQueue): the heads, whose controls end
+   4.5rem in to clear the close (lib/pageSheet), end clear of both. An upright phone's title has the
+   row to itself (below) */
+@media (min-width: 521px) {
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    :is([data-liner-notes], [data-page-radio], [data-page-search])
+    > header {
+    padding-right: max(7.75rem, calc((100% - 820px) / 2));
+  }
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    [data-page-library]
+    > header {
+    padding-right: 7.75rem;
+  }
+}
 /* THE CORNER BUTTONS ON THE NARROWEST PHONES (0.20.0): with the list's button at the left and Full
    screen at the right there are seven, more than a 360-point phone holds at their usual gaps, so the
    five at the left close up, 4 points apart and 8 in from the edge, each still 44 */
@@ -1815,15 +1897,16 @@ html [data-text-peek-host]:has([data-text-peek]) {
     display: none;
   }
 }
-/* a link out's card (display/leaving) and the streaming services' menu (media/StreamingMenu) are
-   touched, not clicked: their buttons a finger's size */
+/* the page's cards (a link out's, display/leaving; a playlist's name, display/SaveQueueCard) and the
+   streaming services' menu (media/StreamingMenu) are touched, not clicked: their buttons a finger's
+   size */
 .display-page [data-streaming],
-.display-page [data-page-leaving] button {
+.display-page [data-page-card] button {
   min-height: 2.75rem;
   font-size: 15px;
 }
-/* the card's alone: a menu's rows start under their heading */
-.display-page [data-page-leaving] button {
+/* the cards' alone: a menu's rows start under their heading */
+.display-page [data-page-card] button {
   padding-inline: 1.25rem;
 }
 /* THE LIST'S TABS, FOUR OR FIVE OF THEM (display/PageList), by the panel's own width: with the
@@ -1854,9 +1937,10 @@ html [data-text-peek-host]:has([data-text-peek]) {
     white-space: nowrap;
   }
 }
-/* the narrowest phones: the queue's modes as their signs, named still, so the line holds both */
-@media (max-width: 380px) {
-  .display-page [data-page-list-head="many"] [data-mode-word] {
+/* a phone: the queue's shuffle and repeat as their signs, named still, and Save as playlist as Save, so
+   they share the line with the list's other buttons */
+@media (max-width: 520px) {
+  .display-page [data-mode-word] {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1881,7 +1965,7 @@ html [data-text-peek-host]:has([data-text-peek]) {
   .display-page [data-page-list-head="many"] [role="tablist"] {
     gap: 2px;
   }
-  .display-page [data-page-list-head="many"] [data-page-queue-modes] {
+  .display-page [data-page-list-head]:not([data-page-list-head=""]) [data-page-queue-modes] {
     flex-basis: auto;
   }
   /* and Liner Notes keeps its width for the words: the tablet's 2rem sides and 22px panel padding
@@ -1926,6 +2010,14 @@ html [data-text-peek-host]:has([data-text-peek]) {
     > header
     > h1 {
     padding-left: 48px;
+  }
+  /* and of the queue's button beside the close (display/PageSheetQueue), its 44px and 8 more */
+  .display-page
+    [data-sheet-slot]:has(> [data-page-sheet-queue-corner])
+    :is([data-liner-notes], [data-page-library], [data-page-radio], [data-page-search])
+    > header
+    > h1 {
+    padding-right: 6.75rem;
   }
   /* Liner Notes' head picture (the Album tab's cover, the Artist tab's photo) the column's width,
      stacked over the words on a phone, where 250px at the left left a quarter of the panel empty */

@@ -1,5 +1,14 @@
-import { describe, expect, it } from "vitest";
-import { SETTLING_MS, keptWhole, lapsed, raises, swallows } from "./touch";
+import { describe, expect, it, vi } from "vitest";
+import {
+  SETTLING_MS,
+  keptWhole,
+  lapsed,
+  onlyWakes,
+  onTouches,
+  raises,
+  scrollsItself,
+  swallows,
+} from "./touch";
 
 describe("a touch that only shows the buttons", () => {
   it("is the first touch, wherever it lands", () => {
@@ -56,7 +65,7 @@ describe("a swallowed press on the seek bar", () => {
 });
 
 describe("a minute with nobody at the screen", () => {
-  it("closes a panel or a list left open, a finger down or not", () => {
+  it("closes a panel left open, a finger down or not", () => {
     expect(lapsed(true, false)).toBe("close");
     expect(lapsed(true, true)).toBe("close");
   });
@@ -81,5 +90,57 @@ describe("a press that brings the buttons up", () => {
   it("on the remote's standing controls brings up nothing more, away from them it does", () => {
     expect(raises(false, false, true, true)).toBe(false);
     expect(raises(false, false, true, false)).toBe(true);
+  });
+});
+
+describe("a sign of someone at the screen", () => {
+  it("is a press, a scroll or a letter typed, until it is no longer listened for", () => {
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    const touched = vi.fn();
+    const stop = onTouches(touched);
+    for (const sign of ["pointerdown", "scroll", "wheel", "input"])
+      page.dispatchEvent(new Event(sign));
+    expect(touched).toHaveBeenCalledTimes(4);
+    stop();
+    page.dispatchEvent(new Event("input"));
+    expect(touched).toHaveBeenCalledTimes(4);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("a scroll the page makes itself", () => {
+  it("is nobody at the screen, for a moment, and a finger's is again after it", () => {
+    vi.useFakeTimers();
+    const page = new EventTarget();
+    vi.stubGlobal("window", page);
+    const touched = vi.fn();
+    const stop = onTouches(touched);
+    scrollsItself();
+    page.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersByTime(900);
+    page.dispatchEvent(new Event("scroll"));
+    expect(touched).not.toHaveBeenCalled();
+    page.dispatchEvent(new Event("pointerdown"));
+    expect(touched).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(100);
+    page.dispatchEvent(new Event("scroll"));
+    expect(touched).toHaveBeenCalledTimes(2);
+    stop();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+});
+
+describe("a touch on a dimmed screen with something open", () => {
+  it("only wakes it, and so does one as it wakes", () => {
+    expect(onlyWakes(true, Infinity, false)).toBe(true);
+    expect(onlyWakes(false, 5, false)).toBe(true);
+    expect(onlyWakes(false, SETTLING_MS, false)).toBe(false);
+  });
+
+  it("still presses the music's own buttons", () => {
+    expect(onlyWakes(true, Infinity, true)).toBe(false);
+    expect(onlyWakes(false, 5, true)).toBe(false);
   });
 });
