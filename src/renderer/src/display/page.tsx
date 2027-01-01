@@ -525,17 +525,18 @@ function Page(): React.JSX.Element {
               </>
             }
           />
-          <PageLinerButtons
-            shown={shown && !panelOpen && !listScreen}
-            onLiner={() => layers.openSheet("liner-notes")}
-            // the phone remote's tiles open these three, so its corner has Liner Notes alone
-            browse={!remote}
-            onLibrary={() => layers.openSheet("library")}
-            radio={radioHere}
-            onRadio={() => layers.openSheet("radio")}
-            onSearch={() => layers.openSheet("search")}
-            list={cornerList}
-          />
+          {/* the phone remote's tiles open all of these, so its corner has none of them */}
+          {!remote && (
+            <PageLinerButtons
+              shown={shown && !panelOpen && !listScreen}
+              onLiner={() => layers.openSheet("liner-notes")}
+              onLibrary={() => layers.openSheet("library")}
+              radio={radioHere}
+              onRadio={() => layers.openSheet("radio")}
+              onSearch={() => layers.openSheet("search")}
+              list={cornerList}
+            />
+          )}
           {/* with the buttons, while nothing is open over the page; in the phone remote, whose
               buttons fill the page, it stands among them (display/PageTransport) */}
           {!remote && (

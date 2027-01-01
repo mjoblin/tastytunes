@@ -1,22 +1,12 @@
 import type { RefObject } from "react";
-import {
-  Minus,
-  Moon,
-  Pause,
-  Play,
-  Plus,
-  Search,
-  SkipBack,
-  SkipForward,
-  Square,
-} from "lucide-react";
+import { Minus, Moon, Pause, Play, Plus, SkipBack, SkipForward, Square } from "lucide-react";
 import type { DisplayControl } from "@shared/displayControl";
 import type { TransportAbilities } from "@shared/transport";
 import { ArtImage } from "@/components/media/ArtImage";
 import { artSrc } from "@/lib/artSrc";
 import { cx, deriveNowPlaying } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
-import { screenIcon } from "@/lib/screens";
+import { SCREENS, screenIcon } from "@/lib/screens";
 import { useStore } from "@/store";
 import { Disc, MuteDisc, type Say } from "./pagePress";
 import { PageHeartDisc } from "./PageHeartDisc";
@@ -25,23 +15,59 @@ import { PowerDisc } from "./PagePower";
 import { SleepBadge } from "./PageSleep";
 import { useVolumeAsk, VolumeTurn } from "./VolumeRing";
 import { type ListTab } from "./pageSettings";
-import { TILE_ICON, listTabs } from "./PageList";
+import { isPageSheet, type PageSheet } from "./layers";
+import { LIST_TABS, TILE_ICON, listTabs, type ListLines } from "./PageList";
 
-/**
- * THE PHONE REMOTE'S TILES (0.18.0, display/PageTransport's seams): the tiles over the buttons in
- * the remote layout, each opening the list on its tab, or the Library or Radio over the page.
- */
+/** A screen over the page's icon, as the window's menu has it, at a tile's size. */
+const sheetIcon = (screen: PageSheet): React.JSX.Element => {
+  const Icon = screenIcon(screen);
+  return <Icon size={22} />;
+};
 
-const LibraryTileIcon = screenIcon("library");
-const RadioTileIcon = screenIcon("radio");
+/** What a tile opens: the list on one of its tabs, or a screen over the page. */
+type Tile = ListTab | PageSheet;
+
+const tileLabel = (t: Tile): string =>
+  [...LIST_TABS, ...SCREENS].find((x) => x.id === t)?.label ?? "";
+
+/** THE TILES' ORDER, three to a row: what plays next, all there is and the notes on what plays; then
+ *  what is kept (presets, playlists, favorites); then what plays from elsewhere, and Search last. */
+const TILES: readonly Tile[] = [
+  "queue",
+  "library",
+  "liner-notes",
+  "presets",
+  "playlists",
+  "favorites",
+  "radio",
+  "sources",
+  "search",
+];
+
+/** The tiles this screen has: the list's tabs there is something for, Radio where it is offered, and
+ *  the screens every screen has. */
+export const remoteTiles = (control: ListLines & Pick<DisplayControl, "radio">): Tile[] => {
+  const tabs = listTabs(control).map((t) => t.id);
+  return TILES.filter((t) =>
+    isPageSheet(t) ? t !== "radio" || control.radio === true : tabs.includes(t),
+  );
+};
+
+/** How many of its row's three places the last tile takes: what the others leave, so Search ends the
+ *  grid at its right whatever there is. */
+export const lastSpan = (tiles: number): 1 | 2 | 3 => (3 - ((tiles - 1) % 3)) as 1 | 2 | 3;
+const SPAN = { 1: "", 2: "col-span-2", 3: "col-span-3" };
 
 /**
  * THE PHONE REMOTE'S TILES (0.18.0): a phone in the hand is a remote more than a display, so with
  * the remote layout on (upright, an allowed screen) the buttons stay up and over them a grid of
  * large tiles opens what there is to play from, a tap away: the queue, the presets, the playlists,
- * the favorites and the inputs in the list, each on its own tab, and the Library, Radio and Search
- * over the page.
+ * the favorites and the inputs in the list, each on its own tab, and the Library, Liner Notes, Radio
+ * and Search over the page. Liner Notes was the corner's, up only at a touch.
  * Only what this screen has is drawn.
+ *
+ * ON A SHORT PHONE (a browser's bars round the page) a tile is a finger high with its icon beside its
+ * name, so three rows take about what two of the tall ones do and the dial stays large.
  */
 export function RemoteTiles({
   control,
@@ -50,57 +76,28 @@ export function RemoteTiles({
 }: {
   control: DisplayControl;
   onList(tab: ListTab): void;
-  onSheet(screen: "library" | "radio" | "search"): void;
+  onSheet(screen: PageSheet): void;
 }): React.JSX.Element {
-  const tiles: Array<{ key: string; label: string; icon: React.ReactNode; press(): void }> = [
-    ...listTabs(control).map((t) => ({
-      key: t.id,
-      label: t.label,
-      icon: TILE_ICON[t.id],
-      press: () => onList(t.id),
-    })),
-    {
-      key: "library",
-      label: "Library",
-      icon: <LibraryTileIcon size={22} />,
-      press: () => onSheet("library"),
-    },
-    ...(control.radio
-      ? [
-          {
-            key: "radio",
-            label: "Radio",
-            icon: <RadioTileIcon size={22} />,
-            press: () => onSheet("radio"),
-          },
-        ]
-      : []),
-    {
-      key: "search",
-      label: "Search",
-      icon: <Search size={22} />,
-      press: () => onSheet("search"),
-    },
-  ];
+  const tiles = remoteTiles(control);
   return (
-    // two rows whatever there is: three to a row, or four where there are more than six
     <div
       data-page-remote-tiles
-      className={cx(
-        "mb-3 grid w-full max-w-[32rem] gap-2",
-        tiles.length > 6 ? "grid-cols-4" : "grid-cols-3",
-      )}
+      className="mb-3 grid w-full max-w-[32rem] grid-cols-3 gap-2 [@media(max-height:759px)]:gap-1.5"
     >
-      {tiles.map((t) => (
+      {tiles.map((t, i) => (
         <button
-          key={t.key}
+          key={t}
           type="button"
-          data-page-remote-tile={t.key}
-          onClick={t.press}
-          className="flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-panel/70 text-[13px] text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] [&>svg]:text-ink"
+          data-page-remote-tile={t}
+          onClick={() => (isPageSheet(t) ? onSheet(t) : onList(t))}
+          className={cx(
+            "flex h-16 flex-col items-center justify-center gap-1.5 rounded-2xl bg-panel/70 text-[13px] text-dim ring-1 ring-edge backdrop-blur [-webkit-tap-highlight-color:transparent] motion-safe:active:scale-[0.97] [&>svg]:text-ink",
+            "[@media(max-height:759px)]:h-11 [@media(max-height:759px)]:flex-row [@media(max-height:759px)]:gap-2 [@media(max-height:759px)]:[&>svg]:size-[18px]",
+            i === tiles.length - 1 && SPAN[lastSpan(tiles.length)],
+          )}
         >
-          {t.icon}
-          {t.label}
+          {isPageSheet(t) ? sheetIcon(t) : TILE_ICON[t]}
+          {tileLabel(t)}
         </button>
       ))}
     </div>
