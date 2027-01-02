@@ -76,6 +76,7 @@ import {
   logoOfFrom,
   playStateWithLogo,
   presetsWithLogos,
+  reportedWithLogos,
   renamedLogo,
   withLogo,
   type LogoOf,
@@ -669,7 +670,7 @@ export class DeviceManager {
     const h = heldFrom({
       streamer: this.cache.systemInfo?.udn ?? null,
       power: this.cache.systemPower?.power ?? null,
-      playState: this.cache.playState ?? null,
+      playState: this.streamerNow.playState,
       nowPlaying: this.cache.nowPlaying ?? null,
       zoneState: this.cache.zoneState ?? null,
       sources: this.cache.sources ?? null,
@@ -980,7 +981,9 @@ export class DeviceManager {
       case "/zone/play_state": {
         const playState = data as ZonePlayState;
         this.holdCovers();
-        this.trackNotifier.note(playState);
+        // the notice has play_state's picture alone to show: a station's logo where there is none,
+        // whatever now_playing still says of the album before it
+        this.trackNotifier.note(playStateWithLogo(playState, null, this.logoOf()) ?? playState);
         // Recently Played keeps the picture every surface draws: a station's logo where the
         // streamer gave none (device/stationLogos)
         this.collections.recordRecentlyPlayed(
@@ -1361,8 +1364,10 @@ export class DeviceManager {
     return heldFor(this.cache.systemInfo?.udn ?? null);
   }
 
+  /** What the streamer reports, a station's logo filled in where it gave no picture
+   *  (device/stationLogos): what everything outside this class reads, never the cache itself. */
   get streamerNow(): Readonly<StreamerCache> {
-    return this.cache;
+    return reportedWithLogos(this.cache, this.logoOf());
   }
 
   /** The station last started by the app, from any of its surfaces: what a second screen's heart
@@ -1560,12 +1565,7 @@ export class DeviceManager {
       devices: this.devices,
       discovering: this.discovering,
       settings: getSettings(),
-      ...this.cache,
-      // a station's logo where the streamer gave no picture, as every push carries it
-      playState:
-        this.cache.playState &&
-        playStateWithLogo(this.cache.playState, this.cache.nowPlaying, this.logoOf()),
-      presets: this.cache.presets && presetsWithLogos(this.cache.presets, this.logoOf()),
+      ...this.streamerNow,
       sleep: this.sleeper.current,
       lastRecalledPresetId: this.lastRecalledPresetId,
       // the snapshot carries the captured pictures too (a capture that landed

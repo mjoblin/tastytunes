@@ -111,3 +111,28 @@ export function presetsWithLogos(
   });
   return changed ? { ...presets, presets: list } : presets;
 }
+
+/**
+ * What a streamer reports, as everything beyond its own connection reads it: the playing station
+ * and the presets with a station's logo where the streamer gave no picture. ONE READING for a
+ * window's first state, a second screen's presets, the system's Now Playing and what is held to
+ * pick up again, so none can read the plain one and show a station without its logo. Worked out
+ * only when read, as most readers want neither.
+ */
+export function reportedWithLogos<
+  T extends {
+    playState: ZonePlayState | null;
+    nowPlaying: ZoneNowPlaying | null;
+    presets: Presets | null;
+  },
+>(said: Readonly<T>, logoOf: LogoOf): Readonly<T> {
+  return {
+    ...said,
+    get playState() {
+      return playStateWithLogo(said.playState, said.nowPlaying, logoOf);
+    },
+    get presets() {
+      return presetsWithLogos(said.presets, logoOf);
+    },
+  };
+}

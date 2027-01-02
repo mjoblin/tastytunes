@@ -80,6 +80,7 @@ vi.mock("./smoipHttp", () => ({
 const { DeviceManager } = await import("./deviceManager");
 const { getSettings, updateSettings } = await import("../data/persist");
 const { saveHeld } = await import("./heldState");
+const { TrackNotifier } = await import("./trackNotifier");
 
 const at = (udn: string, host: string): DiscoveredDevice => ({
   udn,
@@ -187,6 +188,55 @@ describe("the offer to resume on a streamer's standby", () => {
     FakeSocket.last.hear("/zone/play_state", { state: "stop", metadata: null });
     FakeSocket.last.hear("/system/power", { power: "NETWORK" });
     expect(offered).not.toContain("One");
+  });
+});
+
+describe("a station the streamer has no picture for", () => {
+  const LOGO = "https://img.example/harbour.png";
+  const station = (title: string | null) => ({
+    state: "play",
+    metadata: { class: "stream.radio", source: "IR", station: "Harbour FM", title },
+  });
+  /** On the station, started over an album whose picture now_playing still has for a moment. */
+  const onTheStation = () => {
+    updateSettings({ stationLogos: { "harbour fm": LOGO } });
+    const dm = inTheLounge();
+    FakeSocket.last.hear("/presets/list", {
+      presets: [{ id: 2, name: "Harbour FM", type: "Stream", class: "stream.radio", state: "OK" }],
+    });
+    FakeSocket.last.hear("/zone/state", { source: "IR", power: true, volume_percent: 20 });
+    FakeSocket.last.hear("/zone/now_playing", { display: { art_url: "http://10.0.0.5/last.jpg" } });
+    return dm;
+  };
+  afterEach(() => void updateSettings({ stationLogos: {} }));
+
+  it("has its logo wherever its preset or itself is read, as in the windows", () => {
+    const dm = onTheStation();
+    FakeSocket.last.hear("/zone/now_playing", { display: {} });
+    FakeSocket.last.hear("/zone/play_state", station("Slow Tide"));
+    for (const read of [dm.streamerNow, dm.snapshot()]) {
+      expect(read.playState?.metadata?.art_url).toBe(LOGO);
+      expect(read.presets?.presets?.map((p) => p.art_url)).toEqual([LOGO]);
+    }
+  });
+
+  it("has it in the offer to resume", () => {
+    const dm = onTheStation();
+    const offers: Array<string | null | undefined> = [];
+    dm.onPush = (m: PushMessage) => {
+      if (m.kind === "held") offers.push(m.held?.artUrl);
+    };
+    FakeSocket.last.hear("/zone/play_state", station("Slow Tide"));
+    FakeSocket.last.hear("/zone/now_playing", { display: {} });
+    FakeSocket.last.hear("/system/power", { power: "NETWORK" });
+    expect(offers).toEqual([LOGO]);
+  });
+
+  it("has it in the notice of a song, even while now_playing has the last album's picture", () => {
+    const noted = vi.spyOn(TrackNotifier.prototype, "note");
+    onTheStation();
+    FakeSocket.last.hear("/zone/play_state", station("Slow Tide"));
+    expect(noted.mock.lastCall?.[0].metadata?.art_url).toBe(LOGO);
   });
 });
 
