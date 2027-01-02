@@ -143,6 +143,27 @@ describe("the screens over the page", () => {
     expect(html).not.toContain("data-page-queue-button");
   });
 
+  it("have the remote's tiles in one order, those a screen lacks left out, Search at the end of its row", async () => {
+    const { lastSpan, remoteTiles } = await import("./PageRemote");
+    const all = { queue: [], presets: [], playlists: [], favorites: [], sources: [], radio: true };
+    const tiles = (has: object): string[] => remoteTiles({ ...all, ...has });
+    expect(tiles({})).toEqual([
+      ...["queue", "library", "liner-notes"],
+      ...["presets", "playlists", "favorites"],
+      ...["radio", "sources", "search"],
+    ]);
+    expect(tiles({ sources: null, radio: false })).toEqual([
+      ...["queue", "library", "liner-notes"],
+      ...["presets", "playlists", "favorites"],
+      "search",
+    ]);
+    // a screen that may only control what plays
+    const few = { presets: null, playlists: null, favorites: null, sources: null, radio: false };
+    expect(tiles(few)).toEqual(["queue", "library", "liner-notes", "search"]);
+    // one left over takes its whole row, two share it, three fill it
+    expect([4, 7, 8, 9].map(lastSpan)).toEqual([3, 3, 2, 1]);
+  });
+
   it("have a line for a press the app didn't do, with the controls bar under them or without it", async () => {
     const { useStore } = await import("@/store");
     const { PageLiner } = await import("./PageLiner");

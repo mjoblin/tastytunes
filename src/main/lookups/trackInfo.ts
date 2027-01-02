@@ -19,7 +19,7 @@ import { DiskCache } from "./diskCache";
 import { MB, hitsWithoutVideos, mbFetch, wikipediaFromRels, type Fetched } from "./mb";
 import { factsOfEntry, factsUnfilled, lookedAt, withFacts } from "./wikidata";
 import { readSongFacts } from "./wikidataFacts";
-import { nameKey } from "@shared/keys";
+import { nameKey, plainKey } from "@shared/keys";
 import { yearOf } from "@shared/dates";
 import { albumCoreKey } from "@shared/songNotes";
 import { matchedTrackOf, type MatchedTrack } from "./releaseTrack";
@@ -77,10 +77,10 @@ export const sameSongTitle = (recording: string, playing: string): boolean =>
   titledAs(recording, playing) || titledAs(recording, filedTitle(playing));
 
 function titledAs(recording: string, title: string): boolean {
-  const want = nameKey(title);
-  if (nameKey(recording) === want) return true;
+  const want = plainKey(title);
+  if (plainKey(recording) === want) return true;
   const colon = recording.indexOf(": ");
-  return colon > 0 && nameKey(recording.slice(0, colon)) === want;
+  return colon > 0 && plainKey(recording.slice(0, colon)) === want;
 }
 
 /** The search's hits that may be the playing track: the videos out before the score is judged
@@ -113,7 +113,7 @@ export function pickRecording(
   album: string | null,
   durationSecs: number | null,
 ): MbRecording | undefined {
-  const albumKey = album != null ? nameKey(album) : null;
+  const albumKey = album != null ? plainKey(album) : null;
   // the same album in another edition counts next ("Abbey Road (Remastered)" is "Abbey Road")
   const anyEdition = album != null ? albumTitleKey(album) : null;
   const rank = (
@@ -127,7 +127,7 @@ export function pickRecording(
     on: number;
   } => {
     const on = (r.releases ?? []).flatMap((rel) => (rel.title != null ? [rel.title] : []));
-    const onAlbum = albumKey != null && on.some((t) => nameKey(t) === albumKey);
+    const onAlbum = albumKey != null && on.some((t) => plainKey(t) === albumKey);
     const onEdition = anyEdition != null && on.some((t) => albumTitleKey(t) === anyEdition);
     const delta =
       durationSecs != null && r.length != null

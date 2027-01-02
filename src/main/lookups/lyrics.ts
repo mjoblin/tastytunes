@@ -14,7 +14,14 @@ import { askService } from "./askService";
 import { DiskCache } from "./diskCache";
 import { filedTitle } from "@shared/versionNotes";
 import { songVerdict, type SongVerdict } from "./lyricsMatch";
-import { borrowedTimes, endsEarly, SYNC_TOLERANCE_SECS } from "./lyricsTiming";
+import {
+  borrowedTimes,
+  comparable,
+  endsEarly,
+  movedBy,
+  steadyShift,
+  SYNC_TOLERANCE_SECS,
+} from "./lyricsTiming";
 import { standingIn } from "./missLife";
 
 // TASTYTUNES_LYRICS_URL lets test harnesses point lookups at a local server.
@@ -28,7 +35,10 @@ const CACHE_MAX = 500;
 // Its version 2 (0.20.0): the ones before can hold another song's words, taken from the search by
 // their length alone, and nothing in them says which. Each is asked for again when its song plays.
 // Version 3 (0.20.0): the ones before can hold another recording's line times (lyricsTiming).
-const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX, 3);
+// Version 4 (0.20.0): the ones before can run a couple of seconds late all through (lyricsTiming).
+const cache = new DiskCache<LyricsResult>("lyrics2", CACHE_MAX, 4);
+/** The longest a song's found lyrics wait for the search that checks their times. */
+const CHECK_WAIT_MS = 5_000;
 // One request per track at a time: the lyric line, the panel, display mode and a scene's feed
 // each ask for the playing track, and each retries a failure, so they share one answer.
 const asking = new Map<string, Promise<LyricsResult | null | "unreachable">>();
@@ -45,12 +55,12 @@ interface ApiRecord {
 /** ok = an answer; missing = authoritative 404; error = we never really asked. */
 type Fetched = { kind: "ok"; body: unknown } | { kind: "missing" } | { kind: "error" };
 
-async function getJson(url: string): Promise<Fetched> {
+async function getJson(url: string, waitMs = 10_000): Promise<Fetched> {
   try {
     const got = await askService<Fetched>(
       "lrclib",
       url,
-      () => ({ headers: { accept: "application/json" }, signal: AbortSignal.timeout(10_000) }),
+      () => ({ headers: { accept: "application/json" }, signal: AbortSignal.timeout(waitMs) }),
       async (res) => {
         if (res.status === 404) return { kind: "missing" };
         if (!res.ok) return { kind: "error" };
@@ -118,9 +128,9 @@ async function lookUp(
   const wantUpgrade = rec != null && !rec.syncedLyrics && !rec.instrumental;
   // whether the search that would better an exact answer, or check its times, never answered
   let searchFailed = false;
-  const search = (title: string): ReturnType<typeof getJson> => {
+  const search = (title: string, waitMs?: number): ReturnType<typeof getJson> => {
     const asked = new URLSearchParams({ artist_name: q.artist, track_name: title });
-    return getJson(`${BASE}/search?${asked.toString()}`);
+    return getJson(`${BASE}/search?${asked.toString()}`, waitMs);
   };
   // the search matches words, so its list holds other songs too: only the song asked for
   // counts, and one the names can't settle only where no length says otherwise (lyricsMatch)
@@ -175,22 +185,30 @@ async function lookUp(
     }
   }
 
-  // The times it came with can be another recording's (lyricsTiming), an exact answer's too: one
-  // whose track plays on long after its last line is searched for, unless it was already.
-  if (rec?.syncedLyrics && syncTrusted && endsEarly(rec.syncedLyrics, q.duration)) {
+  // The times it came with can be another recording's, or run late all through (lyricsTiming), an
+  // exact answer's too: they are held to the song's other records, searched for unless they were
+  // already.
+  let shift = 0;
+  if (
+    rec?.syncedLyrics &&
+    syncTrusted &&
+    q.duration != null &&
+    (endsEarly(rec.syncedLyrics, q.duration) || comparable(rec.syncedLyrics))
+  ) {
     if (!records) {
-      const listGot = await search(q.title);
+      const listGot = await search(q.title, CHECK_WAIT_MS);
       if (listGot.kind === "ok") records = listGot.body as ApiRecord[];
       else searchFailed = true;
     }
     const song = (records ?? []).filter((c) => verdict(c) != null);
     if (borrowedTimes(rec.syncedLyrics, q.duration, song)) syncTrusted = false;
+    else shift = steadyShift(rec.syncedLyrics, q.duration, song);
   }
 
   if (rec) {
     result = {
       plain: rec.plainLyrics ?? null,
-      synced: syncTrusted ? (rec.syncedLyrics ?? null) : null,
+      synced: !syncTrusted || !rec.syncedLyrics ? null : movedBy(rec.syncedLyrics, shift),
       instrumental: !!rec.instrumental,
     };
     // a found record is an answer — unless the search that would better or

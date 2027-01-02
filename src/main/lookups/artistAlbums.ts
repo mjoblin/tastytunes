@@ -1,4 +1,4 @@
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { stillToCome, yearOf } from "@shared/dates";
 import { mbIdIn } from "@shared/mbid";
 import { albumCoreKey } from "@shared/songNotes";
@@ -160,12 +160,12 @@ export function libraryCopies(
   pools: readonly MediaIndexPools[],
   groupOf: (copy: AlbumCopy) => string | null,
 ): { byGroup: Map<string, MediaNode>; byTitle: Map<string, MediaNode[]> } {
-  const want = nameKey(artist);
+  const want = plainKey(artist);
   const byGroup = new Map<string, MediaNode>();
   const byTitle = new Map<string, MediaNode[]>();
   for (const pool of pools)
     for (const album of pool.albums) {
-      if (nameKey(album.artist) !== want) continue;
+      if (plainKey(album.artist) !== want) continue;
       const group = album.copy ? groupOf(album.copy) : null;
       if (group) {
         if (!byGroup.has(group)) byGroup.set(group, album);
@@ -199,10 +199,10 @@ export function copiesByTitle(
   }
   const yearOfCopy = (c: MediaNode): string | null => c.year?.slice(0, 4) || null;
   const tests: Array<(c: MediaNode, r: GroupRow, rivals: readonly GroupRow[]) => boolean> = [
-    (c, r) => !!r.note && nameKey(c.title).includes(nameKey(r.note)),
+    (c, r) => !!r.note && plainKey(c.title).includes(plainKey(r.note)),
     (c, r, rivals) =>
-      nameKey(c.title) === nameKey(r.title) &&
-      rivals.filter((x) => nameKey(x.title) === nameKey(r.title)).length === 1,
+      plainKey(c.title) === plainKey(r.title) &&
+      rivals.filter((x) => plainKey(x.title) === plainKey(r.title)).length === 1,
     (c, r, rivals) => {
       const y = yearOfCopy(c);
       return (
@@ -383,17 +383,6 @@ export function singlesQuery(copy: {
   };
 }
 
-/** A title as the singles are matched by: curved quotes and apostrophes straight, every dash a
- *  hyphen (MusicBrainz writes "Say It Ain’t So" and "Undone – The Sweater Song"; a library's tags
- *  usually don't), as a key. */
-const plainTitle = (t: string): string =>
-  nameKey(
-    t
-      .replace(/[\u2018\u2019\u201a\u201b\u02bc\u0060\u00b4]/g, "'")
-      .replace(/[\u201c\u201d\u201e\u201f]/g, '"')
-      .replace(/[\u2010-\u2015\u2212]/g, "-"),
-  );
-
 /**
  * THE SINGLES FROM AN ALBUM (0.18.0, the Album tab, from the architecture calls): the artist's
  * singles as MusicBrainz lists them (one request an artist, kept as their albums' listing is), each
@@ -424,14 +413,14 @@ export async function albumSingles(
   const core = new Map<string, number>();
   album.tracks.forEach((titles, i) => {
     for (const t of titles) {
-      const k = plainTitle(t);
+      const k = plainKey(t);
       if (k && !whole.has(k)) whole.set(k, i);
       const c = titleCore(k);
       if (c && !core.has(c)) core.set(c, i);
     }
   });
   const trackOf = (side: string): number | undefined => {
-    const k = plainTitle(side);
+    const k = plainKey(side);
     return whole.get(k) ?? core.get(titleCore(k));
   };
   const out: AlbumSingle[] = [];

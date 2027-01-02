@@ -48,6 +48,23 @@ describe("editionless: a title as a heard-elsewhere line meets the library", () 
     for (const [title, key] of cases) expect(editionless(title), title).toBe(key);
   });
 
+  it("keeps a version that is another recording", () => {
+    for (const title of ["Song (Spanish Version)", "Song [Piano Version]", "Song (June's Version)"])
+      expect(editionless(title), title).toBe(title.toLowerCase());
+    for (const title of [
+      "Song (LP Version)",
+      "Song (Full Length Version)",
+      "Song (Acoustic Version)",
+    ])
+      expect(editionless(title), title).toBe("song");
+  });
+
+  it("is one key with a name's stops or without, and never an empty one", () => {
+    expect(editionless("Is It Far?")).toBe(editionless("Is It Far"));
+    expect(editionless("Mr. Lantern, Hello!")).toBe("mr lantern hello");
+    expect(editionless("!!!")).toBe("!!!");
+  });
+
   it("drops the guests, whom a service names in the title and a file often doesn't", () => {
     expect(editionless("Song (feat. Guest & Other)")).toBe("song");
     expect(editionless("Song - feat. Guest")).toBe("song");

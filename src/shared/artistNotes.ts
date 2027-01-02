@@ -1,5 +1,5 @@
 import type { ArtistInfo } from "./model";
-import { nameKey } from "./keys";
+import { plainKey } from "./keys";
 import { yearOf } from "./dates";
 
 /**
@@ -94,7 +94,7 @@ export function statedPlace(summary: string | null, place: Place): string | null
  *  other ("New York" and "New York City", "London" and "London, England"). */
 function samePlace(a: string, b: string): boolean {
   // "Abingdon-on-Thames" starts with "Abingdon" as "New York City" does with "New York"
-  const [x, y] = [a, b].map((n) => nameKey(n).replace(/-/g, " "));
+  const [x, y] = [a, b].map((n) => plainKey(n).replace(/-/g, " "));
   return x === y || x.startsWith(`${y} `) || y.startsWith(`${x} `);
 }
 

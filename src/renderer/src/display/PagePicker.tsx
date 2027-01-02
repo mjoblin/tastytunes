@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { cx } from "@/lib/format";
+import { HeldRows } from "@/components/controls/HeldRows";
 import { LIST_PX, listShift } from "./pickerPlace";
 
 /**
@@ -116,7 +117,7 @@ export function PagePicker<T extends string>({
             aria-label={listLabel}
             {...listAttrs}
             className={cx(
-              "absolute top-full z-30 mt-2 overflow-y-auto overscroll-contain rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
+              "absolute top-full z-30 mt-2 flex flex-col rounded-2xl bg-panel p-1.5 shadow-xl ring-1 ring-edge",
               align === "right" ? "right-0" : "left-0",
             )}
             // the visible height less the pill's foot, the list's 8px gap and 12px clear of the edge
@@ -127,36 +128,44 @@ export function PagePicker<T extends string>({
               maxHeight: `max(144px, calc(100dvh - ${foot + 8}px - 12px - env(safe-area-inset-bottom, 0px)))`,
             }}
           >
-            {clearLabel && onClear && value != null && (
-              <button
-                type="button"
-                role="option"
-                aria-selected={false}
-                onClick={() => {
-                  setOpen(false);
-                  onClear();
-                }}
-                className={row(false)}
-              >
-                {clearLabel}
-              </button>
-            )}
-            {options.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="option"
-                aria-selected={o.value === value}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(o.value);
-                }}
-                className={row(o.value === value)}
-              >
-                {o.label}
-                {o.value === value && <Check size={16} className="text-accent" />}
-              </button>
-            ))}
+            {/* (the way back out stays in sight however far down the choice is) */}
+            <HeldRows
+              held={
+                clearLabel &&
+                onClear &&
+                value != null && (
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    onClick={() => {
+                      setOpen(false);
+                      onClear();
+                    }}
+                    className={row(false)}
+                  >
+                    {clearLabel}
+                  </button>
+                )
+              }
+            >
+              {options.map((o) => (
+                <button
+                  key={o.value}
+                  type="button"
+                  role="option"
+                  aria-selected={o.value === value}
+                  onClick={() => {
+                    setOpen(false);
+                    onChange(o.value);
+                  }}
+                  className={row(o.value === value)}
+                >
+                  {o.label}
+                  {o.value === value && <Check size={16} className="text-accent" />}
+                </button>
+              ))}
+            </HeldRows>
           </div>
         </>
       )}

@@ -40,8 +40,8 @@ const ABOUT_THE_EXPORT = `- \`pictures\`: where the pictures are listed, \`pictu
 /** album.json's own fields, in an album's export. */
 const ALBUM_JSON = `## album.json
 
-- \`identity\`: title, artist, year, genres, the number of tracks and discs, the length in
-  seconds, and the media server and the album's id on it.
+- \`identity\`: title, artist, year, genres (from MusicBrainz and the files' tags), the number
+  of tracks and discs, the length in seconds, and the media server and the album's id on it.
 - \`measured\`: how many tracks were analyzed, and the album's DR and loudness in LUFS, given only
   when every track is.
 - \`notes\`: the album's title, year, type (such as "Compilation" or "Live"), label, genres,
@@ -113,8 +113,9 @@ ${last}
 
 ${kind === "album" ? ALBUM_JSON : ""}## track.json
 
-- \`identity\`: title, artists, album, album artist, composers, year, genres, track and disc
-  numbers, and the duration in seconds, as the library's tags give them.
+- \`identity\`: title, artists, album, album artist, composers, year, track and disc numbers,
+  and the duration in seconds, as the library's tags give them, and genres, from MusicBrainz
+  and the file's tags.
 - \`file\`: the format (codec, bit depth, sample rate in Hz, bitrate in kbps, size in bytes,
   channels) and the media server that holds it. \`other_copies\` lists the same song elsewhere in
   the library.

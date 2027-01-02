@@ -14,7 +14,7 @@ import {
   nodeFacts,
   sameCopyRow,
 } from "./copies";
-import { nameKey } from "@shared/keys";
+import { nameKey, plainKey } from "@shared/keys";
 
 /**
  * The ONE definition of "a listen", shared by the scrobbler and the listening
@@ -274,32 +274,38 @@ function artistsIn(index: Map<string, MediaNode[]>): Set<string> {
     names = new Set();
     for (const list of index.values())
       for (const n of list)
-        for (const a of [...trackArtists(n), n.albumArtist]) if (a) names.add(nameKey(a));
+        for (const a of [...trackArtists(n), n.albumArtist]) if (a) names.add(plainKey(a));
     indexArtists.set(index, names);
   }
   return names;
 }
 
 /**
- * Does the library hold this track? The editionless title, and, when the line
+ * The library's copy of this track, null without one. The editionless title, and, when the line
  * names one, an artist: any of the track's performers or its album artist
  * against the credit or one of the names a streaming credit packs ("A & B",
- * "A feat. B"). Content identity, the record's rule; never a server id.
+ * "A feat. B"). Content identity, the record's rule; never a server id. Of several, the one on the
+ * album the line names, then the one titled as the line is.
  */
 export function inLibraryIndex(
   index: Map<string, MediaNode[]>,
   title: string,
   artist: string | null,
-): boolean {
-  const candidates = index.get(editionless(title));
-  if (!candidates || candidates.length === 0) return false;
-  if (!artist) return true;
-  const joins = bothInLibrary((name) => artistsIn(index).has(nameKey(name)));
-  const names = new Set(creditNames(artist, joins).map(nameKey));
-  names.add(nameKey(artist));
-  return candidates.some((n) =>
-    [...trackArtists(n), n.albumArtist].some((a) => a != null && names.has(nameKey(a))),
-  );
+  album: string | null = null,
+): MediaNode | null {
+  let copies = index.get(editionless(title)) ?? [];
+  if (artist && copies.length > 0) {
+    const joins = bothInLibrary((name) => artistsIn(index).has(plainKey(name)));
+    const names = new Set(creditNames(artist, joins).map(plainKey));
+    names.add(plainKey(artist));
+    copies = copies.filter((n) =>
+      [...trackArtists(n), n.albumArtist].some((a) => a != null && names.has(plainKey(a))),
+    );
+  }
+  const titled = copies.filter((n) => plainKey(n.title) === plainKey(title));
+  const onAlbum = (list: MediaNode[]): MediaNode | undefined =>
+    album ? list.find((n) => plainKey(n.album) === plainKey(album)) : undefined;
+  return onAlbum(titled) ?? onAlbum(copies) ?? titled[0] ?? copies[0] ?? null;
 }
 /** Fold one record line into the stats. Library plays only: an "external"
  *  line (AirPlay, casting) never counts, even on a content match — a count

@@ -7,6 +7,7 @@ import {
   type MediaNode,
 } from "@shared/model";
 import { compareRecentlyAdded, knownRecent } from "@shared/recentlyAdded";
+import { genreKey, genreLabel } from "@shared/genres";
 import { matchesWords, nameKey, queryWords, searchFold } from "@shared/keys";
 
 // The library lenses: OUR views over the union of every ready index —
@@ -88,23 +89,30 @@ export const nodeKey = (n: MediaNode): string => `${n.serverUdn ?? ""}|${n.id}`;
  *  "choose one" — the explicit clear row is the discoverable way back out. */
 // ------------------------------------------------------------------- facets
 
-/** Genres by count (raw tagger strings, case-normalized by key). No cap:
- *  the picker's popover scrolls, and capping OPTIONS would strand genres. */
+/** Genres A to Z, each with its count, from each item's own (shared/genreReader): a genre's
+ *  spellings are one, named by the one most of them use. No cap: the picker's popover scrolls, and capping OPTIONS
+ *  would strand genres. */
 export function genreOptionsOf(
-  nodes: ReadonlyArray<Pick<MediaNode, "genre">>,
+  each: Iterable<readonly string[]>,
 ): Array<{ value: string; label: string; count: number }> {
-  const counts = new Map<string, { label: string; count: number }>();
-  for (const n of nodes) {
-    for (const g of n.genre ?? []) {
-      const k = nameKey(g);
-      const cur = counts.get(k);
-      if (cur) cur.count++;
-      else counts.set(k, { label: g, count: 1 });
+  const found = new Map<string, { count: number; spelled: Map<string, number> }>();
+  for (const genres of each)
+    // (two spellings of one genre on one item are one)
+    for (const [key, g] of new Map(genres.map((g) => [genreKey(g), g]))) {
+      if (!key) continue;
+      let cur = found.get(key);
+      if (!cur) found.set(key, (cur = { count: 0, spelled: new Map() }));
+      cur.count++;
+      const label = genreLabel(g);
+      cur.spelled.set(label, (cur.spelled.get(label) ?? 0) + 1);
     }
-  }
-  return [...counts.entries()]
-    .map(([value, x]) => ({ value, ...x }))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  return [...found.entries()]
+    .map(([value, { count, spelled }]) => ({
+      value,
+      label: [...spelled].reduce((most, x) => (x[1] > most[1] ? x : most))[0],
+      count,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Decades from dc:date years, newest first. */

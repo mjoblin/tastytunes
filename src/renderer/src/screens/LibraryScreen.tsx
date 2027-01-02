@@ -9,7 +9,6 @@ import {
   orderTracks,
   albumFormat,
   albumComposers,
-  nameSortKey,
   albumVolume,
   indexAlbumFor,
   DEFAULT_SETTINGS,
@@ -31,11 +30,12 @@ import { setVolumes } from "@/components/library/lenses/albumOrder";
 import { useCardDetails } from "@/components/library/useCardDetails";
 import { browseWalk } from "@/components/library/browseWalk";
 import { MOD } from "@/lib/screens";
-import { isAlbumClass, isArtistClass, stripFurniture } from "@/lib/media";
+import { isAlbumClass, isArtistClass, isPlainFolder, stripFurniture } from "@/lib/media";
 import { FilterInput } from "@/components/controls/FilterInput";
 import { ContainerCard, ContainerRow, TrackRow } from "@/components/library/LibraryCards";
 import { COPY_BADGE_TIP, LENS_PAGE } from "@/components/library/lenses/lensShared";
 import { Crumbs } from "@/components/library/Crumbs";
+import { inListingOrder } from "@/components/library/listingOrder";
 import type { LandingTrack } from "@/components/library/landing";
 import { SortChip } from "@/components/controls/SortChip";
 import {
@@ -66,7 +66,7 @@ import { AwayWayOut, LibraryAwayLine, useAwayLibraries } from "@/components/libr
 import { awayEmptyState } from "@/lib/libraryAway";
 import { usePlayingMatch } from "@/components/library/usePlayingMatch";
 import { useQueueMatch } from "@/components/library/useQueueMatch";
-import { AlbumCompactVerbs, AlbumHeader } from "@/components/library/AlbumHeader";
+import { AlbumCompactVerbs, AlbumHeader, TrailPlay } from "@/components/library/AlbumHeader";
 import { useAlbumAnalyzing } from "@/lib/albumOnPlay";
 import { ArtistHeader } from "@/components/library/ArtistHeader";
 import { ArtistPage } from "@/components/library/ArtistPage";
@@ -475,7 +475,7 @@ export function LibraryScreen(): React.JSX.Element {
   // container, Play album from here, and Save as preset; the album shown, derived below, reaches
   // them late-bound through playLate
   const playLate = useRef<PlayLate>({ albumNode: null, albumArtist: null });
-  const { act, playContainer, playAlbumFrom, savePreset } = useLibraryPlay({
+  const { act, playContainer, queueFolder, playAlbumFrom, savePreset } = useLibraryPlay({
     nodeUdn,
     path,
     nodes,
@@ -527,6 +527,11 @@ export function LibraryScreen(): React.JSX.Element {
   /** An artist folder opens under the artist's picture and name (ArtistHeader). */
   const artistNode =
     !searchMode && lastCrumbNode && isArtistClass(lastCrumbNode.upnpClass) ? lastCrumbNode : null;
+  /** A plain folder with tracks of its own takes a Play at the trail's end (0.20.0). */
+  const playableFolder =
+    !searchMode && state === "ready" && lastCrumbNode && isPlainFolder(lastCrumbNode)
+      ? lastCrumbNode
+      : null;
   const albumVol = albumNode ? albumVolume(albumNode.title) : null;
   /** The browsed album's volume siblings, by volume (lenses/albumOrder, as its tile has them). */
   const setSiblings = useMemo(() => {
@@ -557,24 +562,8 @@ export function LibraryScreen(): React.JSX.Element {
     const shown = effFilter
       ? baseNodes.filter((n) => matchesFilter(effFilter, [n.title, n.artist, n.album, n.year]))
       : baseNodes;
-    // Shared sort for albums AND loose-track listings; missing fields fall
-    // back to title so folders stay sane. Album tracklists are exempt below.
-    const sortNodes = (list: MediaNode[]): MediaNode[] => {
-      const sorted =
-        librarySort === "server"
-          ? list
-          : [...list].sort((a, b) => {
-              if (librarySort === "artist")
-                return (
-                  nameSortKey(a.artist ?? "￿").localeCompare(nameSortKey(b.artist ?? "￿")) ||
-                  a.title.localeCompare(b.title)
-                );
-              if (librarySort === "year")
-                return (b.year ?? "").localeCompare(a.year ?? "") || a.title.localeCompare(b.title);
-              return a.title.localeCompare(b.title);
-            });
-      return librarySortReversed ? [...sorted].reverse() : sorted;
-    };
+    const sortNodes = (list: MediaNode[]): MediaNode[] =>
+      inListingOrder(list, librarySort, librarySortReversed);
     // Search results: the kind filter narrows, the search sort orders (its
     // 'relevance' default keeps the index's artists→albums→tracks order).
     let searchShown = shown;
@@ -1232,6 +1221,11 @@ export function LibraryScreen(): React.JSX.Element {
               openMenu={openMenu}
             />
           )}
+          {playableFolder && rawTrackCount > 0 && (
+            <div data-folder-play className="flex shrink-0 items-center">
+              <TrailPlay onClick={() => void queueFolder(playableFolder, "REPLACE")} />
+            </div>
+          )}
         </div>
       )}
 
@@ -1603,6 +1597,7 @@ export function LibraryScreen(): React.JSX.Element {
         goToArtistFromLens={goToArtistFromLens}
         artistPageOf={artistPageOf}
         playContainer={playContainer}
+        queueFolder={queueFolder}
         playAlbumFrom={playAlbumFrom}
         act={act}
         playlistPicker={playlistPicker}

@@ -7,11 +7,13 @@ import type {
   BandMember,
   TrackOnCopy,
 } from "@shared/model";
+import { genresTogether } from "@shared/genres";
 import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { cx } from "@/lib/format";
 import { albumIdentity } from "@/lib/albumIdentity";
+import { useGenreDoors, useGenresOf } from "@/lib/libraryGenres";
 import { fromNode } from "@/lib/mediaRef";
 import { NameLine, NameLink } from "@/components/media/NameLine";
 import { OwnLinkChips, refreshArtistAbout, useArtistAbout } from "@/components/media/ArtistAbout";
@@ -24,6 +26,7 @@ import {
   type Notes,
 } from "@/components/notes/useNotes";
 import {
+  AlbumGenres,
   AlbumNotesText,
   ArtistNotesText,
   hasLinks,
@@ -47,6 +50,7 @@ import { trackPlace, type TrackPlace } from "./trackPlace";
 import { AlbumRidge, ridgeDrawn, useAlbumLoudness } from "./AlbumRidge";
 import { ArtistRun, useArtistDiscography } from "./ArtistRun";
 import { BandChart } from "./BandChart";
+import { AppearsOn } from "./AppearsOn";
 import { ArtistShelf } from "./ArtistShelf";
 import { albumCoreKey } from "@shared/songNotes";
 import { PageHeart } from "./PageHeart";
@@ -340,6 +344,8 @@ export function useAlbumAbout(
   return { names, notes, refresh: () => setRound((r) => r + 1) };
 }
 
+const NO_GENRES: readonly string[] = [];
+
 /** What is written about the album, beside its cover on the Album tab: its links, its
  *  summary and facts; where MusicBrainz has no such album, a line saying so. */
 export function AlbumAbout({
@@ -354,6 +360,15 @@ export function AlbumAbout({
   const { names, notes: asked, refresh } = about;
   const notesOn = useStore((s) => s.settings.artistInfo);
   const info = asked.status === "ready" ? asked.info : null;
+  // what MusicBrainz says of it, and a library album's own tags beside that, by the one rule
+  const held = useGenresOf(copy?.album ?? null, "album");
+  const genres = useMemo(() => genresTogether(info?.genres ?? NO_GENRES, held), [info, held]);
+  const genreDoor = useGenreDoors(
+    genres,
+    copy?.album.title ?? names?.album ?? null,
+    copy?.album.artist ?? names?.artist ?? null,
+  );
+  const genresRow = genres.length > 0 ? <AlbumGenres genres={genres} door={genreDoor} /> : null;
   // the line where the notes will be, while they are asked (Arriving)
   if (asked.status === "loading" && names?.artist && names.album)
     return <AskingLine className="pt-3" data-liner-album-asking />;
@@ -365,7 +380,15 @@ export function AlbumAbout({
   // the tab empty, with no word why and no way to ask again; what it can still do stands, a look in
   // the streaming services and, for one held by its release group, its place in the discography
   if (!info) {
-    if (!notesOn || !names?.artist || !names.album) return unanswered;
+    if (!notesOn || !names?.artist || !names.album)
+      return genresRow ? (
+        <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
+          {genresRow}
+          {unanswered}
+        </div>
+      ) : (
+        unanswered
+      );
     const nowhere = asked.status === "none" && !unanswered;
     return (
       <div className="liner-arrive flex flex-col gap-2 pt-1" data-liner-album>
@@ -381,6 +404,7 @@ export function AlbumAbout({
           />
           <RefreshDetails busy={asked.refreshing} onRefresh={refresh} />
         </LinkRow>
+        {genresRow}
         {unanswered}
         {nowhere && !subject.group && (
           <p className="text-[12.5px] text-faint" data-liner-album-nowhere>
@@ -415,6 +439,7 @@ export function AlbumAbout({
         quiet
         // the facts line where it says something new (components/liner/albumFacts)
         facts={showsAlbumFacts(!!copy, info)}
+        genres={genresRow}
       />
       {asked.partial && <PartialNote />}
       <AlbumRun
@@ -547,6 +572,7 @@ export function TheArtist({
             playing={playing}
           />
         )}
+        {unanswered && libraryTheirs && <AppearsOn name={name} now={now} />}
         {unanswered && libraryTheirs && <YourListening artist={name} />}
       </Part>
     );
@@ -637,6 +663,7 @@ export function TheArtist({
           now={playing ? undefined : now}
         />
       )}
+      {!resolving && libraryTheirs && <AppearsOn name={name} now={playing ? undefined : now} />}
       <BandChart
         albums={albums}
         facts={info.musicbrainzFacts ?? null}

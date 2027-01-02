@@ -1,5 +1,5 @@
 import { albumOfTrack, trackArtists, type MediaIndexPools, type MediaNode } from "@shared/model";
-import { focusArtistsLens } from "@/components/library/LibraryLenses";
+import { focusAlbumsGenre, focusArtistsLens } from "@/components/library/LibraryLenses";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import type { LandingTrack } from "@/components/library/landing";
 import { nameKey } from "@shared/keys";
@@ -50,6 +50,8 @@ export const ARTIST_PAGE_CRUMB_ID = "__artist-page__";
 export type Landing =
   /** An artist by name: their page (since 2026-10-11, every way to an artist). */
   | { artist: string }
+  /** A genre by its key: the Albums view, narrowed to it. */
+  | { genre: string }
   | {
       udn: string | null;
       path: Crumb[];
@@ -75,6 +77,8 @@ export function lensNavigation(d: {
   moveTo(udn: string | null, path: Crumb[]): void;
   setPath(update: (path: Crumb[]) => Crumb[]): void;
   showNotice(msg: string): void;
+  /** Albums and compilations both, in the Albums view. */
+  showEveryKind(): void;
 }) {
   const openLens = (which: Lens): void => {
     d.pushSpot();
@@ -129,6 +133,15 @@ export function lensNavigation(d: {
     // the artist; the navigator is the page's Artists crumb, the artist selected there). It
     // used to land on the Artists lens focused on the name.
     if ("artist" in to) return openArtistPage(to.artist);
+    // A GENRE LANDS ON THE ALBUMS OF IT, all of them: shown as compilations alone, the view would
+    // leave most of them out
+    if ("genre" in to) {
+      focusAlbumsGenre(to.genre);
+      d.showEveryKind();
+      d.moveTo(null, []);
+      d.setLens("albums");
+      return;
+    }
     d.pendingTrack.current = to.track ?? null;
     d.moveTo(to.udn, to.path);
     const lead = to.lead;

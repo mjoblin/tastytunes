@@ -1,6 +1,5 @@
 import { soundsLike } from "../lookups/soundsLike";
-import { genresOfGroup, keptGenres } from "../lookups/groupGenres";
-import { matchedGroupOf } from "../lookups/releaseAnswers";
+import { genresOfCopy, keptGenres, libraryGenresNow } from "../lookups/groupGenres";
 import { trackSound } from "../lookups/audioAnalysis";
 import { followersOf, peopleOf, picturesByMbid } from "../lookups/influences";
 import { similarArtistsOf } from "../lookups/similarArtists";
@@ -25,6 +24,7 @@ import type {
   WdRef,
 } from "@shared/model";
 import {
+  libraryArtist,
   NOTES_UNANSWERED,
   RELEASES_BY,
   RELEASES_SPANS,
@@ -97,7 +97,9 @@ import * as mediaIndex from "../media/mediaIndex";
 import { albumArtElsewhere } from "../media/albumArtElsewhere";
 import { setRadioCoverReport, wantedRadioCover } from "../lookups/radioCover";
 import { artistByAlbums } from "../lookups/libraryArtist";
+import { libraryById } from "../lookups/libraryById";
 import { relatedTies } from "../lookups/relatedTies";
+import { appearsOn } from "../media/appearsOn";
 import { setNotesReport } from "../lookups/lookupReport";
 import { demoHost } from "../servers/demoStreamer";
 import { handle } from "../app/guard";
@@ -451,7 +453,6 @@ export function registerLookupsIpc(): void {
     const qid = info?.wikidata;
     if (!qid) return null;
     const followers = (await followersOf(qid)) ?? [];
-    const library = libraryNames();
     // each list the library's first, the ones it shows given their MusicBrainz id and a picture
     // (one query of Wikidata for both lists), then each one's place in the library settled by
     // that id where it has one (relatedTies)
@@ -459,15 +460,12 @@ export function registerLookupsIpc(): void {
       refs.flatMap((r) =>
         r.name ? [{ name: r.name, qid: r.id, mbid: null as string | null }] : [],
       );
-    const influences = relatedTies(named(info.wikidataFacts?.influences ?? []), library);
-    const following = relatedTies(named(followers), library);
+    const influences = ties(named(info.wikidataFacts?.influences ?? []));
+    const following = ties(named(followers));
     const shown = [...influences.slice(0, TIES_SHOWN), ...following.slice(0, TIES_SHOWN)];
     const who = await peopleOf(shown.map((t) => t.qid));
     const dressed = (list: typeof influences) =>
-      relatedTies(
-        list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t)),
-        library,
-      );
+      ties(list.map((t) => (who.has(t.qid) ? { ...t, ...who.get(t.qid) } : t)));
     return { influences: dressed(influences), followers: dressed(following) };
   });
   // WHO A SHARED CREDIT'S ARTIST IS (0.18.0-rc.4, lookups/artistInfo creditArtist): the Artist
@@ -504,6 +502,7 @@ export function registerLookupsIpc(): void {
     if (typeof name !== "string" || !name.trim() || !s.artistInfo || !s.newReleases) return null;
     const theirs = await releasesOfArtist(name, await artistIdFor(name, mbid), {
       pools: () => mediaIndex.pools(),
+      nameOf: libraryById(mediaIndex.pools()),
       covers: s.albumArtLookup,
     });
     return theirs ?? null;
@@ -536,12 +535,12 @@ export function registerLookupsIpc(): void {
     const c = copyOfRef(ref, mediaIndex.pools());
     const kept = keptGenres();
     return c
-      ? soundsLike(c.key, mediaIndex.pools(), trackSound, (copy) => {
-          const group = matchedGroupOf(copy);
-          return group ? genresOfGroup(group, kept) : null;
-        })
+      ? soundsLike(c.key, mediaIndex.pools(), trackSound, (copy) => genresOfCopy(copy, kept))
       : null;
   });
+  // THE LIBRARY'S GENRES (0.20.0, lookups/groupGenres): the same kept genres, for the Library's
+  // Genre picker and the genres in Liner Notes
+  handle(IPC.libraryGenres, () => libraryGenresNow(mediaIndex.pools()));
   handle(IPC.albumCredits, (_e, ref: AlbumReleaseRef) =>
     getSettings().artistInfo && isReleaseRef(ref) ? chooser.credits(ref) : null,
   );
@@ -568,7 +567,7 @@ export function registerLookupsIpc(): void {
     const id = idOf(mbid);
     if (typeof name !== "string" || !name.trim() || !id || !getSettings().artistInfo) return null;
     // the library's own matched albums say so first, asking no one: their albums show at once
-    if (artistByAlbums(name)?.id === id) return "theirs";
+    if (artistByAlbums(libraryName(name) ?? name)?.id === id) return "theirs";
     return libraryArtistIs(name, id, { pools: () => mediaIndex.pools() });
   });
   // WHAT KIND THEIR ALBUMS ARE (0.20.0, the Library's artist page, lookups/artistAlbums
@@ -585,6 +584,10 @@ export function registerLookupsIpc(): void {
     typeof name === "string" && name.trim() && getSettings().artistInfo
       ? workedWith(name, mediaIndex.pools())
       : null,
+  );
+  // WHAT OF THEIRS IS ON OTHERS' ALBUMS (0.20.0, media/appearsOn): the library's own, asking nothing
+  handle(IPC.artistAppearsOn, (_e, name: unknown) =>
+    typeof name === "string" && name.trim() ? appearsOn(name, mediaIndex.pools()) : [],
   );
   handle(IPC.albumsOfPeople, (_e, people: unknown) =>
     Array.isArray(people) && getSettings().artistInfo
@@ -770,24 +773,22 @@ function askReleases(
       events: async () =>
         s.listeningRecord && s.showListeningHistory ? (await listeningRecord.readAll()).events : [],
       pools: () => mediaIndex.pools(),
-      knownId: knownArtistId,
+      knownId: (name) => knownArtistId(libraryName(name) ?? name),
+      nameOf: libraryById(mediaIndex.pools()),
       covers: s.albumArtLookup,
       span: RELEASES_SPANS.find((x) => x === span),
     }),
   );
 }
 
-/** The names of the artists in the libraries (the related artists' marks): a server's own list of
- *  them, and whoever its albums are by, since a drive may list none. */
-function libraryNames(): Set<string> {
-  return new Set(
-    mediaIndex
-      .pools()
-      .flatMap((p) => [...p.artists.map((a) => a.title), ...p.albums.map((a) => a.artist)])
-      .map(nameKey)
-      .filter(Boolean),
-  );
-}
+/** The library's own name for an artist another service names, null with nothing of theirs in it
+ *  (the related artists' marks, and what is known by that name). */
+const libraryName = (name: string): string | null =>
+  libraryArtist(mediaIndex.pools(), name)?.name ?? null;
+
+/** Related artists against the library as it stands, by name and by MusicBrainz id. */
+const ties = <T extends { name: string; mbid?: string | null }>(list: readonly T[]) =>
+  relatedTies(list, libraryName, libraryById(mediaIndex.pools()));
 
 /** Related artists known by their MusicBrainz ids, as the cards show them: the library's first, the
  *  ones a section opens to given a picture (Wikidata asked fifty at a time). */
@@ -795,7 +796,7 @@ async function pictured<T extends { name: string; mbid: string }>(
   list: readonly T[],
   shown = TIES_SHOWN,
 ): Promise<Array<T & { inLibrary: boolean; image?: string | null }>> {
-  const ordered = relatedTies(list, libraryNames());
+  const ordered = ties(list);
   const pictures = await picturesByMbid(ordered.slice(0, shown).map((t) => t.mbid));
   return ordered.map((t) => (pictures.has(t.mbid) ? { ...t, image: pictures.get(t.mbid) } : t));
 }

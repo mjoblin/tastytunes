@@ -23,6 +23,7 @@ import {
 import { pools, revalidate } from "./mediaIndex";
 import { browseMetadataNode, serverUdnForArt } from "./upnpBrowser";
 import { nameKey } from "@shared/keys";
+import { genresIn } from "../lookups/groupGenres";
 
 /** How far a library track's length may stray from a disc track's and still be its twin: the
  *  same recording ripped differs by a second or so of pregap and rounding, another master or
@@ -110,7 +111,7 @@ export async function lookupMediaInfo(
   const withAlbum = (pool: (typeof groups)[number], node: MediaNode): MediaInfoTarget => {
     const profile = pool.profile ? { serverProfile: pool.profile } : {};
     if (node.isContainer && /person|Artist/.test(node.upnpClass)) {
-      const summary = artistSummary(node.title, pool);
+      const summary = artistSummary(node.title, pool, genresIn([pool]).album);
       return {
         node: node.artUrl ? node : { ...node, artUrl: summary.artUrl },
         artist: summary,

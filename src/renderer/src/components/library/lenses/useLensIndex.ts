@@ -9,7 +9,7 @@ import {
   isCompilation,
   nameSortKey,
 } from "@shared/model";
-import { decadeOptionsOf, formatTags, genreOptionsOf, nodeKey, whichCopy } from "./lensShared";
+import { decadeOptionsOf, formatTags, nodeKey, whichCopy } from "./lensShared";
 import { nameKey } from "@shared/keys";
 import type { LibraryShelf } from "@shared/pageLibrary";
 
@@ -27,7 +27,7 @@ export interface LensArtist {
   tracks: MediaNode[];
 }
 
-type Options = ReturnType<typeof genreOptionsOf>;
+type Options = ReturnType<typeof decadeOptionsOf>;
 
 /**
  * THE LENSES' INDEX (0.11.0 sweep): what the three lenses derive from the pools, made once per
@@ -70,9 +70,7 @@ export interface LensIndex {
   compilationKeys: Set<string>;
   /** Every artist, by name sort key. */
   artists: LensArtist[];
-  albumGenres: Options;
   albumDecades: Options;
-  trackGenres: Options;
   trackDecades: Options;
 }
 
@@ -272,14 +270,8 @@ function build(libraries: readonly LibraryShelf[]): LensIndex {
           .sort((a, b) => nameSortKey(a.name).localeCompare(nameSortKey(b.name))),
       );
     },
-    get albumGenres() {
-      return lazy("albumGenres", () => genreOptionsOf(index.albums));
-    },
     get albumDecades() {
       return lazy("albumDecades", () => decadeOptionsOf(index.albums));
-    },
-    get trackGenres() {
-      return lazy("trackGenres", () => genreOptionsOf(index.tracks));
     },
     get trackDecades() {
       return lazy("trackDecades", () => decadeOptionsOf(index.tracks));

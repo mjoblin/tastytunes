@@ -140,6 +140,24 @@ describe("a song's lyrics", () => {
     expect(await lyrics.fetchLyrics(song("Home", 337), true)).toMatchObject({ synced: studio });
   });
 
+  it("timed late all through are moved to where the song's other records put them", async () => {
+    const timed = (by: number, hand = 0): string =>
+      [10, 25, 40, 55, 70, 85, 100, 160]
+        .map((t, i) => t + by + (i % 2) * hand)
+        .map((t, i) => `[0${Math.floor(t / 60)}:${(t % 60).toFixed(2)}] line ${i}`)
+        .join("\n");
+    const as = (synced: string): Rec => ({ ...rec("Home", 200, false), syncedLyrics: synced });
+    exact = as(timed(0));
+    list = [as(timed(0)), as(timed(-2)), as(timed(-2, 0.4))];
+    const got = await lyrics.fetchLyrics(song("Home"));
+    expect(got).toMatchObject({ plain: "the words of Home" });
+    expect(got !== "unreachable" && got?.synced?.split("\n")[0]).toBe("[00:08.10] line 0");
+    expect(asked).toHaveLength(2);
+    // and the moved ones are what is kept
+    expect(await lyrics.fetchLyrics(song("Home"))).toEqual(got);
+    expect(asked).toHaveLength(2);
+  });
+
   it("whose times couldn't be checked are shown, and checked at the next ask", async () => {
     const studio = "[00:26.00] one\n[03:27.60] three";
     const taken = (duration: number): Rec => ({

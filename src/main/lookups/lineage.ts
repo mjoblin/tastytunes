@@ -1,4 +1,4 @@
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { saidArtistOn, type LineageLine, type MediaIndexPools } from "@shared/model";
 import { isMbid } from "@shared/mbid";
 import { DiskCache } from "./diskCache";
@@ -152,14 +152,14 @@ export function withLineCopies(
   lines: readonly LineageLine[],
   pools: readonly MediaIndexPools[],
 ): LineageLine[] {
-  const wanted = new Set(lines.map((l) => nameKey(l.title)));
-  const titled = pools.flatMap((p) => p.tracks).filter((t) => wanted.has(nameKey(t.title)));
+  const wanted = new Set(lines.map((l) => plainKey(l.title)));
+  const titled = pools.flatMap((p) => p.tracks).filter((t) => wanted.has(plainKey(t.title)));
   return lines.map((l) => ({
     ...l,
     copy:
       titled.find(
         (t) =>
-          nameKey(t.title) === nameKey(l.title) && l.artist != null && saidArtistOn(l.artist, t),
+          plainKey(t.title) === plainKey(l.title) && l.artist != null && saidArtistOn(l.artist, t),
       ) ?? null,
   }));
 }

@@ -15,7 +15,29 @@ import {
   tempoBandOf,
   tempoOptionsOf,
   whichCopy,
+  genreOptionsOf,
 } from "./lensShared";
+
+describe("the genre facet", () => {
+  it("counts each item once a genre, its spellings one, named by the one most use, A to Z", () => {
+    expect(
+      genreOptionsOf([
+        ["Pop", "art rock"],
+        ["Pop"],
+        ["Art Rock"],
+        ["art rock"],
+        ["pop"],
+        ["Pop"],
+        [],
+        ["Hip-Hop", "hip hop"],
+      ]),
+    ).toEqual([
+      { value: "artrock", label: "Art rock", count: 3 },
+      { value: "hiphop", label: "Hip hop", count: 1 },
+      { value: "pop", label: "Pop", count: 4 },
+    ]);
+  });
+});
 
 describe("the tempo facet", () => {
   it("puts a tempo in its twenty-bpm band, the ends open", () => {

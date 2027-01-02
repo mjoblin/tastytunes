@@ -626,6 +626,14 @@ export interface ArtistAlbum {
   } | null;
 }
 
+/** One of the library's albums by someone else with songs of an artist's on it (main's appearsOn). */
+export interface AppearsOnAlbum extends ArtistAlbum {
+  /** Whose album it is. */
+  by: string | null;
+  /** How many of its tracks are theirs. */
+  tracks: number;
+}
+
 /** Whose new releases the Library shows (0.19.0): the artists played most, the ones the library has
  *  albums by, or the ones ListenBrainz's listeners play most. */
 export const RELEASES_BY = ["most", "library", "popular"] as const;

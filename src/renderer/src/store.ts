@@ -181,7 +181,14 @@ export interface LibraryArtistTarget {
   nonce: number;
 }
 
-export type LibraryTarget = LibraryNodeTarget | LibraryArtistTarget;
+/** A genre of an album's (Liner Notes): the Albums view, narrowed to it. */
+export interface LibraryGenreTarget {
+  /** Its key (shared/genres genreKey). */
+  genre: string;
+  nonce: number;
+}
+
+export type LibraryTarget = LibraryNodeTarget | LibraryArtistTarget | LibraryGenreTarget;
 
 /** The station most recently streamed BY THIS APP this session — the only way
  *  Now Playing can heart a radio stream (play_state carries no URL). */
@@ -636,6 +643,7 @@ interface TTState {
   /** Navigate to the Library opened at a specific node (Favorites → album). */
   openInLibrary: (target: Omit<LibraryNodeTarget, "nonce">) => void;
   openArtistInLibrary: (artist: string) => void;
+  openGenreInLibrary: (genre: string) => void;
   clearLibraryTarget: () => void;
   setLastStation: (st: LastStation) => void;
   setAmbientWindowActive: (on: boolean) => void;
@@ -1123,6 +1131,13 @@ export const useStore = create<TTState>((set, get) => ({
     set((s) => ({
       ...navTo(s, "library"),
       libraryTarget: { artist, nonce: s.libraryResetNonce + 1 },
+      screen: "library",
+      libraryResetNonce: s.libraryResetNonce + 1,
+    })),
+  openGenreInLibrary: (genre) =>
+    set((s) => ({
+      ...navTo(s, "library"),
+      libraryTarget: { genre, nonce: s.libraryResetNonce + 1 },
       screen: "library",
       libraryResetNonce: s.libraryResetNonce + 1,
     })),

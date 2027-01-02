@@ -22,6 +22,7 @@
 TastyTunes shows what your streamer is playing (local media, Spotify, TIDAL, AirPlay, etc), with artwork, synced lyrics, internet radio, presets, queue, and transport
 controls. For local music, it pulls your media servers and the streamer's USB
 drive into one searchable library.
+A phone or tablet can be a second screen or remote control, with nothing to install.
 AI agent control is available over MCP (optional).
 
 Also included:

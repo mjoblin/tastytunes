@@ -15,6 +15,7 @@ import { useStore } from "@/store";
 import { WidthColumn } from "@/components/chrome/ScreenWidth";
 import { Chip } from "@/components/chrome/Chrome";
 import { narrowToStreamer } from "@/lib/historyStreamers";
+import { yearsToRead } from "@/lib/historyYears";
 import { EmptyState } from "@/components/chrome/EmptyState";
 import { PickerPill } from "@/components/controls/PickerPill";
 import { Segmented } from "@/components/controls/Segmented";
@@ -211,8 +212,17 @@ export function HistoryTimeline({
   useEffect(() => {
     if (years == null) void loadYears();
   }, [years, loadYears]);
-  // the newest year first; the years before wait for "Show <year>" — unless a
-  // filter or a facet is on, which means the whole record, not the loaded part
+  // the clock, for the day labels (render time only: the grouping never
+  // depends on it, so a minute's tick costs nothing at tens of thousands of lines)
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(t);
+  }, []);
+
+  // the newest year first (and the one before in its first month: lib/historyYears); the rest wait
+  // for "Show <year>" — unless a filter or a facet is on, which means the whole record, not the
+  // loaded part
   const newest = years && years.length > 0 ? years[years.length - 1] : null;
   const needAll =
     filter !== "" ||
@@ -221,9 +231,8 @@ export function HistoryTimeline({
     mem.listensOnly ||
     streamer != null;
   useEffect(() => {
-    if (newest != null && loaded[newest] == null) void loadYear(newest);
-    if (needAll && years) for (const y of years) if (loaded[y] == null) void loadYear(y);
-  }, [newest, loaded, loadYear, needAll, years]);
+    for (const y of yearsToRead(years ?? [], now, needAll)) if (loaded[y] == null) void loadYear(y);
+  }, [loaded, loadYear, needAll, years, now]);
   // a jump into a year not loaded yet loads it first
   useEffect(() => {
     if (historyJump && years) {
@@ -240,14 +249,6 @@ export function HistoryTimeline({
   );
   const earlier = years?.filter((y) => loaded[y] == null && (newest == null || y < newest)) ?? [];
   const nextEarlier = earlier.length > 0 ? earlier[earlier.length - 1] : null;
-
-  // the clock, for the day labels (render time only: the grouping never
-  // depends on it, so a minute's tick costs nothing at tens of thousands of lines)
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
 
   const all = useMemo(
     () => narrowToStreamer(eventsOfYears(loaded, loadedYears), streamer),

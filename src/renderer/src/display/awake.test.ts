@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { awakeWords, cueShows, holdsAwake, mayReplay, refusal, replayed, videoFile } from "./awake";
 
@@ -48,6 +49,18 @@ describe("a refused start of the video", () => {
   });
 });
 
+/** An mp4's length in seconds and its picture's frames, from its own boxes: the movie's header (its
+ *  timescale, then its length), and the first track's sample sizes (how many there are). */
+const mp4Facts = (name: string): { secs: number; frames: number } => {
+  const file = readFileSync(new URL(`./media/${name}`, import.meta.url));
+  const movie = file.indexOf("mvhd") + 4;
+  const sizes = file.indexOf("stsz") + 4;
+  return {
+    secs: file.readUInt32BE(movie + 16) / file.readUInt32BE(movie + 12),
+    frames: file.readUInt32BE(sizes + 8),
+  };
+};
+
 describe("the video's file", () => {
   it("is a minute where its sound can be ambient, else under five seconds, stepped back before its end", () => {
     expect(videoFile(true)).toEqual({ long: true, stepBackS: 1.5 });
@@ -55,6 +68,15 @@ describe("the video's file", () => {
     expect(short.long).toBe(false);
     expect(short.stepBackS).toBeGreaterThan(0);
     expect(short.stepBackS).toBeLessThan(2);
+  });
+
+  it("is that long, and draws the screen no more than it must: a frame a second in the minute's", () => {
+    const long = mp4Facts("silent.mp4");
+    expect(long.secs).toBe(60);
+    expect(long.frames / long.secs).toBe(1);
+    const short = mp4Facts("silent-short.mp4");
+    expect(short.secs).toBeLessThan(5);
+    expect(short.frames / short.secs).toBeLessThanOrEqual(2);
   });
 });
 

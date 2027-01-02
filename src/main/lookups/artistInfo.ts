@@ -545,6 +545,14 @@ export function knownArtistId(artist: string): string | null {
   return mbIdIn(cache.get(key)?.musicbrainzUrl, "artist");
 }
 
+/** Every name's MusicBrainz id as already known, by the name's key (shared/keys nameKey), asking and
+ *  marking nothing as read: who the library's artists are by id (lookups/libraryById). */
+export const knownArtistIds = (): Array<[name: string, id: string]> =>
+  cache.snapshot().flatMap(([key, info]): Array<[string, string]> => {
+    const id = key.startsWith("mbid:") ? null : mbIdIn(info.musicbrainzUrl, "artist");
+    return id ? [[key, id]] : [];
+  });
+
 /** An artist's photo as already known, without asking anyone: the rows and cards read this
  *  (a lookup per row would be minutes of MusicBrainz at its one request a second). */
 export function knownArtistImage(artist: string): string | null {

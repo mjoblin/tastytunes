@@ -1,9 +1,15 @@
 import { join } from "node:path";
 import { app } from "electron";
+import { genreReader, type GenreReader } from "@shared/genreReader";
+import type { LibraryGenres } from "@shared/genres";
 import { isRecord } from "@shared/guards";
+import type { AlbumCopy, MediaIndexPools } from "@shared/model";
+import type { MatchCopy } from "../data/albumMatches";
 import { jsonFileStore } from "../data/jsonStore";
+import { getSettings } from "../data/persist";
 import { genresOf } from "./albumInfo";
 import { MB, mbFetch, type Fetched } from "./mb";
+import { matchedGroupOf } from "./releaseAnswers";
 
 /**
  * AN ALBUM'S GENRES, FOR EVERY ALBUM (0.18.0, for Sounds like, in your library): MusicBrainz's
@@ -12,7 +18,8 @@ import { MB, mbFetch, type Fetched } from "./mb";
  * background lane by a quiet pass after the match pass (lookups/albumMatchPass), and kept in one
  * small file beside the settings. An album's own tags were too coarse to tell two albums' music
  * apart (a pop-rock record and a heavy-metal one both "Rock"); the measured sound alone found
- * albums mastered alike.
+ * albums mastered alike. Everything that says a library album's genres reads them too, beside its
+ * files' own tags (0.20.0, libraryGenres and shared/genres).
  */
 
 /** What is kept: each release group's genres and its first artist; each artist's genres. An
@@ -57,6 +64,38 @@ export function genresOfGroup(group: string, kept: KeptGenres = keptGenres()): s
   if (!g.artist) return [];
   return kept.artists[g.artist] ?? null;
 }
+
+/** A library copy's genres as kept: those of the release group it is matched to; null with no match,
+ *  or while they are still to be asked. */
+export function genresOfCopy(copy: MatchCopy, kept: KeptGenres = keptGenres()): string[] | null {
+  const group = matchedGroupOf(copy);
+  return group ? genresOfGroup(group, kept) : null;
+}
+
+/** Every album's that has any, by its copy's key. */
+export function libraryGenres(
+  pools: ReadonlyArray<Pick<MediaIndexPools, "albums">>,
+  genresOf: (copy: AlbumCopy) => string[] | null = (copy) => genresOfCopy(copy),
+): LibraryGenres {
+  const out: Record<string, string[]> = {};
+  for (const { albums } of pools)
+    for (const { copy } of albums) {
+      const genres = copy ? genresOf(copy) : null;
+      if (copy && genres?.length) out[copy.key] = genres;
+    }
+  return out;
+}
+
+/** What is known of these libraries' albums now: nothing with Liner notes off. */
+export const libraryGenresNow = (
+  pools: ReadonlyArray<Pick<MediaIndexPools, "albums">>,
+): LibraryGenres => (getSettings().artistInfo ? libraryGenres(pools) : {});
+
+/** Their genres by the one rule (shared/genres), for what main answers itself: Info, the agents'
+ *  tools, the exports. */
+export const genresIn = (
+  pools: ReadonlyArray<Pick<MediaIndexPools, "udn" | "albums">>,
+): GenreReader => genreReader(pools, libraryGenresNow(pools));
 
 /**
  * What one release group's asks add to the kept genres: its own genres and its first artist (one

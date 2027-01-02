@@ -874,19 +874,37 @@ describe("inLibraryIndex: does the library hold this track", () => {
   ]);
 
   it("matches by editionless title when the line names no artist", () => {
-    expect(inLibraryIndex(index, "Song - Live", null)).toBe(true);
-    expect(inLibraryIndex(index, "Missing", null)).toBe(false);
+    expect(inLibraryIndex(index, "Song - Live", null)?.id).toBe("t1");
+    expect(inLibraryIndex(index, "Missing", null)).toBeNull();
   });
 
   it("matches any performer or the album artist against a streaming credit's names", () => {
-    expect(inLibraryIndex(index, "Song", "Guest")).toBe(true);
-    expect(inLibraryIndex(index, "Song", "Lead & Someone")).toBe(true);
-    expect(inLibraryIndex(index, "Song", "Someone feat. Guest")).toBe(true);
-    expect(inLibraryIndex(index, "Other Song", "SOLO")).toBe(true);
+    expect(inLibraryIndex(index, "Song", "Guest")?.id).toBe("t1");
+    expect(inLibraryIndex(index, "Song", "Lead & Someone")?.id).toBe("t1");
+    expect(inLibraryIndex(index, "Song", "Someone feat. Guest")?.id).toBe("t1");
+    expect(inLibraryIndex(index, "Other Song", "SOLO")?.id).toBe("t2");
   });
 
   it("does not match the title under someone else's name", () => {
-    expect(inLibraryIndex(index, "Song", "Someone Else")).toBe(false);
+    expect(inLibraryIndex(index, "Song", "Someone Else")).toBeNull();
+  });
+
+  it("is the copy on the album the line names, then the one titled as the line is", () => {
+    const by = { artist: "Solo" };
+    const copies = titleIndexOf([
+      {
+        tracks: [
+          track("live", "Song (Live)", { ...by, album: "On Stage" }),
+          track("first", "Song", { ...by, album: "Record" }),
+          track("best", "Song", { ...by, album: "The Best" }),
+        ],
+      },
+    ]);
+    expect(inLibraryIndex(copies, "Song", "Solo")?.id).toBe("first");
+    expect(inLibraryIndex(copies, "Song", "Solo", "The Best")?.id).toBe("best");
+    expect(inLibraryIndex(copies, "Song", "Solo", "On Stage")?.id).toBe("live");
+    expect(inLibraryIndex(copies, "Song (Live)", "Solo", "Elsewhere")?.id).toBe("live");
+    expect(inLibraryIndex(copies, "Song - 2011 Remaster", "Solo")?.id).toBe("live");
   });
 });
 

@@ -430,7 +430,7 @@ export function historyTools(ctx: ToolContext): Record<string, ToolImpl> {
               where: tr.where,
               heard: tr.heard,
               last_heard: localTime(tr.lastAt),
-              in_library: tr.owned,
+              in_library: tr.copy != null,
             })),
           })),
         });

@@ -1,5 +1,6 @@
 import { listed } from "@shared/listed";
-import { nameKey } from "@shared/keys";
+import { nameKey, plainKey } from "@shared/keys";
+import { genreKey, genresTogether } from "@shared/genres";
 import type { CopyFacts } from "./copies";
 // Media servers and what they hold: servers, the index's status, nodes and their formats,
 // the album and track rules (performers, compilations, track order, discs), artist and
@@ -498,6 +499,37 @@ export function artistGroups(pools: readonly MediaIndexPools[]): Map<string, Art
   return map;
 }
 
+const plainNamesByPools = new WeakMap<readonly MediaIndexPools[], Map<string, ArtistGroup>>();
+
+/**
+ * THE LIBRARY'S ARTIST OF A NAME FROM OUTSIDE (0.20.0): as spelled, else by plainKey, so the Guns N\u2019
+ * Roses MusicBrainz names is the library's Guns N' Roses, its name then the one everything kept for
+ * them goes by. Null with nothing of theirs in the library, an album or a track they play on (a
+ * server's list of artists may hold a name that is on neither).
+ */
+export function libraryArtist(
+  pools: readonly MediaIndexPools[],
+  name: string | null | undefined,
+): ArtistGroup | null {
+  const groups = artistGroups(pools);
+  const has = (g: ArtistGroup | undefined): g is ArtistGroup =>
+    g != null && (g.albums.length > 0 || g.tracks.length > 0);
+  const spelled = groups.get(nameKey(name));
+  if (has(spelled)) return spelled;
+  let plain = plainNamesByPools.get(pools);
+  if (!plain) {
+    plain = new Map();
+    // one the library spells two ways is the spelling with more albums
+    for (const g of groups.values()) {
+      const key = plainKey(g.name);
+      const had = plain.get(key);
+      if (has(g) && (!had || had.albums.length < g.albums.length)) plain.set(key, g);
+    }
+    plainNamesByPools.set(pools, plain);
+  }
+  return plain.get(plainKey(name)) ?? null;
+}
+
 /**
  * The album node a pool track belongs to — the inverse of albumTracksOf:
  * same title, and the track's performers pass trackInAlbumOf against the
@@ -511,8 +543,36 @@ export function albumOfTrack(
 ): MediaNode | null {
   if (!track.album) return null;
   const want = nameKey(track.album);
-  const matches = pool.albums.filter((a) => nameKey(a.title) === want);
-  return matches.find((a) => trackInAlbumOf(track, a.artist)) ?? matches[0] ?? null;
+  return ownOf(
+    track,
+    pool.albums.filter((a) => nameKey(a.title) === want),
+  );
+}
+
+/** Which of the albums of its title is the track's. */
+const ownOf = (
+  track: Pick<MediaNode, "artist" | "artists" | "albumArtist">,
+  titled: readonly MediaNode[],
+): MediaNode | null => titled.find((a) => trackInAlbumOf(track, a.artist)) ?? titled[0] ?? null;
+
+/** albumOfTrack for a whole list of tracks: each library's albums read once, by title. */
+export function albumFinder(
+  pools: ReadonlyArray<Pick<MediaIndexPools, "udn" | "albums">>,
+): (
+  track: Pick<MediaNode, "serverUdn" | "album" | "artist" | "artists" | "albumArtist">,
+) => MediaNode | null {
+  const titled = new Map<string, MediaNode[]>();
+  for (const { udn, albums } of pools)
+    for (const a of albums) {
+      const key = `${udn}|${nameKey(a.title)}`;
+      const same = titled.get(key);
+      if (same) same.push(a);
+      else titled.set(key, [a]);
+    }
+  return (track) => {
+    const on = track.album && titled.get(`${track.serverUdn ?? ""}|${nameKey(track.album)}`);
+    return on ? ownOf(track, on) : null;
+  };
 }
 
 /**
@@ -681,8 +741,8 @@ export function saidArtistOn(
   said: string,
   n: Pick<MediaNode, "artist" | "artists" | "albumArtist">,
 ): boolean {
-  const there = new Set([n.artist, ...trackArtists(n), n.albumArtist].map(nameKey));
-  return [said, ...said.split(";")].some((a) => a.trim() !== "" && there.has(nameKey(a)));
+  const there = new Set([n.artist, ...trackArtists(n), n.albumArtist].map(plainKey));
+  return [said, ...said.split(";")].some((a) => a.trim() !== "" && there.has(plainKey(a)));
 }
 
 /**
@@ -811,6 +871,8 @@ export interface ArtistSummary {
 export function artistSummary(
   name: string,
   pool: { albums: ReadonlyArray<MediaNode>; tracks: ReadonlyArray<MediaNode> },
+  /** An album's genres (shared/genreReader); its files' own where none is given. */
+  genresOf: (album: MediaNode) => readonly string[] = (a) => genresTogether([], a.genre),
 ): ArtistSummary {
   const key = nameKey(name);
   const same = (v: string | null | undefined): boolean => nameKey(v) === key;
@@ -851,10 +913,14 @@ export function artistSummary(
   const composed = pool.tracks
     .filter((t) => (t.composers ?? []).some(same))
     .map((t) => ({ title: t.title, album: t.album ?? null, objectId: t.id }));
-  const genreCount = new Map<string, number>();
+  const genreCount = new Map<string, { name: string; albums: number }>();
   for (const a of pool.albums.filter((x) => same(x.artist)))
-    for (const g of a.genre ?? []) genreCount.set(g, (genreCount.get(g) ?? 0) + 1);
-  const genres = [...genreCount.entries()].sort((x, y) => y[1] - x[1]).map(([g]) => g);
+    for (const g of genresOf(a)) {
+      const had = genreCount.get(genreKey(g));
+      if (had) had.albums++;
+      else genreCount.set(genreKey(g), { name: g, albums: 1 });
+    }
+  const genres = [...genreCount.values()].sort((x, y) => y.albums - x.albums).map((g) => g.name);
   const yearsList = albums
     .map((a) => a.year)
     .filter((y): y is string => !!y)

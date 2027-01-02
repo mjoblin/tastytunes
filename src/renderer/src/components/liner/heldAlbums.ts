@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ArtistAlbum, MediaNode } from "@shared/model";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { albumCoreKey } from "@shared/songNotes";
 import type { LibraryShelf } from "@shared/pageLibrary";
 import { useAlbumPools } from "@/hooks/useIndexPools";
@@ -13,8 +13,10 @@ export function albumsUnder(
   name: string,
   shelves: readonly Pick<LibraryShelf, "albums">[] | null,
 ): MediaNode[] {
-  const want = nameKey(name);
-  const theirs = (shelves ?? []).flatMap((s) => s.albums.filter((a) => nameKey(a.artist) === want));
+  const want = plainKey(name);
+  const theirs = (shelves ?? []).flatMap((s) =>
+    s.albums.filter((a) => plainKey(a.artist) === want),
+  );
   return theirs.sort(
     (a, b) => (yearIn(a) ?? 9999) - (yearIn(b) ?? 9999) || a.title.localeCompare(b.title),
   );

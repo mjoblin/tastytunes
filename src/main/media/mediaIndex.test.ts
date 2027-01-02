@@ -71,6 +71,14 @@ describe("rebuild: the drive's folder albums", () => {
     );
   });
 
+  it("gives an album the server names no genre for its tracks', and leaves one it does", async () => {
+    const quiet = await indexOf({ genresOnTracks: true });
+    const genreOf = (p: MediaIndexPools | undefined): string[] | undefined =>
+      p?.albums.find((a) => a.title === "Amber Nights")?.genre;
+    expect(genreOf(plain)).toEqual(["Electronic"]);
+    expect(genreOf(quiet)).toEqual(["Electronic"]);
+  });
+
   it("leaves a server that credits its albums untouched: no note, the same titles and artists", () => {
     expect(plain?.profile?.notes.some((n) => n.kind === "albums-from-their-tracks")).toBe(false);
     const named = (p: MediaIndexPools | undefined): Array<[string, string | null]> | undefined =>

@@ -22,7 +22,9 @@ import type { MediaMenuItem } from "@/lib/mediaMenus";
 import { itemFromNode } from "@/components/overlays/AddToPlaylistPanel";
 import type { Crumb } from "@/components/library/libraryPlaces";
 import { menuAt } from "@/lib/menuAt";
+import { genresOfAlbum } from "@shared/genres";
 import { nameKey } from "@shared/keys";
+import { useLibraryGenres } from "@/lib/libraryGenres";
 
 // The Library's MENUS, lifted out of LibraryScreen (2026-09-13, the second
 // lift of the screen's hygiene round, after search mode): the open menu and
@@ -135,12 +137,13 @@ export function useLibraryMenus(d: {
   // rows and the server's person entities alike; an album's tracks; a track's place on its disc)
   // and its opening, a track stepping through the rows it was opened from (lib/infoSteps). The
   // menus' Info… and ⌘I on an album or an artist's page both open through it.
+  const known = useLibraryGenres();
   const infoTargetFor = (n: MediaNode): MediaInfoTarget => {
     const server = servers?.find((x) => x.udn === serverUdn) ?? null;
     const pool = lensPools?.find((g) => g.udn === (n.serverUdn ?? server?.udn)) ?? lensPools?.[0];
     const artist =
       n.isContainer && isArtistClass(n.upnpClass) && pool
-        ? artistSummary(n.title, pool)
+        ? artistSummary(n.title, pool, (a) => genresOfAlbum(a, known))
         : undefined;
     const count = discCountForInfo(n);
     return {

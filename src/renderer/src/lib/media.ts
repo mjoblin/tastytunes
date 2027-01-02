@@ -27,6 +27,10 @@ export type MediaKind = "artist" | "album" | "track";
  *  storage folder can never pass. The index's artist pool is built on this. */
 export const isArtistClass = (c: string): boolean => c.includes("person") || c.includes("Artist");
 
+/** A folder, not an album or an artist: filing, whatever it holds. */
+export const isPlainFolder = (n: { isContainer: boolean; upnpClass: string }): boolean =>
+  n.isContainer && !isAlbumClass(n.upnpClass) && !isArtistClass(n.upnpClass);
+
 export const mediaKind = (upnpClass: string, isContainer: boolean): MediaKind =>
   !isContainer
     ? "track"

@@ -1,7 +1,7 @@
 import type { ArtistInfo, BandMember, MbArtistFacts } from "@shared/model";
 import { artistNotes } from "@shared/artistNotes";
 import { ORDER, rolesOf } from "@shared/bandRoles";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import {
   articleBand,
   bareName,
@@ -81,7 +81,7 @@ const idOf = (m: BandMember): string => m.id ?? m.name;
 /** Two spellings of one person's name in one band: the surname and the first name's initial
  *  ("Dave Barraclough", "David Barraclough"), or a first name alone ("Elroy", "Elroy Finn"). */
 function alike(a: string, b: string): boolean {
-  const [x, y] = [nameKey(a).split(" "), nameKey(b).split(" ")];
+  const [x, y] = [plainKey(a).split(" "), plainKey(b).split(" ")];
   if (x.length === 1 || y.length === 1) return x[0] === y[0];
   return x.at(-1) === y.at(-1) && x[0][0] === y[0][0];
 }

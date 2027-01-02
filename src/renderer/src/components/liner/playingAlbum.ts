@@ -1,5 +1,5 @@
 import type { ArtistAlbum } from "@shared/model";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { creditParts } from "@shared/credits";
 import { thisOne } from "./AlbumRun";
 import type { NowOn } from "./useLinerSubject";
@@ -28,7 +28,7 @@ export function playingAlbum(
     : undefined;
   if (held) return held;
   const credit = subject.notes.artist ?? subject.artist ?? "";
-  const theirs = [credit, ...creditParts(credit)].some((n) => nameKey(n) === nameKey(artist));
+  const theirs = [credit, ...creditParts(credit)].some((n) => plainKey(n) === plainKey(artist));
   if (!theirs || namesake) return null;
   return thisOne(albums, null, null, null, subject.album, copy?.album.year ?? null);
 }

@@ -227,6 +227,10 @@ export function useLibraryNavigation(d: {
     moveTo,
     setPath,
     showNotice,
+    showEveryKind: () => {
+      const { settings, saveSettings } = useStore.getState();
+      if (settings.lensAlbumsKind !== "all") void saveSettings({ lensAlbumsKind: "all" });
+    },
   });
 
   // Three ways to arrive, and this effect picks between them.
@@ -274,6 +278,10 @@ export function useLibraryNavigation(d: {
           // a NAME from another screen's row, Now Playing, History or Search: the
           // artist's page, over the Artists lens
           landOn({ artist: target.artist });
+          return;
+        }
+        if ("genre" in target) {
+          landOn({ genre: target.genre });
           return;
         }
         const last = target.titlePath.length - 1;

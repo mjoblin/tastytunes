@@ -68,7 +68,9 @@ import {
 import { openInfoForRef } from "@/lib/mediaInfo";
 import { isAlbumClass, isArtistClass } from "@/lib/media";
 import { IS_MAC } from "@/lib/screens";
+import { genreLabel } from "@shared/genres";
 import { nameKey } from "@shared/keys";
+import { useGenresOf } from "@/lib/libraryGenres";
 
 /**
  * The Info modal: everything the server said about a piece of media, laid out
@@ -166,6 +168,15 @@ function MediaInfoBody({
     () => (kind === "album" && tracks ? albumFromTracks(given, tracks) : given),
     [kind, given, tracks],
   );
+  // its genres by the library's one rule (shared/genres), which Copy as JSON leaves as the files'
+  const shown = useMemo(
+    () => (node.serverUdn || !serverUdn ? node : { ...node, serverUdn }),
+    [node, serverUdn],
+  );
+  const genres =
+    useGenresOf(shown, kind === "album" || kind === "track" ? kind : null)
+      .map(genreLabel)
+      .join(", ") || null;
   const [copied, setCopied] = useState(false);
   // the list it was opened from, for the ‹ › (lib/infoSteps); tracks only
   const infoList = useStore((s) => s.mediaInfoList);
@@ -358,7 +369,7 @@ function MediaInfoBody({
           ["Album", albumName],
           ["Composers", node.composers?.join(", ") ?? null],
           ["Year", node.year ?? null],
-          ["Genres", node.genre?.join(", ") ?? null],
+          ["Genres", genres],
           [
             "Position",
             node.trackNumber != null
@@ -372,7 +383,7 @@ function MediaInfoBody({
             ["Title", node.title],
             ["Artist", node.artist ?? null],
             ["Year", node.year ?? null],
-            ["Genres", node.genre?.join(", ") ?? null],
+            ["Genres", genres],
           ]
         : [["Name", node.title], ...(node.artist ? ([["Artist", node.artist]] as Row[]) : [])];
 
@@ -456,7 +467,7 @@ function MediaInfoBody({
             ? `${artist.composed.length} ${artist.composed.length === 1 ? "track" : "tracks"}`
             : null,
         ],
-        ["Genres", list(artist.genres, 8)],
+        ["Genres", list(artist.genres.map(genreLabel), 8)],
         [
           "Active",
           artist.years

@@ -10,6 +10,7 @@ import type {
   Playlist,
 } from "@shared/model";
 import { featuresToStored, onsetsToStored, stripToStored } from "@shared/analysisCodec";
+import { genreReader } from "@shared/genreReader";
 import {
   exportAlbum,
   exportTrack,
@@ -168,6 +169,7 @@ function fakeEnv(
   let now = 0;
   const env: ExportEnv = {
     pools: () => pools,
+    genres: () => genreReader(pools, {}),
     analysis: (n) => (n.id === "t-1" ? analyzed() : null),
     albumMeasured: () => null,
     analysisPossible: () => Promise.resolve({ ok: true }),

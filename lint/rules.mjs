@@ -956,8 +956,8 @@ export const ONE_HOME = [
       // the playback bar, which belongs to the music (styles.css .music-gold), and the mini player
       // and the tray panel beside it
       "playback/(Transport|PlaybackBar|TrayPanel|VolumeCluster|VolumeDial|MiniPlayer|CurrentLyric)\\.tsx$",
-      // a second screen's heart for what plays, the bar's own
-      "display/PageHeartDisc\\.tsx$",
+      // a second screen's heart for what plays, and its shuffle and repeat, the bar's own
+      "display/Page(Heart|Mode)Disc\\.tsx$",
       // and a second screen's volume ring, the window's arc made large
       "display/VolumeRing\\.tsx$",
       // the fader is the ring's level drawn along a line: the music's, as the ring's arc is

@@ -115,6 +115,7 @@ const deps = (over: Record<string, unknown> = {}) => ({
   events: () => Promise.resolve(heard),
   pools: () => [],
   knownId: () => null,
+  nameOf: () => null,
   covers: true,
   ask: service,
   now: NOW,
@@ -171,6 +172,17 @@ describe("new releases", () => {
     const shelf = pool([album("Harbor Lights", "Paper Harbor", "2011")]);
     const own = await newReleases("library", deps({ knownId, pools: () => [shelf] }));
     expect(own!.out).toEqual([]);
+  });
+
+  it("are the library's artist's by their id, under whatever name they came out", async () => {
+    const { newReleases } = await load();
+    const shelf = pool([album("Record 2", "Harbor Kid", "2026")]);
+    const nameOf = (mbid: string) => (mbid === id(1002) ? "Harbor Kid" : null);
+    const without = await newReleases("library", deps({ pools: () => [shelf] }));
+    expect(without!.out).toEqual([]);
+    const own = await newReleases("library", deps({ pools: () => [shelf], nameOf }));
+    // and the library's copy of it is known for one
+    expect(own!.out.map((r) => [r.title, r.copy != null])).toEqual([["Record 2", true]]);
   });
 
   it("are the popular artists' by their place, and ask for those only then", async () => {

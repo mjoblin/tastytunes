@@ -1,4 +1,4 @@
-import { nameKey } from "./keys";
+import { plainKey } from "./keys";
 
 /**
  * A TITLE'S VERSION NOTE ("(Remastered 2011)", " - Live at Wembley", "[Cydelix Remix]"), read in one
@@ -12,7 +12,7 @@ import { nameKey } from "./keys";
  *   and a remix's name can be anything.
  */
 const REMASTER = String.raw`(?:\d{4}\s+)?(?:digital(?:ly)?\s+)?(?:remaster(?:ed)?|(?<=digital\s+)master)(?:\s+(?:in\s+)?\d{4})?(?:\s+version)?`;
-const NAMED = String.raw`(?:radio|single|album|extended|original|club|clean|explicit|edited|7["”]|12["”])\s+(?:edit|version|mix)`;
+const NAMED = String.raw`(?:radio|single|album|lp|full(?:[- ]length)?|extended|original|club|clean|explicit|edited|7["”]|12["”])\s+(?:edit|version|mix)`;
 const SIDES = String.raw`(?:\d{4}\s+)?(?:mono|stereo)(?:\s+(?:version|mix))?`;
 const LIVE = String.raw`live(?:\s+(?:at|from|in|on)\b.*|\s+(?:version|session|acoustic)|\s+\d{4})?`;
 const NOTE = new RegExp(
@@ -50,20 +50,29 @@ export function filedTitle(title: string): string {
   }
 }
 
-/** A bracket that says which edition or version this is, or who the guests are. */
+/** A bracket, and whether it says which edition this is, or who the guests are. A "version" is one
+ *  only by a name known for it (isVersionNote, sameTake): "(Spanish Version)" is another recording. */
+const BRACKET = /\s*[([]([^)\]]*)[)\]]/g;
 const EDITION =
-  /\s*[([](?:[^)\]]*\b(?:remaster(?:ed)?|deluxe|edition|version|mono|stereo|live|bonus|expanded|anniversary)\b|(?:feat\.?|ft\.?|featuring)\s)[^)\]]*[)\]]/g;
+  /\b(?:remaster(?:ed)?|deluxe|edition|mono|stereo|live|bonus|expanded|anniversary)\b|^(?:feat\.?|ft\.?|featuring)\s/;
+/** What a service and a file write differently: "Help!", "What's Up?", "Mr. Blue". */
+const STOPS = /[?!.,…]/g;
 
 /** A title as a heard-elsewhere line meets the library by: lowercased, its edition note gone
- *  ("(Remastered 2011)", "[Deluxe Edition]", " - Live") and its guests ("(feat. …)"), since a
- *  streaming service and a file rarely agree on those. */
+ *  ("(Remastered 2011)", "[Deluxe Edition]", " - Live"), its guests ("(feat. …)") and its stops,
+ *  since a streaming service and a file rarely agree on those. */
 export function editionless(title: string): string {
-  const whole = nameKey(title);
-  const parts = whole.replace(EDITION, "").split(/\s+-\s+/);
+  const whole = plainKey(title);
+  const parts = whole
+    .replace(BRACKET, (all, note: string) =>
+      EDITION.test(note) || isVersionNote(note) || sameTake(note) ? "" : all,
+    )
+    .split(/\s+-\s+/);
   const note = parts.findIndex((part, i) => i > 0 && (isVersionNote(part) || sameTake(part)));
   const song = (note < 0 ? parts : parts.slice(0, note)).join(" - ").replace(/\s+/g, " ").trim();
-  // a title that is all note ("(Live)") is its own name, never the empty key every such one shares
-  return song || whole;
+  // a title that is all note ("(Live)"), or all stops ("!!!"), is its own name, never the empty key
+  // every such one shares
+  return song.replace(STOPS, "").trim() || song || whole;
 }
 
 /** The song without a closing note: "Love Story (Taylor's Version)" → "Love Story", "Something

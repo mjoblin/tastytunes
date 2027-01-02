@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   askGroupGenres,
   genresOfGroup,
+  libraryGenres,
   runGenrePass,
   type GenrePassDeps,
   type KeptGenres,
@@ -54,6 +55,19 @@ describe("a release group's genres", () => {
     expect(
       await askGroupGenres("g4", none(), () => Promise.resolve({ kind: "error" } as Fetched)),
     ).toBeNull();
+  });
+});
+
+describe("the library's genres", () => {
+  it("are every album's that has any, by its copy's key, whichever library holds it", () => {
+    const album = (key: string | null) => ({ copy: key ? { key } : undefined }) as never;
+    const of: Record<string, string[] | null> = { a: ["art rock"], b: [], c: null, d: ["jazz"] };
+    expect(
+      libraryGenres(
+        [{ albums: [album("a"), album("b"), album(null)] }, { albums: [album("c"), album("d")] }],
+        (copy) => of[copy.key],
+      ),
+    ).toEqual({ a: ["art rock"], d: ["jazz"] });
   });
 });
 

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  LARGE_QUEUE_TRACKS,
   presetVolumeKey,
   type AppSettings,
   type MediaIndexPools,
@@ -16,6 +17,7 @@ const api = vi.hoisted(() => {
   const api = {
     mediaQueueAdd: vi.fn<(udn: string, id: string, action: string) => Promise<void>>(),
     mediaAlbumPlay: vi.fn<(udn: string, id: string, opts: unknown) => Promise<{ ok: boolean }>>(),
+    mediaBrowse: vi.fn<(udn: string, id: string, titles: string[]) => Promise<MediaNode[]>>(),
     mediaPresetSave: vi.fn<(udn: string, id: string, slot: number) => Promise<void>>(),
     presetRename: vi.fn(() => Promise.resolve()),
     mediaIndexPools: vi.fn<() => Promise<unknown>>(),
@@ -83,6 +85,87 @@ const run = async (p: Promise<unknown>): Promise<void> => {
 };
 const away = () =>
   useStore.setState({ mediaIndex: [{ udn: "s", serverName: "Shelf", gone: true }] } as never);
+
+describe("a folder's own tracks", () => {
+  const folder = node("f", { isContainer: true, upnpClass: "object.container", title: "Singles" });
+  const inside = (id: string, upnpClass = "object.container"): MediaNode =>
+    node(id, { isContainer: true, upnpClass });
+  const sent = (): unknown[] => api.mediaQueueAdd.mock.calls.map((c) => `${c[1]} ${c[2]}`);
+  const sortBy = (librarySort: AppSettings["librarySort"]): void =>
+    useStore.setState((s) => ({
+      settings: { ...s.settings, librarySort, librarySortReversed: false },
+    }));
+  beforeEach(() => sortBy("server"));
+
+  it("alone in it go as one thing, in the server's order", async () => {
+    api.mediaBrowse.mockResolvedValue([node("z"), node("a")]);
+    await run(verbs({ path: [{ id: "r", title: "Music" }] }).queueFolder(folder, "REPLACE"));
+    expect(api.mediaAlbumPlay.mock.calls.map((c) => c.slice(0, 3))).toEqual([
+      ["s", "f", { titlePath: ["Music", "Singles"] }],
+    ]);
+    await run(verbs().queueFolder(folder, "APPEND"));
+    await run(verbs().queueFolder(folder, "PLAY_NEXT"));
+    expect(sent()).toEqual(["f APPEND", "f PLAY_NEXT"]);
+    expect(useStore.getState().toast?.text).toBe("Added 2 tracks to the queue");
+    expect(said).toEqual([]);
+  });
+
+  it("from the folder's own page is walked to by its trail as it stands", async () => {
+    api.mediaBrowse.mockResolvedValue([node("z")]);
+    const path = [
+      { id: "r", title: "Music" },
+      { id: "f", title: "Singles" },
+    ];
+    await run(verbs({ path }).queueFolder(folder, "REPLACE"));
+    expect(api.mediaBrowse.mock.calls[0][2]).toEqual(["Music", "Singles"]);
+    expect(api.mediaAlbumPlay.mock.calls[0][2]).toEqual({ titlePath: ["Music", "Singles"] });
+  });
+
+  it("beside other folders go one by one, and nothing in those folders", async () => {
+    api.mediaBrowse.mockResolvedValue([inside("d"), node("z"), node("a")]);
+    await run(verbs().queueFolder(folder, "REPLACE"));
+    expect(sent()).toEqual(["z REPLACE", "a APPEND"]);
+    expect(api.mediaAlbumPlay).not.toHaveBeenCalled();
+  });
+
+  it("go in the order the page lists them", async () => {
+    sortBy("title");
+    api.mediaBrowse.mockResolvedValue([node("z"), node("a"), node("m")]);
+    await run(verbs().queueFolder(folder, "REPLACE"));
+    expect(sent()).toEqual(["a REPLACE", "m APPEND", "z APPEND"]);
+  });
+
+  it.each([
+    [[inside("d")], "No tracks in “Singles”, only folders."],
+    [[inside("d", "object.container.album.musicAlbum")], "No tracks in “Singles”, only albums."],
+    [[], "“Singles” is empty."],
+  ])("are said to be none, and nothing is queued", async (list, words) => {
+    api.mediaBrowse.mockResolvedValue(list);
+    await run(verbs().queueFolder(folder, "REPLACE"));
+    expect(said).toEqual([words]);
+    expect(sent()).toEqual([]);
+    expect(api.mediaAlbumPlay).not.toHaveBeenCalled();
+  });
+
+  it("over two hundred of them sent one by one are asked about first", async () => {
+    sortBy("title");
+    api.mediaBrowse.mockResolvedValue([
+      node("zz"),
+      ...Array.from({ length: LARGE_QUEUE_TRACKS }, (_, i) => node(`t${i}`)),
+    ]);
+    // (nothing is there to ask here, which declines)
+    await run(verbs().queueFolder(folder, "APPEND"));
+    expect(sent()).toEqual([]);
+    expect(said).toEqual([]);
+    expect(useStore.getState().toast).toBeNull();
+  });
+
+  it("whose server doesn't answer queue nothing, and say so", async () => {
+    api.mediaBrowse.mockRejectedValue(new Error("gone"));
+    await run(verbs().queueFolder(folder, "APPEND"));
+    expect(said).toEqual(["Couldn't reach the streamer. Nothing was queued."]);
+  });
+});
 
 describe("a row's verb", () => {
   it.each([

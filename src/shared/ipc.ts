@@ -19,6 +19,7 @@
 // surface (TastyTunesApi), the pushes (PushMessage), the commands
 // (StreamerCommand), the boot snapshot, and the menu relay.
 
+import type { LibraryGenres } from "./genres";
 import type {
   PresetItem,
   Presets,
@@ -103,6 +104,7 @@ import type {
   ReleasesBy,
   ReleasesSpan,
   ArtistInfluences,
+  AppearsOnAlbum,
   ArtistTie,
   CreditArtist,
   SoundsLike,
@@ -639,6 +641,9 @@ export interface TastyTunesApi {
   /** The library's albums closest in measured sound to the copy's (0.18.0), from the analysis
    *  store alone; null when the copy has too few tracks measured. */
   soundsLike(ref: AlbumReleaseRef): Promise<SoundsLike | null>;
+  /** The library's albums' genres as MusicBrainz has them, by each copy's key, from what is kept,
+   *  asking nothing: the ones known, none with Liner notes off. */
+  libraryGenres(): Promise<LibraryGenres>;
   /** An artist's albums in order, as MusicBrainz lists their discography, each with the library's
    *  copy when it has one (0.18.0, Liner Notes step 4); null when MusicBrainz doesn't know them or
    *  Liner notes is off, NotesUnanswered when it didn't answer. */
@@ -667,6 +672,9 @@ export interface TastyTunesApi {
   /** The other artists in the library this one has worked with, from the credits of the library's
    *  matched albums (asking nothing); null with Liner notes off. */
   artistWorkedWith(name: string): Promise<WorkedWith[] | null>;
+  /** The library's albums by others that have songs of theirs, oldest first; empty for an artist on
+   *  none. */
+  artistAppearsOn(name: string): Promise<AppearsOnAlbum[]>;
   /** Who the artist's listeners also play (ListenBrainz, by their MusicBrainz id), the library's
    *  first, the shown ones with a picture; null with Liner notes off or no id or no answer. */
   similarArtists(name: string, mbid?: string | null): Promise<ArtistTie[] | null>;
@@ -1031,6 +1039,7 @@ export const IPC = {
   albumVersions: "tt:albumVersions",
   artistInfluences: "tt:artistInfluences",
   soundsLike: "tt:soundsLike",
+  libraryGenres: "tt:libraryGenres",
   albumOfGroup: "tt:albumOfGroup",
   streamingPlaces: "tt:streamingPlaces",
   artistAlbums: "tt:artistAlbums",
@@ -1038,6 +1047,7 @@ export const IPC = {
   popularReleases: "tt:popularReleases",
   albumKinds: "tt:albumKinds",
   artistWorkedWith: "tt:artistWorkedWith",
+  artistAppearsOn: "tt:artistAppearsOn",
   similarArtists: "tt:similarArtists",
   artistTopSongs: "tt:artistTopSongs",
   artistReleases: "tt:artistReleases",

@@ -7,7 +7,11 @@ import type { MediaNode } from "@shared/model";
 import type { Crumb } from "./libraryPlaces";
 import type { Lens } from "./lensNavigation";
 
-vi.mock("@/components/library/LibraryLenses", () => ({ focusArtistsLens: () => {} }));
+const genres = vi.hoisted(() => [] as string[]);
+vi.mock("@/components/library/LibraryLenses", () => ({
+  focusArtistsLens: () => {},
+  focusAlbumsGenre: (genre: string) => void genres.push(genre),
+}));
 const { lensNavigation } = await import("./lensNavigation");
 
 const wish = { id: "a1", title: "Wish", artist: "The Cure", serverUdn: "nas" } as MediaNode;
@@ -17,6 +21,7 @@ function library() {
   type Spot = { udn: string | null; path: Crumb[]; lens: Lens | null; page: string | null };
   const at: Spot = { udn: null, path: [], lens: null, page: null };
   const spots: Spot[] = [];
+  const kinds: string[] = [];
   const nav = () =>
     lensNavigation({
       lens: at.lens,
@@ -36,8 +41,9 @@ function library() {
       },
       setPath: (update) => void (at.path = update(at.path)),
       showNotice: () => {},
+      showEveryKind: () => void kinds.push("all"),
     });
-  return { at, nav, back: () => void Object.assign(at, spots.pop()) };
+  return { at, nav, kinds, back: () => void Object.assign(at, spots.pop()) };
 }
 
 describe("a view's crumb over an album", () => {
@@ -69,5 +75,15 @@ describe("a view's crumb over an album", () => {
     expect(at.path.map((c) => c.title)).toEqual(["Artists", "The Cure", "Wish"]);
     nav().returnToLens(at.path);
     expect(at.lens).toBe("artists");
+  });
+});
+
+describe("a genre from another screen", () => {
+  it("lands on the Albums view narrowed to it, albums and compilations both", () => {
+    const { at, nav, kinds } = library();
+    nav().landOn({ genre: "artrock" });
+    expect([at.udn, at.lens, at.page, at.path]).toEqual([null, "albums", null, []]);
+    expect(genres).toEqual(["artrock"]);
+    expect(kinds).toEqual(["all"]);
   });
 });

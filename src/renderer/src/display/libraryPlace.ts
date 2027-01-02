@@ -43,13 +43,18 @@ export function artistAt(artists: ReadonlyArray<{ key: string }>, keys: readonly
 export const sameNode = (a: MediaNode, b: MediaNode): boolean =>
   a.id === b.id && (a.serverUdn ?? null) === (b.serverUdn ?? null);
 
-/** The place Liner Notes asked for, until the Library has taken it. */
-const asked = create<{ place: LibraryPlace | null }>(() => ({ place: null }));
-export const useAskedPlace = (): LibraryPlace | null => asked((s) => s.place);
+/** What Liner Notes asked for, until the Library has taken it: a place, or the albums of a genre (its
+ *  key, shared/genres). */
+type Asked = LibraryPlace | { genre: string };
+const asked = create<{ place: Asked | null }>(() => ({ place: null }));
+export const useAskedPlace = (): Asked | null => asked((s) => s.place);
 export const takeAskedPlace = (): void => asked.setState({ place: null });
 
+/** Opens the Library at the albums of a genre. */
+export const openLibraryAtGenre = (genre: string): void => openLibraryAt({ genre });
+
 /** Opens the Library at a place; with none, as it was left. */
-export function openLibraryAt(place: LibraryPlace | null): void {
+export function openLibraryAt(place: Asked | null): void {
   openOnOutNow();
   asked.setState({ place });
   useStore.getState().setScreen("library");

@@ -107,6 +107,14 @@ export function scrollToStart(container: HTMLElement, el: HTMLElement): void {
   container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top;
 }
 
+/** A list of choices as it opens: its choice in the middle, where the list is longer than its box
+ *  (two hundred genres). Read from the layout, since a menu may still be easing in. */
+export function openAtChoice(list: HTMLElement | null): void {
+  const row = list?.querySelector<HTMLElement>('[aria-current="true"], [aria-selected="true"]');
+  if (!list || !row) return;
+  list.scrollTop = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
+}
+
 /**
  * Keep the element visible in its nearest scroll container, nudging by the
  * smallest amount (the container-scoped equivalent of scrollIntoView's

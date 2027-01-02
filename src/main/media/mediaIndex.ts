@@ -57,6 +57,7 @@ import {
   searchPage,
 } from "./upnpBrowser";
 import { learnArtMove, moveArt } from "./artMove";
+import { genresTogether } from "@shared/genres";
 import { arrivalKey, recentRanks } from "@shared/recentlyAdded";
 import { arrivalsOf, noteArrivals } from "../data/albumArrivals";
 import { readRecentList, type RecentListRead } from "./recentList";
@@ -1368,8 +1369,18 @@ function poolMadeFrom(idx: StoredIndex): MediaIndexPools {
     const at = arrived[arrivalKey(n, stable)] ?? 0;
     const rank = ranks.get(i);
     const own = owned[i].own;
+    // a server may name a genre on the tracks alone: a tag is its file's
+    const genre = genresTogether([], n.genre?.length ? n.genre : undefined);
+    const tags =
+      genre.length > 0
+        ? genre
+        : genresTogether(
+            [],
+            own.flatMap((t) => t.genre ?? []),
+          );
     return {
       ...stamp(n),
+      ...(tags.length > 0 ? { genre: [...tags] } : {}),
       ...(at > 0 ? { addedAt: at } : {}),
       ...(rank != null ? { recentRank: rank } : {}),
       ...(own.length > 0 ? { copy: albumCopyOf(n, own) } : {}),

@@ -1,5 +1,5 @@
 import { mbIdIn } from "@shared/mbid";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { yearOf } from "@shared/dates";
 import { albumCoreKey } from "@shared/songNotes";
 import type {
@@ -131,10 +131,10 @@ export function relatedWithCopies(
   if (!info.related?.length) return info;
   const own = mbIdIn(info.musicbrainzUrl, "release-group");
   // the library is read through once, for these artists' albums alone
-  const whose = new Set(info.related.flatMap((r) => (r.artist ? [nameKey(r.artist)] : [])));
+  const whose = new Set(info.related.flatMap((r) => (r.artist ? [plainKey(r.artist)] : [])));
   const theirs = pools.map((p) => ({
     ...p,
-    albums: p.albums.filter((a) => whose.has(nameKey(a.artist))),
+    albums: p.albums.filter((a) => whose.has(plainKey(a.artist))),
   }));
   const related = info.related
     .filter((r) => r.id !== own)

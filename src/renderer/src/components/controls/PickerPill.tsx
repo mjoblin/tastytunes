@@ -146,20 +146,23 @@ export function PickerPill({
           attrs={{ "data-lens-picker-popover": id }}
           // tall enough for Radio's eleven genre rows whole (at 18rem its last three scrolled),
           // held to the window in a short one
-          className="max-h-[min(24rem,60vh)] overflow-y-auto"
+          className="max-h-[min(24rem,60vh)]"
+          // (the way back out stays in sight however far down the choice is)
+          held={
+            !choice && (
+              <AnchoredItem
+                current={value === null}
+                label={clearLabel}
+                end={count(clearCount)}
+                attrs={{ "data-lens-chip": clearLabel }}
+                onClick={() => {
+                  onChange(null);
+                  setOpen(false);
+                }}
+              />
+            )
+          }
         >
-          {!choice && (
-            <AnchoredItem
-              current={value === null}
-              label={clearLabel}
-              end={count(clearCount)}
-              attrs={{ "data-lens-chip": clearLabel }}
-              onClick={() => {
-                onChange(null);
-                setOpen(false);
-              }}
-            />
-          )}
           {options.map((o) => (
             <AnchoredItem
               key={o.value}

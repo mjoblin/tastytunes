@@ -31,6 +31,7 @@ import {
   knownArtistImage,
 } from "../../lookups/artistInfo";
 import { fetchCommonsPhotos } from "../../lookups/commons";
+import { genresIn } from "../../lookups/groupGenres";
 import { cachedReleaseArt, fetchReleaseArt } from "../../lookups/releaseArt";
 import { embeddedPictureFor } from "../../lookups/embeddedArt";
 import { fetchFanartPhotos } from "../../lookups/fanart";
@@ -167,6 +168,7 @@ export function exportTools(ctx: ToolContext): Record<string, ToolImpl> {
 
   const env: ExportEnv = {
     pools: () => indexPools(),
+    genres: () => genresIn(indexPools()),
     analysis: (n) => audioAnalysisGet(audioAnalysisKey(n)),
     albumMeasured: (album) => keptForCopy(albumDrMap(), album, indexPools()),
     analysisPossible: async (udn) => {

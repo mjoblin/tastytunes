@@ -1,14 +1,12 @@
-import { artistGroups, type MediaIndexPools } from "@shared/model";
-import { nameKey } from "@shared/keys";
+import { libraryArtist, type MediaIndexPools } from "@shared/model";
 import { poolsNow } from "@/hooks/useIndexPools";
 import { useStore } from "@/store";
 
 /** Whether the library has anything of theirs, an album or a track they play on: what the Artists
- *  lens and an artist's page draw (shared/model artistGroups, the one grouping). */
-export function libraryHas(pools: readonly MediaIndexPools[], name: string): boolean {
-  const theirs = artistGroups(pools).get(nameKey(name));
-  return theirs != null && (theirs.albums.length > 0 || theirs.tracks.length > 0);
-}
+ *  lens and an artist's page draw, by a name as another source spells it too (shared/model
+ *  libraryArtist). */
+export const libraryHas = (pools: readonly MediaIndexPools[], name: string): boolean =>
+  libraryArtist(pools, name) != null;
 
 /**
  * WHERE AN ARTIST'S NAME LEADS, everywhere a name can be followed: to their page in the Library
@@ -21,6 +19,7 @@ export async function openArtist(name: string): Promise<void> {
   const pools = await poolsNow().catch(() => null);
   const s = useStore.getState();
   const reading = s.mediaIndex.some((x) => x.state === "building");
-  if (pools == null || reading || libraryHas(pools, name)) s.openArtistInLibrary(name);
+  const theirs = pools && libraryArtist(pools, name);
+  if (pools == null || reading || theirs) s.openArtistInLibrary(theirs?.name ?? name);
   else s.openLinerNotes({ artist: name });
 }

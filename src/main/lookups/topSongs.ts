@@ -1,5 +1,5 @@
 import { isRecord } from "@shared/guards";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { mbidOf } from "@shared/mbid";
 import { trackArtists, type MediaIndexPools, type MediaNode, type TopSong } from "@shared/model";
 import { DiskCache } from "./diskCache";
@@ -88,13 +88,13 @@ export function withSongCopies(
   artist: string,
   pools: readonly MediaIndexPools[],
 ): TopSong[] {
-  const want = nameKey(artist);
+  const want = plainKey(artist);
   const wanted = new Set(rows.map((r) => titleCore(r.title)));
   const byTitle = new Map<string, MediaNode[]>();
   for (const pool of pools)
     for (const t of pool.tracks) {
       // theirs as a performer or by the album they're the artist of
-      if (nameKey(t.albumArtist) !== want && !trackArtists(t).some((a) => nameKey(a) === want))
+      if (plainKey(t.albumArtist) !== want && !trackArtists(t).some((a) => plainKey(a) === want))
         continue;
       const core = titleCore(t.title);
       if (wanted.has(core)) byTitle.set(core, [...(byTitle.get(core) ?? []), t]);
@@ -102,10 +102,10 @@ export function withSongCopies(
   return rows.map((r) => {
     const copies = byTitle.get(titleCore(r.title)) ?? [];
     const album = titleCore(r.album);
-    const plain = nameKey(r.title);
+    const plain = plainKey(r.title);
     const copy =
       copies.find((t) => titleCore(t.album) === album) ??
-      copies.find((t) => nameKey(t.title) === plain) ??
+      copies.find((t) => plainKey(t.title) === plain) ??
       copies[0];
     return { ...r, copy: copy ?? null };
   });

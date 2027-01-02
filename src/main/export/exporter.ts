@@ -18,6 +18,7 @@ import {
   playKey,
   trackPosition,
 } from "@shared/model";
+import type { GenreReader } from "@shared/genreReader";
 import { nameKey } from "@shared/keys";
 import { albumNotesOut, artistNotesOut } from "./notesOut";
 import {
@@ -99,6 +100,8 @@ export interface ArtistPictureOffer {
 
 export interface ExportEnv {
   pools(): readonly MediaIndexPools[];
+  /** An album's genres and a track's, as the app shows them. */
+  genres(): GenreReader;
   analysis(node: MediaNode): AudioAnalysis | null;
   albumMeasured(album: MediaNode): { dr: number; lufs?: number | null } | null;
   /** Whether this server's files can be analyzed at all (the setting, the streamer's drive). */
@@ -340,6 +343,7 @@ function copiesOf(t: ExportTarget, pools: readonly MediaIndexPools[]): ExportTar
 }
 
 interface Shared {
+  genres: GenreReader;
   plays: ListeningPlayEvent[];
   favorites: Set<string>;
   playlists: readonly Playlist[];
@@ -349,6 +353,7 @@ interface Shared {
 
 async function sharedFrom(env: ExportEnv): Promise<Shared> {
   return {
+    genres: env.genres(),
     plays: env.listeningOn() ? await env.plays() : [],
     favorites: new Set(env.favorites().map((f) => favoriteContentKey(f))),
     playlists: env.playlists(),
@@ -383,6 +388,7 @@ async function trackRecordOf(
   ]);
   const record = buildTrackRecord({
     node: n,
+    genres: shared.genres.track({ ...n, serverUdn: t.serverUdn }),
     serverUdn: t.serverUdn,
     serverName: t.serverName,
     copies: copiesOf(t, env.pools()),
@@ -1103,6 +1109,7 @@ export function exportAlbum(
     }
     const albumRec = buildAlbumRecord({
       album: a.node,
+      genres: (shared?.genres ?? env.genres()).album(a.node),
       serverUdn: a.serverUdn,
       serverName: a.serverName,
       tracks: done,

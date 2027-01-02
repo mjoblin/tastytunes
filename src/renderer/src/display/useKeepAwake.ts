@@ -16,7 +16,9 @@ type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinelLike> };
  * one, which it does only to a secure page; the page is served on the local network's plain
  * address, so on a tablet it falls to a silent video: black at 16 px with a silent sound track
  * (H.264 constrained baseline, AAC), played inline; a minute of it where its sound can be ambient
- * (Safari), two seconds everywhere else (display/awake videoFile says why).
+ * (Safari), two seconds everywhere else (display/awake videoFile says why). One frame a second in
+ * the minute's: each frame has the screen drawn again, and the hold asks for time advancing, not
+ * for frames.
  *
  * WHAT SAFARI HOLDS THE SCREEN ON FOR (WebKit's HTMLMediaElement shouldDisableSleep, mediaType;
  * the AVFoundation player's layer and sleep): a video playing with its time advancing, not looping

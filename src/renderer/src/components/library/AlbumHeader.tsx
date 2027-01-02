@@ -271,6 +271,20 @@ export function AlbumHeader(
   );
 }
 
+/** The trail's Play: an album's once its header has scrolled away, a folder's all the while. */
+export function TrailPlay({ onClick }: { onClick(): void }): React.JSX.Element {
+  return (
+    <button
+      data-trail-play
+      data-tip="Replaces the queue"
+      onClick={onClick}
+      className="tip-bottom flex h-6 items-center gap-1.5 rounded-full bg-accent px-2.5 text-[12px] font-medium text-bg transition-all motion-safe:active:scale-95"
+    >
+      <Play size={11} fill="currentColor" /> Play
+    </button>
+  );
+}
+
 /**
  * THE COMPACT BAR (0.13.0 round 5): once the header's verbs have scrolled away on a long album,
  * the trail tightens instead of a bar arriving: the header's Play, heart and menu join the trail's
@@ -291,14 +305,7 @@ export function AlbumCompactVerbs(
   const hearted = nodeFavorited(albumNode);
   return (
     <div data-album-compact className="compact-in flex shrink-0 items-center gap-1.5">
-      <button
-        data-album-compact-play
-        data-tip="Replaces the queue"
-        onClick={() => void playContainer(albumNode, null)}
-        className="tip-bottom flex h-6 items-center gap-1.5 rounded-full bg-accent px-2.5 text-[12px] font-medium text-bg transition-all motion-safe:active:scale-95"
-      >
-        <Play size={11} fill="currentColor" /> Play
-      </button>
+      <TrailPlay onClick={() => void playContainer(albumNode, null)} />
       <button
         data-tip={hearted ? "Remove from favorites" : "Add to favorites"}
         aria-label={hearted ? "Remove from favorites" : "Add to favorites"}

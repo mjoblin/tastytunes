@@ -23,7 +23,7 @@ import { listed } from "@shared/listed";
 import { openRefInLibrary } from "@/lib/mediaActions";
 import { openArtist } from "@/lib/openArtist";
 import { streamingItem, type MediaMenuItem } from "@/lib/mediaMenus";
-import type { MediaRef } from "@/lib/mediaRef";
+import { fromNode } from "@/lib/mediaRef";
 import { cx, fmtCount, fmtRelative, matchesFilter } from "@/lib/format";
 import { FACT_SEP } from "@/lib/mediaFacts";
 import { Lru } from "@/lib/lru";
@@ -170,20 +170,6 @@ function useLazyArt(
   return url;
 }
 
-const refOf = (title: string, artist: string | null, album: string | null): MediaRef => ({
-  kind: "track",
-  title,
-  artist,
-  album,
-  artUrl: null,
-  durationSecs: null,
-  url: null,
-  serverUdn: null,
-  serverName: null,
-  objectId: null,
-  rate: null,
-  bits: null,
-});
 const times = (n: number, one: string, many: string): string =>
   `${fmtCount(n)} ${n === 1 ? one : many}`;
 export function HistoryElsewhere({
@@ -282,22 +268,18 @@ export function HistoryElsewhere({
     e.preventDefault();
     e.stopPropagation();
     const q = [t.title, t.artist].filter(Boolean).join(" ");
+    const held = t.copy;
     setMenu({
       key: t.key,
       title: t.title,
       ...menuAt(e),
       items: [
-        ...(t.owned
-          ? [
-              {
-                label: "Open in Library",
-                run: () => void openRefInLibrary(refOf(t.title, t.artist, t.album)),
-              },
-            ]
+        ...(held
+          ? [{ label: "Open in Library", run: () => void openRefInLibrary(fromNode(held)) }]
           : []),
         { label: "Search the library", run: () => requestSearch(q, "library") },
         { label: "Look it up", run: () => lookUp(q, "recording") },
-        ...(t.owned
+        ...(held
           ? []
           : streamingItem({ kind: "track", artist: t.artist ?? "", title: t.title, id: null })),
         { label: "Copy", run: () => copy(t.artist ? `${t.artist} - ${t.title}` : t.title) },
@@ -600,15 +582,16 @@ function TrackRow({
   onMenu(e: React.MouseEvent): void;
 }): React.JSX.Element {
   const ref = useRef<HTMLDivElement | null>(null);
+  const { copy } = t;
   const art = useLazyArt(ref, `track:${t.key}`, () => trackArt(t));
-  const line = [t.album, listed(t.where, { max: 3 }), t.owned ? "in your library" : null]
+  const line = [t.album, listed(t.where, { max: 3 }), t.copy ? "in your library" : null]
     .filter(Boolean)
     .join(FACT_SEP);
   return (
     <div ref={ref}>
       <MediaRow
         item={item}
-        attrs={{ "data-elsewhere-row": "track", "data-owned": t.owned ? "" : undefined }}
+        attrs={{ "data-elsewhere-row": "track", "data-owned": t.copy ? "" : undefined }}
         held={held}
         title={t.title}
         subtitle={line || undefined}
@@ -616,9 +599,7 @@ function TrackRow({
         artUrl={art}
         dense
         meta={<Meta count={times(t.heard, "time", "times")} lastAt={t.lastAt} now={now} />}
-        onClick={
-          t.owned ? () => void openRefInLibrary(refOf(t.title, t.artist, t.album)) : undefined
-        }
+        onClick={copy ? () => void openRefInLibrary(fromNode(copy)) : undefined}
         onContextMenu={onMenu}
         actions={<More onMenu={onMenu} open={held} />}
       />

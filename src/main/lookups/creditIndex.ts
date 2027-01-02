@@ -1,4 +1,4 @@
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import {
   albumCopyOf,
   isCompilation,
@@ -65,7 +65,7 @@ export function creditsOf(answer: MbReleaseAnswer): Credit[] {
     if (!a?.name || specialArtist(a)) return;
     const c = creditRole(rel);
     if (!c) return;
-    const key = `${a.id ?? nameKey(a.name)}|${c.role}`;
+    const key = `${a.id ?? plainKey(a.name)}|${c.role}`;
     if (!out.has(key))
       out.set(key, { id: a.id ?? null, name: a.name, role: c.role, kind: c.kind, via });
   };
@@ -235,13 +235,13 @@ export interface Person {
 
 /** Whether a credit is this person's: by id when both have one, else by the name as spelled. */
 const isPerson = (c: Credit, p: Person): boolean =>
-  p.id && c.id ? c.id === p.id : nameKey(c.name) === nameKey(p.name);
+  p.id && c.id ? c.id === p.id : plainKey(c.name) === plainKey(p.name);
 
 /** Whether a library album is this person's own: a matched copy by its release's artist ids
  *  (a namesake's album is not theirs), an unmatched one by its album artist's name, all there is
  *  to go by. */
 function ownAlbum(album: MediaNode, p: Person, entries: ReadonlyMap<string, Entry>): boolean {
-  if (nameKey(album.artist) !== nameKey(p.name)) return false;
+  if (plainKey(album.artist) !== plainKey(p.name)) return false;
   const key = copyKeyOf(album);
   const entry = key ? entries.get(key) : undefined;
   return !p.id || !entry || entry.artistIds.length === 0 || entry.artistIds.includes(p.id);
@@ -260,18 +260,18 @@ export async function workedWith(
   pools: readonly MediaIndexPools[],
 ): Promise<WorkedWith[]> {
   const entries = await creditIndex(pools);
-  const want = nameKey(artist);
-  const personKey = (c: { id: string | null; name: string }): string => c.id ?? nameKey(c.name);
+  const want = plainKey(artist);
+  const personKey = (c: { id: string | null; name: string }): string => c.id ?? plainKey(c.name);
   // the artist's own ids, from their matched albums
   const selfIds = new Set<string>();
   for (const e of entries.values())
-    if (nameKey(e.album.artist) === want) for (const id of e.artistIds) selfIds.add(id);
+    if (plainKey(e.album.artist) === want) for (const id of e.artistIds) selfIds.add(id);
   const isSelf = (c: Credit): boolean =>
-    (c.id != null && selfIds.has(c.id)) || nameKey(c.name) === want;
+    (c.id != null && selfIds.has(c.id)) || plainKey(c.name) === want;
   // the people on the artist's own albums who worked on them, but the artist themself
   const people = new Map<string, Person>();
   for (const e of entries.values())
-    if (nameKey(e.album.artist) === want)
+    if (plainKey(e.album.artist) === want)
       for (const c of e.credits)
         if (c.via !== "song" && !isSelf(c)) people.set(personKey(c), { name: c.name, id: c.id });
   if (people.size === 0) return [];
@@ -284,7 +284,7 @@ export async function workedWith(
     }
   >();
   const rowOf = (owner: string) => {
-    const k = nameKey(owner);
+    const k = plainKey(owner);
     let row = rows.get(k);
     if (!row) {
       row = { artist: owner, people: new Map(), albums: new Map() };
@@ -295,7 +295,7 @@ export async function workedWith(
   // another artist's album with one of those people working on it
   for (const [key, e] of entries) {
     const owner = e.album.artist?.trim();
-    if (!owner || nameKey(owner) === want || isCompilation(e.album)) continue;
+    if (!owner || plainKey(owner) === want || isCompilation(e.album)) continue;
     for (const c of e.credits) {
       if (c.via === "song") continue;
       const pk = personKey(c);
@@ -307,7 +307,7 @@ export async function workedWith(
   }
   // one of those people's own albums (by the album artist: a matched copy by its ids)
   for (const p of people.values()) {
-    if (nameKey(p.name) === want) continue;
+    if (plainKey(p.name) === want) continue;
     for (const pool of pools)
       for (const album of pool.albums) {
         if (!ownAlbum(album, p, entries)) continue;
@@ -343,7 +343,7 @@ export async function albumsOfPeople(
   asked: readonly Person[],
   pools: readonly MediaIndexPools[],
 ): Promise<Record<string, PersonAlbum[]>> {
-  const wanted = asked.filter((p) => nameKey(p.name) !== "" && !specialArtist(p));
+  const wanted = asked.filter((p) => plainKey(p.name) !== "" && !specialArtist(p));
   if (wanted.length === 0) return {};
   const entries = await creditIndex(pools);
   const found = new Map<string, Map<string, { album: MediaNode; roles: Set<string> }>>();

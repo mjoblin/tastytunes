@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { nameKey } from "@shared/keys";
+import { plainKey } from "@shared/keys";
 import { playKey, type ListeningPlayEvent, type MediaNode, type TrackOnCopy } from "@shared/model";
 import { useStore } from "@/store";
 import { cx, fmtAgo } from "@/lib/format";
@@ -38,8 +38,8 @@ export function YourListening({
     if (years == null) void loadYears();
     else for (const y of years) if (!loaded[y]) void loadYear(y);
   }, [enabled, years, loaded, loadYears, loadYear]);
-  const wantAlbum = album ? nameKey(album.title) : null;
-  const wantArtist = nameKey(album ? album.artist : artist);
+  const wantAlbum = album ? plainKey(album.title) : null;
+  const wantArtist = plainKey(album ? album.artist : artist);
   // the copy's own tracks, as the play counts beside them read them
   const keys = useMemo(
     () =>
@@ -61,8 +61,9 @@ export function YourListening({
           keys
             ? keys.has(playKey(e.title, e.artist, e.album))
             : wantAlbum != null
-              ? nameKey(e.album) === wantAlbum && (!wantArtist || nameKey(e.artist) === wantArtist)
-              : !!wantArtist && nameKey(e.artist) === wantArtist,
+              ? plainKey(e.album) === wantAlbum &&
+                (!wantArtist || plainKey(e.artist) === wantArtist)
+              : !!wantArtist && plainKey(e.artist) === wantArtist,
         )
         .sort((a, b) => a.at - b.at),
     [loaded, keys, wantAlbum, wantArtist],
@@ -216,7 +217,7 @@ function mostOf(
   for (const e of plays) {
     const name = of(e).trim();
     if (!name) continue;
-    const k = nameKey(name);
+    const k = plainKey(name);
     const c = counts.get(k) ?? { name, n: 0 };
     c.n++;
     counts.set(k, c);

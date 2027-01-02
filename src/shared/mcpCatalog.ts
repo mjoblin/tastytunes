@@ -307,7 +307,7 @@ export const MCP_CLUSTERS: McpClusterInfo[] = [
         title: "Library facets",
         hints: { readOnly: true },
         description:
-          "The library's shape in one answer: its genres with album and track counts (spellings joined), how many albums have no genre, the decades and formats, how many tracks are analyzed for dynamic range, loudness, tempo and key, and how many albums have an arrival date. Read it before choosing music by style or era.",
+          "The library's shape in one answer: its genres, from MusicBrainz and the files' tags, with album and track counts (spellings joined), how many albums have no genre, the decades and formats, how many tracks are analyzed for dynamic range, loudness, tempo and key, and how many albums have an arrival date. Read it before choosing music by style or era.",
       },
       {
         name: "analyze_album",

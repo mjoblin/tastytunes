@@ -39,6 +39,8 @@ import {
 } from "../../servers/demo/upnpShapes";
 
 export interface FakeStreamerOptions {
+  /** The genres are on the tracks alone, its albums naming none. */
+  genresOnTracks?: boolean;
   searchCaps?: string;
   rotatingIds?: boolean;
   usbFolders?: boolean;
@@ -288,7 +290,7 @@ export async function startFakeStreamer(opts: FakeStreamerOptions = {}): Promise
       a.art,
       a.artist,
       a.date,
-      a.genres,
+      opts.genresOnTracks ? undefined : a.genres,
     );
 
   const cdChildren = (id: string): string[] | null => {
