@@ -1,5 +1,6 @@
 import { ORDER, ROLES, rolesOf, type RoleKey } from "@shared/bandRoles";
 import { FACT_SEP, type BandMember } from "@shared/model";
+import { fitStep, roomFor } from "./axisLabels";
 
 /*
  * THE BAND CHART'S LAYOUT (0.18.0, Liner Notes): where each member sits on the years, the row and
@@ -99,8 +100,6 @@ export function chartYears({
   };
 }
 
-/** The room a year's label takes along the bottom, with the gap after it. */
-const LABEL_ROOM = 44;
 /** The years marked along the bottom: every year, and a label on as many as there is room for, in
  *  steps of 1, 2, 5, 10 or 20 years (a step by the years alone named two of a ten-year run). */
 export function yearTicks(
@@ -109,7 +108,7 @@ export function yearTicks(
   width: number,
 ): Array<{ year: number; labeled: boolean }> {
   const each = width / Math.max(to - from, 1);
-  const step = [1, 2, 5, 10].find((n) => n * each >= LABEL_ROOM) ?? 20;
+  const step = fitStep(each, [1, 2, 5, 10, 20], roomFor(4));
   const out: Array<{ year: number; labeled: boolean }> = [];
   for (let year = Math.ceil(from); year <= to; year++)
     out.push({ year, labeled: year % step === 0 });
