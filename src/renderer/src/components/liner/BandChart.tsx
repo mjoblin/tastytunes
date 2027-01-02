@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from "react";
+import type { ArtistNotes } from "@shared/artistNotes";
 import type { ArtistAlbum, MbArtistFacts } from "@shared/model";
 import { useStore } from "@/store";
 import { cx } from "@/lib/format";
@@ -13,13 +14,13 @@ import { fitName, sharedSurnames } from "./bandNames";
 import { comingLine } from "./releaseLine";
 import { ROLES } from "@shared/bandRoles";
 import {
-  at,
   byInstrument,
   byMember,
+  chartYears,
   isDated,
   undrawn,
-  until,
   yearsOf,
+  yearTicks,
   type Row,
 } from "./bandLayout";
 import { KIND_ONE, useAlbumOpen } from "./AlbumCard";
@@ -43,6 +44,7 @@ export function BandChart({
   facts,
   artist,
   artistId = null,
+  ended = null,
   playing = null,
 }: {
   albums: ArtistAlbum[] | null | undefined;
@@ -51,6 +53,8 @@ export function BandChart({
   artist: string;
   /** Their MusicBrainz id, where they're held by it. */
   artistId?: string | null;
+  /** That they are over, as far as anyone says (artistNotes): the years stop there, else at today. */
+  ended?: ArtistNotes["ended"];
   /** Their album that is playing (playingAlbum): its line and its cover's ring in gold, the line still
    *  dashed where the library lacks it. */
   playing?: string | null;
@@ -72,17 +76,14 @@ export function BandChart({
     [albums, shown],
   );
   const now = yearsOf(new Date());
-  // the years: from the band's first stint or first album to today (or the last of either, for
-  // a band whose members have all left), and on to an album still to come
-  const starts = [...dated.map((m) => at(m.begin)), ...list.map((a) => a.year as number)];
-  const current = dated.some((m) => !m.ended);
-  const ends = [...dated.map((m) => until(m, now)), ...list.map((a) => (a.year as number) + 1)];
-  if (starts.length === 0 || (dated.length === 0 && list.length < 2)) return null;
-  const t0 = Math.floor(Math.min(...starts));
-  const t1 = Math.max(
-    current ? now : Math.min(now, Math.max(...ends) + 0.5),
-    ...list.map((a) => a.year as number),
-  );
+  const years = chartYears({
+    lineup,
+    albums: list.map((a) => a.year as number),
+    ended,
+    now,
+  });
+  if (!years) return null;
+  const { from: t0, to: t1 } = years;
   const x = (t: number): number => ((t - t0) / Math.max(t1 - t0, 1)) * 100;
 
   const rows =
@@ -109,7 +110,7 @@ export function BandChart({
   }
   const rowsBottom = rows.length ? y - ROW_GAP + 4 : coversH + 26;
   const height = rowsBottom + 22;
-  const ticks = yearTicks(t0, t1);
+  const ticks = yearTicks(t0, t1, plotW);
   const solo = rows.length === 0;
   // named under the chart where they have no row of their own: by instrument, or with no one drawn
   const named = solo || by === "instrument" ? undrawn(lineup) : [];
@@ -192,12 +193,12 @@ export function BandChart({
               <span
                 key={t.year}
                 aria-hidden
-                className={cx("absolute w-px", t.major ? "bg-edge" : "bg-edge/50")}
+                className={cx("absolute w-px", t.labeled ? "bg-edge" : "bg-edge/50")}
                 style={{ left: `${x(t.year)}%`, top: coversH - 2, bottom: 22 }}
               />
             ))}
             {ticks
-              .filter((t) => t.major)
+              .filter((t) => t.labeled)
               .map((t) => (
                 <span
                   key={`l${t.year}`}
@@ -475,15 +476,6 @@ function useNameMeasure(): (text: string) => number {
       return w;
     };
   }, []);
-}
-
-/** The years marked along the bottom: every year, a label every five (every ten past 40 years,
- *  and every year across eight or fewer, where a five-year step named one year or none). */
-function yearTicks(t0: number, t1: number): Array<{ year: number; major: boolean }> {
-  const step = t1 - t0 > 40 ? 10 : t1 - t0 > 8 ? 5 : 1;
-  const out: Array<{ year: number; major: boolean }> = [];
-  for (let year = Math.ceil(t0); year <= t1; year++) out.push({ year, major: year % step === 0 });
-  return out;
 }
 
 /** Each cover's tier above the lines: the lowest whose last cover it clears. */

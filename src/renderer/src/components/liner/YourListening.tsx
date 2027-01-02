@@ -4,7 +4,9 @@ import { playKey, type ListeningPlayEvent, type MediaNode, type TrackOnCopy } fr
 import { useStore } from "@/store";
 import { cx, fmtAgo } from "@/lib/format";
 import { usePlayStats } from "@/lib/playStats";
+import { useWidth } from "@/hooks/useWidth";
 import type { LinerSubject } from "./useLinerSubject";
+import { MONTH_BAR, MONTHS, monthsNamed } from "./axisLabels";
 import { playsWords, times } from "./playsLine";
 
 /**
@@ -68,6 +70,7 @@ export function YourListening({
         .sort((a, b) => a.at - b.at),
     [loaded, keys, wantAlbum, wantArtist],
   );
+  const [attach, width] = useWidth();
   if (!enabled || plays.length === 0) return null;
   const first = plays[0].at;
   const last = plays[plays.length - 1].at;
@@ -92,14 +95,17 @@ export function YourListening({
               over the last month's name and the space between bars is time, never a gap in the
               plays; a month without one is a flat mark on the line */}
           <div
-            className="flex items-end justify-between gap-[2px] h-12 border-b border-edge2"
+            ref={attach}
+            className="flex items-end justify-between h-12 border-b border-edge2"
+            style={{ gap: MONTH_BAR.gap }}
             data-liner-listening-months={months.length}
           >
             {months.map((m) => (
               <span
                 key={m.key}
                 data-tip={`${m.label}: ${m.n === 0 ? "no plays" : times(m.n)}`}
-                className="tip-top flex h-full flex-1 min-w-[3px] max-w-[18px] items-end"
+                className="tip-top flex h-full flex-1 items-end"
+                style={{ minWidth: MONTH_BAR.min, maxWidth: MONTH_BAR.max }}
               >
                 <span
                   className={cx(
@@ -111,8 +117,17 @@ export function YourListening({
               </span>
             ))}
           </div>
-          <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">
+          <div
+            className="relative flex justify-between font-mono text-[10px] text-faint tabular-nums"
+            data-liner-listening-named
+          >
             <span>{months[0].label}</span>
+            {/* the months between, as many as there is room for, each under its bar's middle */}
+            {monthsNamed(months, width).map((m) => (
+              <span key={m.at} className="absolute -translate-x-1/2" style={{ left: m.at }}>
+                {m.text}
+              </span>
+            ))}
             <span>{months[months.length - 1].label}</span>
           </div>
         </div>
@@ -124,8 +139,8 @@ export function YourListening({
 /**
  * THE TRACK'S OWN LISTENING (0.18.0): the Track tab's foot, as Your listening ends the Album and
  * Artist tabs for theirs (it had sat under the Album tab's tracks): how often you've played the
- * track, how many to the end and when last, and a line from its first play to now with a mark at
- * each, from the whole listening record, as the count reads it. Nothing with the
+ * track, how many to the end and when last, and a line from its first play to now, its ends named,
+ * with a mark at each, from the whole listening record, as the count reads it. Nothing with the
  * record or its reading surfaces off, for a track the library doesn't hold, or with no plays.
  */
 export function TrackListening({
@@ -183,11 +198,21 @@ export function TrackListening({
           ))}
         </div>
       )}
+      {/* the line's two ends in words: the day of the first play, and now */}
+      {marks.length > 0 && (
+        <div
+          className="flex justify-between font-mono text-[10px] text-faint tabular-nums"
+          aria-hidden
+          data-liner-plays-ends
+        >
+          <span>{sameDay(first, Date.now()) ? "" : dayName(first)}</span>
+          <span>Today</span>
+        </div>
+      )}
     </section>
   );
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const LONG = [
   "January",
   "February",
@@ -203,6 +228,13 @@ const LONG = [
   "December",
 ];
 
+const sameDay = (a: number, b: number): boolean =>
+  new Date(a).toDateString() === new Date(b).toDateString();
+/** A day along a line's foot ("Aug 30, 2026"). */
+const dayName = (at: number): string => {
+  const d = new Date(at);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+};
 const monthName = (at: number): string => {
   const d = new Date(at);
   return `${LONG[d.getMonth()]} ${d.getFullYear()}`;
@@ -228,10 +260,10 @@ function mostOf(
 /** The plays month by month from the first play's month to this one, empty months kept. */
 function byMonth(
   plays: readonly ListeningPlayEvent[],
-): Array<{ key: string; label: string; n: number }> {
+): Array<{ key: string; label: string; n: number; year: number; month: number }> {
   const start = new Date(plays[0].at);
   const now = new Date();
-  const out: Array<{ key: string; label: string; n: number }> = [];
+  const out: ReturnType<typeof byMonth> = [];
   const counts = new Map<string, number>();
   for (const e of plays) {
     const d = new Date(e.at);
@@ -244,7 +276,7 @@ function byMonth(
     m === 11 ? (y++, (m = 0)) : m++
   ) {
     const k = `${y}-${m}`;
-    out.push({ key: k, label: `${MONTHS[m]} ${y}`, n: counts.get(k) ?? 0 });
+    out.push({ key: k, label: `${MONTHS[m]} ${y}`, n: counts.get(k) ?? 0, year: y, month: m });
   }
   return out;
 }

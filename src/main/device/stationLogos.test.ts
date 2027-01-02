@@ -10,6 +10,7 @@ import {
   playStateWithLogo,
   presetsWithLogos,
   renamedLogo,
+  reportedWithLogos,
   withLogo,
 } from "./stationLogos";
 
@@ -93,5 +94,20 @@ describe("a station's logo", () => {
     expect(out?.presets?.map((p) => p.art_url)).toEqual([LOGO, "http://evo/album.jpg", null]);
     const none = { presets: [{ id: 4, name: "Unknown FM", art_url: null }] } as unknown as Presets;
     expect(presetsWithLogos(none, logoOf)).toBe(none);
+  });
+
+  it("is in both the playing station and the presets of what is read outside, the rest as said", () => {
+    const logoOf = logoOfFrom({ "the hits": LOGO }, []);
+    const presets = { presets: [{ id: 2, name: "The Hits", art_url: null }] } as unknown as Presets;
+    const said = { playState: radio(null), nowPlaying: null, presets, zoneState: { mute: true } };
+    const read = reportedWithLogos(said, logoOf);
+    expect(read.playState?.metadata?.art_url).toBe(LOGO);
+    expect(read.presets?.presets?.[0]?.art_url).toBe(LOGO);
+    expect(read.zoneState).toBe(said.zoneState);
+    // what the streamer said is left as it was, and nothing said stays nothing
+    expect(said.playState.metadata?.art_url).toBeNull();
+    expect(said.presets.presets?.[0]?.art_url).toBeNull();
+    const nothing = reportedWithLogos({ playState: null, nowPlaying: null, presets: null }, logoOf);
+    expect({ ...nothing }).toEqual({ playState: null, nowPlaying: null, presets: null });
   });
 });

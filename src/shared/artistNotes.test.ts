@@ -120,9 +120,31 @@ describe("an artist's facts", () => {
       born: null,
       died: null,
       birthplace: null,
+      ended: null,
       website: null,
       bandcamp: null,
     });
+  });
+
+  it("say a band or a person is over by either source, with the year where one is known", () => {
+    const over = (wikidataFacts: object, musicbrainzFacts: object) =>
+      artistNotes(
+        info({
+          summary: null,
+          wikidataFacts: { ...wdBlur, ...wikidataFacts },
+          musicbrainzFacts: { ...mbBlur, ...musicbrainzFacts },
+        }),
+      ).ended;
+    expect(over({}, {})).toBeNull();
+    expect(over({ dissolved: { year: 2003, month: null, day: null } }, {})).toEqual({ year: 2003 });
+    expect(over({}, { end: "2004-05" })).toEqual({ year: 2004 });
+    // MusicBrainz can say so without a date
+    expect(over({}, { ended: true })).toEqual({ year: null });
+    expect(
+      over({ kind: "person", died: { year: 2016, month: 1, day: 10 } }, { kind: "person" }),
+    ).toEqual({ year: 2016 });
+    // another kind of artist's end is not theirs
+    expect(over({}, { kind: "person", end: "1999", ended: true })).toBeNull();
   });
 
   it("take a link from Wikidata when MusicBrainz has none", () => {

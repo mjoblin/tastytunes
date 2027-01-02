@@ -212,6 +212,7 @@ describe("MusicBrainz's own artist answer", () => {
       kind: "group",
       begin: "1990",
       end: null,
+      ended: false,
       beginArea: "London",
       members: ["Damon Albarn", "Graham Coxon", "Alex James", "Dave Rowntree"],
       // the archived copy of an old site is never the link

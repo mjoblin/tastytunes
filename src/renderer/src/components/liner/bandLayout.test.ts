@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FACT_SEP, type BandMember } from "@shared/model";
 import { rolesOf } from "@shared/bandRoles";
-import { byInstrument, byMember, memberTip, undrawn } from "./bandLayout";
+import { byInstrument, byMember, chartYears, memberTip, undrawn, yearTicks } from "./bandLayout";
 
 const NOW = 2026.9;
 const stint = (
@@ -304,5 +304,75 @@ describe("a member no one dates", () => {
       "Fay",
       "Nameless Ghoul",
     ]);
+  });
+});
+
+describe("the years the chart covers", () => {
+  const undated = (name: string): BandMember => ({ ...stint(name, "", null, []), begin: null });
+  const years = (over: Partial<Parameters<typeof chartYears>[0]>) =>
+    chartYears({ lineup: [], albums: [2015, 2018, 2023], ended: null, now: NOW, ...over });
+
+  it("run to today for anyone not known to be over, whoever has no dates", () => {
+    expect(years({})).toEqual({ from: 2015, to: NOW });
+    expect(years({ lineup: [undated("A"), undated("B")] })).toEqual({ from: 2015, to: NOW });
+    // everyone with dates has left, and someone with none is still in it
+    expect(years({ lineup: [stint("A", "2014", "2016", []), undated("B")] })).toEqual({
+      from: 2014,
+      to: NOW,
+    });
+  });
+
+  it("stop with the last of what is drawn, or the year they ended, once they are over", () => {
+    expect(years({ ended: { year: null } })).toEqual({ from: 2015, to: 2024.5 });
+    expect(years({ albums: [1971, 1974], ended: { year: 1980 } })).toEqual({
+      from: 1971,
+      to: 1981,
+    });
+    // an album after a person's death
+    expect(years({ albums: [1971, 1997], ended: { year: 1980 } })?.to).toBe(1998.5);
+    // a band whose members have all left is over, whatever else is said
+    const left = [stint("A", "1970", "1975", []), { ...undated("B"), ended: true }];
+    expect(years({ lineup: left, albums: [1971, 1974] })).toEqual({ from: 1970, to: 1976 });
+    // never past today
+    expect(years({ albums: [2020, 2026], ended: { year: 2026 } })?.to).toBe(NOW);
+  });
+
+  it("hold a bar that runs to today and an album still to come", () => {
+    const lineup = [stint("A", "2001", null, [])];
+    expect(years({ lineup, ended: { year: 2010 } })).toEqual({ from: 2001, to: NOW });
+    expect(years({ albums: [2015, 2028] })?.to).toBe(2028);
+  });
+
+  it("are none with no stint dated and fewer than two albums", () => {
+    expect(years({ albums: [2015] })).toBeNull();
+    expect(years({ albums: [], lineup: [undated("A")] })).toBeNull();
+    expect(years({ albums: [], lineup: [stint("A", "2001", null, [])] })).not.toBeNull();
+  });
+});
+
+describe("the years named along the bottom", () => {
+  const named = (from: number, to: number, width: number): number[] =>
+    yearTicks(from, to, width).flatMap((t) => (t.labeled ? [t.year] : []));
+
+  it("are as many as there is room for", () => {
+    expect(named(2015, 2024.5, 600)).toEqual([
+      2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024,
+    ]);
+    expect(named(2015, 2024.5, 300)).toEqual([2016, 2018, 2020, 2022, 2024]);
+    expect(named(2015, 2024.5, 150)).toEqual([2015, 2020]);
+    expect(named(1976, 2027, 600)).toEqual([
+      1980, 1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2025,
+    ]);
+    expect(named(1976, 2027, 250)).toEqual([1980, 1990, 2000, 2010, 2020]);
+  });
+
+  it("never stand closer than a label and its gap, and every year has its mark", () => {
+    for (const span of [1, 3, 8, 9, 15, 28, 41, 66, 90])
+      for (const width of [220, 400, 640, 980]) {
+        const years = named(1950, 1950 + span, width);
+        for (let i = 1; i < years.length; i++)
+          expect(((years[i] - years[i - 1]) / span) * width).toBeGreaterThanOrEqual(44);
+        expect(yearTicks(1950, 1950 + span, width)).toHaveLength(span + 1);
+      }
   });
 });

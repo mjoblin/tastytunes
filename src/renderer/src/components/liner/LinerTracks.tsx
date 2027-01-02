@@ -19,7 +19,9 @@ import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useTrackJump } from "@/lib/useTrackJump";
 import { drTone } from "@/lib/drTone";
 import { usePlayingDr } from "@/components/media/waveformAnalysis";
+import { useWidth } from "@/hooks/useWidth";
 import type { LinerSubject } from "./useLinerSubject";
+import { numbersShown } from "./axisLabels";
 
 /**
  * THE COPY'S TRACKS (0.18.0, Liner Notes step 2), the left leaf's lower half: its dynamic range
@@ -98,6 +100,14 @@ function DrBars({
   const known = keys.filter((k) => drs[k] != null).length;
   // a disc's first bar, past the first disc's, stands apart, in all three rows alike
   const places = useMemo(() => discPlaces(tracks), [tracks]);
+  const [attach, width] = useWidth();
+  const numbers = useMemo(() => tracks.map((t, i) => trackPosition(t) ?? i + 1), [tracks]);
+  const numbered = numbersShown(
+    places,
+    playing,
+    width / tracks.length,
+    String(Math.max(...numbers)).length,
+  );
   // the whole of it from the first word of measuring, its bars flat until each track's comes, and
   // the words beside its name: a line of their own over it, then the bars as the first was known,
   // moved the track list under the pointer twice, and back as they ended (0.20.0)
@@ -151,37 +161,27 @@ function DrBars({
           />
         ))}
       </div>
-      {/* EACH BAR'S TRACK NUMBER UNDER IT (0.18.0), small, the playing one in the accent; past
-          DR_NUMBERS_ALL tracks each disc's first and every fifth, the last and the playing one,
-          so the numbers never crowd; each disc counted from one, as the list counts them */}
-      <div className="flex gap-[3px] mt-1" aria-hidden data-liner-dr-numbers>
-        {tracks.map((t, i) => {
-          const shown =
-            tracks.length <= DR_NUMBERS_ALL ||
-            places[i] === 0 ||
-            i === tracks.length - 1 ||
-            i === playing ||
-            (places[i] + 1) % 5 === 0;
-          return (
-            <span
-              key={t.id}
-              className={cx(
-                "flex-1 min-w-0 text-center font-mono text-[9.5px] leading-none tabular-nums",
-                apart(i),
-                i === playing ? "text-accent" : "text-faint",
-              )}
-            >
-              {shown ? (trackPosition(t) ?? i + 1) : ""}
-            </span>
-          );
-        })}
+      {/* EACH BAR'S TRACK NUMBER UNDER IT (0.18.0), small, the playing one in the accent; as many as
+          there is room for (0.20.0, axisLabels; every fifth past twenty tracks had left a wide
+          album's bars nearly unnumbered); each disc counted from one, as the list counts them */}
+      <div ref={attach} className="flex gap-[3px] mt-1" aria-hidden data-liner-dr-numbers>
+        {tracks.map((t, i) => (
+          <span
+            key={t.id}
+            className={cx(
+              "flex-1 min-w-0 flex justify-center font-mono text-[9.5px] leading-none tabular-nums",
+              apart(i),
+              i === playing ? "text-accent" : "text-faint",
+            )}
+          >
+            {/* a number wider than its bar stays over its middle */}
+            <span className="shrink-0">{numbered.has(i) ? numbers[i] : ""}</span>
+          </span>
+        ))}
       </div>
     </div>
   );
 }
-
-/** The most tracks whose bars each carry their number; past it, some do. */
-const DR_NUMBERS_ALL = 20;
 
 /** Each track's place on its own disc, from 0 (one run for an album of one disc). */
 const discPlaces = (tracks: readonly MediaNode[]): number[] =>

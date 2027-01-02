@@ -9,8 +9,10 @@ import { Slider } from "@/components/controls/Slider";
 import { useTransport } from "@/components/playback/Transport";
 import { usePlayhead } from "@/hooks/usePlayhead";
 import { useSeekScrub } from "@/hooks/useSeekScrub";
+import { useWidth } from "@/hooks/useWidth";
 import { onDisplayPage } from "@/lib/onDisplayPage";
 import { useSeekHere } from "@/lib/pageSeek";
+import { minutesNamed } from "./axisLabels";
 
 /**
  * THE TRACK'S SHAPE AND ITS MEASURES (0.18.0, Liner Notes step 2), the right leaf's local part:
@@ -148,13 +150,27 @@ function ShapeDrawing({
   );
 }
 
-/** The start, the middle and the end, in time, under the waveform. */
+/** The start and the end, in time, under the waveform, and every whole minute between them there is
+ *  room for (axisLabels). */
 function TimesUnder({ duration }: { duration: number | null }): React.JSX.Element | null {
+  const [attach, width] = useWidth();
   if (duration == null) return null;
   return (
-    <div className="flex justify-between font-mono text-[10px] text-faint tabular-nums">
-      <span>0:00</span>
-      <span>{fmtTime(duration / 2)}</span>
+    <div
+      ref={attach}
+      className="relative flex justify-between font-mono text-[10px] text-faint tabular-nums"
+      data-liner-times
+    >
+      <span>{fmtTime(0)}</span>
+      {minutesNamed(duration, width, fmtTime).map((at) => (
+        <span
+          key={at}
+          className="absolute -translate-x-1/2"
+          style={{ left: `${(at / duration) * 100}%` }}
+        >
+          {fmtTime(at)}
+        </span>
+      ))}
       <span>{fmtTime(duration)}</span>
     </div>
   );
