@@ -12,6 +12,7 @@ const none: ArtistNotes = {
   born: null,
   died: null,
   birthplace: null,
+  ended: null,
   website: null,
   bandcamp: null,
 };

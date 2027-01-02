@@ -65,6 +65,57 @@ export function yearsOf(d: Date): number {
   return d.getFullYear() + d.getMonth() / 12 + (d.getDate() - 1) / 365;
 }
 
+/**
+ * THE YEARS THE CHART COVERS: from the first stint or the first album to today, for anyone not known
+ * to be over, so the years since the last album show as the years between two do. A band or a
+ * person who is (`ended`, artistNotes), or a band whose members have all left, stops with the last
+ * of what is drawn and the year they ended, half a year of room after it. A bar that runs to today
+ * and an album still to come are always inside. Null with nothing to draw: no stint dated, and
+ * fewer than two albums.
+ */
+export function chartYears({
+  lineup,
+  albums,
+  ended,
+  now,
+}: {
+  lineup: readonly BandMember[];
+  /** The years the albums came out. */
+  albums: readonly number[];
+  ended: { year: number | null } | null;
+  now: number;
+}): { from: number; to: number } | null {
+  const dated = lineup.filter(isDated);
+  if (dated.length === 0 && albums.length < 2) return null;
+  const over = ended != null || (lineup.length > 0 && lineup.every((m) => m.ended));
+  const last = Math.max(
+    ...dated.map((m) => until(m, now)),
+    ...albums.map((y) => y + 1),
+    (ended?.year ?? Number.NEGATIVE_INFINITY) + 0.5,
+  );
+  return {
+    from: Math.floor(Math.min(...dated.map((m) => at(m.begin)), ...albums)),
+    to: Math.max(over && dated.every((m) => m.ended) ? Math.min(now, last + 0.5) : now, ...albums),
+  };
+}
+
+/** The room a year's label takes along the bottom, with the gap after it. */
+const LABEL_ROOM = 44;
+/** The years marked along the bottom: every year, and a label on as many as there is room for, in
+ *  steps of 1, 2, 5, 10 or 20 years (a step by the years alone named two of a ten-year run). */
+export function yearTicks(
+  from: number,
+  to: number,
+  width: number,
+): Array<{ year: number; labeled: boolean }> {
+  const each = width / Math.max(to - from, 1);
+  const step = [1, 2, 5, 10].find((n) => n * each >= LABEL_ROOM) ?? 20;
+  const out: Array<{ year: number; labeled: boolean }> = [];
+  for (let year = Math.ceil(from); year <= to; year++)
+    out.push({ year, labeled: year % step === 0 });
+  return out;
+}
+
 /** Who a stint is: the person, by their id where MusicBrainz gives one. */
 const personOf = (m: BandMember): string => m.id ?? m.name;
 

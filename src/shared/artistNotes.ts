@@ -28,6 +28,9 @@ export interface ArtistNotes {
   born: number | null;
   died: number | null;
   birthplace: string | null;
+  /** That they are over, a group ended or a person died, and the year where it is known; null where
+   *  no source says so (MusicBrainz can say it without a date). */
+  ended: { year: number | null } | null;
   /** Their own links: the official website and their Bandcamp page. */
   website: string | null;
   bandcamp: string | null;
@@ -133,17 +136,27 @@ export function artistNotes(info: ArtistInfo): ArtistNotes {
   const mbBegin = mbAgrees ? yearOf(mb?.begin) : null;
   const mbEnd = mbAgrees ? yearOf(mb?.end) : null;
   const mbPlace = mbAgrees ? (mb?.beginArea ?? null) : null;
+  const dissolved = group ? agreed(s, "dissolved", wd?.dissolved?.year ?? null, mbEnd) : null;
+  const died = person ? agreed(s, "died", wd?.died?.year ?? null, mbEnd) : null;
+  // over by any source, though no year of theirs agrees with the summary's
+  const over =
+    dissolved != null ||
+    died != null ||
+    (group && wd?.dissolved != null) ||
+    (person && wd?.died != null) ||
+    (mbAgrees && (mb?.ended === true || mb?.end != null));
   return {
     kind,
     formed: group ? agreed(s, "formed", wd?.formed?.year ?? null, mbBegin) : null,
-    dissolved: group ? agreed(s, "dissolved", wd?.dissolved?.year ?? null, mbEnd) : null,
+    dissolved,
     formedIn: group ? agreedPlace(s, "formedIn", wd?.formedIn?.name ?? null, mbPlace) : null,
     // MusicBrainz's current members first (it marks who left; Wikidata's lists rarely do), else
     // Wikidata's, without anyone it marks as having left (the reader leaves them out)
     members: group ? (mbAgrees && mb?.members.length ? mb.members : wdMembers) : [],
     born: person ? agreed(s, "born", wd?.born?.year ?? null, mbBegin) : null,
-    died: person ? agreed(s, "died", wd?.died?.year ?? null, mbEnd) : null,
+    died,
     birthplace: person ? agreedPlace(s, "birthplace", wd?.birthplace?.name ?? null, mbPlace) : null,
+    ended: over ? { year: dissolved ?? died ?? mbEnd } : null,
     website: mb?.website ?? wd?.website ?? null,
     bandcamp: mb?.bandcamp ?? wd?.bandcamp ?? null,
   };

@@ -7,6 +7,7 @@ import type {
   BandMember,
   TrackOnCopy,
 } from "@shared/model";
+import { artistNotes } from "@shared/artistNotes";
 import { genresTogether } from "@shared/genres";
 import { mbIdIn } from "@shared/mbid";
 import { useStore } from "@/store";
@@ -669,6 +670,7 @@ export function TheArtist({
         facts={info.musicbrainzFacts ?? null}
         artist={shownName}
         artistId={mbid}
+        ended={artistNotes(info).ended}
         playing={playing}
       />
       <MemberBands

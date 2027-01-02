@@ -126,6 +126,9 @@ export interface MbArtistFacts {
    *  start and end, a person's birth and death. */
   begin: string | null;
   end: string | null;
+  /** Whether MusicBrainz says it is over (a group ended, a person died), which it can without a
+   *  date. Absent on an answer saved before it was read. */
+  ended?: boolean;
   /** Where it began (begin-area): a group's city, a person's birthplace. */
   beginArea: string | null;
   /** A group's members, the current ones (all of them when none is current), in its order. */

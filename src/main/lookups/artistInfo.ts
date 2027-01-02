@@ -62,7 +62,7 @@ interface MbArtistAnswer {
   /** Their name as MusicBrainz writes it. */
   name?: string;
   type?: string;
-  "life-span"?: { begin?: string | null; end?: string | null };
+  "life-span"?: { begin?: string | null; end?: string | null; ended?: boolean };
   "begin-area"?: { name?: string } | null;
   relations?: Array<
     MbRelation & {
@@ -160,6 +160,7 @@ export function mbArtistFacts(body: MbArtistAnswer): MbArtistFacts {
     kind,
     begin: text(body["life-span"]?.begin),
     end: text(body["life-span"]?.end),
+    ended: body["life-span"]?.ended === true,
     beginArea: text(body["begin-area"]?.name),
     members: kind === "group" ? members : [],
     lineup: kind === "group" ? lineupOf(body) : [],
